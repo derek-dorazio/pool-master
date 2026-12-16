@@ -4,6 +4,7 @@
  * start finding; the route judges each and answers with its DTO; its statement count is fixed.
  */
 
+import { createFeedGame } from '../../support/feed-game-writes';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
@@ -81,10 +82,11 @@ async function gameOf(event: { id: string; sportEventSlotId: string }, kickoff: 
   const prisma = getPrisma();
   const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
   const matchNumber = await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } }) + 1;
-  const data = { sportEventId: event.id, sportEventRoundId: round.id, matchNumber, scheduledDate: kickoff, scheduledDatePrecision: kickoff === null ? null : precision, status };
-  // poolmaster-allow-computed-write: a Match as the feed's Game sync leaves it, which is not under test
-  const match = await prisma.sportEventRoundMatch.create({ data });
-  return prisma.sportEventRoundMatchGame.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: event.sportEventSlotId, gameNumber: 1, status } });
+  // A Match and its Game as the feed's Game sync leaves them.
+  return createFeedGame(getAppPrisma(), {
+    sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: event.sportEventSlotId, matchNumber,
+    kickoff: kickoff === null ? null : { scheduledDate: kickoff, scheduledDatePrecision: precision }, status,
+  });
 }
 
 /** An open start finding, as the provider findings check raises it (#3064). */

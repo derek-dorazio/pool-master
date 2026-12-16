@@ -8,6 +8,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  LeaguePhase,
   ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -35,6 +36,7 @@ const NOW = new Date('2027-04-15T12:00:00.000Z');
 const LATER = new Date(NOW.getTime() + 60_000);
 const KIND = ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS;
 const OTHER_KIND = ProviderSyncFindingKind.COVERED_EVENT_UNLISTED;
+const SEED_GROUP_KIND = ProviderSyncFindingKind.SEED_GROUP_UNMAPPED;
 const { OPEN, RESOLVED } = ProviderSyncFindingStatus;
 
 const repository = () => new PrismaProviderSyncFindingRepository(getPrisma());
@@ -47,6 +49,23 @@ async function golfLeague(): Promise<string> {
     select: { id: true },
   });
   return league.id;
+}
+
+/** A postseason competition of the league, for the seed group findings that name one (#3398). */
+async function competitionIn(sportLeagueId: string, code: string): Promise<string> {
+  const prisma = getPrisma();
+  const phase = await prisma.sportLeaguePhase.upsert({
+    where: { sportLeagueId_phase: { sportLeagueId, phase: LeaguePhase.POSTSEASON } },
+    create: { sportLeagueId, phase: LeaguePhase.POSTSEASON, isSynced: true },
+    update: {},
+    select: { id: true, phase: true },
+  });
+  const orderIndex = 101 + await prisma.sportLeagueCompetition.count({ where: { sportLeaguePhaseId: phase.id } });
+  const competition = await prisma.sportLeagueCompetition.create({
+    data: { sportLeagueId, sportLeaguePhaseId: phase.id, leaguePhase: phase.phase, eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code, orderIndex },
+    select: { id: true },
+  });
+  return competition.id;
 }
 
 async function providerId(): Promise<string> {
@@ -450,21 +469,21 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueWithoutEventVal
   });
 });
 
-describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueWithoutEventExceptValues', () => {
-  it('[leaves-others] resolves the league\'s open findings about no event at the Provider but those about a value still found, leaving one on an event', async () => {
+describe('PrismaProviderSyncFindingRepository.resolveOpenOfCompetitionWithoutEventExceptValues', () => {
+  it('[leaves-others] resolves the competition\'s open unmapped-group findings about no event at the Provider but those about a value still found, leaving another competition\'s about the same value', async () => {
     const league = await golfLeague();
     const provider = await providerId();
-    const event = await eventIn(league);
-    const at = { sportLeagueId: league, providerId: provider };
+    const [east, west] = [await competitionIn(league, 'EAST_CUP'), await competitionIn(league, 'WEST_CUP')];
+    const group = (label: string, sportLeagueCompetitionId: string, providerValue: string) => labelled(label, { kind: SEED_GROUP_KIND, sportLeagueId: league, providerId: provider, sportLeagueCompetitionId, providerValue });
 
     const { changed, statuses } = await statusesAfter([
-      labelled('gone', { ...at, providerValue: 'group-a' }),
-      labelled('still-found', { ...at, providerValue: 'group-b' }),
-      labelled('on-event', { ...at, sportEventId: event.id, providerValue: 'group-a' }),
-    ], () => repository().resolveOpenOfLeagueWithoutEventExceptValues({ kind: KIND, ...at, exceptProviderValues: ['group-b'] }, LATER));
+      group('gone', east, 'group-a'),
+      group('still-found', east, 'group-b'),
+      group('other-competition', west, 'group-a'),
+    ], () => repository().resolveOpenOfCompetitionWithoutEventExceptValues({ kind: SEED_GROUP_KIND, sportLeagueId: league, providerId: provider, sportLeagueCompetitionId: east, exceptProviderValues: ['group-b'] }, LATER));
 
     expect(changed).toBe(1);
-    expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'on-event': OPEN });
+    expect(statuses).toEqual({ gone: RESOLVED, 'still-found': OPEN, 'other-competition': OPEN });
   });
 });
 
@@ -583,10 +602,16 @@ describe('The "every subject but these" questions keep a finding naming no subje
       rows: valueRows(atLeague),
       act: (stillFound) => repository().resolveOpenOfLeagueExceptValues({ kind: KIND, ...atLeague(), exceptProviderValues: stillFound }, LATER),
     },
-    resolveOpenOfLeagueWithoutEventExceptValues: {
-      rows: valueRows(atLeague),
-      act: (stillFound) => repository().resolveOpenOfLeagueWithoutEventExceptValues({ kind: KIND, ...atLeague(), exceptProviderValues: stillFound }, LATER),
-    },
+    resolveOpenOfCompetitionWithoutEventExceptValues: (() => {
+      let competition = '';
+      return {
+        rows: async (named: string) => {
+          competition = await competitionIn(context.league, 'EAST_CUP');
+          return valueRows(() => ({ ...atLeague(), kind: SEED_GROUP_KIND, sportLeagueCompetitionId: competition }))(named);
+        },
+        act: (stillFound: readonly string[]) => repository().resolveOpenOfCompetitionWithoutEventExceptValues({ kind: SEED_GROUP_KIND, ...atLeague(), sportLeagueCompetitionId: competition, exceptProviderValues: stillFound }, LATER),
+      };
+    })(),
     resolveOpenOfSeasonValueExceptSlots: {
       rows: slotRows(() => ({ ...atLeague(), providerValue: 'season-value' })),
       act: (stillFound) => repository().resolveOpenOfSeasonValueExceptSlots({ kind: KIND, ...atLeague(), providerValue: 'season-value', exceptSeasonSlotIds: stillFound }, LATER),

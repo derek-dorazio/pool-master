@@ -21104,6 +21104,11 @@ export const zProviderSyncFindingDto = z.object({
         id: z.uuid(),
         fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
     }).nullable(),
+    competition: z.object({
+        id: z.uuid(),
+        code: z.string(),
+        name: z.string().nullable()
+    }).nullable(),
     waiveNote: z.string().nullable(),
     firstSeenAt: z.iso.datetime(),
     lastSeenAt: z.iso.datetime(),
@@ -21382,6 +21387,11 @@ export const zProviderSyncFindingListResponse = z.object({
             id: z.uuid(),
             fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
         }).nullable(),
+        competition: z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string().nullable()
+        }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
         lastSeenAt: z.iso.datetime(),
@@ -21605,6 +21615,11 @@ export const zProviderSyncFindingResponse = z.object({
         adminOverride: z.object({
             id: z.uuid(),
             fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
+        }).nullable(),
+        competition: z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string().nullable()
         }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
@@ -21897,6 +21912,11 @@ export const zSeasonSlotGamesDto = z.object({
             id: z.uuid(),
             fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
         }).nullable(),
+        competition: z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string().nullable()
+        }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
         lastSeenAt: z.iso.datetime(),
@@ -22133,6 +22153,11 @@ export const zSeasonSlotGamesResponse = z.object({
             adminOverride: z.object({
                 id: z.uuid(),
                 fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
+            }).nullable(),
+            competition: z.object({
+                id: z.uuid(),
+                code: z.string(),
+                name: z.string().nullable()
             }).nullable(),
             waiveNote: z.string().nullable(),
             firstSeenAt: z.iso.datetime(),

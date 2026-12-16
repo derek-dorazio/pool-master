@@ -6,12 +6,14 @@
  * Some read a provider, so the case registers one whose participants and events it sets
  * per seed. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
+import { createMatches } from '../../../packages/core-api/src/adapters/match-status';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
 import {
   BackgroundJobType,
   JobErrorType,
   JobTrigger,
+  MATCH_INITIAL_STATUS,
   ProviderCode,
   providerSourceIdOf,
   ProviderSyncFindingKind,
@@ -422,8 +424,8 @@ async function seedLeagueEventOverviews(events: number) {
     const event = await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026), name: `League Page Open ${suffix} ${String(index)}`, status: inPlay ? 'IN_PROGRESS' : 'DRAFT', slots: [{ startsAt: startDate }] });
     if (!inPlay) await new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(event.id, { checkedAt: new Date(), outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] });
     const [round] = await createEventRounds(prisma, event.id, 1);
-    // poolmaster-allow-computed-write: the round's FIELD match; no field result is loaded to make it
-    await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate, scheduledDatePrecision: StartPrecision.DATE_TIME } });
+    // The round's FIELD match, as the field sync adds it.
+    await createMatches(getAppPrisma(), [{ sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1, scheduledDate: startDate, scheduledDatePrecision: StartPrecision.DATE_TIME, status: MATCH_INITIAL_STATUS }]);
     const golfer = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `League Page Golfer ${suffix} ${String(index)}`, participantType: 'INDIVIDUAL' } });
     await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id } });
     await prisma.providerSyncRun.create({

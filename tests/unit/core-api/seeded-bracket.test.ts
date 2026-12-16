@@ -116,7 +116,7 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     providerSeasonId: '2025',
     seasonGroupSeatIds,
     providerId: 'provider',
-    providerGroupValues: new Map(),
+    providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('accepts seats set to Season teams of their groups, and a seat emptied', () => {
@@ -182,7 +182,7 @@ describe('a provider\'s seeds loaded into a Season slot\'s seats (10h.2c.4)', ()
   ];
   const slot = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups, seasonGroupSeatIds: ReadonlySet<string> = new Set()): SeasonSlotBracketSeats => ({
     seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
-    seasonGroupSeatIds, providerId: 'provider', providerGroupValues: new Map(),
+    seasonGroupSeatIds, providerId: 'provider', providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('puts each seeded team into the slot\'s seat of its seed in its own conference\'s group', () => {
@@ -232,7 +232,7 @@ describe('a seat whose group the Season sets (10h.3a)', () => {
     sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition',
     seats: [{ ...seat('R32', 'A', 1, 1, 1), slotId: 'R32' }, { ...seat('R32', 'B', 2, 2, 1), slotId: 'R32' }, ...thirds],
     seasonGroupSeatIds: new Set(['T1', 'T2']),
-    seedGroups: groups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', providerId: 'provider', providerGroupValues,
+    seedGroups: groups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', providerId: 'provider', providerGroupValues, providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('takes a third\'s team with its group, a correction of that group, and both cleared together', () => {
