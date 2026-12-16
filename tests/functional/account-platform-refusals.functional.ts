@@ -166,8 +166,8 @@ describe('Root admin platform refusals (#2687)', () => {
 
     expectFunctionalError(tiers, { status: 422, code: 'PLAYER_TIER_PROFILE_NOT_BY_RATING' });
     expectFunctionalError(feed, { status: 422, code: 'PROVIDER_SPORT_MISMATCH' });
-    expect(await db.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { playerPlatformTierProfileId: true, selectedProviderMappingId: true } }))
-      .toEqual({ playerPlatformTierProfileId: null, selectedProviderMappingId: null });
+    expect(await db.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { playerPlatformTierProfileId: true, syncProviders: { select: { syncKind: true } } } }))
+      .toEqual({ playerPlatformTierProfileId: null, syncProviders: [] });
   });
 
   it('refuses a test slot in a league with no current Season with 422 SPORT_LEAGUE_HAS_NO_SEASON', async () => {

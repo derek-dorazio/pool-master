@@ -443,7 +443,7 @@ Timeless, one set per sport league, set by migration (the `add-sport` skill).
 | Model | On screen | What it is | Not to be confused with |
 |---|---|---|---|
 | `Provider`, `ProviderLeague` | Providers page | A data provider with each environment's settings (on or off, base URL, requests a minute), and the provider's own leagues. The API key and webhook secret are secrets, not rows | `SportLeague` |
-| `…ProviderMapping` tables | (not shown) | Every provider key: a league's link to a provider league (the one its sync reads is `selectedProviderMappingId`), a Season's, a slot's, an event's, a Game's, a participant's, a position's, a conference's. Inclusion only: a feed value with no mapping is left out and raised once as a finding (`domain-model-conventions-rules.md` §17 *Provider keys live only in ProviderMapping tables*) | The model row it maps |
+| `…ProviderMapping` tables | (not shown) | Every provider key: a league's link to a provider league (the one each sync kind reads is its `SportLeagueSyncProvider` row), a Season's, a slot's, an event's, a Game's, a participant's, a position's, a conference's. Inclusion only: a feed value with no mapping is left out and raised once as a finding (`domain-model-conventions-rules.md` §17 *Provider keys live only in ProviderMapping tables*) | The model row it maps |
 | `ProviderSyncRun`, `ProviderSyncFinding` | Sync findings | One sync run, and a problem a sync found, one row per kind and subject, raised again by updating its last-seen time. Some findings can be waived by a root admin | An error log |
 
 **Platform definitions, league picks; nothing at sport level** (Derek, 2026-11-18, #1844). A

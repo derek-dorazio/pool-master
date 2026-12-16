@@ -16,6 +16,7 @@ import { buildEventSyncedLeague, buildProviderMapping, buildSportEvent } from '.
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
 /** A second Provider code, for a registry running two providers. */
@@ -132,9 +133,9 @@ describe('IngestionService.listProviders', () => {
 
   it('shows each provider\'s request rate, whether its webhooks are on, and how many active sport leagues its sync creates', async () => {
     const registry = registryWith(fakeSportDataProvider({ providerId: 'balldontlie' }));
-    const nba = buildEventSyncedLeague({ name: 'NBA', selectedProviderMapping: buildProviderMapping() });
+    const nba = buildEventSyncedLeague({ name: 'NBA', eventsMapping: buildProviderMapping() });
     const findEventSynced = jest.fn().mockResolvedValue([
-      buildEventSyncedLeague({ name: 'PGA TOUR', selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }) }),
+      buildEventSyncedLeague({ name: 'PGA TOUR', eventsMapping: buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }) }),
       nba,
     ]);
 
@@ -179,7 +180,7 @@ describe('IngestionService.listProviders', () => {
 
   it('counts each provider\'s rate-limited jobs of the last 24 hours: league jobs by the league\'s sync provider, event jobs by the event\'s provider', async () => {
     const registry = registryWith(fakeSportDataProvider({ providerId: 'balldontlie' }));
-    const nba = buildEventSyncedLeague({ name: 'NBA', selectedProviderMapping: buildProviderMapping() });
+    const nba = buildEventSyncedLeague({ name: 'NBA', eventsMapping: buildProviderMapping() });
     const countByScope = jest.fn().mockResolvedValue([
       { sportLeagueId: nba.id, sportEventId: null, count: 2 },
       { sportLeagueId: null, sportEventId: 'event-bdl', count: 3 },

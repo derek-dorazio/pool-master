@@ -13,7 +13,7 @@
  * would mask real configuration and ingestion defects.
  */
 
-import type { ProviderCode, ProviderEventScope, ProviderRow, SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { syncProviderOf, type ProviderCode, type ProviderEventScope, type ProviderRow, type ProviderSyncKind, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from './provider-interface';
 
 /**
@@ -31,11 +31,14 @@ export class LeagueProviderNotResolvedError extends Error {
   }
 }
 
-/** A sport league as resolving its provider needs it: its selected mapping's provider. */
-export interface LeagueProviderSource<M extends Pick<SportLeagueProviderMapping, 'providerCode' | 'providerName' | 'providerIsEnabled'>> {
+/** A sport league as resolving its provider needs it: the provider mapping each synced kind reads (#3288). */
+export interface LeagueProviderSource<M extends ResolvableMapping> {
   name: string;
-  selectedProviderMapping: M | null;
+  syncProviders: readonly SportLeagueSyncKindProvider<M>[];
 }
+
+/** A provider mapping as resolving its provider needs it. */
+type ResolvableMapping = Pick<SportLeagueProviderMapping, 'providerCode' | 'providerName' | 'providerIsEnabled'>;
 
 export class ProviderRegistry {
   private readonly providers = new Map<ProviderCode, SportDataProvider>();
@@ -73,18 +76,27 @@ export class ProviderRegistry {
   }
 
   /**
-   * The provider a sport league syncs from: the one its selected provider mapping names, with that
-   * mapping. Throws `LeagueProviderNotResolvedError` for a league with no selected mapping, or whose
-   * provider is not running here.
+   * The provider a sport league's sync of `kind` reads (#3288): the one the kind's provider mapping
+   * names, with that mapping. Throws `LeagueProviderNotResolvedError` for a league that does not
+   * sync the kind, or whose provider for it is not running here.
    */
-  forLeague<M extends Pick<SportLeagueProviderMapping, 'providerCode' | 'providerName' | 'providerIsEnabled'>>(league: LeagueProviderSource<M>): { provider: SportDataProvider; mapping: M } {
-    const mapping = league.selectedProviderMapping;
+  forLeague<M extends ResolvableMapping>(league: LeagueProviderSource<M>, kind: ProviderSyncKind): { provider: SportDataProvider; mapping: M } {
+    const mapping = syncProviderOf(league, kind);
     if (mapping === null) {
-      throw new LeagueProviderNotResolvedError(`${league.name} has no selected provider mapping, so no provider syncs it.`, 'SPORT_LEAGUE_NOT_SYNCED');
+      throw new LeagueProviderNotResolvedError(`${league.name} has no provider for its ${kind} sync, so no provider syncs it.`, 'SPORT_LEAGUE_NOT_SYNCED');
     }
+    return this.forMapping(league.name, mapping);
+  }
+
+  /**
+   * The provider of one of a sport league's mappings, whether or not a sync of the league reads it
+   * yet (#2032: a switch's re-map reads the mapping it will switch to). Throws
+   * `LeagueProviderNotResolvedError` when that provider is not running here.
+   */
+  forMapping<M extends ResolvableMapping>(leagueName: string, mapping: M): { provider: SportDataProvider; mapping: M } {
     const provider = this.running({ code: mapping.providerCode, isEnabled: mapping.providerIsEnabled });
     if (provider === null) {
-      throw new LeagueProviderNotResolvedError(`${league.name} syncs from ${mapping.providerName}, which is not running here.`, 'PROVIDER_NOT_FOUND');
+      throw new LeagueProviderNotResolvedError(`${leagueName} syncs from ${mapping.providerName}, which is not running here.`, 'PROVIDER_NOT_FOUND');
     }
     return { provider, mapping };
   }

@@ -36,6 +36,8 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotIdIn } from '../../support/test-slots';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters } from '../helpers';
 import { seedContest, seedLeague } from './postgres-rows';
+import { selectSyncProvider } from '../../support/league-sync';
+import { syncedBy } from '../../support/selected-mapping';
 
 export const YEAR = 2031;
 /** The BALLDONTLIE league each sport a case plays is synced from. */
@@ -118,7 +120,7 @@ export async function afterSportEventsWorlds(): Promise<void> {
   const events = integrationAdapters(prisma).sportEvents;
   for (const { id } of await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: sportLeagueIds } }, select: { id: true } })) await events.delete(id);
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
-  await prisma.sportLeague.updateMany({ where: { id: { in: sportLeagueIds } }, data: { selectedProviderMappingId: null } });
+  await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await prisma.sportLeagueProviderMapping.deleteMany({ where: { sportLeagueId: { in: sportLeagueIds } } });
   await deleteTestSportLeagues(prisma, sportLeagueIds);
 }
@@ -160,7 +162,7 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       if (autoReleaseDays !== undefined) {
         const providerLeague = await prisma.providerLeague.findFirstOrThrow({ where: { code: providerLeagueCodeOf(sportCode), providerId: BALLDONTLIE_TEST_PROVIDER_ID }, select: { id: true } });
         const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: providerLeague.id }, select: { id: true } });
-        await prisma.sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: mapping.id } });
+        await selectSyncProvider(prisma, league.id, mapping.id);
       }
       return { id: league.id, sportId: sport.id, seasonId: await fixtureSeasonId(prisma, league.id, YEAR) };
     },
@@ -224,10 +226,10 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
         isActive,
         currentSeasonId: seasonId,
         autoReleaseDaysBeforeStart: autoReleaseDays ?? null,
-        selectedProviderMapping: autoReleaseDays === undefined ? null : {
+        syncProviders: syncedBy(autoReleaseDays === undefined ? null : {
           id: randomUUID(), providerLeagueId: randomUUID(), providerLeagueCode: providerLeagueCodeOf(sportCode), providerLeagueName: providerLeagueCodeOf(sportCode),
           providerCode: ProviderCode.BALLDONTLIE, providerName: TEST_PROVIDER_ROWS.BALLDONTLIE.name, providerId: SOURCE,
-        },
+        }),
       });
       return { id: league.id, sportId: sport.id, seasonId };
     },

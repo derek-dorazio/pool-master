@@ -15,7 +15,7 @@ import {
 } from '../helpers';
 import { keyedSlotDefinitionId } from '../../support/event-edition';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
-import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { selectSyncProvider, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectSameStatementCount } from '../query-scaling';
 import { putBackCurrentSeasons } from '../../support/current-season';
@@ -53,12 +53,12 @@ async function seededLeague(prisma: PrismaClient, name: string) {
     select: { id: true, currentSeasonId: true, sportLeagueProviderMappings: { select: { id: true } } },
   });
   const [mapping] = league.sportLeagueProviderMappings;
-  await prisma.sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: mapping.id } });
+  await selectSyncProvider(prisma, league.id, mapping.id);
   return {
     id: league.id,
     async restore(addedSeasonId: string | undefined) {
       if (addedSeasonId !== undefined) await removeSeason(prisma, addedSeasonId);
-      await prisma.sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: null } });
+      await selectSyncProvider(prisma, league.id, null);
       await putBackCurrentSeasons(prisma, new Map([[league.id, league.currentSeasonId]]));
     },
   };
@@ -236,7 +236,7 @@ describe('A root admin adds a league\'s next Season', () => {
       expect(await syncJobsFor(prisma, sportLeagueSeasonId)).toEqual([]);
       expect(await prisma.providerSyncFinding.findMany({ where: { sportLeagueId }, select: { kind: true } })).toEqual([]);
     } finally {
-      await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: null } });
+      await selectSyncProvider(prisma, sportLeagueId, null);
       await prisma.sportLeagueProviderMapping.deleteMany({ where: { providerLeagueId: onLoad.id } });
       await prisma.providerLeague.delete({ where: { id: onLoad.id } });
     }

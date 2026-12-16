@@ -3224,6 +3224,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "selectedProviderMapping",
+      "now": 8,
+      "reason": "retired by #3288"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "GolfRoundScoreUploadRequest",
       "now": 7,
       "reason": "retired by #3283"

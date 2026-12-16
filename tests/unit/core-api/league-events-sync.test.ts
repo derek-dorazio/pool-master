@@ -39,6 +39,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer, jobsOfAnswer } from '../../support/job-answers';
+import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
 
 // A sport league's events sync (#1819, #2003): what its job does with the provider's events for
 // each Season it reads, the run it records, how a failure ends it, and the two triggers (the
@@ -195,7 +196,7 @@ function build(options: {
   if (options.wakes !== false) queue.wakes(runner);
   // What the sync tick queues for the leagues' events syncs: one scheduled job each.
   const queueScheduled = () => queue.enqueueAll(options.leagues
-    .filter((league) => league.selectedProviderMapping !== null && league.isActive)
+    .filter((league) => eventsMappingOf(league) !== null && league.isActive)
     .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, {})));
   // What the admin route does with Sync now's job (#3152): queues it under the route's ADMIN start.
   const syncNow = (input: { sportLeagueId: string; sportLeagueSeasonId?: string; requestedByUserId: string }) => {
@@ -213,7 +214,7 @@ function syncedLeague(seasons: Map<string, SyncableSportLeagueSeason[]>, overrid
   const league = buildSportLeague({
     id: randomUUID(),
     name: 'PGA TOUR',
-    selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' }),
+    syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR' })),
     currentSeasonId: own.current.id,
     ...overrides,
   });
@@ -298,7 +299,7 @@ describe('LeagueEventsSync', () => {
 
     it('refuses a league that does not exist with SPORT_LEAGUE_NOT_FOUND and one no provider syncs with SPORT_LEAGUE_NOT_SYNCED', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
-      const unsynced = syncedLeague(seasons, { selectedProviderMapping: null });
+      const unsynced = syncedLeague(seasons, { syncProviders: [] });
       const { syncNow, jobs } = build({ leagues: [unsynced], seasons });
 
       await expect(syncNow({ sportLeagueId: randomUUID(), requestedByUserId: randomUUID() }))
@@ -394,7 +395,7 @@ describe('LeagueEventsSync', () => {
       const own = seasonsOf();
       const loaded = syncedLeague(seasons, {
         name: 'NBA',
-        selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'nba', providerLeagueName: 'NBA', providerSyncStart: ProviderSyncStart.ON_LOAD }),
+        syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nba', providerLeagueName: 'NBA', providerSyncStart: ProviderSyncStart.ON_LOAD })),
       }, own);
       const ratingWeeks = [
         { seasonSlotId: 'week-4', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 4 }, event: { sportEventId: EVENT_4, hasGames: false } },
@@ -460,8 +461,8 @@ describe('LeagueEventsSync', () => {
 
       expect(seasonSchedule.listLeagueTeams.mock.calls).toEqual([[nba.id, own.current.providerSeasonId]]);
       expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written, scope]) => [written, scope])).toEqual([
-        [teams, { sportLeagueSeasonId: own.current.id, providerId: nba.selectedProviderMapping?.providerId, playing: new Set(['14']) }],
-        [[], { sportLeagueSeasonId: own.next.id, providerId: nba.selectedProviderMapping?.providerId, playing: new Set(['14']) }],
+        [teams, { sportLeagueSeasonId: own.current.id, providerId: eventsMappingOf(nba)?.providerId, playing: new Set(['14']) }],
+        [[], { sportLeagueSeasonId: own.next.id, providerId: eventsMappingOf(nba)?.providerId, playing: new Set(['14']) }],
       ]);
       expect(order).toEqual(['slate 2026', `teams ${own.current.id}`, 'slate 2027', `teams ${own.next.id}`]);
     });
@@ -486,7 +487,7 @@ describe('LeagueEventsSync', () => {
         const [[, currentScope]] = seasonTeams.persistSeasonTeams.mock.calls;
         expect([...currentScope.playing].sort()).toEqual(['14', '2']);
         expect(unsourced(findings)).toEqual([]);
-        expect(findings.resolveValuesOfSource).toHaveBeenCalledWith(nba.selectedProviderMapping?.providerId ?? '', { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId: nba.id, providerValues: ['2026'] });
+        expect(findings.resolveValuesOfSource).toHaveBeenCalledWith(eventsMappingOf(nba)?.providerId ?? '', { kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, sportLeagueId: nba.id, providerValues: ['2026'] });
       });
 
       it('reads no regular season again once the started Season has team rows, so the slow whole-season read runs once per Season', async () => {
@@ -564,8 +565,8 @@ describe('LeagueEventsSync', () => {
 
       expect(seasonSchedule.listSeasonEvents.mock.calls).toEqual([[pga.id, '2026'], [pga.id, '2027']]);
       expect(sportEvents.importProviderSeason.mock.calls).toEqual([
-        [{ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, providerId: 'balldontlie', sportLeagueProviderMappingId: pga.selectedProviderMapping?.id, providerEvents: [providerEvent(`${pga.id}-2026`)] }],
-        [{ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, providerId: 'balldontlie', sportLeagueProviderMappingId: pga.selectedProviderMapping?.id, providerEvents: [providerEvent(`${pga.id}-2027`)] }],
+        [{ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, providerId: 'balldontlie', sportLeagueProviderMappingId: eventsMappingOf(pga)?.id, providerEvents: [providerEvent(`${pga.id}-2026`)] }],
+        [{ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, providerId: 'balldontlie', sportLeagueProviderMappingId: eventsMappingOf(pga)?.id, providerEvents: [providerEvent(`${pga.id}-2027`)] }],
       ]);
       expect(sportEvents.keepProviderEventsCurrent.mock.calls).toEqual([
         [{ sportLeagueId: pga.id, providerId: 'balldontlie', providerEvents: [providerEvent(`${pga.id}-2026`)], eventNames: new Map(), slateEvents: new Map() }],
@@ -659,7 +660,7 @@ describe('LeagueEventsSync', () => {
 
       await sync.run({ of: SyncLeagueEventsOf.SEASON, sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
-      expect(importProviderSeason).toHaveBeenCalledWith(expect.objectContaining({ sportLeagueProviderMappingId: pga.selectedProviderMapping?.id }));
+      expect(importProviderSeason).toHaveBeenCalledWith(expect.objectContaining({ sportLeagueProviderMappingId: eventsMappingOf(pga)?.id }));
       expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [{
         kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
         severity: ProviderSyncFindingSeverity.INFO,
@@ -1332,7 +1333,7 @@ describe('LeagueEventsSync', () => {
 
     it('fails at once, recording no run, for a league gone or no longer synced', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
-      const unsynced = syncedLeague(seasons, { selectedProviderMapping: null });
+      const unsynced = syncedLeague(seasons, { syncProviders: []});
       const { sync, syncRuns } = build({ leagues: [unsynced], seasons });
 
       await expect(sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: randomUUID() }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.ADMIN }))
