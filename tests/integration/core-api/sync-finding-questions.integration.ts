@@ -7,6 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
+import { createSlottedEvent } from '../../support/slotted-events';
 import {
   ProviderCode,
   ProviderSyncFindingKind,
@@ -55,11 +56,9 @@ async function providerId(): Promise<string> {
 
 async function eventIn(sportLeagueId: string, championshipYear = 2027): Promise<{ id: string; sportLeagueId: string; sportLeagueSeasonId: string; startDate: Date }> {
   const prisma = getPrisma();
-  return prisma.sportEvent.create({
-    // poolmaster-allow-computed-write: the row needs a start, and these findings questions never read it; no slot sync runs here
-    data: { ...(await freshEventEdition(prisma, { championshipYear, sportLeagueId })), name: `Event ${randomUUID().slice(0, 8)}`, startDate: NOW },
-    select: { id: true, sportLeagueId: true, sportLeagueSeasonId: true, startDate: true },
-  });
+  // An event on a slot of its Season, dated by it; these findings questions never read its start.
+  const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { championshipYear, sportLeagueId })), name: `Event ${randomUUID().slice(0, 8)}`, slots: [{ startsAt: NOW }] });
+  return { id: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId, startDate: event.startDate };
 }
 
 /** A finding labelled by its provider value name, which no question reads: each test names its rows by it. */
