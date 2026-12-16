@@ -416,10 +416,10 @@ export interface SportEventRepository {
   /**
    * Creates the events in one insert, all or none, answering them in the order given (#1253).
    * An event's Season must be its own sport league's: the composite key refuses another's (#2010).
-   * `written` names each event's id in the order given and the jobs written in the same
-   * transaction, such as each new event's lock-time job (#3078): an insert that fails queues nothing.
+   * `written` names each event's id in the order given; the creator derives the new events' locks
+   * in its unit of work (#3111).
    */
-  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]>;
+  createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[] }): Promise<SportEvent[]>;
   /**
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
@@ -1401,10 +1401,10 @@ export interface SportLeagueSeasonRepository {
   findSlotWindowTarget(seasonSlotId: string): Promise<SeasonSlotWindowTarget | null>;
   /**
    * A root admin's date window for a Season slot (#2149): its three columns written together, as the
-   * database check holds them, with the jobs that follow (`SEASON_SLOT_WINDOW_SET`'s lock refresh,
-   * #3078) in the same transaction. The next events sync places by it.
+   * database check holds them. Its locks follow in the writer's unit of work (#3111). The next
+   * events sync places by it.
    */
-  setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void>;
+  setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
 }
 
 /**
@@ -1541,8 +1541,6 @@ export interface SyncedSlotsRecord {
   slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
-  /** The jobs the write carries (#2015, #2689): a slot's new dates recheck reminders and tiebreakers, and a later start reopens live contests. */
-  jobs?: readonly BackgroundJobRequest[];
 }
 
 /** What adding a test slot did: the slot, or why there is none. */

@@ -248,10 +248,6 @@ enum PrismaBackgroundJobType {
   REFRESH_SLOT_TIEBREAKERS
   RECHECK_EVENT_REMINDERS
   SYNC_LEAGUE_ROSTER
-  REFRESH_SLOT_STATUS
-  REFRESH_EVENT_STATUS
-  REFRESH_SEASON_COMPETITION_STATUS
-  REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
   YEAR_IN_REVIEW_EMAILS
   SCORE_GAME_PLAYERS
@@ -4695,7 +4691,7 @@ model SportEvent {
   startDate               DateTime                       @map("start_date") @db.Timestamptz
   /// Source: COMPUTED (`eventDatesFromSlots`; set again when the event completes). Write: SYNCED.
   endDate                 DateTime?                      @map("end_date") @db.Timestamptz
-  /// Source: SYSTEM (the lifecycle scheduler and the automatic release) | ADMIN (release, status edit). Write: UPDATED.
+  /// Source: SYSTEM (`EventLifecycleService`, the one writer: following its slots in the writer's unit of work by `EventDerivations`, #3111, and the automatic release) | ADMIN (release, a slot status set by hand). Write: UPDATED.
   status                  PrismaSportEventStatus         @default(SCHEDULED)
   /// How the event is decided, as its provider's feed names it (#2430): individuals or teams, on
   /// a score or in matches. Null where the feed sends no format (most leagues): then nothing is
@@ -6620,7 +6616,7 @@ model SportLeagueSeasonPhase {
   sportLeaguePhaseId  String                        @map("sport_league_phase_id") @db.Uuid
   /// How far the phase has got this Season (#2153), from its competitions that have a real Season
   /// slot (`seasonPhaseStatusOf`); it moves either way, as they do.
-  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its competitions). Write: SYNCED.
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its competitions, in the same unit of work as their move, #3111). Write: SYNCED.
   status              PrismaSeasonCompetitionStatus @default(SCHEDULED)
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
@@ -6653,7 +6649,7 @@ model SportLeagueSeasonCompetition {
   /// Source: FK (SportLeagueCompetition). Write: ONCE.
   sportLeagueCompetitionId String                        @map("sport_league_competition_id") @db.Uuid
   /// From its real Season slots (`seasonCompetitionStatusOf`); it moves either way, as they do.
-  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its slots). Write: SYNCED.
+  /// Source: COMPUTED (`SeasonCompetitionStatusService`, from its slots, in the writer's unit of work by `EventDerivations`, #3111). Write: SYNCED.
   status                   PrismaSeasonCompetitionStatus @default(SCHEDULED)
   /// The participant who won it; null until COMPLETED, and always null for a competition with no
   /// FINAL slot. Rewritten when the feed corrects the FINAL (CHAMPION_CHANGED), cleared when the
@@ -6779,7 +6775,7 @@ model SportLeagueSeasonCompetitionSlot {
   /// cancelled) stays open: nothing infers it was not played. When an open or live contest covers
   /// it, SLOT_HAS_NO_GAMES tells a root admin once it is the overdue wait past its end
   /// (`provider-findings-check.ts`, #2383), and they cancel or complete it.
-  /// Source: COMPUTED (`SlotStatusService`, from its Matches) | ADMIN (status by hand). Write: SYNCED.
+  /// Source: COMPUTED (`SlotStatusService`, from its Matches, in the writer's unit of work by `EventDerivations`, #3111) | ADMIN (status by hand). Write: SYNCED.
   status                         PrismaSeasonSlotStatus  @default(SCHEDULED)
   /// When a root admin last set the status by hand (#2013), and who; null while its Matches set it.
   /// A refresh that moves the slot on its own clears both.

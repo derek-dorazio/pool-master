@@ -742,7 +742,7 @@ export class InMemorySportEvents {
       // No event here has Season slot starts: the due read is the repository's, tested on Postgres.
       findDraftsWithSlotStartingWithin: async () => [],
       findPreviousEditionIds: async (id) => previousEditionIdsAmong(this.events, id),
-      createMany: async (inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }) => {
+      createMany: async (inputs: readonly SportEventCreate[], written: { ids: readonly string[] }) => {
         // A Season slot belongs to at most one event: its unique key, raised the same way.
         const taken = new Set([...this.slotsByEvent.values()].flat().map((slot) => slot.id));
         for (const slotId of inputs.flatMap((input) => input.seasonSlotIds ?? [])) {
@@ -754,7 +754,6 @@ export class InMemorySportEvents {
           }
           taken.add(slotId);
         }
-        this.backgroundJobs.push(...written.jobs);
         return inputs.map(({ seasonSlotIds, ...input }, index) => {
           const event = this.addEvent({ ...input, status: SPORT_EVENT_INITIAL_STATUS, id: written.ids[index] });
           const slots = this.seasonSlots.filter((slot) => seasonSlotIds?.includes(slot.id));
