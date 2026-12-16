@@ -4,7 +4,7 @@
  * rule A1): the catalog is reference data, narrowed by filters, never paged (§16).
  */
 
-import type { EventWeekName } from '@poolmaster/contract';
+import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   ContestStatus,
@@ -1592,6 +1592,11 @@ export interface NextSeasonFacts {
   sportLeagueName: string;
   /** The mapping its events sync reads (#3288). Null for a league with no feed, which takes no Season. */
   eventsMappingId: string | null;
+  /**
+   * What starts the events sync's provider's syncs (its Provider row's `syncStart`, #3393): a new
+   * Season's events sync is queued only when the clock does. Null with no events sync.
+   */
+  eventsSyncStart: ProviderSyncStart | null;
   /** Latest first, by start. */
   seasons: NextSeasonFactsSeason[];
 }

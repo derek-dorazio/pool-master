@@ -4,7 +4,7 @@
  * over Postgres is proved in provider-document-syncs.integration.ts.
  */
 import { expect } from '@jest/globals';
-import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { NewestProviderDocumentReader, type NewestProviderDocumentQuery } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { buildSportEvent, buildSportLeague } from '../../factories';
 import { DOCUMENT_SEASON_ID, eventsDocumentWire, fieldDocumentWire } from '../../support/provider-documents';
@@ -13,7 +13,7 @@ import { syncedBy } from '../../support/selected-mapping';
 const LOADED_AT = new Date('2027-03-01T12:00:00.000Z');
 const MAPPING = {
   id: 'mapping-tour', providerLeagueId: 'pl-tour', providerLeagueCode: 'tour', providerLeagueName: 'Harbor Tour',
-  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'poolmaster',
+  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.ON_LOAD, providerId: 'poolmaster',
 };
 const LEAGUE = buildSportLeague({ id: 'league-tour', name: 'Harbor Tour', currentSeasonId: 'season-2026', syncProviders: syncedBy(MAPPING)});
 const OWN_EVENT = buildSportEvent({

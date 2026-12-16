@@ -27,7 +27,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         platformScoringProfileId: true,
         platformRatingProfile: { select: { gamesCounted: true, lowestDropped: true, baselineFillPercent: true } },
         // Ratings are worked out from box scores (#3288): the box score sync's provider.
-        syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { providerLeague: { select: { provider: { select: { code: true } } } } }),
+        syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { providerLeague: { select: { provider: { select: { code: true, syncStart: true } } } } }),
       },
     });
     if (league === null) return null;
@@ -37,6 +37,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       platformScoringProfileId: league.platformScoringProfileId,
       ratingProfile: league.platformRatingProfile,
       providerCode: kindMappingOf(league.syncProviders)?.providerLeague.provider.code ?? null,
+      providerSyncStart: kindMappingOf(league.syncProviders)?.providerLeague.provider.syncStart ?? null,
     };
   }
 

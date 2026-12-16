@@ -41,7 +41,7 @@ import {
   isSyncDue,
   playUnderwaySince,
   ProviderSyncKind,
-  ProviderSyncStart,
+  syncsOnSchedule,
   ProviderWebhookEventSet,
   SYNC_TICK_MS,
   syncSeasonStateOf,
@@ -163,7 +163,7 @@ export class SyncTick {
     const everyLeague = await this.withSeasonStates(synced, now, config.seasonLeadDays);
     // Only a provider the clock starts (its `syncStart` is SCHEDULED) has syncs due by it (#3282); every synced
     // league's findings are still checked. Sync now and a load start an ON_LOAD provider's syncs.
-    const leagues = everyLeague.filter((league) => league.pace.provider.syncStart === ProviderSyncStart.SCHEDULED);
+    const leagues = everyLeague.filter((league) => syncsOnSchedule(league.pace.provider.syncStart));
     const [events, field, scores, rosters, boxScores] = await Promise.all([
       config.EVENTS.enabled ? this.eventsJobs(leagues, intervalFor(config.EVENTS), now) : [],
       this.fieldJobs(leagues, intervalFor(config.FIELD), now),

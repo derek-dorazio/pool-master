@@ -92,7 +92,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
                 sportLeague: {
                   select: {
                     // The provider its box score sync reads (#3288).
-                    syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } }),
+                    syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true, syncStart: true } } } } }),
                   },
                 },
               },
@@ -116,6 +116,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
           providerId: providerLeague.provider.id,
           providerCode: providerLeague.provider.code,
           waitMinutes: providerLeague.finalBoxScoreWaitMinutes,
+          syncStart: providerLeague.provider.syncStart,
           // The Game's id at its league's selected mapping (#2678).
           providerGameId: game.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected?.id)?.externalId ?? null,
         },

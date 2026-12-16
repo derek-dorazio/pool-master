@@ -29,6 +29,7 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
   syncProviderOf,
+  syncsOnSchedule,
   isSeasonMissing,
   lastProviderMappedSeason,
   seasonsToSync,
@@ -211,7 +212,9 @@ export class LeagueEventsSync {
       if (ratingWeek !== undefined && ratingSeason?.providerSeasonId != null) {
         synced.push(await this.syncRatingWeek(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId }, ratingWeek));
       }
-      ratingWeekJobs.push(...this.ratingWeekJobs(ratingWeeks));
+      // Only a provider the clock starts has the app queue its syncs: one that starts on load syncs a
+      // week's field and scores when their documents are loaded (#3393).
+      if (syncsOnSchedule(selected.providerSyncStart)) ratingWeekJobs.push(...this.ratingWeekJobs(ratingWeeks));
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, {
         stats: countsOf(synced),

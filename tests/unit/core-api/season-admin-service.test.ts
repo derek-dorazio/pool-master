@@ -7,7 +7,7 @@ import { mockFn } from '../../support/mock-fn';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import type { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
-import { BackgroundJobType } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncStart } from '@poolmaster/shared/domain';
 import { instanceOf } from '../../support/narrow';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 
@@ -36,6 +36,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; eventsMappingId?: s
     sportLeagueId: LEAGUE_ID,
     sportLeagueName: 'FIFA World Cup',
     eventsMappingId: options.eventsMappingId === undefined ? MAPPING_ID : options.eventsMappingId,
+    eventsSyncStart: options.eventsMappingId === null ? null : ProviderSyncStart.SCHEDULED,
     seasons,
   };
   const writes: Array<{ input: NextSeasonCreate; jobs: readonly unknown[] }> = [];
@@ -132,7 +133,7 @@ describe('SeasonAdminService.create', () => {
 
     const id = await service.create(LEAGUE_ID, NEXT, 'admin-1');
 
-    expect(domainEvents.collect).toHaveBeenCalledWith({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: id });
+    expect(domainEvents.collect).toHaveBeenCalledWith({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: id, syncStart: ProviderSyncStart.SCHEDULED });
     expect(writes).toEqual([{ input: { id, sportLeagueId: LEAGUE_ID, sportLeagueProviderMappingId: MAPPING_ID, ...NEXT, createdAt: new Date('2026-12-05T12:00:00Z') }, jobs: [job] }]);
     expect(queued.mock.invocationCallOrder[0]).toBeGreaterThan(repo.createNextSeason.mock.invocationCallOrder[0]);
     expect(logger.info).toHaveBeenCalledWith(

@@ -83,7 +83,8 @@ export class SeasonAdminService {
   async create(sportLeagueId: string, input: NextSeasonInput, userId: string): Promise<string> {
     const facts = await this.requireFacts(sportLeagueId);
     const mappingId = facts.eventsMappingId;
-    if (mappingId === null) {
+    const syncStart = facts.eventsSyncStart;
+    if (mappingId === null || syncStart === null) {
       throw new SportCatalogError(`${facts.sportLeagueName} has no feed, so it takes no Season.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
     }
     if (input.endsAt.getTime() <= input.startsAt.getTime()) {
@@ -115,7 +116,7 @@ export class SeasonAdminService {
 
     const sportLeagueSeasonId = randomUUID();
     const currentSeasonId = await this.currentSeasonAfter(sportLeagueId, { id: sportLeagueSeasonId, startsAt: input.startsAt, endsAt: input.endsAt });
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId });
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId, syncStart });
     const outcome = await this.deps.seasons.createNextSeason({
       id: sportLeagueSeasonId,
       sportLeagueId,

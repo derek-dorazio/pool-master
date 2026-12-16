@@ -29,7 +29,7 @@ import { selectedMappingRow, syncedBy, syncProviderRowsOf } from '../../support/
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const at = (iso: string) => new Date(iso);
 
-const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
+const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true, syncStart: 'SCHEDULED' }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
 /** The mapping as the page reads it: with how its provider's syncs start and its expected gaps between loads. */
 const PAGE_MAPPING = {
   ...SYNCED_TO_BALLDONTLIE,
@@ -80,7 +80,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
 
     const mapping = {
       id: 'mapping-provider-league-pga', providerLeagueId: 'provider-league-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'balldontlie',
+      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: 'SCHEDULED', providerId: 'balldontlie',
       syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
       syncProviderSwitch: { code: 'BALLDONTLIE', isEnabled: true, webhooksEnabled: false },
     };

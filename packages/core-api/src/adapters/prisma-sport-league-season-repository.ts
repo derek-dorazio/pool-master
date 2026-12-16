@@ -33,7 +33,7 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { kindMappingIdOf, kindSyncSelect } from './prisma-sync-provider';
+import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 import { ProviderSyncKind, gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
@@ -194,7 +194,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   }
 
   async findNextSeasonFacts(sportLeagueId: string): Promise<NextSeasonFacts | null> {
-    const league = await this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true, name: true, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } });
+    const league = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      select: { id: true, name: true, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeague: { select: { provider: { select: { syncStart: true } } } } }) },
+      relationLoadStrategy: 'join',
+    });
     if (league === null) return null;
     const mappingId = kindMappingIdOf(league.syncProviders);
     const seasons = await this.prisma.sportLeagueSeason.findMany({
@@ -210,6 +214,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportLeagueId: league.id,
       sportLeagueName: league.name,
       eventsMappingId: mappingId,
+      eventsSyncStart: kindMappingOf(league.syncProviders)?.providerLeague.provider.syncStart ?? null,
       seasons: seasons.map((season) => ({
         id: season.id,
         name: season.name,

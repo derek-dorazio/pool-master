@@ -12,6 +12,7 @@ import {
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
+  ProviderSyncStart,
   JobTrigger,
   Sport,
   SportEventParticipantStatus,
@@ -383,6 +384,24 @@ describe('LeagueEventsSync', () => {
         [BackgroundJobType.SYNC_EVENT_FIELD, EVENT_4, JobTrigger.SYSTEM],
         [BackgroundJobType.SYNC_EVENT_SCORES, EVENT_2, JobTrigger.SYSTEM],
       ]);
+    });
+
+    it('answers no field or scores sync of a named week for a provider whose syncs start on load, whose week documents sync it when loaded', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const own = seasonsOf();
+      const loaded = syncedLeague(seasons, {
+        name: 'NBA',
+        syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nba', providerLeagueName: 'NBA', providerSyncStart: ProviderSyncStart.ON_LOAD })),
+      }, own);
+      const ratingWeeks = [
+        { seasonSlotId: 'week-4', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 4 }, event: { sportEventId: EVENT_4, hasGames: false } },
+        { seasonSlotId: 'week-2', sportLeagueSeasonId: own.current.id, week: { ...week, weekNumber: 2 }, event: { sportEventId: EVENT_2, hasGames: true } },
+      ];
+      const { sync } = build({ leagues: [loaded], seasons, ratingWeeks, regularSeasonGames: [game], wakes: false });
+
+      const answer = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: loaded.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SYSTEM });
+
+      expect(jobsOfAnswer(answer)).toEqual([]);
     });
 
     it('follows an older named week as well as a newer one the feed never finishes (a postponed game), so the stuck week holds up no other, and makes no event when every named week has one', async () => {
