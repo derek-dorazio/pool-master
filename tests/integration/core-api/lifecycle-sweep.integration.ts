@@ -45,7 +45,7 @@ import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPri
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
-import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
+import { dateSyncedSlot, linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
@@ -428,8 +428,9 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const { league } = await seedLeagueWithTeams(1);
     const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.IN_PROGRESS });
     const { sportLeagueSeasonCompetitionSlotId: slotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    // poolmaster-allow-computed-write: a cancelled slot whose start has passed, a state the sweep must read
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { startsAt: new Date(Date.now() - HOUR), status: 'CANCELLED' } });
+    // The slot started an hour ago and a root admin called it off.
+    await dateSyncedSlot(getPrisma(), slotId, { startsAt: new Date(Date.now() - HOUR), endsAt: new Date(Date.now() + 2 * HOUR) });
+    await setSlotStatusByHand(getPrisma(), [slotId], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
     const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN);
 
     await lifecycleSweep(new Date()).sweep();

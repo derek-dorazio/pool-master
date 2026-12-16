@@ -16,7 +16,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { sportPlay } from '../support/sport-play';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
 import { createSlottedEvent } from '../support/slotted-events';
-import { createMatchRow } from '../support/match-rows';
+import { createMatchRow, readMatchRow } from '../support/match-rows';
 import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 
 export const DAY = 24 * 60 * 60 * 1000;
@@ -113,7 +113,12 @@ export async function seedTiers(sportEventId: string, field: readonly { id: stri
  * the sync leaves it (#2007), and its last kickoff the slot's tiebreaker game (#2048). With `played`, the first that many games are final, the home team
  * winning 20-17.
  */
-export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1 }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number }) {
+/**
+ * With `final`, a two-game week is a knockout: round 2's final is loaded first with no teams, and
+ * each game is loaded advancing into it (the first's winner to side 2, the second's to side 1), so
+ * a played game's result fills the final's side as the result writer does.
+ */
+export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean }) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
@@ -137,6 +142,10 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
     status,
   });
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
+  const finalRound = withFinal ? await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 2 } } }) : null;
+  const finalMatch = finalRound === null ? null : await createMatchRow(prisma, {
+    sportEventId: event.id, sportEventRoundId: finalRound.id, sportEventSlotId: finalRound.sportEventSlotId, matchNumber: games + 1, isNeutralSite: true, teams: [null, null],
+  });
   const matches = [];
   for (let matchNumber = 1; matchNumber <= games; matchNumber += 1) {
     const team = async (side: string) => {
@@ -156,10 +165,11 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
       scheduledDate: new Date(startDate.getTime() + (matchNumber - 1) * HOUR),
       ...(final ? { result: { winnerSideNumber: 2, scores: [17, 20] } } : {}),
       providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId: `${suffix}-${String(matchNumber)}` },
+      ...(finalMatch !== null && { advancesTo: { matchId: finalMatch.id, sideNumber: matchNumber === 1 ? 2 : 1 } }),
     });
     matches.push(match);
   }
   // The week's last kickoff is its tiebreaker game, as the rule the sync's bracket load queues names it (#2048).
   await applySlotTiebreakerRule(event.id);
-  return { event, games: matches };
+  return { event, games: matches, final: finalMatch === null ? null : await readMatchRow(prisma, finalMatch.id) };
 }
