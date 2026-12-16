@@ -5,7 +5,9 @@ import type {
   AdminOverrideRecord,
   AdminOverrideStoredValue,
   AdminOverrideSubject,
+  BackgroundJobStarter,
   EventName,
+  Sport,
   StandingAdminOverride,
 } from '../domain';
 
@@ -14,6 +16,21 @@ export interface StandingAdminOverrideOfEvent extends StandingAdminOverride {
   sportEventId: string;
   /** The event's shown name (#2314). */
   sportEventName: EventName;
+}
+
+/**
+ * A standing override as the list of every one reads it (#3283): where it is, who entered it, and
+ * the sync run and the open finding a row links out to.
+ */
+export interface ListedStandingAdminOverride extends StandingAdminOverrideOfEvent {
+  /** The sport league of its event, and what a link to one of its events names the sport by. */
+  sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
+  /** Who entered it, named as screens name a person; null when that account is gone. */
+  enteredBy: BackgroundJobStarter | null;
+  /** The latest sync run that raised a finding about it: the run that last met it with a different value. Null when none has. */
+  lastSyncRunId: string | null;
+  /** Its open finding (the feed disagrees with it); null while none is open. */
+  openFindingId: string | null;
 }
 
 /** A root admin's new entry: it opens standing, and its status is the owner's to write. */
@@ -60,6 +77,11 @@ export interface AdminOverrideRepository {
    * reaches. Oldest entry first.
    */
   standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]>;
+  /**
+   * Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry
+   * first (#3283): what a root admin holds by hand. One read, however many.
+   */
+  standingOverrides(): Promise<ListedStandingAdminOverride[]>;
   /** The standing override of one fact of one row; null when none stands. */
   standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null>;
   /** One override by its id, standing or closed; null for no such override. */

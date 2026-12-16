@@ -49,9 +49,10 @@ function setup() {
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const saveSidePeriodScores = jest.fn(async () => undefined);
   const sidePeriodScoresResettle = jest.fn(async () => true);
+  const findBySportEvents = jest.fn(async (_ids: readonly string[]) => matches);
   const accesses = createAdminOverrideFactAccesses({
     derivations: recordingDerivations(),
-    matches: { findBySportEvent: async () => matches },
+    matches: { findBySportEvent: async () => matches, findBySportEvents },
     bracket: { updateMatch },
     games: { applySync },
     results: { saveSidePeriodScores, sidePeriodScoresResettle },
@@ -77,7 +78,7 @@ function setup() {
     closedValue: null,
     ...overrides,
   });
-  return { accesses, override, match, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresResettle };
+  return { accesses, override, match, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresResettle, findBySportEvents };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -88,6 +89,19 @@ describe('a Game\'s kickoff, for the override actions', () => {
     expect((await kickoff.read(override())).value).toEqual({ at: KICKOFF, precision: StartPrecision.DATE_TIME });
     expect((await kickoff.read(override({ gameId: 'game-2', subjectId: 'game-2' }))).value).toBeNull();
     await expect(kickoff.read(override({ gameId: 'no-such-game' }))).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+  });
+
+  it('reads many overrides\' kickoffs by override id in one read of their events\' brackets, none read for no overrides, and fails on an override whose Game the events do not hold, naming it', async () => {
+    const { accesses, override, findBySportEvents } = setup();
+    const kickoff = accesses[AdminOverrideFact.GAME_KICKOFF];
+
+    const values = await kickoff.readValues([override(), override({ id: 'override-2', gameId: 'game-2', subjectId: 'game-2' })]);
+
+    expect([...values]).toEqual([['override-1', { at: KICKOFF, precision: StartPrecision.DATE_TIME }], ['override-2', null]]);
+    expect(findBySportEvents.mock.calls).toEqual([[[EVENT_ID]]]);
+    await expect(kickoff.readValues([])).resolves.toEqual(new Map());
+    expect(findBySportEvents).toHaveBeenCalledTimes(1);
+    await expect(kickoff.readValues([override({ gameId: 'no-such-game' })])).rejects.toThrow(/Override override-1 names Game no-such-game/);
   });
 
   it('clears Game 1\'s kickoff on its match and a later Game\'s on the Game itself, as the admin\'s write, and writes a kickoff back the same two ways', async () => {
@@ -128,6 +142,15 @@ describe('a side\'s period scores, for the override actions', () => {
     expect((await periods.read(override(ofSide(1)))).value).toEqual(QUARTERS);
     expect((await periods.read(override(ofSide(2)))).value).toBeNull();
     expect((await periods.read(override(ofSide(9)))).value).toBeNull();
+  });
+
+  it('reads many sides\' periods of play by override id in one read, each without its shoot-out and null for a side with none', async () => {
+    const { accesses, override, findBySportEvents } = setup();
+
+    const values = await accesses[AdminOverrideFact.GAME_PERIOD_SCORES].readValues([override(ofSide(1)), override({ ...ofSide(2), id: 'override-2' })]);
+
+    expect([...values]).toEqual([['override-1', QUARTERS], ['override-2', null]]);
+    expect(findBySportEvents).toHaveBeenCalledTimes(1);
   });
 
   it('writes the side\'s whole set through the match results\' one-side write, an empty set for none, and fails for an override naming no side, which the database never holds', async () => {
