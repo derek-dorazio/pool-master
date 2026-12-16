@@ -180,6 +180,21 @@ export class PrismaSportRepository implements SportRepository {
   }
 }
 
+/**
+ * Maps a sport league to a provider league where it is not yet, and answers the mapping's id: the
+ * one insert of `SportLeagueProviderMapping` outside migrations, which choosing a sync's provider
+ * league and a re-map onto one both call (#3288). The unique key decides what is missing.
+ */
+async function ensureProviderMapping(prisma: Pick<RepositoryTransactionClient, 'sportLeagueProviderMapping'>, sportLeagueId: string, providerLeagueId: string): Promise<string> {
+  const mapping = await prisma.sportLeagueProviderMapping.upsert({
+    where: { sportLeagueId_providerLeagueId: { sportLeagueId, providerLeagueId } },
+    create: { sportLeagueId, providerLeagueId },
+    update: {},
+    select: { id: true },
+  });
+  return mapping.id;
+}
+
 export class PrismaSportLeagueRepository implements SportLeagueRepository {
   constructor(private readonly prisma: Db, private readonly locks: RowLocks) {}
 
@@ -242,19 +257,18 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     const row = await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.$transaction(async (tx) => {
       await tx.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: id, syncKind: { in: [...syncKinds] } } });
       if (providerLeagueId !== null) {
-        const mapping = await tx.sportLeagueProviderMapping.upsert({
-          where: { sportLeagueId_providerLeagueId: { sportLeagueId: id, providerLeagueId } },
-          create: { sportLeagueId: id, providerLeagueId },
-          update: {},
-          select: { id: true },
-        });
+        const sportLeagueProviderMappingId = await ensureProviderMapping(tx, id, providerLeagueId);
         await tx.sportLeagueSyncProvider.createMany({
-          data: syncKinds.map((syncKind) => ({ sportLeagueId: id, syncKind, sportLeagueProviderMappingId: mapping.id })),
+          data: syncKinds.map((syncKind) => ({ sportLeagueId: id, syncKind, sportLeagueProviderMappingId })),
         });
       }
       return tx.sportLeague.findUniqueOrThrow({ where: { id }, include: SYNC_PROVIDER_SELECT });
     }));
     return toSportLeague(row);
+  }
+
+  async ensureMapping(id: string, providerLeagueId: string): Promise<string> {
+    return ensureProviderMapping(this.prisma, id, providerLeagueId);
   }
 
   async findSyncKindOffer(id: string, providerLeagueId: string): Promise<SyncKindOffer> {
@@ -528,6 +542,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
           // The provider league and its provider ride on this read (#3383): the event's reads work for them.
           providerLeague: { select: PROVIDER_LEAGUE_WITH_PROVIDER_SELECT },
           seasonMappings: { where: { season: { sportEvents: { some: { id: sportEventId } } } }, select: { providerSeasonId: true } },
+          // The event's own Games' ids here (#3288): what a document of the Season's games is cut to. A moved Game's place is its newer one's.
+          gameMappings: { where: { game: { movedToGameId: null, match: { sportEventId } } }, select: { externalId: true }, orderBy: { externalId: 'asc' } },
           slotMappings: {
             // Every place the league's mapping names: the event's slots' give its places, and all of
             // them the season types the league's games are asked for by (#2442). Its date window
@@ -564,6 +580,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         const week = calendarWeekOf({ ...seasonSlot, definition: { ...seasonSlot.definition, providerMappings: seasonSlot.definition.providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === league.id) } });
         return week === null ? [] : [{ seasonSlotId: seasonSlot.id, week }];
       }),
+      gameExternalIds: league.gameMappings.map((mapping) => mapping.externalId),
     };
   }
 

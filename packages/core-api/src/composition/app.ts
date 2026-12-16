@@ -898,8 +898,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     boxScores: gameBoxScoreSync,
     jobs: backgroundJobs,
   });
+  // A league's identity rows at a provider naming our keys (#3282): the root admin's action, and a re-map onto such a provider (#3288).
+  const providerIdentityMappings = new ProviderIdentityMappingService({
+    mappings: adapters.providerDefinitionMappings,
+    findings: syncFindings,
+    logger: app.log,
+  });
   // A provider switch's re-map (#2032), queued by a root admin before the switch.
   const providerRemap = new ProviderRemapService({
+    identity: providerIdentityMappings,
+    providerLeagues: sportEventServices.sportLeagues,
     now: now,
     remap: adapters.providerRemap,
     sportLeagues: adapters.sportLeagues,
@@ -1094,11 +1102,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings: syncFindings }),
     sportLeaguePageService,
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
-    providerIdentityMappingService: new ProviderIdentityMappingService({
-      mappings: adapters.providerDefinitionMappings,
-      findings: syncFindings,
-      logger: app.log,
-    }),
+    providerIdentityMappingService: providerIdentityMappings,
   });
   const profiles = createProfileServices(adapters, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });

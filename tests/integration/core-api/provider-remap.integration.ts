@@ -6,6 +6,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  AdminOverrideFact,
+  AdminOverrideKind,
   BackgroundJobType,
   StartPrecision,
   SyncSwitchNewProviderValue,
@@ -24,6 +26,7 @@ import {
   eventDatesFromSlots,
 } from '@poolmaster/shared/domain';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
@@ -32,6 +35,8 @@ import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingesti
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
+import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import type { SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -47,7 +52,7 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -120,6 +125,11 @@ function findingsService() {
   });
 }
 
+/** The identity action's own service, which a re-map onto a provider naming our keys writes through (#3288). */
+function identityMappings() {
+  return new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getPrisma()), findings: findingsService() });
+}
+
 function remapService(now: () => Date = () => NOW) {
   const prisma = getPrisma();
   return new ProviderRemapService({
@@ -128,6 +138,8 @@ function remapService(now: () => Date = () => NOW) {
     // The new provider league's reads, as test data: within one provider nothing reads them.
     schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
+    identity: identityMappings(),
+    providerLeagues: integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues,
     jobs: testJobQueue(),
     now,
   });
@@ -148,6 +160,8 @@ async function runRemapJob(
     sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
     schedule: { listSeasonGamesAt: () => Promise.resolve([...seasonGames]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
+    identity: identityMappings(),
+    providerLeagues: integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues,
     jobs: jobs.queue,
     now,
   });
@@ -365,7 +379,8 @@ describe('Provider switch (#2032)', () => {
       { sportLeagueProviderMappingId: league.currentMappingId, sportLeagueSeasonCompetitionSlotId: bowl, externalId: 'g-501' },
       { sportLeagueProviderMappingId: league.nextMappingId, sportLeagueSeasonCompetitionSlotId: bowl, externalId: 'g-501' },
     ]));
-    expect(outcome.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 1, playersMapped: 0, gamesMapped: 0 }));
+    // A vendor names no key of ours, so its re-map writes no identity row (#3288).
+    expect(outcome.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 1, playersMapped: 0, gamesMapped: 0, identityMappingsAdded: null }));
 
     // A second run finds it confirmed already and writes nothing more.
     const again = await remapService().run({ sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId });
@@ -374,18 +389,18 @@ describe('Provider switch (#2032)', () => {
 });
 
 describe('The re-map\'s reads (#2032)', () => {
-  it('lists the provider leagues a league is mapped to, its own and the new one, and none of another league\'s', async () => {
+  it('answers no re-map for a provider league the league is not mapped to, and a kickoff override on a Game with no id at the new provider with no game or Season id there (#3288)', async () => {
     const league = await footballLeague();
-    // A second league mapped to the same two provider leagues: its rows must not be counted.
-    await footballLeague();
-    const repository = new PrismaProviderRemapRepository(getPrisma());
-    const current = await getPrisma().sportLeagueProviderMapping.findUniqueOrThrow({ where: { id: league.currentMappingId }, select: { providerLeagueId: true } });
+    const prisma = getPrisma();
+    const { repository, to } = await remapMappings(league);
+    const unmapped = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'nba', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } });
+    const { gameId } = await mappedGame(league, 'g-unread');
+    const admin = await createTestUser({ isRootAdmin: true });
+    const override = await new PrismaAdminOverrideRepository(getAppPrisma()).open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.user.id, enteredAt: NOW, note: 'Kickoff from the league\'s site' });
+    await prisma.sportLeagueSeasonProviderMapping.deleteMany({ where: { sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId } });
 
-    const mapped = await repository.findMappedProviderLeagueIds(league.id);
-
-    expect(new Set(mapped)).toEqual(new Set([current.providerLeagueId, league.nextProviderLeagueId]));
-    expect(mapped).toHaveLength(2);
-    expect(await repository.findMappedProviderLeagueIds(randomUUID())).toEqual([]);
+    await expect(repository.findLatestRemap(league.id, unmapped.id)).resolves.toBeNull();
+    await expect(repository.findKickoffOverridesAt(to)).resolves.toEqual([{ adminOverrideId: override.id, kickoff: null, externalIdAtTarget: null, providerSeasonIdAtTarget: null }]);
   });
 
   it('reads a league\'s data, Games, players and confirmed slot games in the same number of queries whatever their count', async () => {

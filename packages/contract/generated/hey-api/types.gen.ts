@@ -10097,7 +10097,7 @@ export type SyncProviderChangeDto = {
         rankedTopN: number;
     }>;
     /**
-     * Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one.
+     * Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now.
      */
     remapOffered: boolean;
     /**
@@ -13423,6 +13423,18 @@ export type ProviderIdentityMappingsResponse = {
          * Event ids added: each of the league's events, read by its own id at the provider (#3288).
          */
         events: number;
+        /**
+         * Participant ids added: each of the league's participants with no id at the provider yet, read there by its own id (#3288).
+         */
+        participants: number;
+        /**
+         * Game ids added: each of the league's Games, read by its own id at the provider (#3288).
+         */
+        games: number;
+        /**
+         * Season ids added: each of the league's Seasons with no id at the provider yet, read there by its own id (#3288). A Season given an id there by a root admin keeps it.
+         */
+        seasons: number;
     };
 };
 
@@ -49195,6 +49207,10 @@ export type ProviderDocumentLoadResponse = {
      * How many syncs of the document's kind the load queued: one for each Season or event it is for. Follow them on Activity.
      */
     syncsQueued: number;
+    /**
+     * Each game a game scores document names that no Game of a league syncing its scores from the provider league holds an id for (#3288): left out of every event's scores, never placed by its teams. Empty for every other document.
+     */
+    gamesNotHeld: Array<string>;
 };
 
 /**

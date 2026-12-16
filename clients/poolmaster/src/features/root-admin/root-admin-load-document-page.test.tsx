@@ -50,7 +50,7 @@ describe('Load a document page', () => {
   });
 
   it('loads a chosen document as the file holds it, then shows how many syncs were queued and the way to Activity', async () => {
-    mocks.loadProviderDocument.mockResolvedValue({ data: { providerDocumentId: 'document-1', syncsQueued: 2 }, status: 202 });
+    mocks.loadProviderDocument.mockResolvedValue({ data: { providerDocumentId: 'document-1', syncsQueued: 2, gamesNotHeld: [] }, status: 202 });
     renderPage();
 
     expect(screen.getByTestId('root-admin-load-document-submit')).toBeDisabled();
@@ -133,7 +133,7 @@ describe('Load a document page', () => {
   });
 
   it('says one sync was queued in the singular, and "Load another document" returns to the choose step', async () => {
-    mocks.loadProviderDocument.mockResolvedValue({ data: { providerDocumentId: 'document-1', syncsQueued: 1 }, status: 202 });
+    mocks.loadProviderDocument.mockResolvedValue({ data: { providerDocumentId: 'document-1', syncsQueued: 1, gamesNotHeld: [] }, status: 202 });
     renderPage();
 
     await userEvent.upload(screen.getByTestId('root-admin-load-document-file'), fileOf(JSON.stringify(DOCUMENT)));
@@ -145,6 +145,30 @@ describe('Load a document page', () => {
 
     expect(screen.queryByTestId('root-admin-load-document-loaded')).not.toBeInTheDocument();
     expect(screen.getByTestId('root-admin-load-document-file')).toBeInTheDocument();
+  });
+
+  it('lists each game the document names that the API says no event has, and says nothing of them when there are none', async () => {
+    mocks.loadProviderDocument.mockResolvedValue({ data: { providerDocumentId: 'document-1', syncsQueued: 1, gamesNotHeld: ['game-8', 'game-9'] }, status: 202 });
+    renderPage();
+
+    await userEvent.upload(screen.getByTestId('root-admin-load-document-file'), fileOf(JSON.stringify(DOCUMENT)));
+    await waitFor(() => expect(screen.getByTestId('root-admin-load-document-submit')).toBeEnabled());
+    await userEvent.click(screen.getByTestId('root-admin-load-document-submit'));
+
+    expect(await screen.findByTestId('root-admin-load-document-games-not-held'))
+      .toHaveTextContent('2 games in the document are not a game of any event, so no scores were taken for them: game-8, game-9.');
+  });
+
+  it('names one game the API says no event has in the singular', async () => {
+    mocks.loadProviderDocument.mockResolvedValue({ data: { providerDocumentId: 'document-1', syncsQueued: 1, gamesNotHeld: ['game-8'] }, status: 202 });
+    renderPage();
+
+    await userEvent.upload(screen.getByTestId('root-admin-load-document-file'), fileOf(JSON.stringify(DOCUMENT)));
+    await waitFor(() => expect(screen.getByTestId('root-admin-load-document-submit')).toBeEnabled());
+    await userEvent.click(screen.getByTestId('root-admin-load-document-submit'));
+
+    expect(await screen.findByTestId('root-admin-load-document-games-not-held'))
+      .toHaveTextContent('1 game in the document is not a game of any event, so no scores were taken for it: game-8.');
   });
 
   it('shows the API\'s refusal and saves no file when nothing was loaded for the sync', async () => {

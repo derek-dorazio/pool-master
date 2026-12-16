@@ -47,9 +47,10 @@ export interface ProviderDocumentEventTarget {
   sportEventId: string;
 }
 
-/** One of our Games a box score document has a line for, with its event. */
+/** One of our Games a box score or game scores document names, with its event and the id it is named by. */
 export interface ProviderDocumentGameTarget extends ProviderDocumentEventTarget {
   sportEventRoundMatchGameId: string;
+  providerGameId: string;
 }
 
 /** When a provider league's newest document of a sync kind was loaded. */
@@ -92,8 +93,9 @@ export interface ProviderDocumentRepository {
    */
   findEventTargets(providerLeagueId: string, kind: ProviderSyncKind, eventReadId: string): Promise<ProviderDocumentEventTarget[]>;
   /**
-   * The Games the provider league names by these ids, of leagues whose box score sync reads a
-   * mapping to it (#3288), each with its event: what a box score document's load syncs.
+   * The Games the provider league names by these ids, of leagues whose sync of `kind` reads a
+   * mapping to it (#3288), each with its event: what a box score or game scores document's load syncs.
+   * A moved Game's place is its newer one's.
    */
-  findGameTargets(providerLeagueId: string, providerGameIds: readonly string[]): Promise<ProviderDocumentGameTarget[]>;
+  findGameTargets(providerLeagueId: string, kind: typeof ProviderSyncKind.SCORES | typeof ProviderSyncKind.BOX_SCORES, providerGameIds: readonly string[]): Promise<ProviderDocumentGameTarget[]>;
 }

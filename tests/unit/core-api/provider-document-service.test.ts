@@ -68,10 +68,18 @@ function syncedEvent(overrides: Partial<SportEvent> = {}): SportEvent {
   return buildSportEvent({ id: randomUUID(), status: SportEventStatus.IN_PROGRESS, syncProviderId: 'poolmaster', ...overrides });
 }
 
+/** A Game of the event, named `providerGameId` by the provider league. */
+function gameOf(event: SportEvent, providerGameId: string): ProviderDocumentGameTarget {
+  return { sportLeagueId: event.sportLeagueId, sportEventId: event.id, sportEventRoundMatchGameId: randomUUID(), providerGameId };
+}
+
+/** A final game of a game scores document. */
+function scoredGame(providerGameId: string) {
+  return { providerGameId, homeTeamExternalId: 'home', awayTeamExternalId: 'away', state: 'FINAL' as const, homeScore: 21, awayScore: 17 };
+}
+
 function setup({
   providers = [POOLMASTER] as ProviderSettings[], events = [] as SportEvent[], seasons = [] as { sportLeagueId: string; sportLeagueSeasonId: string }[], games = [] as ProviderDocumentGameTarget[],
-  /** Whether a FIELD document is loaded for the id an event-scoped document names. */
-  fieldLoaded = true,
   allowsTestData = true,
 } = {}) {
   // The rows as the load's own reads find them (#3383): a league by its provider's and its own code, a provider by its code.
@@ -93,8 +101,9 @@ function setup({
     store: jest.fn((write: ProviderDocumentWrite, jobs: readonly BackgroundJobRequest[]) => { stored.push({ write, jobs }); return Promise.resolve({ id: 'doc-1' }); }),
     findSeasonTargets: jest.fn().mockResolvedValue(seasons),
     findEventTargets: jest.fn().mockResolvedValue(events.map((event) => ({ sportLeagueId: event.sportLeagueId, sportEventId: event.id }))),
-    findGameTargets: jest.fn().mockResolvedValue(games),
-    findNewest: jest.fn().mockResolvedValue(fieldLoaded ? { id: 'field-1', shapeVersion: 1, document: fieldDocumentWire(), loadedAt: NOW } : null),
+    // The Games named by the ids asked, as the read answers them.
+    findGameTargets: jest.fn((_providerLeagueId: string, _kind: ProviderSyncKind, ids: readonly string[]) => Promise.resolve(games.filter((game) => ids.includes(game.providerGameId)))),
+    findNewest: jest.fn(),
   };
   const resolveLoadOverdueOfLoad = jest.fn((_providerId: string, _load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }) => Promise.resolve(0));
   const service = calledVia(new ProviderDocumentService({
@@ -118,7 +127,7 @@ describe('ProviderDocumentService.load', () => {
 
     const loaded = await load(wire);
 
-    expect(loaded).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 2 });
+    expect(loaded).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 2, gamesNotHeld: [] });
     expect(documents.findSeasonTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.EVENTS, DOCUMENT_SEASON_ID);
     expect(stored).toHaveLength(1);
     expect(stored[0].write).toEqual({ providerLeagueId: LEAGUE.id, scope: { syncKind: 'EVENTS', providerSeasonId: DOCUMENT_SEASON_ID }, shapeVersion: 1, document: wire, loadedByUserId: ADMIN, loadedAt: NOW });
@@ -176,9 +185,9 @@ describe('ProviderDocumentService.load', () => {
   it('queues a SCORES sync only for the events that take scores now', async () => {
     const playing = syncedEvent();
     const cancelled = syncedEvent({ status: SportEventStatus.CANCELLED });
-    const { load, stored } = setup({ events: [playing, cancelled] });
+    const { load, stored } = setup({ events: [playing, cancelled], games: [gameOf(playing, 'game-1'), gameOf(cancelled, 'game-2')] });
 
-    await load(scoresDocumentWire());
+    await load(scoresDocumentWire({ scores: { category: 'GAME', games: [scoredGame('game-1'), scoredGame('game-2')] } }));
 
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.SYNC_EVENT_SCORES, { of: 'OWN_RUN', sportEventId: playing.id }]]);
   });
@@ -186,16 +195,16 @@ describe('ProviderDocumentService.load', () => {
   it('queues one box score sync for each event the document\'s lines name a Game of, with that event\'s Games in id order', async () => {
     const [eventA, eventB, sportLeagueId] = [randomUUID(), randomUUID(), randomUUID()];
     const games = [
-      { sportLeagueId, sportEventId: eventA, sportEventRoundMatchGameId: randomUUID() },
-      { sportLeagueId, sportEventId: eventA, sportEventRoundMatchGameId: randomUUID() },
-      { sportLeagueId, sportEventId: eventB, sportEventRoundMatchGameId: randomUUID() },
+      { sportLeagueId, sportEventId: eventA, sportEventRoundMatchGameId: randomUUID(), providerGameId: 'game-1' },
+      { sportLeagueId, sportEventId: eventA, sportEventRoundMatchGameId: randomUUID(), providerGameId: 'game-1' },
+      { sportLeagueId, sportEventId: eventB, sportEventRoundMatchGameId: randomUUID(), providerGameId: 'game-2' },
     ];
     const line = (providerGameId: string) => ({ providerGameId, playerExternalId: 'p-1', playerName: null, teamExternalId: null, stats: [] });
     const { load, stored, documents } = setup({ games });
 
     await load(boxScoresDocumentWire({ lines: [line('game-1'), line('game-1'), line('game-2')] }));
 
-    expect(documents.findGameTargets).toHaveBeenCalledWith(LEAGUE.id, ['game-1', 'game-2']);
+    expect(documents.findGameTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.BOX_SCORES, ['game-1', 'game-2']);
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.SYNC_EVENT_BOX_SCORES, { sportLeagueId, sportEventId: eventA, sportEventRoundMatchGameIds: [games[0].sportEventRoundMatchGameId, games[1].sportEventRoundMatchGameId].sort() }],
       [BackgroundJobType.SYNC_EVENT_BOX_SCORES, { sportLeagueId, sportEventId: eventB, sportEventRoundMatchGameIds: [games[2].sportEventRoundMatchGameId] }],
@@ -207,7 +216,7 @@ describe('ProviderDocumentService.load', () => {
     const found = setup({ seasons });
     const unknown = setup({ providers: [{ ...POOLMASTER, leagues: [] }] });
 
-    await expect(found.load(eventsDocumentWire())).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1 });
+    await expect(found.load(eventsDocumentWire())).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1, gamesNotHeld: [] });
     await expect(unknown.load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_LEAGUE_NOT_FOUND' });
 
     expect(found.findLeagueByCode).toHaveBeenCalledTimes(1);
@@ -215,18 +224,20 @@ describe('ProviderDocumentService.load', () => {
     expect(unknown.findByCode).toHaveBeenCalledTimes(1);
   });
 
-  it('takes game scores once a FIELD document is loaded under the same id, and scores that are not by game with none', async () => {
-    const playing = syncedEvent();
-    const withField = setup({ events: [playing] });
-    const strokePlay = setup({ events: [playing], fieldLoaded: false });
+  it('syncs game scores only for the events whose own Games the document names, with no FIELD document loaded, and lists each game no Game holds; scores not by game need no Game (#3288)', async () => {
+    const [named, unnamed] = [syncedEvent(), syncedEvent()];
+    const games = setup({ events: [named, unnamed], games: [gameOf(named, 'game-1')] });
+    const strokePlay = setup({ events: [named] });
 
-    await withField.load(scoresDocumentWire());
-    await strokePlay.load(scoresDocumentWire({ scores: { category: 'GOLF', externalEventId: '2026', rounds: [] } }));
+    const loaded = await games.load(scoresDocumentWire({ scores: { category: 'GAME', games: [scoredGame('game-1'), scoredGame('game-9'), scoredGame('game-1')] } }));
+    const golf = await strokePlay.load(scoresDocumentWire({ scores: { category: 'GOLF', externalEventId: '2026', rounds: [] } }));
 
-    expect(withField.documents.findNewest).toHaveBeenCalledWith([LEAGUE.id], { syncKind: 'FIELD', eventReadId: '2026' });
-    expect(withField.stored).toHaveLength(1);
-    expect(strokePlay.documents.findNewest).not.toHaveBeenCalled();
-    expect(strokePlay.stored).toHaveLength(1);
+    expect(games.documents.findGameTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.SCORES, ['game-1', 'game-9']);
+    expect(games.stored[0].jobs.map((job) => job.payload)).toEqual([{ of: 'OWN_RUN', sportEventId: named.id }]);
+    expect(loaded).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1, gamesNotHeld: ['game-9'] });
+    expect(games.documents.findNewest).not.toHaveBeenCalled();
+    expect(strokePlay.documents.findGameTargets).not.toHaveBeenCalled();
+    expect(golf).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1, gamesNotHeld: [] });
   });
 
   it('resolves the load overdue findings about its kind in the leagues it is for, each league once, under the provider\'s row', async () => {
@@ -256,7 +267,7 @@ describe('ProviderDocumentService.load', () => {
     it('loads where the environment allows test data', async () => {
       const { load, stored } = setup({ providers: [TEST_DATA], seasons });
 
-      await expect(load(eventsDocumentWire({ providerCode: 'TEST_DATA' }))).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1 });
+      await expect(load(eventsDocumentWire({ providerCode: 'TEST_DATA' }))).resolves.toEqual({ providerDocumentId: 'doc-1', syncsQueued: 1, gamesNotHeld: [] });
       expect(stored).toHaveLength(1);
     });
 
@@ -287,7 +298,7 @@ describe('ProviderDocumentService.load', () => {
       ['a Season id no syncing league has', {}, eventsDocumentWire(), 422, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', 'No league syncing from PoolMaster Harbor Tour has a Season with the provider id "2026". Give the Season that id first.'],
       ['an id no synced event is read by', {}, fieldDocumentWire(), 422, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', 'No event synced from PoolMaster Harbor Tour is read by the id "open-1". Load the EVENTS document that states it first.'],
       ['an event whose status takes no sync of the kind', { events: [syncedEvent({ status: SportEventStatus.CANCELLED })] }, fieldDocumentWire(), 422, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', 'No event read by the id "open-1" takes a FIELD sync now.'],
-      ['game scores under an id with no FIELD document loaded', { events: [syncedEvent()], fieldLoaded: false }, scoresDocumentWire(), 422, 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED', 'No FIELD document is loaded for PoolMaster Harbor Tour under the id "2026". Load it first: it names the games these scores are for.'],
+      ['game scores none of whose games is a Game of the events read by the id', { events: [syncedEvent()] }, scoresDocumentWire({ scores: { category: 'GAME', games: [scoredGame('game-9')] } }), 422, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', 'None of the document\'s games is a Game of an event read by the id "2026".'],
       ['box score lines naming no synced Game', {}, boxScoresDocumentWire(), 422, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', 'No Game synced from PoolMaster Harbor Tour has one of the game ids the document\'s lines name. Load the FIELD document that states the games first.'],
     ];
 

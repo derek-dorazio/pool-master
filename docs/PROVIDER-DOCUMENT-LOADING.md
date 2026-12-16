@@ -30,6 +30,28 @@ The mapping step is run again whenever a slot definition, position, conference, 
 group is added: it only adds the rows that are missing. A document that names one with no row
 raises an unmapped-value finding, and the finding offers the same step.
 
+## Moving some syncs of a fed league to loaded documents
+
+A league whose events come from a licensed feed can take one sync, such as its scores, from loaded
+documents instead (#3288). Each sync kind reads its own provider; the one lookup is
+`syncProviderOf(league, kind)`.
+
+| Step | Call | On screen |
+|---|---|---|
+| The provider league, under the PoolMaster provider | `createProviderLeague` | (API only) |
+| Re-map onto it, for the syncs to move | `queueProviderRemap` with the provider league and `syncKinds` | the Syncs card, Change provider |
+| Move the syncs once the re-map is ready | `selectSyncProviders` with the provider league and the same `syncKinds` | the same dialog |
+
+The re-map maps the sport league to the provider league first, if it is not mapped yet, through
+the same writer and with the same refusals as the switch. A provider naming our keys reads no feed
+and matches nothing: its re-map writes the league's identity rows at the new mapping (the same
+action as the set-up's mapping step: slots, positions, conferences, divisions, seed groups,
+Seasons, events, participants and Games, each only where missing), and raises no finding. A mapping
+no switch follows is harmless: no sync reads it. The identity rows stay after a later switch away.
+
+From then on a document names our own ids: a `SCORES` document names our Season's id (or the
+event's) as its `eventReadId` and our Game ids for its games. No `FIELD` document is needed.
+
 ## Loading a document
 
 **On screen.** The league's Events tab has a Syncs card with a row per sync kind, and each event's
