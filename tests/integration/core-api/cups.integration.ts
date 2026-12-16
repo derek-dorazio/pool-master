@@ -350,10 +350,10 @@ describe('PrismaCupRepository (#841)', () => {
     const seasons = adaptersOver(prisma).sportLeagueSeasons;
     const { startsAt: mastersStart } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: masters.seasonSlotId }, select: { startsAt: true } });
     await dateSyncedSlot(prisma, masters.seasonSlotId, { startsAt: expectDefined(mastersStart ?? undefined), endsAt: new Date('2026-04-12T23:00:00.000Z') });
-    await seasons.setSlotWindow(masters.seasonSlotId, { startsAt: new Date('2026-04-09T00:00:00.000Z'), endsAt: new Date('2026-04-13T00:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }, []);
+    await seasons.setSlotWindow(masters.seasonSlotId, { startsAt: new Date('2026-04-09T00:00:00.000Z'), endsAt: new Date('2026-04-13T00:00:00.000Z'), status: SlotWindowStatus.CONFIRMED });
     await setSlotStatusByHand(prisma, [masters.seasonSlotId], SeasonSlotStatus.COMPLETED, commissioner.user.id);
     await undateSyncedSlot(prisma, open.seasonSlotId);
-    await seasons.setSlotWindow(open.seasonSlotId, { startsAt: new Date('2026-07-16T00:00:00.000Z'), endsAt: new Date('2026-07-20T00:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }, []);
+    await seasons.setSlotWindow(open.seasonSlotId, { startsAt: new Date('2026-07-16T00:00:00.000Z'), endsAt: new Date('2026-07-20T00:00:00.000Z'), status: SlotWindowStatus.CONFIRMED });
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { isTestData: true, label: 'QA run' } });
 
     const slots = await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, championshipYear: 2026 }]);
