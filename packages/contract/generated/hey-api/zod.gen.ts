@@ -12957,7 +12957,8 @@ export const zContestOfferingDto = z.object({
     teams: z.array(z.object({
         participantId: z.uuid(),
         name: z.string()
-    }))
+    })),
+    existingContestId: z.uuid().nullable()
 });
 
 /**
@@ -12989,7 +12990,8 @@ export const zContestOfferingListResponse = z.object({
         teams: z.array(z.object({
             participantId: z.uuid(),
             name: z.string()
-        }))
+        })),
+        existingContestId: z.uuid().nullable()
     })),
     events: z.array(z.object({
         sportEventId: z.uuid(),

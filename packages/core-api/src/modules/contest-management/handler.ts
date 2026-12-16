@@ -29,7 +29,7 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     logger.debug({ leagueId: request.params.id }, 'contest management offerings route start');
     const [{ offerings, events }, order] = await Promise.all([
-      contestManagementService.listOfferings(),
+      contestManagementService.listOfferings(request.params.id),
       pickerOrder.read(request.params.id),
     ]);
     logger.info({ leagueId: request.params.id, offeringCount: offerings.length, favoriteCount: order.favoriteSportLeagueIds.size }, 'contest management offerings route completed');

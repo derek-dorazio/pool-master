@@ -176,6 +176,13 @@ export const CONTEST_COVERAGE_SLOT_NOT_COVERABLE = 'CONTEST_COVERAGE_SLOT_NOT_CO
  */
 export const CONTEST_EVENTS_LOCKED = 'CONTEST_EVENTS_LOCKED';
 
+/**
+ * Error code for a contest the league already runs (#3460): another of the same contest type on
+ * exactly the same Season slots (a squares contest, on the same Game). A league runs one contest per
+ * format on them; a second is run in another league.
+ */
+export const CONTEST_ALREADY_RUNNING = 'CONTEST_ALREADY_RUNNING';
+
 /** Error code for a random-draw contest given more than one event: the draw deals one field (#713). */
 export const CONTEST_DRAW_SINGLE_EVENT = 'CONTEST_DRAW_SINGLE_EVENT';
 
@@ -467,6 +474,7 @@ const ContestOfferingDtoSchema = z.object({
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
   teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
+  existingContestId: z.uuid().nullable().describe('The league\'s unfinished contest (ContestDto.id) already running the offering (#3460): the same contest type covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the format "Already running" and links here. Null when the league runs none.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 
@@ -484,7 +492,7 @@ const GetContestOfferingAtSlotQuerySchema = z.object({
 export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtSlotQuerySchema>;
 
 export const ContestOfferingAtSlotResponseSchema = z.object({
-  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) of the offering\'s contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
+  existingContestId: z.uuid().nullable().describe('The league\'s unfinished contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460): the same contest type covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
 }).describe('The league\'s contest already on a template\'s offering on one Season slot (#2693).');
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);

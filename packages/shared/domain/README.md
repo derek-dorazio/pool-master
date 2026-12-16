@@ -98,6 +98,7 @@ are covered by the `sports/` row, not one row each.
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
+| Whether a league already runs a contest: the same contest type on exactly the same Season slots, a squares contest on the same Game (#3460); a second is refused | `contest-already-running.ts` | `alreadyRunningContest` |
 | Squares grid, scoring moments, winners and score lines | `squares.ts` | `squaresScoringMoments`, `squaresWinners`, `squaresScoreLines` |
 | Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; the profile in force is `ChampionshipService.scoringOf` (#2035) |
 | Whether a contest counts in a cup: its setup counts in cups, the cup's definition lists its contest type and covers every slot it covers; and whether a cup was crowned in the last week | `cup-counting.ts` | `contestCountsInCup`, `isCupRecentlyCrowned` (#2036); the cups a contest counts in are `CupService.cupsCountingContest` |

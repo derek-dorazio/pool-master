@@ -592,7 +592,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     clearDrawReceiptsPending: nothing(),
     recordDrawReceiptsFailed: nothing(),
     create: createdContest(echoCreate('contest')),
-    replaceCoveredSlots: jest.fn().mockResolvedValue(true),
+    replaceCoveredSlots: jest.fn().mockResolvedValue({ status: 'replaced' }),
     moveStatus: jest.fn().mockImplementation(async (ids: readonly string[]) => [...ids]),
     delete: nothing(),
     deleteAbandonedDraftsBatch: many(),

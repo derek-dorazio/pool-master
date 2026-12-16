@@ -80,6 +80,7 @@ test('a synced season is set up, picked, scored with a root admin\'s fill and co
   };
   const weekKeys = league.slots.filter((slot) => slot.place?.seasonType === 'REGULAR_SEASON').map((slot) => slot.key);
   const pickEmWeek = weekKeys[2];
+  const confidenceWeek = weekKeys[1];
   const survivorWeeks = weekKeys.slice(-3);
 
   const cast = await seasonCast(run, 'Season Suite League');
@@ -88,11 +89,12 @@ test('a synced season is set up, picked, scored with a root admin\'s fill and co
   const plays = [];
   for (const castLeague of cast) {
     const { commissioner, leagueId, leans } = castLeague;
-    // A straight-up and a confidence pick'em on one week. In the straight-up pick'em North's
-    // commissioner guesses the tiebreaker game's total exactly; everyone else guesses the lowest.
+    // A straight-up pick'em on one week and a confidence pick'em on the week before: a league runs
+    // one pick'em on a week (#3460). In the straight-up pick'em North's commissioner guesses the
+    // tiebreaker game's total exactly; everyone else guesses the lowest.
     const pickEms = [];
-    for (const templateKey of ['nfl-pick-em-straight-up', 'nfl-pick-em-confidence']) {
-      const pickEm = await contestFromSetup(commissioner.client, leagueId, league.id, templateKey, [eventOfSlot(pickEmWeek)], `${castLeague.name} ${templateKey}`);
+    for (const [templateKey, week] of [['nfl-pick-em-straight-up', pickEmWeek], ['nfl-pick-em-confidence', confidenceWeek]]) {
+      const pickEm = await contestFromSetup(commissioner.client, leagueId, league.id, templateKey, [eventOfSlot(week)], `${castLeague.name} ${templateKey}`);
       const [slot] = await coveredSlots(commissioner.client, pickEm.id);
       for (const [member, lean] of leans) {
         const guess = templateKey === 'nfl-pick-em-straight-up' && member === castLeague.tieBreaker ? FINAL_TOTAL : undefined;

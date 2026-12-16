@@ -26,7 +26,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
       tags: ['Contest Management'],
       summary: 'List what a contest can be made of now',
       description:
-        'Every active template of every sport league, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league\'s favorite sport leagues\' events first (#2722). And every sport in the order Create contest lists its chips, the league\'s favorites\' sports first. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league\'s favorites and the sports.',
+        'Every active template of every sport league, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, its default scoring, and the league\'s contest already running it (#3460), which createContest would refuse a second of; and each of their events once, with the name of its next slot still to start, for its card: the league\'s favorite sport leagues\' events first (#2722). And every sport in the order Create contest lists its chips, the league\'s favorites\' sports first. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Eight reads, however many templates, slots, events, favorites and contests: the five of the offerings, the league\'s current contests, its favorites and the sports.',
       operationId: 'listContestOfferings',
       response: {
         200: schemaRef('ContestOfferingListResponse'),
@@ -154,7 +154,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
         },
         409: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill.',
+          description: 'CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_ALREADY_RUNNING — the league already runs another contest of the same contest type on exactly the new slots (#3460), checked under the league\'s row lock. CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill.',
         },
         422: {
           ...schemaRef('ErrorEnvelope'),

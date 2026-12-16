@@ -47,6 +47,8 @@ export type {
   ReminderCheck,
   ContestCreateResult,
   ContestYearFull,
+  ContestAlreadyRunning,
+  CoveredSlotsReplaceResult,
   ContestYearLimits,
   DeletedDraftContest,
   ContestEntryCreateLimits,
