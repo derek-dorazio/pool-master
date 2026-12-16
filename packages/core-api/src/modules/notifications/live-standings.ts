@@ -78,6 +78,7 @@ import {
 import type { ContestLeaderboardEntryRow } from '../../mappers/contests.mapper';
 import type { ContestService } from '../contests/service';
 import { contestWeeksOf, type ContestWeek } from '../contests/contest-weeks';
+import { contestEventWindow } from '../contests/entry-window';
 import {
   emailRecipientOf,
   StandingsMomentKind,
@@ -339,14 +340,16 @@ export class LiveStandings {
     next: SportEvent,
     about: EmailSubjectByTemplate['CONTEST_STANDINGS'],
   ): DueStandings {
+    // Picks for the next event close at the contest's lock on it (#3078), not at its start: the
+    // window every pick check reads. A window with no lock yet names no close.
+    const picksCloseAt = contestEventWindow(contest, undefined, next, []).startDate;
     const moment: StandingsMoment = {
       kind: StandingsMomentKind.EVENT,
       eventNames: covered.map((sportEvent) => eventNameLabel(sportEvent)),
-      // A roster contest's picks for an event close at its start.
       nextEvent: {
         name: eventNameLabel(next),
         startsAt: next.startDate,
-        ...(next.status === SportEventStatus.SCHEDULED && { picksCloseAt: next.startDate }),
+        ...(next.status === SportEventStatus.SCHEDULED && picksCloseAt !== null && { picksCloseAt }),
       },
     };
     return {
