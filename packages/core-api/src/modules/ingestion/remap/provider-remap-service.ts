@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -10,6 +10,7 @@ import type { ProviderSyncFindingService } from '../findings/provider-sync-findi
 import { remapProviderJob, type RemapProviderJobPayload } from './provider-remap-job-requests';
 import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
 import { isRemapTarget } from './remap-target';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
 
 export interface ProviderRemapServiceDeps {
   /** The switch, not the re-map, reads the newest re-map's status; the settings list reads the mapped provider leagues. */
@@ -260,7 +261,8 @@ export class ProviderRemapService {
 
   /**
    * Each standing kickoff override on a Game the new provider has an id for (matched now, or before),
-   * compared with that game's kickoff in the new feed (#3288): what a provider change's preview shows
+   * compared with that game's kickoff in the new feed by the fact's one equality, precision included
+   * (#3288): what a provider change's preview shows
    * against each. One whose game the feed does not list is left out, so it reads as not read.
    */
   private async compareKickoffs(to: RemapProviderMapping, seasonGamesAt: (providerSeasonId: string) => Promise<ProviderSeasonGame[]>): Promise<RemapKickoffAgreement[]> {
@@ -270,7 +272,7 @@ export class ProviderRemapService {
       if (override.externalIdAtTarget === null || override.providerSeasonIdAtTarget === null) continue;
       const theirs = (await seasonGamesAt(override.providerSeasonIdAtTarget)).find((game) => game.providerGameId === override.externalIdAtTarget);
       if (theirs === undefined) continue;
-      agreements.push({ adminOverrideId: override.adminOverrideId, agrees: override.scheduledDate?.getTime() === theirs.startsAt.getTime() });
+      agreements.push({ adminOverrideId: override.adminOverrideId, agrees: override.kickoff !== null && ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF].equal(override.kickoff, theirs.start) });
     }
     return agreements;
   }

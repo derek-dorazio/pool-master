@@ -6,8 +6,6 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
-  AdminOverrideFact,
-  AdminOverrideKind,
   BackgroundJobType,
   StartPrecision,
   SyncSwitchNewProviderValue,
@@ -35,7 +33,6 @@ import { providerLookupOf } from '../../../packages/core-api/src/modules/ingesti
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import type { SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -50,7 +47,7 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -298,36 +295,50 @@ describe('Provider switch (#2032)', () => {
     expect(eventsMappingOf(expectDefined(await settings.getSportLeague(league.id)))?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
-  it('compares each standing kickoff override with the new feed\'s kickoff for its Game, keeps the comparison on the re-map\'s answer, and the switch preview shows it against each override (#3288)', async () => {
+  it('compares each standing kickoff override with the new feed\'s kickoff for its Game, Game 1\'s read from its match and a later game of a series from its own row, keeps the comparison on the re-map\'s answer, and the switch preview shows it against each override (#3288)', async () => {
     const league = await footballLeague();
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
-    const overrides = new PrismaAdminOverrideRepository(getAppPrisma());
     const kept = await mappedGame(league, 'g-kept');
     const moved = await mappedGame(league, 'g-moved');
-    // Entered one after the other: the answer and the preview list them oldest first.
-    const open = (gameId: string, enteredAt: Date) => overrides.open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.user.id, enteredAt, note: 'Kickoff from the league\'s site' });
-    const opened = [await open(kept.gameId, NOW), await open(moved.gameId, new Date(NOW.getTime() + 1000))];
-    // The kickoffs the root admin filled in, which the overrides hold.
+    // A later game of kept's series, which keeps its own kickoff.
+    const keptMatch = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: kept.gameId }, select: { sportEventRoundMatchId: true, sportEventSlotId: true } });
+    const second = await prisma.sportEventRoundMatchGame.create({ data: { sportEventId: kept.sportEventId, sportEventRoundMatchId: keptMatch.sportEventRoundMatchId, sportEventSlotId: keptMatch.sportEventSlotId, gameNumber: 2 }, select: { id: true } });
+    await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: second.id, sportLeagueId: league.id, sportLeagueProviderMappingId: league.currentMappingId, externalId: 'g-second' } });
+    // The feed sent each kickoff as its day only, so a root admin fills in the time.
+    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: { in: [kept.sportEventId, moved.sportEventId] } }, data: { scheduledDate: new Date('2026-09-13T00:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE } });
     const keptKickoff = new Date('2026-09-13T17:00:00.000Z');
     const movedKickoff = new Date('2026-09-13T20:25:00.000Z');
-    await prisma.sportEventRoundMatchGame.update({ where: { id: kept.gameId }, data: { scheduledDate: keptKickoff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-    await prisma.sportEventRoundMatchGame.update({ where: { id: moved.gameId }, data: { scheduledDate: movedKickoff, scheduledDatePrecision: StartPrecision.DATE_TIME } });
-    // The new provider league sends the same kickoff for one Game and an hour later for the other.
-    const feed = [
-      { providerGameId: 'g-kept', providerEventId: 'week-1', startsAt: keptKickoff, teams: ['a', 'b'] as const },
-      { providerGameId: 'g-moved', providerEventId: 'week-1', startsAt: new Date(movedKickoff.getTime() + 60 * 60 * 1000), teams: ['c', 'd'] as const },
+    const secondKickoff = new Date('2026-09-15T23:00:00.000Z');
+    // Entered one after the other through the root admin's kickoff entry: the answer and the preview list them oldest first.
+    const enter = async (sportEventId: string, gameId: string, kickoff: Date) => {
+      const res = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/games/${gameId}/kickoff`, headers: admin.headers, payload: { kickoff: kickoff.toISOString(), note: 'Kickoff from the league\'s site' } });
+      expect(res.statusCode).toBe(200);
+    };
+    await enter(kept.sportEventId, kept.gameId, keptKickoff);
+    await enter(moved.sportEventId, moved.gameId, movedKickoff);
+    await enter(kept.sportEventId, second.id, secondKickoff);
+    const opened = await prisma.adminOverride.findMany({ where: { sportEventRoundMatchGameId: { in: [kept.gameId, moved.gameId, second.id] } }, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }], select: { id: true, sportEventRoundMatchGameId: true } });
+    expect(opened.map((override) => override.sportEventRoundMatchGameId)).toEqual([kept.gameId, moved.gameId, second.id]);
+    // The new provider league (of the same provider, so each Game's id is copied) sends the same kickoff
+    // for Game 1 of kept's series and for its Game 2, and an hour later for moved.
+    const timed = (at: Date) => ({ at, precision: StartPrecision.DATE_TIME });
+    const feed: ProviderSeasonGame[] = [
+      { providerGameId: 'g-kept', providerEventId: 'week-1', start: timed(keptKickoff), teams: ['a', 'b'] },
+      { providerGameId: 'g-moved', providerEventId: 'week-1', start: timed(new Date(movedKickoff.getTime() + 60 * 60 * 1000)), teams: ['c', 'd'] },
+      { providerGameId: 'g-second', providerEventId: 'week-1', start: timed(secondKickoff), teams: ['a', 'b'] },
     ];
 
     await runRemapJob(league, () => NOW, feed);
 
     const job = await prisma.backgroundJob.findFirstOrThrow({ where: { sportLeagueId: league.id, type: BackgroundJobType.REMAP_PROVIDER }, orderBy: { createdAt: 'desc' }, select: { result: true } });
-    expect(job.result).toEqual(expect.objectContaining({ kickoffOverrides: [{ adminOverrideId: opened[0]?.id, agrees: true }, { adminOverrideId: opened[1]?.id, agrees: false }] }));
+    expect(job.result).toEqual(expect.objectContaining({ kickoffOverrides: [{ adminOverrideId: opened[0]?.id, agrees: true }, { adminOverrideId: opened[1]?.id, agrees: false }, { adminOverrideId: opened[2]?.id, agrees: true }] }));
     const settings = integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues;
     const preview = await settings.previewSyncProviderChange(league.id, { providerLeagueId: league.nextProviderLeagueId });
     expect(preview.overrides.map((override) => [override.gameId, override.newProviderValue])).toEqual([
       [kept.gameId, SyncSwitchNewProviderValue.AGREES],
       [moved.gameId, SyncSwitchNewProviderValue.DIFFERS],
+      [second.id, SyncSwitchNewProviderValue.AGREES],
     ]);
   });
 

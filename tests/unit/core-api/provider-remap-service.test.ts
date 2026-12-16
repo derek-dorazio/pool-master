@@ -3,7 +3,7 @@
  * raises. The Prisma reads are the integration suite's.
  */
 import type { RemapConfirmedSlotGame, RemapGameMappingWrite, RemapKickoffOverride, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, type SportLeague, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderCode, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, StartPrecision, type SportLeague, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 import type { ProviderRosterPlayer, ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
@@ -87,7 +87,7 @@ function game(id: string, eventId: string, scheduledDate: string, teams: readonl
 }
 
 function theirs(providerGameId: string, providerEventId: string, startsAt: string, teams: readonly [string, string]): ProviderSeasonGame {
-  return { providerGameId, providerEventId, startsAt: new Date(startsAt), teams };
+  return { providerGameId, providerEventId, start: { at: new Date(startsAt), precision: StartPrecision.DATE_TIME }, teams };
 }
 
 describe('ProviderRemapService.remapJob', () => {
@@ -170,7 +170,7 @@ describe('ProviderRemapService.run', () => {
   });
 
   it('compares each standing kickoff override on a Game the new provider has an id for with its kickoff there, reading each Season once, and leaves out one with no game or Season there (#3288)', async () => {
-    const kickoff = (adminOverrideId: string, scheduledDate: string, externalIdAtTarget: string | null, providerSeasonIdAtTarget: string | null = '2026') => ({ adminOverrideId, scheduledDate: new Date(scheduledDate), externalIdAtTarget, providerSeasonIdAtTarget });
+    const kickoff = (adminOverrideId: string, at: string, externalIdAtTarget: string | null, providerSeasonIdAtTarget: string | null = '2026') => ({ adminOverrideId, kickoff: { at: new Date(at), precision: StartPrecision.DATE_TIME }, externalIdAtTarget, providerSeasonIdAtTarget });
     const { service, feedReads } = harness({
       seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: '2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] }],
       feedBySeason: { 2026: [theirs('n100', 'slate-2026', '2026-09-13T17:00:00Z', ['n-buf', 'n-kc']), theirs('n300', 'slate-2026', '2026-09-27T20:00:00Z', ['n-lv', 'n-kc'])] },
@@ -187,6 +187,20 @@ describe('ProviderRemapService.run', () => {
 
     expect(result.result.kickoffOverrides).toEqual([{ adminOverrideId: 'agrees', agrees: true }, { adminOverrideId: 'differs', agrees: false }]);
     expect(feedReads).toEqual(['2026']);
+  });
+
+  it('compares a kickoff override by the fact\'s one equality: the same instant at day precision is not the same kickoff, and a Game with no kickoff agrees with nothing (#3288)', async () => {
+    const { service } = harness({
+      feedBySeason: { 2026: [theirs('n100', 'slate-2026', '2026-09-13T00:00:00Z', ['n-buf', 'n-kc'])] },
+      kickoffOverrides: [
+        { adminOverrideId: 'day-only', kickoff: { at: new Date('2026-09-13T00:00:00Z'), precision: StartPrecision.DATE }, externalIdAtTarget: 'n100', providerSeasonIdAtTarget: '2026' },
+        { adminOverrideId: 'no-kickoff', kickoff: null, externalIdAtTarget: 'n100', providerSeasonIdAtTarget: '2026' },
+      ],
+    });
+
+    const result = await service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id, fromSportLeagueProviderMappingId: CURRENT.id });
+
+    expect(result.result.kickoffOverrides).toEqual([{ adminOverrideId: 'day-only', agrees: false }, { adminOverrideId: 'no-kickoff', agrees: false }]);
   });
 
   it('writes each Game the new provider has exactly one game for, and its event\'s id there; raises an ERROR on the event for each Game it has none or two for', async () => {

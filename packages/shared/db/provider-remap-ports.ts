@@ -1,4 +1,4 @@
-import type { BackgroundJobStatus, EventWeekName, RemapKickoffAgreement, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueFeedMapping } from '../domain';
+import type { BackgroundJobStatus, EventWeekName, RemapKickoffAgreement, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueFeedMapping, StartWithPrecision } from '../domain';
 
 /**
  * A provider league mapping a re-map reads (#2032): the league's current one, or the one it will
@@ -103,8 +103,8 @@ export interface LatestRemap {
 /** A standing kickoff override a re-map compares with the new feed (#3288). */
 export interface RemapKickoffOverride {
   adminOverrideId: string;
-  /** The kickoff it holds: the Game's own. */
-  scheduledDate: Date | null;
+  /** The Game's kickoff as stored (`gameKickoffWithPrecisionOf`: Game 1's is its match's); null when unknown. */
+  kickoff: StartWithPrecision | null;
   /** The Game's id at the new provider; null while it has none there. */
   externalIdAtTarget: string | null;
   /** Its Season's id at the new provider; null while it has none there. */

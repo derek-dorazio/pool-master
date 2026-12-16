@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import type { ProviderCode } from '@poolmaster/shared/domain';
+import { StartPrecision, type ProviderCode } from '@poolmaster/shared/domain';
 import {
   ProviderSeasonScheduleError,
   ProviderSeasonScheduleReader,
@@ -342,7 +342,7 @@ describe('ProviderSeasonScheduleReader at a provider league the league will swit
   const league = { name: 'NFL', sport: 'FOOTBALL' as const };
   const mapping = feedMappingOf(balldontlieLeague('ncaaf'), 'mapping-2');
   const reader = (provider: SportDataProvider) => new ProviderSeasonScheduleReader(prismaOf(null), registryWith(provider));
-  const GAME = { providerGameId: 'g-1', providerEventId: 'w-1', startsAt: new Date('2026-09-10T00:20:00.000Z'), teams: ['17', '12'] };
+  const GAME = { providerGameId: 'g-1', providerEventId: 'w-1', start: { at: new Date('2026-09-10T00:20:00.000Z'), precision: StartPrecision.DATE_TIME }, teams: ['17', '12'] };
   const PLAYER = { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' };
 
   it('asks the mapping\'s provider for that provider league\'s Season games and roster by the provider\'s own Season id, not the league\'s selected one', async () => {
