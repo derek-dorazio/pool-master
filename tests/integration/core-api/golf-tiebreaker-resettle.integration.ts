@@ -27,7 +27,7 @@ import {
   ensureSeasonCupDefinition,
   getApp,
   getPrisma,
-  integrationSlotStatuses,
+  integrationAdminSlotStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
@@ -129,7 +129,7 @@ async function golfContest({ tiebreaker = true, countsInCups = false }: { tiebre
     // start, as the lock-time job the sync's move queues moves a lock ahead, and queues the
     // contest's go-live for that lock (#3078).
     await moveEventStart(prisma, event.id, new Date(Date.now() - 60_000));
-    await integrationSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
+    await integrationAdminSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
     await drainBackgroundJobs();
   };
   /** Each entry's settled place, in entry order: [position, displayPosition]. */

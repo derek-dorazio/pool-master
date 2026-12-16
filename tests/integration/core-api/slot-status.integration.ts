@@ -3,7 +3,6 @@ import type { MatchStatusWrite, SlotStatusState } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, ContestType, HomeAway, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotWindowStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
-  PrismaContestRepository,
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
   PrismaSportEventRoundMatchRepository,
@@ -14,6 +13,7 @@ import { moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus, upda
 import { moveSeasonSlotStatus, moveSlotWindowStatus, updateSeasonSlotsWhere, writeSlotWindow } from '../../../packages/core-api/src/adapters/season-slot-status';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { SlotStatusService } from '../../../packages/core-api/src/modules/events/slot-status-service';
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { linkTestSlot, uniqueTestSlotLabel } from '../../support/test-slots';
 import { refreshEventLockRows } from '../../support/lock-rows';
 import { testDomainEvents } from '../../support/domain-events';
@@ -23,7 +23,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { integrationLockTimes, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, integrationSlotTiebreakers } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations } from '../helpers';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
@@ -32,7 +32,6 @@ import { contestOnEvents } from '../../support/contest-rows';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { decideMatches, cancelMatches } from '../../support/match-rows';
-import { rowLocksOver } from '../../support/lock-code';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
 // their event through the event lifecycle, each a guarded write carrying the next refresh. No mocks.
@@ -92,13 +91,10 @@ function service() {
   return new SlotStatusService({
     now: () => new Date(),
     slots: new PrismaSlotStatusRepository(getAppPrisma()),
-    contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     eventLifecycle: integrationEventLifecycle(),
     domainEvents: testDomainEvents(),
     findings: integrationSyncFindings(),
-    locks: integrationLockTimes(),
-    tiebreakers: integrationSlotTiebreakers(),
     competitions: integrationSeasonCompetitionStatuses(),
     unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
   });
@@ -588,6 +584,32 @@ describe('a root admin setting a slot\'s status (#2013)', () => {
     await service().refreshSlots([event.id]);
 
     expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.COMPLETED, statusSetAt: null, statusSetByUserId: null });
+  });
+
+  it('keeps a slot started by hand IN_PROGRESS through the move\'s own derivation, though its games have not started, and the event\'s next derivation takes it back to SCHEDULED, as only its games keep a slot started (#3389)', async () => {
+    const admin = await createTestUser({ displayName: 'Slot Start Back Admin', isRootAdmin: true });
+    const { event, seasonSlotId } = await week(1);
+
+    expect((await setStatus(event.id, seasonSlotId, SeasonSlotStatus.IN_PROGRESS, admin.headers)).statusCode).toBe(200);
+    expect((await statusSet(seasonSlotId)).status).toBe(SeasonSlotStatus.IN_PROGRESS);
+
+    // Any later write to the event derives it again: a kickoff, a result, a release.
+    await integrationEventDerivations().afterWrite([event.id], [EventWrite.MATCH_STATUS_MOVED]);
+
+    expect(await statusSet(seasonSlotId)).toEqual({ status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, statusSetByUserId: null });
+  });
+
+  it('holds a slot completed or cancelled by hand through the event\'s next derivation, though its games have not started (#3389)', async () => {
+    const admin = await createTestUser({ displayName: 'Slot Hold Admin', isRootAdmin: true });
+    const completed = await week(1);
+    const cancelled = await week(1);
+
+    expect((await setStatus(completed.event.id, completed.seasonSlotId, SeasonSlotStatus.COMPLETED, admin.headers)).statusCode).toBe(200);
+    expect((await setStatus(cancelled.event.id, cancelled.seasonSlotId, SeasonSlotStatus.CANCELLED, admin.headers)).statusCode).toBe(200);
+    await integrationEventDerivations().afterWrite([completed.event.id, cancelled.event.id], [EventWrite.MATCH_STATUS_MOVED]);
+
+    expect(await statusSet(completed.seasonSlotId)).toMatchObject({ status: SeasonSlotStatus.COMPLETED, statusSetByUserId: admin.user.id });
+    expect(await statusSet(cancelled.seasonSlotId)).toMatchObject({ status: SeasonSlotStatus.CANCELLED, statusSetByUserId: admin.user.id });
   });
 
   it('[leaves-others] startTestSlotNow: a root admin starting a test slot moves its posted start and its first game\'s kickoff to then and passes both locks in the same request, leaving its later game\'s kickoff, while another event\'s real slot started the same way keeps its starts and its locks', async () => {

@@ -7,9 +7,8 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings, integrationAdapters,
-  integrationEventDerivations,
-} from '../helpers';
-import { PeriodUnit, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+  integrationEventDerivations, providerRowIdOf } from '../helpers';
+import { PeriodUnit, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { publishLiveScoreUpdate, type LiveScorePublisherDeps } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
@@ -21,6 +20,9 @@ import { expectDefined } from '../../support/expect-defined';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';
 import { createSlottedEvent } from '../../support/slotted-events';
+
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
 
 // #435 — scores land only in rounds an admin scheduled, so each event gets the four-round
 // schedule an admin-created event starts with.
@@ -45,7 +47,7 @@ async function roundsOf(sportEventParticipantId: string) {
     .sort((left, right) => left.roundNumber - right.roundNumber);
 }
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -113,7 +115,7 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
       },
       { now: () => new Date(),
         ports: integrationAdapters(),
-        providerId: 'balldontlie', domainEvents: testDomainEvents(),
+        providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(),
         scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations(),
       },
     );
@@ -201,7 +203,7 @@ describe('Golf live-score persistence', () => {
         { participantExternalId: 'scoped-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' },
         { participantExternalId: 'scoped-tiger', round: 1, strokes: 37, scoreToPar: 1, thru: 9, status: null },
       ],
-    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     expect(persisted).toMatchObject({ updatesReturned: 2, updatesPersisted: 2, updatesSkipped: 0 });
     expect(await standingOf(expectDefined(sepByKey.get('rory')))).toMatchObject({
@@ -230,7 +232,7 @@ describe('Golf live-score persistence', () => {
         { participantExternalId: 'status-dsq', round: 1, strokes: 75, scoreToPar: 3, status: 'DISQUALIFIED' },
         { participantExternalId: 'status-cut', round: 1, strokes: 78, scoreToPar: 6, status: 'FINISHED', missedCut: true },
       ],
-    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     expect((await standingOf(expectDefined(sepByKey.get('dnf'))))?.status).toBe('WITHDRAWN');
     expect((await standingOf(expectDefined(sepByKey.get('dsq'))))?.status).toBe('WITHDRAWN');
@@ -244,7 +246,7 @@ describe('Golf live-score persistence', () => {
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'idempotent-rory', round: 1, strokes: 34, scoreToPar: -2, thru: 9, status: null }],
     };
-    const deps = { ports: integrationAdapters(), providerId: PROVIDER, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations(), now: () => new Date() };
+    const deps = { ports: integrationAdapters(), providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations(), now: () => new Date() };
 
     await publishLinked(result, deps);
     const second = await publishLinked(result, deps);
@@ -272,7 +274,7 @@ describe('Golf live-score persistence', () => {
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'first-score-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
-    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     expect(persisted).toMatchObject({ updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0 });
     expect(await standingOf(expectDefined(sepByKey.get('rory')))).not.toBeNull();
@@ -291,7 +293,7 @@ describe('Golf live-score persistence', () => {
         category: 'GOLF',
         externalEventId: event.externalId,
         rounds: [{ participantExternalId: `closed-${status.toLowerCase()}-rory`, round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
-      }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+      }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
       expect(persisted).toMatchObject({ updatesReturned: 1, updatesPersisted: 0, updatesSkipped: 1 });
       expect(await getPrisma().sportEventRoundMatchGameSideResult.count({
@@ -308,7 +310,7 @@ describe('Golf live-score persistence', () => {
       category: 'GOLF',
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'nostrokes-rory', round: 1, strokes: null, scoreToPar: -2, status: null }],
-    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     expect(persisted).toMatchObject({ updatesReturned: 1, updatesPersisted: 0, updatesSkipped: 1 });
     expect(await getPrisma().sportEventRoundMatchGameSideResult.count({
@@ -327,7 +329,7 @@ describe('Golf live-score persistence', () => {
         { participantExternalId: 'unmapped-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' },
         { participantExternalId: 'nobody-we-know', round: 1, strokes: 80, scoreToPar: 8, status: 'FINISHED' },
       ],
-    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    }, { now: () => new Date(), ports: integrationAdapters(), providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
 
     expect(persisted).toMatchObject({ updatesReturned: 2, updatesPersisted: 1, updatesSkipped: 1 });
     expect(await getPrisma().sportEventRoundMatchGameSideResult.count({

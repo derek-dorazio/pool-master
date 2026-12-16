@@ -21,6 +21,7 @@ import { integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
+  integrationDueSweeps,
   integrationEventPages,
   getPrisma,
   integrationBackgroundJobs,
@@ -215,14 +216,16 @@ async function byEvent(entry: ContestEntry) {
  */
 function entryReminderSweeps(options: Pick<Parameters<typeof createEntryReminders>[1], 'email' | 'readConfig'>) {
   const jobs = integrationBackgroundJobs();
-  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), ...options, jobs: jobs.queue, appBaseUrl: 'https://app.example.test' });
+  const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), ...options, appBaseUrl: 'https://app.example.test' });
+  // The sweep is built apart, from its due read and the job starter only (#3415).
+  const reminderSweep = integrationDueSweeps(getAppPrisma(), { jobs: jobs.queue, ...options }).ENTRY_REMINDERS;
   // One runner for every sweep, each job run at the time of the sweep that queued it.
   let sweptAt = new Date(0);
   const runner = jobs.runWith({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(reminders, () => sweptAt) });
   return {
     async sweep(now: Date): Promise<void> {
       sweptAt = now;
-      await reminders.queueDue(now);
+      await reminderSweep.queueDue(now);
       await runner.drain();
     },
   };
@@ -2535,12 +2538,11 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const { league, event } = await createLeagueAndEvent();
     const contests = await Promise.all(['One', 'Two', 'Three'].map((name) => createContest(league.id, event.id, `${name} Sweep Pool`, ContestStatus.OPEN)));
     const jobs = integrationBackgroundJobs();
-    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
+    const reminderSweep = integrationDueSweeps(getAppPrisma(), {
       email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
       jobs: jobs.queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
-      appBaseUrl: 'https://app.example.test',
-    });
+    }).ENTRY_REMINDERS;
     const now = new Date('2026-06-01T12:00:00.000Z');
     const queuedForOurs = async () => (await getPrisma().backgroundJob.findMany({ where: { type: 'CONTEST_ENTRY_REMINDERS' }, select: { payload: true } }))
       .map(({ payload }) => (payload as { contestId: string }).contestId)
@@ -2548,10 +2550,10 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
       .sort();
 
     await setReminderCheck([contests[0].id], now);
-    const { statements: oneDue } = await recordStatements(() => reminders.queueDue(now));
+    const { statements: oneDue } = await recordStatements(() => reminderSweep.queueDue(now));
     await setReminderCheck(contests.map((contest) => contest.id), now);
-    const { statements: threeDue } = await recordStatements(() => reminders.queueDue(now));
-    await reminders.queueDue(now);
+    const { statements: threeDue } = await recordStatements(() => reminderSweep.queueDue(now));
+    await reminderSweep.queueDue(now);
 
     // One read of the due contests and one insert of their jobs, whether one is due or three.
     expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
@@ -2564,7 +2566,6 @@ describe('Entry reminders on the Prisma adapters (#845)', () => {
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(),
       email: emailServiceOver({ providerName: 'smtp', send }),
-      jobs: integrationBackgroundJobs().queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
     });
@@ -2681,12 +2682,21 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }))) {
     return createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
       email: emailServiceOver({ providerName: 'smtp', send }),
-      jobs: integrationBackgroundJobs().queue,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
       eventPages: integrationEventPages(),
     });
+  }
+
+  /** The commissioner notices sweep, built apart from its due reads and the job starter only (#3415). */
+  function commissionerSweep() {
+    return integrationDueSweeps(getAppPrisma(), {
+      email: emailServiceOver({ providerName: 'smtp', send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })) }),
+      jobs: integrationBackgroundJobs().queue,
+      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      logger: fakeLogger(),
+    }).COMMISSIONER_NOTICES;
   }
 
   /** A league with a draft contest closing within 48 hours of NOW, made days ago, so its C4 is due. */
@@ -2712,11 +2722,11 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     .sort();
 
   it('queues one notices job per league due one, in the same statements whether one league is due or three, and sends nothing itself', async () => {
-    const notices = commissionerNotices();
+    const sweep = commissionerSweep();
     const first = await leagueWithClosingDraft();
-    const { statements: oneDue } = await recordStatements(() => notices.queueDue(NOW));
+    const { statements: oneDue } = await recordStatements(() => sweep.queueDue(NOW));
     const more = [await leagueWithClosingDraft(), await leagueWithClosingDraft()];
-    const { statements: threeDue } = await recordStatements(() => notices.queueDue(NOW));
+    const { statements: threeDue } = await recordStatements(() => sweep.queueDue(NOW));
 
     expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
     expect(statementsOn(threeDue, StatementVerb.INSERT, 'background_jobs')).toHaveLength(1);

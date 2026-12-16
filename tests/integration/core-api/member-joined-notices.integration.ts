@@ -8,7 +8,7 @@ import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/b
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createMemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps } from '../helpers';
+import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps, integrationDueSweeps } from '../helpers';
 import { seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
@@ -32,7 +32,10 @@ function memberJoinedNotices() {
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   // The suite's own sender delivers what this queues, so deliverQueuedIntegrationEmail waits for it.
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger, wakesSender: false });
-  return createMemberJoinedNotices(integrationAdapters(prisma), { email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger });
+  const notices = createMemberJoinedNotices(integrationAdapters(prisma), { email, appBaseUrl: 'https://app.example.test', logger });
+  // The sweep is built apart, from its due reads and the job starter only (#3415).
+  const sweep = integrationDueSweeps(prisma, { jobs: integrationBackgroundJobs(prisma).queue, email, readConfig, logger }).MEMBER_JOINED_NOTICES;
+  return { notices, sweep };
 }
 
 /** A league four people joined yesterday, none told at once, so its next day email is due. */
@@ -49,11 +52,11 @@ const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().bac
 
 describe('New member joined, the next day (#2851)', () => {
   it('queues one next day job per busy league, in the same statements whether one league is due or three', async () => {
-    const notices = memberJoinedNotices();
+    const { sweep } = memberJoinedNotices();
     const first = await busyLeague();
-    const { statements: oneDue } = await recordStatements(() => notices.queueDue(NOW));
+    const { statements: oneDue } = await recordStatements(() => sweep.queueDue(NOW));
     const more = [await busyLeague(), await busyLeague()];
-    const { statements: threeDue } = await recordStatements(() => notices.queueDue(NOW));
+    const { statements: threeDue } = await recordStatements(() => sweep.queueDue(NOW));
 
     // One read of the recent joins, one of who was told that day, one of each join's own, and one insert of the jobs.
     expect(statementCounts(threeDue)).toEqual(statementCounts(oneDue));
@@ -63,7 +66,7 @@ describe('New member joined, the next day (#2851)', () => {
   });
 
   it('LEAGUE_MEMBER_JOINED_EMAILS [run-twice]: a league\'s next day email run again for the same day sends its commissioners no second email and writes nothing', async () => {
-    const notices = memberJoinedNotices();
+    const { notices } = memberJoinedNotices();
     const league = await busyLeague();
 
     const first = await notices.tellNextDay(league.id, '2026-06-01');

@@ -191,6 +191,8 @@ export interface ProviderGameSlateInput {
    */
   sportEventId: string;
   providerId: string;
+  /** The Provider row the field sync read, as the slate's findings are raised against it (#3406). */
+  providerRowId: string;
   externalId: string;
   games: readonly ProviderScheduledGame[];
 }
@@ -240,10 +242,10 @@ export class ProviderGameSlateService {
    * written either way, so a refused slate is logged, not thrown, and the next field load tries
    * again. Null when the provider listed no games.
    */
-  async afterFieldLoad(detail: { sportEventId: string; providerId: string; externalId: string; games?: readonly ProviderScheduledGame[] }): Promise<ProviderGameSlateOutcome | null> {
+  async afterFieldLoad(detail: { sportEventId: string; providerId: string; providerRowId: string; externalId: string; games?: readonly ProviderScheduledGame[] }): Promise<ProviderGameSlateOutcome | null> {
     if (detail.games === undefined) return null;
     try {
-      const slate = await this.syncGames({ sportEventId: detail.sportEventId, providerId: detail.providerId, externalId: detail.externalId, games: detail.games });
+      const slate = await this.syncGames({ sportEventId: detail.sportEventId, providerId: detail.providerId, providerRowId: detail.providerRowId, externalId: detail.externalId, games: detail.games });
       this.deps.logger?.info({ providerId: detail.providerId, externalId: detail.externalId, slate }, 'Synced event games from provider');
       return slate;
     } catch (error) {
@@ -285,7 +287,7 @@ export class ProviderGameSlateService {
       const synced = await this.syncMatches(event, ownInput, teamless, fieldRowOf.rowOf, eventRounds, kickoffs, seeded);
       if (synced.outcome !== 'UNCHANGED') await this.dateRoundsByKickoff(event.id);
       const kicksOff = await this.mapProviderGames(event, ownInput, fieldRowOf.rowOf, kickoffs, eventRounds);
-      await this.recordKickoffOverrides(event, input.providerId, kickoffs);
+      await this.recordKickoffOverrides(event, input, kickoffs);
       return { outcome: synced, changed: kicksOff ? [{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }] : [] };
     });
     return outcome;
@@ -302,16 +304,16 @@ export class ProviderGameSlateService {
    * Writes what the sync's kickoffs did to the overrides they met (#3281): a fill the feed's timed
    * kickoff replaced or agreed with closes, and one it replaced with a different kickoff is flagged.
    */
-  private async recordKickoffOverrides(event: SportEvent, providerId: string, kickoffs: KickoffOverrides): Promise<void> {
+  private async recordKickoffOverrides(event: SportEvent, provider: Pick<ProviderGameSlateInput, 'providerId' | 'providerRowId'>, kickoffs: KickoffOverrides): Promise<void> {
     if (kickoffs.effects.length === 0) return;
-    const providerCode = requireProviderCodeOfSourceId(providerId);
+    const providerCode = requireProviderCodeOfSourceId(provider.providerId);
     await this.deps.games.applySync({
       sportEventId: event.id, providerCode, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
       enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.deps.now(), overrideEffects: kickoffs.effects },
     });
-    await this.deps.findings.raiseOverrideFlags(providerId, { sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: kickoffs.flags });
+    await this.deps.findings.raiseOverrideFlags(provider.providerRowId, { sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: kickoffs.flags });
     await this.deps.findings.resolveOfClosedOverrides(kickoffs.effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])));
-    this.deps.logger?.info({ sportEventId: event.id, providerId, overrides: kickoffs.effects.length }, 'The feed\'s own kickoffs closed kickoffs a root admin entered');
+    this.deps.logger?.info({ sportEventId: event.id, providerId: provider.providerId, overrides: kickoffs.effects.length }, 'The feed\'s own kickoffs closed kickoffs a root admin entered');
   }
 
   /**

@@ -47,6 +47,7 @@ import { MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joi
 import { CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
 import { ContestLiveStandingsJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
+import { MoveEndedPlansToFreeJobPayloadSchema } from '../plans/move-ended-plans-job';
 import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
@@ -102,6 +103,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: SportEventLiveStandingsJobPayloadSchema,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: ContestLiveStandingsJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: SportEventStillDraftEmailsJobPayloadSchema,
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: MoveEndedPlansToFreeJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -182,4 +184,6 @@ export const BACKGROUND_JOB_SCOPES: {
   // A contest may cover several events, so the job names none.
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: () => ({}),
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
+  // Every league whose preview has ended, whatever it plays, so the job names none.
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: () => ({}),
 };
