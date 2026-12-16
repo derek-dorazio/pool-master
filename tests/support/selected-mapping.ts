@@ -38,6 +38,7 @@ export function feedMappingOf(providerLeague: ProviderLeagueWithProvider, id = `
     providerIsEnabled: provider.isEnabled,
     providerSyncStart: provider.syncStart,
     providerHasPlayerStats: provider.hasPlayerStats,
+    providerLeagueStatCorrectionHours: league.statCorrectionHours,
     providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };

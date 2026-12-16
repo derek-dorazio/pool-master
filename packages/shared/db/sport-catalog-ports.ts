@@ -61,6 +61,7 @@ import type {
   SportLeaguePhaseDefinition,
   SportLeagueSyncProvider,
   SportLeagueSyncKindProvider,
+  SyncKindOffer,
   SportLeagueProviderMapping,
   SeasonSpan,
   SportLeagueSeason,
@@ -86,13 +87,17 @@ export interface SportLeagueFilters {
   sportId?: string;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>> & {
-  /**
-   * The provider league whose sync the sport league takes (#1997): its mapping to it is made when
-   * missing and selected, in the same write. Null stops the sync and keeps the mapping.
-   */
-  syncProviderLeagueId?: string | null;
-};
+export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+
+/**
+ * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
+ * made when missing, then named by each kind's row; null removes those kinds' rows and keeps the
+ * mapping.
+ */
+export interface SportLeagueSyncProvidersWrite {
+  syncKinds: readonly ProviderSyncKind[];
+  providerLeagueId: string | null;
+}
 
 /**
  * What still uses a sport league, each a reason it cannot be deleted (#1400). Its participants
@@ -145,6 +150,18 @@ export interface SportLeagueRepository {
   findEventSynced(): Promise<EventSyncedLeague[]>;
   update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
   /**
+   * Writes which provider league each of `write.syncKinds` reads (#3288), in one transaction: the
+   * mapping is made when missing, and each kind's row names it, or goes with a null provider league.
+   * The other kinds' rows are left alone; the service decides which kinds go together.
+   */
+  setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague>;
+  /**
+   * What the provider league would sync for the league (`syncKindsOffered`): whether the league's
+   * mapping to it names a position code (false while there is no mapping), and whether the league
+   * has an active template of a contest picking players. A fixed two reads.
+   */
+  findSyncKindOffer(id: string, providerLeagueId: string): Promise<SyncKindOffer>;
+  /**
    * Deletes the sport league unless something still uses it (#1400), in one transaction that locks
    * it first, so nothing can start using it between the count and the delete. Every league that
    * muted its event emails forgets it. Returns what uses it, counted under the lock: all zero means it was deleted. Null when no
@@ -193,7 +210,7 @@ export interface ParticipantRanking {
  * mapping, which must be that provider's. A test event has none. It names no status: an event is
  * created in `SPORT_EVENT_INITIAL_STATUS` (#3160).
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'status' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName' | 'kindSyncProviders'> & {
   providerRef?: ProviderEventRef;
   /** The Season slots it covers (#2004), in its own Season: a test event's test slot. */
   seasonSlotIds?: readonly string[];

@@ -18,9 +18,6 @@ import { displayString, profileWords } from '@poolmaster/contract/display-string
 import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
-import { ProviderSwitchRefusedNotice } from './sport-league-provider-switch';
-import { useSyncableProviderLeaguesQuery } from './use-syncable-provider-leagues-query';
-import { useProviderRemapAction } from './use-provider-remap-action';
 import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useUpdateSportLeague } from './use-update-sport-league';
@@ -29,8 +26,6 @@ import { useUpdateSportLeague } from './use-update-sport-league';
 function settingsSchemaFor({ min, max }: SportLeagueDto['autoReleaseDaysRange']) {
   return z.object({
     isActive: z.enum(['on', 'off']),
-    /** The provider league whose sync keeps the league's events; empty is none. */
-    syncProviderLeagueId: z.string(),
     /** Days before an event's next slot starts its automatic release begins; empty is off. */
     autoReleaseDays: z.string().refine(
       (value) => value === '' || (/^\d+$/.test(value) && Number(value) >= min && Number(value) <= max),
@@ -50,7 +45,6 @@ type SettingsValues = z.infer<ReturnType<typeof settingsSchemaFor>>;
 function valuesOf(sportLeague: SportLeagueDto): SettingsValues {
   return {
     isActive: sportLeague.isActive ? 'on' : 'off',
-    syncProviderLeagueId: sportLeague.selectedProviderMapping?.providerLeagueId ?? '',
     autoReleaseDays: sportLeague.autoReleaseDaysBeforeStart === null ? '' : String(sportLeague.autoReleaseDaysBeforeStart),
     platformTierProfileId: sportLeague.platformTierProfileId,
     platformPricingProfileId: sportLeague.platformPricingProfileId,
@@ -67,8 +61,7 @@ function autoReleaseText(days: number | null): string {
 /**
  * A sport league's settings (the ⚙ beside its name on the Sports page, and on its own page): what
  * each is now, then Edit for a form of all of them with one Save (rules/ux-rules.md §12 item 14).
- * Only changed values are sent, so a league whose provider was unregistered can still be turned
- * off. A synced league also offers Run re-mapping, the step before switching its provider (#2032).
+ * Only changed values are sent. Its syncs' providers are chosen on its Syncs card (#3288).
  */
 export function SportLeagueSettingsDialog({ onClose, sportLeagueId }: { onClose: () => void; sportLeagueId: string }) {
   const sportLeagueQuery = useSportLeagueQuery(sportLeagueId);
@@ -98,7 +91,6 @@ export function SportLeagueSettingsDialog({ onClose, sportLeagueId }: { onClose:
 
 function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; sportLeague: SportLeagueDto }) {
   const [mode, setMode] = useState<'view' | 'edit'>('view');
-  const providerLeaguesQuery = useSyncableProviderLeaguesQuery(sportLeague.id);
   const platformTierProfilesQuery = usePlatformTierProfilesQuery();
   const platformPricingProfilesQuery = usePlatformPricingProfilesQuery();
   const platformScoringProfilesQuery = usePlatformScoringProfilesQuery();
@@ -123,9 +115,6 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     sportLeagueId: sportLeague.id,
     toBody: (values: SettingsValues) => ({
       ...(values.isActive !== current.isActive && { isActive: values.isActive === 'on' }),
-      ...(values.syncProviderLeagueId !== current.syncProviderLeagueId && {
-        syncProviderLeagueId: values.syncProviderLeagueId === '' ? null : values.syncProviderLeagueId,
-      }),
       ...(values.autoReleaseDays !== current.autoReleaseDays && {
         autoReleaseDaysBeforeStart: values.autoReleaseDays === '' ? null : Number(values.autoReleaseDays),
       }),
@@ -140,11 +129,6 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     }),
   });
 
-  // The provider leagues the league may sync from, as the API lists them (#2064).
-  const providerLeagues = (providerLeaguesQuery.data ?? [])
-    .map((league) => ({ id: league.providerLeagueId, label: `${league.providerName} · ${league.providerLeagueName}`, remapTarget: league.remapTarget }));
-  const selected = sportLeague.selectedProviderMapping;
-  const selectedLabel = selected === null ? 'No provider' : `${selected.providerName} · ${selected.providerLeagueName}`;
   // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
   const platformTierProfile = platformTierProfilesQuery.data?.find((profile) => profile.id === sportLeague.platformTierProfileId);
   const platformTierProfileName = platformTierProfile ? profileWords('tierProfile', platformTierProfile).name : '…';
@@ -165,7 +149,6 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
 
   const facts: Fact[] = [
     { id: 'status', label: 'Status', value: sportLeague.isActive ? 'On' : 'Off', testId: 'root-admin-sport-league-settings-status' },
-    { id: 'provider', label: 'Provider', value: selectedLabel, testId: 'root-admin-sport-league-settings-provider' },
     { id: 'autoRelease', label: 'Auto release', value: autoReleaseText(sportLeague.autoReleaseDaysBeforeStart), testId: 'root-admin-sport-league-settings-auto-release' },
     { id: 'platformTierProfile', label: 'Tier profile', value: platformTierProfileName, testId: 'root-admin-sport-league-settings-tier-profile' },
     { id: 'platformPricingProfile', label: 'Pricing profile', value: platformPricingProfileName, testId: 'root-admin-sport-league-settings-pricing-profile' },
@@ -176,10 +159,6 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
   // The league's two profiles must start with the same source (#2160): the refusal shows under the
   // pricing profile, the second of the pair, rather than above the form.
   const profilesDisagree = hasErrorCode(updateMutation.error, 'PROFILE_FIRST_SOURCES_DIFFER');
-  // A provider switch waits on the league's open errors (#2032): the refusal shows under Provider,
-  // with how many there are and where.
-  const switchRefused = hasErrorCode(updateMutation.error, 'PROVIDER_SWITCH_NOT_READY');
-  const remapAction = useProviderRemapAction({ providerLeagues, sportLeague });
 
   const cancelEdit = () => {
     form.reset(current);
@@ -189,10 +168,9 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
 
   return (
     <DetailEditModal
-      editLabel="Change status, provider and profiles"
-      {...(remapAction !== null && { actions: [remapAction] })}
+      editLabel="Change status and profiles"
       canSave={form.formState.isValid && form.formState.isDirty}
-      error={profilesDisagree || switchRefused ? null : updateMutation.error}
+      error={profilesDisagree ? null : updateMutation.error}
       errorFallback="We could not save these settings."
       facts={facts}
       isPending={updateMutation.isPending}
@@ -215,18 +193,6 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
             <option value="off">Off</option>
           </Select>
         </FormField>
-        <FormField label="Provider">
-          <Select data-testid="root-admin-sport-league-settings-provider-input" {...form.register('syncProviderLeagueId')}>
-            <option value="">No provider</option>
-            {current.syncProviderLeagueId !== '' && !providerLeagues.some((league) => league.id === current.syncProviderLeagueId)
-              ? <option value={current.syncProviderLeagueId}>{selectedLabel}</option>
-              : null}
-            {providerLeagues.map((league) => (
-              <option key={league.id} value={league.id}>{league.label}</option>
-            ))}
-          </Select>
-        </FormField>
-        {switchRefused ? <ProviderSwitchRefusedNotice sportLeagueId={sportLeague.id} /> : null}
         <FormField error={form.formState.errors.autoReleaseDays?.message} label="Auto release, days before start">
           <Input
             data-testid="root-admin-sport-league-settings-auto-release-input"

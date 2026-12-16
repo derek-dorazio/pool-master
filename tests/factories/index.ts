@@ -125,6 +125,7 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerIsEnabled: true,
     providerSyncStart: ProviderSyncStart.SCHEDULED,
     providerHasPlayerStats: true,
+    providerLeagueStatCorrectionHours: 72,
     providerId: 'balldontlie',
     ...overrides,
   };
@@ -307,11 +308,14 @@ export function buildPayoutConfig(overrides: Partial<PayoutConfig> = {}): Payout
 /**
  * A sport event as the event reads return it: a scheduled golf event on its Season, with the
  * sport's play and one slot unless the test gives its own. Derived fields (`roundCount`,
- * `slotDefinitions`) take what a fresh synced event reads with.
+ * `slotDefinitions`) take what a fresh synced event reads with. An event given a `syncProviderId`
+ * and no `kindSyncProviders` reads every sync kind from that provider, as a league whose syncs all
+ * read one provider does (#3288).
  */
 export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
   const sport = overrides.sport ?? Sport.GOLF;
   return {
+    kindSyncProviders: eventSyncedBy(overrides.syncProviderId),
     id: nextId(),
     providerMappings: [],
     sport,
@@ -331,6 +335,11 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
     ...sportPlay(sport),
     ...overrides,
   };
+}
+
+/** An event's provider of every sync kind (#3288): one provider for them all, or none. */
+export function eventSyncedBy(providerId: string | undefined): SportEvent['kindSyncProviders'] {
+  return providerId === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerId }));
 }
 
 /** A sport row: its URL segment and display order are the sport's own, as its reference row has them. */

@@ -2155,6 +2155,61 @@ export const SportLeagueSyncActionOrder = explicitOrder<SportLeagueSyncAction>({
 });
 
 /**
+ * Where a change of the provider some of a sport league's sync kinds read stands (#3288), as the
+ * API works it out for the change's preview and refuses the change by: ready to take, a re-map
+ * onto the new provider league still running, or held back by what blocks it.
+ */
+export const SyncProviderChangeState = {
+  /** Nothing holds the change back: turning a sync on or off, or a switch whose re-map finished cleanly. */
+  READY: 'READY',
+  /** The re-map onto the new provider league is queued or running; nothing has changed yet. */
+  CHECKING: 'CHECKING',
+  /** Something holds the change back; each blocker names its fix. */
+  BLOCKED: 'BLOCKED',
+} as const;
+export type SyncProviderChangeState = (typeof SyncProviderChangeState)[keyof typeof SyncProviderChangeState];
+/** The order the values are declared in. */
+export const SyncProviderChangeStateOrder = explicitOrder<SyncProviderChangeState>({
+  [SyncProviderChangeState.READY]: 0,
+  [SyncProviderChangeState.CHECKING]: 1,
+  [SyncProviderChangeState.BLOCKED]: 2,
+});
+
+/** What holds a change of a sport league's sync provider back (#2032, #2567, #3288). */
+export const SyncProviderChangeBlocker = {
+  /** No re-map onto the new provider league has finished: run re-mapping and let it finish. */
+  REMAP_NOT_FINISHED: 'REMAP_NOT_FINISHED',
+  /** The league has open ERROR findings (a re-map's among them): resolve or waive them. */
+  OPEN_ERROR_FINDINGS: 'OPEN_ERROR_FINDINGS',
+  /** A ranked pick'em not yet final needs a poll the new provider league does not rank far enough. */
+  RANKED_POLL_TOO_SHORT: 'RANKED_POLL_TOO_SHORT',
+} as const;
+export type SyncProviderChangeBlocker = (typeof SyncProviderChangeBlocker)[keyof typeof SyncProviderChangeBlocker];
+/** The order the values are declared in. */
+export const SyncProviderChangeBlockerOrder = explicitOrder<SyncProviderChangeBlocker>({
+  [SyncProviderChangeBlocker.REMAP_NOT_FINISHED]: 0,
+  [SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS]: 1,
+  [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT]: 2,
+});
+
+/**
+ * What the first sync from a new provider does to a standing admin override it reaches (#3288):
+ * the override's fact's policy decides it, the same as for any sync.
+ */
+export const SyncSwitchOverrideOutcome = {
+  /** A fill: a full value from the new provider replaces it; a value that is less leaves it standing. */
+  FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE',
+  /** A correction: it stands; a differing value from the new provider is held out and raised for a root admin. */
+  CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE',
+} as const;
+export type SyncSwitchOverrideOutcome = (typeof SyncSwitchOverrideOutcome)[keyof typeof SyncSwitchOverrideOutcome];
+/** The order the values are declared in. */
+export const SyncSwitchOverrideOutcomeOrder = explicitOrder<SyncSwitchOverrideOutcome>({
+  [SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE]: 0,
+  [SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE]: 1,
+});
+
+/**
  * Why a sport league's sync is off (its health OFF), on the League and event pages' Syncs cards:
  * the sport league is switched off, or no provider syncs it. The overview's health rule decides it.
  */

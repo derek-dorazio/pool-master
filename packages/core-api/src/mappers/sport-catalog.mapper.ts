@@ -4,8 +4,6 @@
  */
 
 import {
-  syncProviderOf,
-  ProviderSyncKind,
   AUTO_RELEASE_DAYS_RANGE,
   SportLeagueIssueType,
   adminSlotStatusMoves,
@@ -53,8 +51,9 @@ import type {
   SportLeagueSyncDto,
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
+  SyncProviderChangeDto,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
-import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague } from '../modules/sport-catalog/sport-league-service';
+import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
 
 export function mapSportToDto(sport: SportConfig): SportDto {
   return {
@@ -92,8 +91,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     currentSeasonId: sportLeague.currentSeasonId,
     timeZone: sportLeague.timeZone,
     isActive: sportLeague.isActive,
-    // The league settings' one provider is the one its events sync reads until the Syncs rows carry their own (#3288 b).
-    selectedProviderMapping: eventsMappingDtoOf(sportLeague),
+    syncProviders: sportLeague.syncProviders.map(({ syncKind, mapping }) => ({ syncKind, mapping: toSportLeagueProviderMappingDto(mapping) })),
     autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
     autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,
@@ -436,8 +434,20 @@ export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWin
   return { seasonSlotId, window: toSlotWindowDto(window) };
 }
 
-/** The provider mapping a league's events sync reads, as the league settings show it (#3288); null when its events are not synced. */
-function eventsMappingDtoOf(sportLeague: SportLeagueSummary): SportLeagueProviderMappingDto | null {
-  const mapping = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
-  return mapping === null ? null : toSportLeagueProviderMappingDto(mapping);
+/** What a change of a sport league's sync providers will do (#3288), field by field. */
+export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProviderChangeDto {
+  return {
+    state: change.state,
+    syncKinds: [...change.syncKinds],
+    switching: [...change.switching],
+    covered: [...change.covered],
+    uncovered: [...change.uncovered],
+    blockers: [...change.blockers],
+    openErrorFindings: change.openErrorFindings,
+    strandedRankedContests: change.strandedRankedContests.map(({ id, name, rankedTopN }) => ({ contestId: id, name, rankedTopN })),
+    remapOffered: change.remapOffered,
+    overrides: change.overrides.map(({ adminOverrideId, fact, sportEventId, sportEventName, gameId, sideNumber, outcome }) => ({
+      adminOverrideId, fact, sportEvent: { id: sportEventId, name: sportEventName.name, weekName: sportEventName.weekName }, gameId, sideNumber, outcome,
+    })),
+  };
 }

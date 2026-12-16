@@ -559,6 +559,20 @@ export const enUS = {
       SYNC_NOW: 'Sync now',
       LOAD_DOCUMENT: 'Load a document',
     },
+    SyncProviderChangeState: {
+      READY: 'Ready to change',
+      CHECKING: 'Checking: re-mapping onto the new provider is running',
+      BLOCKED: 'Cannot change yet',
+    },
+    SyncProviderChangeBlocker: {
+      REMAP_NOT_FINISHED: 'Run re-mapping onto the new provider and let it finish.',
+      OPEN_ERROR_FINDINGS: 'Resolve or waive the league\'s open errors in Findings.',
+      RANKED_POLL_TOO_SHORT: 'A ranked pick\'em not yet final needs a longer poll than the new provider sends: let it finish, or clear its top N.',
+    },
+    SyncSwitchOverrideOutcome: {
+      FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'Replaced when the new provider sends a full value',
+      CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE: 'Kept; a differing value from the new provider is held out for you',
+    },
     SportLeagueSyncOffReason: {
       LEAGUE_OFF: 'Off: the sport league is off',
       NO_PROVIDER: 'Off: no provider',
@@ -1426,6 +1440,7 @@ export const enUS = {
     EVENT_ROUNDS_FROM_SLOTS: 'This event plays a round in each of its slots, so its rounds come from them.',
     EVENT_SCORING_FAMILY_MISMATCH: 'This event is not scored this way.',
     EVENT_SYNC_KIND_UNAVAILABLE: 'This event can’t run that sync right now. Live scores sync only while it is in play.',
+    EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS: 'These syncs read different providers. Sync them one at a time.',
     FIELD_HAS_NO_ORDER: 'No one in the field has a value for any of this league\'s order sources, so it cannot be put in tiers or priced.',
     FST_ERR_VALIDATION: 'The request is not valid. Check the details and try again.',
     GAME_KICKOFF_FED: 'The feed already sends this game\'s kickoff with its time.',
@@ -1551,6 +1566,9 @@ export const enUS = {
     PROVIDER_PLAYOFF_SEEDS_NOT_SENT: 'This league’s provider sends no playoff seeds. Pick each seat’s team instead.',
     PROVIDER_SPORT_MISMATCH: 'This provider does not cover this sport.',
     PROVIDER_REMAP_NOT_A_SWITCH: 'This league already syncs from that provider league, or syncs from none, so there is nothing to re-map.',
+    PROVIDER_REMAP_KINDS_DIFFER: 'These syncs read different provider leagues now: re-map them one provider at a time.',
+    SYNC_KIND_NOT_OFFERED: 'This provider league does not offer that sync for this league.',
+    SYNC_PROVIDER_EVENTS_REQUIRED: 'Choose the league\'s events provider first: every other sync needs one.',
     PROVIDER_SWITCH_NOT_READY: 'Run re-mapping onto the new provider league and let it finish, then resolve or waive the league\'s open errors in Findings, before switching its provider.',
     PROVIDER_WEBHOOK_SECRET_MISSING: 'Webhooks can’t be turned on until the provider’s signing secret is set.',
     PROVIDER_WEBHOOK_UNVERIFIED: 'This delivery is not signed by the provider.',

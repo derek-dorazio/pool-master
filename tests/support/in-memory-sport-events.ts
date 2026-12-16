@@ -477,7 +477,10 @@ export class InMemorySportEvents {
       id: this.id('event'), providerMappings: providerRef === undefined ? [] : [providerMappingOf(providerRef)], sport: 'GOLF', sportUrlSegment: 'golf', name: 'Open', weekName: null,
       slotDefinitions: sportEventSlots(overrides.sport ?? Sport.GOLF), sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: UNPLACED_SPORT_LEAGUE_ID,
       startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED',
-      autoLifecycleEnabled: true, ...sportPlay(overrides.sport ?? Sport.GOLF), ...overrides,
+      autoLifecycleEnabled: true, ...sportPlay(overrides.sport ?? Sport.GOLF),
+      // Every sync kind reads the event's provider, as a league whose syncs all read one does (#3288).
+      kindSyncProviders: overrides.syncProviderId === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerId: overrides.syncProviderId ?? '' })),
+      ...overrides,
       championshipYear: 0,
     });
     event.championshipYear = overrides.championshipYear ?? this.seasonYears.get(event.sportLeagueSeasonId) ?? IN_MEMORY_SEASON_YEAR;
@@ -646,6 +649,8 @@ export class InMemorySportEvents {
       deleteUnlessUsed: async () => { throw new Error('not used'); },
       findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),
       findSeasonSlateScope: unexercised('SportLeagueRepository.findSeasonSlateScope'),
+      setSyncProviders: unexercised('SportLeagueRepository.setSyncProviders'),
+      findSyncKindOffer: unexercised('SportLeagueRepository.findSyncKindOffer'),
     };
   }
 

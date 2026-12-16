@@ -16,7 +16,7 @@
  *   ROSTER interval. It has no switch.
  * - BOX_SCORES (#2026): in each league offering a contest that picks players, the box scores of
  *   each event with a Game in a slot such a contest covers, in play, or final until it settles and
- *   for its provider league's `statCorrectionHours` after (`findBoxScoreGames`), on the BOX_SCORES
+ *   for the BOX_SCORES row's provider league's `statCorrectionHours` after (`findBoxScoreGames`, #3288), on the BOX_SCORES
  *   interval while that schedule is on. A league offering one on a provider plan with no player
  *   stats queues nothing.
  * - FINDINGS (#2921): one CHECK_PROVIDER_FINDINGS job per provider with a synced league, each
@@ -263,7 +263,7 @@ export class SyncTick {
       leagues: withStats.map(({ league, boxScores }) => ({
         sportLeagueId: league.sportLeagueId,
         sportLeagueProviderMappingId: boxScores.id,
-        correctionsSince: new Date(now.getTime() - league.pace.statCorrectionHours * HOUR_MS),
+        correctionsSince: new Date(now.getTime() - boxScores.providerLeagueStatCorrectionHours * HOUR_MS),
       })),
       now,
     });

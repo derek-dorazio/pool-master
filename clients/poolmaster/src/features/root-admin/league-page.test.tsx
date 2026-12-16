@@ -15,6 +15,7 @@ import type {
   SportLeaguePositionDto,
   SportLeagueSyncDto,
   SportLeagueSyncListResponse,
+  SyncProviderChangeDto,
 } from '@/lib/api';
 import { Toaster } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
@@ -25,7 +26,7 @@ import { LeagueEventsTab } from './league-events-tab';
 import { LeaguePageLayout } from './league-page-layout';
 import { LeagueParticipantsTab } from './league-participants-tab';
 import { LeagueStructureTab } from './league-structure-tab';
-import { providerMappingFixture, sportLeagueFixture, sportsQueryClient } from './sport-test-fixtures';
+import { syncProvidersFixture, sportLeagueFixture, sportsQueryClient } from './sport-test-fixtures';
 import { z } from 'zod';
 
 // The root admin's League page (#1866): the header, the tab set, and each tab's grid and dialog.
@@ -44,7 +45,11 @@ const {
   listSportLeagueConferencesMock,
   listSportLeaguesMock,
   listSportLeagueSyncsMock,
+  listSyncableProviderLeaguesMock,
   mockLogger,
+  previewSyncProviderChangeMock,
+  queueProviderRemapMock,
+  selectSyncProvidersMock,
   updateProviderLeagueMock,
   writeSportLeagueProviderIdentityMappingsMock,
   syncLeagueEventsMock,
@@ -67,7 +72,11 @@ const {
     listSportLeagueConferencesMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
     listSportLeagueSyncsMock: vi.fn(),
+    listSyncableProviderLeaguesMock: vi.fn(),
     mockLogger: logger,
+    previewSyncProviderChangeMock: vi.fn(),
+    queueProviderRemapMock: vi.fn(),
+    selectSyncProvidersMock: vi.fn(),
     updateProviderLeagueMock: vi.fn(),
     writeSportLeagueProviderIdentityMappingsMock: vi.fn(),
     syncLeagueEventsMock: vi.fn(),
@@ -90,6 +99,10 @@ bindApiMocks({
   listSportLeagueConferences: listSportLeagueConferencesMock,
   listSportLeagues: listSportLeaguesMock,
   listSportLeagueSyncs: listSportLeagueSyncsMock,
+  listSyncableProviderLeagues: listSyncableProviderLeaguesMock,
+  previewSyncProviderChange: previewSyncProviderChangeMock,
+  queueProviderRemap: queueProviderRemapMock,
+  selectSyncProviders: selectSyncProvidersMock,
   syncLeagueEvents: syncLeagueEventsMock,
   updateContestConfigTemplate: updateContestConfigTemplateMock,
   updateParticipant: updateParticipantMock,
@@ -103,7 +116,7 @@ vi.mock('@/lib/logger', () => ({
   getLogger: () => mockLogger,
 }));
 
-const NBA = sportLeagueFixture({ id: 'nba', sport: 'BASKETBALL', name: 'NBA', selectedProviderMapping: providerMappingFixture(), currentSeasonId: 's2027', timeZone: 'America/New_York' });
+const NBA = sportLeagueFixture({ id: 'nba', sport: 'BASKETBALL', name: 'NBA', syncProviders: syncProvidersFixture(), currentSeasonId: 's2027', timeZone: 'America/New_York' });
 const SUMMER = sportLeagueFixture({ id: 'summer', sport: 'BASKETBALL', name: 'Summer League' });
 
 function overview(overrides: Partial<SportLeagueOverviewDto>): SportLeagueOverviewDto {
@@ -321,11 +334,23 @@ const LOADED: SportLeagueSyncListResponse = {
   ],
 };
 
+/** Another provider league the league may sync from, one a re-map may target. */
+const OTHER_FEED = { providerLeagueId: '00000000-0000-4000-8000-0000000000d1', providerLeagueName: 'NBA', providerName: 'Other Feed', remapTarget: true };
+
+/** The API's preview of a provider change, ready unless a test says otherwise. */
+function changePreview(overrides: Partial<SyncProviderChangeDto> = {}): SyncProviderChangeDto {
+  return {
+    state: 'READY', syncKinds: ['SCORES'], switching: ['SCORES'], covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'],
+    blockers: [], openErrorFindings: 0, strandedRankedContests: [], remapOffered: false, overrides: [], ...overrides,
+  };
+}
+
 function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED) {
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [NBA, SUMMER] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: OVERVIEWS } });
   listProvidersMock.mockResolvedValue({ data: { providers: [{ providerId: 'balldontlie', providerName: 'BALLDONTLIE' }] } });
   listSportLeagueSyncsMock.mockResolvedValue({ data: syncs });
+  listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [OTHER_FEED] } });
   listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons } });
   const queryClient = sportsQueryClient();
   return render(
@@ -509,6 +534,97 @@ describe('League page', () => {
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-gap')).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-documents')).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-mappings')).not.toBeInTheDocument();
+  });
+
+  it('changes the provider of one sync from its row: the API\'s ready preview lists the standing entries it reaches and what the first sync does to each, and Use this provider sends that one kind', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({
+      overrides: [
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e1', fact: 'GAME_PERIOD_SCORES', sportEvent: { id: '00000000-0000-4000-8000-0000000000e2', name: 'Opening Night', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e3', sideNumber: 1, outcome: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e4', fact: 'GAME_KICKOFF', sportEvent: { id: '00000000-0000-4000-8000-0000000000e5', name: 'Christmas Day', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e6', sideNumber: null, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE' },
+      ],
+    }) });
+    selectSyncProvidersMock.mockResolvedValue({ data: { covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    const section = await screen.findByTestId('root-admin-league-sync-dialog-provider');
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    expect(within(section).getByTestId('root-admin-league-sync-dialog-provider-save')).toBeDisabled();
+    await userEvent.selectOptions(within(section).getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+
+    const overrides = await within(section).findByTestId('root-admin-league-sync-dialog-provider-overrides');
+    expect(overrides).toHaveTextContent('Kept; a differing value from the new provider is held out for you');
+    expect(overrides).toHaveTextContent('Opening Night');
+    expect(overrides).toHaveTextContent('side 1');
+    expect(within(overrides).getAllByRole('row').find((row) => within(row).queryByText('Christmas Day') !== null)).not.toHaveTextContent('side');
+    // The request carries syncKinds=SCORES once; the MSW harness reads a lone repeated parameter back as a string.
+    expect(previewSyncProviderChangeMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, query: { providerLeagueId: OTHER_FEED.providerLeagueId, syncKinds: 'SCORES' } }));
+    await userEvent.click(within(section).getByTestId('root-admin-league-sync-dialog-provider-save'));
+    await waitFor(() => expect(selectSyncProvidersMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, body: { syncKinds: ['SCORES'], providerLeagueId: OTHER_FEED.providerLeagueId } })));
+  });
+
+  it('shows the refusal of a provider change in the dialog in the words for the API\'s code', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview() });
+    selectSyncProvidersMock.mockResolvedValue({ error: { error: { code: 'PROVIDER_SWITCH_NOT_READY', message: 'The re-map onto NBA has not finished.' } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-dialog-provider-save'));
+
+    expect(await screen.findByTestId('root-admin-league-sync-dialog-provider-error')).toHaveTextContent('Run re-mapping onto the new provider league and let it finish');
+  });
+
+  it('holds a blocked provider change with each blocker the API names, and runs the re-mapping of that one sync onto the provider league from the dialog when the API offers it', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'BLOCKED', remapOffered: true, blockers: ['REMAP_NOT_FINISHED', 'RANKED_POLL_TOO_SHORT'], strandedRankedContests: [{ contestId: '00000000-0000-4000-8000-0000000000f1', name: 'Top 25 Saturdays', rankedTopN: 25 }] }) });
+    queueProviderRemapMock.mockResolvedValue({ data: { job: { id: 'job-remap' } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+
+    const blocked = await screen.findByTestId('root-admin-league-sync-dialog-provider-blocked');
+    expect(blocked).toHaveTextContent('Top 25 Saturdays (top 25)');
+    expect(screen.getByTestId('root-admin-league-sync-dialog-provider-save')).toBeDisabled();
+    await userEvent.click(within(blocked).getByTestId('root-admin-league-sync-dialog-provider-remap'));
+    await waitFor(() => expect(queueProviderRemapMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, body: { syncProviderLeagueId: OTHER_FEED.providerLeagueId, syncKinds: ['SCORES'] } })));
+    expect(await screen.findByTestId('root-admin-league-sync-dialog-provider-remap-result')).toHaveTextContent('Re-mapping queued');
+  });
+
+  it('says a provider change is still checking while its re-map runs, and keeps it from being taken', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'CHECKING' }) });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+
+    expect(await screen.findByTestId('root-admin-league-sync-dialog-provider-checking')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-league-sync-dialog-provider-save')).toBeDisabled();
+  });
+
+  it('chooses a provider for every sync it offers on a league no provider syncs, from the Syncs card, sending no kinds', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ syncKinds: ['EVENTS', 'FIELD', 'SCORES'], switching: [] }) });
+    selectSyncProvidersMock.mockResolvedValue({ data: { covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/summer/events', SEASONS, NOT_SYNCED);
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-syncs-choose-provider'));
+    const section = await screen.findByTestId('root-admin-league-syncs-provider');
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    expect(within(section).queryByRole('option', { name: 'Off' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(within(section).getByTestId('root-admin-league-syncs-provider-input'), 'Other Feed · NBA');
+    expect(await within(section).findByTestId('root-admin-league-syncs-provider-ready')).toHaveTextContent('Not synced: Rosters, Box scores');
+    await userEvent.click(within(section).getByTestId('root-admin-league-syncs-provider-save'));
+
+    await waitFor(() => expect(selectSyncProvidersMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'summer' }, body: { providerLeagueId: OTHER_FEED.providerLeagueId } })));
+    expect(previewSyncProviderChangeMock).toHaveBeenCalledWith(expect.objectContaining({ query: { providerLeagueId: OTHER_FEED.providerLeagueId } }));
   });
 
   it('opens the Events grid on the current season, with every column and a link to make a test event in the league, and a row leads to its event page', async () => {

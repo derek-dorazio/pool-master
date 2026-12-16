@@ -3,7 +3,7 @@ import {
   changeProviderSyncFindingStatus,
   mapProviderSyncFindingParticipant,
   queueProviderRemap,
-  updateSportLeague,
+  selectSyncProviders,
 } from '@poolmaster/contract/sdk';
 import {
   BackgroundJobStatus,
@@ -97,9 +97,9 @@ describe('SDK Functional: Provider switch', () => {
     await awaitRemap(league.id);
     const [error] = await database.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, status: ProviderSyncFindingStatus.OPEN }, select: { id: true, kind: true, severity: true } });
 
-    const refused = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
+    const refused = await selectSyncProviders({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { providerLeagueId: league.nextProviderLeagueId } });
     const resolved = await changeProviderSyncFindingStatus({ throwOnError: false, client: admin.client, path: { findingId: error.id }, body: { action: 'RESOLVE' } });
-    const switched = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
+    const switched = await selectSyncProviders({ throwOnError: false, client: admin.client, path: { sportLeagueId: league.id }, body: { providerLeagueId: league.nextProviderLeagueId } });
 
     expect(error).toEqual(expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, severity: ProviderSyncFindingSeverity.ERROR }));
     expectFunctionalError(refused, { status: 409, code: 'PROVIDER_SWITCH_NOT_READY' });

@@ -1,4 +1,4 @@
-import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, SportEventStatus, isProviderSyncedEvent, ProviderCode, providerCodeOfSourceId, ProviderHealthStatus, providerHealthOfRuns, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, SportEventStatus, isProviderSyncedEvent, ProviderCode, providerCodeOfSourceId, ProviderSyncKind, ProviderHealthStatus, providerHealthOfRuns, providerSourceIdOf } from '@poolmaster/shared/domain';
 import { reg } from '../../support/provider-places';
 
 // The providerId a Provider row's events carry, and back: a scheduled sync of synced leagues asks
@@ -21,35 +21,44 @@ describe('provider source ids', () => {
   });
 });
 
-describe('where a synced event is read at its provider (#2004, #2338)', () => {
+describe('where a synced event is read at its provider (#2004, #2338, #3288)', () => {
   const balldontlie = { providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: '1133' };
+  const everyKindFrom = (providerId: string) => Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerId }));
 
   it('reads the id the league\'s sync provider gave an event it names, with that provider\'s adapter id and name', () => {
-    const event = { providerMappings: [balldontlie], syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' };
+    const event = { providerMappings: [balldontlie], syncProviderId: 'balldontlie', kindSyncProviders: everyKindFrom('balldontlie'), syncProviderName: 'BALLDONTLIE' };
 
-    expect(eventFeedRef(event)).toEqual({ providerId: 'balldontlie', externalId: '1133' });
+    expect(eventFeedRef(event, ProviderSyncKind.SCORES)).toEqual({ providerId: 'balldontlie', externalId: '1133' });
     expect(isProviderSyncedEvent(event)).toBe(true);
     expect(eventProviderNameOf(event)).toBe('BALLDONTLIE');
   });
 
   it('reads an event found by its Season slots as synced by its league\'s provider with no id of its own', () => {
-    const event = { providerMappings: [], syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' };
+    const event = { providerMappings: [], syncProviderId: 'balldontlie', kindSyncProviders: everyKindFrom('balldontlie'), syncProviderName: 'BALLDONTLIE' };
 
-    expect(eventFeedRef(event)).toEqual({ providerId: 'balldontlie', externalId: null });
+    expect(eventFeedRef(event, ProviderSyncKind.FIELD)).toEqual({ providerId: 'balldontlie', externalId: null });
     expect(isProviderSyncedEvent(event)).toBe(true);
     expect(eventProviderNameOf(event)).toBe('BALLDONTLIE');
   });
 
   it('reads none for an event no provider syncs (a test event, or a league no provider syncs), even one a provider once gave an id', () => {
-    const event: { providerMappings: Array<typeof balldontlie>; syncProviderId?: string; syncProviderName?: string } = { providerMappings: [balldontlie] };
+    const event: { providerMappings: Array<typeof balldontlie>; kindSyncProviders: []; syncProviderId?: string; syncProviderName?: string } = { providerMappings: [balldontlie], kindSyncProviders: [] };
 
-    expect(eventFeedRef(event)).toBeUndefined();
+    expect(eventFeedRef(event, ProviderSyncKind.SCORES)).toBeUndefined();
     expect(isProviderSyncedEvent(event)).toBe(false);
     expect(eventProviderNameOf(event)).toBeNull();
   });
 
   it('reads no own id when the league\'s sync provider is another than the one with an id for the event', () => {
-    expect(eventFeedRef({ providerMappings: [balldontlie], syncProviderId: 'other-feed' })).toEqual({ providerId: 'other-feed', externalId: null });
+    expect(eventFeedRef({ providerMappings: [balldontlie], kindSyncProviders: everyKindFrom('other-feed') }, ProviderSyncKind.SCORES)).toEqual({ providerId: 'other-feed', externalId: null });
+  });
+
+  it('reads each sync kind at its own kind\'s provider, and none for a kind the league does not sync', () => {
+    const event = { providerMappings: [balldontlie], kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES, providerId: 'balldontlie' }, { syncKind: ProviderSyncKind.FIELD, providerId: 'poolmaster' }] };
+
+    expect(eventFeedRef(event, ProviderSyncKind.SCORES)).toEqual({ providerId: 'balldontlie', externalId: '1133' });
+    expect(eventFeedRef(event, ProviderSyncKind.FIELD)).toEqual({ providerId: 'poolmaster', externalId: null });
+    expect(eventFeedRef(event, ProviderSyncKind.BOX_SCORES)).toBeUndefined();
   });
 });
 

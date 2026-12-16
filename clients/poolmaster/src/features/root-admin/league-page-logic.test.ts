@@ -8,7 +8,7 @@ import { failedJobCount } from './use-activity';
 import { leagueParticipantColumnIds } from './league-participant-columns';
 import { editableParticipantFields, participantUpdateBody, participantValuesOf } from './league-participant-form';
 import { lastRunText, syncModeText } from './league-syncs-text';
-import { providerMappingFixture } from './sport-test-fixtures';
+import { syncProvidersFixture } from './sport-test-fixtures';
 
 // The League page's rules (#1866) that need no screen: its tabs, its grids' columns and defaults,
 // and what its dialogs send.
@@ -48,10 +48,10 @@ describe('failedJobCount', () => {
 
 describe('isSyncedLeague', () => {
   it('takes the overview\'s provider once read, and the league\'s own setting before', () => {
-    expect(isSyncedLeague({ selectedProviderMapping: null }, { providerId: 'balldontlie' })).toBe(true);
-    expect(isSyncedLeague({ selectedProviderMapping: providerMappingFixture() }, { providerId: null })).toBe(false);
-    expect(isSyncedLeague({ selectedProviderMapping: providerMappingFixture() }, undefined)).toBe(true);
-    expect(isSyncedLeague({ selectedProviderMapping: null }, undefined)).toBe(false);
+    expect(isSyncedLeague({ syncProviders: [] }, { providerId: 'balldontlie' })).toBe(true);
+    expect(isSyncedLeague({ syncProviders: syncProvidersFixture() }, { providerId: null })).toBe(false);
+    expect(isSyncedLeague({ syncProviders: syncProvidersFixture() }, undefined)).toBe(true);
+    expect(isSyncedLeague({ syncProviders: [] }, undefined)).toBe(false);
   });
 });
 

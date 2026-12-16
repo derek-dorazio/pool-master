@@ -25,6 +25,7 @@ import { useProviderSettingRanges } from './use-providers-query';
 import { leagueSyncReads } from './use-sport-league-page';
 import { useUpdateProviderLeague } from './use-update-provider';
 import { wholeNumberIn } from './whole-number-field';
+import { SyncProviderChangeSection } from './sync-provider-change';
 
 const logger = getLogger().child({ feature: 'root-admin-league-page' });
 
@@ -132,7 +133,8 @@ function IdentityMappingsSection({ sportLeagueId }: { sportLeagueId: string }) {
 /**
  * One row of the league's Syncs card, opened (#3282): who provides it, what runs it and its last
  * run; for a provider that takes documents, the gap expected between loads and the documents
- * themselves. What is offered follows the row's action and the provider the API sent.
+ * themselves; and the choice of the provider this one sync reads (#3288). What is offered follows
+ * the row's action and the provider the API sent.
  */
 export function LeagueSyncDialog({ onClose, provider, sportLeagueId, sync }: {
   onClose: () => void;
@@ -144,11 +146,12 @@ export function LeagueSyncDialog({ onClose, provider, sportLeagueId, sync }: {
   const takesDocuments = provider !== null && sync.action === SportLeagueSyncAction.LOAD_DOCUMENT;
   return (
     <ReadOnlyDetailModal
-      detailContent={provider === null ? undefined : (
+      detailContent={(
         <div className="space-y-6">
-          {takesDocuments ? <ExpectedGapForm provider={provider} sync={sync} /> : null}
-          {takesDocuments ? <DocumentsSection sportLeagueId={sportLeagueId} sync={sync} /> : null}
-          {provider.offersIdentityMappings ? <IdentityMappingsSection sportLeagueId={sportLeagueId} /> : null}
+          {provider !== null && takesDocuments ? <ExpectedGapForm provider={provider} sync={sync} /> : null}
+          {provider !== null && takesDocuments ? <DocumentsSection sportLeagueId={sportLeagueId} sync={sync} /> : null}
+          {provider?.offersIdentityMappings === true ? <IdentityMappingsSection sportLeagueId={sportLeagueId} /> : null}
+          <SyncProviderChangeSection isSynced={sync.providerName !== null} sportLeagueId={sportLeagueId} syncKind={sync.kind} testId="root-admin-league-sync-dialog-provider" />
         </div>
       )}
       details={[

@@ -33,6 +33,7 @@ export function toSelectedProviderMapping(mapping: SelectedMappingRow): SportLea
     providerIsEnabled: league.provider.isEnabled,
     providerSyncStart: league.provider.syncStart,
     providerHasPlayerStats: league.provider.hasPlayerStats,
+    providerLeagueStatCorrectionHours: league.statCorrectionHours,
     providerId: providerSourceIdOf(league.provider.code),
   };
 }
@@ -108,6 +109,7 @@ export function toFeedMapping(mapping: FeedMappingRow): SportLeagueFeedMapping {
     providerIsEnabled: provider.isEnabled,
     providerSyncStart: provider.syncStart,
     providerHasPlayerStats: provider.hasPlayerStats,
+    providerLeagueStatCorrectionHours: league.statCorrectionHours,
     providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };
@@ -159,6 +161,14 @@ function syncProviderLeagueOf(row: SyncProviderRow, kind: ProviderSyncKind): Sel
 export function syncProviderIdOf(row: SyncProviderRow, kind: ProviderSyncKind): string | null {
   const synced = syncProviderLeagueOf(row, kind);
   return synced === null ? null : providerSourceIdOf(synced.provider.code);
+}
+
+/** The provider each synced kind reads, by its adapter id (#3288): an event's `kindSyncProviders`. */
+export function kindSyncProvidersOf(row: SyncProviderRow): { syncKind: ProviderSyncKind; providerId: string }[] {
+  return Object.values(ProviderSyncKind).flatMap((syncKind) => {
+    const providerId = syncProviderIdOf(row, syncKind);
+    return providerId === null ? [] : [{ syncKind, providerId }];
+  });
 }
 
 /**

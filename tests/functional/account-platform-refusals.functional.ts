@@ -3,9 +3,10 @@ import {
   createPlatformTierProfile,
   createTestSlot,
   deleteEvent,
-  getContestExpansion,
   expandContest,
+  getContestExpansion,
   getSettingsGroup,
+  selectSyncProviders,
   updateLeagueCupSettings,
   updateProviderSettings,
   updateSettingsGroup,
@@ -162,7 +163,7 @@ describe('Root admin platform refusals (#2687)', () => {
     const golfFeed = await db.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, sport: { sport: Sport.GOLF } }, select: { id: true } });
 
     const tiers = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId }, body: { playerPlatformTierProfileId: notByRating.id } });
-    const feed = await updateSportLeague({ throwOnError: false, client: admin.client, path: { sportLeagueId }, body: { syncProviderLeagueId: golfFeed.id } });
+    const feed = await selectSyncProviders({ throwOnError: false, client: admin.client, path: { sportLeagueId }, body: { providerLeagueId: golfFeed.id } });
 
     expectFunctionalError(tiers, { status: 422, code: 'PLAYER_TIER_PROFILE_NOT_BY_RATING' });
     expectFunctionalError(feed, { status: 422, code: 'PROVIDER_SPORT_MISMATCH' });

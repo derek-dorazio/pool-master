@@ -8,8 +8,17 @@
  * proves and `README.md` for how a run is built.
  */
 import {
-  createProviderLeague, getContestLeaderboard, listEvents, listProviders, listSportLeagues, listSportLeagueSyncs, loadProviderDocument, updateSportLeague,
-  writeSportLeagueProviderIdentityMappings, type LoadProviderDocumentData,
+  createProviderLeague,
+  getContestLeaderboard,
+  listEvents,
+  listProviders,
+  listSportLeagues,
+  listSportLeagueSyncs,
+  loadProviderDocument,
+  selectSyncProviders,
+  type LoadProviderDocumentData,
+  updateSportLeague,
+  writeSportLeagueProviderIdentityMappings,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
 import { addSeasonSyncedFrom, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, settledWinners, type Member } from './journey';
@@ -57,7 +66,8 @@ test('a league with no licensed feed is set up, entered, played and settled from
   const { sportLeagues } = await must(listSportLeagues({ client: admin }), 'List the sport leagues');
   const lpga = sportLeagues.find((each) => each.urlSegment === 'lpga');
   if (!lpga) throw new Error('No sport league at lpga');
-  await must(updateSportLeague({ client: admin, path: { sportLeagueId: lpga.id }, body: { isActive: true, syncProviderLeagueId: providerLeague.id } }), 'Switch the league on, synced from the provider league');
+  await must(selectSyncProviders({ client: admin, path: { sportLeagueId: lpga.id }, body: { providerLeagueId: providerLeague.id } }), 'Sync the league from the provider league');
+  await must(updateSportLeague({ client: admin, path: { sportLeagueId: lpga.id }, body: { isActive: true } }), 'Switch the league on');
   const { added } = await must(writeSportLeagueProviderIdentityMappings({ client: admin, path: { sportLeagueId: lpga.id } }), 'Write the identity mappings');
   expect(added.slots).toBeGreaterThan(0);
   const year = await championshipYearOfItsOwn(admin);

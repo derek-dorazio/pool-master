@@ -57,6 +57,7 @@ import type {
   SportLeagueRepository,
   SportLeagueUpdate,
   SportLeagueUses,
+  SportLeagueSyncProvidersWrite,
   SportLeagueFeedSource,
   SeasonSlateScope,
   SportRepository,
@@ -82,9 +83,9 @@ import type {
   SportLeague,
   SportLeagueSeasonSlot,
   SlotPricing,
-  SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode
+  SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode, SyncKindOffer
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, providerCodeOfSourceId, ProviderSyncKind, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, providerCodeOfSourceId, ProviderSyncKind, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -92,7 +93,7 @@ import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-re
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
-import { FEED_SYNC_PROVIDERS_SELECT, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncMappingRowOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
+import { FEED_SYNC_PROVIDERS_SELECT, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, kindSyncProvidersOf, syncMappingRowOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
@@ -220,7 +221,6 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   }
 
   async update(id: string, updates: SportLeagueUpdate): Promise<SportLeague> {
-    const { syncProviderLeagueId } = updates;
     const data = {
         ...(updates.name !== undefined && { name: updates.name }),
         ...(updates.isActive !== undefined && { isActive: updates.isActive }),
@@ -231,29 +231,44 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(updates.platformRatingProfileId !== undefined && { platformRatingProfileId: updates.platformRatingProfileId }),
         ...(updates.playerPlatformTierProfileId !== undefined && { playerPlatformTierProfileId: updates.playerPlatformTierProfileId }),
     } satisfies Prisma.SportLeagueUncheckedUpdateInput;
-    // A provider league to sync from is mapped when it is not yet, then selected for every sync
-    // kind, in one transaction (#1997, #3288); null stops every kind's sync and keeps the mapping.
-    const write = () => (syncProviderLeagueId === undefined
-      ? this.prisma.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT })
-      : this.prisma.$transaction(async (tx) => {
-        const mapping = syncProviderLeagueId === null
-          ? null
-          : await tx.sportLeagueProviderMapping.upsert({
-            where: { sportLeagueId_providerLeagueId: { sportLeagueId: id, providerLeagueId: syncProviderLeagueId } },
-            create: { sportLeagueId: id, providerLeagueId: syncProviderLeagueId },
-            update: {},
-            select: { id: true },
-          });
-        await tx.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: id } });
-        if (mapping !== null) {
-          await tx.sportLeagueSyncProvider.createMany({
-            data: Object.values(ProviderSyncKind).map((syncKind) => ({ sportLeagueId: id, syncKind, sportLeagueProviderMappingId: mapping.id })),
-          });
-        }
-        return tx.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT });
-      }));
     // A sport event's read carries its sport league's settings, so those are forgotten too.
-    return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], write));
+    return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT })));
+  }
+
+  async setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague> {
+    const { syncKinds, providerLeagueId } = write;
+    // A provider league to sync from is mapped when it is not yet, then named by each kind's row,
+    // in one transaction (#1997, #3288); null removes those kinds' rows and keeps the mapping.
+    const row = await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.$transaction(async (tx) => {
+      await tx.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: id, syncKind: { in: [...syncKinds] } } });
+      if (providerLeagueId !== null) {
+        const mapping = await tx.sportLeagueProviderMapping.upsert({
+          where: { sportLeagueId_providerLeagueId: { sportLeagueId: id, providerLeagueId } },
+          create: { sportLeagueId: id, providerLeagueId },
+          update: {},
+          select: { id: true },
+        });
+        await tx.sportLeagueSyncProvider.createMany({
+          data: syncKinds.map((syncKind) => ({ sportLeagueId: id, syncKind, sportLeagueProviderMappingId: mapping.id })),
+        });
+      }
+      return tx.sportLeague.findUniqueOrThrow({ where: { id }, include: SYNC_PROVIDER_SELECT });
+    }));
+    return toSportLeague(row);
+  }
+
+  async findSyncKindOffer(id: string, providerLeagueId: string): Promise<SyncKindOffer> {
+    const [positionCode, playerPickTemplate] = await Promise.all([
+      this.prisma.sportLeaguePositionProviderMapping.findFirst({
+        where: { sportLeagueId: id, sportLeagueProviderMapping: { providerLeagueId } },
+        select: { id: true },
+      }),
+      this.prisma.contestConfigTemplate.findFirst({
+        where: { sportLeagueId: id, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
+        select: { id: true },
+      }),
+    ]);
+    return { namesPositions: positionCode !== null, offersPlayerPicks: playerPickTemplate !== null };
   }
 
   async deleteUnlessUsed(id: string): Promise<SportLeagueUses | null> {
@@ -2053,6 +2068,7 @@ function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_E
     participantType: row.sportLeagueSeason.sportLeague.participantType,
     scoringFamily: row.sportLeagueSeason.sportLeague.scoringFamily,
     ...(syncProviderId !== null && { syncProviderId }),
+    kindSyncProviders: synced ? kindSyncProvidersOf(row.sportLeagueSeason.sportLeague) : [],
     ...(syncProviderName !== null && { syncProviderName }),
     ...(syncCorrectionHours !== null && { syncCorrectionHours }),
     autoLifecycleEnabled: row.autoLifecycleEnabled,

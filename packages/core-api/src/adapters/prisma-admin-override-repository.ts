@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, StandingAdminOverrideOfEvent } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_STATUS_MOVES,
   ADMIN_OVERRIDE_SUBJECT_KEYS,
@@ -25,6 +25,7 @@ import {
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 const STANDING_SELECT = {
   id: true,
@@ -62,6 +63,9 @@ const KEEP = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.KEPT_
 /** A kept override goes back to OPEN when the feed sends a value the admin never ruled on. */
 const REOPEN_KEPT = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatus.OPEN);
 
+/** An override's event, as its shown name is read from it (#2314). */
+const EVENT_NAME_SELECT = { id: true, name: true } as const satisfies Prisma.SportEventSelect;
+
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
@@ -85,6 +89,30 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       orderBy: { enteredAt: 'asc' },
     });
     return rows.map(toStanding);
+  }
+
+  /**
+   * Cases:
+   * - a kickoff's override: its Game is in an event of the league
+   * - a side's period scores' override: its side result's Game is in an event of the league
+   */
+  async standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]> {
+    if (facts.length === 0) return [];
+    const ofLeague = { eventSlot: { sportEvent: { sportLeagueId } } } as const satisfies Prisma.SportEventRoundMatchGameWhereInput;
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { ...STANDING, fact: { in: [...facts] }, OR: [{ game: ofLeague }, { sideResult: { game: ofLeague } }] },
+      select: { ...STANDING_SELECT, game: { select: { sportEventId: true } }, sideResult: { select: { ...STANDING_SELECT.sideResult.select, game: { select: { sportEventId: true } } } } },
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+    });
+    const withEvents = rows.map((row) => {
+      const sportEventId = row.game?.sportEventId ?? row.sideResult?.game.sportEventId;
+      if (sportEventId === undefined) throw new Error(`Override ${row.id} names no subject.`);
+      return { row, sportEventId };
+    });
+    const eventIds = [...new Set(withEvents.map(({ sportEventId }) => sportEventId))];
+    const events = eventIds.length === 0 ? [] : await this.prisma.sportEvent.findMany({ where: { id: { in: eventIds } }, select: EVENT_NAME_SELECT });
+    const names = await eventNamesOf(this.prisma, events);
+    return withEvents.map(({ row, sportEventId }) => ({ ...toStanding(row), sportEventId, sportEventName: eventNameIn(names, sportEventId) }));
   }
 
   async standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> {

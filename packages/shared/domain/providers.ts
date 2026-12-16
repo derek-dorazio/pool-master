@@ -128,17 +128,20 @@ export interface EventFeedRef {
 }
 
 /**
- * Where the event is read at its sport league's sync provider (#2004, #2338, domain-model-concepts §1 *The sync owns events*): undefined
- * for an event no provider syncs (`syncProviderId` absent: a test event, or a league no provider
- * syncs). An event the provider names keeps its id; one found by its Season slots has none.
+ * Where the event is read by its sport league's sync of `kind` (#2004, #2338, #3288,
+ * domain-model-concepts §1 *The sync owns events*): undefined for an event no provider syncs (a
+ * test event, or a league no provider syncs) and for a kind its league does not sync. Each kind
+ * reads its own provider. An event the provider names keeps its id there; one found by its Season
+ * slots has none.
  */
 export function eventFeedRef(event: {
   providerMappings: readonly SportEventProviderMapping[];
-  syncProviderId?: string;
-}): EventFeedRef | undefined {
-  if (event.syncProviderId === undefined) return undefined;
-  const mapping = event.providerMappings.find((each) => providerSourceIdOf(each.providerCode) === event.syncProviderId);
-  return { providerId: event.syncProviderId, externalId: mapping?.externalId ?? null };
+  kindSyncProviders: readonly { syncKind: ProviderSyncKind; providerId: string }[];
+}, kind: ProviderSyncKind): EventFeedRef | undefined {
+  const providerId = event.kindSyncProviders.find((each) => each.syncKind === kind)?.providerId;
+  if (providerId === undefined) return undefined;
+  const mapping = event.providerMappings.find((each) => providerSourceIdOf(each.providerCode) === providerId);
+  return { providerId, externalId: mapping?.externalId ?? null };
 }
 
 /**
