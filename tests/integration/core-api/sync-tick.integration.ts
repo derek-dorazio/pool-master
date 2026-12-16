@@ -827,7 +827,8 @@ describe('the Games that may be overdue (#2013)', () => {
   it('raises START_TIME_MISSING on the next playoff round with no start a day after the round before it completed, though the final is dated, and not on the undated round after it; and resolves it once the round is dated', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
-    // The playoffs' first round played; its next two rounds slots the sync has not dated yet.
+    // The playoffs' first round played; its next two rounds slots the sync has not dated yet, made
+    // in play order, so round two comes before round three.
     const roundOne = await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-25 * HOUR));
     const roundTwoSlotId = await linkUndatedSyncedSlot(prisma, roundOne);
     await linkUndatedSyncedSlot(prisma, roundOne);

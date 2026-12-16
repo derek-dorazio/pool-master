@@ -216,8 +216,11 @@ async function syncedSlotPlaceIn(prisma: Db, sportLeagueId: string, sportLeagueS
   const { definitionId: sourceId, seasonCompetitionId } = await testSlotPlaceIn(prisma, sportLeagueId, sportLeagueSeasonId);
   const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: sourceId }, omit: { id: true, createdAt: true, updatedAt: true } });
   syncedPlaceCount += 1;
-  // A key no other test file or worker takes: each file counts from 1 again.
-  const key = `${SYNCED_SLOT_KEY_PREFIX}${String(randomInt(1, 1_000_000))}_${String(syncedPlaceCount)}`;
+  // A key no other test file or worker takes (each file counts from 1 again, so a random tail
+  // keeps two files apart). The count leads, zero-padded, so a file's slots sort by key in the
+  // order it made them: a Season's play orders definitions of one kind and week by key, the way a
+  // league's later rounds come after its earlier ones.
+  const key = `${SYNCED_SLOT_KEY_PREFIX}${String(syncedPlaceCount).padStart(6, '0')}_${String(randomInt(1, 1_000_000))}`;
   const { id: definitionId } = await prisma.sportLeagueCompetitionSlot.create({
     data: { ...definition, key, slotKind: 'TOURNAMENT', weekNumber: null, name: null },
     select: { id: true },
