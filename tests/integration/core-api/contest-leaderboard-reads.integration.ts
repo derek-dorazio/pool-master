@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
@@ -18,7 +19,9 @@ import {
   withBackgroundJobsFailing,
   integrationSettlementWiring,
   integrationSyncFindings, integrationAdapters, integrationTiers,
-  integrationEventFieldCache, integrationBackgroundJobs } from '../helpers';
+  integrationEventFieldCache, integrationBackgroundJobs,
+  viaRootAdminRequest,
+} from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
@@ -79,7 +82,7 @@ async function createEvent(label: string, daysAgo: number, status: SportEventSta
     // Entered as a root admin's round upload is, which works out each golfer's standing: the
     // first round carries the event's score to par, the second is level. The event keeps the
     // status the test gives it, so the upload derives nothing (#3111).
-    const scores = createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations());
+    const scores = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
     for (const roundNumber of [1, 2]) {
       await scores.applyRoundScores(event.id, roundNumber, field.flatMap((row, index) => {
         const scoreToPar = scoresToPar.at(index);
@@ -397,7 +400,7 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
 
     const prisma = getPrisma();
     await prisma.sportEvent.update({ where: { id: live.event.id }, data: { status: SportEventStatus.COMPLETED } });
-    const settlement = createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
+    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
     // The cancelled major's slot was called off, then the live one's completes (18.A).
     await finishSlotsAndSettle(settlement, cancelled.event.id, { settleAt: new Date(), toStatus: SeasonSlotStatus.CANCELLED });
     await finishSlotsAndSettle(settlement, live.event.id, { settleAt: new Date() });
@@ -420,7 +423,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
   async function setScore(fieldRowId: string, scoreToPar: number) {
     // A correction of the golfer's first round, the second being level: the save works out the standing.
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
   }
 
   async function liveContest() {

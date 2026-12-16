@@ -1,3 +1,4 @@
+import { TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -21,6 +22,7 @@ import {
   withBackgroundJobsFailing,
   integrationSettlementWiring, integrationAdapters,
   integrationEventDerivations,
+  viaRootAdminRequest,
 } from '../helpers';
 import { freshEventEdition } from '../../support/event-edition';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
@@ -268,9 +270,9 @@ describe('FieldGameRepository — the leaderboard rebuild a result carries (#146
     const { prisma, event, arrow } = await seedRace();
     const repo = raceRepository();
 
-    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id)] });
+    await repo.applyOrder(event.id, { sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id, TEST_JOB_START)] });
 
-    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id).dedupeKey } })).resolves.toBe(1);
+    await expect(prisma.backgroundJob.count({ where: { dedupeKey: eventRebuildJob(event.id, TEST_JOB_START).dedupeKey } })).resolves.toBe(1);
   });
 
   it('stores no result and no standing when the rebuild job cannot be written', async () => {
@@ -278,7 +280,7 @@ describe('FieldGameRepository — the leaderboard rebuild a result carries (#146
     const repo = raceRepository();
 
     await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => repo.applyOrder(event.id, {
-      sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id)],
+      sides: [write(arrow.id, 1)], isOfficial: true, at: AT, standings: [standing(arrow.id, 1)], jobs: [eventRebuildJob(event.id, TEST_JOB_START)],
     }))).rejects.toThrow();
 
     await expect(repo.findBySportEvent(event.id)).resolves.toEqual([]);
@@ -342,7 +344,7 @@ describe('horse racing contest — read and settled from the finishing order', (
   it('ranks entries by points, higher first, with a scratched pick scoring the did-not-finish points', async () => {
     const seeded = await seedContest();
     const { suffix, event, owner, contest, winners, scratch } = seeded;
-    await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()).applyResults(event.id, officialOrder(seeded));
+    await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).applyResults(event.id, officialOrder(seeded));
 
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
 
@@ -360,7 +362,7 @@ describe('horse racing contest — read and settled from the finishing order', (
   it('shows no points on the board while the result is provisional', async () => {
     const seeded = await seedContest();
     const { event, owner, contest } = seeded;
-    await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()).applyResults(event.id, { ...officialOrder(seeded), isOfficial: false });
+    await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).applyResults(event.id, { ...officialOrder(seeded), isOfficial: false });
 
     const response = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contest.id}/leaderboard`, headers: owner.headers });
 
@@ -371,9 +373,9 @@ describe('horse racing contest — read and settled from the finishing order', (
   it('settles the contest, freezing each entry\'s points as its standing total, and the completed board reads them back', async () => {
     const seeded = await seedContest();
     const { prisma, event, owner, contest, winners, scratch } = seeded;
-    await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()).applyResults(event.id, officialOrder(seeded));
+    await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).applyResults(event.id, officialOrder(seeded));
 
-    await expect(finishSlotsAndSettle(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), event.id, { settleAt: new Date() }))
+    await expect(finishSlotsAndSettle(calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler), event.id, { settleAt: new Date() }))
       .resolves.toEqual([expect.objectContaining({ contestId: contest.id, completed: true, standingsUpserted: 2 })]);
 
     const standings = await prisma.contestEntryStanding.findMany({
@@ -420,7 +422,7 @@ describe('horse racing — a finishing order changed after its slot completed (1
 
   it('stores a stewards\' change to the order of a race whose slot is COMPLETED and raises RESULT_CHANGED_AFTER_SETTLEMENT for that slot', async () => {
     const { event, arrow, bolt, comet } = await seedRace();
-    const service = createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations());
+    const service = calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler });
     await service.applyResults(event.id, order(arrow, bolt, comet));
     const seasonSlotId = await slotOf(event.id, SeasonSlotStatus.COMPLETED);
 
@@ -433,7 +435,7 @@ describe('horse racing — a finishing order changed after its slot completed (1
 
   it('raises nothing when a COMPLETED slot\'s order is sent again unchanged, or changed while its slot is still being played', async () => {
     const { event, arrow, bolt, comet } = await seedRace();
-    const service = createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations());
+    const service = calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler });
     await service.applyResults(event.id, order(arrow, bolt, comet));
     await service.applyResults(event.id, order(bolt, arrow, comet));
     await slotOf(event.id, SeasonSlotStatus.COMPLETED);

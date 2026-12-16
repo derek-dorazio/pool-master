@@ -1263,6 +1263,15 @@ Follow-up work goes through the domain event handler map (`architecture-rules.md
   the status moved, the standing settled. Never a mocked map in production code; a test that
   is not about a follow-up passes the real `DomainEvents` over test ports
   (`tests/support/domain-events.ts`).
+- **A test calls a service as its entry point does** (#3414). The test queues read the same job
+  start scope the app's queue reads, with no fallback, so a call made outside every scope throws
+  `JobStartMissingError` as it would in the app. A test that calls a service method directly runs
+  it in the scope of the entry point that calls it in the app: `calledVia(service, entry)` or a
+  `via…` wrapper from `tests/support/in-memory-background-jobs.ts` (`viaSweep`, `viaJobHandler`,
+  `viaWebhook`, `viaMemberRequest`, `viaAdmin`, `viaCommissioner`; in integration
+  `asRootAdminRequest`, whose admin is a real user row). `TEST_JOB_START` stamps only a job row the
+  test lays itself (`asTestLaidJob`, `enqueueOne`), and the unit tests of the queue, the handler
+  map and the job builders, whose subject is the request and not its start.
 
 ---
 

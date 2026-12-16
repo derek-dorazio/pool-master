@@ -1,3 +1,4 @@
+import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, matchCompletedAt, matchIsNeutralSite, Sport, gameNumbered, matchSpread, shootoutScoreOf, sideParticipantId, gameScoreOf, StartPrecision } from '@poolmaster/shared/domain';
@@ -782,7 +783,7 @@ const JOB_CARRYING_WRITES: ReadonlyArray<[string, JobCarryingWrite]> = [
 
 describe('Bracket and field writes carry the event\'s leaderboard rebuild (#1466)', () => {
   const rebuildJobs = (sportEventId: string) => getPrisma().backgroundJob.findMany({
-    where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, dedupeKey: eventRebuildJob(sportEventId).dedupeKey },
+    where: { type: BackgroundJobType.REBUILD_LEADERBOARDS, dedupeKey: eventRebuildJob(sportEventId, TEST_JOB_START).dedupeKey },
     select: { type: true },
   });
 
@@ -790,7 +791,7 @@ describe('Bracket and field writes carry the event\'s leaderboard rebuild (#1466
     const context = await createBracketEvent();
     const { write } = await prepare(context);
 
-    await write([eventRebuildJob(context.event.id)]);
+    await write([eventRebuildJob(context.event.id, TEST_JOB_START)]);
 
     await expect(rebuildJobs(context.event.id)).resolves.toEqual([{ type: BackgroundJobType.REBUILD_LEADERBOARDS }]);
   });
@@ -800,7 +801,7 @@ describe('Bracket and field writes carry the event\'s leaderboard rebuild (#1466
     const { write, state } = await prepare(context);
     const before = await state();
 
-    await expect(withBackgroundJobsFailing(BackgroundJobType.REBUILD_LEADERBOARDS, () => write([eventRebuildJob(context.event.id)]))).rejects.toThrow();
+    await expect(withBackgroundJobsFailing(BackgroundJobType.REBUILD_LEADERBOARDS, () => write([eventRebuildJob(context.event.id, TEST_JOB_START)]))).rejects.toThrow();
 
     await expect(state()).resolves.toEqual(before);
     await expect(rebuildJobs(context.event.id)).resolves.toEqual([]);

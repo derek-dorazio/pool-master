@@ -27,7 +27,7 @@ import type { ContestFinalStandings } from '../../../packages/core-api/src/modul
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { ContestEmailJobs, ContestNotices, type ContestNoticeDeps, type SportEventChange } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
@@ -84,7 +84,8 @@ describe('ContestNotices', () => {
       unsubscribe: TEST_UNSUBSCRIBE,
       logger,
     });
-    return new ContestNotices({
+    // An event change the feed sync job writes builds these notices (#3414).
+    return calledVia(new ContestNotices({
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       sportEvents: {
@@ -132,7 +133,7 @@ describe('ContestNotices', () => {
       logger,
       now: () => NOW,
       ...overrides,
-    });
+    }), viaJobHandler);
   }
 
   /** The event changed jobs' handler, reading the world as it stands. */

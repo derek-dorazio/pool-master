@@ -1,3 +1,4 @@
+import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
@@ -87,7 +88,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     () => new Date(),
   );
   const derivations = recordingDerivations();
-  const service = new SportEventService({
+  const service = calledVia(new SportEventService({
     derivations,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
@@ -112,7 +113,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     domainEvents: domainEvents ?? testDomainEvents(),
     logger,
     now: () => NOW,
-  });
+  }), viaAdmin(), { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler });
   return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts, derivations };
 }
 
@@ -1763,7 +1764,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     await built.service.updateEvent(built.eventId, { name: 'Renamed Open' });
     await feedMovesStart(built, 1);
 
-    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId), eventLiveStandingsJob(built.eventId)]);
+    expect(built.store.backgroundJobs).toEqual([eventRebuildJob(built.eventId, adminStart()), eventLiveStandingsJob(built.eventId, adminStart()), eventChangedJob(built.eventId, 'RESCHEDULED'), eventRebuildJob(built.eventId, SYSTEM_START), eventLiveStandingsJob(built.eventId, SYSTEM_START)]);
     expect(domainEvents.changedSportEventIds).toEqual([built.eventId, built.eventId]);
   });
 });

@@ -5,6 +5,7 @@
  * field reads and counts that leave player rows out, and the root admin's player field read. Only
  * the provider is stood in for.
  */
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestType, ParticipantType, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
@@ -81,8 +82,9 @@ async function eventWithRosters(sportLeagueId: string, positions: { qb: string; 
   return { event, teams: teamRows };
 }
 
-const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) =>
-  writePlayerFieldRows(integrationAdapters(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents());
+/** The field sync job's player rows write (#3414). */
+const write = (event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }) => viaJobHandler(() =>
+  writePlayerFieldRows(integrationAdapters(), { sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, testDomainEvents()));
 
 const playerRowsOf = (sportEventId: string) => getPrisma().sportEventParticipant.findMany({
   where: { sportEventId, teamSportEventParticipantId: { not: null } },
@@ -251,7 +253,7 @@ describe('a draft\'s field sync writes its players', () => {
     const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.DRAFT } });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0) };
-    const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
     await persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(prisma, detail));
     const teamRows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } });
     expect(teamRows).toHaveLength(2);

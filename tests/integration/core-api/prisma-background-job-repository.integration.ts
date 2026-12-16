@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { BackgroundJobStatus, BackgroundJobType, eventDatesFromSlots, JobTrigger, Sport } from '@poolmaster/shared/domain';
 import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { insertBackgroundJobs } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -56,11 +56,12 @@ async function league(withEvent: boolean) {
 async function job(input: { scope: { sportLeagueId: string } | { sportEventId: string } | 'none'; createdAt: Date; type?: typeof BackgroundJobType.SYNC_EVENT_FIELD | typeof BackgroundJobType.SYNC_EVENT_SCORES; status?: BackgroundJobStatus }) {
   const repository = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: repository, currentStart: testCurrentJobStart });
-  const request = input.scope === 'none'
+  const { scope } = input;
+  const request = asTestLaidJob(() => scope === 'none'
     ? queue.request(BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { dedupeKey: null })
-    : 'sportLeagueId' in input.scope
-      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: input.scope.sportLeagueId }, { dedupeKey: null })
-      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: input.scope.sportEventId }, { dedupeKey: null });
+    : 'sportLeagueId' in scope
+      ? queue.request(BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: scope.sportLeagueId }, { dedupeKey: null })
+      : queue.request(input.type ?? BackgroundJobType.SYNC_EVENT_FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: scope.sportEventId }, { dedupeKey: null }));
   const queued = await repository.enqueueReturning(request);
   jobIds.push(queued.id);
   const finished = input.status === BackgroundJobStatus.FAILED || input.status === BackgroundJobStatus.SUCCEEDED;

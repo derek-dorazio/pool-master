@@ -42,7 +42,7 @@ import { Prisma } from '@prisma/client';
 import { ADMIN_OVERRIDE_SUBJECT_KEYS, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type AdminOverrideSubject, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { testCurrentJobStart, withTestJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, withTestJobStart, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
@@ -252,7 +252,7 @@ function queuedScoresJob(sportEventId: string) {
 async function publishResult(result: LiveScoreResult, scope: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
-  return publishLiveScoreUpdate(
+  return viaJobHandler(() => publishLiveScoreUpdate(
     result,
     scope,
     {
@@ -264,7 +264,7 @@ async function publishResult(result: LiveScoreResult, scope: { sportEventId: str
       findings: integrationSyncFindings(),
       derivations,
     },
-  );
+  ));
 }
 
 /** The event's status as the publish left it: its slots and the event move in the publish's own write (#3111), with no refresh job run. */

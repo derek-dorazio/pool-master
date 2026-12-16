@@ -34,7 +34,7 @@ import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modu
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import { jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
@@ -100,7 +100,7 @@ function setup(options: {
     logger: fakeLogger(),
   });
   const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: runs.jobs, currentStart: testCurrentJobStart });
-  const ingestion = new IngestionService({
+  const ingestion = calledVia(new IngestionService({
     now: () => new Date(),
     registry,
     sportEvents,
@@ -112,7 +112,7 @@ function setup(options: {
     syncRunLedger: ledger,
     jobs: queue,
     logger: fakeLogger(),
-  });
+  }), { syncSportEvent: viaAdmin('admin-1') });
   const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: runs.jobs,

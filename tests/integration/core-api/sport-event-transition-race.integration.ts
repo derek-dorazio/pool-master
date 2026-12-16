@@ -1,3 +1,4 @@
+import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { BackgroundJobType, SportEventStatus } from '@poolmaster/shared/domain';
 import {
@@ -10,7 +11,7 @@ import {
   EventLifecycleService,
   type FinishedSportEventSettlement,
 } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSyncFindings, asRootAdminRequest } from '../helpers';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
@@ -76,11 +77,11 @@ describe('a sport event status change made by two callers at once', () => {
   it('writes the completion\'s jobs once when two callers complete the event at the same moment', async () => {
     const event = await createInProgressEvent();
     const { service, completionJobs } = lifecycleCountingSettlements();
-    const complete = () => service.applySportEventStatusTransition({
+    const complete = () => viaJobHandler(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
       actor: { type: 'SYSTEM' },
-    });
+    }));
 
     await Promise.all([complete(), complete()]);
 
@@ -91,19 +92,19 @@ describe('a sport event status change made by two callers at once', () => {
   it('writes no second set of the completion\'s jobs when the scheduler completes the event after an admin already has', async () => {
     const event = await createInProgressEvent();
     const { service, completionJobs } = lifecycleCountingSettlements();
-    await service.applySportEventStatusTransition({
+    await asRootAdminRequest(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
       actor: { type: 'ROOT_ADMIN' },
-    });
+    }));
 
     // The scheduler read the event as IN_PROGRESS before the admin's change landed.
-    await service.applySportEventStatusTransition({
+    await viaJobHandler(() => service.applySportEventStatusTransition({
       sportEventId: event.id,
       toStatus: SportEventStatus.COMPLETED,
       actor: { type: 'SYSTEM' },
       fromStatus: SportEventStatus.IN_PROGRESS,
-    });
+    }));
 
     await expect(completionJobs()).resolves.toEqual([event.id]);
   });

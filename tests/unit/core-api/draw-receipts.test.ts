@@ -15,7 +15,7 @@ import { DrawReceiptsSweep } from '../../../packages/core-api/src/modules/select
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../../../packages/core-api/src/modules/selections/draw-receipts-job';
 import { fakeLogger } from '../../support/fake-logger';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { fakeContestRepo } from '../../support/repo-fakes';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 
@@ -40,7 +40,7 @@ function setup(contestIds: string[], failing: readonly string[] = [], owing: Par
   const jobRows = inMemoryBackgroundJobs();
   const step = new DrawReceipts({ contests, selections: { sendDrawReceipts }, logger });
   // The sweep is built apart, from its due read and the job starter only (#3415).
-  const sweepPart = new DrawReceiptsSweep({ contests, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), logger });
+  const sweepPart = calledVia(new DrawReceiptsSweep({ contests, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), logger }), viaSweep);
   const queued = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS).map((row) => row.payload);
   /** One sweep as the app runs it: the sweep queues each draw's job, and the runner runs them all. */
   const sweep = async (): Promise<void> => {

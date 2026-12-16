@@ -5,6 +5,7 @@
  * Its reads against Postgres, and the provider call through the box score sync, are proved in
  * player-ratings.integration.ts.
  */
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { RatingWindowGame } from '@poolmaster/shared/db';
 import { BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, type BackgroundJobRequest, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
@@ -44,7 +45,7 @@ function backfill(input: {
   const dueAsked: Date[] = [];
   const queued: BackgroundJobRequest[] = [];
   const queue = testJobQueue();
-  const service = new RatingBoxScoreBackfill({
+  const service = calledVia(new RatingBoxScoreBackfill({
     sportLeagues: { findById: async () => (input.league === 'gone' ? null : { id: 'league-1', name: 'NFL', syncProviders: syncedBy(input.mapping === undefined ? MAPPING : input.mapping) } as SportLeague) },
     ratings: { findMissingWindowGames: async () => input.missing ?? [] },
     dueWork: {
@@ -57,7 +58,7 @@ function backfill(input: {
     boxScores: { syncGames: async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(5); } },
     jobs: queue,
     now: () => NOW,
-  });
+  }), viaJobHandler);
   const context = { renewLease: async () => input.leaseHeld !== false };
   /** The job as the runner ends it: its own next run, when it answers one, is queued. */
   const run = async (...args: Parameters<RatingBoxScoreBackfill['run']>) => endOfAnswer(await service.run(...args), async (requests) => { queued.push(...requests); return requests.length; });

@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -16,7 +16,7 @@ import type { ContestEntryPickRepository, ContestEntryPickWithParticipant } from
 import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
-import { inMemoryBackgroundJobs, testCurrentJobStart, TEST_JOB_START } from '../../support/in-memory-background-jobs';
+import { commissionerStart, inMemoryBackgroundJobs, testCurrentJobStart, SYSTEM_START, calledVia, viaCommissioner, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { dealRandomDraw } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
@@ -365,7 +365,7 @@ function setup(options: SetupOptions = {}) {
     return read === undefined ? [] : read([EVENT_ID]);
   }
 
-  return { service: new SelectionService(deps), deps, addPick, removePick, changeEntryPick, writeStatus, statuses, recordDraw, writtenJobs, wakes };
+  return { service: calledVia(new SelectionService(deps), viaMemberRequest, { runDraw: viaCommissioner('user-commissioner') }), deps, addPick, removePick, changeEntryPick, writeStatus, statuses, recordDraw, writtenJobs, wakes };
 }
 
 /** The contest's one golf event, scheduled to start at `startDate`. */
@@ -1342,7 +1342,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       drawnByUserId: 'user-commissioner',
       sportEventId: EVENT_ID,
       entries: expected.entries,
-      jobs: [contestRebuildJob(CONTEST_ID)],
+      jobs: [contestRebuildJob(CONTEST_ID, commissionerStart('user-commissioner'))],
     });
     const dealt = expected.entries.flatMap((drawn) => drawn.sportEventParticipantIds);
     expect(dealt).toHaveLength(4);
@@ -1806,12 +1806,12 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
 });
 
 /** A contest's leaderboard rebuild, as the domain event map names it for an entry's status move. */
-const contestRebuildJob = (contestId: string) => ({
+const contestRebuildJob = (contestId: string, start: JobStart) => ({
   type: BackgroundJobType.REBUILD_LEADERBOARDS,
   payload: { subject: 'CONTEST', id: contestId },
   dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:CONTEST:${contestId}`,
   runAt: undefined,
-  start: TEST_JOB_START,
+  start,
 });
 
 describe('SelectionService — what follows an entry that moves status, from the domain event map (#1969)', () => {
@@ -1823,11 +1823,11 @@ describe('SelectionService — what follows an entry that moves status, from the
     const { service, writtenJobs, wakes } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
 
     await service.submitEntry(submit);
-    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, SYSTEM_START)]);
     expect(wakes).toHaveBeenCalledTimes(1);
 
     await service.submitEntry(submit);
-    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, SYSTEM_START)]);
     expect(wakes).toHaveBeenCalledTimes(1);
   });
 
@@ -1848,7 +1848,7 @@ describe('SelectionService — what follows an entry that moves status, from the
 
     const reopened = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
     await reopened.service.unselectPick(pickChange({ sportEventParticipantId: 'sep-a' }));
-    expect(reopened.writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(reopened.writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, SYSTEM_START)]);
     expect(reopened.wakes).toHaveBeenCalledTimes(1);
   });
 
@@ -1861,7 +1861,7 @@ describe('SelectionService — what follows an entry that moves status, from the
 
     await service.runDraw({ contestId: CONTEST_ID, actorUserId: 'user-commissioner' });
 
-    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
+    expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID, commissionerStart('user-commissioner'))]);
     expect(wakes).toHaveBeenCalledTimes(1);
   });
 });

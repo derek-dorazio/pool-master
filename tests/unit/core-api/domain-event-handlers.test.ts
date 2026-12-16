@@ -22,7 +22,7 @@ import {
   renderDomainEventTable,
   withDomainEventTable,
 } from '../../../packages/core-api/src/modules/domain-events/domain-event-table';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { eventContestsActivationJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
@@ -79,9 +79,12 @@ function contestChanged(from: readonly ContestStatus[], to: ContestStatus, overr
   return { type: DomainEventType.CONTEST_STATUS_CHANGED, contest: { id: 'contest-1' }, from, to, sportEventId: 'sport-event-1', ...overrides };
 }
 
-/** A real queue over the in-memory job table, whose wake is watched. */
+/**
+ * A real queue over the in-memory job table, whose wake is watched. The handler map is the unit
+ * here: the start its jobs record is the queue's input, set by whichever entry point's write collects.
+ */
 function watchedQueue() {
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
   jest.spyOn(queue, 'queued');
   return queue;
 }
@@ -483,7 +486,7 @@ describe('The rating box score backfill handler (#2029)', () => {
   const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
 
   it('a rating run missing history in a provider-synced league queues one backfill of its league from that Provider, held to one waiting; one missing nothing queues none', async () => {
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
     expect(backfillMissing.when?.(written(null))).toBe(false);
     expect(backfillMissing.when?.(written(ProviderCode.BALLDONTLIE))).toBe(true);
@@ -812,7 +815,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
 
     const opened = await events.collect(contestChanged([ContestStatus.DRAFT], ContestStatus.OPEN, { sportEventId: 'sport-event-1' }));
 
-    expect(opened.jobs).toEqual(expect.arrayContaining([eventContestsActivationJob('sport-event-1')]));
+    expect(opened.jobs).toEqual(expect.arrayContaining([eventContestsActivationJob('sport-event-1', TEST_JOB_START)]));
     expect(told(contestChanged([ContestStatus.DRAFT], ContestStatus.OPEN, { sportEventId: 'sport-event-1' }))).toEqual(['rebuild-moved-contest-leaderboards', 'time-opened-contest-go-live']);
   });
 
@@ -1150,7 +1153,7 @@ describe('what follows a correction to a settled slot (#3060)', () => {
 
   it('queues one Re-settle for corrections while it waits, and a new one for a correction after it was claimed', async () => {
     const rows = inMemoryBackgroundJobs();
-    const { events } = domainEvents({ queue: new BackgroundJobQueue({ now: () => new Date(), jobs: rows, currentStart: testCurrentJobStart }) });
+    const { events } = domainEvents({ queue: new BackgroundJobQueue({ now: () => new Date(), jobs: rows, currentStart: () => TEST_JOB_START }) });
     const write = async (correctedAt: Date) => {
       const followUps = await events.collectAll([corrected(correctedAt)]);
       await rows.enqueueAll(followUps.jobs);

@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 /**
  * #1303 — the event lifecycle sweep and every clock-driven email's own sweep, through the app's client
@@ -165,7 +166,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
     now: () => now,
     domainEvents,
     logger,
-    contestSettlement: createContestSettlementService(integrationAdapters(prisma), logger, { domainEvents, ...integrationSettlementWiring() }),
+    contestSettlement: calledVia(createContestSettlementService(integrationAdapters(prisma), logger, { domainEvents, ...integrationSettlementWiring() }), viaJobHandler),
     jobs: jobs.queue,
     findings: integrationSyncFindings(prisma),
     goLiveJobs: jobs.queue,
