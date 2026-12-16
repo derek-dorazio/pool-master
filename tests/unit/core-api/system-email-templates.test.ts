@@ -301,7 +301,7 @@ describe('pool-master-98i system email templates', () => {
     expect(message.html).toContain('Not affiliated with PGA Tour or any sports league.');
   });
 
-  it('says picks close when the first game starts in the new contest email for a round not scheduled yet, with no date (#2013)', () => {
+  it('says picks close just before the first game, once its time is set, in the new contest email for a round with no lock yet (#2013)', () => {
     const message = renderSystemEmailTemplate('CONTEST_OPENED', {
       userName: 'Morgan Member',
       leagueName: 'Mathworks',
@@ -315,8 +315,9 @@ describe('pool-master-98i system email templates', () => {
       contestUrl: 'https://app.primetimecommissioner.com/league/MATHWORKS/contests/contest-1',
     }, UTC);
 
-    expect(message.text).toContain('Picks close: When the first game starts');
-    expect(message.html).toContain('When the first game starts');
+    expect(message.text).toContain('Picks close: Just before the first game, once its time is set');
+    expect(message.html).toContain('Just before the first game, once its time is set');
+    expect(message.text).not.toContain('When the first game starts');
   });
 
   it('says a lineup or bracket can change until the first game starts on a receipt for a round not scheduled yet (#2013)', () => {
@@ -748,7 +749,7 @@ describe('pool-master-98i system email templates', () => {
       }, UTC);
 
       expect(message.subject).toBe('Boxes close soon: Office Pool');
-      expect(message.text).toContain('You haven\'t claimed a box on the Office Pool grid yet. Boxes close when the game starts, or sooner if the numbers are drawn first.');
+      expect(message.text).toContain('You haven\'t claimed a box on the Office Pool grid yet. Boxes close just before the game starts, or sooner if the numbers are drawn first.');
       expect(message.text).toContain('Game starts in 3 hours: Apr 9, 2026');
       expect(message.text).toContain(`Claim your boxes: ${base.contestUrl}`);
     });

@@ -513,7 +513,7 @@ export function RosterContestEntryPage() {
       leagueCode={leagueCode}
       phaseLabel={getContestPhaseLabel(contest, isEditable)}
       status={picksHidden ? null : entryStatus}
-      statusFacts={[{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? displayString('page.contests.rosterCloseAtStart') : displayString('page.contests.rosterClosed') }]}
+      statusFacts={[{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? (contest.locksAt ? displayString('page.contests.rosterCloseAt', { when: closes }) : closes) : displayString('page.contests.rosterClosed') }]}
       statusLine={statusLine}
       title={selectedEntry?.name ?? entrySummary?.name ?? displayString('page.contests.rosterContestEntry')}
     >
