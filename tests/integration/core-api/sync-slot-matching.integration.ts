@@ -1653,16 +1653,17 @@ describe('The events sync places a series playoffs\' games by the bracket match 
     await runSync(sync, league.sportLeagueId);
     await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: secondRoundId }, select: { startsAt: true } })).resolves.toEqual({ startsAt: null });
 
-    // The first round's winners advance into the second round's match, as the results sync does.
+    // The second round's match holds the first round's winners, as a bracket load writes it.
     const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
-    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, eventSlot: { sportLeagueSeasonCompetitionSlotId: secondRoundId } }, select: { id: true } });
-    // poolmaster-allow-computed-write: the fixture's first round links to no later match, so no result advances into this one; it holds the winners as the results sync would
-    const match = await prisma.sportEventRoundMatch.create({ data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 } });
-    for (const [index, externalId] of ['1', '2'].entries()) {
-      const row = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: league.participantOf.get(externalId) ?? '' } });
-      // poolmaster-allow-computed-write: a winner's seat in the hand-made match above
-      await prisma.sportEventRoundMatchSide.create({ data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sideNumber: index + 1, sportEventParticipantId: row.id } });
+    const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, eventSlot: { sportLeagueSeasonCompetitionSlotId: secondRoundId } }, select: { id: true, sportEventSlotId: true } });
+    const winners = [];
+    for (const externalId of ['1', '2']) {
+      winners.push((await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: league.participantOf.get(externalId) ?? '' } })).id);
     }
+    await createMatchRow(prisma, {
+      sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, isNeutralSite: false,
+      teams: [winners[0] ?? null, winners[1] ?? null],
+    });
     await runSync(sync, league.sportLeagueId);
 
     await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: secondRoundId }, select: { startsAt: true, endsAt: true } }))
