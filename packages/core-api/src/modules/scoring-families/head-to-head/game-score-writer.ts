@@ -308,10 +308,9 @@ export async function writeGameScores(
       before: { status: match.status }, after: { status: status ?? match.status }, disposition: statusChanges || gameScored ? 'UPDATED' : 'UNCHANGED',
     });
   }
-  // A match that starts, or goes back to scheduled, moves its slot's status (#2013); one the feed
-  // postpones voids the picks on it (#2016).
+  // A match the feed postpones voids the picks on it (#2016); a status move derives its slot in the
+  // publisher (#3111), so it raises nothing else.
   const statusChanged = combineJobsForWrite(...await Promise.all([
-    ...(live.length > 0 ? [deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId })] : []),
     ...(live.some((write) => write.status === MatchStatus.POSTPONED) ? [deps.domainEvents.collect({ type: DomainEventType.GAMES_POSTPONED_OR_MOVED, sportEventId })] : []),
   ]));
   await deps.matches.applyStatuses(live, statusChanged.jobs);

@@ -299,17 +299,14 @@ export class RaceResultService {
     }
 
     const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-    // The race's Game moves its Match, and with it the slot's status (#2013).
-    const statusChanged = await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId });
     const status = input.isOfficial ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS;
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [{ roundNumber: RACE_ROUND_NUMBER, status, completedAt: input.isOfficial ? asOf : null, sides }],
       standings,
-      jobs: [...rebuild.jobs, ...statusChanged.jobs],
+      jobs: rebuild.jobs,
       writtenAt: asOf,
     });
     rebuild.queued();
-    statusChanged.queued();
     await this.deps.derivations.afterWrite([sportEventId], [EventWrite.MATCH_STATUS_MOVED]);
     this.deps.logger?.info({
       sportEventId,
@@ -419,10 +416,8 @@ export class RaceResultService {
       // A Game's status moved with its results: the publisher derives the slot's status after the
       // batch (#3111), so a race the feed calls final completes its slot.
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-      const statusChanged = await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId });
-      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, jobs: [...rebuild.jobs, ...statusChanged.jobs], writtenAt: asOf });
+      await this.deps.fieldGames.applyResults(sportEventId, { games, standings, jobs: rebuild.jobs, writtenAt: asOf });
       rebuild.queued();
-      statusChanged.queued();
     }
     return {
       updatesReturned,

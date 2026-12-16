@@ -6,7 +6,6 @@
  * Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { testDomainEvents } from './domain-events';
 import { buildSeasonCompetitionStatusService } from '../../packages/core-api/src/composition/services';
 import { adaptersOver } from './adapters-over';
 
@@ -17,7 +16,6 @@ import { adaptersOver } from './adapters-over';
  */
 export async function refreshSeasonCompetitionAndPhase(prisma: PrismaClient, seasonCompetitionId: string): Promise<void> {
   const service = buildSeasonCompetitionStatusService(adaptersOver(prisma), {
-    domainEvents: testDomainEvents(),
     findings: { raise: async () => undefined, resolveOfSeasonSlot: async () => 0 },
   });
   await service.refreshCompetition(seasonCompetitionId);

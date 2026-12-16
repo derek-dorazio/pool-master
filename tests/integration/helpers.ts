@@ -354,7 +354,7 @@ export function integrationEventsModuleServices(
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
-    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { domainEvents: wiring.domainEvents, derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
+    seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
 }
 
@@ -468,7 +468,7 @@ export function integrationSlotStatuses(
     findings: integrationSyncFindings(prisma),
     locks: integrationLockTimes(prisma),
     tiebreakers: integrationSlotTiebreakers(prisma),
-    competitions: integrationSeasonCompetitionStatuses(prisma, wiring),
+    competitions: integrationSeasonCompetitionStatuses(prisma),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   });
 }
@@ -493,7 +493,7 @@ export function integrationEventDerivations(
     locks: buildLockTimeService(integrationAdapters(prisma), { domainEvents, now: () => new Date() }),
     tiebreakers: integrationSlotTiebreakers(prisma, domainEvents),
     slotStatuses: integrationSlotStatuses(prisma, { ...wiring, domainEvents }),
-    competitions: integrationSeasonCompetitionStatuses(prisma, { domainEvents }),
+    competitions: integrationSeasonCompetitionStatuses(prisma),
     unitOfWork: new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK),
   });
 }
@@ -509,10 +509,8 @@ export function integrationLockTimes(prisma: PrismaClient = getAppPrisma()): Loc
  */
 export function integrationSeasonCompetitionStatuses(
   prisma: PrismaClient = getAppPrisma(),
-  wiring: { domainEvents?: DomainEvents } = {},
 ): SeasonCompetitionStatusService {
   return buildSeasonCompetitionStatusService(integrationAdapters(prisma), {
-    domainEvents: wiring.domainEvents ?? testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }),
     findings: integrationSyncFindings(prisma),
   });
 }
@@ -663,11 +661,6 @@ const TEST_APP_JOB_TYPES = [
   'YEAR_IN_REVIEW_EMAILS',
   'CROWN_DUE_CUPS',
   'FLAG_CROWNED_CUP_CORRECTION',
-  'REFRESH_SEASON_COMPETITION_STATUS',
-  'REFRESH_SEASON_PHASE_STATUS',
-  // Queued by no write since #3117: one left from before still runs, as the app's runner runs it.
-  'REFRESH_SLOT_STATUS',
-  'REFRESH_EVENT_STATUS',
   'SCORE_GAME_PLAYERS',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
