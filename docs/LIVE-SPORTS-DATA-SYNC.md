@@ -224,8 +224,11 @@ by one codec.
 An event read id is the id the event's reads are asked with (`feedEventIdOf`): the event's own id
 at the provider, or its Season's id for an event found by its Season slots. A Season's `FIELD`
 document holds the whole Season's games, and each event takes its own from them by its feed scope
-(`eventReadSelectionOf`, the same pick the BALLDONTLIE adapter makes); a Season's `SCORES` document
-is cut to the games the newest `FIELD` document gives the event.
+(`eventReadSelectionOf`, the same pick the BALLDONTLIE adapter makes). A Season's game `SCORES`
+document is cut, for each event, to the event's own Games: the games it names by the Game ids the
+event holds at the scores sync's provider league (`ProviderEventScope.gameExternalIds`, #3288). At
+a provider naming our keys those ids are our Game ids, so the cut needs no `FIELD` document and works
+the same when an event's field comes from a vendor and only its scores are loaded.
 
 **Loading.** `POST /api/v1/ingestion/provider-documents` (`loadProviderDocument`, root admin, body
 up to 5 MB, under the request limit every signed-in route has) stores the document in `ProviderDocument` as the newest
@@ -237,11 +240,12 @@ shows), 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not t
 404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422
 `PROVIDER_LEAGUE_DISABLED` for a provider league that is switched off, 422
 `PROVIDER_DOCUMENT_SCOPE_UNKNOWN` when nothing synced from the provider league has the id the
-document names (a `FIELD` document before the `EVENTS` document that makes its event), 422
-`PROVIDER_DOCUMENT_FIELD_NOT_LOADED` for game scores under an id with no `FIELD` document loaded
-(it names the games each event takes), and 422
+document names (a `FIELD` document before the `EVENTS` document that makes its event), and 422
 `PROVIDER_DOCUMENT_NOTHING_TO_SYNC` when its events take no sync of the kind now (scores for an
-event not yet released).
+event not yet released, or game scores none of whose games is a Game of an event read by its id).
+A game scores document that names a game no event holds still loads the rest: the answer's
+`gamesNotHeld` lists those games, the load logs them and the load screen shows them, so a left-out
+game is never silent.
 
 **The last loaded document.** `GET /api/v1/ingestion/provider-documents/newest`
 (`getNewestProviderDocument`, root admin; query `sportLeagueId`, `kind`, `sportEventId` for a kind
@@ -280,7 +284,7 @@ answer would. And a read with **no** document for its scope is not an empty answ
 | Season's events, roster | fails; the events or roster sync writes nothing |
 | League participants, regular-season games | answered from the Season's `EVENTS` document: fails when none is loaded; none when the loaded document leaves the part out |
 | Event detail (field) | fails; the field sync withdraws nobody |
-| Live scores | fails; game scores also when no `FIELD` document names the event's games (the load refuses that first; the read fails only when the `FIELD` document has since become unreadable) |
+| Live scores | fails |
 | Box scores | fails |
 | Playoff seeds, a Season's games for a re-map | not offered by this provider |
 

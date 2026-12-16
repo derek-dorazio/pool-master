@@ -32,7 +32,6 @@ export type ProviderDocumentErrorCode =
   | 'PROVIDER_TAKES_NO_DOCUMENTS'
   | 'PROVIDER_DOCUMENT_SHAPE_VERSION'
   | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN'
-  | 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED'
   | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC'
   | 'TEST_DATA_NOT_ALLOWED';
 
@@ -43,7 +42,6 @@ const STATUS_BY_CODE: Record<ProviderDocumentErrorCode, number> = {
   PROVIDER_TAKES_NO_DOCUMENTS: 422,
   PROVIDER_DOCUMENT_SHAPE_VERSION: 422,
   PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 422,
-  PROVIDER_DOCUMENT_FIELD_NOT_LOADED: 422,
   PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 422,
   TEST_DATA_NOT_ALLOWED: 403,
 };
@@ -90,6 +88,12 @@ export interface ProviderDocumentServiceDeps {
 export interface ProviderDocumentLoad {
   providerDocumentId: string;
   syncsQueued: number;
+  /**
+   * Each game a game scores document names that no Game of a league syncing its scores from the
+   * provider league holds an id for (#3288): left out of every event's scores, never placed, and
+   * said so here. Empty for every other document.
+   */
+  gamesNotHeld: string[];
 }
 
 export class ProviderDocumentService {
@@ -104,9 +108,10 @@ export class ProviderDocumentService {
    * PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; 422
    * PROVIDER_LEAGUE_DISABLED for a league that is switched off, whose syncs could only fail; 422
    * PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the id the
-   * document names; 422 PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores whose event read id
-   * has no FIELD document, which names the games each event takes; 422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC when what has it takes no sync of the
-   * kind now. 403 TEST_DATA_NOT_ALLOWED for a document of the test data provider in an environment
+   * document names; 422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC when what has it takes no sync of the
+   * kind now, and for game scores none of whose games a Game of those events holds an id for.
+   * Game scores are synced only for the events whose Games the document names (#3288); a game no
+   * Game holds is answered in `gamesNotHeld`. 403 TEST_DATA_NOT_ALLOWED for a document of the test data provider in an environment
    * that allows no test data. A refused load stores nothing.
    *
    * A load also resolves, in the same unit of work, the open PROVIDER_LOAD_OVERDUE findings about
@@ -131,7 +136,7 @@ export class ProviderDocumentService {
     if (!league.isEnabled) {
       throw new ProviderDocumentError(`${provider.name}'s league ${league.name} is switched off, so nothing syncs from it. Enable it on the Providers page first.`, 'PROVIDER_LEAGUE_DISABLED');
     }
-    const { jobs, sportLeagueIds } = await this.syncJobs(document, provider, league);
+    const { jobs, sportLeagueIds, gamesNotHeld = [] } = await this.syncJobs(document, provider, league);
     const stored = await this.deps.documents.store({
       providerLeagueId: league.id,
       scope: scopeOf(document),
@@ -144,14 +149,14 @@ export class ProviderDocumentService {
     const overdueResolved = await this.deps.findings.resolveLoadOverdueOfLoad(provider.id, { sportLeagueIds, syncKind: document.kind });
     this.deps.jobs.queued();
     this.deps.logger?.info(
-      { action: 'ingestion.providerDocument.loaded', providerCode: provider.code, providerLeagueCode: league.code, kind: document.kind, providerDocumentId: stored.id, syncsQueued: jobs.length, overdueResolved },
+      { action: 'ingestion.providerDocument.loaded', providerCode: provider.code, providerLeagueCode: league.code, kind: document.kind, providerDocumentId: stored.id, syncsQueued: jobs.length, overdueResolved, gamesNotHeld },
       'Loaded a provider document and queued its syncs',
     );
-    return { providerDocumentId: stored.id, syncsQueued: jobs.length };
+    return { providerDocumentId: stored.id, syncsQueued: jobs.length, gamesNotHeld };
   }
 
   /** The sync jobs of the document's kind, one for each Season or event it is for, and the leagues it is for. */
-  private async syncJobs(document: ProviderDocument, provider: ProviderRow, league: ProviderLeagueSettings): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[] }> {
+  private async syncJobs(document: ProviderDocument, provider: ProviderRow, league: ProviderLeagueSettings): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[]; gamesNotHeld?: string[] }> {
     const options = {};
     const of = `${provider.name} ${league.name}`;
     switch (document.kind) {
@@ -175,22 +180,31 @@ export class ProviderDocumentService {
         if (targets.length === 0) {
           throw new ProviderDocumentError(`No event synced from ${of} is read by the id "${document.eventReadId}". Load the EVENTS document that states it first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }
-        // Game scores are cut to each event's games by the FIELD document of the same id (`StoredDocumentProvider.getLiveScores`),
-        // so they are refused here while none is loaded rather than failing every sync they start.
-        if (document.kind === ProviderSyncKind.SCORES && document.scores.category === 'GAME'
-          && await this.deps.documents.findNewest([league.id], { syncKind: ProviderSyncKind.FIELD, eventReadId: document.eventReadId }) === null) {
-          throw new ProviderDocumentError(`No FIELD document is loaded for ${of} under the id "${document.eventReadId}". Load it first: it names the games these scores are for.`, 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED');
-        }
+        // Game scores are each event's whose Games hold an id for one of their games (#3288): a Season's
+        // document is cut to each event by those ids (`StoredDocumentProvider.getLiveScores`), so an
+        // event none of whose Games it names takes no sync, and a game no Game holds is said, not placed.
+        const named = document.kind === ProviderSyncKind.SCORES && document.scores.category === 'GAME' ? [...new Set(document.scores.games.map((game) => game.providerGameId))] : null;
+        const held = named === null ? null : await this.deps.documents.findGameTargets(league.id, ProviderSyncKind.SCORES, named);
+        const eventsNamed = held === null ? null : new Set(held.map((game) => game.sportEventId));
         // One read of the Season's events at most: each takes the sync only while its status does (`eventSyncKindsOf`).
         const now = this.deps.now();
-        const syncable = (await this.deps.sportEvents.findByIds(targets.map((target) => target.sportEventId))).filter((event) => eventSyncKindsOf(event, now).includes(kind));
+        const syncable = (await this.deps.sportEvents.findByIds(targets.map((target) => target.sportEventId)))
+          .filter((event) => eventSyncKindsOf(event, now).includes(kind) && (eventsNamed === null || eventsNamed.has(event.id)));
         if (syncable.length === 0) {
-          throw new ProviderDocumentError(`No event read by the id "${document.eventReadId}" takes a ${kind} sync now.`, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC');
+          const message = held !== null && held.length === 0
+            ? `None of the document's games is a Game of an event read by the id "${document.eventReadId}".`
+            : `No event read by the id "${document.eventReadId}" takes a ${kind} sync now.`;
+          throw new ProviderDocumentError(message, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC');
         }
-        return { sportLeagueIds: [...new Set(targets.map((target) => target.sportLeagueId))], jobs: syncable.map((event) => eventSyncJob(this.deps.jobs, kind, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, options)) };
+        const heldIds = new Set((held ?? []).map((game) => game.providerGameId));
+        return {
+          sportLeagueIds: [...new Set(targets.map((target) => target.sportLeagueId))],
+          jobs: syncable.map((event) => eventSyncJob(this.deps.jobs, kind, { of: EventSyncOf.OWN_RUN, sportEventId: event.id }, options)),
+          gamesNotHeld: (named ?? []).filter((id) => !heldIds.has(id)),
+        };
       }
       case ProviderSyncKind.BOX_SCORES: {
-        const games = await this.deps.documents.findGameTargets(league.id, [...new Set(document.lines.map((line) => line.providerGameId))]);
+        const games = await this.deps.documents.findGameTargets(league.id, ProviderSyncKind.BOX_SCORES, [...new Set(document.lines.map((line) => line.providerGameId))]);
         if (games.length === 0) {
           throw new ProviderDocumentError(`No Game synced from ${of} has one of the game ids the document's lines name. Load the FIELD document that states the games first.`, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN');
         }

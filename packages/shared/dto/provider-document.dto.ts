@@ -382,6 +382,7 @@ export const ProviderDocumentHeaderSchema = z.object({ kind: z.enum(ProviderSync
 const ProviderDocumentLoadResponseSchema = z.object({
   providerDocumentId: z.uuid().describe('The stored document.'),
   syncsQueued: z.number().int().min(1).describe('How many syncs of the document\'s kind the load queued: one for each Season or event it is for. Follow them on Activity.'),
+  gamesNotHeld: z.array(z.string()).describe('Each game a game scores document names that no Game of a league syncing its scores from the provider league holds an id for (#3288): left out of every event\'s scores, never placed by its teams. Empty for every other document.'),
 }).describe('What loading a provider document did.');
 export type ProviderDocumentLoadResponse = z.infer<typeof ProviderDocumentLoadResponseSchema>;
 

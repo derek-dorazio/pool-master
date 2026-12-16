@@ -45,7 +45,7 @@ describe('SDK Functional: the provider leagues a sport league may sync from', ()
     expectFunctionalError(await listSyncableProviderLeagues({ throwOnError: false, client: member.client, path: { sportLeagueId: league.id } }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 
-  it('marks as a re-map target only the provider league a synced league is also mapped to, never the one it syncs from or one it has no mapping to (#2032)', async () => {
+  it('marks as a re-map target every provider league a synced league may sync from but the one it syncs from, mapped to it or not, since the re-map maps it first (#2032, #3288)', async () => {
     const database = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Remap Targets Admin' });
     await promoteToRootAdmin(admin);
@@ -53,15 +53,15 @@ describe('SDK Functional: the provider leagues a sport league may sync from', ()
     sportLeagueIds.push(league.id);
     const read = async () => expectMatchesSchema(SyncableProviderLeagueListResponseSchema, (await listSyncableProviderLeagues({ client: admin.client, path: { sportLeagueId: league.id } })).data).providerLeagues;
     const targets = (listed: Awaited<ReturnType<typeof read>>) => listed.filter((each) => each.remapTarget).map((each) => each.providerLeagueId);
-
-    // Synced from NFL and mapped to nothing else: the settings dialog offers no re-mapping, as on QA after a reset.
-    await syncLeagueTo(database, league.id, 'nfl');
-    expect(targets(await read())).toEqual([]);
-
-    // Mapped to College Football too, as a migration adding a new provider league maps it.
+    const nfl = await database.providerLeague.findFirstOrThrow({ where: { code: 'nfl', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } });
     const ncaaf = await database.providerLeague.findFirstOrThrow({ where: { code: 'ncaaf', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } });
-    await database.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: ncaaf.id } });
-    expect(targets(await read())).toEqual([ncaaf.id]);
+
+    // Synced from NFL and mapped to nothing else: College Football is still a target, which the re-map maps first.
+    await syncLeagueTo(database, league.id, 'nfl');
+    const listed = await read();
+    expect(targets(listed)).toContain(ncaaf.id);
+    expect(targets(listed)).not.toContain(nfl.id);
+    expect(targets(listed)).toEqual(listed.filter((each) => each.providerLeagueId !== nfl.id).map((each) => each.providerLeagueId));
   });
 
   it('lists a provider league made after the app started at once, as every request reads the provider leagues from the database (#3384)', async () => {

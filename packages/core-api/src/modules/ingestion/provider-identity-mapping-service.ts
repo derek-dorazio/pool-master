@@ -2,14 +2,17 @@
  * The identity mapping action (#3282): for a league some sync of which reads a provider naming our
  * own keys (`Provider.namesOurKeys`), writes there the provider mapping row of each of the league's
  * slot definitions, positions, conferences, divisions and seed groups, whose provider value is the
- * definition's own key or code, and each of its events' ids, which is the event's own id (#3288). A licensed feed's rows carry the feed's values and are set another
- * way; this is the mapping tables' first caller, and supplies only the values.
+ * definition's own key or code, and the id of each of its Seasons, events, participants and Games,
+ * which is its own id (#3288). A licensed feed's rows carry the feed's values and are set another
+ * way; this is the mapping tables' first caller, and supplies only the values. A provider switch's
+ * re-map onto a provider naming our keys writes the same rows through `applyAt`, so the switch has
+ * nothing to match (#3288 slice c3).
  *
  * Calling it again adds only what is missing, so a definition added to the league later is mapped
  * by running it again, from the unmapped-value finding it raised.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows } from '@poolmaster/shared/db';
+import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionMappingTarget } from '@poolmaster/shared/db';
 import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 
@@ -30,6 +33,8 @@ class ProviderIdentityMappingError extends Error {
     this.statusCode = STATUS_BY_CODE[code];
   }
 }
+
+const NONE_ADDED: ProviderDefinitionMappingCounts = { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 };
 
 export interface ProviderIdentityMappingServiceDeps {
   mappings: ProviderDefinitionMappingRepository;
@@ -66,11 +71,27 @@ export class ProviderIdentityMappingService {
         'PROVIDER_NAMES_ITS_OWN_VALUES',
       );
     }
-    const targets = ourKeys.map((mapping) => ({ sportLeagueProviderMappingId: mapping.id, providerRowId: mapping.provider.id }));
+    return this.write(league, ourKeys.map((mapping) => ({ sportLeagueProviderMappingId: mapping.id, providerRowId: mapping.provider.id })));
+  }
+
+  /**
+   * The same rows written at one mapping no sync reads yet (#3288 slice c3): a provider switch's
+   * re-map onto a provider naming our keys, which has nothing to match, writes them here so the
+   * switch finds every id in place. The caller has judged the provider; a league no longer there
+   * answers zeros.
+   */
+  async applyAt(sportLeagueId: string, target: ProviderDefinitionMappingTarget): Promise<ProviderDefinitionMappingCounts> {
+    const league = await this.deps.mappings.findDefinitions(sportLeagueId);
+    if (league === null) return NONE_ADDED;
+    return this.write(league, [target]);
+  }
+
+  private async write(league: LeagueMappingDefinitions, targets: readonly ProviderDefinitionMappingTarget[]): Promise<ProviderDefinitionMappingCounts> {
+    const { sportLeagueId } = league;
     const added = await this.deps.mappings.addMissing(sportLeagueId, targets, identityRowsOf(league));
     const resolved = await this.resolveMappedValues([...new Set(targets.map((target) => target.providerRowId))], league);
     this.deps.logger?.info(
-      { action: 'ingestion.identityMappings.applied', sportLeagueId, sportLeagueProviderMappingIds: ourKeys.map((mapping) => mapping.id), added, findingsResolved: resolved },
+      { action: 'ingestion.identityMappings.applied', sportLeagueId, sportLeagueProviderMappingIds: targets.map((target) => target.sportLeagueProviderMappingId), added, findingsResolved: resolved },
       'Wrote a league\'s identity mapping rows',
     );
     return added;
@@ -102,7 +123,7 @@ export class ProviderIdentityMappingService {
   }
 }
 
-/** The rows that name each of a league's definitions, and each of its events, by its own key, code or id. */
+/** The rows that name each of a league's definitions, Seasons, events, participants and Games by its own key, code or id. */
 function identityRowsOf(league: LeagueMappingDefinitions): ProviderDefinitionMappingRows {
   return {
     slots: league.slots.map((slot) => ({ slotDefinitionId: slot.id, place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: slot.key } })),
@@ -111,5 +132,8 @@ function identityRowsOf(league: LeagueMappingDefinitions): ProviderDefinitionMap
     divisions: league.divisions.map((division) => ({ conferenceId: division.conferenceId, divisionId: division.id, providerCode: division.code })),
     seedGroups: league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, seedGroupId: group.id, providerValue: group.code })),
     events: league.sportEventIds.map((sportEventId) => ({ sportEventId, externalId: sportEventId })),
+    participants: league.participants.map(({ id, participantType, heldAtProviderIds }) => ({ participantId: id, participantType, externalId: id, heldAtProviderIds })),
+    games: league.gameIds.map((gameId) => ({ gameId, externalId: gameId })),
+    seasons: league.seasonIds.map((sportLeagueSeasonId) => ({ sportLeagueSeasonId, providerSeasonId: sportLeagueSeasonId })),
   };
 }

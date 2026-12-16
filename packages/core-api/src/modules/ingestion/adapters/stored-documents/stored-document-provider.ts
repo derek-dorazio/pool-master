@@ -166,9 +166,10 @@ export class StoredDocumentProvider implements SportDataProvider {
     if (scope === null || scopedLeague(scope) === null) throw new Error(`Loaded documents read no enabled league with an event ${eventId}.`);
     const { scores } = await this.eventDocument(scope.providerLeague, ProviderSyncKind.SCORES, eventId);
     if (scores.category !== 'GAME') return scores;
-    const { event } = await this.eventDocument(scope.providerLeague, ProviderSyncKind.FIELD, eventId);
-    if (event.idKind === ProviderEventIdKind.EVENT) return scores;
-    const own = new Set(gamesPicked(event.games ?? [], seasonSelectionOf(scope)).flatMap((game) => game.games.map((each) => each.providerGameId)));
+    // A document read by a Season's id holds every game of it: the event's are those its own Games
+    // hold an id for here (#3288), whichever provider made them. A game none holds is not this
+    // event's, and the load said which games no event holds.
+    const own = new Set(scope.gameExternalIds);
     return { ...scores, games: scores.games.filter((game) => own.has(game.providerGameId)) };
   }
 
