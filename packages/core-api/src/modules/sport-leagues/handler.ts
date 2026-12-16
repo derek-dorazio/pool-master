@@ -21,6 +21,10 @@ import type {
   SportLeagueStructureResponse,
   SyncableProviderLeagueListResponse,
   UpdateSportLeagueRequest,
+  SyncProvidersRequest,
+  SyncProvidersResponse,
+  SyncProviderChangeQuery,
+  SyncProviderChangeDto,
   ProviderIdentityMappingsResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
@@ -39,6 +43,7 @@ import {
   mapSportLeaguePositionToDto,
   mapSportLeagueStructureToDto,
   mapSportLeagueSyncsToResponse,
+  mapSyncProviderChangeToDto,
   mapSportContestTypesToDto,
   mapSportLeagueToDto,
 } from '../../mappers';
@@ -186,6 +191,17 @@ export function buildSportLeagueHandlers(
     updateSportLeague: async (request: FastifyRequest<SportLeagueParams & { Body: UpdateSportLeagueRequest }>): Promise<SportLeagueResponse> => {
       const sportLeague = await sportLeagues.updateSportLeague(request.params.sportLeagueId, request.body);
       return { sportLeague: mapSportLeagueToDto(sportLeague) };
+    },
+
+    selectSyncProviders: async (request: FastifyRequest<SportLeagueParams & { Body: SyncProvidersRequest }>): Promise<SyncProvidersResponse> => {
+      const selected = await sportLeagues.selectSyncProviders(request.params.sportLeagueId, request.body);
+      return { covered: selected.covered, uncovered: selected.uncovered };
+    },
+
+    previewSyncProviderChange: async (request: FastifyRequest<SportLeagueParams & { Querystring: SyncProviderChangeQuery }>): Promise<SyncProviderChangeDto> => {
+      const { providerLeagueId, syncKind } = request.query;
+      const change = await sportLeagues.previewSyncProviderChange(request.params.sportLeagueId, { providerLeagueId: providerLeagueId ?? null, syncKinds: syncKind === undefined ? undefined : [syncKind] });
+      return mapSyncProviderChangeToDto(change);
     },
 
     deleteSportLeague: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {

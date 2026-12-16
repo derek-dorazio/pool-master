@@ -1632,7 +1632,7 @@ describe('Contract verification (root admin)', () => {
         url: `${slotRoute('prices/preview')}?${new URLSearchParams(Object.entries(previewValues).map(([key, value]) => [key, String(value)])).toString()}`,
         headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
-      expect(previewRes.statusCode).toBe(200);
+      expect(previewRes.json()).toEqual({});
       // The response schema answers whole-dollar prices for a field that has someone in it.
       expect(previewRes.json<SportEventPricePreviewResponse>()).toEqual({
         activeParticipantCount: expect.any(Number) as unknown, bestPrice: expect.any(Number) as unknown, worstPrice: expect.any(Number) as unknown,

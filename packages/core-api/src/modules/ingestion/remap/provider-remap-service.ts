@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { syncProviderOf, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
+import { syncMappingsOf, syncProviderOf, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -58,27 +58,47 @@ export class ProviderRemapService {
   constructor(private readonly deps: ProviderRemapServiceDeps) {}
 
   /**
-   * A root admin's Run re-mapping (#2032): the league's re-map onto one of its other provider
-   * leagues, checked, for its route to start (#3152). 404
+   * A root admin's Run re-mapping (#2032): the re-map of some of the league's syncs onto one of
+   * its other provider leagues, checked, for its route to start (#3152). The syncs are those asked,
+   * or every sync the league runs, and they must all read one provider league now (#3288). 404
    * SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not
-   * mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from none, or from that one.
+   * mapped to; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now;
+   * 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from none, or they all sync from that one.
    */
-  async remapJob(input: { sportLeagueId: string; syncProviderLeagueId: string }): Promise<BackgroundJobRequest> {
+  async remapJob(input: { sportLeagueId: string; syncProviderLeagueId: string; syncKinds?: readonly ProviderSyncKind[] }): Promise<BackgroundJobRequest> {
     const league = await this.deps.sportLeagues.findById(input.sportLeagueId);
     if (league === null) throw new ProviderRemapError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
     if (to === null) throw new ProviderRemapError(`${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
-    if (!isRemapTarget({ selectedProviderLeagueId: syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerLeagueId ?? null, providerLeagueId: to.providerLeagueId, mapped: true })) {
-      throw new ProviderRemapError(`${league.name} does not sync from another provider league than ${to.providerLeagueName}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
+    const syncKinds = Object.values(ProviderSyncKind).filter((kind) => (input.syncKinds === undefined ? syncProviderOf(league, kind) !== null : input.syncKinds.includes(kind)));
+    const current = this.currentMappingOf(league, syncKinds);
+    if (current === 'DIFFER') {
+      throw new ProviderRemapError(`${league.name}'s ${syncKinds.join(', ')} read different provider leagues now: re-map them one provider league at a time.`, 'PROVIDER_REMAP_KINDS_DIFFER', 422);
+    }
+    if (current === null || syncKinds.length === 0 || !isRemapTarget({ currentProviderLeagueId: current.providerLeagueId, providerLeagueId: to.providerLeagueId, mapped: true })) {
+      throw new ProviderRemapError(`${league.name} does not sync ${syncKinds.join(', ')} from another provider league than ${to.providerLeagueName}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
     }
     // Its start is the request's: ADMIN, with the root admin who asked.
-    return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id }, {});
+    return remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: current.id }, {});
+  }
+
+  /**
+   * The one mapping `syncKinds` all read now (#3288); null when one of them reads none, and DIFFER
+   * when they read different mappings.
+   */
+  private currentMappingOf(league: SportLeague, syncKinds: readonly ProviderSyncKind[]): SportLeagueProviderMapping | null | 'DIFFER' {
+    const mappings = syncKinds.map((kind) => syncProviderOf(league, kind));
+    if (mappings.some((mapping) => mapping === null)) return null;
+    const ids = new Set(mappings.map((mapping) => mapping?.id));
+    return ids.size > 1 ? 'DIFFER' : mappings[0] ?? null;
   }
 
   async run(payload: RemapProviderJobPayload): Promise<ProviderRemapResult> {
     const runStartedAt = this.deps.now();
     const league = await this.deps.sportLeagues.findById(payload.sportLeagueId);
-    const fromId = (league === null ? null : syncProviderOf(league, ProviderSyncKind.EVENTS)?.id ?? null);
+    // The mapping re-mapped from, while some sync still reads it: they may have switched since it was queued.
+    const stillRead = league !== null && syncMappingsOf(league).some((mapping) => mapping.id === payload.fromSportLeagueProviderMappingId);
+    const fromId = stillRead ? payload.fromSportLeagueProviderMappingId : null;
     const to = await this.deps.remap.findMapping(payload.sportLeagueId, payload.sportLeagueProviderMappingId);
     const from = fromId === null ? null : await this.deps.remap.findMapping(payload.sportLeagueId, fromId);
     if (from === null || to === null || from.id === to.id) {

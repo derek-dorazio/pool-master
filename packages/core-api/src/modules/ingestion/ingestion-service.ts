@@ -20,7 +20,6 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   syncMappingsOf,
-  ProviderSyncKind,
   eventFeedRef,
   feedEventIdOf,
   eventSyncKindsOf,
@@ -109,7 +108,7 @@ export class ProviderSyncRunNotFoundError extends Error {
 class SportEventNotSyncedError extends Error {
   constructor(
     message: string,
-    readonly code: 'EVENT_NOT_FOUND' | 'EVENT_NOT_LINKED' | 'EVENT_SYNC_KIND_UNAVAILABLE',
+    readonly code: 'EVENT_NOT_FOUND' | 'EVENT_NOT_LINKED' | 'EVENT_SYNC_KIND_UNAVAILABLE' | 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS',
     readonly statusCode: 404 | 409 | 422,
   ) {
     super(message);
@@ -119,17 +118,28 @@ class SportEventNotSyncedError extends Error {
 
 /**
  * Where a root admin's sync of these kinds reads one of our events at its provider (#2004, #2338):
- * refused for an event no provider syncs (409 EVENT_NOT_LINKED), and for a kind it cannot run now
- * (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same rule its DTO's `syncKinds` answers.
+ * refused for an event no provider syncs, or whose league syncs one of the kinds from none (409
+ * EVENT_NOT_LINKED); for kinds that read different providers (422
+ * EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS, #3288), since one Sync now reads the event at one
+ * provider; and for a kind it cannot run now (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same
+ * rule its DTO's `syncKinds` answers.
  */
 function requireSyncableEvent(
   event: Parameters<typeof eventSyncKindsOf>[0] & Parameters<typeof eventFeedRef>[0] & { id: string },
   kinds: readonly EventSyncKind[],
   now: Date,
 ): EventFeedRef {
-  const feedRef = eventFeedRef(event);
-  if (feedRef === undefined) {
-    throw new SportEventNotSyncedError(`Sport event ${event.id} is synced by no provider, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
+  const feedRefs = kinds.map((kind) => eventFeedRef(event, kind));
+  const feedRef = feedRefs[0];
+  if (feedRef === undefined || feedRefs.some((each) => each === undefined)) {
+    throw new SportEventNotSyncedError(`Sport event ${event.id} is synced by no provider for ${kinds.join(', ')}, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
+  }
+  if (feedRefs.some((each) => each?.providerId !== feedRef.providerId)) {
+    throw new SportEventNotSyncedError(
+      `Sport event ${event.id}'s ${kinds.join(', ')} syncs read different providers: sync them one at a time.`,
+      'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS',
+      422,
+    );
   }
   const available = eventSyncKindsOf(event, now);
   const unavailable = kinds.filter((kind) => !available.includes(kind));
@@ -298,11 +308,11 @@ export class IngestionService {
     const event = await this.sportEvents.findById(sportEventId);
     if (!event) throw new SportEventNotSyncedError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     const feedRef = requireSyncableEvent(event, kinds, this.now());
-    // The provider the requested kinds' syncs read (#2073, #3288), by the id its feed gives the event.
-    // Its feed scope, with its provider's row as it is now (#3383): a provider switched off is not running.
-    // Each queued job reads its own kind's scope again when it runs; the kinds a Sync now asks for
-    // (field and scores) read one provider while the league settings choose one for every kind.
-    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerId, ProviderSyncKind.SCORES);
+    // The one provider the requested kinds' syncs read (#2073, #3288), by the id its feed gives the
+    // event. Its feed scope, with its provider's row as it is now (#3383): a provider switched off
+    // is not running. Every asked kind reads that provider, so the first kind's scope stands for
+    // them all here; each queued job reads its own kind's scope again when it runs.
+    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerId, kinds[0]);
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) {
       this.logger?.error({ sport: event.sport, providerId: feedRef.providerId, sportEventId }, 'Manual event sync was requested without a configured provider');

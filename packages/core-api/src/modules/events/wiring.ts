@@ -483,7 +483,7 @@ function createTestBoxScoreService(
 
 /** The sport league admin's service: its settings, its sync switch and its rankings. */
 function buildSportLeagueService(
-  ports: Pick<EventPorts, 'contestConfigTemplates' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contestConfigTemplates' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The provider leagues a sport league's event sync may name (domain-model-concepts §1 *The sync owns events*, #1997). */
   providers: SportDataProviderLookup,
@@ -505,6 +505,7 @@ function buildSportLeagueService(
     findings: ports.providerSyncFindings,
     remapRuns: ports.providerRemap,
     polls: ports.pollRanks,
+    overrides: ports.adminOverrides,
     logger,
   });
 }

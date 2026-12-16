@@ -1755,6 +1755,28 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     await expect(overrides().standingOverridesForGames([first.id], [])).resolves.toEqual([]);
   });
 
+  it('standingOverridesOfLeague reads the standing overrides of the facts asked on the Games of the league\'s events, each with its event, leaving out closed rows, other facts and another league\'s (#3288)', async () => {
+    const { event, admin, first, second } = await gamesWithSides();
+    const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
+    const kickoff = await overrides().open(entryBy(admin.id, kickoffOf(first.id), AdminOverrideKind.FILL));
+    const periods = await overrides().open(entryBy(admin.id, periodsOf(expectDefined(second.sideResultIds[0], 'side result'))));
+    const closed = await overrides().open(entryBy(admin.id, kickoffOf(second.id), AdminOverrideKind.FILL));
+    await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: HELD_AT, closedValue: null });
+    const both = [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES];
+
+    const { result, statements } = await recordStatements(() => overrides().standingOverridesOfLeague(sportLeagueId, both));
+
+    // The overrides, then their Games, side results, sides and the side results' Games: a fixed number however many there are.
+    expect(statements).toHaveLength(5);
+    expect(new Map(result.map((each) => [each.id, [each.gameId, each.sideNumber, each.sportEventId]]))).toEqual(new Map([
+      [kickoff.id, [first.id, null, event.id]],
+      [periods.id, [second.id, 1, event.id]],
+    ]));
+    await expect(overrides().standingOverridesOfLeague(sportLeagueId, [AdminOverrideFact.GAME_PERIOD_SCORES])).resolves.toEqual([expect.objectContaining({ id: periods.id })]);
+    await expect(overrides().standingOverridesOfLeague(randomUUID(), both)).resolves.toEqual([]);
+    await expect(overrides().standingOverridesOfLeague(sportLeagueId, [])).resolves.toEqual([]);
+  });
+
   it('standingOverride reads the one standing override of a fact and subject with who entered it and why, and none once it is closed', async () => {
     const { admin, first } = await gamesWithSides();
     const subject = periodsOf(expectDefined(first.sideResultIds[0], 'side result'));

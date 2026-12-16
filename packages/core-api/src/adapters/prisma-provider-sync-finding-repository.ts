@@ -74,9 +74,10 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
   }
 
-  async resolveOpenBelowError(filter: { sportLeagueId: string; providerId: string }, resolvedAt: Date): Promise<number> {
+  async resolveOpenBelowError(filter: { sportLeagueId: string; providerIds: readonly string[] }, resolvedAt: Date): Promise<number> {
+    if (filter.providerIds.length === 0) return 0;
     const { count } = await this.prisma.providerSyncFinding.updateMany({
-      where: { sportLeagueId: filter.sportLeagueId, providerId: filter.providerId, status: ProviderSyncFindingStatus.OPEN, severity: { in: [ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingSeverity.INFO] } },
+      where: { sportLeagueId: filter.sportLeagueId, providerId: { in: [...filter.providerIds] }, status: ProviderSyncFindingStatus.OPEN, severity: { in: [ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingSeverity.INFO] } },
       data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
     });
     return count;

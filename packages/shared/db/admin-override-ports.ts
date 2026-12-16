@@ -8,6 +8,11 @@ import type {
   StandingAdminOverride,
 } from '../domain';
 
+/** A standing override, and the event its Game is in. */
+export interface StandingAdminOverrideOfEvent extends StandingAdminOverride {
+  sportEventId: string;
+}
+
 /** A root admin's new entry: it opens standing, and its status is the owner's to write. */
 export interface AdminOverrideEntry {
   subject: AdminOverrideSubject;
@@ -46,6 +51,12 @@ export interface AdminOverrideRepository {
    * sync batch, however many Games. Each names its Game, and the side of it for a side's override.
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
+  /**
+   * The standing overrides of these facts on any Game of a sport league's events, each with the
+   * event its Game is in (#3288): what a change of the provider of the syncs that write those facts
+   * reaches. Oldest entry first.
+   */
+  standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]>;
   /** The standing override of one fact of one row; null when none stands. */
   standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null>;
   /** One override by its id, standing or closed; null for no such override. */

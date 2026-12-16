@@ -36,6 +36,7 @@ import {
   isRosterContestType,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
+  ProviderSyncKind,
   SeasonSlotStatus,
   ContestType,
   SportEventStatus,
@@ -501,7 +502,7 @@ export class EventLifecycleService {
         const logged = {
           contestId: contest.id,
           sportEventId: sportEvent.id,
-          eventFeedRef: eventFeedRef(sportEvent) ?? null,
+          eventFeedRef: eventFeedRef(sportEvent, ProviderSyncKind.SCORES) ?? null,
         };
         if (!activated.has(contest.id)) {
           this.logger?.debug(logged, 'Skipped contest started email because contest was already active');

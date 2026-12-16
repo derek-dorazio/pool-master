@@ -67,8 +67,9 @@ export class EventSyncJobs {
   async run(kind: EventSyncKind, payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<BackgroundJobOutcome> {
     const event = await this.deps.sportEvents.findById(payload.sportEventId);
     if (!event) throw new PermanentBackgroundJobError(`Sport event ${payload.sportEventId} no longer exists`);
-    const feedRef = eventFeedRef(event);
-    if (feedRef === undefined) throw new PermanentBackgroundJobError(`Sport event ${event.id} is synced by no provider any more`);
+    // The event as the job's own kind's provider reads it (#3288).
+    const feedRef = eventFeedRef(event, kind);
+    if (feedRef === undefined) throw new PermanentBackgroundJobError(`Sport event ${event.id}'s ${kind} is synced by no provider any more`);
     // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
     const feedScope = await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId, kind);
     const eventId = feedEventIdOf(feedRef, feedScope);

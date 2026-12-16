@@ -15,7 +15,7 @@ the league it is run for is chosen by the calls.
 | Step | Call | On screen |
 |---|---|---|
 | The provider league, under the PoolMaster provider | `createProviderLeague` | (API only) |
-| Turn the sport league's sync on with it | `updateSportLeague` with `syncProviderLeagueId` | the league's settings, Provider |
+| Turn the sport league's syncs on with it | `selectSyncProviders` with the provider league | the Syncs card, Choose provider |
 | Each Season's id at the provider | `addSportLeagueSeasonProviderId` | Structure, Seasons |
 | The mapping rows of its slots, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings` | a Syncs row's Details, Mappings |
 | The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` | a Syncs row's Details, Expected loads |

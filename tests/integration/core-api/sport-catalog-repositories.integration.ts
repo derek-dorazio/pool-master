@@ -8,7 +8,7 @@ import {
 import { eventRows } from '../leaves-others';
 import { writeGolfRounds } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
+import { LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, Sport, eventDatesFromSlots, syncProviderOf } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -239,10 +239,10 @@ describe('Sport and SportLeague repositories', () => {
     const pgaTour = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'pga' }, select: { id: true } });
     const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const synced = await league('Synced');
-    await repository.update(synced.id, { syncProviderLeagueId: pgaTour.id });
+    await repository.setSyncProviders(synced.id, { syncKinds: Object.values(ProviderSyncKind), providerLeagueId: pgaTour.id });
     await league('Unsynced');
     const inactive = await league('Inactive Synced');
-    await repository.update(inactive.id, { syncProviderLeagueId: pgaTour.id });
+    await repository.setSyncProviders(inactive.id, { syncKinds: Object.values(ProviderSyncKind), providerLeagueId: pgaTour.id });
     await prisma.sportLeague.update({ where: { id: inactive.id }, data: { isActive: false } });
 
     const rows = await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findEventSynced();
@@ -285,23 +285,41 @@ describe('Sport and SportLeague repositories', () => {
     }
   });
 
-  it('maps a league to the provider league it is set to sync from and selects it, then keeps the mapping when sync is turned off (#1997)', async () => {
+  it('PrismaSportLeagueRepository.setSyncProviders [leaves-others] maps a league to the provider league it is set to sync from for the kinds asked, leaves its other kinds and another league\'s rows alone, then keeps the mapping when those kinds are turned off (#1997, #3288)', async () => {
     const sport = await golfSport();
     const prisma = getPrisma();
     const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const pgaTour = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'pga' }, select: { id: true } });
     const league = await insertTestSportLeague(prisma, { sport: sport.sport, name: `Mapped Tour ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+    const neighbour = await insertTestSportLeague(prisma, { sport: sport.sport, name: `Neighbour Tour ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+    await sportLeagues.setSyncProviders(neighbour.id, { syncKinds: Object.values(ProviderSyncKind), providerLeagueId: pgaTour.id });
+    const neighbourRows = () => prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId: neighbour.id }, select: { syncKind: true, sportLeagueProviderMappingId: true }, orderBy: { syncKind: 'asc' } });
+    const neighbourBefore = await neighbourRows();
 
-    const synced = await sportLeagues.update(league.id, { syncProviderLeagueId: pgaTour.id });
-    const again = await sportLeagues.update(league.id, { syncProviderLeagueId: pgaTour.id });
-    const off = await sportLeagues.update(league.id, { syncProviderLeagueId: null });
+    const synced = await sportLeagues.setSyncProviders(league.id, { syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: pgaTour.id });
+    const again = await sportLeagues.setSyncProviders(league.id, { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: pgaTour.id });
+    const scoresOff = await sportLeagues.setSyncProviders(league.id, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: null });
 
     expect(eventsMappingOf(synced)).toMatchObject({
       providerLeagueId: pgaTour.id, providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR', providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerId: 'balldontlie',
     });
-    expect(eventsMappingOf(again)?.id).toBe(eventsMappingOf(synced)?.id);
-    expect(eventsMappingOf(off)).toBeNull();
+    expect(synced.syncProviders.map((row) => row.syncKind)).toEqual([ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES]);
+    expect(again.syncProviders.map((row) => row.syncKind).sort()).toEqual([ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD, ProviderSyncKind.SCORES].sort());
+    expect(syncProviderOf(again, ProviderSyncKind.FIELD)?.id).toBe(eventsMappingOf(synced)?.id);
+    expect(scoresOff.syncProviders.map((row) => row.syncKind).sort()).toEqual([ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD].sort());
     await expect(prisma.sportLeagueProviderMapping.count({ where: { sportLeagueId: league.id } })).resolves.toBe(1);
+    expect(neighbourBefore).toHaveLength(Object.values(ProviderSyncKind).length);
+    await expect(neighbourRows()).resolves.toEqual(neighbourBefore);
+  });
+
+  it('reads what a provider league offers a league: positions named by its mapping, and an active player-pick template (#3288)', async () => {
+    const sport = await golfSport();
+    const prisma = getPrisma();
+    const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const pgaTour = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'pga' }, select: { id: true } });
+    const league = await insertTestSportLeague(prisma, { sport: sport.sport, name: `Offer Tour ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+
+    await expect(sportLeagues.findSyncKindOffer(league.id, pgaTour.id)).resolves.toEqual({ namesPositions: false, offersPlayerPicks: false });
   });
 
   it('refuses selecting a mapping that belongs to another league, by the composite key to its own mappings', async () => {
@@ -312,7 +330,7 @@ describe('Sport and SportLeague repositories', () => {
     const tag = randomUUID().slice(0, 8);
     const mapped = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Owner ${tag}`, championshipYear: 2026 });
     const other = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Other ${tag}`, championshipYear: 2026 });
-    const mapping = eventsMappingOf(await sportLeagues.update(mapped.id, { syncProviderLeagueId: pgaTour.id }));
+    const mapping = eventsMappingOf(await sportLeagues.setSyncProviders(mapped.id, { syncKinds: Object.values(ProviderSyncKind), providerLeagueId: pgaTour.id }));
 
     await expect(selectSyncProvider(prisma, other.id, mapping?.id ?? null)).rejects.toThrow();
   });

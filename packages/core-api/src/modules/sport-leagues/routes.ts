@@ -160,9 +160,8 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'Update a sport league',
       description: 'The current Season is never set here: the daily recompute sets it (#2003). '
-        + 'syncProviderLeagueId turns the league\'s event sync on with a provider league (#1997), mapping the league to it when it is not yet, or off with null: '
-        + '404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). '
-        + '422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no provider league, or turns an active league\'s sync off without turning the league off with it: every active league is provider-synced (#2624). '
+        + 'Which provider each sync reads is `selectSyncProviders`\' (#3288). '
+        + '422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). '
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
         + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
         + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.',
@@ -172,6 +171,37 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 200: schemaRef('SportLeagueResponse'), ...errors(403, 404, 409, 422) },
     },
     handler: handler.updateSportLeague,
+  });
+
+  fastify.put('/:sportLeagueId/sync-providers', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Choose the provider some of a sport league\'s syncs read',
+      description: 'The one writer of which provider league each of a sport league\'s syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). '
+        + 'Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league\'s open ERROR findings, #2032). '
+        + 'A provider no sync of the league reads any more has its warnings and notices for the league closed. Answers which of the league\'s syncs read a provider now. Root admin only.',
+      operationId: 'selectSyncProviders',
+      params: SPORT_LEAGUE_PARAMS,
+      body: schemaRef('SyncProvidersRequest'),
+      response: { 200: schemaRef('SyncProvidersResponse'), ...errors(403, 404, 409, 422) },
+    },
+    handler: handler.selectSyncProviders,
+  });
+
+  fastify.get('/:sportLeagueId/sync-providers/change', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: TAGS,
+      summary: 'Preview a change of the provider a sport league\'s syncs read',
+      description: 'What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick\'em the new poll cannot cover). '
+        + 'Lists the standing admin overrides of facts a switching sync writes, each with whether the new provider agrees, as the newest re-map onto it read it. Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only.',
+      operationId: 'previewSyncProviderChange',
+      params: SPORT_LEAGUE_PARAMS,
+      querystring: schemaRef('SyncProviderChangeQuery'),
+      response: { 200: schemaRef('SyncProviderChangeDto'), ...errors(403, 404, 422) },
+    },
+    handler: handler.previewSyncProviderChange,
   });
 
   fastify.delete('/:sportLeagueId', {

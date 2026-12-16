@@ -222,7 +222,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       tags: ['Ingestion'],
       summary: 'Sync an event now',
       description: 'Queues one sync run per requested event-level feed for the event, read from its sport league\'s provider by the id the events sync gave it, and answers at once (202); the runs execute in a background job. '
-        + '404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED for a test event, which no provider syncs; 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event\'s syncKinds (#2238).',
+        + '404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED for a test event, which no provider syncs; 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event\'s syncKinds (#2238); 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS for kinds whose syncs read different providers, to sync one at a time (#3288).',
       operationId: 'submitEventSync',
       params: {
         type: 'object',
@@ -270,7 +270,8 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       description: 'Queues the sport league\'s re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). '
         + 'The job checks the data rows the new provider league must have, matches the league\'s Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. '
         + 'What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for "map to". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. '
-        + '404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from no provider league, or from that one.',
+        + 'The syncs re-mapped are those named, or every sync the league runs, and they must all read one provider league now (#3288). '
+        + '404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from no provider league, or they sync from that one.',
       operationId: 'queueProviderRemap',
       params: {
         type: 'object',
@@ -284,6 +285,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       const job = await opts.jobs.enqueueRequestReturning(await opts.providerRemap.remapJob({
         sportLeagueId: request.params.sportLeagueId,
         syncProviderLeagueId: request.body.syncProviderLeagueId,
+        syncKinds: request.body.syncKinds,
       }));
       const [presented] = await opts.activity.present([job]);
       return reply.code(202).send({ job: toActivityJobDto(presented) });

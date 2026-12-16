@@ -1,14 +1,14 @@
 import { randomUUID } from 'node:crypto';
 import {
   addSportLeagueSeasonProviderId,
-  createProviderLeague,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
+  createProviderLeague,
   loadProviderDocument,
   releaseEvent,
-  updateSportLeague,
-  writeSportLeagueProviderIdentityMappings,
+  selectSyncProviders,
   type Client,
+  writeSportLeagueProviderIdentityMappings,
 } from '@poolmaster/contract/sdk';
 import { ProviderLeagueResponseSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
 import { BackgroundJobStatus, EventGrouping, ProviderCode, Sport } from '@poolmaster/shared/domain';
@@ -95,7 +95,7 @@ async function leagueSyncedFromDocuments(client: Client, sport: Sport, providerS
 
   const league = await insertTestSportLeague(database, { sport, name: `Documents ${RUN} L${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
   sportLeagueIds.push(league.id);
-  const synced = await updateSportLeague({ throwOnError: false, client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeague.id } });
+  const synced = await selectSyncProviders({ throwOnError: false, client, path: { sportLeagueId: league.id }, body: { providerLeagueId: providerLeague.id } });
   expect(synced.response?.status).toBe(200);
   const { currentSeasonId } = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
   const eventsMappingId = await syncMappingIdOf(database, league.id);

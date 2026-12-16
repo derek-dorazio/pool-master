@@ -9,7 +9,7 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, StandingAdminOverrideOfEvent } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_STATUS_MOVES,
   ADMIN_OVERRIDE_SUBJECT_KEYS,
@@ -85,6 +85,26 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       orderBy: { enteredAt: 'asc' },
     });
     return rows.map(toStanding);
+  }
+
+  /**
+   * Cases:
+   * - a kickoff's override: its Game is in an event of the league
+   * - a side's period scores' override: its side result's Game is in an event of the league
+   */
+  async standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]> {
+    if (facts.length === 0) return [];
+    const ofLeague = { eventSlot: { sportEvent: { sportLeagueId } } } as const satisfies Prisma.SportEventRoundMatchGameWhereInput;
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { ...STANDING, fact: { in: [...facts] }, OR: [{ game: ofLeague }, { sideResult: { game: ofLeague } }] },
+      select: { ...STANDING_SELECT, game: { select: { sportEventId: true } }, sideResult: { select: { ...STANDING_SELECT.sideResult.select, game: { select: { sportEventId: true } } } } },
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map((row) => {
+      const sportEventId = row.game?.sportEventId ?? row.sideResult?.game.sportEventId;
+      if (sportEventId === undefined) throw new Error(`Override ${row.id} names no subject.`);
+      return { ...toStanding(row), sportEventId };
+    });
   }
 
   async standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> {

@@ -16,6 +16,7 @@ import {
   PlanFeatureGroupOrder,
   PlanFeatureOrder,
   ProviderCode,
+  ProviderSyncKind,
   Sport,
   SurvivorWeekOutcome,
   getSportDefinition,
@@ -34,7 +35,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildPickEmLeaderboard, buildProviderMapping, buildSportLeague, buildSurvivorLeaderboard, buildUser } from '../../factories';
-import { syncedBy } from '../../support/selected-mapping';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
@@ -446,21 +446,23 @@ describe('sport catalog mappers', () => {
     expect(dto.contestTypes).not.toBe(offered);
   });
 
-  it('sends a sport league\'s selected provider mapping as a copy with the provider\'s name and without its Provider row id, and null for a league not synced', () => {
+  it('sends a sport league\'s sync rows, each kind with a copy of its mapping with the provider\'s name and without its Provider row id, and none for a league not synced', () => {
     const base: SportLeagueSummary = {
       ...buildSportLeague({ id: 'sl1', sportId: 's1', name: 'NFL', createdAt: AT, updatedAt: AT }),
       sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 1, participantCount: 0, sportEventCount: 0, contestTypes: [],
     };
     const mapping = buildProviderMapping({ providerLeagueCode: 'nfl', providerLeagueName: 'NFL' });
 
-    const synced = mapSportLeagueToDto({ ...base, syncProviders: syncedBy(mapping) });
+    const synced = mapSportLeagueToDto({ ...base, syncProviders: [{ syncKind: ProviderSyncKind.EVENTS, mapping }, { syncKind: ProviderSyncKind.SCORES, mapping }] });
 
-    expect(synced.selectedProviderMapping).toStrictEqual({
-      id: mapping.id, providerLeagueId: mapping.providerLeagueId, providerLeagueCode: 'nfl', providerLeagueName: 'NFL',
-      providerCode: mapping.providerCode, providerName: 'BALLDONTLIE', providerId: mapping.providerId,
-    });
-    expect(synced.selectedProviderMapping?.providerName).toBe('BALLDONTLIE');
-    expect(mapSportLeagueToDto({ ...base, syncProviders: [] }).selectedProviderMapping).toBeNull();
+    expect(synced.syncProviders).toStrictEqual([ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES].map((syncKind) => ({
+      syncKind,
+      mapping: {
+        id: mapping.id, providerLeagueId: mapping.providerLeagueId, providerLeagueCode: 'nfl', providerLeagueName: 'NFL',
+        providerCode: mapping.providerCode, providerName: 'BALLDONTLIE', providerId: mapping.providerId,
+      },
+    })));
+    expect(mapSportLeagueToDto({ ...base, syncProviders: [] }).syncProviders).toEqual([]);
   });
 });
 
