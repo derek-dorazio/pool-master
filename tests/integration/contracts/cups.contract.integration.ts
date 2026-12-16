@@ -9,6 +9,7 @@ import { ContestStatus, ContestType, CupTrophy, SeasonSlotStatus, Sport, type Cu
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
+import { createSlottedEvent } from '../../support/slotted-events';
 import { InMemoryCups, seasonCupDefinition } from '../../support/in-memory-cups';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -67,14 +68,11 @@ async function postgresWorld(): Promise<CupsWorld> {
     definitionId: await ensureSeasonCupDefinition(sportLeague.id, prisma),
     contest: async (seed) => {
       const status = seed.status ?? ContestStatus.COMPLETED;
-      const event = await prisma.sportEvent.create({
-        data: {
-          ...(await freshEventEdition(prisma, { championshipYear: seed.championshipYear ?? YEAR, sportLeagueId: sportLeague.id })),
-          name: `Cup Contract Event ${randomUUID().slice(0, 6)}`,
-          // poolmaster-allow-computed-write: the event's start is the contract case's given; the slot periods that compute it are not what the contract tests
-          startDate: new Date(seed.startDate),
-        },
-        select: { id: true },
+      // On a synced slot of its Season, dated at the case's start, which dates the event.
+      const event = await createSlottedEvent(prisma, {
+        ...(await freshEventEdition(prisma, { championshipYear: seed.championshipYear ?? YEAR, sportLeagueId: sportLeague.id })),
+        name: `Cup Contract Event ${randomUUID().slice(0, 6)}`,
+        slots: [{ startsAt: new Date(seed.startDate) }],
       });
       const contest = await prisma.contest.create({
         data: {
