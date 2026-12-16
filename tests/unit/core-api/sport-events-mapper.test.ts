@@ -1,5 +1,5 @@
 import { sportPlay } from '../../support/sport-play';
-import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind, ProviderCode } from '@poolmaster/shared/domain';
 import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -232,8 +232,8 @@ describe('SportEvent admin facts on the wire', () => {
   });
 
   it('answers the sync kinds the event can run now: an in-play synced event its field and scores, a test event, which no provider syncs, none', () => {
-    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: 'balldontlie' }), 0), new Date()).syncKinds).toEqual(['FIELD', 'SCORES']);
-    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderId: undefined, providerMappings: [] }), 0), new Date()).syncKinds).toEqual([]);
+    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderCode: ProviderCode.BALLDONTLIE }), 0), new Date()).syncKinds).toEqual(['FIELD', 'SCORES']);
+    expect(mapSportEventToDto(summary(event({ status: 'IN_PROGRESS', syncProviderCode: undefined, providerMappings: [] }), 0), new Date()).syncKinds).toEqual([]);
   });
 
 });
@@ -274,7 +274,7 @@ describe('the event\'s rounds and tiers on the wire', () => {
 
 describe('SportEvent provider sync on the wire', () => {
   it('names an event\'s provider when its sport league\'s sync provider syncs it, and sends every provider\'s id', () => {
-    const dto = mapSportEventToDto(summary(event({ syncProviderId: 'balldontlie', syncProviderName: 'BALLDONTLIE' }), 72), new Date());
+    const dto = mapSportEventToDto(summary(event({ syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE' }), 72), new Date());
 
     expect(dto).toMatchObject({ isTestData: false, providerName: 'BALLDONTLIE', slots: [] });
     expect(dto.providerMappings).toEqual([{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'mock-major-2026' }]);
@@ -291,7 +291,7 @@ describe('SportEvent provider sync on the wire', () => {
       startsAt: AT, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
       pairing: SlotPairing.FIXED, isTestData: true, label: 'QA A', window: null,
     };
-    const dto = mapSportEventToDto({ ...summary(event({ syncProviderId: 'balldontlie', providerMappings: [] }), 72), slots: [slot] }, new Date());
+    const dto = mapSportEventToDto({ ...summary(event({ syncProviderCode: ProviderCode.BALLDONTLIE, providerMappings: [] }), 72), slots: [slot] }, new Date());
 
     expect(dto).toMatchObject({ isTestData: true, providerName: null, providerMappings: [] });
     // A scheduled slot may be started, completed or cancelled by a root admin (#2013).

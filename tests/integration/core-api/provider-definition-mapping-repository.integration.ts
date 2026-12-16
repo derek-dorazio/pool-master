@@ -104,7 +104,7 @@ const ownKeyRows = ({ slot, position, conference, division, seedGroup, event, ga
   seasons: [{ sportLeagueSeasonId, providerSeasonId: sportLeagueSeasonId }],
 });
 
-const targetOf = (made: Definitions) => ({ sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, providerRowId: made.providerRowId });
+const targetOf = (made: Definitions) => ({ sportLeagueProviderMappingId: made.sportLeagueProviderMappingId, providerRowId: made.providerRowId, providerCode: ProviderCode.POOLMASTER });
 
 describe('PrismaProviderDefinitionMappingRepository', () => {
   describe('findDefinitions', () => {

@@ -9,11 +9,12 @@
  * `ApiKeyAuth` scheme says (no "Bearer" prefix).
  */
 
+import { type ProviderCode, JobErrorType, type ProviderConnection } from '@poolmaster/shared/domain';
+
 import type { Clock } from '../../../../core/clock';
 import { z } from 'zod';
 import { errorMessage } from '../../../../core/error-message';
 import type { ProviderPayloadRecorder } from '../provider-payload-recorder';
-import { JobErrorType, type ProviderConnection } from '@poolmaster/shared/domain';
 import { jobErrorTypeOf, jobErrorTypeOfStatus } from '../../../background-jobs/job-error-type';
 import { ProviderCallPolicy, ProviderFailureKind, type ProviderCallFailure, type ProviderRateLimitObserver } from '../../core/provider-call-policy';
 
@@ -42,7 +43,7 @@ export type BalldontlieConnection = Pick<ProviderConnection, 'baseUrl' | 'reques
 /** What every BALLDONTLIE call on a task shares, built once as the task starts: none of it is the Provider's row. */
 export interface BalldontlieCallsOptions {
   /** The provider's id (the adapter's `providerId`), naming it on a rate-limit refusal. */
-  providerId: string;
+  providerCode: ProviderCode;
   apiKey: string;
   /** The most tasks that run background work at once; this task takes an even share of the limit. 1 when unset. */
   maxTasks?: number;
@@ -123,7 +124,7 @@ export class BalldontlieCalls {
 
   constructor(private readonly options: BalldontlieCallsOptions) {
     this.policy = new ProviderCallPolicy({
-      providerId: options.providerId,
+      providerCode: options.providerCode,
       maxTasks: options.maxTasks ?? 1,
       now: options.now,
       ...(options.sleep && { sleep: options.sleep }),

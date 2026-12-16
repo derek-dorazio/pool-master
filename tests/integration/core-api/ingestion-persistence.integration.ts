@@ -63,20 +63,20 @@ afterAll(async () => {
   await prisma.sportEventParticipantStanding.deleteMany({
     where: {
       sportEventParticipant: {
-        sportEvent: providerEventWhere('balldontlie', 'integration-ingestion-event'),
+        sportEvent: providerEventWhere(ProviderCode.BALLDONTLIE, 'integration-ingestion-event'),
       },
     },
   });
   await prisma.sportEventParticipant.deleteMany({
     where: {
-      sportEvent: providerEventWhere('balldontlie', { in: rankedEventIds }),
+      sportEvent: providerEventWhere(ProviderCode.BALLDONTLIE, { in: rankedEventIds }),
     },
   });
   await prisma.sportEventRound.deleteMany({
-    where: { sportEvent: providerEventWhere('balldontlie', { in: rankedEventIds }) },
+    where: { sportEvent: providerEventWhere(ProviderCode.BALLDONTLIE, { in: rankedEventIds }) },
   });
   await prisma.sportEvent.deleteMany({
-    where: providerEventWhere('balldontlie', { in: rankedEventIds }),
+    where: providerEventWhere(ProviderCode.BALLDONTLIE, { in: rankedEventIds }),
   });
   // The suite's participants are the ones mapped to its feed ids (#2040: a feed id lives only on the mapping).
   const feedMapped = await prisma.participantProviderMapping.findMany({ where: { externalId: { startsWith: 'ingestion-' } }, select: { participantId: true } });
@@ -96,23 +96,23 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       externalId,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: `Rebuild ${externalId}`,
       startDate: new Date('2026-04-15T12:00:00.000Z'),
       providerSlots: [],
-      participants: [{ externalId: golferId, providerId: 'balldontlie', sport: Sport.GOLF, name: `Golfer ${golferId}`, status: SportEventParticipantStatus.ACTIVE, ranking: 3 }],
+      participants: [{ externalId: golferId, providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, name: `Golfer ${golferId}`, status: SportEventParticipantStatus.ACTIVE, ranking: 3 }],
     };
-    await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId, name: ownEventName(detail), startDate: detail.startDate });
+    await linkedProviderEvent(getPrisma(), { providerCode: detail.providerCode, externalId, name: ownEventName(detail), startDate: detail.startDate });
     return detail;
   }
   const withRebuilds = () => calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
-  const eventIdOf = async (externalId: string) => (await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere('balldontlie', externalId) })).id;
+  const eventIdOf = async (externalId: string) => (await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere(ProviderCode.BALLDONTLIE, externalId) })).id;
 
   it('writes a field job\'s field into the event the job is about and leaves another event sharing the provider\'s id alone (#2154)', async () => {
     const detail = await linkedField('integration-shared-provider-id', 'ingestion-shared-1');
-    const other = await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere('balldontlie', detail.externalId) });
-    const own = await linkedProviderEvent(getPrisma(), { providerId: detail.providerId, externalId: detail.externalId, name: 'Shared id, second competition', startDate: detail.startDate });
+    const other = await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere(ProviderCode.BALLDONTLIE, detail.externalId) });
+    const own = await linkedProviderEvent(getPrisma(), { providerCode: detail.providerCode, externalId: detail.externalId, name: 'Shared id, second competition', startDate: detail.startDate });
 
     await calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler).persistEventDetailWithDiagnostics(detail, { sportEventId: own.id, providerRowId: PROVIDER_ROW_ID });
 
@@ -177,7 +177,7 @@ describe('IngestionPersistence', () => {
       expect(job).toMatchObject({
         status: 'QUEUED',
         dedupeKey: `VALUE_SYNCED_FIELD:${sportEventId}`,
-        payload: { sportEventId, providerRowId: PROVIDER_ROW_ID },
+        payload: { sportEventId, provider: { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE } },
       });
 
       // The same field again writes no field row, but the games may have changed its order, so its job is written on its own.
@@ -215,7 +215,7 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       externalId: 'integration-ingestion-event',
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: 'Integration Ingestion Event',
       startDate: new Date('2026-04-15T12:00:00.000Z'),
@@ -223,7 +223,7 @@ describe('IngestionPersistence', () => {
       participants: [
         {
           externalId: 'ingestion-player-1',
-          providerId: 'balldontlie',
+          providerCode: ProviderCode.BALLDONTLIE,
           sport: Sport.GOLF,
           name: 'Ingestion Player One',
           firstName: 'Ingestion',
@@ -235,7 +235,7 @@ describe('IngestionPersistence', () => {
 
     // plans/147 — sync updates a linked event; it does not create one.
     await linkedProviderEvent(prisma, {
-      providerId: detail.providerId,
+      providerCode: detail.providerCode,
       externalId: detail.externalId,
       name: ownEventName(detail),
       startDate: detail.startDate,
@@ -250,7 +250,7 @@ describe('IngestionPersistence', () => {
     });
 
     const event = await prisma.sportEvent.findFirstOrThrow({
-      where: providerEventWhere('balldontlie', 'integration-ingestion-event'),
+      where: providerEventWhere(ProviderCode.BALLDONTLIE, 'integration-ingestion-event'),
     });
     const participant = await prisma.participant.findFirstOrThrow({
       where: { providerMappings: { some: { externalId: 'ingestion-player-1' } } },
@@ -279,7 +279,7 @@ describe('IngestionPersistence', () => {
     const golfer = (externalId: string, name: string, ranking?: number) => ({
       externalId,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name,
       status: SportEventParticipantStatus.ACTIVE,
@@ -288,7 +288,7 @@ describe('IngestionPersistence', () => {
     const detail: SportEventDetail = {
       externalId: 'integration-ranked-field',
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: 'Integration Ranked Field',
       startDate: new Date('2026-04-22T12:00:00.000Z'),
@@ -296,7 +296,7 @@ describe('IngestionPersistence', () => {
       participants: [golfer('ingestion-ranked-1', 'Ranked Golfer', 7), golfer('ingestion-ranked-2', 'Unranked Golfer')],
     };
     const event = await linkedProviderEvent(prisma, {
-      providerId: detail.providerId,
+      providerCode: detail.providerCode,
       externalId: detail.externalId,
       name: ownEventName(detail),
       startDate: detail.startDate,
@@ -317,7 +317,7 @@ describe('IngestionPersistence', () => {
   function rankedGolfer(externalId: string, ranking?: number): SportEventDetail['participants'][number] {
     return {
       externalId,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: `Golfer ${externalId}`,
       status: SportEventParticipantStatus.ACTIVE,
@@ -329,7 +329,7 @@ describe('IngestionPersistence', () => {
     return {
       externalId,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: `Integration ${externalId}`,
       startDate: new Date('2026-04-29T12:00:00.000Z'),
@@ -345,7 +345,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const externalId = 'integration-window-placed-field';
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
     await persistLinked(persistence, rankedFieldDetail(externalId, [rankedGolfer('ingestion-window-seed', 4)]));
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'WINDOWED_ROUND', { phase: 'POSTSEASON', slotKind: 'SEMIFINAL' });
@@ -370,7 +370,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-rest-of-phase-field';
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'REST_OF_POSTSEASON', { phase: 'POSTSEASON', slotKind: 'TOURNAMENT' });
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
@@ -398,7 +398,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-rest-of-phase-teamless';
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Title Game', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Title Game', startDate: new Date('2026-12-20T12:00:00.000Z') });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'REST_OF_POSTSEASON', { phase: 'POSTSEASON', slotKind: 'TOURNAMENT' });
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
@@ -432,7 +432,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-seats-fed-games';
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Seated Playoff', startDate: new Date('2026-12-20T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Seated Playoff', startDate: new Date('2026-12-20T12:00:00.000Z') });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'SEATED_FIRST_ROUND', { phase: 'POSTSEASON', slotKind: 'QUARTERFINAL' });
     const { sportLeagueCompetitionId } = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({ where: { id: definitionId }, select: { sportLeagueCompetitionId: true } });
     // The league's postseason competition is shared with the other tests: it is seats-fed for this one alone.
@@ -470,7 +470,7 @@ describe('IngestionPersistence', () => {
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
       const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
       const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
-      const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
+      const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
       await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
       const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
       const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'REST_OF_POSTSEASON', { phase: 'POSTSEASON', slotKind: 'TOURNAMENT' });
@@ -608,7 +608,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
     const externalId = 'integration-window-no-games';
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId, name: 'Windowed playoff', startDate: new Date('2026-12-30T12:00:00.000Z') });
     const { sportLeagueProviderMappingId } = await prisma.sportEventProviderMapping.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueProviderMappingId: true } });
     const definitionId = await keyedSlotDefinitionId(prisma, event.sportLeagueId, 'WINDOWED_ROUND', { phase: 'POSTSEASON', slotKind: 'SEMIFINAL' });
     await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
@@ -631,7 +631,7 @@ describe('IngestionPersistence', () => {
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const first = rankedFieldDetail('integration-ranked-refresh', [rankedGolfer('ingestion-ranked-3', 12)]);
     const event = await linkedProviderEvent(prisma, {
-      providerId: first.providerId,
+      providerCode: first.providerCode,
       externalId: first.externalId,
       name: ownEventName(first),
       startDate: first.startDate,
@@ -654,7 +654,7 @@ describe('IngestionPersistence', () => {
     // The feed states no status for this golfer.
     const withdrawn = { ...rankedGolfer('ingestion-status-kept-1', 7), status: undefined };
     const first = rankedFieldDetail('integration-status-kept', [withdrawn]);
-    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate });
+    const event = await linkedProviderEvent(prisma, { providerCode: first.providerCode, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate });
     await persistLinked(persistence, first);
     const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id } });
     expect(row.status).toBe(SportEventParticipantStatus.ACTIVE);
@@ -669,7 +669,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const first = rankedFieldDetail('integration-status-sent', [rankedGolfer('ingestion-status-sent-1', 9)]);
-    const event = await linkedProviderEvent(prisma, { providerId: first.providerId, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate });
+    const event = await linkedProviderEvent(prisma, { providerCode: first.providerCode, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate });
     await persistLinked(persistence, first);
 
     await persistLinked(persistence, rankedFieldDetail('integration-status-sent', [{ ...rankedGolfer('ingestion-status-sent-1', 9), status: SportEventParticipantStatus.WITHDRAWN }]));
@@ -682,7 +682,7 @@ describe('IngestionPersistence', () => {
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
     const first = rankedFieldDetail('integration-ranked-overwrite', [rankedGolfer('ingestion-ranked-4', 40)]);
     const event = await linkedProviderEvent(prisma, {
-      providerId: first.providerId,
+      providerCode: first.providerCode,
       externalId: first.externalId,
       name: ownEventName(first),
       startDate: first.startDate,
@@ -704,7 +704,7 @@ describe('IngestionPersistence', () => {
     const golfer = (externalId: string, oddsSourceEventId: string) => ({
       externalId,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: `Golfer ${externalId}`,
       status: SportEventParticipantStatus.ACTIVE,
@@ -716,7 +716,7 @@ describe('IngestionPersistence', () => {
       golfer('ingestion-odds-2', 'some-other-event'),
     ]);
     const event = await linkedProviderEvent(prisma, {
-      providerId: detail.providerId,
+      providerCode: detail.providerCode,
       externalId: detail.externalId,
       name: ownEventName(detail),
       startDate: detail.startDate,
@@ -764,7 +764,7 @@ describe('IngestionPersistence', () => {
       { ...rankedGolfer('ingestion-batch-3', 3), ...changes['ingestion-batch-3'] },
     ]);
     const event = await linkedProviderEvent(prisma, {
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       externalId: 'integration-batched-sync',
       name: ownEventName(field(2)),
       startDate: field(2).startDate,
@@ -830,7 +830,7 @@ describe('IngestionPersistence', () => {
     const prisma = getPrisma();
     const golfer = (externalId: string) => ({ ...rankedGolfer(externalId), name: `League ${externalId}` });
     const detail = rankedFieldDetail('integration-event-league', [golfer('ingestion-league-a'), golfer('ingestion-league-b')]);
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: ownEventName(detail), startDate: detail.startDate });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: ownEventName(detail), startDate: detail.startDate });
     const { sportLeagueId } = event;
 
     const { statements } = await recordStatements(() => persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler), detail));
@@ -849,7 +849,7 @@ describe('IngestionPersistence', () => {
       const b = await linkedField(`integration-leaves-${write}-b`, `ingestion-leaves-${write}-b`);
       await persistLinked(persistence, a);
       await persistLinked(persistence, b);
-      const rowOf = async (externalId: string) => getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEvent: providerEventWhere('balldontlie', externalId) } });
+      const rowOf = async (externalId: string) => getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEvent: providerEventWhere(ProviderCode.BALLDONTLIE, externalId) } });
       return { rowA: await rowOf(a.externalId), rowB: await rowOf(b.externalId) };
     }
 

@@ -5,7 +5,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type {
   ProviderParticipant,
@@ -35,7 +35,7 @@ function buildInProgressEvent(): SportEvent {
   return {
     externalId: 'provider-event-1',
     idKind: ProviderEventIdKind.EVENT,
-    providerId: 'balldontlie',
+    providerCode: ProviderCode.BALLDONTLIE,
     sport: Sport.GOLF,
     name: 'Manual Test Golf Tournament',
     startDate: new Date('2026-05-02T20:00:00.000Z'),
@@ -145,7 +145,7 @@ describe('IngestionPersistence', () => {
       participants: [
         {
           externalId: 'golfer-01',
-          providerId: 'balldontlie',
+          providerCode: ProviderCode.BALLDONTLIE,
           sport: Sport.GOLF,
           name: 'Scottie Scheffler',
           status: SportEventParticipantStatus.ACTIVE,
@@ -161,7 +161,7 @@ describe('IngestionPersistence', () => {
         id: 'sport-event-1',
         externalId: 'golf-open-2026',
         idKind: ProviderEventIdKind.EVENT,
-        providerId: 'balldontlie',
+        providerCode: ProviderCode.BALLDONTLIE,
         sport: Sport.GOLF,
         name: 'Manual Test Golf Tournament',
         venue: null,
@@ -224,7 +224,7 @@ describe('IngestionPersistence', () => {
       sport: Sport.BASKETBALL,
       participants: [{
         externalId: 'team-01',
-        providerId: 'balldontlie',
+        providerCode: ProviderCode.BALLDONTLIE,
         sport: Sport.BASKETBALL,
         name: 'Duke',
         status: SportEventParticipantStatus.ACTIVE,
@@ -268,7 +268,7 @@ describe('IngestionPersistence', () => {
       sport: Sport.BASKETBALL,
       participants: [{
         externalId: 'team-01',
-        providerId: 'balldontlie',
+        providerCode: ProviderCode.BALLDONTLIE,
         sport: Sport.BASKETBALL,
         name: 'Duke',
         status: SportEventParticipantStatus.ACTIVE,
@@ -308,7 +308,7 @@ describe('IngestionPersistence', () => {
     const NOW = new Date('2026-10-28T20:00:00.000Z');
     const detail: SportEventDetail = {
       ...buildInProgressEvent(),
-      participants: [{ externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1 }],
+      participants: [{ externalId: 'golfer-01', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 1 }],
     };
 
     function syncedEvent(createField: jest.Mock) {
@@ -370,7 +370,7 @@ describe('IngestionPersistence', () => {
 
       expect(createField).toHaveBeenCalled();
       expect(written.games).toEqual(games);
-      expect(domainEvents.collected).toContainEqual({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, sportEvent: { id: 'sport-event-1', status: 'DRAFT' }, providerRowId: PROVIDER_ROW_ID });
+      expect(domainEvents.collected).toContainEqual({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, sportEvent: { id: 'sport-event-1', status: 'DRAFT' }, provider: { id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE } });
     });
 
     it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync the feed\'s games, which date the matches its seated teams play', async () => {
@@ -409,7 +409,7 @@ describe('IngestionPersistence', () => {
       participants: [
         {
           externalId: 'golfer-01',
-          providerId: 'balldontlie',
+          providerCode: ProviderCode.BALLDONTLIE,
           sport: Sport.GOLF,
           name: 'Scottie Scheffler',
           status: SportEventParticipantStatus.ACTIVE,
@@ -425,7 +425,7 @@ describe('IngestionPersistence', () => {
         id: 'sport-event-1',
         externalId: 'golf-open-2026',
         idKind: ProviderEventIdKind.EVENT,
-        providerId: 'balldontlie',
+        providerCode: ProviderCode.BALLDONTLIE,
         sport: Sport.GOLF,
         name: 'Manual Test Golf Tournament',
         venue: null,
@@ -468,7 +468,7 @@ describe('IngestionPersistence', () => {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
       participants: [{
-        externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
+        externalId: 'golfer-01', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
         seed: 1, odds: { toWin: 8.5, eventExternalId: 'golf-open-2026' },
       }],
     };
@@ -498,7 +498,7 @@ describe('IngestionPersistence', () => {
       ...buildInProgressEvent(),
       externalId: 'golf-open-2026',
       participants: [{
-        externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
+        externalId: 'golfer-01', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
         seed: 1,
       }],
     };
@@ -532,13 +532,13 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
   const EVENT_LEAGUE = { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } };
 
-  function golfer(externalId: string, name: string, providerId = 'balldontlie'): ProviderParticipant {
-    return { externalId, providerId, sport: Sport.GOLF, name, status: SportEventParticipantStatus.ACTIVE };
+  function golfer(externalId: string, name: string, providerCode: ProviderCode = ProviderCode.BALLDONTLIE): ProviderParticipant {
+    return { externalId, providerCode, sport: Sport.GOLF, name, status: SportEventParticipantStatus.ACTIVE };
   }
 
   /** A college basketball team as a provider sends it. */
   function collegeTeam(externalId: string, name: string): ProviderParticipant {
-    return { externalId, providerId: 'balldontlie', sport: Sport.BASKETBALL, name, status: SportEventParticipantStatus.ACTIVE };
+    return { externalId, providerCode: ProviderCode.BALLDONTLIE, sport: Sport.BASKETBALL, name, status: SportEventParticipantStatus.ACTIVE };
   }
 
   function unmappedPrisma(siteParticipants: SiteParticipant[] = [], linked = true) {
@@ -602,7 +602,7 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
 
     const jobs = prisma.backgroundJob.createMany.mock.calls.flatMap(([{ data }]) => data);
     expect(jobs.filter((job) => job.type === 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS')).toEqual([expect.objectContaining({
-      payload: { sportLeagueId: EVENT_LEAGUE.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalIds: ['bdl-1', 'bdl-2'] },
+      payload: { sportLeagueId: EVENT_LEAGUE.id, provider: { id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }, externalIds: ['bdl-1', 'bdl-2'] },
     })]);
   });
 
@@ -664,24 +664,12 @@ describe('IngestionPersistence: provider participants with no mapping yet', () =
     })));
   });
 
-  it('logs a detail from no known provider apart from a job whose event is gone, and writes no field for it', async () => {
-    const prisma = unmappedPrisma();
-    const logger = fakeLogger();
-
-    const result = await calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), logger), viaJobHandler)
-      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), providerId: 'no-such-feed', participants: [golfer('x-1', 'Tom Kim', 'no-such-feed')] }, JOB_SCOPE);
-
-    expect(result.value.sportEventParticipantsPersisted).toBe(0);
-    expect(prisma.sportEvent.findUnique).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith({ providerId: 'no-such-feed', sportEventId: JOB_SCOPE.sportEventId }, 'Event detail is from no known provider, so its field is not written');
-  });
-
   it('creates no participant for a feed whose provider has no Provider row, since its mappings could be keyed to none', async () => {
     const prisma = unmappedPrisma();
 
     await expect(calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), fakeLogger()), viaJobHandler)
-      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', 'mock-contest-feed')] }, JOB_SCOPE))
-      .rejects.toThrow('mock-contest-feed has no Provider row');
+      .persistEventDetailWithDiagnostics({ ...buildInProgressEvent(), participants: [golfer('mock-1', 'Rory McIlroy', ProviderCode.TEST_DATA)] }, JOB_SCOPE))
+      .rejects.toThrow('TEST_DATA has no Provider row');
     expect(prisma.participant.createMany).not.toHaveBeenCalled();
   });
 });
@@ -690,7 +678,7 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
   function team(externalId: string, conference?: string): ProviderParticipant {
     return {
       externalId,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       name: `Team ${externalId}`,
       status: SportEventParticipantStatus.ACTIVE,
@@ -717,32 +705,32 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     return { ...double, $transaction };
   }
 
-  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_providerRowId: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_providerRowId: string, _input: unknown) => 0) }) =>
+  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0) }) =>
     calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
 
   it('writes each team as the league\'s participant and gives it its Season row in its conference, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');
-    const findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_providerRowId: string, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_providerRowId: string, _input: unknown) => 0) };
+    const findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0) };
 
-    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) }))
+    await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) }))
       .resolves.toEqual({ created: 1 });
 
     const created = prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ name: z.string(), sportLeagueId: z.string(), participantType: z.string() })).parse(data));
     expect(created.map((row) => [row.name, row.sportLeagueId, row.participantType])).toEqual([['Team 1', 'league-1', 'TEAM'], ['Team 2', 'league-1', 'TEAM']]);
     const rows = prisma.sportLeagueSeasonTeam.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ sportLeagueSeasonId: z.string(), conferenceId: z.string() })).parse(data));
     expect(rows.map((row) => [row.sportLeagueSeasonId, row.conferenceId])).toEqual([['season-1', 'conf-afc']]);
-    expect(findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, [expect.objectContaining({ providerValue: 'UFL' })]);
-    expect(findings.resolveValuesWithoutEventOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', providerValues: ['AFC'] });
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({ providerValue: 'UFL' })]);
+    expect(findings.resolveValuesWithoutEventOfProvider).toHaveBeenCalledWith({ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', providerValues: ['AFC'] });
     expect(findings.resolveValuesWithoutEventOfProvider).toHaveBeenCalledTimes(1);
   });
 
   it('reads and writes nothing for no teams, and writes nothing for a league whose participants are not teams or a Season that is gone', async () => {
     const none = seasonPrisma('TEAM');
-    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
     expect(none.sportLeagueSeason.findUnique).not.toHaveBeenCalled();
 
     for (const prisma of [seasonPrisma('INDIVIDUAL'), seasonPrisma(null)]) {
-      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
       expect(prisma.participant.createMany).not.toHaveBeenCalled();
       expect(prisma.sportLeagueSeasonTeam.createMany).not.toHaveBeenCalled();
     }

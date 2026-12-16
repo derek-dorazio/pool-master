@@ -13,13 +13,12 @@
  * A matchweek forms no bracket, so a drawn final is a result like any other.
  */
 
-import { ProviderEventIdKind, type ProviderPlace, type Sport, StartPrecision, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderPlace, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './soccer-contract';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
 
@@ -44,7 +43,7 @@ export function toEplGamesEvent(sport: Sport, externalId: string, matches: reado
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
     idKind: ProviderEventIdKind.SEASON_SLATE,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
@@ -71,7 +70,7 @@ export function toEplTeamParticipant(sport: Sport, team: SoccerTeam, teamsPath: 
   const id = required(team.id, teamsPath, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: required(team.name, teamsPath, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),

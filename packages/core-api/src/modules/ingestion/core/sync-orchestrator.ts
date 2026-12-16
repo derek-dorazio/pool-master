@@ -1,4 +1,4 @@
-import { JobErrorType, type EventSyncKind, type Sport } from '@poolmaster/shared/domain';
+import { type ProviderCode, JobErrorType, type EventSyncKind, type Sport } from '@poolmaster/shared/domain';
 import type { Clock } from '../../../core/clock';
 import type { SyncRequestSource } from '@poolmaster/shared/dto';
 
@@ -32,7 +32,7 @@ export interface EventSyncScopeInput {
   type: 'EVENT';
   sport: Sport;
   /** The provider the event is linked to; its sync reads that provider and no other (#1495). */
-  providerId: string;
+  providerCode: ProviderCode;
   eventId: string;
   kinds: readonly EventSyncKind[];
 }
@@ -48,7 +48,7 @@ export interface SyncOrchestratorRequest {
 export interface NormalizedEventSyncScope {
   type: 'EVENT';
   sport: Sport;
-  providerId: string;
+  providerCode: ProviderCode;
   eventId: string;
   kinds: EventSyncKind[];
 }
@@ -126,7 +126,7 @@ function normalizeScope(request: SyncOrchestratorRequest): NormalizedSyncScope {
   return {
     type: 'EVENT',
     sport: request.scope.sport,
-    providerId: request.scope.providerId,
+    providerCode: request.scope.providerCode,
     eventId,
     kinds: normalizeEventKinds(request.scope.kinds),
   };

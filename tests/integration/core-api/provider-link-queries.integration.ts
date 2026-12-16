@@ -22,7 +22,7 @@ import { createSportEventRow } from '../../support/sport-event-rows';
 import { fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
+import { SYNCED_PROVIDER_CODE, syncLeagueTo } from '../../support/league-sync';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
@@ -50,7 +50,7 @@ describe('ProviderSyncRunRepository run names', () => {
       status: 'SCHEDULED',
       autoLifecycleEnabled: true,
     });
-    await mapEventToProvider(getPrisma(), event.id, { providerId: SYNCED_PROVIDER_ID, externalId });
+    await mapEventToProvider(getPrisma(), event.id, { providerCode: SYNCED_PROVIDER_CODE, externalId });
     const linked = await seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, sportEventId: event.id, providerCode: ProviderCode.BALLDONTLIE, 
       status: ProviderSyncRunStatus.COMPLETED, startedAt: null, completedAt: null, ...syncRunOutcome(),
@@ -147,7 +147,7 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
   // provider with a row can have (#1997): the feed stands in for BALLDONTLIE here.
   const providerEvent = (externalId: string, name: string, providerLeagueCode: string | null) => ({
     externalId,
-    providerId: SYNCED_PROVIDER_ID,
+    providerCode: SYNCED_PROVIDER_CODE,
     sport: Sport.GOLF,
     name,
     startDate: new Date('2027-04-08T00:00:00.000Z'),
@@ -159,7 +159,7 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
     providerEvent('lpga-1', 'Spring Invitational', 'lpga'),
     providerEvent('none-1', 'PGA Tour Charity Day', null),
   ]);
-  const provider = fakeSportDataProvider({ providerId: SYNCED_PROVIDER_ID, getUpcomingEvents });
+  const provider = fakeSportDataProvider({ providerCode: SYNCED_PROVIDER_CODE, getUpcomingEvents });
 
   function service() {
     return new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registryWith(provider));

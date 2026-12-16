@@ -10,13 +10,12 @@
  * league and kind of participant, so a bare number never collides with a golfer's.
  */
 
-import { ProviderEventIdKind, type Sport, StartPrecision, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import { NFL_GAMES_ENDPOINT, type NflGame, type NflStanding, type NflTeam } from './nfl-contract';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { feedPeriodScores, type FeedPeriods } from './period-scores';
@@ -41,7 +40,7 @@ function toNflGamesEvent(sport: Sport, externalId: string, games: readonly NflGa
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
     idKind: ProviderEventIdKind.SEASON_SLATE,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
@@ -74,7 +73,7 @@ export function toNflTeamParticipant(sport: Sport, team: NflTeam, path: string):
   }
   return {
     externalId: participantFeedId(team.id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: team.full_name,
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),

@@ -6,13 +6,12 @@
  * Rounds is the league's session type mappings to say (`sessionRounds`), never this file's.
  */
 
-import { GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, type ProviderSession } from '@poolmaster/shared/domain';
+import { GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, type ProviderSession, ProviderCode } from '@poolmaster/shared/domain';
 import type { RaceRunnerUpdate, RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState } from './competition-status';
 import type { F1DriverWithTeam, F1Event, F1Session, F1SessionResult } from './f1-contract';
 import { participantFeedId } from './participant-feed-id';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 
 /**
  * Whether a weekend can be shown: it has a start, and a lifecycle the vendor can classify
@@ -36,7 +35,7 @@ export function toF1Event(sport: Sport, event: F1Event & { start_date: string },
   return {
     externalId,
     idKind: ProviderEventIdKind.EVENT,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: event.name,
     venue: event.circuit?.name,
@@ -53,7 +52,7 @@ export function toF1Event(sport: Sport, event: F1Event & { start_date: string },
 export function toF1Driver(sport: Sport, driver: F1DriverWithTeam, ranking?: number): ProviderParticipant {
   return {
     externalId: participantFeedId(driver.id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: driver.display_name,
     firstName: driver.first_name ?? undefined,

@@ -1,4 +1,4 @@
-import { ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -47,7 +47,7 @@ describe('a Premier League matchweek as an event', () => {
     expect(matchweekEvent(matchweek11)).toEqual({
       externalId: 'epl-2026-matchweek-11',
       idKind: ProviderEventIdKind.SEASON_SLATE,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.SOCCER,
       startDate: new Date('2026-11-21T12:30:00.000Z'),
       endDate: new Date('2026-11-23T20:00:00.000Z'),
@@ -80,7 +80,7 @@ describe('Premier League teams', () => {
     const [arsenal] = teams2026;
     expect(toEplTeamParticipant(Sport.SOCCER, arsenal, BALLDONTLIE_PATHS.epl.teams)).toEqual({
       externalId: '1',
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.SOCCER,
       name: 'Arsenal',
       abbreviation: 'ARS',

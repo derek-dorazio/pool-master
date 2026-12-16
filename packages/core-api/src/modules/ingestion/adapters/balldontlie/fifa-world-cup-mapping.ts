@@ -18,13 +18,12 @@
  * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport, StartPrecision, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type FifaTeam } from './fifa-world-cup-contract';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { gamePlaceOf, gameStartOf, slotPlaysOf, startsInSpan } from './provider-slot-places';
 
@@ -49,7 +48,7 @@ export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: 
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
     idKind: ProviderEventIdKind.SEASON_SLATE,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
@@ -104,7 +103,7 @@ export function toWorldCupTeamParticipant(sport: Sport, team: FifaTeam, path: st
   const id = required(team.id, path, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: required(team.name, path, `team ${String(id)}`, 'name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),

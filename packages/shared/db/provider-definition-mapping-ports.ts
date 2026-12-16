@@ -79,6 +79,7 @@ export interface ProviderDefinitionMappingRows {
 export interface ProviderDefinitionMappingTarget {
   sportLeagueProviderMappingId: string;
   providerRowId: string;
+  providerCode: ProviderCode;
 }
 
 /** How many rows of each kind a write added. */

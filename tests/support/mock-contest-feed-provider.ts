@@ -74,11 +74,10 @@ export type MockFeedEventState = MockEventStateKind;
  */
 export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloadDiagnostics {
   /**
-   * The BALLDONTLIE feed's source id (#2040): sync runs and participant mappings name a Provider
-   * row, and BALLDONTLIE's is the one the test database seeds, so the fake writes through it. The
+   * BALLDONTLIE's code (#2040): sync runs and participant mappings name a Provider row, and
+   * BALLDONTLIE's is the one the test database seeds, so the fake writes through it. The
    * production model has no test provider.
    */
-  readonly providerId = 'balldontlie';
   readonly providerCode = ProviderCode.BALLDONTLIE;
   readonly providerName = 'Mock Contest Feed Provider';
   private readonly payloads = new ProviderPayloadRecorder('mock-contest-feed.request', () => new Date());
@@ -125,7 +124,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
 
   async getUpcomingEvents(sport: Sport, dateRange?: DateRange): Promise<SportEvent[]> {
     const events = await this.mapScenarioEventDetails(sport, dateRange, (scenarioId, detail) => {
-      const event = toSportEvent(this.providerId, detail);
+      const event = toSportEvent(this.providerCode, detail);
       this.scenarioIdByExternalId.set(event.externalId, scenarioId);
       return event;
     });
@@ -146,9 +145,9 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
     const participants = resolveParticipants(detail);
 
     return {
-      ...toSportEvent(this.providerId, detail),
+      ...toSportEvent(this.providerCode, detail),
       participants: participants.map((contestant) =>
-        toProviderParticipant(this.providerId, detail.sport, contestant, detail.event.eventId),
+        toProviderParticipant(this.providerCode, detail.sport, contestant, detail.event.eventId),
       ),
     };
   }
@@ -351,7 +350,7 @@ function toFieldStatus(
 }
 
 function toProviderParticipant(
-  providerId: string,
+  providerCode: ProviderCode,
   sport: SupportedMockSport,
   contestant: ContestantRecord,
   eventExternalId?: string,
@@ -368,7 +367,7 @@ function toProviderParticipant(
 
   return {
     externalId: contestant.contestantId,
-    providerId,
+    providerCode,
     sport: domainSport,
     name: contestant.name,
     firstName,
@@ -382,7 +381,7 @@ function toProviderParticipant(
 }
 
 function toSportEvent(
-  providerId: string,
+  providerCode: ProviderCode,
   detail: EventDetailResponse,
 ): SportEvent {
   const domainSport = toDomainSport(detail.sport);
@@ -393,7 +392,7 @@ function toSportEvent(
   return {
     externalId: detail.event.metadata?.externalEventId ?? detail.event.eventId,
     idKind: ProviderEventIdKind.EVENT,
-    providerId,
+    providerCode,
     sport: domainSport,
     name: detail.event.name,
     venue: detail.event.venue?.name,

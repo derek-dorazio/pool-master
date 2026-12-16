@@ -13,13 +13,12 @@
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderGameTeams, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
 import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted, listedTeamsOf, statusHasStarted } from './competition-status';
 import type { NcaafGame, NcaafTeam } from './ncaaf-contract';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
 import { participantFeedId, teamsNamedBy } from './participant-feed-id';
 import { feedPeriodScores } from './period-scores';
@@ -47,7 +46,7 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
   return {
     externalId: String(season),
     idKind: ProviderEventIdKind.SEASON_SLATE,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
@@ -96,7 +95,7 @@ export function toNcaafTeamParticipant(sport: Sport, team: NcaafTeam, path: stri
   const id = required(team.id, path, 'a team', 'id');
   return {
     externalId: participantFeedId(id),
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport,
     name: required(team.full_name, path, `team ${String(id)}`, 'full_name'),
     ...(team.abbreviation ? { abbreviation: team.abbreviation } : {}),

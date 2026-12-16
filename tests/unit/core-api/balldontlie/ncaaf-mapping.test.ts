@@ -1,5 +1,5 @@
 import { expectDefined } from '../../../support/expect-defined';
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { ncaafGameListSchema, ncaafTeamListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
@@ -39,7 +39,7 @@ describe('a college football season as one provider event', () => {
     expect(event).toEqual({
       externalId: '2025',
       idKind: ProviderEventIdKind.SEASON_SLATE,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       startDate: new Date('2025-11-29T17:00:00.000Z'),
       endDate: new Date('2026-01-20T00:30:00.000Z'),
@@ -77,7 +77,7 @@ describe('a college football season as one provider event', () => {
     expect(new Set(teams.map((team) => team.externalId)).size).toBe(teams.length);
     expect(teams.find((team) => team.externalId === '93')).toEqual({
       externalId: '93',
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       name: 'Navy Midshipmen',
       abbreviation: 'NAVY',

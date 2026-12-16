@@ -9,6 +9,7 @@
 
 import type {
   AuthProvider,
+  ProviderCode,
   UserStatus,
   ContestEntryStatus,
   EmailSubjectKind,
@@ -593,6 +594,8 @@ export interface ProviderSyncRun {
   id: string;
   /** The Provider row the run read (#2040). */
   providerId: string;
+  /** That Provider's code, read with the run (#3421): with `providerId`, the row a finding of the run names. */
+  providerCode: ProviderCode;
   /** That Provider's name, read with the run. */
   providerName: string;
   /** Its sport league's sport, read through the league (#2042); null for a run with no sport league. */

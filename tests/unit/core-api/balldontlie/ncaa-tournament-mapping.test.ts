@@ -1,4 +1,4 @@
-import { ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import type { ProviderScheduledGame } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
@@ -31,7 +31,7 @@ describe('an NCAA men\'s tournament as an event', () => {
     expect(toNcaaTournamentEvent(NCAA_MEN, Sport.BASKETBALL, '2025', bracket2025)).toEqual({
       externalId: '2025',
       idKind: ProviderEventIdKind.SEASON_SLATE,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.BASKETBALL,
       startDate: new Date('2026-03-17T23:40:00.000Z'),
       endDate: new Date('2026-04-07T01:20:00.000Z'),
@@ -62,7 +62,7 @@ describe('NCAA men\'s basketball teams', () => {
     const [duke] = ncaaTeamListSchema.parse(readBalldontlieFixture('ncaab', 'teams.json')).data;
     expect(toNcaaTeamParticipant(NCAA_MEN, Sport.BASKETBALL, duke)).toEqual({
       externalId: '150',
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.BASKETBALL,
       name: 'Duke Blue Devils',
       abbreviation: 'DUKE',
@@ -144,7 +144,7 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
     expect(toNcaaTournamentEvent(NCAA_WOMEN, Sport.BASKETBALL, '2025', womens2025)).toEqual({
       externalId: '2025',
       idKind: ProviderEventIdKind.SEASON_SLATE,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.BASKETBALL,
       startDate: new Date('2026-03-18T23:00:00.000Z'),
       endDate: new Date('2026-04-05T19:00:00.000Z'),

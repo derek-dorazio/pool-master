@@ -87,7 +87,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
   it('identifies itself as the BALLDONTLIE Provider and has a reader for each league code the vendor serves, and none for another', () => {
     const harness = setup();
     restore = harness.restore;
-    expect(harness.adapter.providerId).toBe('balldontlie');
+    expect(harness.adapter.providerCode).toBe(ProviderCode.BALLDONTLIE);
     expect(harness.adapter.providerCode).toBe(ProviderCode.BALLDONTLIE);
     expect(['pga', 'nfl', 'nba', 'epl', 'nhl', 'mlb'].every((code) => harness.adapter.hasReaderFor(code))).toBe(true);
     expect(harness.adapter.hasReaderFor('lpga')).toBe(false);

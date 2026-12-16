@@ -104,7 +104,7 @@ async function clubLeague(teams: number) {
 function feedTeam(externalId: string, conference?: string, division?: string): ProviderParticipant {
   return {
     externalId,
-    providerId: 'balldontlie',
+    providerCode: ProviderCode.BALLDONTLIE,
     sport: Sport.FOOTBALL,
     name: `Team ${externalId}`,
     status: SportEventParticipantStatus.ACTIVE,
@@ -215,7 +215,7 @@ const EVERY_TEAM_PLAYING: ReadonlySet<string> = new Set(Array.from({ length: 40 
 
 describe('the Season\'s team write', () => {
   const write = (sportLeagueId: string, sportLeagueSeasonId: string, teams: Array<{ participantId: string; participant: ProviderParticipant }>) =>
-    writeSeasonTeams(integrationAdapters().bracketSeats, { sportLeagueId, sportLeagueSeasonId, providerSourceId: 'balldontlie', teams, playing: EVERY_TEAM_PLAYING });
+    writeSeasonTeams(integrationAdapters().bracketSeats, { sportLeagueId, sportLeagueSeasonId, providerCode: ProviderCode.BALLDONTLIE, teams, playing: EVERY_TEAM_PLAYING });
 
   it('writes each team\'s conference and its division within that conference, reading the NFC\'s EAST apart from the AFC\'s', async () => {
     const { sportLeagueId, seasonId, afc, nfc, participantIds: [first, second] } = await conferenceLeague(2);
@@ -238,7 +238,7 @@ describe('the Season\'s team write', () => {
     const written = await writeSeasonTeams(integrationAdapters().bracketSeats, {
       sportLeagueId,
       sportLeagueSeasonId: seasonId,
-      providerSourceId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       teams: [
         { participantId: first, participant: feedTeam('1', 'AFC', 'EAST') },
         { participantId: second, participant: feedTeam('2', 'AFC', 'NORTH') },
@@ -337,7 +337,7 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
     const detail: SportEventDetail = {
       externalId: `conference-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       name: `Conference Week ${suffix}`,
       startDate: new Date('2026-10-04T17:00:00.000Z'),
@@ -345,17 +345,17 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
       participants: [feedTeam(`${suffix}-1`, 'AFC', 'EAST'), feedTeam(`${suffix}-2`, 'UFL')],
       games: [gameBetween(`${suffix}-1`, `${suffix}-2`)],
     };
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0) };
 
     await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler), detail);
 
     const rows = await prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueId }, select: { sportLeagueSeasonId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } } });
     expect(rows).toEqual([{ sportLeagueSeasonId: event.sportLeagueSeasonId, conferenceId: afc.id, divisionId: afc.divisions['EAST'], team: { name: `Team ${suffix}-1` } }]);
-    expect(findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, [expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'UFL' })]);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'UFL' })]);
     expect(findings.resolveValuesWithoutEventOfProvider.mock.calls).toEqual([
-      [PROVIDER_ROW_ID, { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, sportLeagueId, providerValues: ['AFC'] }],
-      [PROVIDER_ROW_ID, { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, sportLeagueId, providerValues: ['EAST'] }],
+      [{ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, sportLeagueId, providerValues: ['AFC'] }],
+      [{ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, sportLeagueId, providerValues: ['EAST'] }],
     ]);
   });
 });
@@ -368,7 +368,7 @@ describe('a field sync writes rows only for the teams its event\'s games name', 
     const detail: SportEventDetail = {
       externalId: `games-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       name: `Games Week ${suffix}`,
       startDate: new Date('2026-10-04T17:00:00.000Z'),
@@ -376,7 +376,7 @@ describe('a field sync writes rows only for the teams its event\'s games name', 
       participants: [feedTeam(`${suffix}-1`, 'AFC', 'EAST'), feedTeam(`${suffix}-2`, 'AFC', 'EAST'), feedTeam(`${suffix}-3`, 'AFC', 'EAST')],
       games: [gameBetween(`${suffix}-1`, `${suffix}-2`)],
     };
-    await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
+    await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0) };
 
     await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler), detail);
@@ -421,7 +421,7 @@ describe('the recorded feed\'s teams lists give a Season row only to the teams i
       ...wnbaGameListSchema.parse(readRecordedResponse('wnba', 'recorded-games-2025-playoffs.json')).data,
     ];
 
-    await persistence().persistSeasonTeams(teams, { sportLeagueSeasonId: seasonId, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: seasonTeamIdsOfGames(games.map((game) => ({ teams: teamsNamedBy([game.home_team?.id, game.visitor_team?.id]) }))) });
+    await persistence().persistSeasonTeams(teams, { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: seasonTeamIdsOfGames(games.map((game) => ({ teams: teamsNamedBy([game.home_team?.id, game.visitor_team?.id]) }))) });
 
     expect(await rowNames(seasonId)).toEqual([
       'Atlanta Dream', 'Dallas Wings', 'Golden State Valkyries', 'Indiana Fever', 'Las Vegas Aces',
@@ -438,7 +438,7 @@ describe('the recorded feed\'s teams lists give a Season row only to the teams i
     ];
     const playing = seasonTeamIdsOfGames(games.map((game) => ({ teams: teamsNamedBy([game.home_team?.id, game.visitor_team?.id]) })));
 
-    await persistence().persistSeasonTeams(teams, { sportLeagueSeasonId: seasonId, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing });
+    await persistence().persistSeasonTeams(teams, { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing });
 
     const names = await rowNames(seasonId);
     expect(teams.length).toBeGreaterThan(30);
@@ -456,7 +456,7 @@ describe('a team\'s Season row is set by the first sync that writes it', () => {
     const detail = (conference: string, division: string): SportEventDetail => ({
       externalId: `first-write-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       name: `First Write Week ${suffix}`,
       startDate: new Date('2026-10-04T17:00:00.000Z'),
@@ -465,7 +465,7 @@ describe('a team\'s Season row is set by the first sync that writes it', () => {
       games: [gameBetween(`${suffix}-1`, `${suffix}-2`)],
     });
     const first = detail('AFC', 'EAST');
-    await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: first.externalId, name: ownEventName(first), startDate: first.startDate, sportLeagueId });
+    await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate, sportLeagueId });
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0) }), viaJobHandler);
     await persistLinked(persistence, first);
     const before = await prisma.sportLeagueSeasonTeam.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true, conferenceId: true, divisionId: true } });
@@ -485,14 +485,14 @@ describe('a field sync of a league of individuals', () => {
     const detail: SportEventDetail = {
       externalId: `golf-event-${suffix}`,
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: `Golf Open ${suffix}`,
       startDate: new Date('2026-10-04T17:00:00.000Z'),
       providerSlots: [],
       participants: [{ ...feedTeam(`${suffix}-1`), sport: Sport.GOLF, name: `Golfer ${suffix}` }],
     };
-    await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId: league.id });
+    await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId: league.id });
 
     await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler), detail);
 
@@ -563,7 +563,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
 
     await expect(persistence(findings).persistSeasonTeams(
       [feedTeam('1', 'AFC', 'EAST'), feedTeam('2', 'NFC', 'EAST'), feedTeam('3', 'UFL')],
-      { sportLeagueSeasonId: seasonId, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING },
+      { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING },
     )).resolves.toEqual({ created: 2 });
 
     expect(await prisma.sportEvent.count({ where: { sportLeagueId } })).toBe(0);
@@ -573,18 +573,18 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
       { participantId: participantIds[0], conferenceId: afc.id, divisionId: afc.divisions['EAST'] },
       { participantId: added.id, conferenceId: nfc.id, divisionId: nfc.divisions['EAST'] },
     ]);
-    expect(findings.raiseOfProvider).toHaveBeenCalledWith(PROVIDER_ROW_ID, [expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'UFL' })]);
+    expect(findings.raiseOfProvider).toHaveBeenCalledWith({ id: PROVIDER_ROW_ID, code: ProviderCode.BALLDONTLIE }, [expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, providerValue: 'UFL' })]);
   });
 
   it('gives every club of a Premier League-style league its Season row with no conference, in the same statements for 2 clubs as for 20', async () => {
     const { seasonId, participantIds } = await clubLeague(2);
-    await expect(persistence().persistSeasonTeams([feedTeam('1'), feedTeam('2')], { sportLeagueSeasonId: seasonId, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toEqual({ created: 2 });
+    await expect(persistence().persistSeasonTeams([feedTeam('1'), feedTeam('2')], { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toEqual({ created: 2 });
     await expect(rowsOf(seasonId)).resolves.toEqual(participantIds.map((participantId) => ({ participantId, conferenceId: null, divisionId: null })));
 
     await expectSameStatementCount({
       seed: async (teams) => clubLeague(teams),
       call: async ({ seasonId: clubSeasonId, participantIds: clubs }) => {
-        await persistence().persistSeasonTeams(clubs.map((_participantId, index) => feedTeam(String(index + 1))), { sportLeagueSeasonId: clubSeasonId, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING });
+        await persistence().persistSeasonTeams(clubs.map((_participantId, index) => feedTeam(String(index + 1))), { sportLeagueSeasonId: clubSeasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING });
         return rowsOf(clubSeasonId);
       },
       rowsShown: (rows) => rows.length,
@@ -597,7 +597,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
     const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
     if (currentSeasonId === null) throw new Error('the test league has no current Season');
 
-    await expect(persistence().persistSeasonTeams([feedTeam('9', 'AFC')], { sportLeagueSeasonId: currentSeasonId, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toEqual({ created: 0 });
+    await expect(persistence().persistSeasonTeams([feedTeam('9', 'AFC')], { sportLeagueSeasonId: currentSeasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toEqual({ created: 0 });
 
     expect(await prisma.participant.count({ where: { sportLeagueId: league.id } })).toBe(0);
     expect(await rowsOf(currentSeasonId)).toEqual([]);
@@ -609,7 +609,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
       call: async ({ seasonId, participantIds }) => {
         await persistence().persistSeasonTeams(
           participantIds.map((_participantId, index) => feedTeam(String(index + 1), index % 2 === 0 ? 'AFC' : 'NFC', 'EAST')),
-          { sportLeagueSeasonId: seasonId, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING },
+          { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING },
         );
         return rowsOf(seasonId);
       },

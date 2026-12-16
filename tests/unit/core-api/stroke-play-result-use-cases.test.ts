@@ -1,6 +1,6 @@
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
-import { PeriodUnit, Sport } from '@poolmaster/shared/domain';
+import { PeriodUnit, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
@@ -19,7 +19,7 @@ const idOf = (name: string): string => `participant-${name.toLowerCase().replace
 async function setup() {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
-  const event = store.addEvent({ providerRef: { providerId: 'balldontlie', externalId: 'golf-event-1' } });
+  const event = store.addEvent({ providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: 'golf-event-1' } });
   // Its rounds are played in its one slot, of 18 holes a round.
   store.slotPeriods.set(store.eventSlotOf(event.id).id, { unit: PeriodUnit.HOLE, count: 18 });
   await store.addRounds(event.id, [1, 2, 3, 4].map((roundNumber) => ({
@@ -73,7 +73,7 @@ describe('golf provider sync — what is skipped', () => {
   it('writes nothing, reports zero and moves no status for an empty payload', async () => {
     const { store, service, event } = await setup();
 
-    await expect(service.persistRoundUpdatesForSportEvent(event.id, [], 'balldontlie')).resolves.toEqual({
+    await expect(service.persistRoundUpdatesForSportEvent(event.id, [], ProviderCode.BALLDONTLIE)).resolves.toEqual({
       updatesReturned: 0,
       updatesPersisted: 0,
       updatesSkipped: 0,
@@ -86,12 +86,12 @@ describe('golf provider sync — what is skipped', () => {
   it('skips and logs an update for a provider golfer with no mapping, and still stores the others', async () => {
     const { store, service, event, logger } = await setup();
 
-    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-stranger', 1, -5)], 'balldontlie');
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1), update('ext-stranger', 1, -5)], ProviderCode.BALLDONTLIE);
 
     expect(result).toMatchObject({ updatesReturned: 2, updatesPersisted: 1, updatesSkipped: 1 });
     expect(store.fieldSideRows).toHaveLength(1);
     expect(logger.warn).toHaveBeenCalledWith(
-      { action: 'liveScore.golf.unmappedExternalId', data: { providerId: 'balldontlie', sportEventId: event.id, externalIds: ['ext-stranger'] } },
+      { action: 'liveScore.golf.unmappedExternalId', data: { providerCode: ProviderCode.BALLDONTLIE, sportEventId: event.id, externalIds: ['ext-stranger'] } },
       expect.any(String),
     );
   });
@@ -101,11 +101,11 @@ describe('golf provider sync — what is skipped', () => {
 
     await service.persistRoundUpdatesForSportEvent(event.id, [
       update('ext-stranger', 1, -5), update('ext-stranger', 2, -1), update('ext-nobody', 1, 0), update('ext-ana', 1, -1),
-    ], 'balldontlie');
+    ], ProviderCode.BALLDONTLIE);
 
     const unmappedLines = callsLogging(logger.warn, 'liveScore.golf.unmappedExternalId');
     expect(unmappedLines).toEqual([[
-      { action: 'liveScore.golf.unmappedExternalId', data: { providerId: 'balldontlie', sportEventId: event.id, externalIds: ['ext-stranger', 'ext-nobody'] } },
+      { action: 'liveScore.golf.unmappedExternalId', data: { providerCode: ProviderCode.BALLDONTLIE, sportEventId: event.id, externalIds: ['ext-stranger', 'ext-nobody'] } },
       expect.any(String),
     ]]);
   });
@@ -115,7 +115,7 @@ describe('golf provider sync — what is skipped', () => {
     const outsider = store.addParticipant(sport.id, 'Dan Outsider', { id: idOf('Dan Outsider') });
     await store.mappingRepo().bind({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, externalId: 'ext-dan', participantId: outsider.id, sportLeagueId: outsider.sportLeagueId, participantType: 'INDIVIDUAL', mappedAt: new Date() });
 
-    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-dan', 1, -3)], 'balldontlie');
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-dan', 1, -3)], ProviderCode.BALLDONTLIE);
 
     expect(result).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
     expect(store.fieldSideRows).toEqual([]);
@@ -128,7 +128,7 @@ describe('golf provider sync — what is skipped', () => {
   it('skips an update with no per-round strokes, since a round is never stored without them', async () => {
     const { store, service, event } = await setup();
 
-    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { strokes: null })], 'balldontlie');
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { strokes: null })], ProviderCode.BALLDONTLIE);
 
     expect(result).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
     expect(store.fieldSideRows).toEqual([]);
@@ -140,7 +140,7 @@ describe('golf provider sync — what is skipped', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, [
       update('ext-ana', 1, -1, { status: null, thru: 9 }),
       update('ext-ana', 1, -3, { status: null, thru: 12 }),
-    ], 'balldontlie');
+    ], ProviderCode.BALLDONTLIE);
 
     expect(roundsOf(store, anaEntry.id)).toEqual([expect.objectContaining({ scoreToPar: -3, periodsCompleted: 12 })]);
     expect(standingOf(store, anaEntry.id)).toMatchObject({ scoreToPar: -3 });
@@ -152,8 +152,8 @@ describe('golf provider sync — change reporting', () => {
     const { service, event } = await setup();
     const payload = [update('ext-ana', 1, -2), update('ext-ben', 1, 1)];
 
-    const first = await service.persistRoundUpdatesForSportEvent(event.id, payload, 'balldontlie');
-    const second = await service.persistRoundUpdatesForSportEvent(event.id, payload, 'balldontlie');
+    const first = await service.persistRoundUpdatesForSportEvent(event.id, payload, ProviderCode.BALLDONTLIE);
+    const second = await service.persistRoundUpdatesForSportEvent(event.id, payload, ProviderCode.BALLDONTLIE);
 
     expect(first.writeDiagnostics.summary).toMatchObject({ total: 4, created: 4, updated: 0, unchanged: 0 });
     expect(second.writeDiagnostics.summary).toMatchObject({ total: 4, created: 0, updated: 0, unchanged: 4 });
@@ -161,9 +161,9 @@ describe('golf provider sync — change reporting', () => {
 
   it('reports a changed score as an update to both the round and the golfer\'s standing', async () => {
     const { service, event } = await setup();
-    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 10 })], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 10 })], ProviderCode.BALLDONTLIE);
 
-    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -3, { status: null, thru: 11 })], 'balldontlie');
+    const result = await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -3, { status: null, thru: 11 })], ProviderCode.BALLDONTLIE);
 
     expect(result.writeDiagnostics.summary).toMatchObject({ total: 2, created: 0, updated: 2, unchanged: 0 });
     expect(result.writeDiagnostics.rows.map((row) => [row.entityType, row.disposition])).toEqual([
@@ -180,7 +180,7 @@ describe('golf standings — cut, withdrawal and the current round', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, [
       update('ext-ana', 1, 2), update('ext-ana', 2, 3, { status: 'FINISHED', missedCut: true }),
       update('ext-ben', 1, 4), update('ext-ben', 2, 4), update('ext-ben', 3, 4),
-    ], 'balldontlie');
+    ], ProviderCode.BALLDONTLIE);
 
     expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'ELIMINATED', position: null, displayPosition: null, scoreToPar: 5, total: 149 });
     expect(standingOf(store, benEntry.id)).toMatchObject({ position: 1, displayPosition: '1' });
@@ -192,7 +192,7 @@ describe('golf standings — cut, withdrawal and the current round', () => {
     await service.persistRoundUpdatesForSportEvent(event.id, [
       update('ext-ana', 1, -6), update('ext-ana', 2, -1, { status, thru: 7 }),
       update('ext-ben', 1, 2), update('ext-ben', 2, 2),
-    ], 'balldontlie');
+    ], ProviderCode.BALLDONTLIE);
 
     expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'WITHDRAWN', position: null });
     expect(standingOf(store, benEntry.id)).toMatchObject({ status: 'COMPLETE', position: 1, displayPosition: '1' });
@@ -201,11 +201,11 @@ describe('golf standings — cut, withdrawal and the current round', () => {
   it('reads a golfer between rounds as COMPLETE through every hole of the round\'s slot (18), and on the first tee of the next round as thru 0', async () => {
     const { store, service, event, anaEntry } = await setup();
 
-    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1, { thru: undefined })], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1, { thru: undefined })], ProviderCode.BALLDONTLIE);
     expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'COMPLETE' });
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([18]);
 
-    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, 0, { status: null, thru: 0, strokes: 0 })], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, 0, { status: null, thru: 0, strokes: 0 })], ProviderCode.BALLDONTLIE);
     expect(standingOf(store, anaEntry.id)).toMatchObject({ status: 'IN_PROGRESS', scoreToPar: -1 });
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([18, 0]);
   });
@@ -213,7 +213,7 @@ describe('golf standings — cut, withdrawal and the current round', () => {
   it('leaves holes thru unknown for an in-progress round the feed sent without thru', async () => {
     const { store, service, event, anaEntry } = await setup();
 
-    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1, { status: null, thru: undefined })], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -1, { status: null, thru: undefined })], ProviderCode.BALLDONTLIE);
 
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([null]);
   });
@@ -225,7 +225,7 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
     await service.persistRoundUpdatesForSportEvent(event.id, [
       update('ext-ana', 1, -1), update('ext-ana', 2, -1, { status: 'FINISHED', missedCut: true }),
       update('ext-ben', 1, 1), update('ext-ben', 2, 1),
-    ], 'balldontlie');
+    ], ProviderCode.BALLDONTLIE);
     expect(standingOf(store, anaEntry.id)?.position).toBeNull();
 
     await service.updateRoundScore(event.id, 2, anaEntry.id, { status: 'FINISHED' });
@@ -236,7 +236,7 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
 
   it('a status-only correction keeps the round\'s stored strokes, to par and thru', async () => {
     const { store, service, event, anaEntry } = await setup();
-    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 14 })], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 14 })], ProviderCode.BALLDONTLIE);
 
     await service.updateRoundScore(event.id, 1, anaEntry.id, { status: 'DID_NOT_FINISH' });
 
@@ -246,7 +246,7 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
 
   it('a correction that sends thru as null clears it, while omitting thru keeps it', async () => {
     const { store, service, event, anaEntry } = await setup();
-    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 14 })], 'balldontlie');
+    await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 1, -2, { status: null, thru: 14 })], ProviderCode.BALLDONTLIE);
 
     await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 69, scoreToPar: -3 });
     expect(roundsOf(store, anaEntry.id).map((round) => round.periodsCompleted)).toEqual([14]);
@@ -259,7 +259,7 @@ describe('golf corrections — moving a golfer in or out of the ranking', () => 
     const { store, service, event, anaEntry } = await setup();
     await service.persistRoundUpdatesForSportEvent(event.id, [
       update('ext-ana', 1, -2), update('ext-ana', 2, 0), update('ext-ana', 3, -1, { status: null, thru: 6 }),
-    ], 'balldontlie');
+    ], ProviderCode.BALLDONTLIE);
 
     await service.updateRoundScore(event.id, 1, anaEntry.id, { strokes: 72, scoreToPar: 0 });
 

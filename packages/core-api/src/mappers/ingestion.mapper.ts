@@ -45,7 +45,7 @@ export function toProviderListResponse(providers: readonly ProviderSummary[]): P
 
 export function toProviderSummaryDto(provider: ProviderSummary): ProviderSummaryDto {
   return {
-    providerId: provider.providerId,
+    providerCode: provider.providerCode,
     providerName: provider.providerName,
     status: provider.status,
     errorRate: provider.errorRate,

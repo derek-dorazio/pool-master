@@ -4,7 +4,7 @@ import { PlayInOutcome, Sport, SportEventStatus } from '@poolmaster/shared/domai
 import { createSportEventRow } from '../support/sport-event-rows';
 import { getAppPrisma, getPrisma, integrationAdapters } from './helpers';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
-import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../support/league-sync';
+import { SYNCED_PROVIDER_CODE, syncLeagueTo } from '../support/league-sync';
 import { sportRowKeys } from '../support/sport-rows';
 import { eventRoundSlots, fixtureSeasonId } from '../support/event-edition';
 import { sportPlay } from '../support/sport-play';
@@ -38,7 +38,7 @@ export async function playInPlayoff() {
   const event = await createSportEventRow(integrationAdapters(getAppPrisma()).sportEvents, {
     sportLeagueId: sportLeague.id,
     sportLeagueSeasonId,
-    providerRef: { providerId: SYNCED_PROVIDER_ID, externalId },
+    providerRef: { providerCode: SYNCED_PROVIDER_CODE, externalId },
     name: 'Play-in Playoffs',
     startDate: KICKOFF,
     status: SportEventStatus.DRAFT,

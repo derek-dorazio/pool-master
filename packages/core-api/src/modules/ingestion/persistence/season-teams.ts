@@ -7,13 +7,11 @@
  * division codes place the team through the league's conference provider mappings.
  */
 
-import type { BracketSeatRepository, ConferenceCodes, SeasonTeamRow } from '@poolmaster/shared/db';
-import {
+import { type ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
-  requireProviderCodeOfSourceId,
-  type ProviderSyncFindingRaise,
-} from '@poolmaster/shared/domain';
+  type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import type { BracketSeatRepository, ConferenceCodes, SeasonTeamRow } from '@poolmaster/shared/db';
 import type { ProviderParticipant } from '../core/provider-interface';
 
 /** A team the feed listed, with its participant id in the league. */
@@ -74,13 +72,13 @@ export function seasonTeamIdsOfGames(games: Iterable<{ readonly teams: readonly 
  */
 export async function writeSeasonTeams(
   seasonTeams: SeasonTeamPorts,
-  input: { sportLeagueId: string; sportLeagueSeasonId: string; providerSourceId: string; teams: readonly SeasonTeamOfFeed[]; playing: ReadonlySet<string> },
+  input: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; teams: readonly SeasonTeamOfFeed[]; playing: ReadonlySet<string> },
 ): Promise<SeasonTeamWrite> {
-  const { sportLeagueId, sportLeagueSeasonId, providerSourceId, playing } = input;
+  const { sportLeagueId, sportLeagueSeasonId, providerCode, playing } = input;
   const teams = input.teams.filter(({ participant }) => playing.has(participant.externalId));
   if (teams.length === 0) return NOTHING;
 
-  const conferences = await seasonTeams.findConferenceCodesAt(sportLeagueId, requireProviderCodeOfSourceId(providerSourceId));
+  const conferences = await seasonTeams.findConferenceCodesAt(sportLeagueId, providerCode);
 
   const { wanted, findings, placedCodes } = conferences.length === 0
     ? { wanted: new Map(teams.map(({ participantId }) => [participantId, { conferenceId: null, divisionId: null }] as const)), findings: [], placedCodes: NOTHING.placedCodes }

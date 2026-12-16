@@ -1,4 +1,4 @@
-import { Sport } from '@poolmaster/shared/domain';
+import { Sport, ProviderCode } from '@poolmaster/shared/domain';
 import { BalldontlieWebhookNotificationSchema } from '@poolmaster/shared/dto';
 import {
   checkBalldontlieSignature,
@@ -16,7 +16,7 @@ const read = (body: object) => readBalldontlieNotification(BalldontlieWebhookNot
 describe('reading BALLDONTLIE webhook notifications (#1498)', () => {
   it('reads a subscribed NFL game event as that game\'s notification, for the NFL\'s scopes', () => {
     expect(read(PAYLOADS.nflGameEnded)).toEqual({
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       notificationType: 'nfl.game.ended',
       phase: 'END',
@@ -45,7 +45,7 @@ describe('reading BALLDONTLIE webhook notifications (#1498)', () => {
       expect(read(payload)).toMatchObject({ sport: Sport.GOLF, subject: 'EVENT', eventId: String(payload.tournament.id) });
     }
     expect(read(PAYLOADS.pgaPlayerRoundCompleted)).toEqual({
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       notificationType: 'pga.player.round_completed',
       phase: 'PROGRESS',

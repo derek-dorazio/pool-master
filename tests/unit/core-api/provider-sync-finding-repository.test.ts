@@ -1,4 +1,4 @@
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { asPrismaClient } from '../../support/prisma-double';
 import type { Prisma } from '@prisma/client';
@@ -61,7 +61,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
     const repository = new PrismaProviderSyncFindingRepository(prisma);
 
     await repository.resolveOpenOfLeagueExceptParticipants({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, sportLeagueId: 'league-1', exceptParticipantIds: ['team-1'] }, AT);
-    await repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', providerId: 'provider-1' }, AT);
+    await repository.resolveOpenOfLeagueAtProvider({ kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: 'league-1', provider: { id: 'provider-1', code: ProviderCode.BALLDONTLIE } }, AT);
 
     const wheres = updateMany.mock.calls.map(([args]) => args.where);
     expect(wheres[0]).toEqual({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, status: ProviderSyncFindingStatus.OPEN, sportLeagueId: 'league-1', participantId: { not: null, notIn: ['team-1'] } });

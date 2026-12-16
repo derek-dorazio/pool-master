@@ -89,6 +89,21 @@ export interface ProviderSettings {
 /** A Provider row alone, without its leagues. */
 export type ProviderRow = Omit<ProviderSettings, 'leagues'>;
 
+/**
+ * A Provider row as the sync findings and their repository name it (#3421): its row id with its
+ * code. A bare string (a ProviderCode, any other id) is not one, nor is another row with an id, so
+ * nothing but a Provider row can be passed where one is meant. `ProviderRow` is one.
+ */
+export interface ProviderRowRef {
+  readonly id: string;
+  readonly code: ProviderCode;
+}
+
+/** The Provider row a scope or mapping read names, by the row id and code it holds side by side. */
+export function providerRowOf(holder: { readonly providerRowId: string; readonly providerCode: ProviderCode }): ProviderRowRef {
+  return { id: holder.providerRowId, code: holder.providerCode };
+}
+
 /** A ProviderLeague row alone, without the load expectations its child rows hold. */
 export type ProviderLeagueRow = Omit<ProviderLeagueSettings, 'loadExpectations'>;
 

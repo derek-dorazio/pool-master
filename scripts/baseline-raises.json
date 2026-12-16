@@ -3341,6 +3341,54 @@
       "key": "entryTheEventStart",
       "now": 0,
       "reason": "retired by #3079"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PROVIDER_SOURCE_IDS",
+      "now": 0,
+      "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "providerSourceIdOf",
+      "now": 0,
+      "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "providerCodeOfSourceId",
+      "now": 0,
+      "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "requireProviderCodeOfSourceId",
+      "now": 0,
+      "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BALLDONTLIE_PROVIDER_ID",
+      "now": 0,
+      "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "syncProviderIdOf",
+      "now": 0,
+      "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSyncProviderId",
+      "now": 0,
+      "reason": "retired by #3421"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "checkEventOfProvider",
+      "now": 0,
+      "reason": "retired by #3421"
     }
   ]
 }

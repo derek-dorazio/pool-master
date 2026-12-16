@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { AdminOverrideFact, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -228,7 +228,7 @@ export class ProviderRemapService {
    * the identity action's own function, raises nothing, and resolves what an earlier run raised.
    */
   private async writeIdentity(from: RemapProviderMapping, to: RemapProviderMapping, runStartedAt: Date): Promise<ProviderRemapResult> {
-    const added = await this.deps.identity.applyAt(to.sportLeagueId, { sportLeagueProviderMappingId: to.id, providerRowId: to.providerRowId });
+    const added = await this.deps.identity.applyAt(to.sportLeagueId, { sportLeagueProviderMappingId: to.id, providerRowId: to.providerRowId, providerCode: to.providerCode });
     await this.resolveNotSeen(from, to, runStartedAt);
     const result = { ...NOTHING.result, identityMappingsAdded: added };
     this.deps.logger?.info({ action: 'ingestion.remap.identityWritten', sportLeagueId: to.sportLeagueId, sportLeagueProviderMappingId: to.id, fromSportLeagueProviderMappingId: from.id, added }, 'Re-mapped a sport league onto a provider naming our keys');
@@ -238,12 +238,12 @@ export class ProviderRemapService {
   /** Each re-map finding of the league an earlier run raised and this one did not. */
   private async resolveNotSeen(from: RemapProviderMapping, to: RemapProviderMapping, runStartedAt: Date): Promise<void> {
     const resolveSubjects = [
-      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, providerRowId: from.providerRowId },
-      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerRowId: from.providerRowId },
-      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, providerRowId: to.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, provider: providerRowOf(from) },
+      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, provider: providerRowOf(from) },
+      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, provider: providerRowOf(to) },
     ];
-    for (const { kind, providerRowId } of resolveSubjects) {
-      await this.deps.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowId, { kind, sportLeagueId: to.sportLeagueId, lastSeenBefore: runStartedAt });
+    for (const { kind, provider } of resolveSubjects) {
+      await this.deps.findings.resolveOfLeagueOfProviderNotSeenSince(provider, { kind, sportLeagueId: to.sportLeagueId, lastSeenBefore: runStartedAt });
     }
   }
 

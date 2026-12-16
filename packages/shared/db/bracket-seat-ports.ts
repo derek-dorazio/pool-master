@@ -2,7 +2,7 @@
  * The port for a postseason event's bracket seats (#2182): what the bracket is built from, and
  * what setting a seat's team writes. Seats belong to the event's Season slots.
  */
-import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, ProviderCode, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
+import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, ProviderCode, ProviderPlayoffSeeds, ProviderRowRef, SlotKind, SlotPairing } from '../domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
@@ -118,7 +118,7 @@ export interface SeasonSlotBracketSeats {
   /** The provider's own id for the Season at the league's selected provider; null while it has none. */
   providerSeasonId: string | null;
   /** The league's selected provider, which a seed load's findings name; null for a league with none. */
-  providerId: string | null;
+  provider: ProviderRowRef | null;
   /**
    * The seed group each of the selected provider's group values names (10h.3a, the feed's "A" to
    * GROUP_A), by value: what a seed the feed sends in a group is seated by. Empty for a league whose

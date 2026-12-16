@@ -1,4 +1,4 @@
-import { ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
 import { CompetitionFormat, GameSideStatus, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
@@ -39,7 +39,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
     expect(toSportEvent(wyndham, Sport.GOLF, BALLDONTLIE_PATHS.pga.tournaments)).toEqual({
       externalId: '40',
       idKind: ProviderEventIdKind.EVENT,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: 'Wyndham Championship',
       venue: 'Sedgefield Country Club',
@@ -103,7 +103,7 @@ describe('BALLDONTLIE PGA field to participants', () => {
     ]);
     expect(participants[2]).toEqual({
       externalId: '185',
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.GOLF,
       name: 'Scottie Scheffler',
       firstName: 'Scottie',

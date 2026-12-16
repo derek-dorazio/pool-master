@@ -10971,8 +10971,11 @@ export interface components {
         };
         /** @description A sports-data provider with its health from its sync runs, and its settings. */
         ProviderSummaryDto: {
-            /** @description The id the provider's events carry as their providerId. */
-            providerId: string;
+            /**
+             * @description The provider.
+             * @enum {string}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
             /** @description Provider display name. */
             providerName: string;
             /**
@@ -11311,8 +11314,11 @@ export interface components {
         /** @description Every registered provider, and the ranges their settings may take. */
         ProviderListResponse: {
             providers: {
-                /** @description The id the provider's events carry as their providerId. */
-                providerId: string;
+                /**
+                 * @description The provider.
+                 * @enum {string}
+                 */
+                providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
                 /** @description Provider display name. */
                 providerName: string;
                 /**
@@ -11627,8 +11633,11 @@ export interface components {
                 jobPayload?: {
                     /** @description Internal ingestion job type that executed this sync feed. */
                     jobType: string;
-                    /** @description Provider that executed the ingestion job. */
-                    providerId: string;
+                    /**
+                     * @description Provider that executed the ingestion job.
+                     * @enum {string}
+                     */
+                    providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
                     /** @enum {string} */
                     sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
                     /** @description External event id for event-scoped jobs, when applicable. */
@@ -11683,8 +11692,11 @@ export interface components {
                          * @enum {string}
                          */
                         disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED";
-                        /** @description Provider id associated with this row, when applicable. */
-                        providerId?: string;
+                        /**
+                         * @description Provider associated with this row, when applicable.
+                         * @enum {string}
+                         */
+                        providerCode?: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
                         /** @description Provider external id associated with this row, when applicable. */
                         externalId?: string;
                         /** @description Provider participant id associated with this row, when applicable. */
@@ -11902,8 +11914,6 @@ export interface components {
             providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
             /** @description The provider's name, e.g. "BALLDONTLIE". */
             providerName: string;
-            /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
-            providerId: string;
         };
         /** @description A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's League. */
         SportLeagueDto: {
@@ -11973,8 +11983,6 @@ export interface components {
                     providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
                     /** @description The provider's name, e.g. "BALLDONTLIE". */
                     providerName: string;
-                    /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
-                    providerId: string;
                 };
             }[];
             /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
@@ -12288,8 +12296,6 @@ export interface components {
                         providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
                         /** @description The provider's name, e.g. "BALLDONTLIE". */
                         providerName: string;
-                        /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
-                        providerId: string;
                     };
                 }[];
                 /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
@@ -12441,8 +12447,6 @@ export interface components {
                         providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
                         /** @description The provider's name, e.g. "BALLDONTLIE". */
                         providerName: string;
-                        /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
-                        providerId: string;
                     };
                 }[];
                 /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
@@ -12555,8 +12559,11 @@ export interface components {
             /** @description Its sport's place wherever sports are listed together, lower first (the sport row's displayOrder): sort the sport column by it. */
             sportDisplayOrder: number;
             name: string;
-            /** @description The provider that syncs its events. Null when none does. */
-            providerId: string | null;
+            /**
+             * @description The provider that syncs its events. Null when none does.
+             * @enum {string|null}
+             */
+            providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA" | null;
             /** @description That provider's name, so no reader looks it up by id (#1999). Null when none syncs it. */
             providerName: string | null;
             /** @description On: offered to customers and synced. Off: hidden and not synced. */
@@ -12689,8 +12696,11 @@ export interface components {
                 /** @description Its sport's place wherever sports are listed together, lower first (the sport row's displayOrder): sort the sport column by it. */
                 sportDisplayOrder: number;
                 name: string;
-                /** @description The provider that syncs its events. Null when none does. */
-                providerId: string | null;
+                /**
+                 * @description The provider that syncs its events. Null when none does.
+                 * @enum {string|null}
+                 */
+                providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA" | null;
                 /** @description That provider's name, so no reader looks it up by id (#1999). Null when none syncs it. */
                 providerName: string | null;
                 /** @description On: offered to customers and synced. Off: hidden and not synced. */

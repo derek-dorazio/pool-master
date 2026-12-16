@@ -16,8 +16,7 @@ import {
   Sport,
   SportEventStatus,
   type ReleaseAttemptResult,
-  type SportEvent,
-} from '@poolmaster/shared/domain';
+  type SportEvent, ProviderCode } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import { releaseAttemptJobOutcome, releaseAttemptResultToJson } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
@@ -39,13 +38,13 @@ import { syncedBy } from '../../support/selected-mapping';
 
 const NOW = new Date('2026-01-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
-const PROVIDER = 'balldontlie';
+const PROVIDER = ProviderCode.BALLDONTLIE;
 
 function setup() {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.GOLF);
   const sportLeague = store.addSportLeague(sport.id);
-  sportLeague.syncProviders = syncedBy(buildProviderMapping({ providerId: PROVIDER }));
+  sportLeague.syncProviders = syncedBy(buildProviderMapping({ providerCode: PROVIDER }));
   const sportEvents = store.sportEventRepo();
   const lifecycle = new EventLifecycleService(
     { contests: fakeContestRepo(), configurations: fakeContestConfigurationRepo(), matches: store.matchRepo(), findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) }, goLiveJobs: NO_SETTLE_JOBS.jobs },
@@ -97,8 +96,8 @@ async function readySyncedDraft(store: InMemorySportEvents, sportLeagueId: strin
   const event = store.addEvent({
     status: SportEventStatus.DRAFT,
     sportLeagueId,
-    providerRef: { providerId: PROVIDER, externalId: `draft-${daysAhead}` },
-    syncProviderId: PROVIDER,
+    providerRef: { providerCode: PROVIDER, externalId: `draft-${daysAhead}` },
+    syncProviderCode: PROVIDER,
     startDate: new Date(NOW.getTime() + daysAhead * DAY_MS),
     ...overrides,
   });
@@ -168,7 +167,7 @@ describe('SportEventService.autoReleaseEvent: one automatic release attempt (#18
     const { store, service, sportLeague } = setup();
     const outside = await readySyncedDraft(store, sportLeague.id, 8);
     // An event no provider syncs (#2338): a test event, or one of a league no provider syncs.
-    const unsynced = await readySyncedDraft(store, sportLeague.id, 3, { syncProviderId: undefined });
+    const unsynced = await readySyncedDraft(store, sportLeague.id, 3, { syncProviderCode: undefined });
     const released = await readySyncedDraft(store, sportLeague.id, 3, { status: SportEventStatus.SCHEDULED });
 
     await expect(service.autoReleaseEvent(outside.id)).resolves.toEqual({ outcome: ReleaseAttemptOutcome.SKIPPED, reason: ReleaseAttemptSkipReason.OUTSIDE_WINDOW });
@@ -353,7 +352,7 @@ describe('SportEventAutoReleaseScheduler: the hourly sweep (#1823)', () => {
     const inWindow = await readySyncedDraft(store, sportLeague.id, 6);
     await readySyncedDraft(store, sportLeague.id, 8);
     const offLeague = store.addSportLeague(sportLeague.sportId, 'Korn Ferry Tour');
-    offLeague.syncProviders = syncedBy(buildProviderMapping({ providerId: PROVIDER }));
+    offLeague.syncProviders = syncedBy(buildProviderMapping({ providerCode: PROVIDER }));
     offLeague.autoReleaseDaysBeforeStart = null;
     await readySyncedDraft(store, offLeague.id, 2);
 

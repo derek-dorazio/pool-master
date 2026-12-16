@@ -12,10 +12,9 @@
  */
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { ProviderWebhookEventSet, type ProviderLeagueSettings } from '@poolmaster/shared/domain';
+import { ProviderWebhookEventSet, type ProviderLeagueSettings, ProviderCode } from '@poolmaster/shared/domain';
 import type { BalldontlieWebhookNotification } from '@poolmaster/shared/dto';
 import type { ProviderNotification, ProviderNotificationPhase } from '../../provider-notifications';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 
 /** The provider leagues a notification is read against: BALLDONTLIE's enabled league rows (#1997). */
 export type BalldontlieWebhookLeague = Pick<ProviderLeagueSettings, 'code' | 'sport' | 'webhookEventSet' | 'quietAfterMinutes'>;
@@ -61,7 +60,7 @@ export function readBalldontlieNotification(body: BalldontlieWebhookNotification
     const golf = leagues.find((league) => league.webhookEventSet === ProviderWebhookEventSet.GOLF_ROUNDS);
     return body.tournament && golf
       ? {
-          providerId: BALLDONTLIE_PROVIDER_ID,
+          providerCode: ProviderCode.BALLDONTLIE,
           sport: golf.sport,
           notificationType,
           phase: golfPhase,
@@ -80,7 +79,7 @@ export function readBalldontlieNotification(body: BalldontlieWebhookNotification
     return null;
   }
   return {
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport: league.sport,
     notificationType,
     phase,

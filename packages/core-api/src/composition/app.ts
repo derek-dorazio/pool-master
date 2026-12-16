@@ -716,7 +716,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const ingestionCallbacks: IngestionCallbacks = {
     async onEventDetail(detail: SportEventDetail, scope) {
       app.log.info({
-        providerId: detail.providerId,
+        providerCode: detail.providerCode,
         eventExternalId: detail.externalId,
         sport: detail.sport,
         name: detail.name,
@@ -728,16 +728,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       app.log.info({ persisted: persisted.value }, 'Persisted event detail');
       return persisted;
     },
-    async onLiveScores(result: LiveScoreResult, { providerId, providerRowId, sportEventId }) {
+    async onLiveScores(result: LiveScoreResult, { providerCode, providerRowId, sportEventId }) {
       app.log.info({
         category: result.category,
-        providerId,
+        providerCode,
         sportEventId,
       }, 'Ingested live scores (typed LiveScoreResult)');
       return publishLiveScoreUpdate(result, { sportEventId }, {
         now: now,
         ports: adapters,
-        providerId,
+        providerCode,
         providerRowId,
         domainEvents,
         findings: syncFindings,

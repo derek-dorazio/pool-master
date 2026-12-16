@@ -7,18 +7,7 @@
  * competitors a provider reports) comes from the provider registry, not from storage.
  */
 
-import type { FastifyBaseLogger } from 'fastify';
-import type { Clock } from '../../core/clock';
-import type { ApiErrorCode } from '@poolmaster/contract';
-import type {
-  BackgroundJobRepository,
-  BackgroundJobScopeCount,
-  ProviderSettingsRepository,
-  ProviderSyncRunRepository,
-  SportEventRepository,
-  SportLeagueRepository,
-} from '@poolmaster/shared/db';
-import {
+import { type ProviderCode,
   syncMappingsOf,
   eventFeedRef,
   feedEventIdOf,
@@ -32,10 +21,18 @@ import {
   type ProviderSyncRun,
   type ProviderSyncRunWithDetails,
   type ProviderSettings,
-  providerHealthOfRuns,
-  providerSourceIdOf,
-  itemAt,
-} from '@poolmaster/shared/domain';
+  providerHealthOfRuns, itemAt } from '@poolmaster/shared/domain';
+import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type {
+  BackgroundJobRepository,
+  BackgroundJobScopeCount,
+  ProviderSettingsRepository,
+  ProviderSyncRunRepository,
+  SportEventRepository,
+  SportLeagueRepository,
+} from '@poolmaster/shared/db';
 import type { ProviderRegistry } from './core/provider-registry';
 import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
 import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
@@ -52,7 +49,7 @@ const DAY_MS = 24 * HOUR_MS;
 // ---------------------------------------------------------------------------
 
 export interface ProviderSummary {
-  providerId: string;
+  providerCode: ProviderCode;
   providerName: string;
   /** From its sync runs of the last hour; null, with the error rate, when none finished (#1999). */
   status: ProviderHealthStatus | null;
@@ -88,8 +85,8 @@ class SportProviderNotFoundError extends Error {
   readonly code: ApiErrorCode = 'SPORT_PROVIDER_NOT_FOUND';
   readonly statusCode = 404;
 
-  constructor(sport: Sport, providerId: string) {
-    super(`Provider ${providerId}, which syncs this ${sport} event, is not running here`);
+  constructor(sport: Sport, providerCode: ProviderCode) {
+    super(`Provider ${providerCode}, which syncs this ${sport} event, is not running here`);
     this.name = 'SportProviderNotFoundError';
   }
 }
@@ -135,7 +132,7 @@ function requireSyncableEvent(
   if (feedRef === undefined || feedRefs.some((each) => each === undefined)) {
     throw new SportEventNotSyncedError(`Sport event ${event.id} is synced by no provider for ${kinds.join(', ')}, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
   }
-  if (feedRefs.some((each) => each?.providerId !== feedRef.providerId)) {
+  if (feedRefs.some((each) => each?.providerCode !== feedRef.providerCode)) {
     throw new SportEventNotSyncedError(
       `Sport event ${event.id}'s ${kinds.join(', ')} syncs read different providers: sync them one at a time.`,
       'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS',
@@ -222,31 +219,31 @@ export class IngestionService {
   async listProviders(): Promise<ProviderSummary[]> {
     // Each provider is listed from its row, read now (#3383); an adapter built without a row is not a provider here.
     const rows = await this.providerSettings.findAll();
-    const providerIds = rows.map((row) => providerSourceIdOf(row.code));
+    const providerCodes = rows.map((row) => row.code);
     const [eventSummaries, syncedLeagues, rateLimited, runCounts] = await Promise.all([
-      this.sportEvents.summarizeByProviders(providerIds),
+      this.sportEvents.summarizeByProviders(providerCodes),
       this.sportLeagues.findEventSynced(),
       this.jobHistory.countByScope({ errorType: JobErrorType.RATE_LIMITED, since: new Date(this.now().getTime() - DAY_MS) }),
       this.syncRuns.countFinishedByProvider(new Date(this.now().getTime() - HOUR_MS)),
     ]);
     const runCountsByProvider = new Map(runCounts.map((counts) => [counts.providerId, counts]));
-    const syncedLeagueCounts = new Map<string, number>();
-    const leagueProviders = new Map<string, string>();
+    const syncedLeagueCounts = new Map<ProviderCode, number>();
+    const leagueProviders = new Map<string, ProviderCode>();
     for (const league of syncedLeagues) {
       // A league counts once for each provider any of its kinds reads (#3288).
-      for (const { providerId } of new Map(syncMappingsOf(league).map((mapping) => [mapping.providerId, mapping])).values()) {
-        syncedLeagueCounts.set(providerId, (syncedLeagueCounts.get(providerId) ?? 0) + 1);
+      for (const { providerCode } of new Map(syncMappingsOf(league).map((mapping) => [mapping.providerCode, mapping])).values()) {
+        syncedLeagueCounts.set(providerCode, (syncedLeagueCounts.get(providerCode) ?? 0) + 1);
       }
       // Its rate-limit findings are its events provider's.
-      leagueProviders.set(league.id, league.eventsMapping.providerId);
+      leagueProviders.set(league.id, league.eventsMapping.providerCode);
     }
     const rateLimitedCounts = await this.countPerProvider(rateLimited, leagueProviders);
     const summaries = rows.map((row): ProviderSummary => {
-      const providerId = providerSourceIdOf(row.code);
+      const providerCode = row.code;
       const health = providerHealthOfRuns(runCountsByProvider.get(row.id));
-      const events = eventSummaries.get(providerId);
+      const events = eventSummaries.get(providerCode);
       return {
-        providerId,
+        providerCode,
         providerName: row.name,
         status: health.status,
         errorRate: health.errorRate,
@@ -254,8 +251,8 @@ export class IngestionService {
         activeEventCount: events?.activeEventCount ?? 0,
         requestsPerMinute: row.connection?.requestsPerMinute ?? null,
         webhooksEnabled: this.webhooks.isOn(row),
-        syncedSportLeagueCount: syncedLeagueCounts.get(providerId) ?? 0,
-        rateLimitedJobsLast24h: rateLimitedCounts.get(providerId) ?? 0,
+        syncedSportLeagueCount: syncedLeagueCounts.get(providerCode) ?? 0,
+        rateLimitedJobsLast24h: rateLimitedCounts.get(providerCode) ?? 0,
         settings: { ...row, webhookSecretSet: this.webhooks.isSecretSet(row.code) },
       };
     });
@@ -270,18 +267,18 @@ export class IngestionService {
    */
   private async countPerProvider(
     scopes: readonly BackgroundJobScopeCount[],
-    leagueProviders: ReadonlyMap<string, string>,
-  ): Promise<Map<string, number>> {
+    leagueProviders: ReadonlyMap<string, ProviderCode>,
+  ): Promise<Map<ProviderCode, number>> {
     const eventIds = [...new Set(scopes.flatMap((scope) => (scope.sportEventId ? [scope.sportEventId] : [])))];
     const links = await this.sportEvents.findLinks(eventIds);
-    const eventProviders = new Map(links.map((link) => [link.id, link.providerId]));
-    const counts = new Map<string, number>();
+    const eventProviders = new Map(links.map((link) => [link.id, link.providerCode]));
+    const counts = new Map<ProviderCode, number>();
     for (const scope of scopes) {
-      const providerId = scope.sportEventId
+      const providerCode = scope.sportEventId
         ? eventProviders.get(scope.sportEventId)
         : scope.sportLeagueId ? leagueProviders.get(scope.sportLeagueId) : undefined;
-      if (providerId) {
-        counts.set(providerId, (counts.get(providerId) ?? 0) + scope.count);
+      if (providerCode) {
+        counts.set(providerCode, (counts.get(providerCode) ?? 0) + scope.count);
       }
     }
     return counts;
@@ -313,28 +310,28 @@ export class IngestionService {
     // event. Its feed scope, with its provider's row as it is now (#3383): a provider switched off
     // is not running. Every asked kind reads that provider, so the first kind's scope stands for
     // them all here; each queued job reads its own kind's scope again when it runs.
-    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerId, itemAt(kinds, 0, 'sync kind'));
+    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) {
-      this.logger?.error({ sport: event.sport, providerId: feedRef.providerId, sportEventId }, 'Manual event sync was requested without a configured provider');
-      throw new SportProviderNotFoundError(event.sport, feedRef.providerId);
+      this.logger?.error({ sport: event.sport, providerCode: feedRef.providerCode, sportEventId }, 'Manual event sync was requested without a configured provider');
+      throw new SportProviderNotFoundError(event.sport, feedRef.providerCode);
     }
     // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
     const eventId = feedEventIdOf(feedRef, feedScope);
     if (eventId === null) {
       throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by.`, 'EVENT_NOT_LINKED', 409);
     }
-    const scope = { type: 'EVENT', sport: event.sport, providerId: provider.providerId, eventId } as const;
+    const scope = { type: 'EVENT', sport: event.sport, providerCode: provider.providerCode, eventId } as const;
     const actor = { type: 'ROOT_ADMIN', userId: rootAdminUserId, email: rootAdminEmail } as const;
     const requestedKinds = this.syncOrchestrator.normalizeRequest({ source: 'MANUAL', actor, scope: { ...scope, kinds } }).scope.kinds;
     const submittedAt = this.now();
-    this.logger?.info({ sport: event.sport, sportEventId, requestedKinds, providerId: provider.providerId, rootAdminUserId }, 'Submitting manual event sync');
+    this.logger?.info({ sport: event.sport, sportEventId, requestedKinds, providerCode: provider.providerCode, rootAdminUserId }, 'Submitting manual event sync');
     const syncRuns: ProviderSyncRun[] = [];
     for (const kind of requestedKinds) {
       // One run and its job per requested sync kind, two at most.
       syncRuns.push(...await this.syncRunLedger.createSubmissionsWithJob({
         normalizedRequest: this.syncOrchestrator.normalizeRequest({ source: 'MANUAL', actor, scope: { ...scope, kinds: [kind] } }),
-        providerId: provider.providerId,
+        providerCode: provider.providerCode,
         submittedAt,
         // Each run records the root admin's request, as its job does from the route's scope (#1861).
         trigger: JobTrigger.ADMIN,
@@ -345,7 +342,7 @@ export class IngestionService {
       }));
     }
     this.jobs.queued();
-    this.logger?.info({ sport: event.sport, sportEventId, providerId: provider.providerId, requestedKinds, syncRunIds: syncRuns.map((run) => run.id) }, 'Submitted manual event sync');
+    this.logger?.info({ sport: event.sport, sportEventId, providerCode: provider.providerCode, requestedKinds, syncRunIds: syncRuns.map((run) => run.id) }, 'Submitted manual event sync');
     return { sport: event.sport, eventId, requestedKinds, submittedAt, syncRuns };
   }
 }

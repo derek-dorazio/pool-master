@@ -34,7 +34,6 @@ import {
   type SportEventRound,
   type SportEventRoundMatch,
   isSportEventStatusFinished,
-  requireProviderCodeOfSourceId,
   matchIsNeutralSite,
   isRoundlessPostseason,
   matchParticipantIds,
@@ -49,6 +48,7 @@ import {
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
   sidesSetAt,
+  providerRowOf,
   soleItem,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -169,7 +169,7 @@ export interface ProviderGameSlateDeps {
   /** Which Games' kickoffs a root admin entered (#3281): each Game's standing override, read once a sync. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
   /** Where a fill the feed's kickoff replaced is flagged for a root admin, and a refused slate is the event's GAMES_NOT_SYNCED finding. */
-  findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'checkEventOfProvider'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'checkEvent'>;
   now: Clock;
   /** What follows a series' later Game given a kickoff (#2773). */
   domainEvents: Pick<DomainEvents, 'collect'>;
@@ -199,7 +199,7 @@ export interface ProviderGameSlateInput {
    * reach, one per competition (#2154).
    */
   sportEventId: string;
-  providerId: string;
+  providerCode: ProviderCode;
   /** The Provider row the field sync read, as the slate's findings are raised against it (#3406). */
   providerRowId: string;
   externalId: string;
@@ -257,15 +257,15 @@ export class ProviderGameSlateService {
     const event = await this.deps.sportEvents.findById(input.sportEventId);
     const outcome = await this.slateOf(event, input);
     if (event !== null) {
-      await this.deps.findings.checkEventOfProvider({
+      await this.deps.findings.checkEvent({
         kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED,
         sportLeagueId: event.sportLeagueId,
         sportEventId: event.id,
-        providerRowId: input.providerRowId,
+        provider: providerRowOf(input),
         found: outcome.outcome === 'REFUSED',
       });
     }
-    this.deps.logger?.info({ providerId: input.providerId, externalId: input.externalId, slate: outcome }, 'Synced event games from provider');
+    this.deps.logger?.info({ providerCode: input.providerCode, externalId: input.externalId, slate: outcome }, 'Synced event games from provider');
     return outcome;
   }
 
@@ -320,16 +320,16 @@ export class ProviderGameSlateService {
    * Writes what the sync's kickoffs did to the overrides they met (#3281): a fill the feed's timed
    * kickoff replaced or agreed with closes, and one it replaced with a different kickoff is flagged.
    */
-  private async recordKickoffOverrides(event: SportEvent, provider: Pick<ProviderGameSlateInput, 'providerId' | 'providerRowId'>, kickoffs: KickoffOverrides): Promise<void> {
+  private async recordKickoffOverrides(event: SportEvent, provider: Pick<ProviderGameSlateInput, 'providerCode' | 'providerRowId'>, kickoffs: KickoffOverrides): Promise<void> {
     if (kickoffs.effects.length === 0) return;
-    const providerCode = requireProviderCodeOfSourceId(provider.providerId);
+    const providerCode = provider.providerCode;
     await this.deps.games.applySync({
       sportEventId: event.id, providerCode, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
       enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.deps.now(), overrideEffects: kickoffs.effects },
     });
-    await this.deps.findings.raiseOverrideFlags(provider.providerRowId, { sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: kickoffs.flags });
+    await this.deps.findings.raiseOverrideFlags(providerRowOf(provider), { sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: kickoffs.flags });
     await this.deps.findings.resolveOfClosedOverrides(kickoffs.effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])));
-    this.deps.logger?.info({ sportEventId: event.id, providerId: provider.providerId, overrides: kickoffs.effects.length }, 'The feed\'s own kickoffs closed kickoffs a root admin entered');
+    this.deps.logger?.info({ sportEventId: event.id, providerCode: provider.providerCode, overrides: kickoffs.effects.length }, 'The feed\'s own kickoffs closed kickoffs a root admin entered');
   }
 
   /**
@@ -342,7 +342,7 @@ export class ProviderGameSlateService {
   private async mapProviderGames(event: SportEvent, input: PairedSlateInput, fieldRowOf: (teamExternalId: string) => string, kickoffs: KickoffOverrides, eventRounds: EventRounds): Promise<boolean> {
     const providerGameIds = input.games.flatMap((game) => game.games.map((each) => each.providerGameId));
     if (providerGameIds.length === 0) return false;
-    const providerCode = requireProviderCodeOfSourceId(input.providerId);
+    const providerCode = input.providerCode;
     const [matches, stored, held] = await Promise.all([
       this.deps.matches.findBySportEvent(event.id),
       this.deps.games.findBySportEvent(event.id, providerCode),
@@ -389,7 +389,7 @@ export class ProviderGameSlateService {
       enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.deps.now(), overrideEffects: [] },
     }, gamesChanged?.jobs);
     gamesChanged?.queued();
-    this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, mapped: mapped.length, created: created.length, rescheduled: rescheduled.length }, 'Mapped a synced event\'s provider games to its Games');
+    this.deps.logger?.info({ sportEventId: event.id, providerCode: input.providerCode, mapped: mapped.length, created: created.length, rescheduled: rescheduled.length }, 'Mapped a synced event\'s provider games to its Games');
     return kicksOff;
   }
 
@@ -408,8 +408,8 @@ export class ProviderGameSlateService {
     const uncoded = input.games.some((game) => game.slotPlace === undefined || isRoundlessPostseason(game.slotPlace));
     const [rounds, scope, placed] = await Promise.all([
       this.deps.rounds.listRounds(sportEventId),
-      input.games.length > 0 ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId, ProviderSyncKind.FIELD) : Promise.resolve(null),
-      uncoded ? this.deps.sportEvents.findPlacedGames(sportEventId, input.providerId) : Promise.resolve([]),
+      input.games.length > 0 ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerCode, ProviderSyncKind.FIELD) : Promise.resolve(null),
+      uncoded ? this.deps.sportEvents.findPlacedGames(sportEventId, input.providerCode) : Promise.resolve([]),
     ]);
     // A Season slot that plays several rounds names no one round, so a game placed in it is left out.
     const roundOfSlot = new Map(rounds
@@ -447,7 +447,7 @@ export class ProviderGameSlateService {
     /** A draft's seated bracket, read before the slate's unit; null for a released event. */
     seededDraft: SeatedBracket | null,
   ): Promise<ProviderGameSlateOutcome> {
-    const providerCode = requireProviderCodeOfSourceId(input.providerId);
+    const providerCode = input.providerCode;
     const stored = await this.deps.matches.findBySportEvent(event.id);
     // A seats-fed event's games are those its seated matches' teams play after their seats were set.
     const gamesOf = (matches: readonly SportEventRoundMatch[]) => (eventRounds.seatsFed ? seatedGamesOf(input.games, matches, fieldRowOf) : input.games);
@@ -479,7 +479,7 @@ export class ProviderGameSlateService {
         }
         await this.carrySpreads(event, stored);
         this.deps.logger?.info(
-          { sportEventId: event.id, providerId: input.providerId, externalId: input.externalId, matchCount: load.length, replaced: stored.length },
+          { sportEventId: event.id, providerCode: input.providerCode, externalId: input.externalId, matchCount: load.length, replaced: stored.length },
           'Loaded a synced event\'s games from its provider',
         );
         return { outcome: 'LOADED', sportEventId: event.id, matchCount: load.length };
@@ -592,7 +592,7 @@ export class ProviderGameSlateService {
   private async fieldRows(event: SportEvent, input: PairedSlateInput, seatsFed: boolean): Promise<{ rowOf: (teamExternalId: string) => string; onField: readonly PairedScheduledGame[] } | null> {
     const teamIds = [...new Set(input.games.flatMap((game) => [game.teams.homeExternalId, game.teams.awayExternalId]))];
     const [mappings, field] = await Promise.all([
-      this.deps.mappings.findByProviderExternalIds(requireProviderCodeOfSourceId(input.providerId), { sportEventId: event.id }, teamIds),
+      this.deps.mappings.findByProviderExternalIds(input.providerCode, { sportEventId: event.id }, teamIds),
       this.deps.field.findBySportEvent(event.id),
     ]);
     const participantByTeam = new Map(mappings.map((mapping) => [mapping.externalId, mapping.participantId]));
@@ -613,7 +613,7 @@ export class ProviderGameSlateService {
     const missing = teamIds.filter((teamId) => !rowByTeam.has(teamId));
     if (missing.length > 0) {
       this.deps.logger?.warn(
-        { sportEventId: event.id, providerId: input.providerId, missingTeams: missing },
+        { sportEventId: event.id, providerCode: input.providerCode, missingTeams: missing },
         'Left a synced event\'s games unloaded: some teams are not in its field yet',
       );
       return null;

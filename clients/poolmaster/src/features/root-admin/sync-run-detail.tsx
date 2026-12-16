@@ -40,7 +40,7 @@ export type SyncRunEvidenceRow = {
   entityType: string;
   identifier: string;
   name: string;
-  providerId: string;
+  providerCode: string;
   eventId: string;
   participantId: string;
   detailsPayload: unknown;

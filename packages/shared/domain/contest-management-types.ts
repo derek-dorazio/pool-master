@@ -11,7 +11,7 @@ import type {
   ContestType,
   Sport,
   SportEventStatus,
-  TiebreakerKind, ScoringFamily, EventWeekName, ProviderSyncKind
+  TiebreakerKind, ScoringFamily, EventWeekName, ProviderSyncKind, ProviderCode
 } from '@poolmaster/contract';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
@@ -20,10 +20,10 @@ import type { ContestScoring } from './contest-scoring';
 import type { DomainEntity } from './types';
 import type { SlotPeriods } from './slot-periods';
 
-/** The provider one sync kind of an event's sport league reads, by its adapter id (#3288). */
+/** The provider one sync kind of an event's sport league reads, by its code (#3288). */
 export interface EventKindSyncProvider {
   syncKind: ProviderSyncKind;
-  providerId: string;
+  providerCode: ProviderCode;
 }
 
 export type SportEventReadinessStatus =
@@ -94,7 +94,7 @@ export interface SportEvent extends DomainEntity {
    * read through the league; absent for a test event and when no provider syncs the league. Read
    * through `isProviderSyncedEvent` and `eventFeedRef`.
    */
-  syncProviderId?: string;
+  syncProviderCode?: ProviderCode;
   /**
    * The provider each of its sport league's syncs reads (#3288), by sync kind: a sync of one kind
    * reads the event at its own kind's provider. Empty for a test event and when no provider syncs
