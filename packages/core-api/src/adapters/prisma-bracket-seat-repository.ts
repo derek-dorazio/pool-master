@@ -230,7 +230,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     const scope = slot.isTestData
       ? (testEventId === undefined ? { id: seasonSlotId } : { eventSlot: { sportEventId: testEventId } })
       : { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, isTestData: false };
-    const [seats, seedGroups, teams, seasonSlots, links] = await Promise.all([
+    const [seats, seedGroups, teams, seasonSlots, links, otherValues] = await Promise.all([
       // Every seat of the competition in scope, a team holding one at most (10h.2c.5).
       this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findMany({
         where: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, seasonSlot: scope },
@@ -283,6 +283,11 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         orderBy: [{ seasonSlotId: 'asc' }, { matchNumber: 'asc' }, { outcome: 'asc' }],
         select: PLAY_IN_LINK_SELECT,
       }),
+      // The league's other competitions' group values at the selected provider (#3398).
+      selected === null ? [] : this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({
+        where: { sportLeagueProviderMappingId: selected.id, sportLeagueCompetitionId: { not: slot.definition.sportLeagueCompetitionId } },
+        select: { providerValue: true },
+      }),
     ]);
     const event = slot.eventSlot?.sportEvent ?? null;
     return {
@@ -302,6 +307,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       providerSeasonId: selected === null ? null : slot.season.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected.id)?.providerSeasonId ?? null,
       providerId: selected?.providerLeague.providerId ?? null,
       providerGroupValues: new Map(seedGroups.flatMap((group) => group.providerValues.map((value) => [value.providerValue, group.id] as const))),
+      providerGroupValuesOfOtherCompetitions: new Set(otherValues.map((value) => value.providerValue)),
     };
   }
 

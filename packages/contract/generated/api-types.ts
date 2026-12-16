@@ -3353,7 +3353,7 @@ export interface paths {
         put?: never;
         /**
          * Write a league's identity mapping rows
-         * @description For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none at the provider league it syncs from. Each row's provider value is the definition's own key or code, which is how that provider's documents name it. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED, DIVISION_UNMAPPED and SEED_GROUP_UNMAPPED findings about the values now mapped; those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none at the provider league it syncs from. Each row's provider value is the definition's own key or code, which is how that provider's documents name it. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["writeSportLeagueProviderIdentityMappings"];
         delete?: never;
@@ -30948,6 +30948,15 @@ export interface components {
                  */
                 fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
             } | null;
+            /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+            competition: {
+                /** Format: uuid */
+                id: string;
+                /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                code: string;
+                /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                name: string | null;
+            } | null;
             /** @description Why it was waived; set only while WAIVED. */
             waiveNote: string | null;
             /**
@@ -31151,6 +31160,15 @@ export interface components {
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
                 } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -31308,6 +31326,15 @@ export interface components {
                      * @enum {string}
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
                 } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
@@ -31571,6 +31598,15 @@ export interface components {
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
                 } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -31772,6 +31808,15 @@ export interface components {
                          * @enum {string}
                          */
                         fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    } | null;
+                    /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                    competition: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                        code: string;
+                        /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                        name: string | null;
                     } | null;
                     /** @description Why it was waived; set only while WAIVED. */
                     waiveNote: string | null;
