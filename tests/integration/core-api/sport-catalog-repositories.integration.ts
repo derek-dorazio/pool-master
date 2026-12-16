@@ -1058,13 +1058,14 @@ describe('SportEvent core repositories', () => {
     });
     // The rounds entered as an upload enters them, and each standing follows from its golfer's
     // rounds: the leader two rounds ahead, second after one, the withdrawn golfer unranked, and
-    // a golfer of another event leading that one.
+    // a golfer of another event leading that one. The leader's second round goes in first, so the
+    // read, not the order of entry, puts the rounds in order.
+    await enterGolfRound(event.id, round2.roundNumber, [{ participantId: leader.participantId, strokes: 70, scoreToPar: -2 }]);
     await enterGolfRound(event.id, round1.roundNumber, [
       { participantId: leader.participantId, strokes: 70, scoreToPar: -2 },
       { participantId: second.participantId, strokes: 72, scoreToPar: 0 },
       { participantId: unranked.participantId, strokes: 40, scoreToPar: 4, status: GameSideStatus.DID_NOT_FINISH },
     ]);
-    await enterGolfRound(event.id, round2.roundNumber, [{ participantId: leader.participantId, strokes: 70, scoreToPar: -2 }]);
     await oneEventSlotId(getPrisma(), otherEvent.id);
     const [otherRound] = await createEventRounds(getPrisma(), otherEvent.id, 1);
     await enterGolfRound(otherEvent.id, otherRound.roundNumber, [{ participantId: outsider.participantId, strokes: 65, scoreToPar: -7 }]);
