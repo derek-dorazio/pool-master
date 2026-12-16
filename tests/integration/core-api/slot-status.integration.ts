@@ -31,7 +31,7 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents } from '../../support/contest-rows';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { decideMatches, cancelMatches } from '../../support/match-rows';
+import { cancelMatches, createMatchRow, decideMatches, readMatchRow } from '../../support/match-rows';
 import { rowLocksOver } from '../../support/lock-code';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
@@ -158,7 +158,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     }
   });
 
-  it('keeps a completed slot COMPLETED when a late feed change moves one of its games back, and raises one open late-change finding for the event however often it is refreshed', async () => {
+  it('keeps a completed slot COMPLETED when the feed adds an unplayed game to it late, and raises one open late-change finding for the event however often it is refreshed', async () => {
     const { event, matchIds, seasonSlotId } = await week(2);
     await decideMatches(getAppPrisma(), matchIds);
     await service().refreshSlots([event.id]);
@@ -169,10 +169,11 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     });
     expect(await lateChangeFindings()).toEqual([]);
 
-    await getPrisma().sportEventRoundMatch.update({
-      where: { id: expectDefined(matchIds[0], 'match') },
-      // poolmaster-allow-computed-write: a decided game moved back by a late feed change; the feed's status write leaves a result standing, so the slot's read is given the state by hand
-      data: { status: MatchStatus.IN_PROGRESS },
+    // The feed adds a game to the week after it completed: the slot's Matches no longer complete it.
+    const played = await readMatchRow(getPrisma(), expectDefined(matchIds[0], 'match'));
+    await createMatchRow(getPrisma(), {
+      sportEventId: event.id, sportEventRoundId: played.sportEventRoundId, matchNumber: matchIds.length + 1, isNeutralSite: false,
+      teams: played.sides.map((side) => expectDefined(side.sportEventParticipantId, 'team')),
     });
     await expect(service().refreshSlots([event.id])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
     await service().refreshSlots([event.id]);

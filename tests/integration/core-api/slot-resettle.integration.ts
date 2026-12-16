@@ -6,11 +6,12 @@
  */
 import { expect } from '@jest/globals';
 import type { SlotResettlePreviewResponse, SlotResettleResponse } from '@poolmaster/shared/dto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
+import { createMatchRow, readMatchRow } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get } from '../list-route-seeds';
@@ -331,13 +332,16 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
     await expect(automaticResettles()).resolves.toEqual([expect.objectContaining({ status: BackgroundJobStatus.QUEUED, payload: expect.objectContaining({ of: 'CORRECTION' }) })]);
   });
 
-  it('waits for a slot played again by queueing its own next look under the slot\'s key, so two corrections while it waits join it, and once the slot completes it re-settles once and tells the root admins once', async () => {
+  it('waits for a slot with a game added late by queueing its own next look under the slot\'s key, so two corrections while it waits join it, and once the slot completes it re-settles once and tells the root admins once', async () => {
     const corrected = await weekOneCorrected({ automatic: 'waiting' });
     const prisma = getPrisma();
     const secondGame = expectDefined(corrected.week1.games[1]);
-    // The feed reopens week 1's first game: the slot's games no longer complete it.
-    // poolmaster-allow-computed-write: a feed reopening a decided game arrives through the game sync, which this suite does not run; the result writer only decides games
-    await prisma.sportEventRoundMatch.update({ where: { id: corrected.game.id }, data: { status: MatchStatus.IN_PROGRESS } });
+    // The feed adds a game to week 1 late: the slot's games no longer complete it.
+    const played = await readMatchRow(prisma, corrected.game.id);
+    const lateId = (await createMatchRow(prisma, {
+      sportEventId: corrected.event.id, sportEventRoundId: played.sportEventRoundId, matchNumber: GAMES_PER_WEEK + 1, isNeutralSite: false,
+      teams: played.sides.map((side) => expectDefined(side.sportEventParticipantId, 'team')),
+    })).id;
     await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
     await drainBackgroundJobs();
     const queuedResettles = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } });
@@ -350,8 +354,9 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
     }
     await expect(queuedResettles()).resolves.toBe(1);
 
-    // poolmaster-allow-computed-write: the reopened game decided again, as the game sync would write it back
-    await prisma.sportEventRoundMatch.update({ where: { id: corrected.game.id }, data: { status: MatchStatus.COMPLETED } });
+    // The late game is played, and the slot's games complete it again.
+    const late = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === lateId));
+    await matchResults().recordResult(corrected.event.id, matchPlaceOf(late), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 10 }, { sideNumber: HOME_SIDE, score: 13 }] });
     await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
     await drainWithCloseJob();
 
