@@ -105,17 +105,17 @@ describe('fan-out event reads', () => {
 describe('readTiersOnce', () => {
   it('reads each event\'s set once per choice of slot and gives later callers that answer, while a different slot or coverage reads again', async () => {
     const load = jest.fn(async (sportEventId: string) => [buildSportEventTierGroup({ sportEventId })]);
-    const tiers = readTiersOnce({ getEffectiveTiersForSportEvent: load, salaryCaps: jest.fn() });
+    const tiers = readTiersOnce({ listTiers: load, salaryCaps: jest.fn() });
 
     await Promise.all([
-      tiers.getEffectiveTiersForSportEvent('event-1'),
-      tiers.getEffectiveTiersForSportEvent('event-1'),
-      tiers.getEffectiveTiersForSportEvent('event-1', { seasonSlotId: 'slot-2' }),
-      tiers.getEffectiveTiersForSportEvent('event-1', { seasonSlotId: 'slot-2' }),
-      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-b', 'def-a'], setKind: TierSetKind.FIELD }),
-      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-a', 'def-b'], setKind: TierSetKind.FIELD }),
-      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-c'], setKind: TierSetKind.FIELD }),
-      tiers.getEffectiveTiersForSportEvent('event-2'),
+      tiers.listTiers('event-1'),
+      tiers.listTiers('event-1'),
+      tiers.listTiers('event-1', { seasonSlotId: 'slot-2' }),
+      tiers.listTiers('event-1', { seasonSlotId: 'slot-2' }),
+      tiers.listTiers('event-1', { coveredSlotDefinitionIds: ['def-b', 'def-a'], setKind: TierSetKind.FIELD }),
+      tiers.listTiers('event-1', { coveredSlotDefinitionIds: ['def-a', 'def-b'], setKind: TierSetKind.FIELD }),
+      tiers.listTiers('event-1', { coveredSlotDefinitionIds: ['def-c'], setKind: TierSetKind.FIELD }),
+      tiers.listTiers('event-2'),
     ]);
 
     expect(load.mock.calls).toEqual([
@@ -129,7 +129,7 @@ describe('readTiersOnce', () => {
 
   it('reads the events\' salary caps once per choice of slot, whatever order the events are asked in, while different events or coverage read again', async () => {
     const load = jest.fn(async (sportEventIds: readonly string[]) => new Map(sportEventIds.map((sportEventId): [string, number] => [sportEventId, 50_000])));
-    const tiers = readTiersOnce({ getEffectiveTiersForSportEvent: jest.fn(), salaryCaps: load });
+    const tiers = readTiersOnce({ listTiers: jest.fn(), salaryCaps: load });
 
     const [first] = await Promise.all([
       tiers.salaryCaps(['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }),

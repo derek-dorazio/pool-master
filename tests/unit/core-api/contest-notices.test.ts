@@ -115,9 +115,9 @@ describe('ContestNotices', () => {
         },
       },
       tiers: {
-        getEffectiveTiersForSportEvent: async (sportEventId) => {
+        listTiers: async (sportEventId) => {
           eventReads.push(`tiers:${sportEventId}`);
-          return world.addEventTiers(sportEventId, tierCount).map((tier) => ({ ...tier, participants: [] }));
+          return world.addEventTiers(sportEventId, tierCount);
         },
         salaryCaps: async (sportEventIds) => {
           eventReads.push(...sportEventIds.map((sportEventId) => `salaryCap:${sportEventId}`));
