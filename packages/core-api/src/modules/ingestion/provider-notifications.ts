@@ -103,7 +103,7 @@ export class ProviderNotificationService {
       this.deps.jobs,
       ProviderSyncKind.SCORES,
       { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId },
-      { runAt, wait, start: WEBHOOK_START, providerCode: requireProviderCodeOfSourceId(event.providerId) },
+      { runAt, wait, start: WEBHOOK_START },
     );
     const syncs = events.map((event) => scoresJob(event, after(this.coalesceMs), EventSyncWait.SYNC));
     const reconciles = notification.phase !== 'END' ? [] : events.map((event) => scoresJob(event, after(this.reconcileDelayMs), EventSyncWait.RECONCILE));
@@ -151,7 +151,7 @@ export class ProviderNotificationService {
    */
   private async raiseUnknownGame(notification: Extract<ProviderNotification, { subject: 'GAME' }>): Promise<void> {
     try {
-      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping?.providerId === notification.providerId
+      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping.providerId === notification.providerId
         && league.selectedProviderMapping.providerLeagueCode === notification.providerLeagueCode);
       await this.deps.findings.raiseOfSource(notification.providerId, leagues.map((league) => ({
         kind: ProviderSyncFindingKind.GAME_UNKNOWN,

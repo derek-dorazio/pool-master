@@ -11,14 +11,10 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { SeasonSlotStatus, type SlotWindow } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
-import { DomainEventType } from '../domain-events/domain-event';
-import type { DomainEvents } from '../domain-events/domain-events';
 import { EventWrite, type EventDerivations } from './event-derivations';
 
 export interface SeasonSlotWindowServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotWindowTarget' | 'setSlotWindow'>;
-  /** What follows a new window (`SEASON_SLOT_WINDOW_SET`): written with it. */
-  domainEvents: Pick<DomainEvents, 'collect'>;
   /** The facts a new window moves in the slot's event, derived in the write's unit of work (#3111). */
   derivations: Pick<EventDerivations, 'afterWrite'>;
   logger?: FastifyBaseLogger;
@@ -58,9 +54,7 @@ export class SeasonSlotWindowService {
         422,
       );
     }
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_WINDOW_SET, seasonSlotId, sportEventId: target.sportEventId });
-    await this.deps.seasons.setSlotWindow(seasonSlotId, window, followUps.jobs);
-    followUps.queued();
+    await this.deps.seasons.setSlotWindow(seasonSlotId, window);
     if (target.sportEventId !== null) await this.deps.derivations.afterWrite([target.sportEventId], [EventWrite.SLOT_WINDOW_SET]);
     this.deps.logger?.info(
       { action: 'events.seasonSlotWindow.set', seasonSlotId, userId, startsAt: window.startsAt.toISOString(), endsAt: window.endsAt.toISOString(), status: window.status },

@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingPlayerSide, RatingRosterRow, RatingWeekSlot, RatingWindowGame, RatingWrite } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncStart, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
 
@@ -18,6 +18,7 @@ const LEAGUE: RatingLeague = {
   ratingProfile: { gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100 },
   platformScoringProfileId: 'composite-1',
   providerCode: ProviderCode.BALLDONTLIE,
+  providerSyncStart: ProviderSyncStart.SCHEDULED,
 };
 
 const rosterRow = (participantId: string, teamId: string, overrides: Partial<RatingRosterRow> = {}): RatingRosterRow => ({
@@ -279,7 +280,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
 
   it('writes no backfill when nothing is missing, or when no provider syncs the league', async () => {
     const complete = ratingStore({ roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])], scored: { g1: { p1: 8 } } });
-    const unsynced = ratingStore({ league: { ...LEAGUE, providerCode: null }, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
+    const unsynced = ratingStore({ league: { ...LEAGUE, providerCode: null, providerSyncStart: null }, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
 
     await complete.service.rateLeague('league-1');
     await unsynced.service.rateLeague('league-1');
@@ -287,6 +288,15 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
     // The ratings' one other follow-up, the league's due player sets (#2030), and no backfill.
     expect([complete.written[0]?.jobs, unsynced.written[0]?.jobs].map((jobs) => jobs.map((job) => job.type))).toEqual([[BackgroundJobType.BUILD_PLAYER_TIER_SETS], [BackgroundJobType.BUILD_PLAYER_TIER_SETS]]);
     expect(unsynced.raised).toHaveLength(1);
+  });
+
+  it('writes no backfill for a league whose provider\'s syncs start on load, whose box scores come with its loaded documents, and still warns of the missing history', async () => {
+    const onLoad = ratingStore({ league: { ...LEAGUE, providerCode: ProviderCode.POOLMASTER, providerSyncStart: ProviderSyncStart.ON_LOAD }, roster: [rosterRow('p1', 'team-a')], games: [game('g1', ['team-a', 'team-x'])] });
+
+    await onLoad.service.rateLeague('league-1');
+
+    expect(onLoad.written[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.BUILD_PLAYER_TIER_SETS]);
+    expect(onLoad.raised).toHaveLength(1);
   });
 
   it('reads no scores when no rostered team has a Game in the window', async () => {

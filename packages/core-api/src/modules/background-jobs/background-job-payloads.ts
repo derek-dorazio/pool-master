@@ -4,7 +4,7 @@
  */
 
 import type { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobScope, type ProviderCode } from '@poolmaster/shared/domain';
+import { BackgroundJobType, type BackgroundJobScope } from '@poolmaster/shared/domain';
 import { SyncLeagueEventsJobPayloadSchema } from '../events/league-events-sync-job';
 import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests';
 import {
@@ -29,8 +29,6 @@ import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSch
 import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { TellSettledEventStartJobPayloadSchema } from '../events/settled-start-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
-import { RefreshStatusJobPayloadSchema } from '../events/status-refresh-job-requests';
-import { RefreshSeasonCompetitionStatusJobPayloadSchema, RefreshSeasonPhaseStatusJobPayloadSchema } from '../events/season-competition-status-job-requests';
 import { SyncEventBoxScoresJobPayloadSchema } from '../ingestion/stats/event-box-score-sync-job';
 import { ScoreGamePlayersJobPayloadSchema } from '../player-scores/score-game-players-job';
 import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league-players-job';
@@ -79,10 +77,6 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: RecheckEventRemindersJobPayloadSchema,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: RecheckAllRemindersJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: SyncLeagueRosterJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: RefreshStatusJobPayloadSchema,
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: RefreshStatusJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: RefreshSeasonCompetitionStatusJobPayloadSchema,
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: RefreshSeasonPhaseStatusJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: YearInReviewEmailsJobPayloadSchema,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: VoidUnplayedGamePicksJobPayloadSchema,
@@ -119,9 +113,8 @@ export type BackgroundJobPayload<T extends BackgroundJobType> = z.infer<(typeof 
  * must say what it is about. A job on an event names the event only; its league is the event's.
  */
 export const BACKGROUND_JOB_SCOPES: {
-  [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>) => BackgroundJobScope & { providerCode?: ProviderCode };
+  [T in BackgroundJobType]: (payload: BackgroundJobPayload<T>) => BackgroundJobScope;
 } = {
-  // An event sync's Provider is named by whoever queues it (#2040, #2009): its payload holds our ids only.
   [BackgroundJobType.SYNC_EVENT_FIELD]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_EVENT_SCORES]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
@@ -150,10 +143,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: () => ({}),
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: ({ sportLeagueId }) => ({ sportLeagueId }),
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: ({ sportLeagueId }) => ({ sportLeagueId }),
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A league's year spans its sports leagues and events, so the job names none.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
   // A league's year in review spans its sports leagues too.

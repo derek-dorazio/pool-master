@@ -1468,7 +1468,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
     const { service } = standings();
     let now = after(ROUND_1_DONE, 1);
-    const run = () => new BackgroundJobRunner({ 
+    const run = () => new BackgroundJobRunner({
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({
@@ -1499,7 +1499,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     fields.set(masters.id, [golfer('g1', [done(1, finishedAt)]), golfer('g2', [done(1, after(finishedAt, -20))])]);
     const { service } = standings();
     let now = new Date(finishedAt.getTime() + 5_000);
-    const run = () => new BackgroundJobRunner({ 
+    const run = () => new BackgroundJobRunner({
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({

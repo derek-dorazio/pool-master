@@ -29,13 +29,13 @@ import { selectedMappingRow } from '../../support/selected-mapping';
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const at = (iso: string) => new Date(iso);
 
-const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
+const SYNCED_TO_BALLDONTLIE = selectedMappingRow({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE', isEnabled: true, syncStart: 'SCHEDULED' }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } });
 /** The mapping as the page reads it: with how its provider's syncs start and its expected gaps between loads. */
 const PAGE_MAPPING = {
   ...SYNCED_TO_BALLDONTLIE,
   providerLeague: {
     ...SYNCED_TO_BALLDONTLIE.providerLeague,
-    provider: { ...SYNCED_TO_BALLDONTLIE.providerLeague.provider, syncStart: ProviderSyncStart.SCHEDULED, namesOurKeys: false },
+    provider: { ...SYNCED_TO_BALLDONTLIE.providerLeague.provider, syncStart: ProviderSyncStart.SCHEDULED, namesOurKeys: false, isEnabled: true, webhooksEnabled: false },
     syncExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }],
   },
 };
@@ -79,6 +79,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
     const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
 
     expect(facts).toEqual({ league: { id: 'tour', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 7, tierSources: ['ODDS', 'SEED'],
+        syncProviderSwitch: { code: 'BALLDONTLIE', isEnabled: true, webhooksEnabled: false },
         syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
       }, latestRuns: [], syncsRoster: false, readsBoxScores: false });
     expect(prisma.providerSyncRun.findMany).not.toHaveBeenCalled();

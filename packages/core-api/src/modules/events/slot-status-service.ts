@@ -74,8 +74,10 @@ export interface SlotRefreshResult extends StatusRefreshResult {
   /** The events as the refresh read them, for the steps that follow it; one not found is left out. */
   events: SportEvent[];
   /**
-   * Moves each event to the status its slots now give it (`refreshEvent`), from the events and slots
-   * this refresh already read, so a derivation reads each event once (#3111).
+   * Moves each event to the status its slots now give it, from the events and slots this refresh
+   * already read, so a derivation reads each event once (#3111). A draft stays a draft (only release
+   * moves it), and an event whose automatic lifecycle is switched off keeps its status until a root
+   * admin sets one of its slots by hand.
    */
   followEvents(): Promise<StatusRefreshResult>;
 }
@@ -237,7 +239,6 @@ export class SlotStatusService {
         to: toStatus,
         changedAt: setBy.at,
       },
-      ...(startsNow ? [{ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, events: [{ sportEventId }] } as const] : []),
     ]);
     const moved = await this.deps.slots.moveStatus(seasonSlotId, { ...move, movedAt: setBy.at, setBy, ...(startsNow && { startsNow: setBy.at }) }, followUps.jobs);
     if (!moved) {
@@ -342,24 +343,13 @@ export class SlotStatusService {
     const slot = await this.deps.slots.findUnplayedCandidate(seasonSlotId);
     if (slot === null) return false;
     return this.deps.unitOfWork.run(async () => {
-      const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOT_FOUND_UNPLAYED, ...slot });
-      const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, followUps.jobs, this.deps.now());
+      const moved = await this.deps.slots.cancelUnplayed(seasonSlotId, this.deps.now());
       if (!moved) return false;
-      followUps.queued();
       // No event plays the slot, so its competition moves here, not by an event's derivation (#3111).
       await this.deps.competitions.refreshCompetition(slot.seasonCompetitionId);
       this.deps.logger?.info({ action: 'events.slotStatus.cancelledUnplayed', data: slot }, 'Cancelled a Season slot whose feed lists no game in it');
       return true;
     });
-  }
-
-  /**
-   * Moves the event to the status its slots give it, as `refreshSlots` left them (`EventDerivations`
-   * runs both). A draft stays a draft (only release moves it), and an event whose automatic
-   * lifecycle is switched off keeps its status until a root admin sets one of its slots by hand.
-   */
-  async refreshEvent(sportEventId: string): Promise<StatusRefreshResult> {
-    return this.followSlots(sportEventId, { type: 'SYSTEM' });
   }
 
   /**

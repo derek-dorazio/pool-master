@@ -46,7 +46,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
   };
 
   // The provider that takes documents is the one the API never calls and that names our own keys.
-  const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings?.connection === null && settings.namesOurKeys);
+  const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings.connection === null && settings.namesOurKeys);
   if (!provider) throw new Error('The reference data has no provider that takes documents');
   const { league: providerLeague } = await must(createProviderLeague({
     client: admin, path: { providerId: provider.id },
@@ -83,10 +83,12 @@ test('a league with no licensed feed is set up, entered, played and settled from
     await load({ ...source, kind: 'FIELD', eventReadId: TOURNAMENT_ID, event: { ...tournament, participants: GOLFERS.map((golfer) => ({ ...golfer, name: `${golfer.firstName} ${golfer.lastName}` })) } }, 'Load the tournament\'s field');
   };
 
-  // A new Season's events are read at once, before any document is loaded: that run fails for
-  // want of one and says so on Findings. The first EVENTS document resolves it (`loadTournament`).
+  // A Season made on a provider whose syncs start on load queues no events sync and raises no
+  // finding: its events row has not run, and says so itself. The first EVENTS load syncs it.
   await awaitJobsIdle(run.admin, new Date(0));
-  expect((await openFindings(run.admin)).map((finding) => [finding.kind, finding.syncKind])).toEqual([['SYNC_FAILED', 'EVENTS']]);
+  expect(await openFindings(run.admin)).toEqual([]);
+  const { syncs: beforeLoad } = await must(listSportLeagueSyncs({ client: run.admin, path: { sportLeagueId: league.id } }), 'Read the league\'s Syncs rows before any load');
+  expect(beforeLoad.filter((sync) => sync.kind === 'EVENTS').map((sync) => [sync.health, sync.lastRun])).toEqual([['NOT_RUN_YET', null]]);
   // The tournament is scheduled ahead, so its contests take entries; the release sweep releases it.
   await loadTournament(new Date(Date.now() + SCHEDULE_AHEAD_MS));
   const since = new Date();

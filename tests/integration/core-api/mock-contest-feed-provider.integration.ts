@@ -60,6 +60,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -735,7 +736,7 @@ describe('mock contest feed provider event-first verification', () => {
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      providerSettings: { all: () => [] },
+      providerSettings: providerRowsReading([]),
       webhooks: { isOn: () => false, isSecretSet: () => false },
       jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
       syncRunLedger,
@@ -755,13 +756,7 @@ describe('mock contest feed provider event-first verification', () => {
       registry,
       // The tick here queues only fields: the leagues' events sync is not this test's.
       schedule: { getConfig: async () => ({ ...syncVerificationConfig, EVENTS: { ...syncVerificationConfig.EVENTS, enabled: false } }) },
-      notifiedProviderCadence: () => undefined,
-      // No provider league is quiet-checked here: the quiet live scores finding has its own tests.
-      quietAfterMs: () => 0,
-      leagueSendsNotifications: () => true,
-      statCorrectionHours: () => undefined,
-      providerHasPlayerStats: () => true,
-      providerSyncsOnSchedule: () => true,
+      notifiedProviderCadence: () => Promise.resolve(new Map()),
       jobLock: heldHere(),
       now: () => syncVerificationNow,
     }));
@@ -880,7 +875,7 @@ describe('mock contest feed provider event-first verification', () => {
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
       sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      providerSettings: { all: () => [] },
+      providerSettings: providerRowsReading([]),
       webhooks: { isOn: () => false, isSecretSet: () => false },
       jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
       syncRunLedger,

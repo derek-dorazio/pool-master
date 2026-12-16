@@ -32,7 +32,6 @@ import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/a
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PlayerRatingService } from '../../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { testDomainEvents } from '../../support/domain-events';
@@ -48,8 +47,16 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { eventsReadBy } from '../../support/event-read-id';
 
-beforeAll(() => setupIntegrationTests());
+/** BALLDONTLIE's `hasPlayerStats` as its migration left it: the box score sync reads the plan with the league. */
+let providerHadPlayerStats = false;
+beforeAll(async () => {
+  await setupIntegrationTests();
+  const prisma = getPrisma();
+  providerHadPlayerStats = (await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).hasPlayerStats;
+  await prisma.provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: true } });
+});
 afterAll(async () => {
+  await getPrisma().provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: providerHadPlayerStats } });
   await cleanupTestData();
   await teardownIntegrationTests();
 });
@@ -386,7 +393,6 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } }, seasonLeadDays: 0 }) },
     jobHistory: new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma())),
-    providerIdOf: () => provider.id,
     boxScores: {
       syncGames: async (_sportLeagueId, _sportEventId, gameIds) => {
         asked.push([...gameIds]);
@@ -427,11 +433,11 @@ describe('the box score backfill of rating windows', () => {
     expect(run.leaseRenewals).toHaveLength(3);
   });
 
-  it('gives way while a sync job of its provider is due, reading nothing and asking to run again later, and reads once that sync has run', async () => {
+  it('gives way while any provider\'s sync job is due, reading nothing and asking to run again later, and reads once that sync has run', async () => {
     const fixture = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
     const run = await backfillOf(fixture);
     const dueSync = await getPrisma().backgroundJob.create({
-      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, providerId: run.providerId, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE' },
+      data: { type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: fixture.sportEventIdOf(1) }, runAt: new Date(Date.now() - 60_000), trigger: 'SCHEDULE' },
     });
     const payload = { sportLeagueId: fixture.league.id, askedGameIds: [] };
 
@@ -481,7 +487,6 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   const boxScores = new GameBoxScoreSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
     sportEvents: eventsReadBy('2026'),
     boxScoreSource: { listBoxScores: async (_sportLeagueId, _eventReadId, providerGameIds) => lines(providerGameIds) },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),

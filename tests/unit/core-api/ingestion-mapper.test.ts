@@ -11,6 +11,7 @@ import {
 } from '../../../packages/core-api/src/mappers/ingestion.mapper';
 import type { ProviderManualSyncSubmissionResult } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderCode, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 
 function buildRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   return {
@@ -102,14 +103,14 @@ describe('the provider, unmapped participant and provider event mappers', () => 
     webhooksEnabled: true,
     syncedSportLeagueCount: 16,
     rateLimitedJobsLast24h: 3,
-    settings: null,
+    settings: { ...balldontlieTestProvider(), webhookSecretSet: true },
   };
 
   it('sends a provider\'s request rate, webhook switch, synced sport league count and rate-limited job count as they are', () => {
     expect(toProviderSummaryDto(provider)).toMatchObject({ requestsPerMinute: 600, webhooksEnabled: true, syncedSportLeagueCount: 16, rateLimitedJobsLast24h: 3 });
   });
 
-  it('sends a provider\'s stored settings and leagues with whether its webhook secret is set, and none for a provider with no row', () => {
+  it('sends a provider\'s stored settings and leagues with whether its webhook secret is set', () => {
     const league: ProviderLeagueSettings = { id: 'pl-1', providerId: 'prov-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS, quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }], isEnabled: true };
     const settings: ProviderSettings & { webhookSecretSet: boolean } = {
       id: 'prov-1', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', syncStart: ProviderSyncStart.SCHEDULED,
@@ -118,7 +119,6 @@ describe('the provider, unmapped participant and provider event mappers', () => 
     };
     const dto = toProviderSummaryDto({ ...provider, settings });
     expect(dto.settings).toEqual({ ...settings, leagues: [{ id: 'pl-1', code: 'nfl', name: 'NFL', sport: Sport.FOOTBALL, webhookEventSet: 'GAME_PERIODS', quietAfterMinutes: 30, typicalGameMinutes: 200, statCorrectionHours: 72, loadExpectations: [{ syncKind: 'SCORES', expectedGapMinutes: 15 }], isEnabled: true }] });
-    expect(toProviderSummaryDto(provider).settings).toBeNull();
   });
 
   it('sends a provider\'s last event time as ISO, and a provider that has sent none as null', () => {

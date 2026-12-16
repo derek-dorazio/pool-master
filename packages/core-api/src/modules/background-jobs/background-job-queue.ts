@@ -9,7 +9,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
-import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart, ProviderCode } from '@poolmaster/shared/domain';
+import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, type BackgroundJobPayload } from './background-job-payloads';
 
 /**
@@ -42,11 +42,6 @@ export interface BackgroundJobOptions {
    * whose payload differs per request and whose second run does no harm; the call says why.
    */
   dedupeKey: string | null;
-  /**
-   * The provider a sync job reads, by its Provider code (#2040), where its payload does not name
-   * one (`BACKGROUND_JOB_SCOPES`). The queue keys the job to that Provider row.
-   */
-  providerCode?: ProviderCode;
   /**
    * What started it (#1861). Omitted, it is what the entry point in progress says: the queue's
    * `currentStart`, which in the app reads the request, sweep or job's handler under way
@@ -93,11 +88,6 @@ export class BackgroundJobQueue implements JobRequests, JobStarter {
     /** What started the work in progress, for a job queued without its own `start` (#1861). */
     currentStart: () => JobStart;
     now: Clock;
-    /**
-     * The Provider row of a code (#2040), read from the provider settings the task holds, so a sync
-     * job is keyed to its Provider without a read; omitted, no job names a Provider.
-     */
-    providerIdOf?: (code: ProviderCode) => string | undefined;
   }) {}
 
   /**
@@ -118,8 +108,7 @@ export class BackgroundJobQueue implements JobRequests, JobStarter {
     if (!parsed.success) throw new InvalidBackgroundJobPayloadError(type, parsed.error.message);
     // The registries are exhaustive over the type, so the scope for `type` reads this payload.
     const scopeOf = BACKGROUND_JOB_SCOPES[type] as (payload: unknown) => ReturnType<(typeof BACKGROUND_JOB_SCOPES)[T]>;
-    const { providerCode = options.providerCode, ...scope } = scopeOf(parsed.data);
-    const providerId = providerCode === undefined ? undefined : this.options.providerIdOf?.(providerCode);
+    const scope = scopeOf(parsed.data);
     return {
       type,
       payload: parsed.data,
@@ -127,7 +116,6 @@ export class BackgroundJobQueue implements JobRequests, JobStarter {
       ...(options.dedupeKey !== null && { dedupeKey: options.dedupeKey }),
       start: options.start ?? this.options.currentStart(),
       ...scope,
-      ...(providerId !== undefined && { providerId }),
     };
   }
 

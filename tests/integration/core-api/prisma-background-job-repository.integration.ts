@@ -151,18 +151,6 @@ describe('PrismaBackgroundJobRepository.claimDue', () => {
     expect(ids(claimed)).toEqual([runsFirst.id, queuedFirst.id, queuedLater.id]);
   });
 
-  it('answers a claimed job with the Provider its row names, and with none for a job whose row names none', async () => {
-    const provider = await getPrisma().provider.findFirstOrThrow({ select: { id: true } });
-    const named = await job({ scope: 'none', createdAt: at(502) });
-    const unnamed = await job({ scope: 'none', createdAt: at(501) });
-    await getPrisma().backgroundJob.update({ where: { id: named.id }, data: { runAt: at(502), providerId: provider.id } });
-    await getPrisma().backgroundJob.update({ where: { id: unnamed.id }, data: { runAt: at(501) } });
-
-    const claimed = await repository().claimDue({ now: at(500), limit: 5, leaseUntil: at(499) });
-
-    expect(claimed.map((row) => [row.id, row.providerId])).toEqual([[named.id, provider.id], [unnamed.id, undefined]]);
-  });
-
   it('claims nothing, and leaves the job queued, when the only due job is held by another worker\'s claim', async () => {
     // Due long before any other test's jobs, so it is the only one this claim can see.
     const held = await job({ scope: 'none', createdAt: at(1001) });

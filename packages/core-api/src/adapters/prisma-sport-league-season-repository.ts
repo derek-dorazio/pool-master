@@ -193,7 +193,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   }
 
   async findNextSeasonFacts(sportLeagueId: string): Promise<NextSeasonFacts | null> {
-    const league = await this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true, name: true, selectedProviderMappingId: true } });
+    const league = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      select: { id: true, name: true, selectedProviderMappingId: true, selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { syncStart: true } } } } } } },
+      relationLoadStrategy: 'join',
+    });
     if (league === null) return null;
     const mappingId = league.selectedProviderMappingId;
     const seasons = await this.prisma.sportLeagueSeason.findMany({
@@ -209,6 +213,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportLeagueId: league.id,
       sportLeagueName: league.name,
       selectedProviderMappingId: mappingId,
+      selectedProviderSyncStart: league.selectedProviderMapping?.providerLeague.provider.syncStart ?? null,
       seasons: seasons.map((season) => ({
         id: season.id,
         name: season.name,
@@ -678,11 +683,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     };
   }
 
-  async setSlotWindow(seasonSlotId: string, window: SlotWindow, jobs: readonly BackgroundJobRequest[]): Promise<void> {
-    await this.prisma.$transaction([
-      writeSlotWindow(this.prisma, seasonSlotId, window),
-      ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
-    ]);
+  async setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void> {
+    await writeSlotWindow(this.prisma, seasonSlotId, window);
   }
 
   async findEventSlotKickoffs(sportEventIds: readonly string[]): Promise<EventSlotKickoffs[]> {
@@ -777,8 +779,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   }
 
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
-    const jobs = input.jobs ?? [];
-    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0 && jobs.length === 0) return;
+    if (input.eventSlots.length === 0 && input.slotDates.length === 0 && input.confirmedWindows.length === 0) return;
     // A new event slot gives its event Season seats, so the request's remembered seat seeds go.
     await forgettingReads(ReadMemoKey.sportEventSeatSeeds, () => this.prisma.$transaction([
       // A slot that already has an event keeps it: the unique key on the Season slot skips it.
@@ -793,7 +794,6 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       // One update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled (waits on #2836)
       ...input.slotDates.map((change) => updateSeasonSlot(this.prisma, change.seasonSlotId, { startsAt: change.startsAt, endsAt: change.endsAt })),
       ...(input.confirmedWindows.length === 0 ? [] : [moveSlotWindowStatus(this.prisma, input.confirmedWindows, CONFIRM_WINDOW)]),
-      ...(jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, jobs)]),
     ]));
   }
 }

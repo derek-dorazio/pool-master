@@ -4029,7 +4029,7 @@ export interface paths {
         head?: never;
         /**
          * Change a provider's settings
-         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderSettings"];
         trace?: never;
@@ -4049,7 +4049,7 @@ export interface paths {
         head?: never;
         /**
          * Change one of a provider's leagues
-         * @description The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. loadExpectations, when given, replaces the league's expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind's newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's league edit (#1997); omitted fields are left alone. Every task reads the league with each sync, so a change takes effect at the next one. loadExpectations, when given, replaces the league's expected gaps between loads as one set (#3282): while an event of a league syncing from it is in play and a kind's newest load is older than its gap, the findings check raises PROVIDER_LOAD_OVERDUE, and the next load of the kind resolves it. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. 422 PROVIDER_TAKES_NO_DOCUMENTS for expected gaps given to a league of a provider the API calls over the network. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderLeague"];
         trace?: never;
@@ -4065,7 +4065,7 @@ export interface paths {
         put?: never;
         /**
          * Make the test data provider
-         * @description Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. The provider is never called over the network, syncs when a document is loaded, and names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes. The task that takes the request serves it at once, and every other task within a minute. Its leagues are added with createProviderLeague. 403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Makes the provider of made-up test documents where it has no row yet (#3282), and answers its id; calling it again answers the same row and changes nothing. The provider is never called over the network, syncs when a document is loaded, and names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes. Every task serves it from its next request. Its leagues are added with createProviderLeague. 403 TEST_DATA_NOT_ALLOWED in an environment that allows no test data (staging and production), where nothing is written. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["createTestDataProvider"];
         delete?: never;
@@ -10822,7 +10822,7 @@ export interface components {
                 /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                 expectedGapMinutes: number;
             }[];
-            /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+            /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
             isEnabled: boolean;
         };
         /** @description A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager. */
@@ -10848,10 +10848,10 @@ export interface components {
             connection: {
                 /**
                  * Format: uri
-                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 * @description Where the adapter calls the provider. Read with each call.
                  */
                 baseUrl: string;
-                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                 requestsPerMinute: number;
                 /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                 webhookPollMinutes: number;
@@ -10866,7 +10866,7 @@ export interface components {
             hasPlayerStats: boolean;
             /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
             namesOurKeys: boolean;
-            /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+            /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
             isEnabled: boolean;
             /** @description The provider's own leagues, by code. */
             leagues: {
@@ -10905,7 +10905,7 @@ export interface components {
                     /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                     expectedGapMinutes: number;
                 }[];
-                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
             }[];
         };
@@ -10937,7 +10937,7 @@ export interface components {
             syncedSportLeagueCount: number;
             /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
             rateLimitedJobsLast24h: number;
-            /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
+            /** @description The provider's row and leagues, which the Providers page edits. Every provider listed has its row. */
             settings: {
                 /**
                  * Format: uuid
@@ -10960,10 +10960,10 @@ export interface components {
                 connection: {
                     /**
                      * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     * @description Where the adapter calls the provider. Read with each call.
                      */
                     baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                     requestsPerMinute: number;
                     /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                     webhookPollMinutes: number;
@@ -10978,7 +10978,7 @@ export interface components {
                 hasPlayerStats: boolean;
                 /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
                 namesOurKeys: boolean;
-                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
                 /** @description The provider's own leagues, by code. */
                 leagues: {
@@ -11017,10 +11017,10 @@ export interface components {
                         /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                         expectedGapMinutes: number;
                     }[];
-                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                    /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                     isEnabled: boolean;
                 }[];
-            } | null;
+            };
         };
         /** @description Changes to a provider's settings; omitted fields are left alone. */
         UpdateProviderRequest: {
@@ -11065,10 +11065,10 @@ export interface components {
                 connection: {
                     /**
                      * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     * @description Where the adapter calls the provider. Read with each call.
                      */
                     baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                     requestsPerMinute: number;
                     /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                     webhookPollMinutes: number;
@@ -11083,7 +11083,7 @@ export interface components {
                 hasPlayerStats: boolean;
                 /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
                 namesOurKeys: boolean;
-                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
                 /** @description The provider's own leagues, by code. */
                 leagues: {
@@ -11122,7 +11122,7 @@ export interface components {
                         /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                         expectedGapMinutes: number;
                     }[];
-                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                    /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                     isEnabled: boolean;
                 }[];
             };
@@ -11198,7 +11198,7 @@ export interface components {
                     /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                     expectedGapMinutes: number;
                 }[];
-                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                 isEnabled: boolean;
             };
         };
@@ -11277,7 +11277,7 @@ export interface components {
                 syncedSportLeagueCount: number;
                 /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
                 rateLimitedJobsLast24h: number;
-                /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
+                /** @description The provider's row and leagues, which the Providers page edits. Every provider listed has its row. */
                 settings: {
                     /**
                      * Format: uuid
@@ -11300,10 +11300,10 @@ export interface components {
                     connection: {
                         /**
                          * Format: uri
-                         * @description Where the adapter calls the provider. Taken by each task within a minute.
+                         * @description Where the adapter calls the provider. Read with each call.
                          */
                         baseUrl: string;
-                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call. */
                         requestsPerMinute: number;
                         /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
                         webhookPollMinutes: number;
@@ -11318,7 +11318,7 @@ export interface components {
                     hasPlayerStats: boolean;
                     /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
                     namesOurKeys: boolean;
-                    /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                    /** @description Whether the provider is used at all. Read for each sync, so a change takes effect at the next one. */
                     isEnabled: boolean;
                     /** @description The provider's own leagues, by code. */
                     leagues: {
@@ -11357,10 +11357,10 @@ export interface components {
                             /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                             expectedGapMinutes: number;
                         }[];
-                        /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                        /** @description Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one. */
                         isEnabled: boolean;
                     }[];
-                } | null;
+                };
             }[];
             /** @description The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself. */
             settingRanges: {
@@ -37676,7 +37676,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -37810,7 +37810,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -37916,7 +37916,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}

@@ -26,8 +26,6 @@ export interface BackgroundJob {
    */
   sportLeagueId?: string;
   sportEventId?: string;
-  /** The Provider row a sync job reads (#2040); unset for a job that calls no provider. */
-  providerId?: string;
   /** What a SUCCEEDED job's handler reported it did (#1819). */
   result?: BackgroundJobResult;
   /** What started it (#1861). */
@@ -95,8 +93,6 @@ export interface BackgroundJobScope {
  */
 export interface BackgroundJobRequest extends BackgroundJobScope {
   type: BackgroundJobType;
-  /** The Provider row a sync job reads (#2040); omitted for a job that calls no provider. */
-  providerId?: string;
   payload: unknown;
   /** Due at once when omitted. */
   runAt?: Date;
@@ -137,10 +133,6 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.REFRESH_EVENT_LOCKS]: BackgroundJobKind.STATUS,
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: BackgroundJobKind.EMAIL,
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: BackgroundJobKind.STATUS,
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: BackgroundJobKind.STATUS,
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: BackgroundJobKind.STATUS,
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: BackgroundJobKind.STATUS,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: BackgroundJobKind.CHAMPIONSHIP,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: BackgroundJobKind.PICKS,
@@ -201,10 +193,6 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.REFRESH_EVENT_LOCKS]: false,
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: false,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: false,
-  [BackgroundJobType.REFRESH_SLOT_STATUS]: false,
-  [BackgroundJobType.REFRESH_EVENT_STATUS]: false,
-  [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: false,
-  [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: false,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: false,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: false,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: false,
@@ -230,6 +218,15 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: false,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
+
+/**
+ * The job types that are provider syncs (#3383): those that record their tries as provider sync
+ * runs (`BACKGROUND_JOB_RECORDS_SYNC_RUNS`), the one fact both read. A job that reads box scores for
+ * ratings gives way while one is due, so the feed's own syncs go first.
+ */
+export function providerSyncJobTypes(): BackgroundJobType[] {
+  return (Object.keys(BACKGROUND_JOB_RECORDS_SYNC_RUNS) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_RECORDS_SYNC_RUNS[type]);
+}
 
 /**
  * A job's declared status moves (#3160). A runner claims a QUEUED job, or a RUNNING one whose lease
@@ -268,7 +265,7 @@ export function canRetryBackgroundJob(status: BackgroundJobStatus): boolean {
 }
 
 /** The job types of one Activity kind. */
-export function backgroundJobTypesOfKind(kind: BackgroundJobKind): BackgroundJobType[] {
+function backgroundJobTypesOfKind(kind: BackgroundJobKind): BackgroundJobType[] {
   return (Object.keys(BACKGROUND_JOB_KINDS) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_KINDS[type] === kind);
 }
 

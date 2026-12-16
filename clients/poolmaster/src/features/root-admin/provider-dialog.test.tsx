@@ -117,11 +117,9 @@ describe('ProviderDialog', () => {
     })));
   });
 
-  it('offers no Edit for a provider running without a Provider row, and shows Check now as checking while it runs', () => {
-    renderDialog(providerSummaryFixture({ settings: null, requestsPerMinute: null, webhooksEnabled: false }), { isChecking: true });
+  it('shows Check now as checking, and not pressable, while the check runs', () => {
+    renderDialog(providerSummaryFixture(), { isChecking: true });
 
-    expect(screen.queryByTestId('root-admin-provider-dialog-edit')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-provider-dialog-base-url')).not.toBeInTheDocument();
     expect(screen.getByTestId('root-admin-provider-dialog-check')).toHaveTextContent('Checking...');
     expect(screen.getByTestId('root-admin-provider-dialog-check')).toBeDisabled();
   });

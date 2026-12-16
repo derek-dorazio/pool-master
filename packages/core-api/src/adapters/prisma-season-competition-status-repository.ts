@@ -10,9 +10,8 @@ import type {
   SeasonCompetitionStatusState,
   SeasonPhaseStatusState,
 } from '@poolmaster/shared/db';
-import { SlotKind, type BackgroundJobRequest, type SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
+import { SlotKind, type SeasonCompetitionStatusMove } from '@poolmaster/shared/domain';
 import { moveSeasonCompetitionStatus, moveSeasonPhaseStatus } from './season-competition-status';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
 const REAL_SLOT = { isTestData: false } as const;
@@ -82,12 +81,8 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
     return slots.map((slot) => slot.sportLeagueSeasonCompetitionId);
   }
 
-  async moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      if (!(await moveSeasonCompetitionStatus(tx, seasonCompetitionId, move))) return false;
-      await insertBackgroundJobs(tx, jobs);
-      return true;
-    });
+  async moveCompetitionStatus(seasonCompetitionId: string, move: SeasonCompetitionMove): Promise<boolean> {
+    return moveSeasonCompetitionStatus(this.prisma, seasonCompetitionId, move);
   }
 
   async findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null> {
