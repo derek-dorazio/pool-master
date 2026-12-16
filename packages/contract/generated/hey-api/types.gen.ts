@@ -28267,7 +28267,7 @@ export type GamePicksResponse = {
      */
     ownEntry: boolean;
     /**
-     * Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts.
+     * Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the week's lock (#3079).
      */
     canSubmit: boolean;
     /**
@@ -40611,9 +40611,9 @@ export type EventPageOfferDto = {
         hasStarted: boolean;
     };
     /**
-     * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+     * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
      */
-    closesAt: string;
+    closesAt: string | null;
     /**
      * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
      */
@@ -41408,9 +41408,9 @@ export type EventPageDto = {
             hasStarted: boolean;
         };
         /**
-         * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+         * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
          */
-        closesAt: string;
+        closesAt: string | null;
         /**
          * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
          */
@@ -42210,9 +42210,9 @@ export type EventPageResponse = {
                 hasStarted: boolean;
             };
             /**
-             * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+             * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
              */
-            closesAt: string;
+            closesAt: string | null;
             /**
              * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
              */
@@ -43007,9 +43007,9 @@ export type EventPageResponse = {
                 hasStarted: boolean;
             };
             /**
-             * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+             * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
              */
-            closesAt: string;
+            closesAt: string | null;
             /**
              * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
              */
@@ -43824,9 +43824,9 @@ export type EventPageListResponse = {
                 hasStarted: boolean;
             };
             /**
-             * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+             * When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
              */
-            closesAt: string;
+            closesAt: string | null;
             /**
              * For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup.
              */

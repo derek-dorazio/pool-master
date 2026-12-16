@@ -49,6 +49,7 @@ import {
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
+import type { ContestTimes } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
 interface ContestRow {
@@ -234,17 +235,11 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
   };
 }
 
-/** A contest's lock and its real first start (#3079), as `findContestTimes` gives them. */
-export interface ContestTimesRow {
-  locksAt: Date | null;
-  startsAt: Date | null;
-}
-
 /** A contest with its events in the order their covered slots are played, read from `eventsById` (#713). */
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimesRow | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
   const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
   return {
@@ -307,7 +302,7 @@ export interface ContestEntrySummaryRow {
 export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimesRow | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
+  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
   detail?: ContestEntrySummaryRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
@@ -328,7 +323,7 @@ export function toContestListResponse(
     /** Each live weekly contest's slot taking picks now (`findOpenPickSlots`), by contest id. */
     openPickSlotIds: ReadonlyMap<string, string>;
     /** Each contest's lock and first start (`findContestTimes`), by contest id. */
-    times: ReadonlyMap<string, ContestTimesRow>;
+    times: ReadonlyMap<string, ContestTimes>;
     /** Whether the viewer can start an entry in each contest now (#2633), by contest id. */
     canEnter: ReadonlyMap<string, boolean>;
     /** The ids of the contests taking entries now (#2881, `filterEntriesOpen`). */

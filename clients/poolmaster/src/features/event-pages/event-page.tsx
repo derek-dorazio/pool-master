@@ -77,7 +77,7 @@ function EventPageContent({ page, nextUp }: { page: EventPageDto; nextUp: EventP
         {primary ? (
           <div className="flex flex-wrap gap-2" data-testid="event-page-when">
             <Chip>{formatDateDisplay(primary.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}</Chip>
-            <Chip data-testid="event-page-closes">{displayString('page.eventPages.eventEntriesClose', { when: formatDateTimeDisplay(primary.closesAt, displayPreferences) })}</Chip>
+            <Chip data-testid="event-page-closes">{primary.closesAt === null ? displayString('word.opensOnceGameTimeSet') : displayString('page.eventPages.eventEntriesClose', { when: formatDateTimeDisplay(primary.closesAt, displayPreferences) })}</Chip>
           </div>
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="event-page-between-seasons">

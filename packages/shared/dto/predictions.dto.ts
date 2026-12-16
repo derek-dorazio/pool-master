@@ -142,7 +142,7 @@ export const GamePicksResponseSchema = z.object({
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
-  canSubmit: z.boolean().describe('Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts.'),
+  canSubmit: z.boolean().describe('Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the week\'s lock (#3079).'),
   missedWeek: z.boolean().describe('Whether the caller\'s own entry missed the week (#2633): still in draft when the week\'s first game kicked off, so it takes no picks for the week. False for another team\'s entry. A client shows the missed-week notice only when this is true.'),
   canEdit: z.boolean().describe('Whether the caller can still change their entry\'s picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A client offers to change picks only when this is true.'),
   pickedCount: z.number().int().describe('How many of the games have a pick. Counted on the caller\'s own entry; on another team\'s, only revealed games are counted.'),

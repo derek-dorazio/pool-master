@@ -462,7 +462,7 @@ describe('Pick\'em contest entry page', () => {
     primeMocks({ week: pickEmWeekFixture({ games: missed }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted before the first kickoff · scores nothing');
+    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent('Not submitted before entries closed · scores nothing');
     expect(within(screen.getByTestId('pick-em-games')).queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
     expect(screen.queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument();

@@ -22,7 +22,7 @@ import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
+import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
   confidencePicks,
@@ -82,7 +82,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const shownSlot = weekSlots.find((slot) => slot.contestSeasonSlotId === requestedSlotId) ?? currentSlot(contest) ?? weekSlots.at(0) ?? null;
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
-  const eventStart = contestEventStart(contest.sport);
 
   const { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft } = useGamePicks({
     action: 'pickEm',
@@ -167,7 +166,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     : isOut
     ? outLine
     : gamePicks.missedWeek
-    ? isSurvivor ? displayString('page.contests.pickEmMissedOut', { eventStart }) : displayString('page.contests.pickEmMissedNothing', { eventStart })
+    ? isSurvivor ? displayString('page.contests.pickEmMissedOut') : displayString('page.contests.pickEmMissedNothing')
     : entryStatusLine({ closes, isOpen: canChange, locks, status: gamePicks.status });
 
   // The Name and submit card: the name, the tiebreaker while its game is open, and one button.

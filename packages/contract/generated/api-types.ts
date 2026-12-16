@@ -25514,7 +25514,7 @@ export interface components {
             status: "DRAFT" | "SUBMITTED";
             /** @description Whether the caller is on the entry's team, and so sees every pick on it. */
             ownEntry: boolean;
-            /** @description Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts. */
+            /** @description Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the week's lock (#3079). */
             canSubmit: boolean;
             /** @description Whether the caller's own entry missed the week (#2633): still in draft when the week's first game kicked off, so it takes no picks for the week. False for another team's entry. A client shows the missed-week notice only when this is true. */
             missedWeek: boolean;
@@ -34107,9 +34107,9 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+             * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
              */
-            closesAt: string;
+            closesAt: string | null;
             /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
             scoringProfile: {
                 /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
@@ -34643,9 +34643,9 @@ export interface components {
                 };
                 /**
                  * Format: date-time
-                 * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+                 * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
                  */
-                closesAt: string;
+                closesAt: string | null;
                 /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
                 scoringProfile: {
                     /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
@@ -35182,9 +35182,9 @@ export interface components {
                     };
                     /**
                      * Format: date-time
-                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
                      */
-                    closesAt: string;
+                    closesAt: string | null;
                     /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
                     scoringProfile: {
                         /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
@@ -35719,9 +35719,9 @@ export interface components {
                     };
                     /**
                      * Format: date-time
-                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
                      */
-                    closesAt: string;
+                    closesAt: string | null;
                     /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
                     scoringProfile: {
                         /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */
@@ -36272,9 +36272,9 @@ export interface components {
                     };
                     /**
                      * Format: date-time
-                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …".
+                     * @description When the offer's contest stops taking entries on the next slot: the setup's lock on its event (#3079: for a contest over several slots, its first covered slot's lock, never a game's start), as Create contest decides it (#2507). Show it as given: "Entries close …". Null while that slot has no lock yet: the offer is NOT_YET, and a screen says it opens once the game time is set.
                      */
-                    closesAt: string;
+                    closesAt: string | null;
                     /** @description For an offer whose setup scores players by a composite (a Clutch Card), its sport league's current scoring profile and weights: the one a new contest from this setup would copy, so a contest already created keeps its own. Null for every other setup. */
                     scoringProfile: {
                         /** @description The scoring profile's code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description). */

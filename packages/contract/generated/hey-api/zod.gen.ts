@@ -24008,7 +24008,7 @@ export const zEventPageOfferDto = z.object({
         endDate: z.iso.datetime().nullable(),
         hasStarted: z.boolean()
     }),
-    closesAt: z.iso.datetime(),
+    closesAt: z.iso.datetime().nullable(),
     scoringProfile: z.object({
         code: z.string(),
         weights: z.array(z.object({
@@ -24383,7 +24383,7 @@ export const zEventPageDto = z.object({
             endDate: z.iso.datetime().nullable(),
             hasStarted: z.boolean()
         }),
-        closesAt: z.iso.datetime(),
+        closesAt: z.iso.datetime().nullable(),
         scoringProfile: z.object({
             code: z.string(),
             weights: z.array(z.object({
@@ -24760,7 +24760,7 @@ export const zEventPageResponse = z.object({
                 endDate: z.iso.datetime().nullable(),
                 hasStarted: z.boolean()
             }),
-            closesAt: z.iso.datetime(),
+            closesAt: z.iso.datetime().nullable(),
             scoringProfile: z.object({
                 code: z.string(),
                 weights: z.array(z.object({
@@ -25132,7 +25132,7 @@ export const zEventPageResponse = z.object({
                 endDate: z.iso.datetime().nullable(),
                 hasStarted: z.boolean()
             }),
-            closesAt: z.iso.datetime(),
+            closesAt: z.iso.datetime().nullable(),
             scoringProfile: z.object({
                 code: z.string(),
                 weights: z.array(z.object({
@@ -25539,7 +25539,7 @@ export const zEventPageListResponse = z.object({
                 endDate: z.iso.datetime().nullable(),
                 hasStarted: z.boolean()
             }),
-            closesAt: z.iso.datetime(),
+            closesAt: z.iso.datetime().nullable(),
             scoringProfile: z.object({
                 code: z.string(),
                 weights: z.array(z.object({
