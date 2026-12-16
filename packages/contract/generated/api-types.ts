@@ -57003,7 +57003,7 @@ export interface operations {
                     "application/json": components["schemas"]["StandingAdminOverridesResponse"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -57012,7 +57012,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -57021,7 +57021,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description Standard API error envelope. */
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             429: {
                 headers: {
                     [name: string]: unknown;

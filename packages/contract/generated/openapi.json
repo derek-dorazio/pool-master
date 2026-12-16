@@ -138819,7 +138819,7 @@
             }
           },
           "401": {
-            "description": "Standard API error envelope.",
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -138829,7 +138829,7 @@
             }
           },
           "403": {
-            "description": "Standard API error envelope.",
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
             "content": {
               "application/json": {
                 "schema": {
@@ -138839,7 +138839,7 @@
             }
           },
           "429": {
-            "description": "Standard API error envelope.",
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
             "content": {
               "application/json": {
                 "schema": {
