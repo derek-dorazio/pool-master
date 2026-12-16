@@ -1046,6 +1046,7 @@ export const enUS = {
       SPORT_EVENT_LIVE_STANDINGS: 'Live standings (event)',
       CONTEST_LIVE_STANDINGS: 'Live standings',
       SPORT_EVENT_STILL_DRAFT_EMAILS: 'Event still in draft emails',
+      MOVE_ENDED_PLANS_TO_FREE: 'Ended previews moved to Free',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

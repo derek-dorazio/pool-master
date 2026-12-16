@@ -106818,7 +106818,8 @@
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
               "REOPEN_VOIDED_ENTRY_WEEKS",
-              "TELL_SETTLED_EVENT_START"
+              "TELL_SETTLED_EVENT_START",
+              "MOVE_ENDED_PLANS_TO_FREE"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -107196,7 +107197,8 @@
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
                     "REOPEN_VOIDED_ENTRY_WEEKS",
-                    "TELL_SETTLED_EVENT_START"
+                    "TELL_SETTLED_EVENT_START",
+                    "MOVE_ENDED_PLANS_TO_FREE"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -107539,7 +107541,8 @@
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",
                   "REOPEN_VOIDED_ENTRY_WEEKS",
-                  "TELL_SETTLED_EVENT_START"
+                  "TELL_SETTLED_EVENT_START",
+                  "MOVE_ENDED_PLANS_TO_FREE"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

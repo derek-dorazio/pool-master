@@ -10,7 +10,7 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -21,11 +21,14 @@ import { standardPricingIn } from '../../support/budget-pricing';
 import { rowLocksOver } from '../../support/lock-code';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
+/** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
+let PROVIDER_ROW_ID: string;
+
 // Tiers and prices made from the feed after each field sync (#1822), against real Postgres: the
 // valuations and the event's pricing values written through the adapters, a hand edit kept, a
 // released event left alone, and a cost in statements that does not grow with the field.
 
-beforeAll(() => setupIntegrationTests());
+beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
@@ -52,7 +55,7 @@ async function syncedEvent(golfers: number, status: SportEventStatus = SportEven
     data: [1, 2].map((tierNumber) => ({ sportEventSlotId: tierSet.id, tierKey: `tier-${tierNumber}`, tierNumber })),
   });
   // The provider's id for the event (#2004), which a field sync names it by.
-  const ref = { sportEventId: event.id, providerId: 'balldontlie', externalId: `valuation-${event.id}` };
+  const ref = { sportEventId: event.id, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: `valuation-${event.id}` };
   await mapEventToProvider(getPrisma(), event.id, { providerId: ref.providerId, externalId: ref.externalId });
   return { event, field, ref };
 }

@@ -21,7 +21,6 @@ import {
   ProviderSyncFindingStatus,
   ProviderSyncKind,
   ProviderSyncRunStatus,
-  providerSourceIdOf,
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
   RESETTLE_FINDING_KINDS,
@@ -374,7 +373,7 @@ describe('ProviderSyncFindingService raising', () => {
 
     await findings.raiseUnmappedParticipants({
       sportLeagueId: LEAGUE.id,
-      providerSourceId: providerSourceIdOf(PROVIDER.code),
+      providerRowId: PROVIDER.id,
       participants: [{ externalId: 'golfer-9', name: 'Avery Hart' }, { externalId: 'golfer-10', name: null }],
     });
 
@@ -387,18 +386,9 @@ describe('ProviderSyncFindingService raising', () => {
   it('raises nothing when every feed id is mapped', async () => {
     const { findings, table } = service();
 
-    await findings.raiseUnmappedParticipants({ sportLeagueId: LEAGUE.id, providerSourceId: providerSourceIdOf(PROVIDER.code), participants: [] });
+    await findings.raiseUnmappedParticipants({ sportLeagueId: LEAGUE.id, providerRowId: PROVIDER.id, participants: [] });
 
     expect(table.raised).toEqual([]);
-  });
-
-  it('raises nothing, and logs a warning, for a feed with no Provider row to map from', async () => {
-    const { findings, table, logger } = service();
-
-    await findings.raiseUnmappedParticipants({ sportLeagueId: LEAGUE.id, providerSourceId: 'mock-contest-feed', participants: [{ externalId: 'x', name: null }] });
-
-    expect(table.raised).toEqual([]);
-    expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.unmappedWithoutProvider' }), expect.any(String));
   });
 
   it('logs ingestion.syncFinding.errorOpened for each ERROR the raise opens, which the alarm counts, and not for a WARNING', async () => {
@@ -460,7 +450,7 @@ describe('ProviderSyncFindingService findings about a root admin\'s overrides (#
   it('raises one WARNING naming each override an automatic write flagged: FEED_DISAGREES_WITH_OVERRIDE for a held correction, ADMIN_FILL_REPLACED for a replaced fill', async () => {
     const { findings, table } = service();
 
-    await findings.raiseOverrideFlags(providerSourceIdOf(PROVIDER.code), {
+    await findings.raiseOverrideFlags(PROVIDER.id, {
       sportLeagueId: LEAGUE.id,
       sportEventId: 'event-1',
       flags: [{ overrideId: 'override-1', flag: AutoWriteFlag.FEED_DISAGREES }, { overrideId: 'override-2', flag: AutoWriteFlag.FILL_REPLACED }],
@@ -473,11 +463,10 @@ describe('ProviderSyncFindingService findings about a root admin\'s overrides (#
     ]]);
   });
 
-  it('raises nothing for a write that flagged no override, or for a source with no Provider row', async () => {
+  it('raises nothing for a write that flagged no override', async () => {
     const { findings, table } = service();
 
-    await findings.raiseOverrideFlags(providerSourceIdOf(PROVIDER.code), { sportLeagueId: LEAGUE.id, sportEventId: 'event-1', flags: [] });
-    await findings.raiseOverrideFlags('mock-contest-feed', { sportLeagueId: LEAGUE.id, sportEventId: 'event-1', flags: [{ overrideId: 'override-1', flag: AutoWriteFlag.FEED_DISAGREES }] });
+    await findings.raiseOverrideFlags(PROVIDER.id, { sportLeagueId: LEAGUE.id, sportEventId: 'event-1', flags: [] });
 
     expect(table.raised).toEqual([]);
   });
@@ -508,26 +497,23 @@ describe('ProviderSyncFindingService findings about a root admin\'s overrides (#
   });
 });
 
-describe('ProviderSyncFindingService findings a sync raises and resolves by its feed\'s source id', () => {
-  const SOURCE = providerSourceIdOf(PROVIDER.code);
+describe('ProviderSyncFindingService findings a sync raises and resolves under the Provider row it read (#3406)', () => {
   const raise = { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerValue: 'g1', providerValueName: null };
 
-  it('raises each against the source\'s Provider row, and raises none for a source with no Provider row or for nothing to raise', async () => {
+  it('raises each under the Provider row given, and raises none for nothing to raise', async () => {
     const { findings, table } = service();
 
-    await findings.raiseOfSource(SOURCE, [raise]);
-    await findings.raiseOfSource('mock-contest-feed', [raise]);
-    await findings.raiseOfSource(SOURCE, []);
+    await findings.raiseOfProvider(PROVIDER.id, [raise]);
+    await findings.raiseOfProvider(PROVIDER.id, []);
 
     expect(table.raised).toEqual([[{ ...raise, providerId: PROVIDER.id }]]);
   });
 
-  it('resolves the Provider\'s load overdue findings no longer held but for the leagues and sync kinds still overdue, and those a load of a kind is for, asking nothing for a source with no Provider row or a load for no league', async () => {
+  it('resolves the Provider\'s load overdue findings no longer held but for the leagues and sync kinds still overdue, and those a load of a kind is for, asking nothing for a load for no league', async () => {
     const { findings, table } = service();
     const held = [{ sportLeagueId: LEAGUE.id, syncKind: ProviderSyncKind.SCORES }];
 
-    await findings.resolveLoadOverdueNoLongerHeld(SOURCE, held);
-    await findings.resolveLoadOverdueNoLongerHeld('mock-contest-feed', held);
+    await findings.resolveLoadOverdueNoLongerHeld(PROVIDER.id, held);
     await findings.resolveLoadOverdueOfLoad(PROVIDER.id, { sportLeagueIds: [LEAGUE.id], syncKind: ProviderSyncKind.FIELD });
     await findings.resolveLoadOverdueOfLoad(PROVIDER.id, { sportLeagueIds: [], syncKind: ProviderSyncKind.FIELD });
 
@@ -537,17 +523,14 @@ describe('ProviderSyncFindingService findings a sync raises and resolves by its 
     ]);
   });
 
-  it('resolves the Provider\'s open Game findings and league findings no longer held, and the subjects a finding moved from, asking nothing for a source with no Provider row', async () => {
+  it('resolves the Provider\'s open Game findings and league findings no longer held, and the subjects a finding moved from, asking nothing for no subjects', async () => {
     const { findings, table } = service();
     const subjects = [{ sportEventId: 'event-1', providerValue: 'g1', participantId: null }];
 
-    await findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, SOURCE, ['g1']);
-    await findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, SOURCE, [LEAGUE.id]);
-    await findings.resolveMovedSubjectsOfSource(SOURCE, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects });
-    await findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, 'mock-contest-feed', ['g1']);
-    await findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, 'mock-contest-feed', [LEAGUE.id]);
-    await findings.resolveMovedSubjectsOfSource('mock-contest-feed', { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects });
-    await findings.resolveMovedSubjectsOfSource(SOURCE, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects: [] });
+    await findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, PROVIDER.id, ['g1']);
+    await findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, PROVIDER.id, [LEAGUE.id]);
+    await findings.resolveMovedSubjectsOfProvider(PROVIDER.id, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects });
+    await findings.resolveMovedSubjectsOfProvider(PROVIDER.id, { kind: ProviderSyncFindingKind.GAME_MOVED, sportLeagueId: LEAGUE.id, subjects: [] });
 
     expect(table.resolved).toEqual([
       { resolveOpenOfProviderExceptValues: { kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId: PROVIDER.id, exceptProviderValues: ['g1'] } },
@@ -558,13 +541,12 @@ describe('ProviderSyncFindingService findings a sync raises and resolves by its 
 });
 
 describe('ProviderSyncFindingService resolving what a sync found fixed (#2476)', () => {
-  it('resolves an event\'s OPEN findings about the Games a sync found fixed, and touches none for no Game or an unknown source', async () => {
+  it('resolves an event\'s OPEN findings about the Games a sync found fixed, and touches none for no Game', async () => {
     const { findings, table } = service();
     const input = { kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerValues: ['g1'] };
 
-    await findings.resolveOfEventValuesOfSource(providerSourceIdOf(PROVIDER.code), input);
-    await findings.resolveOfEventValuesOfSource(providerSourceIdOf(PROVIDER.code), { ...input, providerValues: [] });
-    await findings.resolveOfEventValuesOfSource('mock-contest-feed', input);
+    await findings.resolveOfEventValuesOfProvider(PROVIDER.id, input);
+    await findings.resolveOfEventValuesOfProvider(PROVIDER.id, { ...input, providerValues: [] });
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventValues: { ...input, providerId: PROVIDER.id } }]);
   });
@@ -619,7 +601,7 @@ describe('ProviderSyncFindingService league resolves by source', () => {
   it('resolves only the named league\'s open findings of the kind against the Provider the source id names', async () => {
     const { findings, table } = service();
 
-    await findings.resolveOfLeagueOfSource(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl' });
+    await findings.resolveOfLeagueOfProvider(PROVIDER.id, { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl' });
 
     expect(table.resolved).toEqual([{ resolveOpenOfLeagueAtProvider: { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl', providerId: PROVIDER.id } }]);
   });
@@ -628,17 +610,16 @@ describe('ProviderSyncFindingService league resolves by source', () => {
     const { findings, table } = service();
     const runStartedAt = new Date('2026-12-05T00:00:00Z');
 
-    await findings.resolveOfLeagueOfSourceNotSeenSince(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', lastSeenBefore: runStartedAt });
+    await findings.resolveOfLeagueOfProviderNotSeenSince(PROVIDER.id, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', lastSeenBefore: runStartedAt });
 
     expect(table.resolved).toEqual([{ resolveOpenOfLeagueAtProvider: { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', providerId: PROVIDER.id, lastSeenBefore: runStartedAt } }]);
   });
 
-  it('resolves the Provider\'s slot findings of the kind given but those of the Season slots still holding it, and none for a source id no Provider row has', async () => {
+  it('resolves the Provider\'s slot findings of the kind given but those of the Season slots still holding it', async () => {
     const { findings, table } = service();
 
-    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerSourceIdOf(PROVIDER.code), ['week-9']);
-    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.START_TIME_MISSING, providerSourceIdOf(PROVIDER.code), ['week-10']);
-    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, 'mock-contest-feed', ['week-9']);
+    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, PROVIDER.id, ['week-9']);
+    await findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.START_TIME_MISSING, PROVIDER.id, ['week-10']);
 
     expect(table.resolved).toEqual([
       { resolveOpenOfProviderExceptSlots: { kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId: PROVIDER.id, exceptSeasonSlotIds: ['week-9'] } },
@@ -646,19 +627,11 @@ describe('ProviderSyncFindingService league resolves by source', () => {
     ]);
   });
 
-  it('resolves nothing for a source id no Provider row has', async () => {
+  it('turns the open findings of the given provider values to the new severity under the Provider row given, and touches none when no value is given', async () => {
     const { findings, table } = service();
 
-    await expect(findings.resolveOfLeagueOfSource('mock-contest-feed', { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl' })).resolves.toBe(0);
-
-    expect(table.resolved).toEqual([]);
-  });
-
-  it('turns the open findings of the given provider values to the new severity against the source\'s Provider, and touches none when no value is given', async () => {
-    const { findings, table } = service();
-
-    await findings.escalateOfSource(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerValues: ['players'], severity: ProviderSyncFindingSeverity.WARNING });
-    await findings.escalateOfSource(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerValues: [], severity: ProviderSyncFindingSeverity.WARNING });
+    await findings.escalateOfProvider(PROVIDER.id, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerValues: ['players'], severity: ProviderSyncFindingSeverity.WARNING });
+    await findings.escalateOfProvider(PROVIDER.id, { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerValues: [], severity: ProviderSyncFindingSeverity.WARNING });
 
     expect(table.escalated).toEqual([{
       question: { kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId: 'pga', providerId: PROVIDER.id, providerValues: ['players'] },
@@ -667,41 +640,31 @@ describe('ProviderSyncFindingService league resolves by source', () => {
   });
 });
 
-describe('ProviderSyncFindingService league questions by source (#2979)', () => {
-  const source = providerSourceIdOf(PROVIDER.code);
+describe('ProviderSyncFindingService league questions under the Provider row (#2979, #3406)', () => {
   const league = { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: 'pga' };
   const asked = [
-    { name: 'resolveValuesOfSource', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveValuesOfSource(from, { ...league, providerValues: ['masters'] }), question: { resolveOpenOfLeagueValues: { ...league, providerId: PROVIDER.id, providerValues: ['masters'] } } },
-    { name: 'resolveValuesWithoutEventOfSource', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveValuesWithoutEventOfSource(from, { ...league, providerValues: ['2027'] }), question: { resolveOpenOfLeagueWithoutEventValues: { ...league, providerId: PROVIDER.id, providerValues: ['2027'] } } },
-    { name: 'resolveOfSourceExceptValues', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveOfSourceExceptValues(from, { ...league, exceptProviderValues: ['63'] }), question: { resolveOpenOfLeagueExceptValues: { ...league, providerId: PROVIDER.id, exceptProviderValues: ['63'] } } },
-    { name: 'resolveSlotsOfSource', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveSlotsOfSource(from, { ...league, seasonSlotIds: ['final'] }), question: { resolveOpenOfLeagueSlots: { ...league, providerId: PROVIDER.id, seasonSlotIds: ['final'] } } },
+    { name: 'resolveValuesOfProvider', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveValuesOfProvider(from, { ...league, providerValues: ['masters'] }), question: { resolveOpenOfLeagueValues: { ...league, providerId: PROVIDER.id, providerValues: ['masters'] } } },
+    { name: 'resolveValuesWithoutEventOfProvider', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveValuesWithoutEventOfProvider(from, { ...league, providerValues: ['2027'] }), question: { resolveOpenOfLeagueWithoutEventValues: { ...league, providerId: PROVIDER.id, providerValues: ['2027'] } } },
+    { name: 'resolveOfProviderExceptValues', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveOfProviderExceptValues(from, { ...league, exceptProviderValues: ['63'] }), question: { resolveOpenOfLeagueExceptValues: { ...league, providerId: PROVIDER.id, exceptProviderValues: ['63'] } } },
+    { name: 'resolveSlotsOfProvider', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveSlotsOfProvider(from, { ...league, seasonSlotIds: ['final'] }), question: { resolveOpenOfLeagueSlots: { ...league, providerId: PROVIDER.id, seasonSlotIds: ['final'] } } },
     {
-      name: 'resolveSeasonValueOfSourceExceptSlots',
-      ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveSeasonValueOfSourceExceptSlots(from, { ...league, providerValue: '2027', exceptSeasonSlotIds: ['week-3'] }),
+      name: 'resolveSeasonValueOfProviderExceptSlots',
+      ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveSeasonValueOfProviderExceptSlots(from, { ...league, providerValue: '2027', exceptSeasonSlotIds: ['week-3'] }),
       question: { resolveOpenOfSeasonValueExceptSlots: { ...league, providerId: PROVIDER.id, providerValue: '2027', exceptSeasonSlotIds: ['week-3'] } },
     },
     {
-      name: 'resolveSeasonEventsOfSourceExceptValues',
-      ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveSeasonEventsOfSourceExceptValues(from, { ...league, sportLeagueSeasonId: 'season-2027', exceptProviderValues: ['open'] }),
+      name: 'resolveSeasonEventsOfProviderExceptValues',
+      ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveSeasonEventsOfProviderExceptValues(from, { ...league, sportLeagueSeasonId: 'season-2027', exceptProviderValues: ['open'] }),
       question: { resolveOpenOfSeasonEventsExceptValues: { ...league, providerId: PROVIDER.id, sportLeagueSeasonId: 'season-2027', exceptProviderValues: ['open'] } },
     },
   ];
 
-  it.each(asked)('$name asks its own repository question at the Provider the source id names, and none for a source with no Provider row', async ({ ask, question }) => {
+  it.each(asked)('$name asks its own repository question at the Provider row given', async ({ ask, question }) => {
     const { findings, table } = service();
 
-    await ask(findings, source);
-    await expect(ask(findings, 'mock-contest-feed')).resolves.toBe(0);
+    await ask(findings, PROVIDER.id);
 
     expect(table.resolved).toEqual([question]);
-  });
-
-  it('resolves nothing last seen before a run for a source with no Provider row', async () => {
-    const { findings, table } = service();
-
-    await expect(findings.resolveOfLeagueOfSourceNotSeenSince('mock-contest-feed', { ...league, lastSeenBefore: NOW })).resolves.toBe(0);
-
-    expect(table.resolved).toEqual([]);
   });
 });
 
@@ -715,15 +678,6 @@ describe('ProviderSyncFindingService for a provider switch\'s re-map (#2032)', (
 
     expect([...held]).toEqual(['33']);
     expect(asked).toEqual([{ kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, providerValues: ['33', '34'] }]);
-  });
-
-  it('resolves the league\'s open findings of the kind against the Provider that the run did not raise again, on any event or none', async () => {
-    const { findings, table } = service();
-    const runStartedAt = new Date(NOW.getTime() - 60_000);
-
-    await findings.resolveLeagueKindOfProviderNotSeenSince({ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, runStartedAt });
-
-    expect(table.resolved).toEqual([{ resolveOpenOfLeagueAtProvider: { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, lastSeenBefore: runStartedAt } }]);
   });
 });
 
@@ -789,7 +743,7 @@ describe('ProviderSyncFindingService raising a correction to a settled slot (#30
 
     await findings.raise([slotRaise(ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, 'slot-1')]);
     await findings.raise([slotRaise(ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, 'slot-1')]);
-    await findings.raiseUnmappedParticipants({ sportLeagueId: LEAGUE.id, providerSourceId: providerSourceIdOf(PROVIDER.code), participants: [{ externalId: 'golfer-9', name: 'Avery Hart' }] });
+    await findings.raiseUnmappedParticipants({ sportLeagueId: LEAGUE.id, providerRowId: PROVIDER.id, participants: [{ externalId: 'golfer-9', name: 'Avery Hart' }] });
 
     expect(table.raisedJobs).toEqual([[], [], []]);
   });
@@ -849,12 +803,11 @@ describe('ProviderSyncFindingService event checks (#1999)', () => {
     expect(table.resolved).toEqual([{ resolveOpenOfEventAtProvider: check }]);
   });
 
-  it('checks an event for a feed known by its source id under the feed\'s Provider row, and checks nothing for a feed with none', async () => {
+  it('checks an event under the Provider row the sync read', async () => {
     const { findings, table } = service();
-    const bySource = { kind: check.kind, sportLeagueId: check.sportLeagueId, sportEventId: check.sportEventId };
+    const byRow = { kind: check.kind, sportLeagueId: check.sportLeagueId, sportEventId: check.sportEventId };
 
-    await findings.checkEventOfSource({ ...bySource, providerSourceId: providerSourceIdOf(PROVIDER.code), found: false });
-    await findings.checkEventOfSource({ ...bySource, providerSourceId: 'mock-contest-feed', found: true });
+    await findings.checkEventOfProvider({ ...byRow, providerRowId: PROVIDER.id, found: false });
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventAtProvider: check }]);
     expect(table.raised).toEqual([]);
@@ -913,12 +866,12 @@ describe('ProviderSyncFindingService run outcome checks (#2092)', () => {
 
 describe('ProviderSyncFindingService event participant checks (#2223)', () => {
   const subject = { kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME, sportLeagueId: 'ncaamf', sportEventId: 'bowls', providerId: PROVIDER.id };
-  const bySource = { kind: subject.kind, sportLeagueId: subject.sportLeagueId, sportEventId: subject.sportEventId, providerSourceId: providerSourceIdOf(PROVIDER.code) };
+  const byRow = { kind: subject.kind, sportLeagueId: subject.sportLeagueId, sportEventId: subject.sportEventId, providerRowId: PROVIDER.id };
 
   it('raises a WARNING per participant found, named by its feed id and name, and resolves the event\'s other open findings of the kind', async () => {
     const { findings, table } = service();
 
-    await findings.checkEventParticipantsOfSource({ ...bySource, found: [{ externalId: 'team-7', name: 'Ducks' }, { externalId: 'team-9', name: 'Hoosiers' }] });
+    await findings.checkEventParticipantsOfProvider({ ...byRow, found: [{ externalId: 'team-7', name: 'Ducks' }, { externalId: 'team-9', name: 'Hoosiers' }] });
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventAtProviderExceptValues: { ...subject, exceptProviderValues: ['team-7', 'team-9'] } }]);
     expect(table.raised).toEqual([[
@@ -930,18 +883,9 @@ describe('ProviderSyncFindingService event participant checks (#2223)', () => {
   it('resolves every open finding of the kind on the event when none is found, and raises nothing', async () => {
     const { findings, table } = service();
 
-    await findings.checkEventParticipantsOfSource({ ...bySource, found: [] });
+    await findings.checkEventParticipantsOfProvider({ ...byRow, found: [] });
 
     expect(table.resolved).toEqual([{ resolveOpenOfEventAtProviderExceptValues: { ...subject, exceptProviderValues: [] } }]);
-    expect(table.raised).toEqual([]);
-  });
-
-  it('checks nothing for a feed with no Provider row', async () => {
-    const { findings, table } = service();
-
-    await findings.checkEventParticipantsOfSource({ ...bySource, providerSourceId: 'mock-contest-feed', found: [{ externalId: 'team-7', name: 'Ducks' }] });
-
-    expect(table.resolved).toEqual([]);
     expect(table.raised).toEqual([]);
   });
 });

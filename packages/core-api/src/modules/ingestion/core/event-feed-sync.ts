@@ -87,9 +87,13 @@ export interface EventSyncRequest {
   kinds: EventSyncKind[];
 }
 
-/** The event a feed run writes into (#2182): the one its sync is about. */
+/**
+ * The event a feed run writes into (#2182): the one its sync is about, and the Provider row its
+ * feed scope joined (#3406), which its findings are raised against.
+ */
 export interface EventFeedScope {
   sportEventId: string;
+  providerRowId: string;
 }
 
 /**
@@ -155,7 +159,7 @@ export class EventFeedSync {
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Polling live scores for event');
     const provider = this.registry.forEvent(scope);
-    if (!provider) {
+    if (!provider || scope === null) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for live score polling');
       return createFailedJob('EVENT_LIVE_SCORES_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
     }
@@ -170,7 +174,7 @@ export class EventFeedSync {
         category: result.category,
         updatesReturned: updateCount,
       }, 'Provider returned live scores');
-      const persistenceResult = await this.callbacks.onLiveScores(result, { sportEventId, providerId: provider.providerId });
+      const persistenceResult = await this.callbacks.onLiveScores(result, { sportEventId, providerRowId: scope.providerLeague.provider.id, providerId: provider.providerId });
       const writeDiagnostics = persistenceResult.writeDiagnostics;
       const updatesPersisted = persistenceResult.updatesPersisted;
       const updatesSkipped = persistenceResult.updatesSkipped;
@@ -211,7 +215,7 @@ export class EventFeedSync {
   ): Promise<IngestionJobRecord> {
     this.logger?.debug({ sport, providerId, eventId, sportEventId }, 'Running participant sync for event');
     const provider = this.registry.forEvent(scope);
-    if (!provider) {
+    if (!provider || scope === null) {
       this.logger?.warn({ sport, providerId, eventId }, 'No provider registered for event participant sync');
       return createFailedJob('EVENT_PARTICIPANTS_SYNC', providerId, sport, 'No provider registered', eventId, this.now());
     }
@@ -223,7 +227,7 @@ export class EventFeedSync {
         throw new Error(`Provider returned no event detail for event ${eventId}`);
       }
 
-      const { writeDiagnostics } = await this.callbacks.onEventDetail(detail, { sportEventId });
+      const { writeDiagnostics } = await this.callbacks.onEventDetail(detail, { sportEventId, providerRowId: scope.providerLeague.provider.id });
       this.logger?.info({
         sport,
         eventId,

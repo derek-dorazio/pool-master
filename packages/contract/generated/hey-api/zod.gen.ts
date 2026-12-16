@@ -30242,7 +30242,8 @@ export const zActivityJobDto = z.object({
         'DRAW_SWEEPSTAKES',
         'CHECK_PROVIDER_FINDINGS',
         'REOPEN_VOIDED_ENTRY_WEEKS',
-        'TELL_SETTLED_EVENT_START'
+        'TELL_SETTLED_EVENT_START',
+        'MOVE_ENDED_PLANS_TO_FREE'
     ]),
     kind: z.enum([
         'SYNC',
@@ -30377,7 +30378,8 @@ export const zActivityListResponse = z.object({
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
             'REOPEN_VOIDED_ENTRY_WEEKS',
-            'TELL_SETTLED_EVENT_START'
+            'TELL_SETTLED_EVENT_START',
+            'MOVE_ENDED_PLANS_TO_FREE'
         ]),
         kind: z.enum([
             'SYNC',
@@ -30501,7 +30503,8 @@ export const zActivityJobResponse = z.object({
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
             'REOPEN_VOIDED_ENTRY_WEEKS',
-            'TELL_SETTLED_EVENT_START'
+            'TELL_SETTLED_EVENT_START',
+            'MOVE_ENDED_PLANS_TO_FREE'
         ]),
         kind: z.enum([
             'SYNC',

@@ -35,7 +35,7 @@ import {
   getApp,
   getPrisma,
   integrationSettlementWiring,
-  integrationSlotStatuses,
+  integrationAdminSlotStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
   type TestUserResult,
@@ -245,7 +245,7 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
     async moveSlot(seasonSlotId: string, toStatus: SeasonSlotStatus) {
       // Play begins once the clock passes the slot's kickoffs: its card goes live at their lock (#3078).
       if (toStatus === SeasonSlotStatus.IN_PROGRESS) await passSlotKickoffs(getPrisma(), playoff.event.id, seasonSlotId);
-      await integrationSlotStatuses().setSlotStatus({ sportEventId: playoff.event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
+      await integrationAdminSlotStatuses().setSlotStatus({ sportEventId: playoff.event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
       await drainBackgroundJobs();
     },
     /** The entry's total on the live leaderboard. */

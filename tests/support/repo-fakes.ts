@@ -225,6 +225,7 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     extendPlanRenewal: jest.fn().mockImplementation(async (id: string, change: { renewsAt: Date }) => ({ id, planRenewsAt: change.renewsAt })),
     extendRunningPlanRenewals: jest.fn().mockResolvedValue(0),
     findPlansEndingBetween: many(),
+    hasEndedPlans: jest.fn().mockResolvedValue(false),
     moveEndedPlansToFree: jest.fn().mockResolvedValue([]),
     ...overrides,
   };
