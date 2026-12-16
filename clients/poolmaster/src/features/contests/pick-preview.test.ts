@@ -47,6 +47,7 @@ function previewGame(matchNumber: number, pick: PreviewGame['pick'] = null): Pre
     isFinal: false,
     kickoff: '2099-09-13T17:00:00.000Z',
     kickoffScheduled: true,
+    locksAt: null,
     status: 'SCHEDULED',
     isNeutralSite: false,
     seedGroupId: null,

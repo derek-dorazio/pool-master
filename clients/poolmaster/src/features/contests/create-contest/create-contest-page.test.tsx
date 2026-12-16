@@ -1513,7 +1513,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
     expect(screen.getByTestId('contest-scoring-place-points')).toHaveValue('5, 3, 1');
     expect(screen.getByTestId('contest-scoring-did-not-finish-points')).toHaveValue(0);
     fireEvent.click(screen.getByTestId('create-contest-event-help'));
-    expect(screen.getByTestId('create-contest-event-help-callout')).toHaveTextContent('Entries close at the post time.');
+    expect(screen.getByTestId('create-contest-event-help-callout')).toHaveTextContent('Entries close just before the post time.');
     expect(screen.getByTestId('contest-members-will-see')).toHaveTextContent(
       'Pick 1 horse from each of 3 tiers. Every score counts. Points by finishing place: 5, 3, 1. 1 entry per member.',
     );

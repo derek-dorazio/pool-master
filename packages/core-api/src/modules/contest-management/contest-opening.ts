@@ -46,9 +46,10 @@ export interface ContestOpeningWindow {
   /** Why it is NOT_YET or CLOSED; null when OPEN, or CLOSED because the event no longer exists. */
   reason: ContestOpeningReason | null;
   /**
-   * The setup's cutoff on the event, ahead of now: the start of the slot it starts at (the event's
-   * start without one), or for squares the next game's kickoff (after which another game may still
-   * take one). Null when CLOSED, and when the slot it starts at has no start yet on an event under way.
+   * The setup's lock on the event, ahead of now (#3079): the lock of the slot it starts at, or for
+   * squares the next game's lock (after which another game may still take one). Never a start: null
+   * when CLOSED, with no start slot, and while the slot it starts at has no lock yet, which takes no
+   * entries until it has one.
    */
   closesAt: Date | null;
 }
@@ -163,13 +164,10 @@ export async function contestOpening(
       return { opening: ContestOpening.CLOSED, reason: ContestOpeningReason.NO_GAME_LEFT, closesAt: null };
     }
     closesAt = kickoff;
-  } else if (window === undefined) {
-    // With no start slot, its window is the event's own, which the event row has already found still ahead.
-    closesAt = sportEvent.startDate;
   } else {
-    // The slot it starts at, which the event row has found still ahead. A slot with no start yet
-    // closes at the event's start while that is ahead, and names no time on an event under way.
-    closesAt = window.startDate ?? (hasSportEventStarted(sportEvent, now) ? null : sportEvent.startDate);
+    // The lock of the slot it starts at (#3079), which the event row has found still ahead; none
+    // while that slot has no lock yet, and none with no start slot: a start is never a lock.
+    closesAt = window?.startDate ?? null;
   }
   if (eventRow.opening === ContestOpening.NOT_YET) {
     return { opening: ContestOpening.NOT_YET, reason: eventRow.reason, closesAt };

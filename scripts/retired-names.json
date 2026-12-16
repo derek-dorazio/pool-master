@@ -507,7 +507,13 @@
     "useLeaderboardEventGames": "epic #3017: #3140: PickEmLeaderboardResponse.currentWeekGames, the board's current week games from the API",
     "useEventGamesQuery": "epic #3017: #3140: GamePicksResponse.games carry each side's team, score and outcome, so a week's games read no event of their own",
     "useEventTeamNamesQuery": "epic #3017: #3140: a week's games name their teams (GamePickTeamDto.shortName), so no field read names them",
-    "isLineupComplete": "epic #3017: #3162: the room's isComplete comes from the API selection state; the web never recounts it"
+    "isLineupComplete": "epic #3017: #3162: the room's isComplete comes from the API selection state; the web never recounts it",
+    "describeBracketClose": "epic #3074: #3079: the contest's locksAt from the API",
+    "listedContestStartsAt": "epic #3074: #3079: the contest's locksAt from the API",
+    "picksCloseInRound": "epic #3074: #3079: the contest's locksAt from the API; each game's locksAt",
+    "laterBracketFirstRound": "epic #3074: #3079: the contest's locksAt from the API",
+    "entriesCloseAtFirstGame": "epic #3074: #3079: the contest's locksAt, or word.opensOnceGameTimeSet while it has none",
+    "entryTheEventStart": "epic #3074: #3079: the contest's or week's lock from the API"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1015,5 +1021,11 @@
   "useLeaderboardEventGames": 0,
   "useEventGamesQuery": 0,
   "useEventTeamNamesQuery": 0,
-  "isLineupComplete": 0
+  "isLineupComplete": 0,
+  "describeBracketClose": 0,
+  "listedContestStartsAt": 0,
+  "picksCloseInRound": 0,
+  "laterBracketFirstRound": 0,
+  "entriesCloseAtFirstGame": 0,
+  "entryTheEventStart": 0
 }

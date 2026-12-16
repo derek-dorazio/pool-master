@@ -135,6 +135,10 @@ function PickEmGameCard({
               <Lock aria-hidden size={13} />
               {displayString('page.contests.gamesLocked')}
             </span>
+          ) : game.locksAt ? (
+            <span data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-locks`}>
+              {displayString('page.contests.gamesLocksAt', { when: formatDateTimeDisplay(game.locksAt, displayPreferences) })}
+            </span>
           ) : null}
           {outcome ? <Chip data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-outcome`} tone={outcome.tone}>{outcome.label}</Chip> : null}
         </>

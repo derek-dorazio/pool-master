@@ -159,6 +159,7 @@ import {
   areEventPicksRevealed,
   areMatchPicksRevealed,
   contestCutoff,
+  cutoffFirstStart,
   cutoffTiming,
   type ContestCutoff,
   type EventTiming,
@@ -459,10 +460,10 @@ export class ContestService {
    * Each event's timing as the contest's window runs on it (#721): its first covered Game's
    * (#2013), or for squares its Game's kickoff (#711). Only squares reads its rules for it.
    */
-  private async findContestWindows<Event extends SportEvent>(contest: Contest, events: readonly Event[]): Promise<Array<{ event: Event; window: EventTiming }>> {
+  private async findContestWindows<Event extends SportEvent>(contest: Contest, events: readonly Event[]): Promise<Array<EventWindow<Event>>> {
     const cutoff = (await this.findCutoffs([contest])).get(contest.id);
     const games = cutoff === undefined || events.length === 0 ? [] : await this.deps.matches.findBySportEvents(events.map((event) => event.id));
-    return eventWindows(events, cutoff ?? contestCutoff(undefined, contest), games);
+    return eventWindows(events, contest, cutoff ?? contestCutoff(undefined, contest), games);
   }
 
   /**
@@ -473,11 +474,11 @@ export class ContestService {
   private async findWindowsOfContests<Event extends SportEvent>(
     contests: readonly Contest[],
     eventsOf: (contest: Contest) => readonly Event[],
-  ): Promise<Map<string, Array<{ event: Event; window: EventTiming }>>> {
+  ): Promise<Map<string, Array<EventWindow<Event>>>> {
     const cutoffs = await this.findCutoffs(contests);
     const gameEventIds = contests.filter((contest) => cutoffs.has(contest.id)).flatMap((contest) => eventsOf(contest).map((event) => event.id));
     const games = gameEventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents([...new Set(gameEventIds)]);
-    return new Map(contests.map((contest) => [contest.id, eventWindows(eventsOf(contest), cutoffs.get(contest.id) ?? contestCutoff(undefined, contest), games)]));
+    return new Map(contests.map((contest) => [contest.id, eventWindows(eventsOf(contest), contest, cutoffs.get(contest.id) ?? contestCutoff(undefined, contest), games)]));
   }
 
   /**
@@ -536,15 +537,19 @@ export class ContestService {
   }
 
   /**
-   * When each contest closes to entries and goes live, by contest id (#2015): its cutoff on its
-   * first event in play order, the first covered Game's start or a squares grid's own Game's
-   * kickoff, as the lifecycle takes it live. Null until that game is scheduled. Computed, never
-   * stored: a contest has no start column (dropped by #2015), so a start never drifts from its
-   * cutoff; do not add one back. The same few reads however many contests (`findWindowsOfContests`).
+   * When each contest closes and starts, by contest id (#2015, #3079), on its first event in play
+   * order: `locksAt`, its lock (the earliest lock of its covered slots there, or a squares grid's
+   * own Game's lock), when entries close and the lifecycle takes it live; `startsAt`, the real first
+   * start it covers there, from the feed. Each null until set. Read from the slots and Games, never
+   * stored on the contest; do not add a column. The same few reads however many contests
+   * (`findWindowsOfContests`).
    */
-  async findContestStarts(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, Date | null>> {
+  async findContestTimes(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, ContestTimes>> {
     const windows = await this.findWindowsOfContests(contests, (contest) => contest.sportEventIds.flatMap((sportEventId) => eventsById.get(sportEventId) ?? []));
-    return new Map(contests.map((contest) => [contest.id, windows.get(contest.id)?.at(0)?.window.startDate ?? null]));
+    return new Map(contests.map((contest) => {
+      const first = windows.get(contest.id)?.at(0);
+      return [contest.id, { locksAt: first?.window.startDate ?? null, startsAt: first?.startsAt ?? null }];
+    }));
   }
 
   /**
@@ -2328,16 +2333,33 @@ function leaderboardScoringRefusal(contestId: string, reason: ContestScoringReso
   );
 }
 
-/** Each event's timing as a contest's window runs on it: its cutoff's over the event's covered slots or Games. */
+/**
+ * Each event's timing as a contest's window runs on it: its cutoff's over the event's covered slots
+ * or Games (`window`, whose start is the lock), and the real first start it covers there
+ * (`startsAt`, #3079), shown beside the lock and deciding nothing.
+ */
 function eventWindows<Event extends SportEvent>(
   events: readonly Event[],
+  contest: Pick<Contest, 'coveredSlots'>,
   cutoff: ContestCutoff,
   games: readonly SportEventRoundMatch[],
-): Array<{ event: Event; window: EventTiming }> {
-  return events.map((event) => ({
-    event,
-    window: cutoffTiming(cutoff, event, games.filter((game) => game.sportEventId === event.id)),
-  }));
+): Array<EventWindow<Event>> {
+  return events.map((event) => {
+    const ofEvent = games.filter((game) => game.sportEventId === event.id);
+    return { event, window: cutoffTiming(cutoff, event, ofEvent), startsAt: cutoffFirstStart(cutoff, contest.coveredSlots, event, ofEvent) };
+  });
+}
+
+/** A contest's window on one of its events (`eventWindows`). */
+type EventWindow<Event extends SportEvent> = { event: Event; window: EventTiming; startsAt: Date | null };
+
+/**
+ * When a contest closes and when it starts (#3079): `locksAt`, its lock on its first event, when
+ * entries close and it goes live; `startsAt`, that event's real first start it covers, from the feed.
+ */
+export interface ContestTimes {
+  locksAt: Date | null;
+  startsAt: Date | null;
 }
 
 export class ContestOperationError extends Error {

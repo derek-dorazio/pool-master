@@ -17,9 +17,9 @@ describe('contest readiness', () => {
     expect(formatEventStartsIn('2026-04-04T09:00:00.000Z', NOW)).toBe('tomorrow');
   });
 
-  const CAN_OPEN = { openBlockedBy: null, startsAt: '2026-04-09T12:00:00.000Z' } as const;
+  const CAN_OPEN = { openBlockedBy: null, locksAt: '2026-04-09T12:00:00.000Z' } as const;
 
-  it('passes every check for a contest the API says can open: its field and tiers, and entries closing at the contest\'s own start', () => {
+  it('passes every check for a contest the API says can open: its field and tiers, and entries closing at the contest\'s own lock', () => {
     const checks = getContestReadinessChecks(buildSportEvent({ startDate: '2026-04-01T12:00:00.000Z' }), CAN_OPEN, NOW);
     expect(checks.every((check) => check.isMet)).toBe(true);
     expect(checks.map((check) => check.label)).toEqual([
@@ -28,19 +28,19 @@ describe('contest readiness', () => {
     ]);
   });
 
-  it('fails the can-open check with the API\'s reason, and does not judge the start time itself', () => {
+  it('fails the can-open check with the API\'s reason, and does not judge the lock time itself', () => {
     const event = buildSportEvent();
-    expect(getContestReadinessChecks(event, { openBlockedBy: 'EVENT_STARTED', startsAt: '2026-04-09T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open'))
+    expect(getContestReadinessChecks(event, { openBlockedBy: 'EVENT_STARTED', locksAt: '2026-04-09T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open'))
       .toEqual({ id: 'can-open', isMet: false, label: 'Already started' });
-    expect(getContestReadinessChecks(event, { openBlockedBy: 'FIELD_NOT_DECIDED', startsAt: '2026-04-09T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open'))
+    expect(getContestReadinessChecks(event, { openBlockedBy: 'FIELD_NOT_DECIDED', locksAt: '2026-04-09T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open'))
       .toEqual({ id: 'can-open', isMet: false, label: 'Waiting for the games before it to decide its teams' });
-    // A start already past with nothing holding Open back is the API's call, not the page's.
-    expect(getContestReadinessChecks(event, { openBlockedBy: null, startsAt: '2026-04-02T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open')?.isMet).toBe(true);
+    // A lock already past with nothing holding Open back is the API's call, not the page's.
+    expect(getContestReadinessChecks(event, { openBlockedBy: null, locksAt: '2026-04-02T12:00:00.000Z' }, NOW).find((check) => check.id === 'can-open')?.isMet).toBe(true);
   });
 
-  it('says entries close at the first game when the contest has no start yet', () => {
-    expect(getContestReadinessChecks(buildSportEvent(), { openBlockedBy: null, startsAt: null }, NOW).find((check) => check.id === 'can-open'))
-      .toEqual({ id: 'can-open', isMet: true, label: 'Entries close at its first game' });
+  it('says the contest opens once the game time is set when the API gives it no lock yet', () => {
+    expect(getContestReadinessChecks(buildSportEvent(), { openBlockedBy: null, locksAt: null }, NOW).find((check) => check.id === 'can-open'))
+      .toEqual({ id: 'can-open', isMet: true, label: 'Opens once the game time is set' });
   });
 
   it.each([
@@ -48,7 +48,7 @@ describe('contest readiness', () => {
     ['FIELD_NOT_LOADED', 'Waiting for the field'],
   ] as const)('shows only the API\'s reason %s while it waits on the event or its field, judging neither from the event itself', (openBlockedBy, label) => {
     // The event read still says it is ready: the page goes by the API's openBlockedBy alone.
-    const checks = getContestReadinessChecks(buildSportEvent(), { openBlockedBy, startsAt: '2026-04-09T12:00:00.000Z' }, NOW);
+    const checks = getContestReadinessChecks(buildSportEvent(), { openBlockedBy, locksAt: '2026-04-09T12:00:00.000Z' }, NOW);
     expect(checks).toEqual([{ id: 'can-open', isMet: false, label }]);
   });
 

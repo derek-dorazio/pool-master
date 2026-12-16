@@ -82,6 +82,14 @@ describe('CurrentContestList', () => {
     expect(screen.getByTestId('list-not-entered-status')).toHaveTextContent(/^Open·closes .*Apr 10, 2026.*·11 entries$/);
   });
 
+  it('says an open contest closes at the lock the API sends, never its first game\'s start', () => {
+    const lockedEarly = buildContest({ id: 'locked-early', name: 'Week 1 Survivor', status: ContestStatus.OPEN, entryCount: 3, canEnter: true, ...onEvent, locksAt: '2026-04-08T12:00:00.000Z' });
+    drawList({ contests: [lockedEarly] });
+
+    expect(screen.getByTestId('list-locked-early-status')).toHaveTextContent(/closes .*Apr 8, 2026/);
+    expect(screen.getByTestId('list-locked-early-status')).not.toHaveTextContent(/Apr 10/);
+  });
+
   it('offers Join the draw, not Make your picks, on an open sweepstakes the viewer is not in, since its draw deals the picks', () => {
     const sweepstakes = buildContest({ id: 'sweeps', name: 'Masters Sweepstakes', status: ContestStatus.OPEN, contestType: ContestType.RANDOM_DRAW, membersPick: false, canEnter: true, ...onEvent });
     drawList({ contests: [sweepstakes] });

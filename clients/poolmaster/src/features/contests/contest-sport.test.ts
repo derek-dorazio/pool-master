@@ -3,7 +3,6 @@ import { Sport } from '@poolmaster/contract';
 import type { ContestDto } from '@/lib/api';
 import { sportPlay } from '@/test/sport-play';
 import {
-  contestEventStart,
   contestMatchNoun,
   contestRosterParticipantNoun,
   contestScoreUnit,
@@ -31,9 +30,8 @@ describe('the words a contest reads from its sport', () => {
     expect(contestRosterParticipantNoun(golfContest([])).one).not.toBe(contestRosterParticipantNoun({ sport: null, sportEvents: [] }).one);
   });
 
-  it('calls a match and the first start by the sport\'s words, and by the generic game words with no sport', () => {
+  it('calls a match by the sport\'s word, and by the generic game word with no sport', () => {
     expect(contestMatchNoun(Sport.TENNIS).one).not.toBe(contestMatchNoun(null).one);
-    expect(contestEventStart(Sport.FOOTBALL)).not.toBe(contestEventStart(undefined));
   });
 
   it('names a seeded participant with their seed first, and an unseeded one by name alone', () => {

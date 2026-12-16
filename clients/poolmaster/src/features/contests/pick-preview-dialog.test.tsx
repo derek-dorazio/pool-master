@@ -91,6 +91,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       isFinal: false,
       kickoff: '2099-11-22T18:00:00.000Z',
       kickoffScheduled: true,
+      locksAt: null,
       status: 'SCHEDULED',
       isNeutralSite: false,
       seedGroupId: null,
