@@ -20,13 +20,15 @@ import {
   type MatchFormat,
   SportEventParticipantStatus,
   ProviderSyncFindingKind,
+  SyncWriteDisposition,
+  SyncWriteSubject,
 } from '@poolmaster/shared/domain';
 import type {
   SportEventDetail,
   ProviderParticipant,
 } from '../core/provider-interface';
 import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
-import { summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
+import { emptySyncWriteDiagnostics, summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
 import type { EventFieldCache } from '../../events/event-field-cache';
 import type { CdnInvalidator } from '../../../core/cdn-invalidator';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
@@ -89,10 +91,10 @@ export class IngestionPersistence {
   async persistSeasonTeams(
     teams: readonly ProviderParticipant[],
     scope: { sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; playing: ReadonlySet<string> },
-  ): Promise<{ created: number }> {
-    if (teams.length === 0) return { created: 0 };
+  ): Promise<SyncWriteDiagnostics> {
+    if (teams.length === 0) return emptySyncWriteDiagnostics();
     const season = await this.ports.sportLeagueSeasons.findLeagueOfSeason(scope.sportLeagueSeasonId);
-    if (season === null || season.participantType !== ParticipantType.TEAM) return { created: 0 };
+    if (season === null || season.participantType !== ParticipantType.TEAM) return emptySyncWriteDiagnostics();
     const sportLeague = { id: season.sportLeagueId, participantType: season.participantType };
     const { participantIdByKey } = await this.persistParticipants(teams, sportLeague);
     const written = await writeSeasonTeams(this.ports.bracketSeats, {
@@ -106,7 +108,7 @@ export class IngestionPersistence {
       }),
     });
     await this.settleSeasonTeamFindings({ id: scope.providerRowId, code: scope.providerCode }, sportLeague.id, written);
-    return { created: written.created };
+    return summarizeSyncWriteRows(written.rows);
   }
 
   /** Whether the Season has any team row yet (#2907): until it has, the events sync reads its regular season for them. */
@@ -279,6 +281,7 @@ export class IngestionPersistence {
         }),
       });
       await this.settleSeasonTeamFindings({ id: scope.providerRowId, code: detail.providerCode }, sportLeague.id, seasonTeams);
+      detailRows.push(...seasonTeams.rows);
     }
     const seedsLocked = seedsLockedOn(persistedEvent);
     // What follows the field (#1952): its tiers and prices, in a job written with the field, so a
@@ -382,7 +385,8 @@ export class IngestionPersistence {
         : await this.ports.sportEventParticipants.findRowsOfParticipants(sportEventId, [...mapped.keys()]);
     const existingByParticipantId = new Map(rows.filter((row) => mapped.has(row.participantId)).map((row) => [row.participantId, row]));
     const unlistedRows = rows.filter((row) => !mapped.has(row.participantId) && row.status !== SportEventParticipantStatus.WITHDRAWN);
-    const unlisted = unlistedTeams === UnlistedTeams.WITHDRAW ? unlistedRows.map((row) => row.id) : [];
+    const withdrawn = unlistedTeams === UnlistedTeams.WITHDRAW ? unlistedRows : [];
+    const unlisted = withdrawn.map((row) => row.id);
     const reported = unlistedTeams === UnlistedTeams.REPORT
       ? unlistedRows.flatMap(({ team }) => (
         // A team with no feed id at this provider (test data, or a team mapped since removed) has
@@ -450,7 +454,7 @@ export class IngestionPersistence {
     for (const plan of plans) {
       detailRows.push({
         id: `sport-event-participant:${detail.providerCode}:${detail.externalId}:${plan.participant.externalId}`,
-        entityType: 'SportEventParticipant',
+        entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT,
         disposition: plan.disposition,
         providerCode: plan.participant.providerCode,
         externalId: detail.externalId,
@@ -459,6 +463,19 @@ export class IngestionPersistence {
         name: plan.participant.name,
         ...(plan.before ? { before: plan.before } : {}),
         after: plan.after,
+      });
+    }
+    // A team the draft's games no longer place is withdrawn (#2221): the change row of the write above.
+    for (const row of withdrawn) {
+      detailRows.push({
+        id: `sport-event-participant-withdrawn:${row.id}`,
+        entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT,
+        disposition: SyncWriteDisposition.WITHDRAWN,
+        providerCode: detail.providerCode,
+        externalId: detail.externalId,
+        internalId: row.id,
+        before: { status: row.status },
+        after: { status: SportEventParticipantStatus.WITHDRAWN },
       });
     }
     return { count: plans.length, unlistedTeams: reported };

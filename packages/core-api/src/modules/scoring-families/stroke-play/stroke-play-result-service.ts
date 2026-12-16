@@ -31,7 +31,8 @@ import { type ProviderCode,
   rankSortedScores,
   scoreRankOf,
   type SportEvent,
-  type SportEventRound } from '@poolmaster/shared/domain';
+  type SportEventRound,
+  SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -361,7 +362,7 @@ export class StrokePlayResultService {
     const changedStandingIds = new Set(changedStandings.map((write) => write.sportEventParticipantId));
     const roundRows: SyncWriteDetailRow[] = planned.map((plan) => ({
       id: `golf-round:${plan.write.sportEventParticipantId}:${plan.write.round.roundNumber}`,
-      entityType: 'SportEventRoundMatchGameSideResult',
+      entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT,
       disposition: plan.disposition,
       ...(plan.write.participantExternalId ? { participantExternalId: plan.write.participantExternalId } : {}),
       ...(plan.before ? { before: comparableSide(plan.before) } : {}),
@@ -374,7 +375,7 @@ export class StrokePlayResultService {
       const before = standingByEntry.get(entryId);
       return {
         id: `golf-standing:${entryId}`,
-        entityType: 'SportEventParticipantStanding',
+        entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING,
         disposition: before === undefined ? 'CREATED' : changedStandingIds.has(entryId) ? 'UPDATED' : 'UNCHANGED',
         internalId: before?.id,
         ...(before ? { before: comparableStanding(before) } : {}),

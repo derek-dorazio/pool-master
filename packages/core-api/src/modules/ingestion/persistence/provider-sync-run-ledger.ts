@@ -1,6 +1,7 @@
 import { type ProviderCode,
   IngestionJobStatus,
   type ProviderSyncRunOutcome,
+  type ProviderSyncRunOutcomeCode,
   ProviderSyncFindingKind,
   ProviderSyncKind,
   ProviderSyncRunStatus,
@@ -17,7 +18,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunUpdate } from '@poolmaster/shared/db';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
-import { syncChangedRows, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
+import { syncChangedRows, syncWriteStats, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { jobDeferredUntilOf } from '../../background-jobs/job-error-type';
 
@@ -62,6 +63,17 @@ export interface RunFailure {
   stats?: Record<string, number>;
   details?: Record<string, unknown>;
   errorCode?: string;
+}
+
+/**
+ * A completed run of a sync that writes rows itself (#3283): its outcome code, its counts that are
+ * not row changes (what it listed, what it left out), and the rows it read.
+ */
+export interface CompletedSyncWrite {
+  outcomeCode: ProviderSyncRunOutcomeCode | null;
+  stats: Record<string, number>;
+  writeDiagnostics: SyncWriteDiagnostics;
+  details?: Record<string, unknown>;
 }
 
 const NO_OUTCOME: ProviderSyncRunOutcome = { outcomeCode: null, errorMessage: null, stats: {}, changedCount: null, errorCount: 0 };
@@ -128,8 +140,21 @@ export class ProviderSyncRunLedger {
    * another writer already ended (the interrupted-run sweep failed it) keeps that outcome, and its
    * finding is left as that outcome set it.
    */
-  async completeRun(run: ProviderSyncRun, startedAt: Date, outcome: ProviderSyncRunOutcome & { details?: Record<string, unknown> }): Promise<void> {
-    if (!await this.moveRun(run, { move: SYNC_RUN_COMPLETE, startedAt, completedAt: this.now(), ...outcome })) return;
+  async completeRun(run: ProviderSyncRun, startedAt: Date, outcome: CompletedSyncWrite): Promise<void> {
+    const { outcomeCode, stats, writeDiagnostics, details } = outcome;
+    // What it wrote is its rows (#3283): its changed count and write stats are read off them, as a feed run's are.
+    const moved = await this.moveRun(run, {
+      move: SYNC_RUN_COMPLETE,
+      startedAt,
+      completedAt: this.now(),
+      outcomeCode,
+      errorMessage: null,
+      stats: { ...stats, ...syncWriteStats(writeDiagnostics) },
+      changedCount: syncChangedRows(writeDiagnostics),
+      errorCount: 0,
+      details: { ...details, writeDiagnostics: keepChangedRows(writeDiagnostics) },
+    });
+    if (!moved) return;
     await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
   }
 
@@ -270,7 +295,8 @@ export class ProviderSyncRunLedger {
         details: {
           providerPayload: job.providerPayload ?? startedDetails.providerPayload,
           jobPayload: toSerializableJob(job),
-          writeDiagnostics: keepChangedRows(job.writeDiagnostics),
+          // A failed run's rows are not a write set anyone can trust (see the catch below).
+          ...(job.status !== IngestionJobStatus.FAILED && { writeDiagnostics: keepChangedRows(job.writeDiagnostics) }),
         },
       });
     } catch (error) {
@@ -397,11 +423,10 @@ function uncapturedProviderPayload(kind: ProviderSyncKind): Record<string, unkno
 
 /**
  * The write diagnostics a run stores (#1174): the summary still counts every row, but only the
- * rows a sync created, updated or deleted are kept. A live tick over an unchanged field would
+ * rows a sync changed, or could not match (#3283), are kept. A live tick over an unchanged field would
  * otherwise store one row per golfer every few minutes.
  */
-function keepChangedRows(diagnostics: SyncWriteDiagnostics | undefined): SyncWriteDiagnostics | undefined {
-  if (!diagnostics) return undefined;
+function keepChangedRows(diagnostics: SyncWriteDiagnostics): SyncWriteDiagnostics {
   return {
     summary: diagnostics.summary,
     rows: diagnostics.rows.filter((row) => row.disposition !== 'UNCHANGED'),

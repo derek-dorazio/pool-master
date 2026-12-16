@@ -37,6 +37,7 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../background-jobs/background-job-runner';
 import type { DeferredJobError } from '../background-jobs/job-error-type';
+import { syncChangedRows } from '../ingestion/core/sync-write-diagnostics';
 import type { GameBoxScoreSync } from '../ingestion/stats/game-box-score-sync';
 import type { PlayerRatingService } from './player-rating-service';
 import { backfillRatingBoxScoresRequest, type BackfillRatingBoxScoresJobPayload } from './rating-box-score-backfill-job';
@@ -68,7 +69,8 @@ export interface RatingBoxScoreBackfillResult {
   skipped?: 'NO_PLAYER_PICK_CONTEST' | 'PLAN_HAS_NO_STATS';
   sportEventId: string | null;
   gamesAsked: number;
-  rowsWritten: number;
+  /** Games whose stat rows the read created or rewrote: its change rows (#3283). */
+  gamesWritten: number;
   /** Whether another run was asked for, for the Games still missing. */
   continued: boolean;
 }
@@ -84,12 +86,12 @@ export class RatingBoxScoreBackfill {
 
   async run(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<BackgroundJobAnswer> {
     const { result, next } = await this.backfill(payload, context);
-    const outcome = { changedCount: result.rowsWritten, result: { ...result } };
+    const outcome = { changedCount: result.gamesWritten, result: { ...result } };
     return next === undefined ? outcome : new QueuesJobs([next], () => outcome);
   }
 
   private async backfill(payload: BackfillRatingBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'renewLease'>): Promise<RatingBoxScoreBackfillRun> {
-    const nothing = { sportEventId: null, gamesAsked: 0, rowsWritten: 0, continued: false };
+    const nothing = { sportEventId: null, gamesAsked: 0, gamesWritten: 0, continued: false };
     const sportLeague = await this.deps.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
@@ -122,7 +124,7 @@ export class RatingBoxScoreBackfill {
     };
     const continued = remaining.some((game) => game.sportEventId !== sportEventId);
     return {
-      result: { sportEventId, gamesAsked: gameIds.length, rowsWritten: read.rowsWritten, continued },
+      result: { sportEventId, gamesAsked: gameIds.length, gamesWritten: syncChangedRows(read.writeDiagnostics), continued },
       // Its own next run, one interval later, while Games remain.
       ...(continued && { next: backfillRatingBoxScoresRequest(this.deps.jobs, next, { providerCode: mapping.providerCode, runAt: nextRunAt }) }),
     };

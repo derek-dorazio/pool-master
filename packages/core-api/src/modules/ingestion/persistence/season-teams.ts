@@ -9,10 +9,13 @@
 
 import { type ProviderCode,
   ProviderSyncFindingKind,
+  SyncWriteDisposition,
+  SyncWriteSubject,
   ProviderSyncFindingSeverity,
   type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { BracketSeatRepository, ConferenceCodes, SeasonTeamRow } from '@poolmaster/shared/db';
 import type { ProviderParticipant } from '../core/provider-interface';
+import type { SyncWriteDetailRow } from '../core/sync-write-diagnostics';
 
 /** A team the feed listed, with its participant id in the league. */
 export interface SeasonTeamOfFeed {
@@ -25,7 +28,8 @@ export interface SeasonTeamOfFeed {
  * is mapped, so an open CONFERENCE_UNMAPPED or DIVISION_UNMAPPED finding about it is settled.
  */
 export interface SeasonTeamWrite {
-  created: number;
+  /** A change row for each team given its Season row now (#3283): a row once written is never changed, so none is updated. */
+  rows: SyncWriteDetailRow[];
   findings: Array<Omit<ProviderSyncFindingRaise, 'providerId'>>;
   placedCodes: { conference: string[]; division: string[] };
 }
@@ -36,7 +40,7 @@ type Placement = Omit<SeasonTeamRow, 'participantId'>;
 /** What a Season team write reads and writes through. */
 export type SeasonTeamPorts = Pick<BracketSeatRepository, 'findConferenceCodesAt' | 'addSeasonTeams'>;
 
-const NOTHING: SeasonTeamWrite = { created: 0, findings: [], placedCodes: { conference: [], division: [] } };
+const NOTHING: SeasonTeamWrite = { rows: [], findings: [], placedCodes: { conference: [], division: [] } };
 
 /**
  * Who plays a Season, as far as some of its games show (#2907): the feed ids of the teams the
@@ -85,11 +89,21 @@ export async function writeSeasonTeams(
     : placeByCodes(sportLeagueId, conferences, teams);
   if (wanted.size === 0) return { ...NOTHING, findings, placedCodes };
 
-  const created = await seasonTeams.addSeasonTeams(
+  const created = new Set(await seasonTeams.addSeasonTeams(
     { sportLeagueId, sportLeagueSeasonId },
     [...wanted].map(([participantId, row]) => ({ participantId, ...row })),
-  );
-  return { created, findings, placedCodes };
+  ));
+  const rows = teams.flatMap(({ participantId, participant }): SyncWriteDetailRow[] => (!created.has(participantId) ? [] : [{
+    id: `season-team:${sportLeagueSeasonId}:${participantId}`,
+    entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM,
+    disposition: SyncWriteDisposition.CREATED,
+    providerCode,
+    participantExternalId: participant.externalId,
+    internalId: participantId,
+    name: participant.name,
+    after: wanted.get(participantId),
+  }]));
+  return { rows, findings, placedCodes };
 }
 
 /**

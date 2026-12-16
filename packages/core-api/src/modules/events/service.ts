@@ -317,7 +317,12 @@ export interface CoveredEventUnlisted {
 export interface ProviderEventDetailsChange {
   sportEventId: string;
   externalId: string;
+  /** The event's name before the write; null for an event the model names (#2314). */
+  name: string | null;
   changed: ReadonlyArray<keyof Pick<SportEventUpdate, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'>>;
+  /** The changed details as they were, and as written (#3283): the sync's change row. */
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
   /** The start moved again within the gap after members were told of an earlier move: no email went (#1735). */
   membersToldRecently: boolean;
 }
@@ -325,6 +330,8 @@ export interface ProviderEventDetailsChange {
 /** What a sync's keeping of its events current wrote, and which events' held-back starts may have settled (#1735, #3150). */
 export interface ProviderEventsKeptCurrent {
   changes: ProviderEventDetailsChange[];
+  /** The linked events the feed listed whose details it left as they were (#3283). */
+  unchanged: Array<{ sportEventId: string; externalId: string; name: string | null }>;
   settledStartEventIds: string[];
 }
 
@@ -951,7 +958,15 @@ export class SportEventService {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
         await this.deps.unitOfWork.run(() => this.applyEventUpdate(event.id, update, { membersToldRecently }));
-        changes.push({ sportEventId: event.id, externalId, changed, membersToldRecently });
+        changes.push({
+          sportEventId: event.id,
+          externalId,
+          name: event.name,
+          changed,
+          before: Object.fromEntries(changed.map((field) => [field, event[field]])),
+          after: update,
+          membersToldRecently,
+        });
       } catch (error) {
         // One event's update a domain rule refuses is rolled back alone and must not hold back the
         // rest; the next sweep tries it again. Any other failure fails the sync (#3069).
@@ -972,7 +987,8 @@ export class SportEventService {
     const settledStartEventIds = await this.settledStartEventIds(listed
       .filter(({ event, changed }) => !changed.includes('startDate') && PROVIDER_DETAILS_BY_STATUS[event.status].includes('startDate'))
       .map(({ event }) => event));
-    return { changes, settledStartEventIds };
+    const unchanged = listed.filter(({ changed }) => changed.length === 0).map(({ event, externalId }) => ({ sportEventId: event.id, externalId, name: event.name }));
+    return { changes, unchanged, settledStartEventIds };
   }
 
   /**

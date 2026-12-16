@@ -34,7 +34,8 @@
  */
 
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, UnitOfWork } from '@poolmaster/shared/db';
-import { providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderCode, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SyncWriteDisposition, SyncWriteSubject, type ProviderCode, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { summarizeSyncWriteRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { GamePlayerScoreService } from '../../player-scores/game-player-score-service';
 import type { ProviderSyncFindingService, UnmappedFeedParticipant } from '../findings/provider-sync-finding-service';
@@ -48,14 +49,10 @@ export interface GamePlayerStatWriterOptions {
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider'>;
 }
 
-/** What one write did. */
+/** What one write read and left out; what it wrote is its rows (`GamePlayerStatWrite`). */
 export interface GamePlayerStatWriteCounts {
   /** Games the feed sent a line for. */
   gamesRead: number;
-  /** Games whose rows were rewritten, since what the feed sent differs from what was kept. */
-  gamesChanged: number;
-  /** Stat rows the changed Games now hold. */
-  rowsWritten: number;
   /** Players refused, once per event: they play no side of their Game. */
   playersNotInGame: number;
   /**
@@ -68,6 +65,12 @@ export interface GamePlayerStatWriteCounts {
   /** Changed Games a settled contest picking players covers, each raised for a root admin. */
   gamesChangedAfterSettlement: number;
 }
+
+/**
+ * What one write did (#3283): its counts, and a change row for each Game the feed sent lines for
+ * (its stat rows created, rewritten or unchanged) and each player line nothing of ours holds.
+ */
+export type GamePlayerStatWrite = GamePlayerStatWriteCounts & { writeDiagnostics: SyncWriteDiagnostics };
 
 /**
  * A line whose player is known as one of our participants: the feed's line once its feed id is
@@ -85,6 +88,8 @@ export interface ResolvedStatLine<Source> {
 /** What writing resolved lines did: the Games rewritten, and the lines no side of their Game takes. */
 export interface ResolvedStatWrite<Source> {
   changedGameIds: string[];
+  /** The stat rows each changed Game held before the write and holds after it. */
+  rowCounts: ReadonlyMap<string, { before: number; after: number }>;
   rowsWritten: number;
   /** Lines whose player is not a side of the Game, has no rows in it, and whose team is not a side either. */
   notInGame: Array<ResolvedStatLine<Source>>;
@@ -150,7 +155,7 @@ export class GamePlayerStatWriter {
     lines: readonly ProviderPlayerGameStats[];
     /** When the read began: a Game final before it, read for the first time since, gets its final box score (#2670). */
     readStartedAt: Date;
-  }): Promise<GamePlayerStatWriteCounts> {
+  }): Promise<GamePlayerStatWrite> {
     const gameByProviderId = new Map(input.games.flatMap((game) => (game.providerGameId === null ? [] : [[game.providerGameId, game] as const])));
     const lines = input.lines.filter((line) => gameByProviderId.has(line.providerGameId));
     const sentFor = new Set(lines.map((line) => line.providerGameId));
@@ -221,9 +226,18 @@ export class GamePlayerStatWriter {
       });
     }
     return {
-      gamesRead: new Set(lines.map((line) => line.providerGameId)).size,
-      gamesChanged: written.changedGameIds.length,
-      rowsWritten: written.rowsWritten,
+      gamesRead: sentFor.size,
+      writeDiagnostics: summarizeSyncWriteRows([
+        ...input.games.flatMap((game) => (game.providerGameId !== null && sentFor.has(game.providerGameId) ? [gameStatRow(input.providerCode, game, written.rowCounts.get(game.sportEventRoundMatchGameId))] : [])),
+        ...[...unmapped.values()].map((player): SyncWriteDetailRow => ({
+          id: `box-score-player:${player.externalId}`,
+          entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT,
+          disposition: SyncWriteDisposition.NOT_MATCHED,
+          providerCode: input.providerCode,
+          participantExternalId: player.externalId,
+          ...(player.name !== null && { name: player.name }),
+        })),
+      ]),
       playersNotInGame: notInGame.size,
       playersNotInGameTeamUnmapped: notInGameTeamUnmapped.size,
       playersUnmapped: unmapped.size,
@@ -302,11 +316,36 @@ export class GamePlayerStatWriter {
     });
     return {
       changedGameIds: changed,
+      rowCounts: new Map(changed.map((gameId) => [gameId, {
+        before: kept.filter((row) => row.sportEventRoundMatchGameId === gameId).length,
+        after: rowsByGame.get(gameId)?.size ?? 0,
+      }])),
       rowsWritten: rows.length,
       notInGame,
       changedAfterSettlement: games.filter((game) => game.coveredBySettledPlayerPickContest && changedIds.has(game.sportEventRoundMatchGameId)),
     };
   }
+}
+
+/**
+ * A Game's change row: its stat rows created where it held none, rewritten where it held some, or
+ * unchanged where the feed's lines were what it held (`rowCounts` has no entry).
+ */
+function gameStatRow(providerCode: ProviderCode, game: StatGame, counts: { before: number; after: number } | undefined): SyncWriteDetailRow {
+  const row = {
+    id: `game-player-stats:${game.sportEventRoundMatchGameId}`,
+    entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT,
+    providerCode,
+    ...(game.providerGameId !== null && { externalId: game.providerGameId }),
+    internalId: game.sportEventRoundMatchGameId,
+  };
+  if (counts === undefined) return { ...row, disposition: SyncWriteDisposition.UNCHANGED };
+  return {
+    ...row,
+    disposition: counts.before === 0 ? SyncWriteDisposition.CREATED : SyncWriteDisposition.UPDATED,
+    ...(counts.before > 0 && { before: { statRows: counts.before } }),
+    after: { statRows: counts.after },
+  };
 }
 
 /** The finding for a refused line: the player as the feed named them, and the team the line gave where the league maps it (#2388). */

@@ -20,6 +20,8 @@ import {
   ProviderSyncStart,
   ProviderWebhookEventSet,
   Sport,
+  SyncWriteDisposition,
+  SyncWriteSubject,
 } from '@poolmaster/shared/domain';
 import { DateTimeSchema, EventSyncKindSchema, JsonObjectSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
@@ -209,12 +211,12 @@ export const ProviderSyncJobPayloadDtoSchema = z.object({
 }).describe('Serialized ingestion job details for a provider sync run.');
 export type ProviderSyncJobPayloadDto = z.infer<typeof ProviderSyncJobPayloadDtoSchema>;
 
-export const ProviderSyncWriteDispositionSchema = z.enum(['UNCHANGED', 'CREATED', 'UPDATED', 'DELETED', 'HELD', 'ENTRY_REPLACED', 'ENTRY_AGREED']);
+export const ProviderSyncWriteDispositionSchema = z.enum(SyncWriteDisposition);
 export type ProviderSyncWriteDisposition = z.infer<typeof ProviderSyncWriteDispositionSchema>;
 
 export const ProviderSyncWriteDetailRowDtoSchema = z.object({
   id: z.string().describe('Stable row id for this normalized write diagnostic row.'),
-  entityType: z.string().describe('Normalized PoolMaster entity type represented by this row.'),
+  entityType: z.enum(SyncWriteSubject).describe('The kind of row this change row is about, named by its model.'),
   disposition: ProviderSyncWriteDispositionSchema.describe('Write effect for the normalized row.'),
   providerCode: z.enum(ProviderCode).optional().describe('Provider associated with this row, when applicable.'),
   externalId: z.string().optional().describe('Provider external id associated with this row, when applicable.'),

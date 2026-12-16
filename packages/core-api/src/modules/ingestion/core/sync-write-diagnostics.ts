@@ -1,29 +1,23 @@
 /** What a sync write changed, counted for the run ledger and the Activity grid. */
 
-import type { ProviderCode } from '@poolmaster/shared/domain';
+import { SyncWriteDisposition, type ProviderCode, type SyncWriteSubject } from '@poolmaster/shared/domain';
 import { AutoWriteDecision } from '../../admin-overrides/decide-auto-write';
-
-/**
- * What a sync did with one row. The last three are about a value a root admin entered (#3281):
- * HELD, the feed's differing value was kept out by a standing correction; ENTRY_REPLACED, the
- * feed's value replaced a fill; ENTRY_AGREED, the feed sent the admin's value and the override
- * closed. The feed's write after an admin removed their override is a plain UPDATED: the sync
- * meets no override there.
- * A record for the run's reader: nothing reads a disposition to decide anything.
- */
-export type SyncWriteDisposition = 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
 
 /** The change row of a value whose standing override an automatic write met, by what the write decided. */
 export const OVERRIDE_DISPOSITIONS = {
-  [AutoWriteDecision.WRITE]: 'UPDATED',
-  [AutoWriteDecision.KEEP_ENTRY]: 'HELD',
-  [AutoWriteDecision.CLOSE_ENTRY_AND_WRITE]: 'ENTRY_REPLACED',
-  [AutoWriteDecision.CLOSE_ENTRY_AGREED]: 'ENTRY_AGREED',
+  [AutoWriteDecision.WRITE]: SyncWriteDisposition.UPDATED,
+  [AutoWriteDecision.KEEP_ENTRY]: SyncWriteDisposition.HELD,
+  [AutoWriteDecision.CLOSE_ENTRY_AND_WRITE]: SyncWriteDisposition.ENTRY_REPLACED,
+  [AutoWriteDecision.CLOSE_ENTRY_AGREED]: SyncWriteDisposition.ENTRY_AGREED,
 } as const satisfies { readonly [Decision in AutoWriteDecision]: SyncWriteDisposition };
 
+/**
+ * One row a sync read (#3283 slice 3a): what it did with it, and the row's kind. A NOT_MATCHED row
+ * is the provider's alone: it names the provider's id and name, and no row of ours.
+ */
 export interface SyncWriteDetailRow {
   id: string;
-  entityType: string;
+  entityType: SyncWriteSubject;
   disposition: SyncWriteDisposition;
   providerCode?: ProviderCode;
   externalId?: string;
@@ -63,7 +57,8 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
   for (const row of rows) {
     summary.total += 1;
     switch (row.disposition) {
-      // The stored value stayed: the admin's, held or agreed with.
+      // The stored value stayed: the admin's, held or agreed with; or nothing of ours held the provider's row.
+      case 'NOT_MATCHED':
       case 'HELD':
       case 'ENTRY_AGREED':
       case 'UNCHANGED':
@@ -74,6 +69,7 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
         break;
       // The feed's value was written over the admin's.
       case 'ENTRY_REPLACED':
+      case 'WITHDRAWN':
       case 'UPDATED':
         summary.updated += 1;
         break;
@@ -87,20 +83,12 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
 }
 
 /** Adds two sync writes' diagnostics together. */
-export function mergeSyncWriteDiagnostics(
-  diagnostics: Array<SyncWriteDiagnostics | undefined>,
-): SyncWriteDiagnostics {
-  return summarizeSyncWriteRows(diagnostics.flatMap((diagnostic) => diagnostic?.rows ?? []));
+export function mergeSyncWriteDiagnostics(diagnostics: readonly SyncWriteDiagnostics[]): SyncWriteDiagnostics {
+  return summarizeSyncWriteRows(diagnostics.flatMap((diagnostic) => diagnostic.rows));
 }
 
 /** A sync run's stats from its write diagnostics, as the run ledger stores them. */
-export function syncWriteStats(
-  diagnostics: SyncWriteDiagnostics | undefined,
-): Record<string, number> {
-  if (!diagnostics) {
-    return {};
-  }
-
+export function syncWriteStats(diagnostics: SyncWriteDiagnostics): Record<string, number> {
   return {
     writeRows: diagnostics.summary.total,
     writeUnchanged: diagnostics.summary.unchanged,
@@ -110,12 +98,8 @@ export function syncWriteStats(
   };
 }
 
-/**
- * The rows a sync wrote (#1861): created, updated and deleted. A feed that reports no writes
- * wrote none: every feed that writes reports its diagnostics.
- */
-export function syncChangedRows(diagnostics: SyncWriteDiagnostics | undefined): number {
-  if (!diagnostics) return 0;
+/** The rows a sync wrote (#1861): created, updated (withdrawn included) and deleted. Every sync writer reports its rows (#3283). */
+export function syncChangedRows(diagnostics: SyncWriteDiagnostics): number {
   const { created, updated, deleted } = diagnostics.summary;
   return created + updated + deleted;
 }

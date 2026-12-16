@@ -1121,6 +1121,84 @@ export const ProviderSyncKindOrder = explicitOrder<ProviderSyncKind>({
 });
 
 /**
+ * What a sync did with one row it read (#3283 slice 3a), as its run's change rows record it. The
+ * last three are about a value a root admin entered (#3281): HELD, the feed's differing value was
+ * kept out by a standing correction; ENTRY_REPLACED, the feed's value replaced a fill;
+ * ENTRY_AGREED, the feed sent the admin's value and the override closed. A record for the run's
+ * reader: nothing reads a disposition to decide anything.
+ */
+export const SyncWriteDisposition = {
+  UNCHANGED: 'UNCHANGED',
+  CREATED: 'CREATED',
+  UPDATED: 'UPDATED',
+  DELETED: 'DELETED',
+  /** A field row the sync moved to withdrawn: the feed no longer lists its team (#2221). */
+  WITHDRAWN: 'WITHDRAWN',
+  /** A row the provider sent that the writer left out: nothing of ours holds its id. Its row names the provider's id and name. */
+  NOT_MATCHED: 'NOT_MATCHED',
+  HELD: 'HELD',
+  ENTRY_REPLACED: 'ENTRY_REPLACED',
+  ENTRY_AGREED: 'ENTRY_AGREED',
+} as const;
+export type SyncWriteDisposition = (typeof SyncWriteDisposition)[keyof typeof SyncWriteDisposition];
+/** The order the values are declared in. */
+export const SyncWriteDispositionOrder = explicitOrder<SyncWriteDisposition>({
+  [SyncWriteDisposition.UNCHANGED]: 0,
+  [SyncWriteDisposition.CREATED]: 1,
+  [SyncWriteDisposition.UPDATED]: 2,
+  [SyncWriteDisposition.DELETED]: 3,
+  [SyncWriteDisposition.WITHDRAWN]: 4,
+  [SyncWriteDisposition.NOT_MATCHED]: 5,
+  [SyncWriteDisposition.HELD]: 6,
+  [SyncWriteDisposition.ENTRY_REPLACED]: 7,
+  [SyncWriteDisposition.ENTRY_AGREED]: 8,
+});
+
+/**
+ * The kind of row a sync's change row is about (#3283 slice 3a), named by the model it is a row
+ * of. One member per kind of row a sync writer writes.
+ */
+export const SyncWriteSubject = {
+  /** An event the events sync created or kept current. */
+  SPORT_EVENT: 'SportEvent',
+  /** A team's row in a Season the events sync or a field sync wrote. */
+  SPORT_LEAGUE_SEASON_TEAM: 'SportLeagueSeasonTeam',
+  /** A player the roster sync named for the first time, or renamed. */
+  PARTICIPANT: 'Participant',
+  /** A player's roster row in a Season: their team and position. */
+  SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM: 'SportLeagueSeasonParticipantTeam',
+  /** A row of an event's field. */
+  SPORT_EVENT_PARTICIPANT: 'SportEventParticipant',
+  /** A participant's standing in an event. */
+  SPORT_EVENT_PARTICIPANT_STANDING: 'SportEventParticipantStanding',
+  /** A match of an event. */
+  SPORT_EVENT_ROUND_MATCH: 'SportEventRoundMatch',
+  /** A Game of a match: the game slate adds, moves and removes them. */
+  SPORT_EVENT_ROUND_MATCH_GAME: 'SportEventRoundMatchGame',
+  /** A side's result in a Game. */
+  SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT: 'SportEventRoundMatchGameSideResult',
+  /** A Game's player stat rows, one change row per Game whose rows were rewritten. */
+  SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT: 'SportEventRoundMatchGamePlayerStat',
+  /** A root admin's override the sync's write met (#3281). */
+  ADMIN_OVERRIDE: 'AdminOverride',
+} as const;
+export type SyncWriteSubject = (typeof SyncWriteSubject)[keyof typeof SyncWriteSubject];
+/** The order the values are declared in. */
+export const SyncWriteSubjectOrder = explicitOrder<SyncWriteSubject>({
+  [SyncWriteSubject.SPORT_EVENT]: 0,
+  [SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM]: 1,
+  [SyncWriteSubject.PARTICIPANT]: 2,
+  [SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM]: 3,
+  [SyncWriteSubject.SPORT_EVENT_PARTICIPANT]: 4,
+  [SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING]: 5,
+  [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH]: 6,
+  [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME]: 7,
+  [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT]: 8,
+  [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT]: 9,
+  [SyncWriteSubject.ADMIN_OVERRIDE]: 10,
+});
+
+/**
  * Whether a sport league is in season (#2009): one of its Seasons' spans holds now
  * (`syncSeasonStateOf`). Each sync kind runs on its own interval for each state.
  */
