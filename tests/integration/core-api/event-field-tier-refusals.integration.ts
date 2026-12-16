@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, ContestType, ParticipantType, Sport, SportEventStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, ParticipantType, Sport, SportEventStatus, TierSetKind, ProviderCode } from '@poolmaster/shared/domain';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 import { participantLeagueIdForSport } from '../../support/participant-league';
@@ -63,7 +63,7 @@ async function draftGolfEvent(admin: TestUserResult, { slotted = true, synced = 
   const event = slotted
     ? await createSlottedEvent(prisma, { ...edition, name, status: SportEventStatus.DRAFT, slots: [{ startsAt }], isTestData: !synced })
     : await eventOnNoSlot(prisma, { ...edition, name, startDate: startsAt, status: SportEventStatus.DRAFT });
-  if (synced) await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId: `refusal-${randomUUID()}` });
+  if (synced) await mapEventToProvider(prisma, event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId: `refusal-${randomUUID()}` });
   const seasonSlotId = slotted ? (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId : null;
   const golfer = await prisma.participant.create({ data: { sportLeagueId: await participantLeagueIdForSport(prisma, Sport.GOLF), participantType: ParticipantType.INDIVIDUAL, name: 'Refusal Golfer' }, select: { id: true } });
   const entry = await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: golfer.id, ranking: 1, seedNumber: 1 }, select: { id: true } });

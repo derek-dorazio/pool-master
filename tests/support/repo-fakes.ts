@@ -88,7 +88,8 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, type UserStatusMove } from '@poolmaster/shared/domain';
+import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, type UserStatusMove } from '@poolmaster/shared/domain';
+import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
 function echoCreate(idPrefix: string) {
@@ -550,7 +551,9 @@ export function fakeParticipantProviderMappingRepo(
     findByProviderExternalIds: many(),
     findByProviderAndSportLeague: many(),
     // A league with no feed, as most tests' leagues are; a test of a synced league names its provider.
-    findSyncProviderId: jest.fn().mockResolvedValue(null),
+    findSyncProvider: jest.fn().mockResolvedValue(null),
+    // The Provider row a root admin's bind names: BALLDONTLIE's test row by default.
+    findProvider: jest.fn().mockResolvedValue({ id: BALLDONTLIE_TEST_PROVIDER_ID, code: ProviderCode.BALLDONTLIE }),
     bind: echoCreate('participant-provider-mapping'),
     findFedMappings: many(),
     ...overrides,

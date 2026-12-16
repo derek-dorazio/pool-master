@@ -14,7 +14,7 @@
 
 import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -65,7 +65,7 @@ export class GameBoxScoreSync {
 
     // Whether the plan has player stats is read with the league (#3383).
     if (!mapping.providerHasPlayerStats) {
-      await this.raisePlanHasNoStats(mapping.providerRowId, sportLeagueId);
+      await this.raisePlanHasNoStats(providerRowOf(mapping), sportLeagueId);
       return { planHasStats: false };
     }
 
@@ -79,12 +79,12 @@ export class GameBoxScoreSync {
       lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
     } catch (error) {
       if (error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_REFUSED') {
-        await this.raisePlanHasNoStats(mapping.providerRowId, sportLeagueId);
+        await this.raisePlanHasNoStats(providerRowOf(mapping), sportLeagueId);
         return { planHasStats: false };
       }
       throw error;
     }
-    await this.options.findings.resolveOfLeagueOfProvider(mapping.providerRowId, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
+    await this.options.findings.resolveOfLeagueOfProvider(providerRowOf(mapping), { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
     const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerRowId: mapping.providerRowId, games, lines, readStartedAt });
     return { planHasStats: true, ...counts };
   }
@@ -93,13 +93,13 @@ export class GameBoxScoreSync {
   private async eventReadIdOf(sportEventId: string): Promise<string> {
     const event = await this.options.sportEvents.findById(sportEventId);
     const feedRef = event === null ? undefined : eventFeedRef(event, ProviderSyncKind.BOX_SCORES);
-    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.options.sportEvents.findFeedScope(sportEventId, feedRef.providerId, ProviderSyncKind.BOX_SCORES));
+    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.options.sportEvents.findFeedScope(sportEventId, feedRef.providerCode, ProviderSyncKind.BOX_SCORES));
     if (eventReadId === null) throw new GameBoxScoreSyncError(`Sport event ${sportEventId} has no id its provider reads it by, so it has no box scores.`);
     return eventReadId;
   }
 
-  private raisePlanHasNoStats(providerRowId: string, sportLeagueId: string): Promise<void> {
-    return this.options.findings.raiseOfProvider(providerRowId, [{
+  private raisePlanHasNoStats(provider: ProviderRowRef, sportLeagueId: string): Promise<void> {
+    return this.options.findings.raiseOfProvider(provider, [{
       kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId,

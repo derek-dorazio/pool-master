@@ -1,7 +1,7 @@
 import { calledVia, viaAdmin, adminStart, SYSTEM_START, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { testDomainEvents } from '../../support/domain-events';
-import { GameSideStatus, MatchStatus, Sport, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { GameSideStatus, MatchStatus, Sport, SportEventParticipantStatus, ProviderCode } from '@poolmaster/shared/domain';
 import {
   RaceResultService,
   type RaceResultRowInput,
@@ -335,8 +335,8 @@ describe('RaceResultService — leaderboard rebuild (#1466)', () => {
 });
 
 describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
-  // The provider's source id, as its feed's live scores name it.
-  const PROVIDER = 'balldontlie';
+  // The provider's code, as its feed's live scores name it.
+  const PROVIDER = ProviderCode.BALLDONTLIE;
   const runner = (name: string, position: number | null, status: GameSideStatus = GameSideStatus.FINISHED) => ({ participantExternalId: `feed-${name}`, status, position });
   const session = (overrides: Partial<RaceSessionUpdate> = {}): RaceSessionUpdate => ({
     providerSessionId: '5503',
@@ -471,7 +471,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
 });
 
 describe('RaceResultService — an order changed after its slot settled (18.B)', () => {
-  const PROVIDER = 'balldontlie';
+  const PROVIDER = ProviderCode.BALLDONTLIE;
   const runner = (name: string, position: number) => ({ participantExternalId: `feed-${name}`, status: GameSideStatus.FINISHED, position });
   const race = (first: string, second: string): RaceSessionUpdate => ({
     providerSessionId: '5503', sessionType: 'Race', startsAt: '2026-05-02T20:00:00.000Z', isOfficial: true,

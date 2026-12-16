@@ -217,7 +217,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         season: {
           select: {
             providerMappings: { select: { sportLeagueProviderMappingId: true, providerSeasonId: true } },
-            sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeague: { select: { providerId: true, playoffSeeds: true } } }) } },
+            sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeague: { select: { provider: { select: { id: true, code: true } }, playoffSeeds: true } } }) } },
           },
         },
       },
@@ -262,7 +262,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
               // per league), so a team mapped twice takes its lowest feed id, as the sync's
               // unlisted-team report does; a seed naming the other leaves its seat empty for review.
               providerMappings: {
-                where: { providerId: { in: selected === null ? [] : [selected.providerLeague.providerId] }, participantType: PrismaParticipantType.TEAM },
+                where: { providerId: { in: selected === null ? [] : [selected.providerLeague.provider.id] }, participantType: PrismaParticipantType.TEAM },
                 orderBy: { externalId: 'asc' },
                 select: { externalId: true },
                 take: 1,
@@ -305,7 +305,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       teams: teams.map((team) => ({ participantId: team.participantId, name: team.team.name, conferenceId: team.conferenceId, feedId: team.team.providerMappings.at(0)?.externalId ?? null })),
       providerSeeds: selected?.providerLeague.playoffSeeds ?? ProviderPlayoffSeeds.NOT_SENT,
       providerSeasonId: selected === null ? null : slot.season.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected.id)?.providerSeasonId ?? null,
-      providerId: selected?.providerLeague.providerId ?? null,
+      provider: selected?.providerLeague.provider ?? null,
       providerGroupValues: new Map(seedGroups.flatMap((group) => group.providerValues.map((value) => [value.providerValue, group.id] as const))),
       providerGroupValuesOfOtherCompetitions: new Set(otherValues.map((value) => value.providerValue)),
     };

@@ -15,6 +15,7 @@ function createSyncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRu
   return {
     id: 'sync-run-1',
     providerId: 'provider-row-1',
+    providerCode: ProviderCode.TEST_DATA,
     providerName: 'Mock provider',
     sport: Sport.GOLF,
     eventId: 'event-1',
@@ -36,7 +37,7 @@ function createSyncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRu
 function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRecord {
   return {
     jobType: 'EVENT_PARTICIPANTS_SYNC',
-    providerId: 'balldontlie',
+    providerCode: ProviderCode.BALLDONTLIE,
     sport: Sport.GOLF,
     eventExternalId: 'event-1',
     status: 'COMPLETED',
@@ -72,7 +73,7 @@ function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRec
           id: 'sport-event:balldontlie:event-1',
           entityType: 'SportEvent',
           disposition: 'UPDATED',
-          providerId: 'balldontlie',
+          providerCode: ProviderCode.BALLDONTLIE,
           externalId: 'event-1',
           name: 'Event 1',
           before: { status: 'SCHEDULED' },
@@ -82,7 +83,7 @@ function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRec
           id: 'sport-event-participant:balldontlie:event-1:golfer-1',
           entityType: 'SportEventParticipant',
           disposition: 'UNCHANGED',
-          providerId: 'balldontlie',
+          providerCode: ProviderCode.BALLDONTLIE,
           externalId: 'event-1',
           participantExternalId: 'golfer-1',
           name: 'Golfer 1',
@@ -93,7 +94,7 @@ function createJob(overrides: Partial<IngestionJobRecord> = {}): IngestionJobRec
           id: 'sport-event-participant:balldontlie:event-1:golfer-2',
           entityType: 'SportEventParticipant',
           disposition: 'CREATED',
-          providerId: 'balldontlie',
+          providerCode: ProviderCode.BALLDONTLIE,
           externalId: 'event-1',
           participantExternalId: 'golfer-2',
           name: 'Golfer 2',
@@ -111,12 +112,12 @@ describe('ProviderSyncRunLedger records each run\'s event and sport league (#184
   const scheduled = new SyncOrchestrator({ now: () => now }).normalizeRequest({
     source: 'SCHEDULED',
     actor: { type: 'SYSTEM', name: 'scheduler' },
-    scope: { type: 'EVENT', sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'provider-event', kinds: ['SCORES'] },
+    scope: { type: 'EVENT', sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'provider-event', kinds: ['SCORES'] },
   });
 
   it('keeps on each run the event and sport league its caller names, through either write', async () => {
     const ledger = new ProviderSyncRunLedger(inMemorySyncRuns(), () => new Date());
-    const named = { normalizedRequest: scheduled, providerId: 'balldontlie', submittedAt: now, sportEventId: 'named-event', sportLeagueId: 'named-league' };
+    const named = { normalizedRequest: scheduled, providerCode: ProviderCode.BALLDONTLIE, submittedAt: now, sportEventId: 'named-event', sportLeagueId: 'named-league' };
 
     const [run] = await ledger.createSubmissions({ ...named, trigger: JobTrigger.SCHEDULE });
     const [withJob] = await ledger.createSubmissionsWithJob({
@@ -136,14 +137,14 @@ describe('ProviderSyncRunLedger', () => {
     const normalizedRequest = new SyncOrchestrator({ now: () => now }).normalizeRequest({
       source: 'MANUAL',
       actor: { type: 'ROOT_ADMIN', userId: 'admin-1', email: 'admin@example.com' },
-      scope: { type: 'EVENT', sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'event-1', kinds: ['FIELD', 'SCORES'] },
+      scope: { type: 'EVENT', sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'event-1', kinds: ['FIELD', 'SCORES'] },
     });
     const syncRuns = inMemorySyncRuns();
     const ledger = new ProviderSyncRunLedger(syncRuns, () => new Date());
 
     const runs = await ledger.createSubmissionsWithJob({
       normalizedRequest,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       submittedAt: now,
       trigger: JobTrigger.ADMIN,
       sportEventId: 'sport-event-1',
@@ -167,7 +168,7 @@ describe('ProviderSyncRunLedger', () => {
       scope: {
         type: 'EVENT',
         sport: Sport.GOLF,
-        providerId: 'balldontlie',
+        providerCode: ProviderCode.BALLDONTLIE,
         eventId: 'event-1',
         kinds: ['FIELD'],
       },
@@ -180,7 +181,7 @@ describe('ProviderSyncRunLedger', () => {
 
     const runs = await ledger.createSubmissions({
       normalizedRequest,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       submittedAt: now,
       trigger: JobTrigger.SCHEDULE,
       sportEventId: 'sport-event-1',
@@ -379,7 +380,7 @@ describe('ProviderSyncRunLedger', () => {
     const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: providerSyncRunUpdate, findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn() }, () => new Date(), undefined, { checkRunOutcome, checkEvent: jest.fn() });
     const syncRun = createSyncRun();
 
-    await ledger.failRun(syncRun, new Date(), new Error('feed failed', { cause: new ProviderRateLimitedError('balldontlie', new Date(), 'its circuit is open') }));
+    await ledger.failRun(syncRun, new Date(), new Error('feed failed', { cause: new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(), 'its circuit is open') }));
 
     expect(providerSyncRunUpdate).toHaveBeenCalledWith(syncRun.id, {
       move: SYNC_RUN_DEFER, startedAt: null, completedAt: null, outcomeCode: null, errorMessage: null, stats: {}, changedCount: null, errorCount: 0,
@@ -407,7 +408,7 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
 
     await ledger.executeFeedRun(createSyncRun({ kind, ...linked }), async () => createJob({ warnings: [{ code: findingKind, message: 'Nothing came back.' }] }));
 
-    expect(findings.checkEvent).toHaveBeenCalledWith({ kind: findingKind, sportLeagueId: 'nfl', sportEventId: 'week-1', providerId: 'provider-row-1', found: true });
+    expect(findings.checkEvent).toHaveBeenCalledWith({ kind: findingKind, sportLeagueId: 'nfl', sportEventId: 'week-1', provider: { id: 'provider-row-1', code: ProviderCode.TEST_DATA }, found: true });
   });
 
   it('raises nothing for a scores run that brought no updates, since the sync tick raises that once the league\'s quiet window has passed, and resolves it on a run that brought some (#2094)', async () => {
@@ -418,7 +419,7 @@ describe('ProviderSyncRunLedger checks each completed run\'s event for its sync\
     expect(findings.checkEvent).not.toHaveBeenCalled();
 
     await ledger.executeFeedRun(createSyncRun({ kind: 'SCORES', ...linked }), async () => createJob());
-    expect(findings.checkEvent).toHaveBeenCalledWith({ kind: 'NO_PROVIDER_LIVE_SCORES', sportLeagueId: 'nfl', sportEventId: 'week-1', providerId: 'provider-row-1', found: false });
+    expect(findings.checkEvent).toHaveBeenCalledWith({ kind: 'NO_PROVIDER_LIVE_SCORES', sportLeagueId: 'nfl', sportEventId: 'week-1', provider: { id: 'provider-row-1', code: ProviderCode.TEST_DATA }, found: false });
   });
 
   it('resolves the event\'s finding when a completed run did not warn of it', async () => {

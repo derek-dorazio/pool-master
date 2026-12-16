@@ -120,7 +120,7 @@ function tickOf(options: {
     jobs: queue,
     registry: registryWith(
       options.running === false ? null : fakeSportDataProvider(),
-      ...(options.onLoadProviders ?? []).map((providerCode) => fakeSportDataProvider({ providerId: providerCode.toLowerCase(), providerCode })),
+      ...(options.onLoadProviders ?? []).map((providerCode) => fakeSportDataProvider({ providerCode })),
     ),
     schedule: { getConfig: async () => options.schedule ?? SCHEDULE },
     notifiedProviderCadence: () => Promise.resolve(options.cadence ?? new Map()),
@@ -168,7 +168,7 @@ describe('SyncTick', () => {
   it('queues no sync by the clock for a league of a provider whose syncs start on a load, only that provider\'s findings check, and still syncs the other leagues', async () => {
     const scheduled = league();
     const loaded = league(
-      { eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.POOLMASTER, providerId: 'poolmaster' }) },
+      { eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.POOLMASTER }) },
       { provider: { syncStart: ProviderSyncStart.ON_LOAD, hasPlayerStats: false } },
     );
     const live = liveEvent(loaded.id);
@@ -444,7 +444,9 @@ describe('SyncTick', () => {
 
     const scores = jobs.rows.find((row) => row.type === BackgroundJobType.SYNC_EVENT_SCORES);
     expect(scores).toMatchObject({ trigger: JobTrigger.SCHEDULE, payload: { sportEventId: live.sportEventId } });
-    expect(JSON.stringify(jobs.rows.map((row) => [row.payload, row.dedupeKey]))).not.toContain('balldontlie');
+    const [providerKeyed, ownIds] = [jobs.rows.filter((row) => row.type === BackgroundJobType.CHECK_PROVIDER_FINDINGS), jobs.rows.filter((row) => row.type !== BackgroundJobType.CHECK_PROVIDER_FINDINGS)];
+    expect(providerKeyed.map((row) => row.payload)).toEqual([{ providerCode: ProviderCode.BALLDONTLIE }]);
+    expect(JSON.stringify(ownIds.map((row) => [row.payload, row.dedupeKey]))).not.toContain(ProviderCode.BALLDONTLIE);
   });
 
   it('queues no events or scores sync while their schedules are off, and still queues the field, which has no switch', async () => {
@@ -498,7 +500,7 @@ describe('SyncTick', () => {
   });
 
   describe('for a provider that sends webhook notifications (#1499)', () => {
-    const cadence = (providerId = 'balldontlie'): NotifiedProviderCadence => new Map([[providerId, {
+    const cadence = (providerCode = ProviderCode.BALLDONTLIE): NotifiedProviderCadence => new Map([[providerCode, {
       pollIntervalMs: minutes(15),
       roundPollIntervalMs: minutes(2),
     }]]);
@@ -506,13 +508,14 @@ describe('SyncTick', () => {
 
     it("syncs a notified provider's game event only every 15 minutes, while another provider's keeps the SCORES interval", async () => {
       const notified = league();
-      const other = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'other-feed' }) });
+      const other = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.POOLMASTER }) });
       const [notifiedEvent, otherEvent] = [liveEvent(notified.id), liveEvent(other.id)];
       const { tick, queued, advance, finishAll } = tickOf({
         leagues: [notified, other],
         live: [notifiedEvent, otherEvent],
         schedule: scoresOnly,
         cadence: cadence(),
+        onLoadProviders: [ProviderCode.POOLMASTER],
       });
       await tick.tick();
       finishAll();
@@ -529,15 +532,16 @@ describe('SyncTick', () => {
 
     it("paces each notified provider's events by that provider's own poll, not another's (#3383)", async () => {
       const first = league();
-      const second = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'second-feed' }) });
+      const second = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.TEST_DATA }) });
       const [firstEvent, secondEvent] = [liveEvent(first.id), liveEvent(second.id)];
       const { tick, queued, advance, finishAll } = tickOf({
         leagues: [first, second],
         live: [firstEvent, secondEvent],
         schedule: scoresOnly,
+        onLoadProviders: [ProviderCode.TEST_DATA],
         cadence: new Map([
-          ['balldontlie', { pollIntervalMs: minutes(15), roundPollIntervalMs: minutes(2) }],
-          ['second-feed', { pollIntervalMs: minutes(5), roundPollIntervalMs: minutes(2) }],
+          [ProviderCode.BALLDONTLIE, { pollIntervalMs: minutes(15), roundPollIntervalMs: minutes(2) }],
+          [ProviderCode.TEST_DATA, { pollIntervalMs: minutes(5), roundPollIntervalMs: minutes(2) }],
         ]),
       });
       await tick.tick();
@@ -612,7 +616,7 @@ describe('SyncTick', () => {
     it('queues one CHECK_PROVIDER_FINDINGS job per provider with a synced league, naming the provider by its code, and reads or writes no finding itself', async () => {
       const nfl = league();
       const nba = league();
-      const otherFeed = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'other-feed' }) });
+      const otherFeed = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.POOLMASTER }) });
       const { tick, jobs, dueWork } = tickOf({ leagues: [nfl, nba, otherFeed] });
 
       await tick.tick();

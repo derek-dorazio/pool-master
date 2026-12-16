@@ -31,7 +31,7 @@ export class EventDetailWrite {
     return this.deps.unitOfWork.run(async () => {
       const { games, ...persisted } = await this.deps.persistence.persistEventDetailWithDiagnostics(detail, scope);
       if (games !== undefined) {
-        await this.deps.providerGames.syncGames({ sportEventId: scope.sportEventId, providerId: detail.providerId, providerRowId: scope.providerRowId, externalId: detail.externalId, games });
+        await this.deps.providerGames.syncGames({ sportEventId: scope.sportEventId, providerCode: detail.providerCode, providerRowId: scope.providerRowId, externalId: detail.externalId, games });
       }
       return persisted;
     });

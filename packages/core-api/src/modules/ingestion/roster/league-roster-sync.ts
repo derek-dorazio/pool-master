@@ -148,6 +148,7 @@ export class LeagueRosterSync {
     league: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
     roster: readonly ProviderRosterPlayer[],
   ): Promise<RosterSyncCounts> {
+    const provider = { id: league.providerRowId, code: league.providerCode };
     // A provider naming the same player twice is taken at its last word.
     const players = [...new Map(roster.map((player) => [player.externalId, player])).values()];
     const eligible = new Map((await this.options.rosters.findPositionCodes(league.sportLeagueProviderMappingId))
@@ -172,7 +173,7 @@ export class LeagueRosterSync {
     // a new participant for him now would make that a merge.
     const held = await this.options.findings.playersHeldForMapping({
       sportLeagueId: league.sportLeagueId,
-      providerId: ids.providerId,
+      provider,
       providerValues: placed.flatMap((entry) => (ids.playerByExternalId.has(entry.player.externalId) ? [] : [entry.player.externalId])),
     });
     let heldForMapping = 0;
@@ -222,7 +223,7 @@ export class LeagueRosterSync {
     const followUps = newPlayers.length === 0 ? null : await this.options.domainEvents.collect({
       type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED,
       sportLeagueId: league.sportLeagueId,
-      providerId: ids.providerId,
+      provider,
       externalIds: newPlayers.map((player) => player.externalId),
     });
     await this.options.rosters.applyRoster({
@@ -241,7 +242,7 @@ export class LeagueRosterSync {
 
     await this.options.findings.raiseUnmappedParticipants({
       sportLeagueId: league.sportLeagueId,
-      providerRowId: league.providerRowId,
+      provider,
       participants: [...unmappedTeams].map(([externalId, name]) => ({ externalId, name })),
     });
     await this.options.findings.raise([...teamsNotInSeason].map((participantId) => ({
@@ -271,7 +272,7 @@ export class LeagueRosterSync {
       providerValueName: player.name,
     })));
     // A player the feed now lists on one team, or no longer lists, has their warning resolved.
-    await this.options.findings.resolveOfProviderExceptValues(league.providerRowId, {
+    await this.options.findings.resolveOfProviderExceptValues(provider, {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: teamsUnstated.map((player) => player.externalId),

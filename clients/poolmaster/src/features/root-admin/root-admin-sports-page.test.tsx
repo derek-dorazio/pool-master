@@ -72,7 +72,7 @@ function overview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueO
     sportUrlSegment: sportRow?.urlSegment ?? 'baseball',
     sportDisplayOrder: sportRow?.displayOrder ?? 2,
     name: 'MLB',
-    providerId: 'balldontlie',
+    providerCode: 'BALLDONTLIE',
     providerName: 'BALLDONTLIE',
     isActive: true,
     syncHealth: 'OK',
@@ -119,7 +119,7 @@ function overviews(): SportLeagueOverviewDto[] {
       ],
     }),
     overview({ id: 'ncaa', sport: 'BASKETBALL', name: "NCAA Men's Basketball", eventCount: 2 }),
-    overview({ id: 'pwhl', sport: 'HOCKEY', name: 'PWHL', providerId: null, providerName: null, isActive: false, syncHealth: 'OFF', season: null, nextEventStartsAt: null, eventCount: 0 }),
+    overview({ id: 'pwhl', sport: 'HOCKEY', name: 'PWHL', providerCode: null, providerName: null, isActive: false, syncHealth: 'OFF', season: null, nextEventStartsAt: null, eventCount: 0 }),
   ];
 }
 
@@ -273,7 +273,7 @@ describe('RootAdminSportsPage', () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
     getProviderSyncRunMock.mockResolvedValue({
       data: {
-        id: 'run-field', providerId: 'balldontlie', sport: 'BASKETBALL', eventId: null, status: 'FAILED',
+        id: 'run-field', providerId: '6f1e9a52-0000-4000-8000-000000000001', sport: 'BASKETBALL', eventId: null, status: 'FAILED',
         startedAt: null, completedAt: null, createdAt: '2026-11-18T18:02:00.000Z', outcomeCode: null, errorMessage: 'provider unreachable', stats: {}, changedCount: null, errorCount: 1, details: null,
       },
     });

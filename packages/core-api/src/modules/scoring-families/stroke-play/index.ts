@@ -34,7 +34,7 @@ export const strokePlayScoringFamily: ScoringFamilyModule = {
       return createStrokePlayResultService(deps.ports, deps.domainEvents, deps.findings, deps.derivations, deps.logger).persistRoundUpdatesForSportEvent(
         event.id,
         result.rounds,
-        deps.providerId,
+        deps.providerCode,
         { final: result.final ?? false, cancelled: result.cancelled ?? false },
       );
     },

@@ -167,17 +167,17 @@ export function buildSportLeagueSyncs(
     .sort(compareByEnumOrder(ProviderSyncKindOrder))
     .map((kind): SportLeagueSync => {
       const mapping = syncProviderOf(league, kind);
-      const providerId = mapping?.providerId ?? null;
+      const providerCode = mapping?.providerCode ?? null;
       const provider = mapping?.syncProvider ?? null;
       const run = latestRuns.find((candidate) => candidate.kind === kind) ?? null;
       const health = syncHealthOf({
         isActive: league.isActive,
-        providerId,
+        providerCode,
         runCount: run === null ? 0 : 1,
         failedRunCount: run?.status === ProviderSyncRunStatus.FAILED ? 1 : 0,
       });
-      const mode = syncModeOf(kind, provider, providerId !== null && context.scoresByWebhook);
-      const offReason = syncOffReasonOf({ isActive: league.isActive, providerId });
+      const mode = syncModeOf(kind, provider, providerCode !== null && context.scoresByWebhook);
+      const offReason = syncOffReasonOf({ isActive: league.isActive, providerCode });
       const action = offReason !== null || provider === null ? null : syncActionOf(kind, provider, context.rowsOf);
       return {
         kind,
@@ -300,7 +300,7 @@ export function buildSportEventOverview(
   return {
     syncHealth: syncHealthOf({
       isActive: syncLeague.isActive,
-      providerId: synced ? syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerId ?? null : null,
+      providerCode: synced ? syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerCode ?? null : null,
       runCount: eventRuns.length,
       failedRunCount: failedRuns.length,
     }),

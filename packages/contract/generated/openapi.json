@@ -19005,9 +19005,14 @@
       "ProviderSummaryDto": {
         "type": "object",
         "properties": {
-          "providerId": {
+          "providerCode": {
             "type": "string",
-            "description": "The id the provider's events carry as their providerId."
+            "enum": [
+              "BALLDONTLIE",
+              "POOLMASTER",
+              "TEST_DATA"
+            ],
+            "description": "The provider."
           },
           "providerName": {
             "type": "string",
@@ -19296,7 +19301,7 @@
           }
         },
         "required": [
-          "providerId",
+          "providerCode",
           "providerName",
           "status",
           "errorRate",
@@ -19985,9 +19990,14 @@
             "items": {
               "type": "object",
               "properties": {
-                "providerId": {
+                "providerCode": {
                   "type": "string",
-                  "description": "The id the provider's events carry as their providerId."
+                  "enum": [
+                    "BALLDONTLIE",
+                    "POOLMASTER",
+                    "TEST_DATA"
+                  ],
+                  "description": "The provider."
                 },
                 "providerName": {
                   "type": "string",
@@ -20276,7 +20286,7 @@
                 }
               },
               "required": [
-                "providerId",
+                "providerCode",
                 "providerName",
                 "status",
                 "errorRate",
@@ -20815,8 +20825,13 @@
                     "type": "string",
                     "description": "Internal ingestion job type that executed this sync feed."
                   },
-                  "providerId": {
+                  "providerCode": {
                     "type": "string",
+                    "enum": [
+                      "BALLDONTLIE",
+                      "POOLMASTER",
+                      "TEST_DATA"
+                    ],
                     "description": "Provider that executed the ingestion job."
                   },
                   "sport": {
@@ -20898,7 +20913,7 @@
                 },
                 "required": [
                   "jobType",
-                  "providerId",
+                  "providerCode",
                   "sport",
                   "status",
                   "recordsProcessed",
@@ -20976,9 +20991,14 @@
                           ],
                           "description": "Write effect for the normalized row."
                         },
-                        "providerId": {
-                          "description": "Provider id associated with this row, when applicable.",
-                          "type": "string"
+                        "providerCode": {
+                          "description": "Provider associated with this row, when applicable.",
+                          "type": "string",
+                          "enum": [
+                            "BALLDONTLIE",
+                            "POOLMASTER",
+                            "TEST_DATA"
+                          ]
                         },
                         "externalId": {
                           "description": "Provider external id associated with this row, when applicable.",
@@ -21525,10 +21545,6 @@
           "providerName": {
             "type": "string",
             "description": "The provider's name, e.g. \"BALLDONTLIE\"."
-          },
-          "providerId": {
-            "type": "string",
-            "description": "The id the provider's events carry as their providerId (SportEventDto.providerId)."
           }
         },
         "required": [
@@ -21537,8 +21553,7 @@
           "providerLeagueCode",
           "providerLeagueName",
           "providerCode",
-          "providerName",
-          "providerId"
+          "providerName"
         ],
         "additionalProperties": false,
         "description": "A sport league's link to one provider's league (#1997)."
@@ -21679,10 +21694,6 @@
                     "providerName": {
                       "type": "string",
                       "description": "The provider's name, e.g. \"BALLDONTLIE\"."
-                    },
-                    "providerId": {
-                      "type": "string",
-                      "description": "The id the provider's events carry as their providerId (SportEventDto.providerId)."
                     }
                   },
                   "required": [
@@ -21691,8 +21702,7 @@
                     "providerLeagueCode",
                     "providerLeagueName",
                     "providerCode",
-                    "providerName",
-                    "providerId"
+                    "providerName"
                   ],
                   "additionalProperties": false,
                   "description": "The provider league it reads."
@@ -22513,10 +22523,6 @@
                           "providerName": {
                             "type": "string",
                             "description": "The provider's name, e.g. \"BALLDONTLIE\"."
-                          },
-                          "providerId": {
-                            "type": "string",
-                            "description": "The id the provider's events carry as their providerId (SportEventDto.providerId)."
                           }
                         },
                         "required": [
@@ -22525,8 +22531,7 @@
                           "providerLeagueCode",
                           "providerLeagueName",
                           "providerCode",
-                          "providerName",
-                          "providerId"
+                          "providerName"
                         ],
                         "additionalProperties": false,
                         "description": "The provider league it reads."
@@ -22902,10 +22907,6 @@
                         "providerName": {
                           "type": "string",
                           "description": "The provider's name, e.g. \"BALLDONTLIE\"."
-                        },
-                        "providerId": {
-                          "type": "string",
-                          "description": "The id the provider's events carry as their providerId (SportEventDto.providerId)."
                         }
                       },
                       "required": [
@@ -22914,8 +22915,7 @@
                         "providerLeagueCode",
                         "providerLeagueName",
                         "providerCode",
-                        "providerName",
-                        "providerId"
+                        "providerName"
                       ],
                       "additionalProperties": false,
                       "description": "The provider league it reads."
@@ -23188,11 +23188,17 @@
           "name": {
             "type": "string"
           },
-          "providerId": {
+          "providerCode": {
             "description": "The provider that syncs its events. Null when none does.",
             "type": [
               "string",
               "null"
+            ],
+            "enum": [
+              "BALLDONTLIE",
+              "POOLMASTER",
+              "TEST_DATA",
+              null
             ]
           },
           "providerName": {
@@ -23537,7 +23543,7 @@
           "sportUrlSegment",
           "sportDisplayOrder",
           "name",
-          "providerId",
+          "providerCode",
           "providerName",
           "isActive",
           "syncHealth",
@@ -23591,11 +23597,17 @@
                 "name": {
                   "type": "string"
                 },
-                "providerId": {
+                "providerCode": {
                   "description": "The provider that syncs its events. Null when none does.",
                   "type": [
                     "string",
                     "null"
+                  ],
+                  "enum": [
+                    "BALLDONTLIE",
+                    "POOLMASTER",
+                    "TEST_DATA",
+                    null
                   ]
                 },
                 "providerName": {
@@ -23940,7 +23952,7 @@
                 "sportUrlSegment",
                 "sportDisplayOrder",
                 "name",
-                "providerId",
+                "providerCode",
                 "providerName",
                 "isActive",
                 "syncHealth",

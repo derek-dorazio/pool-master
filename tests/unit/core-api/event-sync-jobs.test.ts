@@ -57,14 +57,14 @@ function linkedEvent(overrides: Partial<SportEvent> = {}): SportEvent {
     sportLeagueId: 'pga-tour',
     sport: Sport.GOLF,
     status: SportEventStatus.IN_PROGRESS,
-    syncProviderId: 'balldontlie',
+    syncProviderCode: ProviderCode.BALLDONTLIE,
     providerMappings: [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
     ...overrides,
   });
 }
 
 const COMPLETED_FEED: IngestionJobRecord = {
-  jobType: 'EVENT_LIVE_SCORES_SYNC', providerId: 'balldontlie', sport: Sport.GOLF, eventExternalId: 'golf-open-2026',
+  jobType: 'EVENT_LIVE_SCORES_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'golf-open-2026',
   status: 'COMPLETED', startedAt: new Date('2026-05-30T12:00:00.000Z'), completedAt: new Date('2026-05-30T12:00:01.000Z'),
   recordsProcessed: 0, errors: 0, errorLog: [], warnings: [],
 };
@@ -80,7 +80,7 @@ function setup(options: {
 } = {}) {
   const runs = options.syncRuns ?? inMemorySyncRuns();
   const runEventSync = options.runEventSync ?? jest.fn().mockResolvedValue([COMPLETED_FEED]);
-  const registry = registryWith(options.running === false ? null : fakeSportDataProvider({ providerId: 'balldontlie' }));
+  const registry = registryWith(options.running === false ? null : fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
   const sportEvents = fakeSportEventRepo({
     findById: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event),
     // An event read by its own id under its league, unless the test says otherwise (null: its league no longer syncs from the provider).
@@ -153,8 +153,8 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     await runner.drain();
 
     expect(runEventSync.mock.calls).toEqual([
-      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.FIELD] }],
-      [{ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.SCORES] }],
+      [{ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.FIELD] }],
+      [{ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.SCORES] }],
     ]);
     expect(runs.jobs.rows.map((job) => job.status)).toEqual([BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.SUCCEEDED]);
     // The job that ran each run is named on it, so Activity opens a job's runs.
@@ -178,7 +178,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
 
   it('puts its run back to SUBMITTED with no failed-sync finding when the provider turns it away, queues the job again without counting the try, and the next try runs that run to completion', async () => {
     // Already due again, so the one drain runs the deferred try too.
-    const refusal = new ProviderRateLimitedError('balldontlie', new Date(Date.now() - 1_000), 'its circuit is open');
+    const refusal = new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(Date.now() - 1_000), 'its circuit is open');
     const runEventSync = jest.fn().mockRejectedValueOnce(refusal).mockResolvedValue([COMPLETED_FEED]);
     const { runs, ingestion, runner, checkRunOutcome } = setup({ runEventSync });
 
@@ -276,7 +276,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     await expect(eventSyncJobs.run(ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID }, { jobId: 'job-7', attempt: 1, trigger: JobTrigger.SCHEDULE }))
       .resolves.toEqual({ changedCount: 0 });
 
-    expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerId: 'balldontlie', eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.FIELD] });
+    expect(runEventSync).toHaveBeenCalledWith({ sport: Sport.GOLF, providerCode: ProviderCode.BALLDONTLIE, eventId: 'golf-open-2026', sportEventId: EVENT_ID, scope: feedScope('nfl', null), kinds: [ProviderSyncKind.FIELD] });
     expect(runs.rows).toEqual([expect.objectContaining({
       kind: ProviderSyncKind.FIELD, trigger: JobTrigger.SCHEDULE, sportEventId: EVENT_ID, sportLeagueId: 'pga-tour',
       backgroundJobId: 'job-7', status: ProviderSyncRunStatus.COMPLETED,
@@ -330,7 +330,7 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
   });
 
   it('runs on its next try the run a try the provider turned away left SUBMITTED, recording no second run and no failed-sync finding', async () => {
-    const refusal = new ProviderRateLimitedError('balldontlie', new Date(Date.now() + 60_000), 'still 429 after every retry');
+    const refusal = new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(Date.now() + 60_000), 'still 429 after every retry');
     const runEventSync = jest.fn().mockRejectedValueOnce(refusal).mockResolvedValue([COMPLETED_FEED]);
     const { runs, eventSyncJobs, checkRunOutcome } = setup({ runEventSync });
     const job = { jobId: 'job-10', attempt: 1, trigger: JobTrigger.SCHEDULE };

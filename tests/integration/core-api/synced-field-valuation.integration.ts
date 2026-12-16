@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
-import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
@@ -56,8 +56,8 @@ async function syncedEvent(golfers: number, status: SportEventStatus = SportEven
     data: [1, 2].map((tierNumber) => ({ sportEventSlotId: tierSet.id, tierKey: `tier-${tierNumber}`, tierNumber })),
   });
   // The provider's id for the event (#2004), which a field sync names it by.
-  const ref = { sportEventId: event.id, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: `valuation-${event.id}` };
-  await mapEventToProvider(getPrisma(), event.id, { providerId: ref.providerId, externalId: ref.externalId });
+  const ref = { sportEventId: event.id, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: `valuation-${event.id}` };
+  await mapEventToProvider(getPrisma(), event.id, { providerCode: ref.providerCode, externalId: ref.externalId });
   return { event, field, ref };
 }
 
@@ -137,13 +137,13 @@ describe('Synced field valuation (#1822)', () => {
     }));
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER } });
 
-    await followUps.run(ref);
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
     expect(await findings()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, sportLeagueId: event.sportLeagueId, providerId: provider.id })]);
 
     for (const [index, row] of field.entries()) {
       await getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 5 + index } });
     }
-    await followUps.run(ref);
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
     expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
 });

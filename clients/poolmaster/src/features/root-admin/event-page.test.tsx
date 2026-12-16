@@ -133,7 +133,7 @@ function leagueOverview(overrides: Partial<SportLeagueOverviewDto> = {}): SportL
     sportUrlSegment: 'golf',
     sportDisplayOrder: 5,
     name: 'PGA Tour',
-    providerId: null,
+    providerCode: null,
     providerName: null,
     isActive: true,
     syncHealth: 'OFF',
@@ -210,7 +210,7 @@ function renderEventPage(path: string, {
   synced ||= testEventInSyncedLeague;
   getEventOverviewMock.mockResolvedValue({ data: { overview } });
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [synced ? { ...PGA, syncProviders: syncProvidersFixture() } : PGA] } });
-  listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [leagueOverview(synced ? { providerId: 'balldontlie' } : {})] } });
+  listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [leagueOverview(synced ? { providerCode: 'BALLDONTLIE' } : {})] } });
   listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PGA.platformTierProfileId, name: 'Six tiers', tiers: [], sportLeagueCount: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }] } });
   listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
   listActivityMock.mockResolvedValue({ data: { view: 'ATTENTION', jobs: [] } });

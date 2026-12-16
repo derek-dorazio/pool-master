@@ -30,6 +30,7 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
     id: randomUUID(),
     ...input,
     providerId: TEST_PROVIDER_ROWS[providerCode].id,
+    providerCode,
     providerName: TEST_PROVIDER_ROWS[providerCode].name,
     sport: null,
     eventId: null,

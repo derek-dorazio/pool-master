@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import type { EventBracketSeats, EventSeedGroup, SeasonSeedGroup, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
-import { CompetitionFieldSource, HomeAway, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, HomeAway, PlayInLinkTargetKind, PlayInOutcome, ProviderCode, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
 import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 
 /** When the seats' teams were set: Selection Sunday. */
@@ -115,7 +115,7 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     providerSeeds: ProviderPlayoffSeeds.SENT,
     providerSeasonId: '2025',
     seasonGroupSeatIds,
-    providerId: 'provider',
+    provider: { id: 'provider', code: ProviderCode.BALLDONTLIE },
     providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
@@ -182,7 +182,7 @@ describe('a provider\'s seeds loaded into a Season slot\'s seats (10h.2c.4)', ()
   ];
   const slot = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups, seasonGroupSeatIds: ReadonlySet<string> = new Set()): SeasonSlotBracketSeats => ({
     seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
-    seasonGroupSeatIds, providerId: 'provider', providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
+    seasonGroupSeatIds, provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('puts each seeded team into the slot\'s seat of its seed in its own conference\'s group', () => {
@@ -232,7 +232,7 @@ describe('a seat whose group the Season sets (10h.3a)', () => {
     sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition',
     seats: [{ ...seat('R32', 'A', 1, 1, 1), slotId: 'R32' }, { ...seat('R32', 'B', 2, 2, 1), slotId: 'R32' }, ...thirds],
     seasonGroupSeatIds: new Set(['T1', 'T2']),
-    seedGroups: groups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', providerId: 'provider', providerGroupValues, providerGroupValuesOfOtherCompetitions: new Set(),
+    seedGroups: groups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2026', provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, providerGroupValues, providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
   it('takes a third\'s team with its group, a correction of that group, and both cleared together', () => {

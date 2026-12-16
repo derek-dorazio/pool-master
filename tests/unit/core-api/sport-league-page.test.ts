@@ -22,8 +22,7 @@ import {
   SportLeagueSyncMode,
   type SportLeagueSyncProvider,
   SportLeagueSyncOffReason,
-  syncProviderOf,
-} from '@poolmaster/shared/domain';
+  syncProviderOf, ProviderCode } from '@poolmaster/shared/domain';
 import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageReader, SportLeaguePageRun } from '@poolmaster/shared/db';
 import {
   SportEventOverviewDtoSchema,
@@ -416,7 +415,7 @@ describe('SportLeaguePageService', () => {
 
   it('offers the identity mappings while any sync reads a provider naming our keys, even when the events provider is a licensed feed, and not when none does (#3288)', async () => {
     const events = pageSyncProviders(CALLED_PROVIDER);
-    const scoresFromDocuments = pageSyncProviders(LOADED_PROVIDER, 'poolmaster').find((row) => row.syncKind === ProviderSyncKind.SCORES);
+    const scoresFromDocuments = pageSyncProviders(LOADED_PROVIDER, ProviderCode.POOLMASTER).find((row) => row.syncKind === ProviderSyncKind.SCORES);
     const split = [...events.filter((row) => row.syncKind !== ProviderSyncKind.SCORES), ...(scoresFromDocuments === undefined ? [] : [scoresFromDocuments])];
     const syncsOf = (syncProviders: SportLeaguePageLeague['syncProviders']) => new SportLeaguePageService({
       now: () => new Date(),

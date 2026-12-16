@@ -20,7 +20,7 @@ describe('the live-score pace for providers that send webhook notifications (#14
   });
 
   it('paces a provider from its own row once its webhooks are on: its safety-net poll and its round poll', async () => {
-    expect(await cadenceFor(balldontlieTestProvider({}, { webhookPollMinutes: 10, webhookRoundPollMinutes: 3 }), 'whsec_x')).toEqual(new Map([['balldontlie', {
+    expect(await cadenceFor(balldontlieTestProvider({}, { webhookPollMinutes: 10, webhookRoundPollMinutes: 3 }), 'whsec_x')).toEqual(new Map([[ProviderCode.BALLDONTLIE, {
       pollIntervalMs: 10 * 60_000,
       roundPollIntervalMs: 3 * 60_000,
     }]]));
@@ -29,11 +29,11 @@ describe('the live-score pace for providers that send webhook notifications (#14
   it('paces from the row as it is read at each tick, so a poll changed on another server is used at the next tick (#3383)', async () => {
     let row = balldontlieTestProvider({}, { webhookPollMinutes: 10 });
     const webhooks = new ProviderWebhookSwitch({ findAll: () => Promise.resolve([row]), findEnabled: () => Promise.resolve([row]) }, { [ProviderCode.BALLDONTLIE]: 'whsec_x' });
-    expect((await notifiedProviderCadenceOf(webhooks)).get('balldontlie')?.pollIntervalMs).toBe(10 * 60_000);
+    expect((await notifiedProviderCadenceOf(webhooks)).get(ProviderCode.BALLDONTLIE)?.pollIntervalMs).toBe(10 * 60_000);
 
     row = balldontlieTestProvider({}, { webhookPollMinutes: 4 });
 
-    expect((await notifiedProviderCadenceOf(webhooks)).get('balldontlie')?.pollIntervalMs).toBe(4 * 60_000);
+    expect((await notifiedProviderCadenceOf(webhooks)).get(ProviderCode.BALLDONTLIE)?.pollIntervalMs).toBe(4 * 60_000);
   });
 });
 

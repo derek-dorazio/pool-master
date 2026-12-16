@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { JobErrorType } from '@poolmaster/shared/domain';
+import { JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
 import {
   PROVIDER_BREAKER_CONSECUTIVE_429S,
   PROVIDER_BREAKER_OPEN_MS,
@@ -58,7 +58,7 @@ async function settle<T>(promise: Promise<T>): Promise<{ value?: T; error?: unkn
  * its own, as each call does from the row its work read (#3383).
  */
 function policy({ requestsPerMinute = 6_000, ...options }: Partial<ProviderCallPolicyOptions> & { requestsPerMinute?: number } = {}) {
-  const calls = new ProviderCallPolicy({ providerId: 'TEST_PROVIDER', maxTasks: 1, now: () => new Date(), ...options });
+  const calls = new ProviderCallPolicy({ providerCode: ProviderCode.TEST_DATA, maxTasks: 1, now: () => new Date(), ...options });
   return {
     execute: <T>(attempt: () => Promise<T>, limit: number = requestsPerMinute) => calls.execute(attempt, limit),
     intervalMs: (limit: number = requestsPerMinute) => calls.intervalMs(limit),
@@ -123,7 +123,7 @@ describe('provider call policy (league model 1c)', () => {
       const calls = policy(virtualClock());
       const attempt = jest.fn(() => Promise.resolve('ok'));
 
-      await expect(calls.execute(attempt, requestsPerMinute)).rejects.toThrow(`TEST_PROVIDER requestsPerMinute must be a whole number of at least 1, not ${String(requestsPerMinute)}.`);
+      await expect(calls.execute(attempt, requestsPerMinute)).rejects.toThrow(`TEST_DATA requestsPerMinute must be a whole number of at least 1, not ${String(requestsPerMinute)}.`);
       expect(attempt).not.toHaveBeenCalled();
     });
 

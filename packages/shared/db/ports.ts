@@ -34,6 +34,7 @@ import type {
   User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType,
   ContestReach,
   SlotFinishReach,
+  ProviderRowRef,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -791,11 +792,13 @@ export interface ParticipantProviderMappingRepository {
   /** Every mapping a provider has for the participants of one sport league, in one read. Never paged. */
   findByProviderAndSportLeague(providerId: string, sportLeagueId: string): Promise<ParticipantProviderMapping[]>;
   /**
-   * The Provider row id of the sport league's sync provider (#2096): the provider its selected
+   * The Provider row of the sport league's sync provider (#2096): the provider its selected
    * mapping names, whose feed ids its participants carry. Null when the league is not synced;
    * undefined when there is no such league. One read.
    */
-  findSyncProviderId(sportLeagueId: string): Promise<string | null | undefined>;
+  findSyncProvider(sportLeagueId: string): Promise<ProviderRowRef | null | undefined>;
+  /** The Provider row of this id (#3421), null for none: what a root admin's bind names. One read. */
+  findProvider(providerId: string): Promise<ProviderRowRef | null>;
   /**
    * Binds a provider identity to a participant. A provider identity maps to one participant per
    * sport league and kind, so an identity already bound to another of the league's participants

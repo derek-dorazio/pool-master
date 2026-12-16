@@ -32,6 +32,7 @@ import type {
   UnitOfWork,
 } from '@poolmaster/shared/db';
 import {
+  type ProviderCode,
   type AutoReleaseCheck,
   AutoReleaseCheckOutcome,
   eventDatesFromSlots,
@@ -47,7 +48,6 @@ import {
   matchProviderSlots,
   placePlaysByBracket,
   placeSlotsByName,
-  providerSourceIdOf,
   type ProviderSlotPlay,
   type ProviderSession,
   type SessionRound,
@@ -562,7 +562,7 @@ export class SportEventService {
   async importProviderSeason(input: {
     sportLeagueId: string;
     sportLeagueSeasonId: string;
-    providerId: string;
+    providerCode: ProviderCode;
     /** The league's selected provider mapping, whose slot provider mappings name the codes. */
     sportLeagueProviderMappingId: string;
     providerEvents: ReadonlyArray<ProviderEventDetail & { externalId: string }>;
@@ -579,7 +579,7 @@ export class SportEventService {
     const namesFormats = input.providerEvents.some((providerEvent) => providerEvent.format !== undefined);
     const [linkedEvents, seasonSlots, namePatterns, sessionTypes, scoredFormats] = await Promise.all([
       // Only an id that names one of our events is looked up: a slate's events are found by their slots (#2338).
-      this.deps.sportEvents.findByProviderRefs(input.providerId, input.sportLeagueId, eventIdsOf(input.providerEvents)),
+      this.deps.sportEvents.findByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
       this.deps.seasons.findSyncSlots(input.sportLeagueSeasonId, input.sportLeagueProviderMappingId),
       this.deps.seasons.findSlotNamePatterns(input.sportLeagueProviderMappingId),
       // Only a slate that lists sessions reads which of them its league plays.
@@ -596,7 +596,7 @@ export class SportEventService {
     // A provider event's games can reach several competitions, each with its own event (#2154).
     const linkedIdsByExternalId = new Map<string, string[]>();
     for (const event of linkedEvents) {
-      for (const externalId of externalIdsAt(event, input.providerId)) linkedIdsByExternalId.set(externalId, [...(linkedIdsByExternalId.get(externalId) ?? []), event.id]);
+      for (const externalId of externalIdsAt(event, input.providerCode)) linkedIdsByExternalId.set(externalId, [...(linkedIdsByExternalId.get(externalId) ?? []), event.id]);
     }
     const groupsByEvent = new Map<string, Set<string>>();
     for (const slot of slots) {
@@ -615,7 +615,7 @@ export class SportEventService {
     const fieldEventIds = [...new Set([...linkedEvents.map((event) => event.id), ...slotEventOf.values()])];
     const fields = fieldEventIds.length === 0 || !slots.some((slot) => slot.window !== null)
       ? new Map<string, ReadonlySet<string>>()
-      : await this.deps.sportEvents.findFieldFeedIds(input.providerId, input.sportLeagueId, fieldEventIds);
+      : await this.deps.sportEvents.findFieldFeedIds(input.providerCode, input.sportLeagueId, fieldEventIds);
 
     const editions: NewEdition[] = [];
     /** Each edition's name from the model (`syncedEventName`), in step with `editions`; undefined where the provider's name stands. */
@@ -743,7 +743,7 @@ export class SportEventService {
           name: editionName,
           sportLeagueId: sportLeague.id,
           sportLeagueSeasonId: input.sportLeagueSeasonId,
-          providerId: input.providerId,
+          providerCode: input.providerCode,
           plays: plays.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, startsAt: play.startsAt, endsAt: play.endsAt, matchFormat: slot.matchFormat })),
           unplayedSeasonSlotIds: unplayed.map((slot) => slot.seasonSlotId),
           sessionRounds: rounds,
@@ -775,7 +775,7 @@ export class SportEventService {
     });
     // A slate's events are found by Season and slot, so an id one still holds at this provider (an
     // older slate's or a week's) names nothing and goes (#2338).
-    if (slateEvents.size > 0) await this.deps.sportEvents.deleteProviderRefs(input.providerId, [...slateEvents.keys()]);
+    if (slateEvents.size > 0) await this.deps.sportEvents.deleteProviderRefs(input.providerCode, [...slateEvents.keys()]);
     // The new events' slots as they now stand, with the dates and locks just written.
     const created = await this.withSlotsNow(written);
     // A window this import confirmed no longer needs its dates.
@@ -792,7 +792,7 @@ export class SportEventService {
       {
         sportLeagueId: input.sportLeagueId,
         sportLeagueSeasonId: input.sportLeagueSeasonId,
-        providerId: input.providerId,
+        providerCode: input.providerCode,
         createdCount: created.length,
         skippedCount: skipped.length,
         alreadyStartedCount: skipped.filter((row) => row.reason === 'ALREADY_STARTED').length,
@@ -918,7 +918,7 @@ export class SportEventService {
    */
   async keepProviderEventsCurrent(input: {
     sportLeagueId: string;
-    providerId: string;
+    providerCode: ProviderCode;
     providerEvents: ReadonlyArray<ProviderEventDetail & { externalId: string }>;
     /** The events the model names, not the provider (#2154, #2182), a week event by no stored name (#2314): the import's. */
     eventNames?: ReadonlyMap<string, ModelEventName>;
@@ -927,7 +927,7 @@ export class SportEventService {
   }): Promise<ProviderEventsKeptCurrent> {
     const slateEvents = input.slateEvents ?? new Map<string, string>();
     const [byId, bySlots] = await Promise.all([
-      this.deps.sportEvents.findByProviderRefs(input.providerId, input.sportLeagueId, eventIdsOf(input.providerEvents)),
+      this.deps.sportEvents.findByProviderRefs(input.providerCode, input.sportLeagueId, eventIdsOf(input.providerEvents)),
       slateEvents.size === 0 ? [] : this.deps.sportEvents.findByIds([...slateEvents.keys()]),
     ]);
     const linkedIds = new Set(byId.map((event) => event.id));
@@ -936,7 +936,7 @@ export class SportEventService {
     // An event that plays Season slots takes its dates from them, the one computation (#2005).
     const slotsByEvent = linked.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(linked.map((event) => event.id));
     const listed = linked.flatMap((event) => {
-      const externalId = slateEvents.get(event.id) ?? externalIdsAt(event, input.providerId).at(0);
+      const externalId = slateEvents.get(event.id) ?? externalIdsAt(event, input.providerCode).at(0);
       const providerEvent = externalId === undefined ? undefined : providerEventById.get(externalId);
       if (externalId === undefined || !providerEvent || event.sportLeagueId !== input.sportLeagueId) return [];
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
@@ -964,7 +964,7 @@ export class SportEventService {
     }
     if (changes.length > 0) {
       this.deps.logger?.info(
-        { sportLeagueId: input.sportLeagueId, providerId: input.providerId, changes },
+        { sportLeagueId: input.sportLeagueId, providerCode: input.providerCode, changes },
         'Kept synced events current with their provider',
       );
     }
@@ -1546,8 +1546,8 @@ function eventIdsOf(providerEvents: ReadonlyArray<{ externalId: string; idKind: 
 }
 
 /** The event's ids at one provider, as the adapter keys it: one at most, since an event has one id per provider. */
-function externalIdsAt(event: SportEvent, providerId: string): string[] {
-  return event.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) === providerId).map((mapping) => mapping.externalId);
+function externalIdsAt(event: SportEvent, providerCode: ProviderCode): string[] {
+  return event.providerMappings.filter((mapping) => mapping.providerCode === providerCode).map((mapping) => mapping.externalId);
 }
 
 /** The one summary of a single-edition create. */
@@ -1575,7 +1575,7 @@ function providerEdition(
     externalId: string;
     sportLeagueId: string;
     sportLeagueSeasonId: string;
-    providerId: string;
+    providerCode: ProviderCode;
     rounds?: number;
     /** The free slots its games matched, at least one, each with its games' span and its definition's match format. */
     plays: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date; matchFormat: MatchFormat }>;
@@ -1598,7 +1598,7 @@ function providerEdition(
   return {
     event: {
       // A slate's id names none of our events (#2338): its events are found by their slots.
-      ...(input.idKind === ProviderEventIdKind.EVENT && { providerRef: { providerId: input.providerId, externalId: input.externalId } }),
+      ...(input.idKind === ProviderEventIdKind.EVENT && { providerRef: { providerCode: input.providerCode, externalId: input.externalId } }),
       name: input.name,
       venue: input.venue ?? undefined,
       ...(input.format !== undefined && { format: input.format }),

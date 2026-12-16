@@ -8535,9 +8535,9 @@ export type ProviderSettingsDto = {
  */
 export type ProviderSummaryDto = {
     /**
-     * The id the provider's events carry as their providerId.
+     * The provider.
      */
-    providerId: string;
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
     /**
      * Provider display name.
      */
@@ -9029,9 +9029,9 @@ export type ProviderSettingRangesDto = {
 export type ProviderListResponse = {
     providers: Array<{
         /**
-         * The id the provider's events carry as their providerId.
+         * The provider.
          */
-        providerId: string;
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
         /**
          * Provider display name.
          */
@@ -9444,7 +9444,7 @@ export type ProviderSyncRunDetailDto = {
             /**
              * Provider that executed the ingestion job.
              */
-            providerId: string;
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
             sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
             /**
              * External event id for event-scoped jobs, when applicable.
@@ -9512,9 +9512,9 @@ export type ProviderSyncRunDetailDto = {
                  */
                 disposition: 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
                 /**
-                 * Provider id associated with this row, when applicable.
+                 * Provider associated with this row, when applicable.
                  */
-                providerId?: string;
+                providerCode?: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
                 /**
                  * Provider external id associated with this row, when applicable.
                  */
@@ -9774,10 +9774,6 @@ export type SportLeagueProviderMappingDto = {
      * The provider's name, e.g. "BALLDONTLIE".
      */
     providerName: string;
-    /**
-     * The id the provider's events carry as their providerId (SportEventDto.providerId).
-     */
-    providerId: string;
 };
 
 /**
@@ -9868,10 +9864,6 @@ export type SportLeagueDto = {
              * The provider's name, e.g. "BALLDONTLIE".
              */
             providerName: string;
-            /**
-             * The id the provider's events carry as their providerId (SportEventDto.providerId).
-             */
-            providerId: string;
         };
     }>;
     /**
@@ -10273,10 +10265,6 @@ export type SportLeagueListResponse = {
                  * The provider's name, e.g. "BALLDONTLIE".
                  */
                 providerName: string;
-                /**
-                 * The id the provider's events carry as their providerId (SportEventDto.providerId).
-                 */
-                providerId: string;
             };
         }>;
         /**
@@ -10460,10 +10448,6 @@ export type SportLeagueResponse = {
                  * The provider's name, e.g. "BALLDONTLIE".
                  */
                 providerName: string;
-                /**
-                 * The id the provider's events carry as their providerId (SportEventDto.providerId).
-                 */
-                providerId: string;
             };
         }>;
         /**
@@ -10588,7 +10572,7 @@ export type SportLeagueOverviewDto = {
     /**
      * The provider that syncs its events. Null when none does.
      */
-    providerId: string | null;
+    providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA' | null;
     /**
      * That provider's name, so no reader looks it up by id (#1999). Null when none syncs it.
      */
@@ -10758,7 +10742,7 @@ export type SportLeagueOverviewListResponse = {
         /**
          * The provider that syncs its events. Null when none does.
          */
-        providerId: string | null;
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA' | null;
         /**
          * That provider's name, so no reader looks it up by id (#1999). Null when none syncs it.
          */

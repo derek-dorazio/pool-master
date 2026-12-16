@@ -6,7 +6,7 @@
  */
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { bracketFromSeats, CompetitionFieldSource, LeaguePhase, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport, type ProviderLeagueWithProvider } from '@poolmaster/shared/domain';
+import { bracketFromSeats, CompetitionFieldSource, LeaguePhase, ProviderCode, ProviderPlayoffSeeds, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotKind, Sport, type ProviderLeagueWithProvider } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -44,7 +44,7 @@ const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeague: Prov
 
 beforeAll(async () => {
   await setupIntegrationTests();
-  getProviderRegistry().register(fakeSportDataProvider({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, getPlayoffSeeds }));
+  getProviderRegistry().register(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE, getPlayoffSeeds }));
 });
 afterAll(async () => {
   await cleanupTestData();

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
+import type { ProviderSummaryDto } from '@/lib/api';
 import { providerColumns } from './provider-columns';
 import { ProviderDialog } from './provider-dialog';
 import { useProviderSettingRanges, useProvidersQuery } from './use-providers-query';
@@ -12,9 +13,9 @@ import { useProviderSettingRanges, useProvidersQuery } from './use-providers-que
 export function ProvidersSection() {
   const providersQuery = useProvidersQuery();
   const ranges = useProviderSettingRanges();
-  const [openProviderId, setOpenProviderId] = useState<string | null>(null);
+  const [openProviderCode, setOpenProviderCode] = useState<ProviderSummaryDto['providerCode'] | null>(null);
   // poolmaster-allow-list-lookup: the handful of registered providers
-  const openProvider = providersQuery.data?.find((provider) => provider.providerId === openProviderId);
+  const openProvider = providersQuery.data?.find((provider) => provider.providerCode === openProviderCode);
 
   return (
     <SectionCard padded testId="root-admin-providers" title="Providers">
@@ -30,9 +31,9 @@ export function ProvidersSection() {
             data={providers}
             emptyMessage="No provider is configured."
             filterTestIdPrefix="root-admin-providers-filter"
-            getRowId={(provider) => provider.providerId}
-            openRowDialog={(provider) => setOpenProviderId(provider.providerId)}
-            rowTestId={(provider) => `root-admin-provider-${provider.providerId}`}
+            getRowId={(provider) => provider.providerCode}
+            openRowDialog={(provider) => setOpenProviderCode(provider.providerCode)}
+            rowTestId={(provider) => `root-admin-provider-${provider.providerCode}`}
             tableTestId="root-admin-providers-table"
             urlKey="providers"
           />
@@ -43,7 +44,7 @@ export function ProvidersSection() {
           checkedAt={new Date(providersQuery.dataUpdatedAt).toISOString()}
           isChecking={providersQuery.isFetching}
           onCheckNow={() => void providersQuery.refetch()}
-          onClose={() => setOpenProviderId(null)}
+          onClose={() => setOpenProviderCode(null)}
           provider={openProvider}
           ranges={ranges}
         />

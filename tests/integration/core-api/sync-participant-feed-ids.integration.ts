@@ -11,7 +11,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'crypto';
 import { expect } from '@jest/globals';
-import { Sport, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { Sport, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode } from '@poolmaster/shared/domain';
 import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, asRootAdminRequest } from '../helpers';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
@@ -27,7 +27,7 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { rowLocksOver } from '../../support/lock-code';
 
 // A feed's participants are mapped to its Provider row (#2040), so the suite syncs as BALLDONTLIE.
-const PROVIDER = 'balldontlie';
+const PROVIDER = ProviderCode.BALLDONTLIE;
 const NAME_PREFIX = 'Feed Id 1850 ';
 
 beforeAll(async () => {
@@ -51,11 +51,11 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   const prisma = getPrisma();
   const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
   const suffix = randomUUID().slice(0, 8);
-  const golfer: ProviderParticipant = { externalId: `golfer-${suffix}`, providerId: PROVIDER, sport: Sport.GOLF, name: `${NAME_PREFIX}${suffix}`, status: SportEventParticipantStatus.ACTIVE, ranking: 7, ...overrides };
+  const golfer: ProviderParticipant = { externalId: `golfer-${suffix}`, providerCode: PROVIDER, sport: Sport.GOLF, name: `${NAME_PREFIX}${suffix}`, status: SportEventParticipantStatus.ACTIVE, ranking: 7, ...overrides };
   const detail: SportEventDetail = {
     externalId: `event-${suffix}`,
     idKind: ProviderEventIdKind.EVENT,
-    providerId: PROVIDER,
+    providerCode: PROVIDER,
     sport: Sport.GOLF,
     name: `Feed Id Open ${suffix}`,
     startDate: new Date('2027-07-15T12:00:00.000Z'),
@@ -64,7 +64,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   };
   // Each event on a sport league of its own, so a test sees only the participants it makes.
   const league = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: golf.id, name: `${NAME_PREFIX}league ${suffix}` } });
-  const event = await linkedProviderEvent(prisma, { providerId: PROVIDER, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId: league.id });
+  const event = await linkedProviderEvent(prisma, { providerCode: PROVIDER, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId: league.id });
   return { golfer, detail, event, sportLeagueId: league.id, suffix };
 }
 

@@ -62,7 +62,7 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     stats,
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
-      raiseOfProvider: (providerRowId, raises) => { raised.push(...raises.map((raise) => ({ ...raise, providerId: providerRowId }))); return Promise.resolve(); },
+      raiseOfProvider: (provider, raises) => { raised.push(...raises.map((raise) => ({ ...raise, providerId: provider.id }))); return Promise.resolve(); },
       raiseUnmappedParticipants: () => Promise.resolve(),
       resolveOfLeagueOfProvider: (_source, input) => { resolved.push(input.kind); return Promise.resolve(1); },
       resolveMovedSubjectsOfProvider: () => Promise.resolve(0),

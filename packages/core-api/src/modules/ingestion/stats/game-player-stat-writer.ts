@@ -34,7 +34,7 @@
  */
 
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, UnitOfWork } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderCode, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { providerRowOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderCode, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { GamePlayerScoreService } from '../../player-scores/game-player-score-service';
 import type { ProviderSyncFindingService, UnmappedFeedParticipant } from '../findings/provider-sync-finding-service';
@@ -188,12 +188,12 @@ export class GamePlayerStatWriter {
       else notInGameTeamUnmapped.delete(key);
     }
 
-    await this.options.findings.raiseUnmappedParticipants({ sportLeagueId: input.sportLeagueId, providerRowId: input.providerRowId, participants: [...unmapped.values()] });
+    await this.options.findings.raiseUnmappedParticipants({ sportLeagueId: input.sportLeagueId, provider: providerRowOf(input), participants: [...unmapped.values()] });
     const changedAfterSettlement = written.changedAfterSettlement.map((game) => statsChangedAfterSettlementFinding(input.sportLeagueId, game));
     // A player's finding names the team their line gave, so a line whose team changed since the
     // last sync (most often a team mapped since) closes the finding naming the old one, rather
     // than leaving two open for one player and event (#2388).
-    await this.options.findings.resolveMovedSubjectsOfProvider(input.providerRowId, {
+    await this.options.findings.resolveMovedSubjectsOfProvider(providerRowOf(input), {
       kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
       sportLeagueId: input.sportLeagueId,
       subjects: [...notInGame.values()].flatMap((finding) => (finding.sportEventId == null || finding.providerValue == null ? [] : [{
@@ -202,7 +202,7 @@ export class GamePlayerStatWriter {
         participantId: finding.participantId ?? null,
       }])),
     });
-    await this.options.findings.raiseOfProvider(input.providerRowId, [...notInGame.values(), ...changedAfterSettlement]);
+    await this.options.findings.raiseOfProvider(providerRowOf(input), [...notInGame.values(), ...changedAfterSettlement]);
     // A player whose line placed this time is in the Game now (a team mapped since, say): their
     // open finding that they were not closes (#2621), one call per event.
     const placedByEvent = new Map<string, Set<string>>();
@@ -213,7 +213,7 @@ export class GamePlayerStatWriter {
       placedByEvent.set(game.sportEventId, placed);
     }
     for (const [sportEventId, placed] of placedByEvent) {
-      await this.options.findings.resolveOfEventValuesOfProvider(input.providerRowId, {
+      await this.options.findings.resolveOfEventValuesOfProvider(providerRowOf(input), {
         kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
         sportLeagueId: input.sportLeagueId,
         sportEventId,

@@ -6711,7 +6711,11 @@ export const zProviderSettingsDto = z.object({
  * A sports-data provider with its health from its sync runs, and its settings.
  */
 export const zProviderSummaryDto = z.object({
-    providerId: z.string(),
+    providerCode: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]),
     providerName: z.string(),
     status: z.enum([
         'HEALTHY',
@@ -6992,7 +6996,11 @@ export const zProviderSettingRangesDto = z.object({
  */
 export const zProviderListResponse = z.object({
     providers: z.array(z.object({
-        providerId: z.string(),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
         providerName: z.string(),
         status: z.enum([
             'HEALTHY',
@@ -7214,7 +7222,11 @@ export const zProviderSyncRunDetailDto = z.object({
         }).optional(),
         jobPayload: z.object({
             jobType: z.string(),
-            providerId: z.string(),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
             sport: z.enum([
                 'GOLF',
                 'HORSE_RACING',
@@ -7264,7 +7276,11 @@ export const zProviderSyncRunDetailDto = z.object({
                     'ENTRY_REPLACED',
                     'ENTRY_AGREED'
                 ]),
-                providerId: z.string().optional(),
+                providerCode: z.enum([
+                    'BALLDONTLIE',
+                    'POOLMASTER',
+                    'TEST_DATA'
+                ]).optional(),
                 externalId: z.string().optional(),
                 participantExternalId: z.string().optional(),
                 internalId: z.string().optional(),
@@ -7443,8 +7459,7 @@ export const zSportLeagueProviderMappingDto = z.object({
         'POOLMASTER',
         'TEST_DATA'
     ]),
-    providerName: z.string(),
-    providerId: z.string()
+    providerName: z.string()
 });
 
 /**
@@ -7502,8 +7517,7 @@ export const zSportLeagueDto = z.object({
                 'POOLMASTER',
                 'TEST_DATA'
             ]),
-            providerName: z.string(),
-            providerId: z.string()
+            providerName: z.string()
         })
     })),
     autoReleaseDaysBeforeStart: z.int().gte(1).lte(30).nullable(),
@@ -7757,8 +7771,7 @@ export const zSportLeagueListResponse = z.object({
                     'POOLMASTER',
                     'TEST_DATA'
                 ]),
-                providerName: z.string(),
-                providerId: z.string()
+                providerName: z.string()
             })
         })),
         autoReleaseDaysBeforeStart: z.int().gte(1).lte(30).nullable(),
@@ -7868,8 +7881,7 @@ export const zSportLeagueResponse = z.object({
                     'POOLMASTER',
                     'TEST_DATA'
                 ]),
-                providerName: z.string(),
-                providerId: z.string()
+                providerName: z.string()
             })
         })),
         autoReleaseDaysBeforeStart: z.int().gte(1).lte(30).nullable(),
@@ -7932,7 +7944,11 @@ export const zSportLeagueOverviewDto = z.object({
     sportUrlSegment: z.string(),
     sportDisplayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
     name: z.string(),
-    providerId: z.string().nullable(),
+    providerCode: z.enum([
+        'BALLDONTLIE',
+        'POOLMASTER',
+        'TEST_DATA'
+    ]).nullable(),
     providerName: z.string().nullable(),
     isActive: z.boolean(),
     syncHealth: z.enum([
@@ -8033,7 +8049,11 @@ export const zSportLeagueOverviewListResponse = z.object({
         sportUrlSegment: z.string(),
         sportDisplayOrder: z.int().gte(-9007199254740991).lte(9007199254740991),
         name: z.string(),
-        providerId: z.string().nullable(),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]).nullable(),
         providerName: z.string().nullable(),
         isActive: z.boolean(),
         syncHealth: z.enum([

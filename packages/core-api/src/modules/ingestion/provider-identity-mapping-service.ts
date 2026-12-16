@@ -13,7 +13,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionMappingTarget } from '@poolmaster/shared/db';
-import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind } from '@poolmaster/shared/domain';
+import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 
 type ProviderIdentityMappingErrorCode = 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NAMES_ITS_OWN_VALUES';
@@ -71,7 +71,7 @@ export class ProviderIdentityMappingService {
         'PROVIDER_NAMES_ITS_OWN_VALUES',
       );
     }
-    return this.write(league, ourKeys.map((mapping) => ({ sportLeagueProviderMappingId: mapping.id, providerRowId: mapping.provider.id })));
+    return this.write(league, ourKeys.map((mapping) => ({ sportLeagueProviderMappingId: mapping.id, providerRowId: mapping.provider.id, providerCode: mapping.provider.code })));
   }
 
   /**
@@ -89,7 +89,7 @@ export class ProviderIdentityMappingService {
   private async write(league: LeagueMappingDefinitions, targets: readonly ProviderDefinitionMappingTarget[]): Promise<ProviderDefinitionMappingCounts> {
     const { sportLeagueId } = league;
     const added = await this.deps.mappings.addMissing(sportLeagueId, targets, identityRowsOf(league));
-    const resolved = await this.resolveMappedValues([...new Set(targets.map((target) => target.providerRowId))], league);
+    const resolved = await this.resolveMappedValues([...new Map(targets.map((target) => [target.providerRowId, providerRowOf(target)])).values()], league);
     this.deps.logger?.info(
       { action: 'ingestion.identityMappings.applied', sportLeagueId, sportLeagueProviderMappingIds: targets.map((target) => target.sportLeagueProviderMappingId), added, findingsResolved: resolved },
       'Wrote a league\'s identity mapping rows',
@@ -102,7 +102,7 @@ export class ProviderIdentityMappingService {
    * SEED_GROUP_UNMAPPED finding names its competition (#3398), and resolves only where that
    * competition has a group with that code, which now has its own row.
    */
-  private async resolveMappedValues(providerRowIds: readonly string[], league: LeagueMappingDefinitions): Promise<number> {
+  private async resolveMappedValues(providers: readonly ProviderRowRef[], league: LeagueMappingDefinitions): Promise<number> {
     const { sportLeagueId } = league;
     const mapped: Record<Exclude<IdentityMappedValueKind, typeof ProviderSyncFindingKind.SEED_GROUP_UNMAPPED>, readonly string[]> = {
       [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: league.slots.map((slot) => slot.key),
@@ -113,11 +113,11 @@ export class ProviderIdentityMappingService {
     for (const kind of IDENTITY_MAPPED_VALUE_KINDS) {
       if (kind === ProviderSyncFindingKind.SEED_GROUP_UNMAPPED) {
         const competitionValues = league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, providerValue: group.code }));
-        if (competitionValues.length > 0) resolved += await this.deps.findings.resolveCompetitionValuesOfProviders(providerRowIds, { kind, sportLeagueId, competitionValues });
+        if (competitionValues.length > 0) resolved += await this.deps.findings.resolveCompetitionValuesOfProviders(providers, { kind, sportLeagueId, competitionValues });
         continue;
       }
       const providerValues = mapped[kind];
-      if (providerValues.length > 0) resolved += await this.deps.findings.resolveValuesOfProviders(providerRowIds, { kind, sportLeagueId, providerValues });
+      if (providerValues.length > 0) resolved += await this.deps.findings.resolveValuesOfProviders(providers, { kind, sportLeagueId, providerValues });
     }
     return resolved;
   }

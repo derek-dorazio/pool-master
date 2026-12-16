@@ -4,6 +4,8 @@
  * take their services from here, so each service is assembled in one place.
  */
 
+import type { ProviderCode } from '@poolmaster/shared/domain';
+
 import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -282,7 +284,7 @@ export function createMatchResultService(
  */
 export function createGameScoreWriterDeps(
   ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'participantProviderMappings' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEvents'>,
-  providerId: string,
+  providerCode: ProviderCode,
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   findings: Pick<ProviderSyncFindingService, 'raise'>,
   /** The event's derived facts: the score publisher runs them once after the batch, so the feed's results write none of their own. */
@@ -291,7 +293,7 @@ export function createGameScoreWriterDeps(
 ): GameScoreWriterDeps {
   return {
     now: systemClock,
-    providerId,
+    providerCode,
     matches: ports.sportEventRoundMatches,
     games: ports.sportEventRoundMatchGames,
     eventParticipants: ports.sportEventParticipants,
@@ -353,7 +355,7 @@ export function createSportEventServices(
   /** What follows each results, field or game write (#1946): the app's one map, built in index.ts. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'checkEventOfProvider'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides' | 'raiseOfProvider' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfProvider' | 'resolveOfEventValuesOfProvider' | 'checkEvent'>,
   /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { expect } from '@jest/globals';
-import { JobErrorType } from '@poolmaster/shared/domain';
+import { JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderRateLimitedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import {
   BalldontlieCalls,
@@ -11,7 +11,6 @@ import {
 import { ProviderPayloadRecorder } from '../../../../packages/core-api/src/modules/ingestion/adapters/provider-payload-recorder';
 import { pgaTournamentListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-contract';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { BALLDONTLIE_PROVIDER_ID } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
 import { instanceOf } from '../../../support/narrow';
 
 const BASE_URL = 'https://api.balldontlie.example';
@@ -58,7 +57,7 @@ function setup(
   }) as typeof fetch;
   const payloads = new ProviderPayloadRecorder('balldontlie.request', () => new Date());
   const calls = new BalldontlieCalls({
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     apiKey: 'test-key',
     payloads,
     now: () => new Date(clock.now()),
@@ -112,7 +111,7 @@ describe('BalldontlieClient', () => {
     restore = harness.restore;
     const waits: number[] = [];
     const client = new BalldontlieCalls({
-      providerId: BALLDONTLIE_PROVIDER_ID,
+      providerCode: ProviderCode.BALLDONTLIE,
       apiKey: 'k',
       payloads: harness.payloads,
       now: () => new Date(5_000),
@@ -139,7 +138,7 @@ describe('BalldontlieClient', () => {
     restore = harness.restore;
 
     await expect(harness.calls.clientFor({ baseUrl: BASE_URL, requestsPerMinute: 0 }).get('/a', {}, rowsSchema))
-      .rejects.toThrow('balldontlie requestsPerMinute must be a whole number of at least 1, not 0.');
+      .rejects.toThrow('BALLDONTLIE requestsPerMinute must be a whole number of at least 1, not 0.');
     await expect(harness.calls.clientFor({ baseUrl: BASE_URL, requestsPerMinute: 2.5 }).get('/a', {}, rowsSchema)).rejects.toThrow('not 2.5');
     expect(harness.sent).toEqual([]);
   });
@@ -231,7 +230,7 @@ describe('BalldontlieClient', () => {
       const { error } = await settle(harness.client.get('/a', {}, rowsSchema));
 
       expect(error).toBeInstanceOf(ProviderRateLimitedError);
-      expect(error).toMatchObject({ providerId: BALLDONTLIE_PROVIDER_ID, jobErrorType: JobErrorType.RATE_LIMITED, cause: expect.objectContaining({ status: 429 }) });
+      expect(error).toMatchObject({ providerCode: ProviderCode.BALLDONTLIE, jobErrorType: JobErrorType.RATE_LIMITED, cause: expect.objectContaining({ status: 429 }) });
       expect(harness.sent).toHaveLength(4);
     });
 
@@ -370,7 +369,7 @@ describe('BalldontlieClient', () => {
     restore = () => { global.fetch = originalFetch; };
     const client = new BalldontlieCalls({
       now: () => new Date(),
-      providerId: BALLDONTLIE_PROVIDER_ID,
+      providerCode: ProviderCode.BALLDONTLIE,
       apiKey: 'k',
       payloads: new ProviderPayloadRecorder('balldontlie.request', () => new Date()),
     }).clientFor({ baseUrl: BASE_URL, requestsPerMinute: 6_000 });

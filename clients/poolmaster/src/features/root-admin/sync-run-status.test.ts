@@ -28,7 +28,7 @@ describe('buildRunEvidenceRows', () => {
           id: 'row-1',
           entityType: 'SportEventParticipant',
           disposition: 'UPDATED',
-          providerId: 'balldontlie',
+          providerCode: 'BALLDONTLIE',
           externalId: 'masters-2026',
           participantExternalId: 'golfer-1',
           internalId: 'event-participant-1',
@@ -45,13 +45,13 @@ describe('buildRunEvidenceRows', () => {
       entityType: 'SportEventParticipant',
       identifier: 'event-participant-1',
       name: 'Jordan Example',
-      providerId: 'balldontlie',
+      providerCode: 'BALLDONTLIE',
       eventId: 'masters-2026',
       participantId: 'golfer-1',
       detailsPayload: {
         disposition: 'UPDATED',
         entityType: 'SportEventParticipant',
-        providerId: 'balldontlie',
+        providerCode: 'BALLDONTLIE',
         externalId: 'masters-2026',
         participantExternalId: 'golfer-1',
         internalId: 'event-participant-1',
@@ -79,11 +79,11 @@ describe('buildRunEvidenceRows', () => {
     expect(rows.map((row) => row.identifier)).toEqual(['masters-2026', 'golfer-2', 'row-bare']);
     expect(rows[2]).toMatchObject({
       name: 'No name',
-      providerId: 'No provider',
+      providerCode: 'No provider',
       eventId: 'No event',
       participantId: 'No participant',
       detailsPayload: {
-        providerId: null,
+        providerCode: null,
         externalId: null,
         participantExternalId: null,
         internalId: null,

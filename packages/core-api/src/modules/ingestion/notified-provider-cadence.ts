@@ -6,7 +6,7 @@
  * edited on the Providers page. Each league's own pace is read with the league (#3384).
  */
 
-import { providerSourceIdOf } from '@poolmaster/shared/domain';
+import { type ProviderCode } from '@poolmaster/shared/domain';
 import type { NotifiedProviderCadence, NotifiedProviderPace } from './sync-tick';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
@@ -18,10 +18,10 @@ export async function notifiedProviderCadenceOf(
   webhooks: Pick<ProviderWebhookSwitch, 'onProviders'>,
 ): Promise<NotifiedProviderCadence> {
   const on = await webhooks.onProviders();
-  return new Map(on.flatMap(({ code, connection }): Array<[string, NotifiedProviderPace]> => {
+  return new Map(on.flatMap(({ code, connection }): Array<[ProviderCode, NotifiedProviderPace]> => {
     // Webhooks are on only for a provider with a connection (a CHECK on its row), whose pace this is.
     if (connection === null) return [];
-    return [[providerSourceIdOf(code), {
+    return [[code, {
       pollIntervalMs: connection.webhookPollMinutes * 60_000,
       roundPollIntervalMs: connection.webhookRoundPollMinutes * 60_000,
     }]];

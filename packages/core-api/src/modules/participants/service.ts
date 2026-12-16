@@ -5,7 +5,6 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
-  ParticipantFeedId,
   ParticipantRepository,
   ParticipantProviderMappingRepository,
   ParticipantSearchFilters,
@@ -13,7 +12,7 @@ import type {
 import type {
   Participant,
   ParticipantProviderMapping,
-  ParticipantType
+  ParticipantType, ProviderRowRef
 } from '@poolmaster/shared/domain';
 import { ParticipantStatus } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -95,10 +94,10 @@ export class ParticipantService {
     );
     const isTestData = input.isTestData === true;
     if (isTestData && input.feedId !== undefined) throw new TestParticipantFeedIdError();
-    const syncProviderId = await this.providerMappingRepo.findSyncProviderId(input.sportLeagueId);
-    if (syncProviderId === undefined) throw new SportLeagueNotFoundError(input.sportLeagueId);
-    if (syncProviderId === null && input.feedId !== undefined) throw new SportLeagueNotSyncedError(input.sportLeagueId);
-    if (syncProviderId !== null && !isTestData && input.feedId === undefined) {
+    const syncProvider = await this.providerMappingRepo.findSyncProvider(input.sportLeagueId);
+    if (syncProvider === undefined) throw new SportLeagueNotFoundError(input.sportLeagueId);
+    if (syncProvider === null && input.feedId !== undefined) throw new SportLeagueNotSyncedError(input.sportLeagueId);
+    if (syncProvider !== null && !isTestData && input.feedId === undefined) {
       this.logger?.warn(
         { action: 'participants.create.feedIdRequired', data: { sportLeagueId: input.sportLeagueId } },
         'Refused an unmapped participant in a provider-synced sport league',
@@ -119,9 +118,9 @@ export class ParticipantService {
     };
     let participant: Participant;
     try {
-      participant = syncProviderId === null || input.feedId === undefined
+      participant = syncProvider === null || input.feedId === undefined
         ? await this.participantRepo.create(row)
-        : await this.createMapped(row, { providerId: syncProviderId, externalId: input.feedId });
+        : await this.createMapped(row, syncProvider, input.feedId);
     } catch (error) {
       this.logger?.error(
         { action: 'participants.create.failed', err: error, data: { sportLeagueId: input.sportLeagueId, participantType: input.participantType } },
@@ -137,15 +136,15 @@ export class ParticipantService {
   }
 
   /** The participant and its feed id's mapping together, with the mapping's follow-ups (#2069). */
-  private async createMapped(row: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>, feedId: ParticipantFeedId): Promise<Participant> {
+  private async createMapped(row: Omit<Participant, 'id' | 'createdAt' | 'updatedAt'>, provider: ProviderRowRef, externalId: string): Promise<Participant> {
     const followUps = await this.domainEvents.collect({
       type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED,
       sportLeagueId: row.sportLeagueId,
-      providerId: feedId.providerId,
-      externalIds: [feedId.externalId],
+      provider,
+      externalIds: [externalId],
     });
-    const created = await this.participantRepo.createWithProviderMapping(row, feedId, followUps.jobs);
-    if (created === null) throw new ParticipantFeedIdTakenError(feedId.externalId);
+    const created = await this.participantRepo.createWithProviderMapping(row, { providerId: provider.id, externalId }, followUps.jobs);
+    if (created === null) throw new ParticipantFeedIdTakenError(externalId);
     followUps.queued();
     return created;
   }
@@ -260,10 +259,12 @@ export class ParticipantService {
       throw new ParticipantNotFoundError(participantId);
     }
     if (participant.isTestData) throw new TestParticipantFeedIdError();
+    const provider = await this.providerMappingRepo.findProvider(providerId);
+    if (provider === null) throw this.providerNotFound(participantId, providerId);
     const followUps = await this.domainEvents.collect({
       type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED,
       sportLeagueId: participant.sportLeagueId,
-      providerId,
+      provider,
       externalIds: [externalId],
     });
     const mapping = await this.providerMappingRepo.bind({
@@ -274,19 +275,22 @@ export class ParticipantService {
       externalId,
       mappedAt: this.now(),
     }, followUps.jobs);
-    if (!mapping) {
-      this.logger?.warn(
-        { action: 'participants.service.bindProviderMapping.providerNotFound', data: { participantId, providerId } },
-        'Refused to bind a provider identity of an unknown provider',
-      );
-      throw new ProviderNotFoundError(providerId);
-    }
+    // The row was read above; one removed since is refused the same way.
+    if (!mapping) throw this.providerNotFound(participantId, providerId);
     followUps.queued();
     this.logger?.info(
       { action: 'participants.service.bindProviderMapping.success', data: { participantId, providerId, externalId } },
       'Bound provider identity to participant',
     );
     return mapping;
+  }
+
+  private providerNotFound(participantId: string, providerId: string): ProviderNotFoundError {
+    this.logger?.warn(
+      { action: 'participants.service.bindProviderMapping.providerNotFound', data: { participantId, providerId } },
+      'Refused to bind a provider identity of an unknown provider',
+    );
+    return new ProviderNotFoundError(providerId);
   }
 }
 

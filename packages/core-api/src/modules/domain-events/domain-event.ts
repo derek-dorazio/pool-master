@@ -9,7 +9,7 @@
  * published unchanged if the delivery ever moves out of process.
  */
 
-import type { ContestEntryStatus, ContestStatus, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryStatus, ContestStatus, ProviderCode, ProviderRowRef, ProviderSyncStart, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
 
 export const DomainEventType = {
   /** A sport event's status moved (`EventLifecycleService.applySportEventStatusTransition`). */
@@ -214,15 +214,15 @@ export interface SportEventFieldSynced {
   type: typeof DomainEventType.SPORT_EVENT_FIELD_SYNCED;
   /** The event whose field was written, as the sync read it. Its games are written in the same unit of work (#3061). */
   sportEvent: Pick<SportEvent, 'id' | 'status'>;
-  /** The Provider row the sync's feed scope joined (#3406): what the follow-up's findings are raised against. */
-  providerRowId: string;
+  /** The Provider row the sync's feed scope joined (#3406, #3421): what the follow-up's findings are raised against. */
+  provider: ProviderRowRef;
 }
 
 export interface ParticipantProviderMapped {
   type: typeof DomainEventType.PARTICIPANT_PROVIDER_MAPPED;
   sportLeagueId: string;
   /** The Provider row whose feed ids were mapped. */
-  providerId: string;
+  provider: ProviderRowRef;
   /** The feed's participant ids now mapped, at least one. */
   externalIds: readonly string[];
 }

@@ -68,9 +68,9 @@ import { providerRowsReading } from '../../support/provider-rows-reading';
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
 
-const providerId = 'balldontlie';
+const providerCode = ProviderCode.BALLDONTLIE;
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
-const MOCK_FEED_EVENTS = providerEventWhere(providerId, { startsWith: 'golf-' });
+const MOCK_FEED_EVENTS = providerEventWhere(providerCode, { startsWith: 'golf-' });
 const eventExternalId = 'golf-masters-2026';
 const syncVerificationNow = new Date('2026-05-30T12:00:00.000Z');
 const syncVerificationConfig: IngestionScheduleConfig = {
@@ -173,7 +173,7 @@ async function linkProviderGolfEvents(from: Date, to: Date): Promise<number> {
     .filter((event) => adapter.scenarioIdOf(event.externalId) === 'golf-major-2026');
   for (const event of events) {
     await linkedProviderEvent(getPrisma(), {
-      providerId: event.providerId,
+      providerCode: event.providerCode,
       externalId: event.externalId,
       name: ownEventName(event),
       startDate: event.startDate,
@@ -202,7 +202,7 @@ async function syncLinkedEventsLeagues(prisma: ReturnType<typeof getPrisma>): Pr
 /** Starts each linked event's synced slot when its event starts, as the events sync sets it (#2009). */
 async function startSlotsAtEventStarts(prisma: ReturnType<typeof getPrisma>): Promise<void> {
   const slots = await prisma.sportEventSlot.findMany({
-    where: { sportEvent: providerEventWhere(providerId, { not: '' }), seasonSlot: { isTestData: false } },
+    where: { sportEvent: providerEventWhere(providerCode, { not: '' }), seasonSlot: { isTestData: false } },
     select: { sportLeagueSeasonCompetitionSlotId: true, sportEvent: { select: { startDate: true } } },
   });
   for (const slot of slots) {
@@ -222,7 +222,7 @@ async function linkedEventsLeagues(prisma: ReturnType<typeof getPrisma>): Promis
 
 /** The linked event's id here, which a Sync now names. */
 async function linkedEventId(externalId: string): Promise<string> {
-  return (await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere(providerId, externalId), select: { id: true } })).id;
+  return (await getPrisma().sportEvent.findFirstOrThrow({ where: providerEventWhere(providerCode, externalId), select: { id: true } })).id;
 }
 
 const SYNC_RUN_WAIT_MS = 10_000;
@@ -279,13 +279,13 @@ function providerPayloadPaths(detailsJson: unknown): string[] {
 }
 
 async function findEventParticipantByExternalIds(input: {
-  providerId: string;
+  providerCode: ProviderCode;
   eventExternalId: string;
   participantExternalId: string;
 }) {
   const prisma = getPrisma();
   const persistedEvent = await prisma.sportEvent.findFirstOrThrow({
-    where: providerEventWhere(input.providerId, input.eventExternalId),
+    where: providerEventWhere(input.providerCode, input.eventExternalId),
   });
   // A feed id names one participant per sport league (#1853): the one in the event's league.
   const participantMapping = await prisma.participantProviderMapping.findUniqueOrThrow({
@@ -314,7 +314,7 @@ async function loadSportEventParticipants(participantExternalIds: string[]) {
     participantExternalIds.map(async (participantExternalId) => [
       participantExternalId,
       await findEventParticipantByExternalIds({
-        providerId,
+        providerCode,
         eventExternalId,
         participantExternalId,
       }),
@@ -632,7 +632,7 @@ describe('mock contest feed provider event-first verification', () => {
 
     // plans/147 — sync updates the event linked to this provider event; it never creates one.
     const persistedEvent = await linkedProviderEvent(prisma, {
-      providerId: expectDefined(detail).providerId,
+      providerCode: expectDefined(detail).providerCode,
       externalId: expectDefined(detail).externalId,
       name: ownEventName(expectDefined(detail)),
       startDate: expectDefined(detail).startDate,
@@ -691,7 +691,7 @@ describe('mock contest feed provider event-first verification', () => {
 
     const adminStart = new Date('2026-04-08T13:30:00.000Z');
     const linked = await linkedProviderEvent(prisma, {
-      providerId,
+      providerCode,
       externalId: eventExternalId,
       name: 'Admin Spring Classic',
       startDate: adminStart,
@@ -810,14 +810,14 @@ describe('mock contest feed provider event-first verification', () => {
     const scheduledRuns = await waitForScheduledProviderSyncRuns(BALLDONTLIE_TEST_PROVIDER_ID, 1);
 
     const scottieEventParticipant = await findEventParticipantByExternalIds({
-      providerId,
+      providerCode,
       eventExternalId,
       participantExternalId: 'golfer-01',
     });
     expect(scottieEventParticipant.ranking).toBe(1);
     expect(scottieEventParticipant.oddsToWin?.toNumber()).toBeGreaterThan(0);
     const scheduledScottieEventParticipant = await findEventParticipantByExternalIds({
-      providerId,
+      providerCode,
       eventExternalId: 'golf-genesis-scottish-open-2026',
       participantExternalId: 'golfer-01',
     });
@@ -838,7 +838,7 @@ describe('mock contest feed provider event-first verification', () => {
     ]));
 
     const persistedProviderEvents = await prisma.sportEvent.findMany({
-      where: providerEventWhere(providerId, { not: '' }),
+      where: providerEventWhere(providerCode, { not: '' }),
       select: { sportLeagueSeason: { select: { sportLeague: { select: { sport: { select: { sport: true } } } } } } },
     });
     expect([...new Set(persistedProviderEvents.map((row) => row.sportLeagueSeason.sportLeague.sport.sport))]).toEqual(['GOLF']);
@@ -870,7 +870,7 @@ describe('mock contest feed provider event-first verification', () => {
     const eventSyncJobs = integrationEventSyncJobs(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async (result, scope) =>
-        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerId: scope.providerId, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
+        viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
     });
     const rootAdmin = await createTestUser({
       displayName: 'Golf Live E2E Root Admin',
@@ -907,7 +907,7 @@ describe('mock contest feed provider event-first verification', () => {
     await waitForProviderSyncRuns(field.syncRuns.map((run) => run.id));
 
     const event = await prisma.sportEvent.findFirstOrThrow({
-      where: providerEventWhere(providerId, eventExternalId),
+      where: providerEventWhere(providerCode, eventExternalId),
     });
     const selectedParticipants = await loadSportEventParticipants([
       'golfer-01',
@@ -999,7 +999,7 @@ describe('mock contest feed provider event-first verification', () => {
     await settleRunner.drain();
 
     await expect(prisma.sportEvent.findFirstOrThrow({
-      where: providerEventWhere(providerId, eventExternalId),
+      where: providerEventWhere(providerCode, eventExternalId),
       select: { status: true },
     })).resolves.toEqual({ status: 'COMPLETED' });
     await expect(prisma.contest.findMany({
@@ -1080,7 +1080,7 @@ describe('mock contest feed provider event-first verification', () => {
     await linkProviderGolfEvents(new Date('2026-04-01T00:00:00.000Z'), new Date('2026-04-30T23:59:59.999Z'));
 
     const linkedEvent = await prisma.sportEvent.findFirstOrThrow({
-      where: providerEventWhere(providerId, eventExternalId),
+      where: providerEventWhere(providerCode, eventExternalId),
     });
     await expect(prisma.sportEventParticipant.count({
       where: {
@@ -1094,7 +1094,7 @@ describe('mock contest feed provider event-first verification', () => {
     const ownIdScope = feedScope('pga', null);
     const [fieldJob] = await feeds.runEventSync({
       sport: Sport.GOLF,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       eventId: eventExternalId,
       sportEventId: linkedEvent.id,
       scope: ownIdScope,

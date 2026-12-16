@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { createFeedGame } from '../../support/feed-game-writes';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, MatchStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, ProviderCode, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { SuccessResponseSchema } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
@@ -28,7 +28,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-const PROVIDER = 'balldontlie';
+const PROVIDER = ProviderCode.BALLDONTLIE;
 const URL = '/api/v1/provider-webhooks/balldontlie';
 
 function post(delivery: { headers: Record<string, string>; payload: string }) {
@@ -66,7 +66,7 @@ async function linkedEvent(input: {
     status: input.status ?? SportEventStatus.IN_PROGRESS,
     autoLifecycleEnabled: input.autoLifecycleEnabled ?? false,
   });
-  await mapEventToProvider(prisma, event.id, { providerId: PROVIDER, externalId: input.externalId }, input.providerLeagueCode);
+  await mapEventToProvider(prisma, event.id, { providerCode: PROVIDER, externalId: input.externalId }, input.providerLeagueCode);
   if (input.synced === true) {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: sportLeague.id }, select: { id: true } });
     await selectSyncProvider(prisma, sportLeague.id, mapping.id);

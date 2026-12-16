@@ -6,9 +6,8 @@
  * in its week's slot by its start.
  */
 
-import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport, ProviderCode } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderScheduledGame, SportEventDetail } from '../../core/provider-interface';
-import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 
 /**
  * The week's detail from its games and their teams; null for a week with no dated game, which has
@@ -28,7 +27,7 @@ export function weekEventDetail(input: {
   return {
     externalId: input.providerSeasonId,
     idKind: ProviderEventIdKind.SEASON_SLATE,
-    providerId: BALLDONTLIE_PROVIDER_ID,
+    providerCode: ProviderCode.BALLDONTLIE,
     sport: input.sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
