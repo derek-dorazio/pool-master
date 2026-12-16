@@ -4,6 +4,8 @@ import { ParticipantType, ProviderCode, SlotProviderMatchType, Sport } from '@po
 import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
+import { FED_FACTS } from '../../support/fed-facts';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
@@ -288,6 +290,33 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       expect(await prisma.sportLeaguePositionProviderMapping.count({ where: { sportLeagueProviderMappingId: other.sportLeagueProviderMappingId } })).toBe(0);
       expect(await prisma.sportLeagueCompetitionSlotProviderMapping.count({ where: { sportLeagueProviderMappingId: other.sportLeagueProviderMappingId, matchType: 'PROVIDER_CODE' } })).toBe(0);
       expect(await prisma.sportEventProviderMapping.count({ where: { sportEventId: other.event.id, providerId: other.providerRowId } })).toBe(0);
+    });
+  });
+
+  describe('PrismaSportEventRoundMatchGameRepository.applySync at a provider naming our keys (#3288)', () => {
+    it('gives a Game a vendor\'s sync adds its own id at the provider naming our keys that the league\'s scores read, beside the vendor\'s own', async () => {
+      const prisma = getPrisma();
+      const made = await leagueWithDefinitions();
+      const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+      const code = `split-${randomUUID().slice(0, 8)}`;
+      const documents = await new PrismaProviderSettingsRepository(prisma).createLeague(poolmaster.id, { code, name: `Split ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
+      if (documents === 'CODE_TAKEN') throw new Error('The test provider league was not made');
+      const scores = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: made.league.id, providerLeagueId: documents.id }, select: { id: true } });
+      await prisma.sportLeagueSyncProvider.update({ where: { sportLeagueId_syncKind: { sportLeagueId: made.league.id, syncKind: 'SCORES' } }, data: { sportLeagueProviderMappingId: scores.id } });
+      const gameOne = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: made.game.id }, select: { sportEventRoundMatchId: true, sportEventSlotId: true } });
+      const added = randomUUID();
+
+      await new PrismaSportEventRoundMatchGameRepository(getAppPrisma()).applySync({
+        enterableFacts: FED_FACTS, providerCode: 'BALLDONTLIE', sportEventId: made.event.id,
+        created: [{ id: added, sportEventId: made.event.id, sportEventRoundMatchId: gameOne.sportEventRoundMatchId, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: true, scheduledDate: null, scheduledDatePrecision: null }],
+        mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
+      });
+
+      expect(await prisma.sportEventRoundMatchGameProviderMapping.findMany({ where: { sportEventRoundMatchGameId: added }, select: { sportLeagueProviderMappingId: true, externalId: true } })).toEqual([{ sportLeagueProviderMappingId: scores.id, externalId: added }]);
+      await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: made.league.id } });
+      await prisma.sportEventRoundMatchGameProviderMapping.deleteMany({ where: { sportLeagueProviderMappingId: scores.id } });
+      await prisma.sportLeagueProviderMapping.delete({ where: { id: scores.id } });
+      await prisma.providerLeague.delete({ where: { id: documents.id } });
     });
   });
 });
