@@ -22,7 +22,7 @@ import {
   UserStatus,
 } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
-import { EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
+import { EntryRemindersSweep, EntryReminders, dueReminderHours } from '../../../packages/core-api/src/modules/notifications';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
 import { fakeLogger } from '../../support/fake-logger';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
@@ -69,7 +69,7 @@ describe('dueReminderHours', () => {
   });
 });
 
-describe('EntryReminders.queueDue', () => {
+describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => {
   let world: InMemoryContestWorld;
   let outbox: InMemoryEmailMessages;
   let matches: SportEventRoundMatch[];
@@ -93,7 +93,11 @@ describe('EntryReminders.queueDue', () => {
     logger = fakeLogger();
   });
 
+  /** The settings the latest `reminders` was built with, which the sweep reads too. */
+  let sweepConfig = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+
   function reminders(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })): EntryReminders {
+    sweepConfig = config;
     const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
@@ -107,7 +111,6 @@ describe('EntryReminders.queueDue', () => {
     });
     return new EntryReminders({
       contests: world.contestRepo(),
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
       sportEvents: {
         findByIds: async (ids) => {
           reads.push(`events:${ids.join(',')}`);
@@ -164,9 +167,14 @@ describe('EntryReminders.queueDue', () => {
   /**
    * One sweep at `now` as the app runs it (#2848): the sweep queues each due contest's check as a
    * CONTEST_ENTRY_REMINDERS job, and the runner then runs every job queued, each at the same time.
+   * The sweep is built apart, from its due read and the job starter only (#3415).
    */
   async function sweep(service: EntryReminders, now: Date): Promise<void> {
-    await service.queueDue(now);
+    await new EntryRemindersSweep({
+      contests: world.contestRepo(),
+      readConfig: () => sweepConfig,
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    }).queueDue(now);
     await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
@@ -232,6 +240,21 @@ describe('EntryReminders.queueDue', () => {
     expect(byUser.get(drafting.user.id)?.textBody).toContain('Picks close soon\nThe Masters (PGA Tour), Thu, Apr 9, 2026');
     expect(byUser.get(drafting.user.id)?.textBody).toContain('Masters Pick 6 (Tiered)\nPick 1 golfer from each of the event\'s tiers. The best 4 scores count.\n1 entry so far');
     expect(outbox.rows.every((row) => row.templateKey === 'CONTEST_ENTRY_REMINDER' && row.fromName === 'Office League')).toBe(true);
+  });
+
+  it('queues no contest\'s check while no reminder hours are set, and the same contest\'s once they are', async () => {
+    const league = world.addLeague({ name: 'Office League' });
+    const masters = world.addSportEvent({ name: 'The Masters', startDate: CLOSES_AT });
+    contestWithRules(league.id, { name: 'Masters Pick 6', sportEventIds: [masters.id] });
+    member(league.id, 'Nora');
+    const at = before(CLOSES_AT, 48, 3);
+
+    await sweep(reminders({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: [] }), at);
+    expect(jobRows.rows).toEqual([]);
+    expect(outbox.rows).toEqual([]);
+
+    await sweep(reminders(), at);
+    expect(outbox.rows).toHaveLength(1);
   });
 
   it('reminds nobody in an inactive league, which is read-only, and reminds again at the next time once the league is active', async () => {

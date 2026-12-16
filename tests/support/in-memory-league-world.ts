@@ -293,6 +293,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findPlansEndingBetween: async (after, through, leagueIds) => leagues
       .where((row) => (leagueIds === undefined || leagueIds.includes(row.id)) && row.isActive && row.plan !== LeaguePlan.FREE && row.planRenewsAt > after && row.planRenewsAt <= through)
       .sort((left, right) => left.planRenewsAt.getTime() - right.planRenewsAt.getTime() || left.id.localeCompare(right.id)),
+    hasEndedPlans: async (now) => leagues.where((row) => row.plan !== LeaguePlan.FREE && row.planRenewsAt <= now).length > 0,
     moveEndedPlansToFree: async (now) => leagues
       .where((row) => row.plan !== LeaguePlan.FREE && row.planRenewsAt <= now)
       .map((league) => {

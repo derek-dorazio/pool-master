@@ -8,9 +8,10 @@ import { BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeRea
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
-import { PlanPreviewNotices } from '../../../packages/core-api/src/modules/notifications';
+import { PlanPreviewNotices, PlanPreviewNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
 import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
+import { moveEndedPlansToFreeJobHandler } from '../../../packages/core-api/src/modules/plans/move-ended-plans-job';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { emailServiceInto } from '../../support/email-service';
@@ -45,34 +46,52 @@ describe('PlanPreviewNotices', () => {
     const logger = fakeLogger();
     const planEntitlements = new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) });
     const jobRows = inMemoryBackgroundJobs();
+    const leagues = overrides.findPlansEndingFails
+      ? { ...world.leagues, findPlansEndingBetween: async () => { throw new Error('connection reset'); } }
+      : world.leagues;
+    const email = emailServiceInto(outbox);
+    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const service = new PlanPreviewNotices({
-      leagues: overrides.findPlansEndingFails
-        ? { findPlansEndingBetween: async () => { throw new Error('connection reset'); } }
-        : world.leagues,
-      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
-      plans: new LeaguePlanService({ now: () => new Date(), leagues: world.leagues, planEntitlements }),
+      leagues,
       planEntitlements,
       memberships: world.memberships,
       users: overrides.commissionerReadFails ? { ...world.users, findActiveByLeagues: async () => { throw new Error('connection reset'); } } : world.users,
-      email: emailServiceInto(outbox),
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      email,
+      readConfig,
       appBaseUrl: 'https://app.example.test',
       logger,
     });
-    /**
-     * One sweep at `now` as the app runs it (#2852): the sweep queues each due league's reminder
-     * as a LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job, and the runner then runs every job queued.
-     */
-    const sweep = async (now: Date): Promise<void> => {
-      await service.queueDue(now);
+    // The sweep is built apart, from its due reads and the job starter only (#3415).
+    const sweepPart = new PlanPreviewNoticesSweep({
+      leagues,
+      email,
+      readConfig,
+      jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
+    });
+    const plans = new LeaguePlanService({ now: () => new Date(), leagues: world.leagues, planEntitlements });
+    /** Runs every job queued, at `now`. */
+    const runJobs = async (now: Date): Promise<void> => {
       await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
-        handlers: jobHandlers({ LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(service, () => now) }),
+        handlers: jobHandlers({
+          LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(service, () => now),
+          MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(plans, () => now),
+        }),
         logger: fakeLogger(),
       }).drain();
     };
-    return { service, logger, sweep, jobRows };
+    /**
+     * One sweep at `now` as the app runs it (#2852, #3415): the sweep queues each due league's
+     * reminder as a LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job, and the move to Free as a
+     * MOVE_ENDED_PLANS_TO_FREE job once a league's preview has ended; the runner then runs every
+     * job queued.
+     */
+    const sweep = async (now: Date): Promise<void> => {
+      await sweepPart.queueDue(now);
+      await runJobs(now);
+    };
+    return { service, sweepPart, logger, sweep, runJobs, jobRows };
   }
 
   const reminders = () => outbox.rows.filter((row) => row.templateKey === 'LEAGUE_PLAN_PREVIEW_ENDING');
@@ -261,8 +280,17 @@ describe('PlanPreviewNotices', () => {
     }]);
   });
 
+  it('leaves no row from a move to Free that finds no ended league, as when a root admin extended the gift after the sweep queued it', async () => {
+    const plans = { moveEndedToFree: jest.fn(async () => 0) };
+
+    await expect(moveEndedPlansToFreeJobHandler(plans, () => ENDS_AT)()).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(plans.moveEndedToFree).toHaveBeenCalledWith(ENDS_AT);
+  });
+
   it('still moves an ended league to Free when the reminders fail', async () => {
-    await expect(notices({ findPlansEndingFails: true }).service.queueDue(ENDS_AT)).rejects.toThrow('connection reset');
+    const { sweepPart, runJobs } = notices({ findPlansEndingFails: true });
+    await expect(sweepPart.queueDue(ENDS_AT)).rejects.toThrow('connection reset');
+    await runJobs(ENDS_AT);
 
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.FREE);
   });

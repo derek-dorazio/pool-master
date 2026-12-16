@@ -283,6 +283,17 @@ root hands `JobStarter` (`enqueueAll`, `enqueueRequestReturning`, `requeueFailed
 the admin and webhook routes and the runner. No lint rule or marker stands in for this. The one
 service still handed a queue, the contest service's stale-board rebuild, waits on #3114.
 
+**A sweep finds and queues; it writes nothing else** (#3415). Each clock-driven kind is two parts
+the composition root builds apart: the sweep, given only its due reads and `JobRequests &
+Pick<JobStarter, 'enqueueAll'>`, which works out what is due and queues one job for each; and the
+job's handler, given the writers and the email sender, which goes only into the runner's handler
+table. A sweep's types hold no writer and no sender, and where a sweep and its job ask the same
+question (who is due) they share one read-only finder rather than one class with both parts
+(`CommissionerNoticesDue`). A write that comes due on the clock is a job of its own the sweep
+queues (`MOVE_ENDED_PLANS_TO_FREE`). The one named exception is the nightly cleanup: each
+`NightlyCleanupStep.purge` deletes what its retention no longer keeps, its delete port handed to the
+step explicitly by the root.
+
 The map is static and typed. There is no runtime subscription, no string topic and no handler
 that a reader of the map cannot see. A domain event type names a model entity and its change,
 never a sport or league, and a handler filters only on the event's model fields

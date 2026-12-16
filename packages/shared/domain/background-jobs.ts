@@ -157,6 +157,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobKind.STATUS,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -217,6 +218,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: false,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: false,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: false,
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**

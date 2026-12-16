@@ -11,6 +11,7 @@ import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { DrawReceipts } from '../../../packages/core-api/src/modules/selections/draw-receipts';
+import { DrawReceiptsSweep } from '../../../packages/core-api/src/modules/selections/draw-receipts-sweep';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../../../packages/core-api/src/modules/selections/draw-receipts-job';
 import { fakeLogger } from '../../support/fake-logger';
@@ -37,34 +38,36 @@ function setup(contestIds: string[], failing: readonly string[] = [], owing: Par
   });
   const logger = fakeLogger();
   const jobRows = inMemoryBackgroundJobs();
-  const step = new DrawReceipts({ contests, selections: { sendDrawReceipts }, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), logger });
+  const step = new DrawReceipts({ contests, selections: { sendDrawReceipts }, logger });
+  // The sweep is built apart, from its due read and the job starter only (#3415).
+  const sweepPart = new DrawReceiptsSweep({ contests, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }), logger });
   const queued = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS).map((row) => row.payload);
   /** One sweep as the app runs it: the sweep queues each draw's job, and the runner runs them all. */
   const sweep = async (): Promise<void> => {
-    await step.queueDue();
+    await sweepPart.queueDue();
     await new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(step) }), logger: fakeLogger() }).drain();
   };
   const jobsOf = (contestId: string) => jobRows.rows
     .filter((row) => row.type === BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS && SweepstakesDrawReceiptsJobPayloadSchema.parse(row.payload).contestId === contestId)
     .map(({ status, attempts }) => ({ status, attempts }));
-  return { step, contests, sendDrawReceipts, logger, queued, sweep, jobsOf };
+  return { step, sweepPart, contests, sendDrawReceipts, logger, queued, sweep, jobsOf };
 }
 
-describe('DrawReceipts.queueDue', () => {
+describe('DrawReceiptsSweep.queueDue', () => {
   it('queues one receipts job per draw still owing them and sends none itself, queueing no more while they wait', async () => {
-    const { step, sendDrawReceipts, queued } = setup(['contest-1', 'contest-2']);
+    const { sweepPart, sendDrawReceipts, queued } = setup(['contest-1', 'contest-2']);
 
-    await step.queueDue();
-    await step.queueDue();
+    await sweepPart.queueDue();
+    await sweepPart.queueDue();
 
     expect(queued()).toEqual([{ contestId: 'contest-1' }, { contestId: 'contest-2' }]);
     expect(sendDrawReceipts).not.toHaveBeenCalled();
   });
 
   it('queues nothing when no draw owes its receipts', async () => {
-    const { step, queued } = setup([]);
+    const { sweepPart, queued } = setup([]);
 
-    await step.queueDue();
+    await sweepPart.queueDue();
 
     expect(queued()).toEqual([]);
   });

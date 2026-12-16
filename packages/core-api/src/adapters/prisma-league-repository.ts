@@ -176,6 +176,11 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return rows.map(mapToLeague);
   }
 
+  async hasEndedPlans(now: Date): Promise<boolean> {
+    const ended = await this.prisma.league.findFirst({ where: { plan: { not: 'FREE' }, planRenewsAt: { lte: now } }, select: { id: true } });
+    return ended !== null;
+  }
+
   async moveEndedPlansToFree(now: Date): Promise<Array<{ leagueId: string; fromPlan: LeaguePlan }>> {
     // The ended leagues' rows are locked first, in id order, so a concurrent plan change or
     // extension waits; the lock re-checks each row, so one extended meanwhile is left alone.
