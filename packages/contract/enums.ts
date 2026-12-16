@@ -2126,12 +2126,32 @@ export const SportLeagueSyncMode = {
   SCHEDULE: 'SCHEDULE',
   /** The provider's webhook, with a safety-net poll while an event is in play. */
   WEBHOOK: 'WEBHOOK',
+  /** A load of a document for the sync, and nothing else: its provider's syncs start on load (#3282). */
+  ON_LOAD: 'ON_LOAD',
 } as const;
 export type SportLeagueSyncMode = (typeof SportLeagueSyncMode)[keyof typeof SportLeagueSyncMode];
 /** The order the values are declared in. */
 export const SportLeagueSyncModeOrder = explicitOrder<SportLeagueSyncMode>({
   [SportLeagueSyncMode.SCHEDULE]: 0,
   [SportLeagueSyncMode.WEBHOOK]: 1,
+  [SportLeagueSyncMode.ON_LOAD]: 2,
+});
+
+/**
+ * The one thing a root admin may do from a sync's row on the League and event pages' Syncs cards
+ * (#3282), decided by the API from the sync's provider: the web shows the button it is sent.
+ */
+export const SportLeagueSyncAction = {
+  /** Queue the sync now: its provider is called, so a run reads it afresh. */
+  SYNC_NOW: 'SYNC_NOW',
+  /** Load a document for the sync: its provider's reads are the documents loaded for it. */
+  LOAD_DOCUMENT: 'LOAD_DOCUMENT',
+} as const;
+export type SportLeagueSyncAction = (typeof SportLeagueSyncAction)[keyof typeof SportLeagueSyncAction];
+/** The order the values are declared in. */
+export const SportLeagueSyncActionOrder = explicitOrder<SportLeagueSyncAction>({
+  [SportLeagueSyncAction.SYNC_NOW]: 0,
+  [SportLeagueSyncAction.LOAD_DOCUMENT]: 1,
 });
 
 /**

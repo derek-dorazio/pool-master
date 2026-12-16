@@ -215,7 +215,8 @@ up to 5 MB, under the request limit every signed-in route has) stores the docume
 of its scope and queues the sync of its kind for each Season or event it is for, in one write, and
 answers 202 with `{ providerDocumentId, syncsQueued }`. The jobs are the ones Sync now queues, so a
 load shows on Activity like any sync. Refusals store nothing: 400 naming each field that does not
-fit, 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
+fit (the envelope's `details` list where each problem is in the document, which the load screen
+shows), 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
 404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422
 `PROVIDER_LEAGUE_DISABLED` for a provider league that is switched off, 422
 `PROVIDER_DOCUMENT_SCOPE_UNKNOWN` when nothing synced from the provider league has the id the
@@ -224,6 +225,32 @@ document names (a `FIELD` document before the `EVENTS` document that makes its e
 (it names the games each event takes), and 422
 `PROVIDER_DOCUMENT_NOTHING_TO_SYNC` when its events take no sync of the kind now (scores for an
 event not yet released).
+
+**The last loaded document.** `GET /api/v1/ingestion/provider-documents/newest`
+(`getNewestProviderDocument`, root admin; query `sportLeagueId`, `kind`, `sportEventId` for a kind
+that covers one event, `sportLeagueSeasonId` for another Season than the league's current one)
+answers the newest stored document of the scope the sync of that kind reads, found the way the
+sync finds it (`NewestProviderDocumentReader`: the league's selected mapping, then the event's
+read id or the Season's id at the provider), encoded through its schema. It is the document as
+loaded, not the data as it stands: an admin's corrections and fills since that load are not in it.
+A download of the current data as a document arrives with the dry run (#3283). Refusals: 404
+`PROVIDER_DOCUMENT_NOT_LOADED` when nothing is stored for the scope, 422
+`PROVIDER_DOCUMENT_EVENT_REQUIRED` for an event's kind asked without its event, 422
+`PROVIDER_DOCUMENT_UNREADABLE` for a stored document that no longer reads as its kind, 422
+`SPORT_LEAGUE_NOT_SYNCED`, and 404 for a league, event or Season that does not exist.
+
+**On the screens.** A sync's row (`SportLeagueSyncDto`, on `GET /sport-leagues/{id}/syncs` and on
+an event's overview) carries its provider's name, what runs it (`mode`, `ON_LOAD` for a provider
+that takes documents), the expected gap of its kind and the one action the API offers for it
+(`action`: `SYNC_NOW`, `LOAD_DOCUMENT` or none); the web shows that action and decides none
+itself. The league's list also carries the provider league (`provider`: its ids, its whole set of
+expected gaps as `updateProviderLeague` takes it, and whether the identity mappings action is
+offered). A league row's Details dialog edits the kind's expected gap, downloads the last loaded
+document and runs the identity mappings action; **Load a document** opens the one load screen
+(`/manage/providers/load-document`), whose address only chooses what the download fetches. The
+working routine, with an example document of each kind, is
+[`PROVIDER-DOCUMENT-LOADING.md`](PROVIDER-DOCUMENT-LOADING.md). The Run event sync page and its
+read (`GET /events/syncable`) are gone: an event's own Syncs rows run its syncs.
 
 **What a document means.** The newest document of a scope is the provider's whole answer for it.
 Loading the same document again changes nothing. A document that leaves out an event or a

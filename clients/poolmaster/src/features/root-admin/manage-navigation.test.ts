@@ -69,13 +69,13 @@ describe('Manage menu and breadcrumbs per sport', () => {
     expect(getManageBreadcrumbLabel(['findings', 'starting-soon'], 1)).toBe('Starting soon');
   });
 
-  it('lights Findings on its tabs and a finding\'s map page, Providers on Run event sync, and Activity on the Activity page', () => {
+  it('lights Findings on its tabs and a finding\'s map page, Providers on Load a document, and Activity on the Activity page', () => {
     const lit = (pathname: string) => buildManageTabs(pathname).filter((tab) => tab.isActive).map((tab) => tab.label);
 
     expect(lit('/manage/findings')).toEqual(['Findings']);
     expect(lit('/manage/findings/starting-soon')).toEqual(['Findings']);
     expect(lit('/manage/findings/f-1/map-participant')).toEqual(['Findings']);
-    expect(lit('/manage/providers/run-event-sync')).toEqual(['Providers']);
+    expect(lit('/manage/providers/load-document')).toEqual(['Providers']);
     expect(lit('/manage/activity')).toEqual(['Activity']);
     expect(lit('/manage/notifications')).toEqual(['Notifications']);
     expect(lit('/manage/customers/users')).toEqual(['Customers']);

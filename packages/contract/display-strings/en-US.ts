@@ -553,6 +553,11 @@ export const enUS = {
     SportLeagueSyncMode: {
       SCHEDULE: 'Schedule',
       WEBHOOK: 'Webhook',
+      ON_LOAD: 'On load',
+    },
+    SportLeagueSyncAction: {
+      SYNC_NOW: 'Sync now',
+      LOAD_DOCUMENT: 'Load a document',
     },
     SportLeagueSyncOffReason: {
       LEAGUE_OFF: 'Off: the sport league is off',
@@ -1243,6 +1248,11 @@ export const enUS = {
     },
   },
   enumLine: {
+    SportLeagueSyncMode: {
+      SCHEDULE: 'Runs on the ingestion schedule',
+      WEBHOOK: 'Follows the webhook, with a poll while an event is live',
+      ON_LOAD: 'Runs when a document is loaded',
+    },
     AuthProvider: {
       email: 'Signs in with email',
       google: 'Signs in with Google',
@@ -1522,10 +1532,13 @@ export const enUS = {
     PLAYER_TIER_PROFILE_NOT_BY_RATING: 'A player tier profile must order players by rating first.',
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROVIDER_LEAGUE_DISABLED: 'This provider league is switched off. Enable it on the Providers page first.',
+    PROVIDER_DOCUMENT_EVENT_REQUIRED: 'A document of this kind covers one event, and none was named.',
     PROVIDER_DOCUMENT_FIELD_NOT_LOADED: 'Load the field document for this id first: it names the games these scores are for.',
+    PROVIDER_DOCUMENT_NOT_LOADED: 'Nothing has been loaded for this yet.',
     PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 'Nothing takes this sync now, so the document was not loaded.',
     PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 'Nothing synced from this provider league has the id the document names.',
     PROVIDER_DOCUMENT_SHAPE_VERSION: 'The document is written in a shape version that is not the current one.',
+    PROVIDER_DOCUMENT_UNREADABLE: 'The last loaded document no longer reads in the current shape. Load it again in the current shape.',
     PROVIDER_LEAGUES_NOT_ADDABLE: 'This provider\'s leagues are the ones its feed reads, so none can be added.',
     PROVIDER_LEAGUE_CODE_TAKEN: 'The provider already has a league with that code.',
     PROVIDER_LEAGUE_NOT_FOUND: 'Provider league not found.',
