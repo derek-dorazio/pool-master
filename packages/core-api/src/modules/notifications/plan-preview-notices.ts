@@ -3,15 +3,16 @@
  * gifted Premium until its renewal date; its commissioners are reminded 30, 7 and 1 days before,
  * and once the date has passed the league moves to Free, with no grace period.
  *
- * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes, and queues one
- * LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job per league due a reminder (#2852), which sends it. Reminders go
+ * Its sweep (`PlanPreviewNoticesSweep`, on a `DueNotificationsScheduler`) queues one
+ * LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job per league due a reminder every five minutes (#2852), and
+ * this class, the job's handler, sends it. Reminders go
  * once the overnight hour (EMAIL_CONFIG.weeklyDigestHour, 3am Eastern by default) has come, on the
  * day that is 30, 7 or 1 days, counted in US Eastern dates, before the renewal date. A league that
  * missed one (its sweep was down, or a root admin set the date sooner) gets only the most urgent
  * one due, saying the days really left. Each reminder goes once per league and renewal date, its
  * outbox idempotency key being the date, the reminder and the league, so a root admin extending
- * the gift starts the reminders over for the new date. The move to Free follows the reminders on
- * every sweep.
+ * the gift starts the reminders over for the new date. The move to Free is a job of its own
+ * (MOVE_ENDED_PLANS_TO_FREE, #3415), which the same sweep queues while any league's date has passed.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -25,29 +26,23 @@ import {
   type EmailService,
   type PlanPreviewReminderDays,
 } from '../email';
-import type { DueNotifications } from './due-notifications-scheduler';
-import type { LeaguePlanService } from '../plans/league-plan-service';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { activeCommissionersByLeague, type LeagueMemberDeps } from './league-members';
 import { easternDateOf, easternDayOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import { planPreviewEndingJob } from './plan-preview-ending-job';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Far enough ahead to cover every renewal date the first reminder is due for, in US Eastern dates. */
-const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_MS;
+export const LOOKAHEAD_MS = (Math.max(...PLAN_PREVIEW_REMINDER_DAYS) + 1) * DAY_MS;
 
+/** The reminders' handler: one league's job (#2852). The sweep is `PlanPreviewNoticesSweep`. */
 export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
   leagues: Pick<LeagueRepository, 'findPlansEndingBetween'>;
-  /** Where the sweep queues each league's reminder (#2852). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
-  plans: Pick<LeaguePlanService, 'moveEndedToFree'>;
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
-  /** The sweep reads every due league told at once; a league's job asks after its own league only (#2967). */
-  email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
+  /** A league's job asks after its own league only (#2967). */
+  email: Pick<EmailService, 'sendMany' | 'toldAbout'>;
   /** Reminders go at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   appBaseUrl: string;
@@ -60,7 +55,7 @@ function daysBetween(from: string, to: string): number {
 }
 
 /** The league's reminder due on `today` (a US Eastern date), with the days really left, or null for none. */
-function reminderOf(league: Pick<League, 'planRenewsAt'>, today: string): { days: PlanPreviewReminderDays; daysLeft: number } | null {
+export function reminderOf(league: Pick<League, 'planRenewsAt'>, today: string): { days: PlanPreviewReminderDays; daysLeft: number } | null {
   const daysLeft = daysBetween(today, easternDateOf(league.planRenewsAt));
   const days = reminderFor(daysLeft);
   return days === null ? null : { days, daysLeft };
@@ -73,38 +68,8 @@ function reminderFor(daysLeft: number): PlanPreviewReminderDays | null {
 }
 
 
-export class PlanPreviewNotices implements DueNotifications {
+export class PlanPreviewNotices {
   constructor(private readonly deps: PlanPreviewNoticeDeps) {}
-
-  /** The reminders due, then every league whose preview period has ended moves to Free. */
-  async queueDue(now: Date): Promise<void> {
-    try {
-      await this.remind(now);
-    } finally {
-      await this.deps.plans.moveEndedToFree(now);
-    }
-  }
-
-  /**
-   * Queues one LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job per league due a reminder and not yet told
-   * (#2852), in one insert, and sends none itself. Every due league's told check is read once for
-   * the sweep (#1336).
-   */
-  private async remind(now: Date): Promise<void> {
-    const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
-    if (today === null) return;
-    const due = (await this.deps.leagues.findPlansEndingBetween(now, new Date(now.getTime() + LOOKAHEAD_MS)))
-      .flatMap((league) => {
-        const reminder = reminderOf(league, today);
-        return reminder === null ? [] : [{ league, ...reminder }];
-      });
-    if (due.length === 0) return;
-    const told = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', due.map(({ league, days }) => ({ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: days })));
-    const untold = due.filter(({ league }, index) => !told[index].has(league.id));
-    if (untold.length === 0) return;
-    // The preview notices sweep's timer starts each league's reminder (a sweep holds the job starter, #3152).
-    await this.deps.jobs.enqueueAll(untold.map(({ league }) => planPreviewEndingJob(this.deps.jobs, league.id)));
-  }
 
   /**
    * One league's reminder, the LEAGUE_PLAN_PREVIEW_ENDING_EMAILS job (#2852): the most urgent one

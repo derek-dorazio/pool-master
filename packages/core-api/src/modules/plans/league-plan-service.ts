@@ -9,8 +9,9 @@
  * and every move is logged with who made it and to when.
  *
  * Once a league's date has passed, it moves to Free (#986, the #931 plan §3): the plan preview
- * notices' sweep (`PLAN_PREVIEW_NOTICES`) calls `moveEndedToFree`, after the reminders. There is no grace period, and
- * each move is logged as a plan change made by no one.
+ * notices' sweep (`PLAN_PREVIEW_NOTICES`) queues the MOVE_ENDED_PLANS_TO_FREE job, which calls
+ * `moveEndedToFree` (#3415). There is no grace period, and each move is logged as a plan change
+ * made by no one.
  */
 
 import type { Clock } from '../../core/clock';
