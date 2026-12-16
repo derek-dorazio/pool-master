@@ -352,6 +352,30 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
+    describe('LeagueRepository.hasEndedPlans', () => {
+      // Long before any other test's renewal date, so only these tests' leagues can answer.
+      const at = new Date('1971-01-01T00:00:00.000Z');
+
+      it('[one-ended] answers true once a paid league\'s renewal has passed, active or not', async () => {
+        const w = world();
+        const ended = await league(w, { isActive: false });
+        await w.setPlan(ended.id, LeaguePlan.PRO, new Date('1970-06-01T00:00:00.000Z'));
+        await expect(w.leagues.hasEndedPlans(at)).resolves.toBe(true);
+        await w.setPlan(ended.id, LeaguePlan.FREE, new Date('1970-06-01T00:00:00.000Z'));
+      });
+
+      it('[none-ended] answers false while every league whose renewal has passed is on Free, and while a paid league\'s is still ahead', async () => {
+        const w = world();
+        const moved = await league(w);
+        const ahead = await league(w);
+        await w.setPlan(moved.id, LeaguePlan.FREE, new Date('1970-06-01T00:00:00.000Z'));
+        await w.setPlan(ahead.id, LeaguePlan.PRO, new Date('1970-06-01T00:00:00.000Z'));
+        await expect(w.leagues.hasEndedPlans(new Date('1970-05-01T00:00:00.000Z'))).resolves.toBe(false);
+        await w.setPlan(ahead.id, LeaguePlan.FREE, new Date('1970-06-01T00:00:00.000Z'));
+        await expect(w.leagues.hasEndedPlans(at)).resolves.toBe(false);
+      });
+    });
+
     describe('LeagueRepository.moveEndedPlansToFree', () => {
       it('[leaves-others] moves every paid league whose renewal has passed to Free, saying the plan it left, and leaves the rest', async () => {
         const w = world();

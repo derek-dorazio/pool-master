@@ -15,7 +15,7 @@ import {
   integrationBackgroundJobs,
   integrationSyncFindings,
   withBackgroundJobsFailing,
-  integrationEventLifecycle, integrationDrawReceipts, integrationEmailOutboxDeps, integrationSelectionService, integrationPickWrites, integrationAdapters } from '../helpers';
+  integrationEventLifecycle, integrationDrawReceipts, integrationDueSweeps, integrationEmailOutboxDeps, integrationSelectionService, integrationPickWrites, integrationAdapters } from '../helpers';
 import { moveEventStart } from '../../support/clock-passes';
 import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
@@ -361,16 +361,19 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger });
     const jobs = integrationBackgroundJobs(prisma);
     const options = { email, appBaseUrl: 'https://app.example.test', planEntitlements, domainEvents: testDomainEvents() };
-    const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, ...options, jobs: jobs.queue });
+    const drawReceipts = integrationDrawReceipts(prisma, { logger: logger, ...options });
+    // The sweep is built apart, from its due read and the job starter only (#3415).
+    const receiptsSweep = integrationDueSweeps(prisma, { jobs: jobs.queue, email, readConfig, logger }).DRAW_RECEIPTS;
     // Made on the first sweep, so a test that only queues the jobs runs none of them.
     let runner: ReturnType<typeof jobs.runWith> | undefined;
     return {
       selections: integrationSelectionService(prisma, { ...options, logger: logger }),
       drawReceipts,
+      receiptsSweep,
       /** One receipts sweep as the app runs it (#2853): the sweep queues each draw's job, then the jobs run. */
       sweepReceipts: async () => {
         runner ??= jobs.runWith({ SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(drawReceipts) });
-        await drawReceipts.queueDue();
+        await receiptsSweep.queueDue(new Date());
         await runner.drain();
       },
     };
@@ -505,7 +508,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
 
   it('queues one receipts job per draw owing them in the same statements however many are owed, and none more while they wait', async () => {
     const [first, second] = await Promise.all([seedOwnedDraw(), seedOwnedDraw()]);
-    const { selections, drawReceipts } = wiring();
+    const { selections, receiptsSweep } = wiring();
     const ours = [first.contestId, second.contestId];
     const queuedForOurs = async () => (await getPrisma().backgroundJob.findMany({ where: { type: 'SWEEPSTAKES_DRAW_RECEIPTS' }, select: { payload: true } }))
       .map(({ payload }) => (payload as { contestId: string }).contestId)
@@ -513,9 +516,9 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
       .sort();
 
     await asWriteRoute(() => selections.runDraw({ contestId: first.contestId, actorUserId: first.userId }));
-    const { statements: oneOwed } = await recordStatements(() => drawReceipts.queueDue());
+    const { statements: oneOwed } = await recordStatements(() => receiptsSweep.queueDue(new Date()));
     await asWriteRoute(() => selections.runDraw({ contestId: second.contestId, actorUserId: second.userId }));
-    const { statements: twoOwed } = await recordStatements(() => drawReceipts.queueDue());
+    const { statements: twoOwed } = await recordStatements(() => receiptsSweep.queueDue(new Date()));
 
     // One read of the draws owing receipts and one insert of their jobs, whether one is owed or two.
     expect(statementCounts(twoOwed)).toEqual(statementCounts(oneOwed));

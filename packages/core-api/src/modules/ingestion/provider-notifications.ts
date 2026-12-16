@@ -73,7 +73,7 @@ export interface ProviderNotificationServiceDependencies {
   games: Pick<SportEventRoundMatchGameRepository, 'findByProviderExternalIds' | 'recordProviderNotification' | 'recordEventNotification'>;
   /** The synced leagues, to raise an unknown game's finding on the league the provider sent it for. */
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfProvider'>;
   /** Builds the syncs a notification asks for; the webhook route starts them (#3152). */
   jobs: JobRequests;
   /** How long a sync waits for the rest of a burst; PROVIDER_NOTIFICATION_COALESCE_MS by default. */
@@ -153,18 +153,24 @@ export class ProviderNotificationService {
   private async raiseUnknownGame(notification: Extract<ProviderNotification, { subject: 'GAME' }>): Promise<void> {
     try {
       // A game's notification is the scores sync's (#3288): the leagues whose scores are read from the provider's league it names.
-      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => {
+      const scored = (await this.deps.sportLeagues.findEventSynced()).flatMap((league) => {
         const mapping = syncProviderOf(league, ProviderSyncKind.SCORES);
-        return mapping?.providerId === notification.providerId && mapping.providerLeagueCode === notification.providerLeagueCode;
+        return mapping?.providerId === notification.providerId && mapping.providerLeagueCode === notification.providerLeagueCode ? [{ league, mapping }] : [];
       });
-      await this.deps.findings.raiseOfSource(notification.providerId, leagues.map((league) => ({
-        kind: ProviderSyncFindingKind.GAME_UNKNOWN,
-        severity: ProviderSyncFindingSeverity.WARNING,
-        sportLeagueId: league.id,
-        sportEventId: null,
-        providerValue: notification.gameId,
-        providerValueName: null,
-      })));
+      // Each league's findings go under the Provider row its scores mapping joined; the leagues of
+      // one provider league share one row, so this is one raise.
+      const byProviderRow = new Map<string, string[]>();
+      for (const { league, mapping } of scored) byProviderRow.set(mapping.providerRowId, [...(byProviderRow.get(mapping.providerRowId) ?? []), league.id]);
+      for (const [providerRowId, sportLeagueIds] of byProviderRow) {
+        await this.deps.findings.raiseOfProvider(providerRowId, sportLeagueIds.map((sportLeagueId) => ({
+          kind: ProviderSyncFindingKind.GAME_UNKNOWN,
+          severity: ProviderSyncFindingSeverity.WARNING,
+          sportLeagueId,
+          sportEventId: null,
+          providerValue: notification.gameId,
+          providerValueName: null,
+        })));
+      }
     } catch (err) {
       this.deps.logger?.error(
         { action: 'ingestion.syncFinding.raiseFailed', err, providerId: notification.providerId, gameId: notification.gameId },

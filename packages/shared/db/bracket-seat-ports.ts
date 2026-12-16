@@ -125,6 +125,12 @@ export interface SeasonSlotBracketSeats {
    * seeds have no groups.
    */
   providerGroupValues: ReadonlyMap<string, string>;
+  /**
+   * The selected provider's group values the league's other competitions map (#3398): the
+   * provider's seeds read is league-wide, so a value one of these holds is another competition's
+   * group, not one this competition's load leaves unmapped.
+   */
+  providerGroupValuesOfOtherCompetitions: ReadonlySet<string>;
 }
 
 /**

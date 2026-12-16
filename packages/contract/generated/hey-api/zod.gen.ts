@@ -20929,6 +20929,11 @@ export const zProviderSyncFindingDto = z.object({
         id: z.uuid(),
         fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
     }).nullable(),
+    competition: z.object({
+        id: z.uuid(),
+        code: z.string(),
+        name: z.string().nullable()
+    }).nullable(),
     waiveNote: z.string().nullable(),
     firstSeenAt: z.iso.datetime(),
     lastSeenAt: z.iso.datetime(),
@@ -21207,6 +21212,11 @@ export const zProviderSyncFindingListResponse = z.object({
             id: z.uuid(),
             fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
         }).nullable(),
+        competition: z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string().nullable()
+        }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
         lastSeenAt: z.iso.datetime(),
@@ -21430,6 +21440,11 @@ export const zProviderSyncFindingResponse = z.object({
         adminOverride: z.object({
             id: z.uuid(),
             fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
+        }).nullable(),
+        competition: z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string().nullable()
         }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
@@ -21722,6 +21737,11 @@ export const zSeasonSlotGamesDto = z.object({
             id: z.uuid(),
             fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
         }).nullable(),
+        competition: z.object({
+            id: z.uuid(),
+            code: z.string(),
+            name: z.string().nullable()
+        }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
         lastSeenAt: z.iso.datetime(),
@@ -21958,6 +21978,11 @@ export const zSeasonSlotGamesResponse = z.object({
             adminOverride: z.object({
                 id: z.uuid(),
                 fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES'])
+            }).nullable(),
+            competition: z.object({
+                id: z.uuid(),
+                code: z.string(),
+                name: z.string().nullable()
             }).nullable(),
             waiveNote: z.string().nullable(),
             firstSeenAt: z.iso.datetime(),
@@ -30082,7 +30107,8 @@ export const zActivityJobDto = z.object({
         'DRAW_SWEEPSTAKES',
         'CHECK_PROVIDER_FINDINGS',
         'REOPEN_VOIDED_ENTRY_WEEKS',
-        'TELL_SETTLED_EVENT_START'
+        'TELL_SETTLED_EVENT_START',
+        'MOVE_ENDED_PLANS_TO_FREE'
     ]),
     kind: z.enum([
         'SYNC',
@@ -30217,7 +30243,8 @@ export const zActivityListResponse = z.object({
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
             'REOPEN_VOIDED_ENTRY_WEEKS',
-            'TELL_SETTLED_EVENT_START'
+            'TELL_SETTLED_EVENT_START',
+            'MOVE_ENDED_PLANS_TO_FREE'
         ]),
         kind: z.enum([
             'SYNC',
@@ -30341,7 +30368,8 @@ export const zActivityJobResponse = z.object({
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
             'REOPEN_VOIDED_ENTRY_WEEKS',
-            'TELL_SETTLED_EVENT_START'
+            'TELL_SETTLED_EVENT_START',
+            'MOVE_ENDED_PLANS_TO_FREE'
         ]),
         kind: z.enum([
             'SYNC',

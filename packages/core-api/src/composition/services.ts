@@ -34,6 +34,7 @@ import { SelectionService, type SelectionServiceDeps } from '../modules/selectio
 import { ChampionshipService, type ChampionshipServiceDeps } from '../modules/championship/service';
 import { SlotResettleService, type SlotResettleServiceDeps } from '../modules/events/slot-resettle-service';
 import { SlotStatusService, type SlotStatusServiceDeps } from '../modules/events/slot-status-service';
+import { AdminSlotStatusService, type AdminSlotStatusServiceDeps } from '../modules/events/admin-slot-status-service';
 import { SeasonCompetitionStatusService, type SeasonCompetitionStatusServiceDeps } from '../modules/events/season-competition-status-service';
 import { ProviderSyncFindingService, type ProviderSyncFindingServiceDeps } from '../modules/ingestion/findings/provider-sync-finding-service';
 import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/auth/password-reset-service';
@@ -125,8 +126,16 @@ export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotRese
   });
 }
 
-export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests'>): SlotStatusService {
+export function buildSlotStatusService(adapters: Adapters, deps: Omit<SlotStatusServiceDeps, 'slots' | 'sportEvents'>): SlotStatusService {
   return new SlotStatusService({
+    ...deps,
+    slots: adapters.slotStatuses,
+    sportEvents: adapters.sportEvents,
+  });
+}
+
+export function buildAdminSlotStatusService(adapters: Adapters, deps: Omit<AdminSlotStatusServiceDeps, 'slots' | 'sportEvents' | 'contests'>): AdminSlotStatusService {
+  return new AdminSlotStatusService({
     ...deps,
     slots: adapters.slotStatuses,
     sportEvents: adapters.sportEvents,

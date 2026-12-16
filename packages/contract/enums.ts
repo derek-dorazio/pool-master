@@ -3242,6 +3242,8 @@ export const BackgroundJobType = {
   REOPEN_VOIDED_ENTRY_WEEKS: 'REOPEN_VOIDED_ENTRY_WEEKS',
   /** Tells members the start one synced event settled on after a move they were not told of (#1735, #3150): queued by the league events sync, one job per such event. */
   TELL_SETTLED_EVENT_START: 'TELL_SETTLED_EVENT_START',
+  /** Moves every league whose Premium preview period has ended to Free (#986, #3415): queued by the preview notices sweep while any league's has ended, one job waiting at most. */
+  MOVE_ENDED_PLANS_TO_FREE: 'MOVE_ENDED_PLANS_TO_FREE',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

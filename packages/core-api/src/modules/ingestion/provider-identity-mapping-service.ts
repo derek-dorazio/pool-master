@@ -10,7 +10,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository } from '@poolmaster/shared/db';
-import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, providerSourceIdOf, SlotProviderMatchType, type IdentityMappedValueKind } from '@poolmaster/shared/domain';
+import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 
 type ProviderIdentityMappingErrorCode = 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'PROVIDER_NAMES_ITS_OWN_VALUES';
@@ -33,7 +33,7 @@ class ProviderIdentityMappingError extends Error {
 
 export interface ProviderIdentityMappingServiceDeps {
   mappings: ProviderDefinitionMappingRepository;
-  findings: Pick<ProviderSyncFindingService, 'resolveValuesOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'resolveValuesOfProvider' | 'resolveCompetitionValuesOfProvider'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -72,20 +72,22 @@ export class ProviderIdentityMappingService {
       seedGroups: league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, seedGroupId: group.id, providerValue: group.code })),
     });
     // The values the provider can now be read with: a finding about one of them has its row. A
-    // SEED_GROUP_UNMAPPED finding names no competition (its subject is the league, provider and
-    // value), and every competition's group with that code has its own row now (#3386), so it
-    // resolves by value.
-    const source = providerSourceIdOf(provider.code);
-    const mapped: Record<IdentityMappedValueKind, readonly string[]> = {
+    // SEED_GROUP_UNMAPPED finding names its competition (#3398), and resolves only where that
+    // competition has a group with that code, which now has its own row.
+    const mapped: Record<Exclude<IdentityMappedValueKind, typeof ProviderSyncFindingKind.SEED_GROUP_UNMAPPED>, readonly string[]> = {
       [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: league.slots.map((slot) => slot.key),
       [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: league.conferences.map((conference) => conference.code),
       [ProviderSyncFindingKind.DIVISION_UNMAPPED]: league.divisions.map((division) => division.code),
-      [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: league.seedGroups.map((group) => group.code),
     };
     let resolved = 0;
     for (const kind of IDENTITY_MAPPED_VALUE_KINDS) {
+      if (kind === ProviderSyncFindingKind.SEED_GROUP_UNMAPPED) {
+        const competitionValues = league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, providerValue: group.code }));
+        if (competitionValues.length > 0) resolved += await this.deps.findings.resolveCompetitionValuesOfProvider(provider.id, { kind, sportLeagueId, competitionValues });
+        continue;
+      }
       const providerValues = mapped[kind];
-      if (providerValues.length > 0) resolved += await this.deps.findings.resolveValuesOfSource(source, { kind, sportLeagueId, providerValues });
+      if (providerValues.length > 0) resolved += await this.deps.findings.resolveValuesOfProvider(provider.id, { kind, sportLeagueId, providerValues });
     }
     this.deps.logger?.info(
       { action: 'ingestion.identityMappings.applied', sportLeagueId, sportLeagueProviderMappingId: mapping.id, providerCode: provider.code, added, findingsResolved: resolved },

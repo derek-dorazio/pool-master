@@ -3353,7 +3353,7 @@ export interface paths {
         put?: never;
         /**
          * Write a league's identity mapping rows
-         * @description For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none at the provider league it syncs from. Each row's provider value is the definition's own key or code, which is how that provider's documents name it. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED, DIVISION_UNMAPPED and SEED_GROUP_UNMAPPED findings about the values now mapped; those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none at the provider league it syncs from. Each row's provider value is the definition's own key or code, which is how that provider's documents name it. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["writeSportLeagueProviderIdentityMappings"];
         delete?: never;
@@ -30948,6 +30948,15 @@ export interface components {
                  */
                 fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
             } | null;
+            /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+            competition: {
+                /** Format: uuid */
+                id: string;
+                /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                code: string;
+                /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                name: string | null;
+            } | null;
             /** @description Why it was waived; set only while WAIVED. */
             waiveNote: string | null;
             /**
@@ -31151,6 +31160,15 @@ export interface components {
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
                 } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -31308,6 +31326,15 @@ export interface components {
                      * @enum {string}
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
                 } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
@@ -31571,6 +31598,15 @@ export interface components {
                      */
                     fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
                 } | null;
+                /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                competition: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                    code: string;
+                    /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                    name: string | null;
+                } | null;
                 /** @description Why it was waived; set only while WAIVED. */
                 waiveNote: string | null;
                 /**
@@ -31772,6 +31808,15 @@ export interface components {
                          * @enum {string}
                          */
                         fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    } | null;
+                    /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                    competition: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                        code: string;
+                        /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                        name: string | null;
                     } | null;
                     /** @description Why it was waived; set only while WAIVED. */
                     waiveNote: string | null;
@@ -37676,7 +37721,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -37810,7 +37855,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -37916,7 +37961,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_COMMISSIONER_NOTICES" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}

@@ -5,8 +5,9 @@
  * three people to join a league on a day (US Eastern) are each told at once. A busy day's rest are
  * told together the next day, in one email listing everyone not told at once, so a league filling
  * up from a shared invite link doesn't flood its commissioners. Its sweep
- * (`DueNotificationsScheduler`) calls `queueDue` every five minutes, which queues one
- * LEAGUE_MEMBER_JOINED_EMAILS job per league due one (#2851); the next day's email goes once the
+ * (`MemberJoinedNoticesSweep`, on a `DueNotificationsScheduler`) queues one
+ * LEAGUE_MEMBER_JOINED_EMAILS job per league due one every five minutes (#2851), and this class
+ * runs it (`tellNextDay`); the next day's email goes once the
  * overnight hour (EMAIL_CONFIG.weeklyDigestHour, 3am Eastern by default) has come, once per league,
  * its outbox idempotency key being the day and the league and the person.
  *
@@ -26,31 +27,24 @@ import {
   type EmailService,
   type JoinedMember,
 } from '../email';
-import type { EmailConfig } from '@poolmaster/shared/dto';
-import type { DueNotifications } from './due-notifications-scheduler';
 import { leagueMembersOf, type LeagueMemberDeps, type LeagueMemberWithRole } from './league-members';
-import { easternDateOf, easternDayOf } from './overnight-day';
+import { easternDateOf } from './overnight-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
-import { memberJoinedNextDayJob } from './member-joined-job';
 
 /** The first this many joins of a league's day are told at once; the rest wait for the next day. */
 const AT_ONCE_PER_DAY = 3;
 /** Far enough back to cover all of yesterday in US Eastern time. */
-const LOOKBACK_MS = 72 * 60 * 60_000;
+export const LOOKBACK_MS = 72 * 60 * 60_000;
 const DAY_MS = 24 * 60 * 60_000;
 
+/** The at-once emails a join sends, and the next day's job's handler (#2851). The sweep is `MemberJoinedNoticesSweep`. */
 export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
-  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'findActiveJoinedSince' | 'countActiveByLeagues'>;
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'countActiveByLeagues'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Each joiner's squad, by name. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
   email: Pick<EmailService, 'sendMany' | 'toldAbout' | 'leaguesToldAbout'>;
-  /** Where the sweep queues each league's next day email (#2851). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
-  /** The next day's email goes at the overnight hour every scheduled league email uses. */
-  readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }
@@ -70,18 +64,41 @@ function atOnceAbout(membership: LeagueMembership): EmailSubjectOf<typeof EmailS
 }
 
 /** The day before `date` (YYYY-MM-DD), as YYYY-MM-DD. */
-function dayBefore(date: string): string {
+export function dayBefore(date: string): string {
   return new Date(Date.parse(`${date}T00:00:00.000Z`) - DAY_MS).toISOString().slice(0, 10);
 }
 
 /** The memberships among `memberships` that count as joins on `date`, in the order they joined. */
-function joinsOn(memberships: LeagueMembership[], date: string): LeagueMembership[] {
+export function joinsOn(memberships: LeagueMembership[], date: string): LeagueMembership[] {
   return memberships
     .filter((membership) => membership.role === LeagueRole.MEMBER && easternDateOf(membership.joinedAt) === date)
     .sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime() || left.id.localeCompare(right.id));
 }
 
-export class MemberJoinedNotices implements DueNotifications {
+/**
+ * Of each league's joins on `day`, the leagues not yet told that day with joins not told at once,
+ * and those joins: who was told, the day's email and each join's own, read once for all the
+ * leagues given. The sweep asks for every busy league, a league's job for its own.
+ */
+export async function untoldJoins(
+  email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>,
+  busy: ReadonlyArray<{ leagueId: string; joins: LeagueMembership[] }>,
+  day: string,
+): Promise<Array<{ leagueId: string; untold: LeagueMembership[] }>> {
+  const joins = busy.flatMap(({ joins: leagueJoins }) => leagueJoins);
+  if (joins.length === 0) return [];
+  const [[toldThatDay], toldAtOnce] = await Promise.all([
+    email.leaguesToldAbout('LEAGUE_MEMBER_JOINED', [{ kind: EmailSubjectKind.LEAGUE_DAY, day: emailDay(day) }]),
+    email.toldAbout('LEAGUE_MEMBER_JOINED', joins.map(atOnceAbout)),
+  ]);
+  const toldJoins = new Set(joins.filter((_join, index) => toldAtOnce[index]).map((join) => join.id));
+  return busy
+    .filter(({ leagueId }) => !toldThatDay.has(leagueId))
+    .map(({ leagueId, joins: leagueJoins }) => ({ leagueId, untold: leagueJoins.filter((join) => !toldJoins.has(join.id)) }))
+    .filter(({ untold }) => untold.length > 0);
+}
+
+export class MemberJoinedNotices {
   constructor(private readonly deps: MemberJoinedNoticeDeps) {}
 
   /**
@@ -117,33 +134,6 @@ export class MemberJoinedNotices implements DueNotifications {
   }
 
   /**
-   * Queues one LEAGUE_MEMBER_JOINED_EMAILS job per league with joins yesterday that weren't told
-   * at once and that hasn't been told (#2851), in one insert, once the overnight hour has come in
-   * US Eastern time, and sends none itself. Who was told, the day's email and each join's own, is
-   * one read for the sweep (#1169), and a league whose joins were all told at once costs nothing
-   * more.
-   */
-  async queueDue(now: Date): Promise<void> {
-    const today = easternDayOf(now, this.deps.readConfig().weeklyDigestHour);
-    if (today === null) return;
-    const yesterday = dayBefore(today);
-    const byLeague = new Map<string, LeagueMembership[]>();
-    for (const membership of await this.deps.memberships.findActiveJoinedSince(new Date(now.getTime() - LOOKBACK_MS))) {
-      const memberships = byLeague.get(membership.leagueId) ?? [];
-      memberships.push(membership);
-      byLeague.set(membership.leagueId, memberships);
-    }
-    const busy = [...byLeague]
-      .map(([leagueId, memberships]) => ({ leagueId, joins: joinsOn(memberships, yesterday) }))
-      .filter(({ joins }) => joins.length > 0);
-    if (busy.length === 0) return;
-    const due = await this.untoldJoins(busy, yesterday);
-    if (due.length === 0) return;
-    // The member joined sweep's timer starts each league's next day email (a sweep holds the job starter, #3152).
-    await this.deps.jobs.enqueueAll(due.map(({ leagueId }) => memberJoinedNextDayJob(this.deps.jobs, { leagueId, day: yesterday })));
-  }
-
-  /**
    * One league's email of `day`'s joins not told at once, the LEAGUE_MEMBER_JOINED_EMAILS job
    * (#2851). The outbox is the record of who was told at once, so someone leaving later that day,
    * or a join committing after a later one, never drops or repeats anyone. A league already told
@@ -156,7 +146,7 @@ export class MemberJoinedNotices implements DueNotifications {
         this.deps.memberships.findByLeagues([leagueId]),
       ]);
       if (!league?.isActive) return DISCARD_BACKGROUND_JOB;
-      const due = (await this.untoldJoins([{ leagueId, joins: joinsOn(memberships, day) }], day)).at(0);
+      const due = (await untoldJoins(this.deps.email, [{ leagueId, joins: joinsOn(memberships, day) }], day)).at(0);
       if (due === undefined) return DISCARD_BACKGROUND_JOB;
       const notice: JoinNotice = { league, timing: MemberJoinedTiming.NEXT_DAY, joins: due.untold, about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay(day) } };
       const members = leagueMembersOf([leagueId], memberships, await this.deps.users.findActiveByLeagues([leagueId]));
@@ -169,28 +159,6 @@ export class MemberJoinedNotices implements DueNotifications {
       }, 'Failed to queue the next day\'s new member joined email');
       throw error;
     }
-  }
-
-  /**
-   * Of each league's joins on `day`, the leagues not yet told that day with joins not told at
-   * once, and those joins: who was told, the day's email and each join's own, read once for all
-   * the leagues given.
-   */
-  private async untoldJoins(
-    busy: ReadonlyArray<{ leagueId: string; joins: LeagueMembership[] }>,
-    day: string,
-  ): Promise<Array<{ leagueId: string; untold: LeagueMembership[] }>> {
-    const joins = busy.flatMap(({ joins: leagueJoins }) => leagueJoins);
-    if (joins.length === 0) return [];
-    const [[toldThatDay], toldAtOnce] = await Promise.all([
-      this.deps.email.leaguesToldAbout('LEAGUE_MEMBER_JOINED', [{ kind: EmailSubjectKind.LEAGUE_DAY, day: emailDay(day) }]),
-      this.deps.email.toldAbout('LEAGUE_MEMBER_JOINED', joins.map(atOnceAbout)),
-    ]);
-    const toldJoins = new Set(joins.filter((_join, index) => toldAtOnce[index]).map((join) => join.id));
-    return busy
-      .filter(({ leagueId }) => !toldThatDay.has(leagueId))
-      .map(({ leagueId, joins: leagueJoins }) => ({ leagueId, untold: leagueJoins.filter((join) => !toldJoins.has(join.id)) }))
-      .filter(({ untold }) => untold.length > 0);
   }
 
   /**

@@ -286,11 +286,14 @@ export function providerEventWhere(providerId: string, externalId: string | Pris
  * is linked to gets a job about an event that does not exist, so nothing is written.
  */
 export async function feedScopeOf(
-  prisma: Pick<PrismaClient, 'sportEvent'>,
+  prisma: Pick<PrismaClient, 'sportEvent' | 'provider'>,
   detail: { providerId: string; externalId: string },
-): Promise<{ sportEventId: string }> {
-  const event = await prisma.sportEvent.findFirst({ where: providerEventWhere(detail.providerId, detail.externalId), select: { id: true } });
-  return { sportEventId: event?.id ?? randomUUID() };
+): Promise<{ sportEventId: string; providerRowId: string }> {
+  const [event, provider] = await Promise.all([
+    prisma.sportEvent.findFirst({ where: providerEventWhere(detail.providerId, detail.externalId), select: { id: true } }),
+    prisma.provider.findUniqueOrThrow({ where: { code: requireProviderCodeOfSourceId(detail.providerId) }, select: { id: true } }),
+  ]);
+  return { sportEventId: event?.id ?? randomUUID(), providerRowId: provider.id };
 }
 
 /**

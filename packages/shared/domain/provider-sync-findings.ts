@@ -41,6 +41,8 @@ export interface ProviderSyncFindingSubject {
   cupId?: string | null;
   /** The root admin's override the finding is about, for a kind that declares it (#3281); left out otherwise. */
   adminOverrideId?: string | null;
+  /** The competition a seed load raised it for (SEED_GROUP_UNMAPPED, #3398); left out otherwise. */
+  sportLeagueCompetitionId?: string | null;
 }
 
 /** The sync raising a finding: its subject, how serious it is, and the feed's name for the value. */
@@ -94,6 +96,8 @@ export interface ProviderSyncFinding {
   cup: ProviderSyncFindingCup | null;
   /** The root admin override it is about (#3281), and the fact that override is of; null for kinds that name none. */
   adminOverride: { id: string; fact: AdminOverrideFact } | null;
+  /** The competition it is about (a SEED_GROUP_UNMAPPED finding's, #3398); null for kinds that name none. */
+  competition: ProviderSyncFindingCompetition | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -102,6 +106,13 @@ export interface ProviderSyncFinding {
   statusChangedAt: Date;
   /** Null when the sync set its status, or the admin's account is gone. */
   statusChangedBy: ProviderSyncFindingChanger | null;
+}
+
+/** A finding's competition: its key, and the league's own proper name for it where it has one. */
+export interface ProviderSyncFindingCompetition {
+  id: string;
+  code: string;
+  name: string | null;
 }
 
 /** A finding's cup, with what the screens name a cup by: its league, year and name kind. */
@@ -234,9 +245,9 @@ function isOverrideFindingKind(kind: ProviderSyncFindingKind): boolean {
 }
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
-export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId';
+export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId' | 'adminOverrideId' | 'sportLeagueCompetitionId';
 
-const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
+const OWN_SUBJECT_COLUMNS = ['participantId', 'seasonSlotId', 'cupId', 'adminOverrideId', 'sportLeagueCompetitionId'] as const satisfies readonly ProviderSyncFindingOwnSubject[];
 
 /**
  * Each kind's own-row subject columns (#2347): a kind about one of our rows names it here, and
@@ -268,7 +279,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.SYNC_FAILED]: [],
   [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: [],
   [ProviderSyncFindingKind.DIVISION_UNMAPPED]: [],
-  [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: [],
+  // The competition whose seed load found the value (#3398): a value may be a group of each of two.
+  [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: ['sportLeagueCompetitionId'],
   [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: ['seasonSlotId'],
   [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: [],
   [ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME]: [],

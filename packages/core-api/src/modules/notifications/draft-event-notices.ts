@@ -4,9 +4,10 @@
  * within 7 days, every active root admin is told what it still needs before release, once a day
  * until it is released or has no slot left to start: a late release still serves the slots ahead.
  *
- * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes. The sweep only finds
- * the drafts due a warning and queues one SPORT_EVENT_STILL_DRAFT_EMAILS job per draft and day
- * (#2917); each job reads its event again and tells the root admins (`noticeEvent`). The outbox
+ * Its sweep (`DraftEventNoticesSweep`, on a `DueNotificationsScheduler`) runs every five minutes,
+ * only finds the drafts due a warning and queues one SPORT_EVENT_STILL_DRAFT_EMAILS job per draft
+ * and day (#2917); each job, this class, reads its event again and tells the root admins
+ * (`noticeEvent`). The outbox
  * idempotency key is the event, its next slot's start, the whole days left until then and the
  * person, so each day's email is queued once and the next day's is a new one.
  */
@@ -16,55 +17,54 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRepository, UserRepository } from '@poolmaster/shared/db';
 import { EmailSubjectKind, nextSlotToStart, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
-import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventService } from '../events/service';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { errorMessage } from '../../core/error-message';
-import { sportEventStillDraftEmailsJob } from './draft-event-notices-job';
 
 const DAY_MS = 24 * 60 * 60_000;
 
 /** The subject of a draft's warning today: the event, its next slot's start and the whole days left. */
-function warningAbout({ sportEvent, nextStart }: { sportEvent: SportEvent; nextStart: Date }, now: Date) {
+export function warningAbout({ sportEvent, nextStart }: { sportEvent: SportEvent; nextStart: Date }, now: Date) {
   const daysLeft = Math.ceil((nextStart.getTime() - now.getTime()) / DAY_MS);
   return { kind: EmailSubjectKind.EVENT_COUNTDOWN, sportEventId: sportEvent.id, startsAt: nextStart, daysLeft } as const;
 }
 /** G1 starts this many days before an event's next slot to start. */
 const WARN_DAYS = 7;
 
-export interface DraftEventNoticeDeps {
+/** The reads that find the drafts due a warning: the sweep's for every draft, a job's for its own. */
+export interface DraftsDueDeps {
   sportEvents: Pick<SportEventRepository, 'findDraftsWithSlotStartingWithin' | 'findByIds' | 'findSlots'>;
+}
+
+/**
+ * The drafts whose next slot to start is within the warning window at `now`, each with that
+ * start: every one for the sweep, or the one event a job is about.
+ */
+export async function draftsDue(deps: DraftsDueDeps, now: Date, of: { sportEventId?: string }): Promise<Array<{ sportEvent: SportEvent; nextStart: Date }>> {
+  const warnUntil = new Date(now.getTime() + WARN_DAYS * DAY_MS);
+  const candidates = of.sportEventId === undefined
+    ? await deps.sportEvents.findDraftsWithSlotStartingWithin(now, warnUntil)
+    : (await deps.sportEvents.findByIds([of.sportEventId])).filter((sportEvent) => sportEvent.status === SportEventStatus.DRAFT);
+  if (candidates.length === 0) return [];
+  const slotsByEvent = await deps.sportEvents.findSlots(candidates.map((event) => event.id));
+  return candidates.flatMap((sportEvent) => {
+    const nextStart = nextSlotToStart(slotsByEvent.get(sportEvent.id) ?? [], sportEvent, now);
+    return nextStart !== null && nextStart.getTime() <= warnUntil.getTime() ? [{ sportEvent, nextStart }] : [];
+  });
+}
+
+/** One draft's warning, the SPORT_EVENT_STILL_DRAFT_EMAILS job's handler (#2917). The sweep is `DraftEventNoticesSweep`. */
+export interface DraftEventNoticeDeps extends DraftsDueDeps {
   /** What each draft event still needs before it can be released. */
   releaseReadiness: Pick<SportEventService, 'releaseBlockersOf'>;
   users: Pick<UserRepository, 'findActiveRootAdmins'>;
   email: Pick<EmailService, 'sendMany' | 'toldAbout'>;
-  /** Where the sweep queues each draft's warning (#2917). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }
 
-export class DraftEventNotices implements DueNotifications {
+export class DraftEventNotices {
   constructor(private readonly deps: DraftEventNoticeDeps) {}
-
-  /**
-   * The sweep: queues one SPORT_EVENT_STILL_DRAFT_EMAILS job per draft whose next slot starts
-   * within the warning window (#2917), in one insert, and tells no one itself. A draft whose job
-   * for the day is still waiting queues nothing more, and a draft told today queues no job at all:
-   * every due draft's told check is one read for the sweep.
-   */
-  async queueDue(now: Date): Promise<void> {
-    const due = await this.draftsDue(now, {});
-    if (due.length === 0) return;
-    const told = await this.deps.email.toldAbout('EVENT_STILL_DRAFT', due.map((draft) => warningAbout(draft, now)));
-    const drafts = due.filter((_draft, index) => !told[index]);
-    if (drafts.length === 0) return;
-    const day = now.toISOString().slice(0, 10);
-    // The draft event notices sweep's timer starts each draft's warning (a sweep holds the job starter, #3152).
-    const queuedCount = await this.deps.jobs.enqueueAll(drafts.map(({ sportEvent }) => sportEventStillDraftEmailsJob(this.deps.jobs, sportEvent.id, day)));
-    this.deps.logger?.debug({ action: 'email.eventStillDraft.swept', data: { dueCount: drafts.length, queuedCount } }, 'Draft event notices sweep queued its drafts');
-  }
 
   /**
    * One draft's warning, the SPORT_EVENT_STILL_DRAFT_EMAILS job (#2917): reads the event again
@@ -76,7 +76,7 @@ export class DraftEventNotices implements DueNotifications {
    */
   async noticeEvent(sportEventId: string, now: Date): Promise<BackgroundJobAnswer> {
     try {
-      const draft = (await this.draftsDue(now, { sportEventId })).at(0);
+      const draft = (await draftsDue(this.deps, now, { sportEventId })).at(0);
       if (draft === undefined) return DISCARD_BACKGROUND_JOB;
       const rootAdmins = await this.deps.users.findActiveRootAdmins();
       if (rootAdmins.length === 0) return DISCARD_BACKGROUND_JOB;
@@ -109,22 +109,5 @@ export class DraftEventNotices implements DueNotifications {
       }, 'Failed to queue the event still in draft email');
       throw error;
     }
-  }
-
-  /**
-   * The drafts whose next slot to start is within the warning window at `now`, each with that
-   * start: every one for the sweep, or the one event a job is about.
-   */
-  private async draftsDue(now: Date, of: { sportEventId?: string }): Promise<Array<{ sportEvent: SportEvent; nextStart: Date }>> {
-    const warnUntil = new Date(now.getTime() + WARN_DAYS * DAY_MS);
-    const candidates = of.sportEventId === undefined
-      ? await this.deps.sportEvents.findDraftsWithSlotStartingWithin(now, warnUntil)
-      : (await this.deps.sportEvents.findByIds([of.sportEventId])).filter((sportEvent) => sportEvent.status === SportEventStatus.DRAFT);
-    if (candidates.length === 0) return [];
-    const slotsByEvent = await this.deps.sportEvents.findSlots(candidates.map((event) => event.id));
-    return candidates.flatMap((sportEvent) => {
-      const nextStart = nextSlotToStart(slotsByEvent.get(sportEvent.id) ?? [], sportEvent, now);
-      return nextStart !== null && nextStart.getTime() <= warnUntil.getTime() ? [{ sportEvent, nextStart }] : [];
-    });
   }
 }
