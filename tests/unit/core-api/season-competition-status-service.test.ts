@@ -12,12 +12,10 @@ import {
   SeasonCompetitionStatus,
   SeasonSlotStatus,
   SlotKind,
-  type BackgroundJobRequest,
   type ProviderSyncFindingRaise,
   type SportEvent,
 } from '@poolmaster/shared/domain';
 import { SeasonCompetitionStatusService } from '../../../packages/core-api/src/modules/events/season-competition-status-service';
-import { testDomainEvents } from '../../support/domain-events';
 
 const decidedFinal = (winner: string, seasonSlotId = 'final') => ({
   seasonSlotId,
@@ -34,7 +32,7 @@ function competition(overrides: Partial<SeasonCompetitionStatusState> = {}): Sea
 
 /** Competitions and phases in memory, with guarded writes that can be told another writer moved a row first. */
 function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhaseStatusState[] = []) {
-  const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; jobs: BackgroundJobRequest[]; to: { status: SeasonCompetitionStatus; championParticipantId: string | null } }> = [];
+  const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; to: { status: SeasonCompetitionStatus; championParticipantId: string | null } }> = [];
   const phaseMoves: Array<{ id: string; to: SeasonCompetitionStatus }> = [];
   const movedElsewhere = new Set<string>();
   const repo: SeasonCompetitionStatusRepository = {
@@ -44,12 +42,12 @@ function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhase
     },
     findCompetitionIdsOfEventFinals: async (sportEventIds) => competitions.filter((each) => each.finalSlots.some((slot) => slot.sportEventId !== null && sportEventIds.includes(slot.sportEventId))).map((each) => each.seasonCompetitionId),
     // Guarded by the move's statuses and the champion it was read with, as the adapter is.
-    moveCompetitionStatus: async (id, move, jobs) => {
+    moveCompetitionStatus: async (id, move) => {
       const row = competitions.find((each) => each.seasonCompetitionId === id);
       const from: readonly SeasonCompetitionStatus[] = 'keeps' in move.status ? [move.status.keeps] : move.status.from;
       if (row === undefined || movedElsewhere.has(id) || !from.includes(row.status) || row.championParticipantId !== move.champion.from) return false;
       Object.assign(row, { ...('to' in move.status && { status: move.status.to }), championParticipantId: move.champion.to });
-      competitionMoves.push({ id, move, jobs: [...jobs], to: { status: row.status, championParticipantId: row.championParticipantId } });
+      competitionMoves.push({ id, move, to: { status: row.status, championParticipantId: row.championParticipantId } });
       return true;
     },
     findPhase: async (id) => {
@@ -73,7 +71,6 @@ function service(competitions: SeasonCompetitionStatusState[], phases: SeasonPha
   const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotId: string }> = [];
   const statuses = new SeasonCompetitionStatusService({
     statuses: rows.repo,
-    domainEvents: testDomainEvents(),
     findings: {
       raise: async (raises) => { raised.push(...raises); },
       resolveOfSeasonSlot: async (filter) => { resolved.push(filter); return 0; },
@@ -96,7 +93,6 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
       id: 'playoffs',
       move: { status: { from: [SeasonCompetitionStatus.SCHEDULED], to: SeasonCompetitionStatus.IN_PROGRESS }, champion: { from: null, to: null } },
       to: { status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null },
-      jobs: [],
     }]);
     expect(phaseMoves).toEqual([{ id: 'postseason', to: SeasonCompetitionStatus.IN_PROGRESS }]);
   });
@@ -126,7 +122,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
     await expect(statuses.refreshCompetition('playoffs')).resolves.toEqual({ changedCount: 1 });
 
-    expect(competitionMoves.map(({ to, jobs }) => ({ to, jobs }))).toEqual([{ to: { status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'corrected' }, jobs: [] }]);
+    expect(competitionMoves.map(({ to }) => to)).toEqual([{ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: 'corrected' }]);
     expect(raised).toEqual([{
       kind: ProviderSyncFindingKind.CHAMPION_CHANGED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId: 'league-1', sportEventId: 'final-event',
       providerId: null, providerValue: null, providerValueName: null, seasonSlotId: 'final',

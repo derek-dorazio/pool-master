@@ -569,11 +569,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return [...new Set(slots.flatMap((slot) => (slot.eventSlot === null ? [] : [slot.eventSlot.sportEventId])))].sort();
   }
 
-  async createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[]; jobs: readonly BackgroundJobRequest[] }): Promise<SportEvent[]> {
+  async createMany(inputs: readonly SportEventCreate[], written: { ids: readonly string[] }): Promise<SportEvent[]> {
     if (inputs.length === 0) return [];
     if (written.ids.length !== inputs.length) throw new Error(`Sport events to create: ${String(inputs.length)}, ids given: ${String(written.ids.length)}.`);
-    // The caller names each event's id, having written its jobs for it, so the rows read back can
-    // be put back in the order given.
+    // The caller names each event's id, so the rows read back can be put back in the order given.
     const { ids } = written;
     const mappings = await this.providerMappingRows(inputs, ids);
     await this.prisma.$transaction(async (tx) => {
@@ -600,7 +599,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
         sportLeagueSeasonCompetitionSlotId,
       })));
       if (slots.length > 0) await tx.sportEventSlot.createMany({ data: slots });
-      if (written.jobs.length > 0) await insertBackgroundJobs(tx, written.jobs);
     });
     const rows = await this.prisma.sportEvent.findMany({ where: { id: { in: [...ids] } }, include: SPORT_EVENT_INCLUDE });
     const rowById = new Map(rows.map((row) => [row.id, row]));

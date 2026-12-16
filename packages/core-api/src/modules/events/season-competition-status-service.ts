@@ -30,14 +30,11 @@ import {
   type ProviderSyncFindingRaise,
   type SportEvent,
 } from '@poolmaster/shared/domain';
-import type { DomainEvents } from '../domain-events';
-import { DomainEventType } from '../domain-events/domain-event';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { StatusRefreshResult } from './slot-status-service';
 
 export interface SeasonCompetitionStatusServiceDeps {
   statuses: SeasonCompetitionStatusRepository;
-  domainEvents: Pick<DomainEvents, 'collect'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlot'>;
   logger?: FastifyBaseLogger;
 }
@@ -67,8 +64,8 @@ export class SeasonCompetitionStatusService {
 
   /**
    * Moves one Season competition to the status its real slots give it, with the champion its FINAL
-   * gives a COMPLETED one, and raises SEASON_COMPETITION_STATUS_CHANGED when its status moved; its
-   * phase then follows in the same unit of work. A champion's change alone raises no status event
+   * gives a COMPLETED one; when its status moved, its phase then follows in the same unit of work.
+   * Nothing else waits on the move, so it raises no domain event (#3119). A champion's change alone raises no status event
    * and moves no phase: a phase does not follow the champion.
    */
   async refreshCompetition(seasonCompetitionId: string): Promise<StatusRefreshResult> {
@@ -81,25 +78,15 @@ export class SeasonCompetitionStatusService {
     else await this.resolveUndetermined(state);
     if (status === state.status && championParticipantId === state.championParticipantId) return { changedCount: 0 };
 
-    const followUps = status === state.status ? null : await this.deps.domainEvents.collect({
-      type: DomainEventType.SEASON_COMPETITION_STATUS_CHANGED,
-      sportLeagueId: state.sportLeagueId,
-      seasonCompetitionId,
-      seasonPhaseId: state.seasonPhaseId,
-      from: state.status,
-      to: status,
-    });
     const move = declaredStatusMove(SEASON_COMPETITION_STATUS_MOVES, state.status, status);
     const moved = await this.deps.statuses.moveCompetitionStatus(
       seasonCompetitionId,
       { status: move ?? { keeps: state.status }, champion: { from: state.championParticipantId, to: championParticipantId } },
-      followUps?.jobs ?? [],
     );
     if (!moved) {
       this.deps.logger?.info({ seasonCompetitionId, from: state.status, to: status }, 'Skipped a Season competition status change because it had already moved on');
       return { changedCount: 0 };
     }
-    followUps?.queued();
     this.deps.logger?.info(
       { action: 'events.seasonCompetition.statusMoved', data: { seasonCompetitionId, from: state.status, to: status, championParticipantId } },
       'Moved a Season competition status',

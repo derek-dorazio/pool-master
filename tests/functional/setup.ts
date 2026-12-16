@@ -183,15 +183,6 @@ export async function runYearEnd(leagueId: string, championshipYear: number): Pr
 }
 
 /**
- * Waits until an event's status refreshes have run: the slot and event status jobs that a move of a
- * slot, or a result followed by its automatic lifecycle, queues for it. Waits on the jobs, never on
- * the clock.
- */
-export async function awaitEventStatusJobs(sportEventId: string): Promise<void> {
-  await awaitJobs(`Event ${sportEventId}'s status refreshes`, { type: { in: ['REFRESH_SLOT_STATUS', 'REFRESH_EVENT_STATUS'] }, sportEventId });
-}
-
-/**
  * A correction's automatic Re-settle of an event's slots (#3060), made due now, run by the server's
  * job runner as it would be half an hour on: waits for the slot jobs, then for the contest's own
  * Re-settle job they queue, which writes its standings. Answers how many slot jobs it made due. Waits

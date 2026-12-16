@@ -1648,7 +1648,6 @@ describe('SportEventService — read, update, delete', () => {
     await service.updateEvent(off.id, { autoLifecycleEnabled: true });
     await service.updateEvent(off.id, { autoLifecycleEnabled: false });
     expect(derivations.calls).toHaveLength(1);
-    expect(store.backgroundJobs.filter((job) => job.type === BackgroundJobType.REFRESH_EVENT_STATUS)).toEqual([]);
   });
 
   it('edits an event the provider has an id for, and 404s an unknown one', async () => {

@@ -38,7 +38,7 @@ export class SeasonSlotDatesService {
       slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
     }
     if (slotDates.length === 0) return { changedCount: 0 };
-    await this.deps.seasons.recordSyncedSlots({ eventSlots: [], slotDates, confirmedWindows: [], jobs: [] });
+    await this.deps.seasons.recordSyncedSlots({ eventSlots: [], slotDates, confirmedWindows: [] });
     this.deps.logger?.info({ sportEventIds, slotDates }, 'Dated Season slots from their placed Games');
     return { changedCount: slotDates.length };
   }

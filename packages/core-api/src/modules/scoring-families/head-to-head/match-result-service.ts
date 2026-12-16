@@ -601,10 +601,8 @@ export class MatchResultService {
     });
     const asOf = this.deps.now();
     const standings = formsNoBracket(after, linksOn) ? gameStandings(after, asOf) : bracketStandings(after, asOf);
-    // Every result write may move the match's status, which its slot's status follows (#2013). Its
-    // job rides with the caller's, whose `queued()` wakes the runner once for both.
-    const statusChanged = await this.deps.domainEvents.collect({ type: DomainEventType.MATCH_STATUS_CHANGED, sportEventId });
-    await this.deps.matches.applyResult({ result, sideFills, standings, jobs: [...jobs, ...statusChanged.jobs] });
+    // A result write may move the match's status: its writer derives the slot after it (#3111).
+    await this.deps.matches.applyResult({ result, sideFills, standings, jobs });
     this.deps.logger?.debug({ sportEventId, matchId: result.id }, 'Rewrote the event standings');
     return after;
   }
