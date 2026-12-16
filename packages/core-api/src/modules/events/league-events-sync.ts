@@ -35,8 +35,6 @@ import {
   seasonsToSync,
   playsOutsideSeason,
   ProviderSyncRunOutcomeCode,
-  JobTrigger,
-  type BackgroundJob,
   type BackgroundJobRequest,
   type ProviderSyncRunOutcome,
   type SportLeague,
@@ -47,8 +45,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
-import { SYSTEM_START } from '../../core/job-start';
-import type { BackgroundJobQueue, JobRequests } from '../background-jobs/background-job-queue';
+import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError, QueuesJobs, type BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
@@ -96,11 +93,8 @@ export interface LeagueEventsSyncOptions {
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfLeagueOfSource' | 'resolveOfLeagueOfSourceNotSeenSince' | 'resolveValuesOfSource' | 'resolveValuesWithoutEventOfSource' | 'resolveSlotsOfSource' | 'resolveSeasonValueOfSourceExceptSlots' | 'resolveSeasonEventsOfSourceExceptValues' | 'escalateOfSource'>;
   /** Writes the job's run (#2617), and fails the runs an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'recordProgress' | 'completeRun' | 'failRun'>;
-  /**
-   * Builds the jobs the run answers with its outcome (#3152), and starts a root admin's Sync now.
-   * The second moves to the route that takes the request once the composition root hands it a starter.
-   */
-  jobs: JobRequests & Pick<BackgroundJobQueue, 'enqueueRequestReturning'>;
+  /** Builds the jobs the run answers with its outcome, and a root admin's Sync now, which its route starts (#3152). */
+  jobs: JobRequests;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -127,12 +121,12 @@ export class LeagueEventsSync {
   }
 
   /**
-   * An admin's Sync now on a league's events (#1819): queues its job and answers it, or the job
-   * already waiting for the league. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED when no
+   * An admin's Sync now on a league's events (#1819): the league's sync job, checked, for its route
+   * to start (#3152). 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED when no
    * provider creates the league's events; 404 SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not
    * the league's; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED for one the provider has no id for.
    */
-  async syncNow(input: { sportLeagueId: string; sportLeagueSeasonId?: string; requestedByUserId: string }): Promise<BackgroundJob> {
+  async syncNowJob(input: { sportLeagueId: string; sportLeagueSeasonId?: string }): Promise<BackgroundJobRequest> {
     const sportLeague = await this.options.sportLeagues.findById(input.sportLeagueId);
     if (!sportLeague) {
       throw new SportEventError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
@@ -151,12 +145,12 @@ export class LeagueEventsSync {
         throw new SportEventError(`${eventsMapping.providerName} has no id for ${sportLeague.name}'s ${season.name} Season.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
       }
     }
-    // poolmaster-allow-direct-job: a root admin's Sync now starts the league's sync
-    return this.options.jobs.enqueueRequestReturning(syncLeagueEventsJob(this.options.jobs, {
+    // Its start is the request's: ADMIN, with the root admin who asked.
+    return syncLeagueEventsJob(this.options.jobs, {
       ...(input.sportLeagueSeasonId === undefined
         ? { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: sportLeague.id }
         : { of: SyncLeagueEventsOf.SEASON, sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }),
-    }, { start: { trigger: JobTrigger.ADMIN, startedByUserId: input.requestedByUserId } }));
+    }, {});
   }
 
   /** The SYNC_LEAGUE_EVENTS job. */
@@ -497,7 +491,7 @@ export class LeagueEventsSync {
       this.options.jobs,
       week.event.hasGames ? ProviderSyncKind.SCORES : ProviderSyncKind.FIELD,
       { of: EventSyncOf.OWN_RUN, sportEventId: week.event.sportEventId },
-      { start: SYSTEM_START },
+      {},
     )]));
   }
 

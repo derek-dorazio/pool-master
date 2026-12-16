@@ -10,10 +10,8 @@ import {
   eventSyncKindsOf,
   isConnectedProvider,
   isTestDataProvider,
-  JobTrigger,
   ProviderSyncKind,
   type BackgroundJobRequest,
-  type JobStart,
   type ProviderLeagueSettings,
   type ProviderRow,
 } from '@poolmaster/shared/domain';
@@ -21,7 +19,7 @@ import { z } from 'zod';
 import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderDocumentSchema, type ProviderDocument } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../events/league-events-sync-job';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import { syncLeagueRosterJob } from './roster/league-roster-sync-job';
@@ -79,7 +77,7 @@ export interface ProviderDocumentServiceDeps {
   providers: Pick<ProviderSettingsRepository, 'findByCode' | 'findLeagueByCode'>;
   documents: Pick<ProviderDocumentRepository, 'store' | 'findNewest' | 'findSeasonTargets' | 'findEventTargets' | 'findGameTargets'>;
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
-  jobs: Pick<BackgroundJobQueue, 'request' | 'queued'>;
+  jobs: JobRequests & JobWake;
   /** Where a load resolves the findings that waited for it (#3282). */
   findings: Pick<ProviderSyncFindingService, 'resolveLoadOverdueOfLoad'>;
   /** Whether this environment allows made-up test data (`allowsTestData`). */
@@ -133,8 +131,7 @@ export class ProviderDocumentService {
     if (!league.isEnabled) {
       throw new ProviderDocumentError(`${provider.name}'s league ${league.name} is switched off, so nothing syncs from it. Enable it on the Providers page first.`, 'PROVIDER_LEAGUE_DISABLED');
     }
-    const start: JobStart = { trigger: JobTrigger.ADMIN, startedByUserId: loadedByUserId };
-    const { jobs, sportLeagueIds } = await this.syncJobs(document, provider, league, start);
+    const { jobs, sportLeagueIds } = await this.syncJobs(document, provider, league);
     const stored = await this.deps.documents.store({
       providerLeagueId: league.id,
       scope: scopeOf(document),
@@ -154,8 +151,8 @@ export class ProviderDocumentService {
   }
 
   /** The sync jobs of the document's kind, one for each Season or event it is for, and the leagues it is for. */
-  private async syncJobs(document: ProviderDocument, provider: ProviderRow, league: ProviderLeagueSettings, start: JobStart): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[] }> {
-    const options = { start };
+  private async syncJobs(document: ProviderDocument, provider: ProviderRow, league: ProviderLeagueSettings): Promise<{ jobs: BackgroundJobRequest[]; sportLeagueIds: string[] }> {
+    const options = {};
     const of = `${provider.name} ${league.name}`;
     switch (document.kind) {
       case ProviderSyncKind.EVENTS:

@@ -29,7 +29,6 @@ import {
   JobTrigger,
   SportEventStatus,
   type ProviderHealthStatus,
-  type JobStart,
   type Sport,
   type ProviderSyncRun,
   type ProviderSyncRunWithDetails,
@@ -40,7 +39,7 @@ import {
 import type { ProviderRegistry } from './core/provider-registry';
 import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
 import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 
@@ -164,7 +163,7 @@ export interface IngestionServiceDependencies {
   syncOrchestrator?: Pick<SyncOrchestrator, 'normalizeRequest'>;
   syncRunLedger?: ProviderSyncRunLedger;
   /** Queues the job that runs a manual event sync's submitted runs (#1441). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'queued'>;
+  jobs: JobRequests & JobWake;
   logger?: FastifyBaseLogger;
 }
 
@@ -183,7 +182,7 @@ export class IngestionService {
   private readonly now: Clock;
   private readonly syncOrchestrator: Pick<SyncOrchestrator, 'normalizeRequest'>;
   private readonly syncRunLedger: ProviderSyncRunLedger;
-  private readonly jobs: Pick<BackgroundJobQueue, 'request' | 'queued'>;
+  private readonly jobs: JobRequests & JobWake;
   private readonly logger?: FastifyBaseLogger;
 
   constructor(deps: IngestionServiceDependencies) {
@@ -318,8 +317,6 @@ export class IngestionService {
     const actor = { type: 'ROOT_ADMIN', userId: rootAdminUserId, email: rootAdminEmail } as const;
     const requestedKinds = this.syncOrchestrator.normalizeRequest({ source: 'MANUAL', actor, scope: { ...scope, kinds } }).scope.kinds;
     const submittedAt = this.now();
-    // Each run records the root admin who asked, as its job does (#1861).
-    const start: JobStart = { trigger: JobTrigger.ADMIN, startedByUserId: rootAdminUserId };
     this.logger?.info({ sport: event.sport, sportEventId, requestedKinds, providerId: provider.providerId, rootAdminUserId }, 'Submitting manual event sync');
     const syncRuns: ProviderSyncRun[] = [];
     for (const kind of requestedKinds) {
@@ -328,11 +325,11 @@ export class IngestionService {
         normalizedRequest: this.syncOrchestrator.normalizeRequest({ source: 'MANUAL', actor, scope: { ...scope, kinds: [kind] } }),
         providerId: provider.providerId,
         submittedAt,
-        trigger: start.trigger,
+        // Each run records the root admin's request, as its job does from the route's scope (#1861).
+        trigger: JobTrigger.ADMIN,
         sportEventId: event.id,
         sportLeagueId: event.sportLeagueId,
         job: (runs) => eventSyncJob(this.jobs, kind, { of: EventSyncOf.SUBMITTED_RUN, sportEventId: event.id, syncRunId: requireSubmittedRun(runs).id }, {
-          start,
         }),
       }));
     }

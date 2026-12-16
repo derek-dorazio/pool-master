@@ -1139,18 +1139,21 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
   });
 });
 
-describe('ProviderSyncFindingService.rerunRatings', () => {
+describe('ProviderSyncFindingService.rerunRatingsJob', () => {
   const historyMissing = (overrides: Partial<ProviderSyncFinding> = {}) => finding({ kind: ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING, provider: null, providerValue: 'team-1', providerValueName: 'Team One', ...overrides });
 
-  it('queues one rating of the finding\'s league, held to one waiting per league, and leaves the finding for the run to resolve', async () => {
+  it('answers one rating of the finding\'s league, held to one waiting per league, and leaves the finding for the run to resolve', async () => {
     const jobs = inMemoryBackgroundJobs();
     const table = inMemoryFindings([historyMissing()]);
-    const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }) });
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const { findings } = service({ repository: table.repository, jobs: queue });
 
-    const saved = await findings.rerunRatings('finding-1', { userId: 'admin-1' });
-    await findings.rerunRatings('finding-1', { userId: 'admin-1' });
+    // As the admin route does on two presses: queue the job the service answers.
+    const first = await findings.rerunRatingsJob('finding-1', { userId: 'admin-1' });
+    await queue.enqueueAll([first.job]);
+    await queue.enqueueAll([(await findings.rerunRatingsJob('finding-1', { userId: 'admin-1' })).job]);
 
-    expect(saved).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, provider: null });
+    expect(first.finding).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, provider: null });
     expect(jobs.rows.map((row) => [row.type, row.payload, row.dedupeKey])).toEqual([
       [BackgroundJobType.RATE_LEAGUE_PLAYERS, { sportLeagueId: LEAGUE.id }, `RATE_LEAGUE_PLAYERS:${LEAGUE.id}`],
     ]);
@@ -1162,7 +1165,7 @@ describe('ProviderSyncFindingService.rerunRatings', () => {
     const { findings } = service({ repository: table.repository, jobs: new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart }) });
 
     for (const id of ['unmapped', 'resolved']) {
-      await expect(findings.rerunRatings(id, { userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
+      await expect(findings.rerunRatingsJob(id, { userId: 'admin-1' })).rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
     }
     expect(jobs.rows).toEqual([]);
   });

@@ -11,7 +11,6 @@
  * `files`/`ignores` exactly as its scanner's exclusion list reads. You also get a real
  * rule name in the output, per-rule `eslint-disable`, and RuleTester unit tests.
  */
-import followUpsViaDomainEvents from './follow-ups-via-domain-events.mjs';
 import guardedStatusWrites from './guarded-status-writes.mjs';
 import noCatchAllUpdates from './no-catch-all-updates.mjs';
 import jobPayloadShape from './job-payload-shape.mjs';
@@ -51,7 +50,6 @@ import noUnawaitedSendError from './no-unawaited-send-error.mjs';
 export default {
   meta: { name: 'poolmaster-local', version: '1.0.0' },
   rules: {
-    'follow-ups-via-domain-events': followUpsViaDomainEvents,
     'job-payload-shape': jobPayloadShape,
     'no-ad-hoc-more-info': noAdHocMoreInfo,
     'no-bare-enum-literals': noBareEnumLiterals,

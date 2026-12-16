@@ -23,6 +23,7 @@ import {
   providerSyncFindingActions,
   providerSyncFindingSubjectMismatch,
   RESETTLE_FINDING_KINDS,
+  type BackgroundJobRequest,
   type ProviderSettings,
   type ProviderSyncFinding,
   type ProviderSyncFindingRaise,
@@ -33,7 +34,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ParticipantService } from '../../participants/service';
-import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { JobRequests } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
@@ -77,8 +78,8 @@ export interface ProviderSyncFindingServiceDeps {
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
   /** "Link to existing" reads and adds a league's NAME_PATTERN mappings (#2011). */
   slotNamePatterns: SlotNamePatternRepository;
-  /** Re-run ratings queues the league's rating job (#2028). */
-  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  /** Builds a Re-run's rating job (#2028), which its route starts (#3152). */
+  jobs: JobRequests;
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   now: Clock;
@@ -836,20 +837,19 @@ export class ProviderSyncFindingService {
    * tournament.
    */
   /**
-   * An OPEN PLAYER_RATING_HISTORY_MISSING finding's Re-run (#2028): queues its league's rating job,
-   * one waiting at a time. The finding stays OPEN; the run resolves it once it finds the history.
-   * 404 SYNC_FINDING_NOT_FOUND; 409 SYNC_FINDING_ACTION_NOT_OFFERED.
+   * An OPEN PLAYER_RATING_HISTORY_MISSING finding's Re-run (#2028): the finding, and its league's
+   * rating job, one waiting at a time, for its route to start (#3152). The finding stays OPEN; the
+   * run resolves it once it finds the history. 404 SYNC_FINDING_NOT_FOUND; 409
+   * SYNC_FINDING_ACTION_NOT_OFFERED.
    */
-  async rerunRatings(findingId: string, input: { userId: string }): Promise<ProviderSyncFinding> {
+  async rerunRatingsJob(findingId: string, input: { userId: string }): Promise<{ finding: ProviderSyncFinding; job: BackgroundJobRequest }> {
     const finding = await this.get(findingId);
     this.assertOffered(finding, ProviderSyncFindingAction.RERUN_RATINGS);
-    // poolmaster-allow-direct-job: a root admin's Re-run starts the league's rating
-    await this.deps.jobs.enqueueAll([rateLeaguePlayersRequest(this.deps.jobs, finding.sportLeague.id)]);
     this.deps.logger?.info(
       { action: 'ingestion.syncFinding.ratingsRerun', findingId, sportLeagueId: finding.sportLeague.id, userId: input.userId },
       'A root admin re-ran a sport league\'s player ratings from a sync finding',
     );
-    return finding;
+    return { finding, job: rateLeaguePlayersRequest(this.deps.jobs, finding.sportLeague.id) };
   }
 
   async linkSlot(findingId: string, input: { slotDefinitionId: string; userId: string }): Promise<ProviderSyncFinding> {

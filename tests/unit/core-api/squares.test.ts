@@ -37,7 +37,7 @@ import { ContestSettlementService } from '../../../packages/core-api/src/modules
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import type { DrawnSquares } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import type { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { SquaresService, type SquaresActor } from '../../../packages/core-api/src/modules/selections/squares-service';
@@ -541,7 +541,7 @@ function autoDraws(context: ReturnType<typeof setup>, now: () => Date, service: 
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now,
   }));
-  const runner = new BackgroundJobRunner({ now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
+  const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
   const drawJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.DRAW_SQUARES_BOARD);
   return { scheduler, jobRows, drawJobs, runJobs: () => runner.drain() };
 }

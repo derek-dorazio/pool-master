@@ -9,7 +9,7 @@ import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
 import type { SweepstakesAutoDrawOutcome } from '../../../packages/core-api/src/modules/selections/service';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { mockFn } from '../../support/mock-fn';
@@ -32,7 +32,7 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => NOW,
   }));
-  const runner = new BackgroundJobRunner({ now: () => new Date(),
+  const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
     unitOfWork: passThroughUnitOfWork,
     jobs: jobRows,
     handlers: jobHandlers({ DRAW_SWEEPSTAKES: drawSweepstakesJobHandler({ drawWhenDue }, { raise, resolveOfEvent }, fakeLogger()) }),

@@ -277,9 +277,11 @@ webhook route, that the composition root handed a job starter; or a running job'
 value, its next run and its fan-out, which the runner queues. A job that splits into one job per
 contest or league raises a domain event or returns the fan-out; it does not call the queue.
 
-Until #3152 lands, `poolmaster/follow-ups-via-domain-events` (ESLint, #1951) still polices this
-and the existing `// poolmaster-allow-direct-job:` markers still stand. **No new marker is
-added**: new code uses one of the three ways above, and #3152 deletes the rule and its markers.
+The types hold it (#3152): a service is given `JobRequests` at most, which builds a job and
+queues nothing, and answers the job to the route or runner that starts it; only the composition
+root hands `JobStarter` (`enqueueAll`, `enqueueRequestReturning`, `requeueFailed`), to the sweeps,
+the admin and webhook routes and the runner. No lint rule or marker stands in for this. The one
+service still handed a queue, the contest service's stale-board rebuild, waits on #3114.
 
 The map is static and typed. There is no runtime subscription, no string topic and no handler
 that a reader of the map cannot see. A domain event type names a model entity and its change,
@@ -443,12 +445,16 @@ provider loops, the email sender), and prod runs more than one task. So that a j
   defaulted or partial field (or `z.null()` in a union), a `z.boolean()`, a list of anything but
   ids and an open value in any `<Name>JobPayloadSchema` and the same-file sub-schemas it names. A payload changed in shape has a migration that rewrites the rows
   already written.
-- **Every job records what started it** (`JobTrigger`, #1861), from the entry point under way:
-  a root admin route (`ROOT_ADMIN` access) is ADMIN and a `COMMISSIONER` route COMMISSIONER, each
-  with the person; a `LockedSweep` or the ingestion scheduler SCHEDULE; a job's handler SYSTEM
-  for what it queues; the webhook receiver passes WEBHOOK itself. The queue reads it from
-  `core/job-start.ts` and throws when nothing set it, rather than guess; work started somewhere
-  new opens its own start with `runWithJobStart`.
+- **Every job records what started it** (`JobTrigger`, #1861), stamped by the entry point's
+  scope and never by the caller (#3152): a root admin route (`ROOT_ADMIN` access) is ADMIN and a
+  `COMMISSIONER` route COMMISSIONER, each with the person; a `WEBHOOK_SIGNED` route WEBHOOK; a
+  `LockedSweep` SCHEDULE; a job's handler SYSTEM for what it queues, never the start of the job
+  that runs. `BackgroundJobOptions` has no `start`. The scope is one `JobStarts` instance
+  (`core/job-start.ts`) the composition root makes and hands only to those entry points (the
+  request plugin, `lockedSweeps`, the runner) and, as `current`, to the queue; nothing a service
+  can import opens one. The queue throws `JobStartMissingError` when no scope says, rather than
+  guess. The scope travels with the async context: work begun inside it carries it, while a
+  timer or callback registered outside it does not, so a job queued from one throws.
 - **A table that grows without end gets a retention period and a nightly cleanup step**
   (`core/nightly-cleanup.ts`, #1175). The step lives in the module that owns the table, deletes
   in bounded batches with plain Prisma (`deleteInBatches`), and is added to the one
