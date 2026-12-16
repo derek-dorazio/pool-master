@@ -1959,8 +1959,8 @@ describe('Contract verification (root admin)', () => {
         expect(listed?.settings).toMatchObject({ id: before.id, name: 'BALLDONTLIE', webhookSecretSet: true });
         expect(listed?.settings.leagues.map((league) => league.code)).toContain('mlb');
         // A Provider has no priority (#2073): neither its listed settings nor the page's ranges carry one.
-        const listedBody = listRes.json<{ providers: Array<{ settings: Record<string, unknown> | null }>; settingRanges: Record<string, unknown> }>();
-        expect(listedBody.providers.find((summary) => summary.settings?.['code'] === 'BALLDONTLIE')?.settings).not.toHaveProperty('priority');
+        const listedBody = listRes.json<{ providers: Array<{ settings: Record<string, unknown> }>; settingRanges: Record<string, unknown> }>();
+        expect(listedBody.providers.find((summary) => summary.settings['code'] === 'BALLDONTLIE')?.settings).not.toHaveProperty('priority');
         expect(listedBody.settingRanges).not.toHaveProperty('priority');
 
         const savedRes = await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: 600, webhookPollMinutes: 20 } });
