@@ -58,6 +58,8 @@ import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
+import { dateSyncedSlot } from '../../support/test-slots';
+import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createMatchRow } from '../../support/match-rows';
 import { enqueueOne } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
@@ -396,12 +398,13 @@ describe('ContestRepository', () => {
 
   it('finds a draft on a synced slot whose lock falls in the window, whatever the feed says of its status or its event, and not one past its lock, cancelled or locking later (#3010, #3078)', async () => {
     const prisma = getPrisma();
-    const { league, event, suffix } = await createLeagueAndEvent();
-    const eventIds = [event.id];
-    for (const n of [1, 2, 3, 4]) eventIds.push((await createLaterEvent(`${suffix}-${n}`)).event.id);
-    // Every event is under way: a draft is read by its own slot's posted start, never its event's.
-    // poolmaster-allow-computed-write: an event state its slots disagree with, which the read must ignore
-    await prisma.sportEvent.updateMany({ where: { id: { in: eventIds } }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-05-01T12:00:00.000Z') } });
+    const { league, suffix } = await createLeagueAndEvent();
+    const { user: rootAdmin } = await createTestUser({ isRootAdmin: true });
+    // Every event started a month before the window and is under way: a draft is read by its own
+    // slot's posted start, never its event's.
+    const eventIds: string[] = [];
+    for (const n of [0, 1, 2, 3, 4]) eventIds.push((await createLaterEvent(`${suffix}-${String(n)}`, new Date('2026-05-01T12:00:00.000Z'))).event.id);
+    await prisma.sportEvent.updateMany({ where: { id: { in: eventIds } }, data: { status: 'IN_PROGRESS' } });
     const [due, earlyFeed, started, cancelled, later] = [
       await createContest(league.id, eventIds[0] ?? '', 'Due', ContestStatus.DRAFT),
       await createContest(league.id, eventIds[1] ?? '', 'Early feed', ContestStatus.DRAFT),
@@ -409,17 +412,20 @@ describe('ContestRepository', () => {
       await createContest(league.id, eventIds[3] ?? '', 'Cancelled', ContestStatus.DRAFT),
       await createContest(league.id, eventIds[4] ?? '', 'Later', ContestStatus.DRAFT),
     ];
-    const syncSlotOf = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
+    // Each slot as the sync dates it and as the feed, or a root admin, leaves its status.
+    const syncSlotOf = async (contestId: string, startsAt: Date, status: SeasonSlotStatus) => {
       const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-      await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
+      const slotIds = rows.map((row) => row.sportLeagueSeasonCompetitionSlotId);
+      for (const slotId of slotIds) await dateSyncedSlot(prisma, slotId, { startsAt, endsAt: new Date(startsAt.getTime() + 3 * 60 * 60 * 1000) });
+      await setSlotStatusByHand(prisma, slotIds, status, rootAdmin.id);
     };
-    await syncSlotOf(due.id, { startsAt: new Date('2026-06-04T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    await syncSlotOf(due.id, new Date('2026-06-04T20:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
     // The feed calls it under way before its lock: it has not locked, so its draft is still due a notice.
-    await syncSlotOf(earlyFeed.id, { startsAt: new Date('2026-06-04T10:00:00.000Z'), status: SeasonSlotStatus.IN_PROGRESS });
+    await syncSlotOf(earlyFeed.id, new Date('2026-06-04T10:00:00.000Z'), SeasonSlotStatus.IN_PROGRESS);
     // Past its lock with the feed silent: locked.
-    await syncSlotOf(started.id, { startsAt: new Date('2026-06-02T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
-    await syncSlotOf(cancelled.id, { startsAt: new Date('2026-06-04T12:00:00.000Z'), status: SeasonSlotStatus.CANCELLED });
-    await syncSlotOf(later.id, { startsAt: new Date('2026-06-06T12:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    await syncSlotOf(started.id, new Date('2026-06-02T20:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
+    await syncSlotOf(cancelled.id, new Date('2026-06-04T12:00:00.000Z'), SeasonSlotStatus.CANCELLED);
+    await syncSlotOf(later.id, new Date('2026-06-06T12:00:00.000Z'), SeasonSlotStatus.SCHEDULED);
     // Each slot's lock follows its start, as the lock-time job the sync's write queues moves it.
     await refreshEventLocks(eventIds);
     await prisma.contest.updateMany({ where: { id: { in: [due, earlyFeed, started, cancelled, later].map((contest) => contest.id) } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
@@ -522,8 +528,9 @@ describe('ContestRepository', () => {
     // Before the slot's June 4 posted start, the feed already calls the slot, and the event, under way.
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const drafts = await createLateCutoffDrafts(league.id, event.id);
-    // poolmaster-allow-computed-write: the slot's posted start is the subject here: a slot starts, and its picks lock, by it alone (#3010)
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'IN_PROGRESS', startsAt: new Date('2026-06-04T12:00:00.000Z'), isTestData: false } });
+    // The slot keeps its June 4 posted start, the sync's: a slot starts, and its picks lock, by it alone (#3010).
+    const { user: rootAdmin } = await createTestUser({ isRootAdmin: true });
+    await setEventSlotsStatusByHand(getPrisma(), event.id, SeasonSlotStatus.IN_PROGRESS, rootAdmin.id);
 
     const before = await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-01T12:00:00.000Z'));
     const after = await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-04T13:00:00.000Z'));
@@ -537,34 +544,32 @@ describe('ContestRepository', () => {
     const now = new Date('2026-06-05T12:00:00.000Z');
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
     const draft = await createContest(league.id, event.id, 'Draft On A Later Slot', ContestStatus.DRAFT);
-    // poolmaster-allow-computed-write: a covered slot still to start on an event under way, a state the read must handle
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { status: 'SCHEDULED', startsAt: new Date('2026-06-06T12:00:00.000Z') } });
-    // Its lock follows its start, as the lock-time job the sync's write queues moves it (#3078).
-    await refreshEventLocks([event.id]);
+    // A covered slot the sync dates after now, still to start on an event under way; its lock
+    // follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await dateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId, { startsAt: new Date('2026-06-06T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') });
 
     expect((await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id)).toContain(draft.id);
     expect((await repos().contests.findCurrentByLeague(league.id, new Date('2026-06-06T13:00:00.000Z'))).map((contest) => contest.id)).not.toContain(draft.id);
   });
 
-  it('keeps a draft on an event under way whose covered slot is cancelled though its lock passed, and leaves it out once the slot is played again, a test slot locking the same way (#2013, #3078)', async () => {
-    const { league, event } = await createLeagueAndEvent();
+  it('keeps a draft on an event under way whose covered slot is cancelled though its lock passed, and leaves it out on a slot still scheduled past its lock, a test slot locking the same way (#2013, #3078)', async () => {
+    const prisma = getPrisma();
+    const { league, event, suffix } = await createLeagueAndEvent();
     const now = new Date('2026-06-05T12:00:00.000Z');
-    // poolmaster-allow-computed-write: the event's state the read checks each slot state against
-    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-06-04T12:00:00.000Z') } });
-    const draft = await createContest(league.id, event.id, 'Draft On A Cancelled Round', ContestStatus.DRAFT);
-    const slots = { eventSlot: { sportEventId: event.id } };
+    const { user: rootAdmin } = await createTestUser({ isRootAdmin: true });
     const currentIds = async () => (await repos().contests.findCurrentByLeague(league.id, now)).map((contest) => contest.id);
-    // poolmaster-allow-computed-write: the slot's start a day before now, which its lock follows
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { startsAt: new Date('2026-06-04T12:00:00.000Z') } });
-    await refreshEventLocks([event.id]);
+    // Each event started June 4, a day before now, its slot's lock passed, and is under way.
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'IN_PROGRESS' } });
+    const cancelledDraft = await createContest(league.id, event.id, 'Draft On A Cancelled Round', ContestStatus.DRAFT);
+    // A cancelled slot never starts, whatever its lock: a root admin calls it off.
+    await setEventSlotsStatusByHand(prisma, event.id, SeasonSlotStatus.CANCELLED, rootAdmin.id);
+    expect(await currentIds()).toContain(cancelledDraft.id);
 
-    // poolmaster-allow-computed-write: each slot state in turn, as the sync or a root admin leaves it, against one event
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'CANCELLED' } });
-    expect(await currentIds()).toContain(draft.id);
-
-    // poolmaster-allow-computed-write: each slot state in turn against one event
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: slots, data: { status: 'SCHEDULED', isTestData: true, label: 'Test slot' } });
-    expect(await currentIds()).not.toContain(draft.id);
+    // A root admin's test slot, still scheduled, locks by its start the same way.
+    const onTestSlot = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Contest Repo Test Slot Open ${suffix}`, status: 'IN_PROGRESS', isTestData: true, slots: [{ startsAt: new Date('2026-06-04T12:00:00.000Z'), endsAt: new Date('2026-06-07T12:00:00.000Z') }] });
+    const scheduledDraft = await createContest(league.id, onTestSlot.id, 'Draft On A Test Slot', ContestStatus.DRAFT);
+    expect(await currentIds()).not.toContain(scheduledDraft.id);
   });
 
   it('leaves out every draft with an event finished or cancelled, even squares with its game, or a draft whose event has not started (#1217)', async () => {
