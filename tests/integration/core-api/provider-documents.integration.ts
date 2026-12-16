@@ -11,6 +11,7 @@ import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { syncLeagueEventsJob, SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { expectDefined } from '../../support/expect-defined';
+import { recordStatements } from '../statement-log';
 import { syncLeagueTo } from '../../support/league-sync';
 import { eventsDocumentWire, fieldDocumentWire, scoresDocumentWire } from '../../support/provider-documents';
 import { createMatchRow } from '../../support/match-rows';
@@ -577,6 +578,32 @@ describe('PrismaProviderDocumentRepository', () => {
       { providerLeagueId: second.id, syncKind: ProviderSyncKind.EVENTS, loadedAt: early },
     ].sort((a, b) => `${a.providerLeagueId} ${a.syncKind}`.localeCompare(`${b.providerLeagueId} ${b.syncKind}`)));
     await expect(repository().findNewestLoadTimes([])).resolves.toEqual([]);
+  });
+
+  it('findLoadedScopes answers which of the scopes asked have a document at their provider league, in one statement however many are asked, and reads nothing for none', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const [league, other] = [await addedProviderLeague(admin.headers), await addedProviderLeague(admin.headers)];
+    const at = new Date('2026-07-01T00:00:00.000Z');
+    const fieldScope = { syncKind: ProviderSyncKind.FIELD, eventReadId: 'open-1' } as const;
+    const rosterScope = { syncKind: ProviderSyncKind.ROSTER, providerSeasonId: SEASON_ID } as const;
+    await store(league.id, admin.user.id, at, 'events');
+    await store(league.id, admin.user.id, at, 'events again');
+    await store(league.id, admin.user.id, at, 'field', fieldScope);
+    await store(other.id, admin.user.id, at, 'roster elsewhere', rosterScope);
+    const asked = [
+      { providerLeagueId: league.id, scope: eventsScope },
+      { providerLeagueId: league.id, scope: fieldScope },
+      { providerLeagueId: league.id, scope: rosterScope },
+      { providerLeagueId: league.id, scope: { syncKind: ProviderSyncKind.SCORES, eventReadId: 'open-1' } as const },
+      { providerLeagueId: other.id, scope: eventsScope },
+    ];
+
+    const { result, statements } = await recordStatements(() => repository().findLoadedScopes(asked));
+    const { statements: none } = await recordStatements(() => repository().findLoadedScopes([]));
+
+    expect(result).toEqual([asked[0], asked[1]]);
+    expect(statements).toHaveLength(1);
+    expect(none).toHaveLength(0);
   });
 
   it('store writes the document with the jobs handed to it, and neither when a job cannot be written', async () => {

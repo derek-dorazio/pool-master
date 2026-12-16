@@ -410,8 +410,8 @@ export function sportEventOverviewFixture(overrides: Partial<SportEventOverviewD
   return {
     syncHealth: 'OFF',
     syncs: [
-      { kind: 'FIELD', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null },
-      { kind: 'SCORES', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null },
+      { kind: 'FIELD', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, documentDownloads: [], lastRun: null },
+      { kind: 'SCORES', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, documentDownloads: [], lastRun: null },
     ],
     issues: [],
     releaseMode: 'MANUAL',

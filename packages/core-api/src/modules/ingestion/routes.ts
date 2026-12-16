@@ -23,6 +23,7 @@ import type { IngestionService } from './ingestion-service';
 import type { ProviderSettingsService } from './provider-settings-service';
 import type { ProviderDocumentService } from './provider-document-service';
 import type { NewestProviderDocumentReader } from './newest-provider-document';
+import type { SampleProviderDocumentReader } from './sample-provider-document';
 import { createIngestionHandlers } from './handler';
 import { toActivityJobDto } from '../../mappers';
 import type { LeagueEventsSync } from '../events/league-events-sync';
@@ -51,6 +52,8 @@ export interface IngestionModuleOptions {
   providerDocuments: Pick<ProviderDocumentService, 'load'>;
   /** The last document loaded for one of a sport league's syncs (#3282). */
   newestProviderDocuments: Pick<NewestProviderDocumentReader, 'read'>;
+  /** A sample document for one of a sport league's syncs (#3283). */
+  sampleProviderDocuments: Pick<SampleProviderDocumentReader, 'read'>;
 }
 
 
@@ -69,6 +72,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
     opts.providerSettings,
     opts.providerDocuments,
     opts.newestProviderDocuments,
+    opts.sampleProviderDocuments,
   );
 
   fastify.get('/providers', {
@@ -197,6 +201,24 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       response: { 200: schemaRef('ProviderDocument'), ...errors(404, 422) },
     },
     handler: handler.getNewestProviderDocument,
+  });
+
+  fastify.get('/provider-documents/sample', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Get a sample provider document',
+      description: 'Answers a sample document for one of a sport league\'s syncs (#3283), to start from where nothing has been loaded for it yet: the kind\'s example document in its current shape version (the example `ProviderDocument` publishes for the kind), with its header filled from the scope asked for '
+        + '(the provider code and provider league code the kind syncs from, and the provider\'s id for the Season, or the id the event is read by). Its body is example values only, named as examples; loading it unchanged is refused with 422 PROVIDER_DOCUMENT_IS_THE_SAMPLE. '
+        + 'Asked with the same query, and the scope resolved the same way, as `getNewestProviderDocument`. '
+        + '404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league\'s. '
+        + '422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event\'s kind asked with no event; PROVIDER_TAKES_NO_DOCUMENTS where the kind\'s provider\'s syncs do not start on a load; '
+        + 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED where the Season or event has no id at the provider yet. Root admin only.',
+      operationId: 'getSampleProviderDocument',
+      querystring: schemaRef('NewestProviderDocumentQuery'),
+      response: { 200: schemaRef('ProviderDocument'), ...errors(404, 422) },
+    },
+    handler: handler.getSampleProviderDocument,
   });
 
   fastify.get('/sync-runs/:syncRunId', {

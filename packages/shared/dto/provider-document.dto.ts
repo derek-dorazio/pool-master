@@ -15,6 +15,13 @@
  * and ROSTER, an event for FIELD, SCORES and BOX_SCORES. Every id in one is the provider's own and
  * opaque to the API. A slot's place, a position and a conference are the provider's own values,
  * mapped to our rows by the league's provider mapping rows, as any provider's are.
+ *
+ * Each kind's schema carries one example document as its OpenAPI `example` (#3283). These are
+ * documentation examples, served to a root admin as such by the sample download
+ * (`getSampleProviderDocument`) and refused by a load when sent back unchanged: never a default,
+ * never a fallback, and nothing else may import them (`providerDocumentExampleOf`). Their values
+ * read as examples ("Example Participant One"), so a half-edited document is plain to see.
+ * `docs/PROVIDER-DOCUMENT-LOADING.md` shows the same values, and its test compares the page with them.
  */
 import { z } from 'zod';
 import {
@@ -310,7 +317,7 @@ function shapeVersionOf<Kind extends ProviderSyncKind>(kind: Kind) {
   return z.literal(PROVIDER_DOCUMENT_SHAPE_VERSIONS[kind]).describe('The version of this kind\'s shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.');
 }
 
-const EventsProviderDocumentSchema = z.object({
+const EventsProviderDocumentShape = z.object({
   kind: z.literal(ProviderSyncKind.EVENTS),
   shapeVersion: shapeVersionOf(ProviderSyncKind.EVENTS),
   ...SourceShape,
@@ -324,7 +331,24 @@ const EventsProviderDocumentSchema = z.object({
   ),
 }).describe('A Season\'s schedule: what the league events sync reads.');
 
-const FieldProviderDocumentSchema = z.object({
+/** The header every example states; the sample download fills it from the scope asked for. */
+const EXAMPLE_HEADER = { providerCode: ProviderCode.POOLMASTER, providerLeagueCode: 'example-league' } as const;
+const EXAMPLE_SEASON_ID = 'example-season';
+const EXAMPLE_EVENT_ID = 'example-event-1';
+const EXAMPLE_STARTS_AT = '2027-03-04T17:00:00.000Z';
+const EXAMPLE_ENDS_AT = '2027-03-07T23:00:00.000Z';
+const EXAMPLE_SLOTS = [{ place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'example-slot' }, startsAt: EXAMPLE_STARTS_AT, endsAt: EXAMPLE_ENDS_AT }];
+
+const EVENTS_EXAMPLE: z.input<typeof EventsProviderDocumentShape> = {
+  kind: ProviderSyncKind.EVENTS,
+  shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS[ProviderSyncKind.EVENTS],
+  ...EXAMPLE_HEADER,
+  providerSeasonId: EXAMPLE_SEASON_ID,
+  events: [{ idKind: ProviderEventIdKind.EVENT, externalId: EXAMPLE_EVENT_ID, name: 'Example Event One', startDate: EXAMPLE_STARTS_AT, endDate: EXAMPLE_ENDS_AT, providerSlots: EXAMPLE_SLOTS }],
+};
+const EventsProviderDocumentSchema = EventsProviderDocumentShape.meta({ example: EVENTS_EXAMPLE });
+
+const FieldProviderDocumentShape = z.object({
   kind: z.literal(ProviderSyncKind.FIELD),
   shapeVersion: shapeVersionOf(ProviderSyncKind.FIELD),
   ...SourceShape,
@@ -332,7 +356,27 @@ const FieldProviderDocumentSchema = z.object({
   event: DocumentEventDetailSchema,
 }).describe('One event\'s field and, where they are listed, its games: what the event field sync reads.');
 
-const ScoresProviderDocumentSchema = z.object({
+const FIELD_EXAMPLE: z.input<typeof FieldProviderDocumentShape> = {
+  kind: ProviderSyncKind.FIELD,
+  shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS[ProviderSyncKind.FIELD],
+  ...EXAMPLE_HEADER,
+  eventReadId: EXAMPLE_EVENT_ID,
+  event: {
+    idKind: ProviderEventIdKind.EVENT,
+    externalId: EXAMPLE_EVENT_ID,
+    name: 'Example Event One',
+    startDate: EXAMPLE_STARTS_AT,
+    endDate: EXAMPLE_ENDS_AT,
+    providerSlots: EXAMPLE_SLOTS,
+    participants: [
+      { externalId: 'example-participant-1', name: 'Example Participant One' },
+      { externalId: 'example-participant-2', name: 'Example Participant Two' },
+    ],
+  },
+};
+const FieldProviderDocumentSchema = FieldProviderDocumentShape.meta({ example: FIELD_EXAMPLE });
+
+const ScoresProviderDocumentShape = z.object({
   kind: z.literal(ProviderSyncKind.SCORES),
   shapeVersion: shapeVersionOf(ProviderSyncKind.SCORES),
   ...SourceShape,
@@ -340,7 +384,23 @@ const ScoresProviderDocumentSchema = z.object({
   scores: LiveScoreResultSchema,
 }).describe('One event\'s scores so far: what the event scores sync reads.');
 
-const RosterProviderDocumentSchema = z.object({
+const SCORES_EXAMPLE: z.input<typeof ScoresProviderDocumentShape> = {
+  kind: ProviderSyncKind.SCORES,
+  shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS[ProviderSyncKind.SCORES],
+  ...EXAMPLE_HEADER,
+  eventReadId: EXAMPLE_EVENT_ID,
+  scores: {
+    category: 'GOLF',
+    externalEventId: EXAMPLE_EVENT_ID,
+    rounds: [
+      { participantExternalId: 'example-participant-1', round: 1, strokes: 70, scoreToPar: -2, thru: 18, status: 'FINISHED' },
+      { participantExternalId: 'example-participant-2', round: 1, strokes: 72, scoreToPar: 0, thru: 18, status: 'FINISHED' },
+    ],
+  },
+};
+const ScoresProviderDocumentSchema = ScoresProviderDocumentShape.meta({ example: SCORES_EXAMPLE });
+
+const RosterProviderDocumentShape = z.object({
   kind: z.literal(ProviderSyncKind.ROSTER),
   shapeVersion: shapeVersionOf(ProviderSyncKind.ROSTER),
   ...SourceShape,
@@ -348,13 +408,36 @@ const RosterProviderDocumentSchema = z.object({
   players: z.array(ProviderRosterPlayerSchema).describe('Every player of the league\'s roster for the Season.'),
 }).describe('A league\'s roster for one Season: what the roster sync reads.');
 
-const BoxScoresProviderDocumentSchema = z.object({
+const ROSTER_EXAMPLE: z.input<typeof RosterProviderDocumentShape> = {
+  kind: ProviderSyncKind.ROSTER,
+  shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS[ProviderSyncKind.ROSTER],
+  ...EXAMPLE_HEADER,
+  providerSeasonId: EXAMPLE_SEASON_ID,
+  players: [
+    { externalId: 'example-player-1', name: 'Example Player One', teamExternalId: 'example-team-1', teamName: 'Example Team One', positionCode: 'example-position' },
+    { externalId: 'example-player-2', name: 'Example Player Two', teamExternalId: 'example-team-1', teamName: 'Example Team One', positionCode: 'example-position' },
+  ],
+};
+const RosterProviderDocumentSchema = RosterProviderDocumentShape.meta({ example: ROSTER_EXAMPLE });
+
+const BoxScoresProviderDocumentShape = z.object({
   kind: z.literal(ProviderSyncKind.BOX_SCORES),
   shapeVersion: shapeVersionOf(ProviderSyncKind.BOX_SCORES),
   ...SourceShape,
   ...EventScopeShape,
   lines: z.array(ProviderPlayerGameStatsSchema).describe('Every player\'s line in each of the event\'s games the provider has a box score for.'),
 }).describe('One event\'s box scores: what the box score sync reads.');
+
+const BOX_SCORES_EXAMPLE: z.input<typeof BoxScoresProviderDocumentShape> = {
+  kind: ProviderSyncKind.BOX_SCORES,
+  shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS[ProviderSyncKind.BOX_SCORES],
+  ...EXAMPLE_HEADER,
+  eventReadId: EXAMPLE_EVENT_ID,
+  lines: [
+    { providerGameId: 'example-game-1', playerExternalId: 'example-player-1', playerName: 'Example Player One', teamExternalId: 'example-team-1', stats: [{ stat: SportStat.POINTS, value: 21 }] },
+  ],
+};
+const BoxScoresProviderDocumentSchema = BoxScoresProviderDocumentShape.meta({ example: BOX_SCORES_EXAMPLE });
 
 /** A provider document of any kind, discriminated by `kind`. */
 export const ProviderDocumentSchema = z.discriminatedUnion('kind', [
@@ -375,6 +458,24 @@ export type ProviderDocumentWire = z.input<typeof ProviderDocumentSchema>;
 export type ProviderDocumentOf<Kind extends ProviderSyncKind> = Extract<ProviderDocument, { kind: Kind }>;
 
 registerWireSchema('ProviderDocument', ProviderDocumentSchema);
+
+/** Each kind's example document: the one each kind's schema above carries as its OpenAPI `example`. */
+const PROVIDER_DOCUMENT_EXAMPLES: { readonly [Kind in ProviderSyncKind]: Extract<ProviderDocumentWire, { kind: Kind }> } = {
+  [ProviderSyncKind.EVENTS]: EVENTS_EXAMPLE,
+  [ProviderSyncKind.FIELD]: FIELD_EXAMPLE,
+  [ProviderSyncKind.SCORES]: SCORES_EXAMPLE,
+  [ProviderSyncKind.ROSTER]: ROSTER_EXAMPLE,
+  [ProviderSyncKind.BOX_SCORES]: BOX_SCORES_EXAMPLE,
+};
+
+/**
+ * A copy of the example document of a kind (#3283), as its schema's OpenAPI `example` publishes
+ * it. A documentation example, served as such: only the sample download and the load's refusal of
+ * an unchanged sample read it, and the docs page test compares the page with it.
+ */
+export function providerDocumentExampleOf<Kind extends ProviderSyncKind>(kind: Kind): Extract<ProviderDocumentWire, { kind: Kind }> {
+  return structuredClone(PROVIDER_DOCUMENT_EXAMPLES[kind]);
+}
 
 /** What a load reads before the document's own shape: its kind and the shape version it claims. */
 export const ProviderDocumentHeaderSchema = z.object({ kind: z.enum(ProviderSyncKind), shapeVersion: z.number().int() });

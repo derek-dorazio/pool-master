@@ -33,6 +33,7 @@ import { z } from 'zod';
 
 const {
   getNextSportLeagueSeasonProposalMock,
+  getSampleProviderDocumentMock,
   getSportLeagueStructureMock,
   listActivityMock,
   listContestConfigTemplatesMock,
@@ -60,6 +61,7 @@ const {
   logger.child.mockReturnValue(logger);
   return {
     getNextSportLeagueSeasonProposalMock: vi.fn(),
+    getSampleProviderDocumentMock: vi.fn(),
     getSportLeagueStructureMock: vi.fn(),
     listActivityMock: vi.fn(),
     listContestConfigTemplatesMock: vi.fn(),
@@ -87,6 +89,7 @@ const {
 
 bindApiMocks({
   getNextSportLeagueSeasonProposal: getNextSportLeagueSeasonProposalMock,
+  getSampleProviderDocument: getSampleProviderDocumentMock,
   getSportLeagueStructure: getSportLeagueStructureMock,
   listActivity: listActivityMock,
   listContestConfigTemplates: listContestConfigTemplatesMock,
@@ -171,7 +174,7 @@ const SEASONS = [
 ];
 
 function sync(kind: SportLeagueSyncDto['kind']): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownloads: [], lastRun: null };
 }
 
 function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEventOverviewDto {
@@ -328,7 +331,7 @@ const NOT_SYNCED: SportLeagueSyncListResponse = {
 const LOADED: SportLeagueSyncListResponse = {
   provider: { providerId: 'provider-2', providerLeagueId: 'provider-league-2', name: 'Poolmaster', loadExpectations: [{ syncKind: 'EVENTS', expectedGapMinutes: 30 }, { syncKind: 'ROSTER', expectedGapMinutes: 1440 }], offersIdentityMappings: true },
   syncs: [
-    { ...sync('EVENTS'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT', expectedGapMinutes: 30, offersLastLoadedDocument: true },
+    { ...sync('EVENTS'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT', expectedGapMinutes: 30, documentDownloads: ['LAST_LOADED'] },
     { ...sync('FIELD'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT' },
     { ...sync('SCORES'), mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT' },
   ],
@@ -468,6 +471,37 @@ describe('League page', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByTestId('root-admin-league-sync-dialog-documents-load')).toHaveAttribute('href', '/manage/providers/load-document');
     expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-documents-download')).not.toBeInTheDocument();
+  });
+
+  it('offers a sample document on a row the API says has nothing loaded yet: the dialog saves the sample asked by league and kind, and offers no last loaded document', async () => {
+    const SAMPLE = { kind: 'EVENTS', version: 1 };
+    getSampleProviderDocumentMock.mockResolvedValue({ data: SAMPLE });
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    const nothingLoaded: SportLeagueSyncListResponse = {
+      ...LOADED,
+      syncs: LOADED.syncs.map((row) => (row.kind === 'EVENTS' ? { ...row, documentDownloads: ['SAMPLE'] } : row)),
+    };
+    const saved: Blob[] = [];
+    vi.stubGlobal('URL', Object.assign(URL, {
+      createObjectURL: vi.fn((blob: Blob) => {
+        saved.push(blob);
+        return 'blob:sample';
+      }),
+      revokeObjectURL: vi.fn(),
+    }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, nothingLoaded);
+
+    expect(await screen.findByTestId('root-admin-league-load-document-EVENTS')).toHaveAttribute('href', '/manage/providers/load-document');
+    await userEvent.click(screen.getByTestId('root-admin-league-sync-open-EVENTS'));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByTestId('root-admin-league-sync-dialog-documents-download')).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByTestId('root-admin-league-sync-dialog-documents-sample'));
+
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(getSampleProviderDocumentMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sportLeagueId: 'nba', kind: 'EVENTS' } }));
+    expect(await Promise.all(saved.map(async (blob) => JSON.parse(await blob.text()) as unknown))).toEqual([SAMPLE]);
+    click.mockRestore();
   });
 
   it('opens a row of a provider that takes documents: saving its expected gap sends the provider league\'s whole set with that kind changed', async () => {

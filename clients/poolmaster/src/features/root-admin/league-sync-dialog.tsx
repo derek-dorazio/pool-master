@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { SportLeagueSyncAction } from '@poolmaster/contract';
+import { ProviderDocumentDownload, SportLeagueSyncAction } from '@poolmaster/contract';
 import { useState } from 'react';
 import {
   Button,
@@ -20,7 +20,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { buildLoadDocumentPath } from './manage-navigation';
 import { syncFindingReads } from './sync-finding-reads';
-import { LAST_LOADED_DOCUMENT_HELP, LAST_LOADED_DOCUMENT_LABEL, useLastLoadedDocumentDownload } from './use-last-loaded-document';
+import { LAST_LOADED_DOCUMENT_HELP, LAST_LOADED_DOCUMENT_LABEL, SAMPLE_DOCUMENT_HELP, useLastLoadedDocumentDownload, useSampleDocumentDownload } from './use-last-loaded-document';
 import { useProviderSettingRanges } from './use-providers-query';
 import { leagueSyncReads } from './use-sport-league-page';
 import { useUpdateProviderLeague } from './use-update-provider';
@@ -75,17 +75,29 @@ function ExpectedGapForm({ provider, sync }: { provider: SyncProvider; sync: Spo
   );
 }
 
-/** The documents of one sync: the last one loaded as a file, and the way to load the next. */
+/**
+ * The documents of one sync: the downloads the API offers on its row (the last one loaded, or a
+ * sample while nothing is loaded), and the way to load the next.
+ */
 function DocumentsSection({ sportLeagueId, sync }: { sportLeagueId: string; sync: SportLeagueSyncDto }) {
   const testId = 'root-admin-league-sync-dialog-documents';
   const download = useLastLoadedDocumentDownload({ sportLeagueId, kind: sync.kind });
+  const sample = useSampleDocumentDownload({ sportLeagueId, kind: sync.kind });
+  const offersLastLoaded = sync.documentDownloads.includes(ProviderDocumentDownload.LAST_LOADED);
+  const offersSample = sync.documentDownloads.includes(ProviderDocumentDownload.SAMPLE);
   return (
     <DialogSection testId={testId} title="Documents">
-      {sync.offersLastLoadedDocument ? <Text as="p" variant="meta">{LAST_LOADED_DOCUMENT_HELP}</Text> : null}
+      {offersLastLoaded ? <Text as="p" variant="meta">{LAST_LOADED_DOCUMENT_HELP}</Text> : null}
+      {offersSample ? <Text as="p" variant="meta">{SAMPLE_DOCUMENT_HELP}</Text> : null}
       <div className="flex flex-wrap gap-2">
-        {sync.offersLastLoadedDocument ? (
+        {offersLastLoaded ? (
           <Button data-testid={`${testId}-download`} disabled={download.isPending} onClick={() => download.mutate()} size="sm" variant="secondary">
             {LAST_LOADED_DOCUMENT_LABEL}
+          </Button>
+        ) : null}
+        {offersSample ? (
+          <Button data-testid={`${testId}-sample`} disabled={sample.isPending} onClick={() => sample.mutate()} size="sm" variant="secondary">
+            {enumLabel('ProviderDocumentDownload', ProviderDocumentDownload.SAMPLE)}
           </Button>
         ) : null}
         <LinkButton data-testid={`${testId}-load`} size="sm" to={buildLoadDocumentPath(sync, { sportLeagueId })} variant="secondary">

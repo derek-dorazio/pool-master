@@ -10940,9 +10940,9 @@ export type SportLeagueSyncDto = {
      */
     expectedGapMinutes: number | null;
     /**
-     * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+     * The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent.
      */
-    offersLastLoadedDocument: boolean;
+    documentDownloads: Array<'LAST_LOADED' | 'SAMPLE'>;
     /**
      * Its latest run; null before any.
      */
@@ -11046,9 +11046,9 @@ export type SportLeagueSyncListResponse = {
          */
         expectedGapMinutes: number | null;
         /**
-         * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+         * The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent.
          */
-        offersLastLoadedDocument: boolean;
+        documentDownloads: Array<'LAST_LOADED' | 'SAMPLE'>;
         /**
          * Its latest run; null before any.
          */
@@ -11553,9 +11553,9 @@ export type SportEventOverviewDto = {
          */
         expectedGapMinutes: number | null;
         /**
-         * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+         * The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent.
          */
-        offersLastLoadedDocument: boolean;
+        documentDownloads: Array<'LAST_LOADED' | 'SAMPLE'>;
         /**
          * Its latest run; null before any.
          */
@@ -11787,9 +11787,9 @@ export type SportEventOverviewResponse = {
              */
             expectedGapMinutes: number | null;
             /**
-             * Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load.
+             * The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent.
              */
-            offersLastLoadedDocument: boolean;
+            documentDownloads: Array<'LAST_LOADED' | 'SAMPLE'>;
             /**
              * Its latest run; null before any.
              */
@@ -60522,6 +60522,64 @@ export type GetNewestProviderDocumentResponses = {
 };
 
 export type GetNewestProviderDocumentResponse = GetNewestProviderDocumentResponses[keyof GetNewestProviderDocumentResponses];
+
+export type GetSampleProviderDocumentData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * The sport league whose sync the document was loaded for.
+         */
+        sportLeagueId: string;
+        /**
+         * The sync kind.
+         */
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        /**
+         * The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).
+         */
+        sportEventId?: string;
+        /**
+         * The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind.
+         */
+        sportLeagueSeasonId?: string;
+    };
+    url: '/api/v1/ingestion/provider-documents/sample';
+};
+
+export type GetSampleProviderDocumentErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetSampleProviderDocumentError = GetSampleProviderDocumentErrors[keyof GetSampleProviderDocumentErrors];
+
+export type GetSampleProviderDocumentResponses = {
+    /**
+     * A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.
+     */
+    200: ProviderDocument;
+};
+
+export type GetSampleProviderDocumentResponse = GetSampleProviderDocumentResponses[keyof GetSampleProviderDocumentResponses];
 
 export type GetProviderSyncRunData = {
     body?: never;

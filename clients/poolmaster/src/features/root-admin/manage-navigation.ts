@@ -1,5 +1,5 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { type Sport, sportVocabulary } from '@poolmaster/contract';
+import { ProviderDocumentDownload, type Sport, sportVocabulary } from '@poolmaster/contract';
 import type { SportLeagueSyncDto } from '@/lib/api';
 import type { PageLinkTab } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
@@ -129,8 +129,8 @@ export const LOAD_DOCUMENT_EVENT_PARAM = 'sportEventId';
  * the API says that document cannot be fetched from opens the screen naming no sync, so it offers
  * no download.
  */
-export function buildLoadDocumentPath(sync: Pick<SportLeagueSyncDto, 'kind' | 'offersLastLoadedDocument'>, from: { sportLeagueId: string; sportEventId?: string }) {
-  if (!sync.offersLastLoadedDocument) return LOAD_DOCUMENT_PATH;
+export function buildLoadDocumentPath(sync: Pick<SportLeagueSyncDto, 'kind' | 'documentDownloads'>, from: { sportLeagueId: string; sportEventId?: string }) {
+  if (!sync.documentDownloads.includes(ProviderDocumentDownload.LAST_LOADED)) return LOAD_DOCUMENT_PATH;
   const params = new URLSearchParams({ [LOAD_DOCUMENT_LEAGUE_PARAM]: from.sportLeagueId, [LOAD_DOCUMENT_KIND_PARAM]: sync.kind });
   if (from.sportEventId !== undefined) params.set(LOAD_DOCUMENT_EVENT_PARAM, from.sportEventId);
   return `${LOAD_DOCUMENT_PATH}?${params.toString()}`;

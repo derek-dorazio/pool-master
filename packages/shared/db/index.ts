@@ -352,6 +352,7 @@ export type {
   ProviderDocumentLoadTime,
   ProviderDocumentRepository,
   ProviderDocumentScope,
+  ProviderDocumentScopeAt,
   ProviderDocumentSeasonTarget,
   ProviderDocumentWrite,
   SeasonDocumentKind,

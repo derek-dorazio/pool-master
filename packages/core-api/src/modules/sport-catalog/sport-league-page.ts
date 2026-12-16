@@ -47,6 +47,7 @@ import {
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
 import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
+import type { ProviderDocumentScopes } from '../ingestion/provider-document-scope';
 
 
 export interface SportLeaguePageServiceDeps {
@@ -58,6 +59,8 @@ export interface SportLeaguePageServiceDeps {
   webhooks: Pick<ProviderWebhookSwitch, 'isOn'>;
   /** The clock a draft's planned release is judged by (its next slot to start, #2049). */
   now: Clock;
+  /** The document downloads a row whose sync takes loaded documents offers (#3283). */
+  documentDownloads: Pick<ProviderDocumentScopes, 'downloadsOf'>;
 }
 
 export class SportLeaguePageService {
@@ -71,11 +74,17 @@ export class SportLeaguePageService {
   async listSyncs(sportLeagueId: string): Promise<SportLeagueSyncs | null> {
     const facts = await this.deps.reader.readSyncFacts(sportLeagueId);
     if (facts === null) return null;
+    // A league's row names the league's current Season, so only a kind whose documents cover a Season.
+    const documentDownloads = await this.deps.documentDownloads.downloadsOf({
+      sportLeagueId,
+      sportEventId: null,
+      kinds: loadedDocumentKinds(facts.league).filter((kind) => !documentCoversOneEvent(kind)),
+    });
     return {
       // The Syncs dialog saves through the provider league the events sync reads (#3288 b moves it onto each row).
       provider: syncProviderOf(facts.league, ProviderSyncKind.EVENTS)?.syncProvider ?? null,
       offersIdentityMappings: syncMappingsOf(facts.league).some((mapping) => mapping.syncProvider.namesOurKeys),
-      syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { scoresByWebhook: this.scoresByWebhook(facts.league), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, rowsOf: SyncRowsOf.LEAGUE }),
+      syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { scoresByWebhook: this.scoresByWebhook(facts.league), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, documentDownloads, rowsOf: SyncRowsOf.LEAGUE }),
     };
   }
 
@@ -137,7 +146,13 @@ export class SportLeaguePageService {
   /** The Event page's header and sync rows (#1889). Null when the event does not exist. */
   async getEventOverview(sportEventId: string): Promise<SportEventOverview | null> {
     const facts = await this.deps.reader.readEventPageFacts(sportEventId);
-    return facts === null ? null : buildSportEventOverview(facts, { scoresByWebhook: this.scoresByWebhook(facts.league), now: this.now() });
+    if (facts === null) return null;
+    const documentDownloads = await this.deps.documentDownloads.downloadsOf({
+      sportLeagueId: facts.league.id,
+      sportEventId,
+      kinds: loadedDocumentKinds(eventSyncLeagueOf(facts)).filter((kind) => EVENT_SYNC_KINDS.includes(kind)),
+    });
+    return buildSportEventOverview(facts, { scoresByWebhook: this.scoresByWebhook(facts.league), now: this.now(), documentDownloads });
   }
 
   /** Whether the webhooks of the provider the league's scores sync reads are on (#3288), so its live scores follow them. */
@@ -159,7 +174,7 @@ export class SportLeaguePageService {
 export function buildSportLeagueSyncs(
   league: SportLeaguePageLeague,
   latestRuns: readonly SportLeaguePageRun[],
-  context: { scoresByWebhook: boolean; syncsRoster: boolean; readsBoxScores: boolean; rowsOf: SyncRowsOf },
+  context: { scoresByWebhook: boolean; syncsRoster: boolean; readsBoxScores: boolean; documentDownloads: DocumentDownloads; rowsOf: SyncRowsOf },
 ): SportLeagueSync[] {
   return Object.values(ProviderSyncKind)
     .filter((kind) => kind !== ProviderSyncKind.ROSTER || context.syncsRoster)
@@ -186,14 +201,22 @@ export function buildSportLeagueSyncs(
         offReason,
         providerName: provider?.name ?? null,
         action,
-        // A document that covers one event is read by that event, which only an event's row names.
-        offersLastLoadedDocument: action === SportLeagueSyncAction.LOAD_DOCUMENT && (context.rowsOf === SyncRowsOf.EVENT || !documentCoversOneEvent(kind)),
+        // Asked only for the kinds whose scope the row names (a document that covers one event is read by that event, which only an event's row names).
+        documentDownloads: action === SportLeagueSyncAction.LOAD_DOCUMENT ? context.documentDownloads.get(kind) ?? [] : [],
         expectedGapMinutes: provider?.loadExpectations.find((expectation) => expectation.syncKind === kind)?.expectedGapMinutes ?? null,
         lastRun: run === null
           ? null
           : { id: run.id, status: run.status, createdAt: run.createdAt, startedAt: run.startedAt, outcomeCode: run.outcomeCode, errorMessage: run.errorMessage, changedCount: run.changedCount },
       };
     });
+}
+
+/** The downloads each kind's row offers, as `ProviderDocumentScopes.downloadsOf` answers them. */
+type DocumentDownloads = Awaited<ReturnType<ProviderDocumentScopes['downloadsOf']>>;
+
+/** The kinds a league reads from a provider whose syncs start on a load: the rows that may offer a download. */
+function loadedDocumentKinds(league: SportLeaguePageLeague): ProviderSyncKind[] {
+  return Object.values(ProviderSyncKind).filter((kind) => syncProviderOf(league, kind)?.syncProvider.startsOnLoad === true);
 }
 
 /** Whose Syncs rows are being built: the league's, or one event's. */
@@ -270,6 +293,11 @@ export function sportEventReleaseOf(event: SportLeaguePageEvent, league: SportLe
   return { releaseMode, releaseAt: null, releaseAtKind: null };
 }
 
+/** The league as an event's syncs read it: an event no provider syncs reads as a league no provider syncs (every row OFF, nothing scheduled). */
+function eventSyncLeagueOf({ league, event }: Pick<SportEventPageFacts, 'league' | 'event'>): SportLeaguePageLeague {
+  return event.isTestData ? { ...league, syncProviders: [] } : league;
+}
+
 /** The syncs that run on one event: its field and its live scores and results. The event list is the league's. */
 const EVENT_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES];
 
@@ -282,12 +310,11 @@ const EVENT_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.FIELD, P
  */
 export function buildSportEventOverview(
   facts: SportEventPageFacts,
-  context: { scoresByWebhook: boolean; now: Date },
+  context: { scoresByWebhook: boolean; now: Date; documentDownloads: DocumentDownloads },
 ): SportEventOverview {
   const { league, event, latestRuns } = facts;
   const synced = !event.isTestData;
-  // An event no provider syncs reads as a league no provider syncs: every row OFF, nothing scheduled.
-  const syncLeague = synced ? league : { ...league, syncProviders: [] };
+  const syncLeague = eventSyncLeagueOf(facts);
   const eventRuns = latestRuns.filter((run) => EVENT_SYNC_KINDS.includes(run.kind));
   const syncs = buildSportLeagueSyncs(syncLeague, eventRuns, { ...context, syncsRoster: false, readsBoxScores: false, rowsOf: SyncRowsOf.EVENT }).filter((sync) => EVENT_SYNC_KINDS.includes(sync.kind));
   const failedRuns = eventRuns.filter((run) => run.status === ProviderSyncRunStatus.FAILED);

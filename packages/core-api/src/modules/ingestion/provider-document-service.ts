@@ -4,6 +4,7 @@
  * its kind for each Season or event it is for, the same jobs the sync tick and Sync now start, in
  * one write: the document and its jobs are stored together or not at all.
  */
+import { isDeepStrictEqual } from 'node:util';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderDocumentRepository, ProviderDocumentScope, ProviderSettingsRepository, SportEventRepository } from '@poolmaster/shared/db';
 import {
@@ -16,7 +17,7 @@ import {
   type ProviderRow,
 } from '@poolmaster/shared/domain';
 import { z } from 'zod';
-import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, ProviderDocumentSchema, type ProviderDocument } from '@poolmaster/shared/dto';
+import { PROVIDER_DOCUMENT_SHAPE_VERSIONS, providerDocumentExampleOf, ProviderDocumentSchema, type ProviderDocument } from '@poolmaster/shared/dto';
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
@@ -31,6 +32,7 @@ export type ProviderDocumentErrorCode =
   | 'PROVIDER_LEAGUE_DISABLED'
   | 'PROVIDER_TAKES_NO_DOCUMENTS'
   | 'PROVIDER_DOCUMENT_SHAPE_VERSION'
+  | 'PROVIDER_DOCUMENT_IS_THE_SAMPLE'
   | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN'
   | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC'
   | 'TEST_DATA_NOT_ALLOWED';
@@ -41,6 +43,7 @@ const STATUS_BY_CODE: Record<ProviderDocumentErrorCode, number> = {
   PROVIDER_LEAGUE_DISABLED: 422,
   PROVIDER_TAKES_NO_DOCUMENTS: 422,
   PROVIDER_DOCUMENT_SHAPE_VERSION: 422,
+  PROVIDER_DOCUMENT_IS_THE_SAMPLE: 422,
   PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 422,
   PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 422,
   TEST_DATA_NOT_ALLOWED: 403,
@@ -67,6 +70,29 @@ export function requireCurrentShapeVersion(header: { kind: ProviderSyncKind; sha
       `${header.kind} documents are shape version ${String(current)}, and this one is written in version ${String(header.shapeVersion)}.`,
       'PROVIDER_DOCUMENT_SHAPE_VERSION',
     );
+  }
+}
+
+/** What a sample fills from the scope it is downloaded for; everything else of a document is its body. */
+const HEADER_KEYS = ['kind', 'shapeVersion', 'providerCode', 'providerLeagueCode', 'providerSeasonId', 'eventReadId'] as const;
+
+function bodyOf(document: ProviderDocument): Record<string, unknown> {
+  const body: Record<string, unknown> = { ...document };
+  for (const key of HEADER_KEYS) delete body[key];
+  return body;
+}
+
+/**
+ * Refuses a document whose body is its kind's example unchanged (422
+ * PROVIDER_DOCUMENT_IS_THE_SAMPLE, #3283): a sample downloaded and loaded back as it came would
+ * load example values as the league's data. Compared through the schema's parsed form, so key
+ * order and date spelling make no difference; the header is left out, since the sample fills it
+ * from its scope. A document with anything of its body edited is not the sample.
+ */
+function refuseTheSample(document: ProviderDocument): void {
+  const example = ProviderDocumentSchema.parse(providerDocumentExampleOf(document.kind));
+  if (isDeepStrictEqual(bodyOf(document), bodyOf(example))) {
+    throw new ProviderDocumentError(`This is the sample ${document.kind} document unchanged: its values are examples. Put the league's own data in it before loading it.`, 'PROVIDER_DOCUMENT_IS_THE_SAMPLE');
   }
 }
 
@@ -107,6 +133,7 @@ export class ProviderDocumentService {
    * 404 PROVIDER_NOT_FOUND, PROVIDER_LEAGUE_NOT_FOUND (naming the code); 422
    * PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; 422
    * PROVIDER_LEAGUE_DISABLED for a league that is switched off, whose syncs could only fail; 422
+   * PROVIDER_DOCUMENT_IS_THE_SAMPLE for a sample sent back with its body unchanged; 422
    * PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the id the
    * document names; 422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC when what has it takes no sync of the
    * kind now, and for game scores none of whose games a Game of those events holds an id for.
@@ -118,6 +145,7 @@ export class ProviderDocumentService {
    * its kind in the leagues it is for.
    */
   async load(document: ProviderDocument, loadedByUserId: string): Promise<ProviderDocumentLoad> {
+    refuseTheSample(document);
     // The league and its provider as they are now (#3383): one read, and a second only to say which of the two is missing.
     const found = await this.deps.providers.findLeagueByCode(document.providerCode, document.providerLeagueCode);
     const provider = found?.provider ?? await this.deps.providers.findByCode(document.providerCode);

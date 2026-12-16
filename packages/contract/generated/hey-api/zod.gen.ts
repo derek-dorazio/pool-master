@@ -8139,7 +8139,7 @@ export const zSportLeagueSyncDto = z.object({
     providerName: z.string().nullable(),
     action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
     expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
-    offersLastLoadedDocument: z.boolean(),
+    documentDownloads: z.array(z.enum(['LAST_LOADED', 'SAMPLE'])),
     lastRun: z.object({
         id: z.uuid(),
         status: z.enum([
@@ -8204,7 +8204,7 @@ export const zSportLeagueSyncListResponse = z.object({
         providerName: z.string().nullable(),
         action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
         expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
-        offersLastLoadedDocument: z.boolean(),
+        documentDownloads: z.array(z.enum(['LAST_LOADED', 'SAMPLE'])),
         lastRun: z.object({
             id: z.uuid(),
             status: z.enum([
@@ -8501,7 +8501,7 @@ export const zSportEventOverviewDto = z.object({
         providerName: z.string().nullable(),
         action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
         expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
-        offersLastLoadedDocument: z.boolean(),
+        documentDownloads: z.array(z.enum(['LAST_LOADED', 'SAMPLE'])),
         lastRun: z.object({
             id: z.uuid(),
             status: z.enum([
@@ -8641,7 +8641,7 @@ export const zSportEventOverviewResponse = z.object({
             providerName: z.string().nullable(),
             action: z.enum(['SYNC_NOW', 'LOAD_DOCUMENT']).nullable(),
             expectedGapMinutes: z.int().gte(1).lte(9007199254740991).nullable(),
-            offersLastLoadedDocument: z.boolean(),
+            documentDownloads: z.array(z.enum(['LAST_LOADED', 'SAMPLE'])),
             lastRun: z.object({
                 id: z.uuid(),
                 status: z.enum([

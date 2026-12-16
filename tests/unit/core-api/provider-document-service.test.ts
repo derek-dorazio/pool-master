@@ -14,7 +14,7 @@ import {
   type ProviderSettings,
   type SportEvent,
 } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
+import { ProviderDocumentSchema, providerDocumentExampleOf, type ProviderDocumentWire } from '@poolmaster/shared/dto';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { ProviderDocumentService, requireCurrentShapeVersion } from '../../../packages/core-api/src/modules/ingestion/provider-document-service';
 import { buildSportEvent } from '../../factories';
@@ -310,6 +310,40 @@ describe('ProviderDocumentService.load', () => {
       expect(wake).not.toHaveBeenCalled();
       expect(resolveLoadOverdueOfLoad).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('ProviderDocumentService.load of a sample (#3283)', () => {
+  /** A sample as its download answers it: the kind's example with the header filled from a scope. */
+  function sampleOf<Kind extends ProviderSyncKind>(kind: Kind) {
+    return { ...providerDocumentExampleOf(kind), providerLeagueCode: DOCUMENT_LEAGUE_CODE };
+  }
+
+  it.each(Object.values(ProviderSyncKind))('refuses a %s sample sent back with its body unchanged (422 PROVIDER_DOCUMENT_IS_THE_SAMPLE), storing nothing and reading nothing', async (kind) => {
+    const { load, documents, findLeagueByCode } = setup();
+
+    await expect(load(sampleOf(kind))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' });
+
+    expect(findLeagueByCode).not.toHaveBeenCalled();
+    expect(documents.store).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unchanged sample whatever its header names, and however its dates are spelled', async () => {
+    const { load } = setup();
+    const sample = sampleOf(ProviderSyncKind.EVENTS);
+    const respelled = { ...sample, providerSeasonId: DOCUMENT_SEASON_ID, events: sample.events.map((event) => ({ ...event, startDate: event.startDate.replace('.000Z', 'Z') })) };
+
+    await expect(load(respelled)).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' });
+  });
+
+  it('loads a sample whose body was edited, as any document', async () => {
+    const event = syncedEvent();
+    const { load, stored } = setup({ events: [event] });
+    const sample = sampleOf(ProviderSyncKind.FIELD);
+    const edited = { ...sample, eventReadId: 'open-1', event: { ...sample.event, participants: [{ externalId: 'g-1', name: 'Ada Stone' }] } };
+
+    await expect(load(edited)).resolves.toMatchObject({ syncsQueued: 1 });
+    expect(stored).toHaveLength(1);
   });
 });
 
