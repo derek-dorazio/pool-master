@@ -49,6 +49,7 @@ import {
 } from '../modules/contests/contest-leaderboard-calculator';
 import { getScoringFamilyModule } from '../modules/scoring-families/registry';
 import type { SportEventParticipantView } from '../modules/events/sport-event-participant-service';
+import type { ContestTimes } from '../modules/contests/service';
 import { mapSportEventParticipantToDto } from './sport-event-participants.mapper';
 
 interface ContestRow {
@@ -238,7 +239,7 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entryCount?: number; allEntryCount?: number; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
   const allEntryCount = opts.detail?.totals.allEntryCount ?? opts.allEntryCount;
   return {
@@ -273,7 +274,8 @@ export function toContestDto(
     ...(opts.detail?.isPickingOver === undefined ? {} : { isPickingOver: opts.detail.isPickingOver }),
     ...(opts.progress === undefined ? {} : { progress: opts.progress }),
     entriesPerContest: opts.entriesPerContest,
-    startsAt: opts.startsAt?.toISOString() ?? null,
+    locksAt: opts.times?.locksAt?.toISOString() ?? null,
+    startsAt: opts.times?.startsAt?.toISOString() ?? null,
     endsAt: contest.endsAt?.toISOString() ?? null,
     drawnAt: contest.drawnAt?.toISOString() ?? null,
     createdAt: contest.createdAt.toISOString(),
@@ -300,7 +302,7 @@ export interface ContestEntrySummaryRow {
 export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
+  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; times: ContestTimes | null; entriesOpen?: boolean; canEnter?: boolean; canWithdraw?: boolean; canEditPicks?: boolean; canManage?: boolean },
   detail?: ContestEntrySummaryRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
@@ -320,8 +322,8 @@ export function toContestListResponse(
     currentSlotIds: ReadonlyMap<string, string>;
     /** Each live weekly contest's slot taking picks now (`findOpenPickSlots`), by contest id. */
     openPickSlotIds: ReadonlyMap<string, string>;
-    /** Each contest's computed start (`findContestStarts`), by contest id. */
-    starts: ReadonlyMap<string, Date | null>;
+    /** Each contest's lock and first start (`findContestTimes`), by contest id. */
+    times: ReadonlyMap<string, ContestTimes>;
     /** Whether the viewer can start an entry in each contest now (#2633), by contest id. */
     canEnter: ReadonlyMap<string, boolean>;
     /** The ids of the contests taking entries now (#2881, `filterEntriesOpen`). */
@@ -339,7 +341,7 @@ export function toContestListResponse(
       progress: counts.progress.get(c.id) ?? null,
       currentSlotId: counts.currentSlotIds.get(c.id) ?? null,
       openPickSlotId: counts.openPickSlotIds.get(c.id) ?? null,
-      startsAt: counts.starts.get(c.id) ?? null,
+      times: counts.times.get(c.id) ?? null,
     })),
   };
 }

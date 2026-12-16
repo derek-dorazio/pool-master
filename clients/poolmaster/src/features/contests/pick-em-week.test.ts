@@ -3,7 +3,6 @@ import {
   confidenceOptions,
   confidencePicks,
   describeMatchup,
-  firstKickoff,
   isPlayoffSurvivor,
   teamUsedInWeek,
   shownSeasonWeek,
@@ -12,7 +11,7 @@ import {
   teamSpread,
   weekSubmitHint,
 } from './pick-em-week';
-import { NFL_TEAMS, WEEK_1_START, pickEmWeekFixture, playoffSurvivorFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
+import { NFL_TEAMS, pickEmWeekFixture, playoffSurvivorFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { awayAtHomeSides, neutralSides } from './test/game-pick-sides';
 
 const id = (team: { sportEventParticipantId: string }) => team.sportEventParticipantId;
@@ -45,10 +44,6 @@ describe('pick\'em week helpers', () => {
     expect(teamSpread({ againstTheSpread: true }, { sides: awayAtHomeSides(NFL_TEAMS.bills, NFL_TEAMS.chiefs) }, NFL_TEAMS.bills)).toBeNull();
   });
 
-  it('finds the week\'s first kickoff whatever order the games come in, and none for a week with no games', () => {
-    expect(firstKickoff(week1Games())).toBe(WEEK_1_START);
-    expect(firstKickoff([])).toBeNull();
-  });
 
   it('finds the tiebreaker game the server names, and none when it names none', () => {
     expect(tiebreakerGame(pickEmWeekFixture())?.sportEventRoundMatchId).toBe('match-1');

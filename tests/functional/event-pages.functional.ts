@@ -99,7 +99,8 @@ describe('SDK Functional: event pages (#1007)', () => {
     const squares = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, contestType: ContestType.SQUARES } })).data);
     const filtered = expectDefined(squares.eventPages.find((listed) => listed.urlSegment === 'championship-weekend'));
     expect(squares.eventPages.every((listed) => listed.offers.length > 0 && listed.offers.every((offer) => offer.template.contestType === ContestType.SQUARES))).toBe(true);
-    expect(filtered.offers.map((offer) => [offer.scoringProfile, Number.isNaN(Date.parse(offer.closesAt))])).toEqual(filtered.offers.map(() => [null, false]));
+    // A squares offer always names its next game's lock (#3079): with none left it is not offered.
+    expect(filtered.offers.map((offer) => [offer.scoringProfile, offer.closesAt !== null && !Number.isNaN(Date.parse(offer.closesAt))])).toEqual(filtered.offers.map(() => [null, true]));
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND at the sport\'s old long address, now that football\'s pages live under /play/football', async () => {

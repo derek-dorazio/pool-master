@@ -20,7 +20,7 @@ export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto
       endDate: view.nextSlot.endDate?.toISOString() ?? null,
       hasStarted: view.nextSlot.hasStarted,
     },
-    closesAt: view.closesAt.toISOString(),
+    closesAt: view.closesAt?.toISOString() ?? null,
     scoringProfile: view.scoringProfile === null
       ? null
       : { code: view.scoringProfile.code, weights: view.scoringProfile.weights.map((weight) => ({ stat: weight.stat, points: weight.points, perUnits: weight.perUnits })) },

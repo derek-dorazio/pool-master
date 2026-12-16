@@ -370,18 +370,39 @@ describe('Commissioner tools › Contests › one contest', () => {
     // Two submitted entries, both team-1's, and team-2's draft: as the contest read counts them (#1197).
     primeMocks({
       contest: buildContest({ status: 'OPEN', entryCount: 2, enteredSquadCount: 1, allEntryCount: 3 }),
-      managedContest: buildManagedContest({ status: 'OPEN' }),
+      managedContest: buildManagedContest({
+        status: 'OPEN',
+        squadsYetToEnter: [
+          { squadId: 'team-2', name: 'Started Sharks', hasUnsubmittedEntry: true },
+          { squadId: 'team-3', name: 'Absent Ants', hasUnsubmittedEntry: false },
+        ],
+      }),
     });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
 
     expect(await screen.findByText('1 of 3 members have entered')).toBeInTheDocument();
+    // Who to chase, as the API names them (#3437): a team that started an entry says so.
+    expect(screen.getByTestId('contest-yet-to-enter')).toHaveTextContent('Yet to enter: Started Sharks (started) and Absent Ants');
     // The active team count comes with the league context, not from the team list.
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('contest-stat-entries')).toHaveTextContent('2');
     expect(screen.getByTestId('contest-stat-teams-to-go')).toHaveTextContent('2');
     expect(screen.getByRole('link', { name: 'View in league' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
     expect(screen.queryByTestId('manage-contest-danger-zone')).not.toBeInTheDocument();
+  });
+
+  it('tells the commissioner entries close at the contest\'s lock the API sends, never its first game\'s start', async () => {
+    primeMocks({
+      contest: buildContest({ status: 'OPEN', startsAt: '2099-04-09T12:40:00.000Z', locksAt: '2099-04-08T12:00:00.000Z' }),
+      managedContest: buildManagedContest({ status: 'OPEN' }),
+    });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    fireEvent.click(await screen.findByTestId('contest-status-card-help'));
+    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('Entries close 4/8/2099, 8:00 AM EDT');
+    expect(screen.getByTestId('contest-status-card-help-callout')).not.toHaveTextContent('8:40');
   });
 
   it('says members can enter now, with no entry stats, for an open contest whose read carries no entry counts', async () => {
@@ -1129,7 +1150,7 @@ describe('Commissioner tools › Contests › one bracket contest', () => {
     await waitFor(() => expect(screen.getByTestId('manage-contest-rules')).toHaveTextContent('Fill in the whole bracket before the first game'));
     expect(screen.getByTestId('contest-readiness-can-open')).toHaveAttribute('data-met', 'true');
     fireEvent.click(screen.getByTestId('contest-status-card-help'));
-    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until the opening tip-off');
+    expect(screen.getByTestId('contest-status-card-help-callout')).toHaveTextContent('members can enter until entries close, just before the opening tip-off');
   });
 });
 

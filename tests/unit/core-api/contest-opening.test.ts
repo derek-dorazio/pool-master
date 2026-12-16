@@ -115,15 +115,21 @@ describe('contestOpening', () => {
     expect((await contestOpening(reader(underWay, { squaresKickoff: null }), 'event-1', SQUARES, NOW)).opening).toBe(ContestOpening.CLOSED);
   });
 
-  it('says when the setup closes: the event\'s start, the next squares kickoff; none once CLOSED (#1181)', async () => {
+  it('says when the setup closes: the lock of the slot it starts at, the next squares game\'s lock; none once CLOSED (#1181, #3079)', async () => {
     const kickoff = new Date('2027-01-11T01:15:00.000Z');
     const underWay = event({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER });
 
-    expect(await contestOpening(reader(event({ status: SportEventStatus.DRAFT })), 'event-1', TIERED, NOW))
+    expect(await contestOpening(reader(event({ status: SportEventStatus.DRAFT }), { slots: [FIRST_ROUND_AHEAD] }), 'event-1', { ...TIERED, ...AT_FIRST_ROUND }, NOW))
       .toEqual({ opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.EVENT_NOT_RELEASED, closesAt: LATER });
-    expect((await contestOpening(reader(event()), 'event-1', BRACKET, NOW)).closesAt).toEqual(LATER);
+    expect((await contestOpening(reader(event(), { slots: [FIRST_ROUND_AHEAD] }), 'event-1', { ...BRACKET, ...AT_FIRST_ROUND }, NOW)).closesAt).toEqual(LATER);
     expect((await contestOpening(reader(underWay, { squaresKickoff: kickoff }), 'event-1', SQUARES, NOW)).closesAt).toEqual(kickoff);
     expect(await contestOpening(reader(event({ startDate: EARLIER })), 'event-1', TIERED, NOW)).toEqual({ opening: ContestOpening.CLOSED, reason: ContestOpeningReason.EVENT_STARTED, closesAt: null });
+  });
+
+  it('names no close, never the event\'s start, while the slot it starts at has no lock yet, and with no start slot', async () => {
+    const undated = slot('round-of-64-2027', SeasonSlotStatus.SCHEDULED, null);
+    expect((await contestOpening(reader(event(), { slots: [undated] }), 'event-1', { ...BRACKET, ...AT_FIRST_ROUND }, NOW)).closesAt).toBeNull();
+    expect((await contestOpening(reader(event()), 'event-1', BRACKET, NOW)).closesAt).toBeNull();
   });
 });
 
@@ -154,10 +160,11 @@ describe('contestOpening holds a field contest for the teams of the slot it star
   const AT_DIVISIONAL = { startSlot: { seasonSlotId: 'divisional-2027', slotDefinitionId: 'divisional' } };
   /** A playoff whose Divisional round follows the Wild Card round, so its teams come from those games. */
   const playoffs = (overrides: Partial<ContestCreateSportEventState> = {}) => event({ slotDefinitionIds: ['wild-card', 'divisional', 'conference'], ...overrides });
+  const DIVISIONAL_AHEAD = slot('divisional-2027', SeasonSlotStatus.SCHEDULED, LATER);
 
   it('is NOT_YET for a tiered, budget or sweepstakes contest on a slot whose teams wait on earlier games', async () => {
     for (const contestType of [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW]) {
-      const window = await contestOpening(reader(playoffs(), { slotFieldDecided: false }), 'event-1', { contestType, ...AT_DIVISIONAL }, NOW);
+      const window = await contestOpening(reader(playoffs(), { slotFieldDecided: false, slots: [DIVISIONAL_AHEAD] }), 'event-1', { contestType, ...AT_DIVISIONAL }, NOW);
       expect([contestType, window.opening, window.reason, window.closesAt]).toEqual([contestType, ContestOpening.NOT_YET, ContestOpeningReason.FIELD_NOT_DECIDED, LATER]);
     }
   });
@@ -192,7 +199,7 @@ describe('contestOpening for a contest picking players (#2030)', () => {
   const playoffs = () => event({ slotDefinitionIds: ['wild-card', 'divisional', 'conference'] });
 
   it('is NOT_YET for a Clutch Card until the slot it starts at holds its player tier set, and asks about that slot', async () => {
-    const ask = reader(playoffs(), { playerSetBuilt: false });
+    const ask = reader(playoffs(), { playerSetBuilt: false, slots: [slot('divisional-2027', SeasonSlotStatus.SCHEDULED, LATER)] });
     const window = await contestOpening(ask, 'event-1', { contestType: ContestType.CLUTCH_CARD, ...AT_DIVISIONAL }, NOW);
 
     expect([window.opening, window.reason, window.closesAt]).toEqual([ContestOpening.NOT_YET, ContestOpeningReason.PICKS_NOT_TIERED, LATER]);

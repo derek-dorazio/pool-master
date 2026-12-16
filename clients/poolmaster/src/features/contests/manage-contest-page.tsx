@@ -179,6 +179,7 @@ export function ManageContestPage() {
         configuration={configuration}
         contest={contest}
         openBlockedBy={managedContest.openBlockedBy}
+        squadsYetToEnter={managedContest.squadsYetToEnter}
         event={event}
         leagueCode={leagueCode}
         teamCount={activeTeamCount}

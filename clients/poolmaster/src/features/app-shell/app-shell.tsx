@@ -14,6 +14,7 @@ import { AccountMenu } from "@/features/account/account-menu";
 import { MY_ACCOUNT_PATH } from "@/features/account/user-routing";
 import { formatUserInitials } from "@/features/account/user-name";
 import { CreateLeagueModal } from "@/features/leagues/create-league-modal";
+import { JoinLeagueModal } from "@/features/leagues/join-league-modal";
 import { buildCreateLeagueDestination } from "@/features/leagues/create-league-form";
 import { buildLeagueAdminPath } from "@/features/leagues/league-routing";
 import { LeagueMenuBar } from "@/features/leagues/league-menu-bar";
@@ -47,6 +48,7 @@ export function AppShell() {
   });
   const activeLeagueCode = leagueCode ?? null;
   const isCreateLeagueOpen = searchParams.get("createLeague") === "1";
+  const isJoinLeagueOpen = searchParams.get("joinLeague") === "1";
   // Commissioner tools has its own area header, so the member menu stands down there.
   const isCommissionerToolsRoute = Boolean(
     activeLeagueCode
@@ -82,6 +84,26 @@ export function AppShell() {
     );
     const nextParams = new URLSearchParams(searchParams);
     nextParams.delete("createLeague");
+    setSearchParams(nextParams, { replace: true });
+  }
+
+  /** Join a league by code (#3436), opened from the league selector like Create league. */
+  function setJoinLeagueOpen(isOpen: boolean) {
+    logger.debug(
+      {
+        action: isOpen ? "appShell.joinLeagueModal.opened" : "appShell.joinLeagueModal.closed",
+        data: {
+          from: location.pathname,
+        },
+      },
+      isOpen ? "Opened join-league modal from app shell" : "Closed join-league modal from app shell",
+    );
+    const nextParams = new URLSearchParams(searchParams);
+    if (isOpen) {
+      nextParams.set("joinLeague", "1");
+    } else {
+      nextParams.delete("joinLeague");
+    }
     setSearchParams(nextParams, { replace: true });
   }
 
@@ -158,6 +180,7 @@ export function AppShell() {
                 commissionerLeagueIds={commissionerLeagueIds}
                 leagues={leagues ?? []}
                 onCreateLeague={openCreateLeague}
+                onJoinLeague={() => setJoinLeagueOpen(true)}
                 onNavigate={(path) => {
                   logger.info(
                     {
@@ -249,6 +272,9 @@ export function AppShell() {
         </Text>
       </footer>
 
+      {shouldLoadLeagueShell ? (
+        <JoinLeagueModal isOpen={isJoinLeagueOpen} onClose={() => setJoinLeagueOpen(false)} />
+      ) : null}
       {shouldLoadLeagueShell ? (
         <CreateLeagueModal
           isOpen={isCreateLeagueOpen}

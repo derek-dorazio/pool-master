@@ -250,7 +250,20 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
       <div className="space-y-5">
         {invitationState}
         {invitationCard}
-        {acceptMutation.isError ? (
+        {/* The API refuses a join by someone already in the league (#3436): say which league, and go there. */}
+        {acceptMutation.isError && invitationQuery.data && hasErrorCode(acceptMutation.error, 'LEAGUE_ALREADY_MEMBER') ? (
+          <Notice
+            action={(
+              <LinkButton size="sm" to={buildLeaguePath(invitationQuery.data.league.leagueCode)} variant="secondary">
+                {displayString('page.leagues.joinLeagueGoToLeague', { name: invitationQuery.data.league.name })}
+              </LinkButton>
+            )}
+            data-testid="join-league-already-member"
+            tone="info"
+          >
+            {displayString('page.leagues.joinLeagueAlreadyMember', { name: invitationQuery.data.league.name })}
+          </Notice>
+        ) : acceptMutation.isError ? (
           <Notice data-testid="join-league-accept-error" tone="danger">
             {extractErrorMessage(acceptMutation.error, { fallback: displayString('page.leagues.joinLeagueAcceptFailed') })}
           </Notice>

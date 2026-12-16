@@ -13318,6 +13318,11 @@ export const zContestManagementDetailDto = z.object({
         'FIELD_NOT_DECIDED',
         'PICKS_NOT_TIERED'
     ]).nullable(),
+    squadsYetToEnter: z.array(z.object({
+        squadId: z.uuid(),
+        name: z.string(),
+        hasUnsubmittedEntry: z.boolean()
+    })),
     canEditRules: z.boolean(),
     canChangeCoverage: z.boolean(),
     canChangeBoxLimit: z.boolean(),
@@ -13923,6 +13928,11 @@ export const zContestManagementResponse = z.object({
             'FIELD_NOT_DECIDED',
             'PICKS_NOT_TIERED'
         ]).nullable(),
+        squadsYetToEnter: z.array(z.object({
+            squadId: z.uuid(),
+            name: z.string(),
+            hasUnsubmittedEntry: z.boolean()
+        })),
         canEditRules: z.boolean(),
         canChangeCoverage: z.boolean(),
         canChangeBoxLimit: z.boolean(),
@@ -15543,6 +15553,7 @@ export const zContestDto = z.object({
         ])
     }).nullish(),
     entriesPerContest: z.int().gte(1).lte(9007199254740991).nullable(),
+    locksAt: z.iso.datetime().nullish(),
     startsAt: z.iso.datetime().nullish(),
     endsAt: z.iso.datetime().nullish(),
     drawnAt: z.iso.datetime().nullish(),
@@ -16193,6 +16204,7 @@ export const zContestResponse = z.object({
             ])
         }).nullish(),
         entriesPerContest: z.int().gte(1).lte(9007199254740991).nullable(),
+        locksAt: z.iso.datetime().nullish(),
         startsAt: z.iso.datetime().nullish(),
         endsAt: z.iso.datetime().nullish(),
         drawnAt: z.iso.datetime().nullish(),
@@ -16328,6 +16340,7 @@ export const zContestListResponse = z.object({
             ])
         }).nullish(),
         entriesPerContest: z.int().gte(1).lte(9007199254740991).nullable(),
+        locksAt: z.iso.datetime().nullish(),
         startsAt: z.iso.datetime().nullish(),
         endsAt: z.iso.datetime().nullish(),
         drawnAt: z.iso.datetime().nullish(),
@@ -16942,7 +16955,6 @@ export const zGamePicksResponse = z.object({
         }))
     }).nullable(),
     status: z.enum(['DRAFT', 'SUBMITTED']),
-    picksCloseInRound: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
     ownEntry: z.boolean(),
     canSubmit: z.boolean(),
     missedWeek: z.boolean(),
@@ -16994,6 +17006,7 @@ export const zGamePicksResponse = z.object({
         isFinal: z.boolean(),
         kickoff: z.iso.datetime(),
         kickoffScheduled: z.boolean(),
+        locksAt: z.iso.datetime().nullable(),
         status: z.enum([
             'SCHEDULED',
             'IN_PROGRESS',
@@ -17274,6 +17287,7 @@ export const zGamePickPreviewResponse = z.object({
         isFinal: z.boolean(),
         kickoff: z.iso.datetime(),
         kickoffScheduled: z.boolean(),
+        locksAt: z.iso.datetime().nullable(),
         status: z.enum([
             'SCHEDULED',
             'IN_PROGRESS',
@@ -24017,7 +24031,7 @@ export const zEventPageOfferDto = z.object({
         endDate: z.iso.datetime().nullable(),
         hasStarted: z.boolean()
     }),
-    closesAt: z.iso.datetime(),
+    closesAt: z.iso.datetime().nullable(),
     scoringProfile: z.object({
         code: z.string(),
         weights: z.array(z.object({
@@ -24392,7 +24406,7 @@ export const zEventPageDto = z.object({
             endDate: z.iso.datetime().nullable(),
             hasStarted: z.boolean()
         }),
-        closesAt: z.iso.datetime(),
+        closesAt: z.iso.datetime().nullable(),
         scoringProfile: z.object({
             code: z.string(),
             weights: z.array(z.object({
@@ -24769,7 +24783,7 @@ export const zEventPageResponse = z.object({
                 endDate: z.iso.datetime().nullable(),
                 hasStarted: z.boolean()
             }),
-            closesAt: z.iso.datetime(),
+            closesAt: z.iso.datetime().nullable(),
             scoringProfile: z.object({
                 code: z.string(),
                 weights: z.array(z.object({
@@ -25141,7 +25155,7 @@ export const zEventPageResponse = z.object({
                 endDate: z.iso.datetime().nullable(),
                 hasStarted: z.boolean()
             }),
-            closesAt: z.iso.datetime(),
+            closesAt: z.iso.datetime().nullable(),
             scoringProfile: z.object({
                 code: z.string(),
                 weights: z.array(z.object({
@@ -25548,7 +25562,7 @@ export const zEventPageListResponse = z.object({
                 endDate: z.iso.datetime().nullable(),
                 hasStarted: z.boolean()
             }),
-            closesAt: z.iso.datetime(),
+            closesAt: z.iso.datetime().nullable(),
             scoringProfile: z.object({
                 code: z.string(),
                 weights: z.array(z.object({

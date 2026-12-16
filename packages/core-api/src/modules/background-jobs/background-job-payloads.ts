@@ -4,6 +4,7 @@
  */
 
 import type { z } from 'zod';
+import type { PayloadShapeRefusals, PayloadShapesHold } from './payload-shape';
 import { BackgroundJobType, type BackgroundJobScope } from '@poolmaster/shared/domain';
 import { SyncLeagueEventsJobPayloadSchema } from '../events/league-events-sync-job';
 import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests';
@@ -105,6 +106,14 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: SportEventStillDraftEmailsJobPayloadSchema,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: MoveEndedPlansToFreeJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
+
+/**
+ * Every payload holds only ids, moments and cases (#3416): a payload that holds anything else fails
+ * typecheck here, its message the job type, the field and why (`payload-shape.ts`). With two or
+ * more refused at once the compiler prints the refusals' alias instead: hover `PayloadShapesHeld`
+ * to list each by name.
+ */
+export type PayloadShapesHeld = PayloadShapesHold<PayloadShapeRefusals<typeof BACKGROUND_JOB_PAYLOADS>>;
 
 /** What a job of type `T` carries. */
 export type BackgroundJobPayload<T extends BackgroundJobType> = z.infer<(typeof BACKGROUND_JOB_PAYLOADS)[T]>;

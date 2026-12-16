@@ -22,11 +22,10 @@ import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { useContestLeagueCode } from './use-contest-league';
-import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
+import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
   confidencePicks,
-  firstKickoff,
   isEliminated,
   isPlayoffSurvivor,
   isSurvivorWeek,
@@ -83,7 +82,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const shownSlot = weekSlots.find((slot) => slot.contestSeasonSlotId === requestedSlotId) ?? currentSlot(contest) ?? weekSlots.at(0) ?? null;
   const match = contestMatchNoun(contest.sport);
   const participant = contestParticipantNoun(contest.sport);
-  const eventStart = contestEventStart(contest.sport);
 
   const { gamePicksQuery, saveMutation, setTiebreakerDraft, submitMutation, tiebreakerDraft } = useGamePicks({
     action: 'pickEm',
@@ -127,7 +125,6 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   // Whether the week can still change is the API's answer (#2633).
   const canChange = gamePicks.canEdit;
   const isSubmitted = gamePicks.status === ContestEntryStatus.SUBMITTED;
-  const kickoff = firstKickoff(gamePicks.games);
   const isSurvivor = isSurvivorWeek(gamePicks);
   const isOut = isEliminated(gamePicks);
   // Every week goes by the name the API gives it, keyed by its covered slot (#2634), never by its
@@ -160,16 +157,16 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   // A save with no picks is the tiebreaker's, from the Name and submit card.
   const pickError = saveMutation.variables?.picks.length === 0 ? null : errorMessage(saveMutation.error, displayString('page.contests.entrySaveFailed'));
 
-  // Each pick locks at its own game's kickoff, so a submitted week says that rather than one time.
+  // Each pick locks at its own game's lock, so a submitted week says that rather than one time.
   const locks = isSurvivor ? displayString('page.contests.pickEmYourPickLocks') : displayString('page.contests.pickEmEachPickLocks');
-  // When the week's picks close, in the words the status line and the card use.
-  const closes = kickoff ? formatDateTimeDisplay(kickoff, displayPreferences) : displayString('page.contests.entryTheEventStart', { eventStart });
+  // When the week's picks close: the shown week's lock, as the API gives it (#3079), in the words the status line and the card use.
+  const closes = shownSlot?.closesAt ? formatDateTimeDisplay(shownSlot.closesAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
   const statusLine = !gamePicks.ownEntry
     ? entryStatusLine({ closes, isOpen: false, status: gamePicks.status })
     : isOut
     ? outLine
     : gamePicks.missedWeek
-    ? isSurvivor ? displayString('page.contests.pickEmMissedOut', { eventStart }) : displayString('page.contests.pickEmMissedNothing', { eventStart })
+    ? isSurvivor ? displayString('page.contests.pickEmMissedOut') : displayString('page.contests.pickEmMissedNothing')
     : entryStatusLine({ closes, isOpen: canChange, locks, status: gamePicks.status });
 
   // The Name and submit card: the name, the tiebreaker while its game is open, and one button.

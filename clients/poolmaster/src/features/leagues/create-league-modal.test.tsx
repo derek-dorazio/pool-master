@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import type { LeagueListCache } from './league-cache';
@@ -347,6 +348,27 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
 
     fireEvent.change(screen.getByTestId('create-league-code'), { target: { value: 'BIGDAWGS7' } });
     await waitFor(() => expect(screen.queryByText('That web address is taken. Try another.')).not.toBeInTheDocument());
+  });
+
+  it('fills the web address while the name is typed, so Create league is already in place before the first click', async () => {
+    createLeagueMock.mockResolvedValue(apiSuccess(createLeagueData(buildLeague({ leagueCode: 'BIGDAWGS', name: 'Big Dawgs' }))));
+    renderModal();
+
+    // No blur: the box must not appear only when the pointer leaves the name for the button.
+    fireEvent.change(screen.getByTestId('create-league-name'), { target: { value: 'Big Dawgs' } });
+
+    expect(await screen.findByTestId('create-league-address')).toBeInTheDocument();
+    expect(screen.getByTestId('create-league-code')).toHaveValue('BIGDAWGS');
+  });
+
+  it('creates the league when Enter is pressed in the league name', async () => {
+    const user = userEvent.setup();
+    createLeagueMock.mockResolvedValue(apiSuccess(createLeagueData(buildLeague({ leagueCode: 'BIGDAWGS', name: 'Big Dawgs' }))));
+    renderModal();
+
+    await user.type(screen.getByTestId('create-league-name'), 'Big Dawgs{Enter}');
+
+    await waitFor(() => expect(createLeagueMock).toHaveBeenCalledWith({ body: { name: 'Big Dawgs', leagueCode: 'BIGDAWGS' } }));
   });
 
   it('says in one line what comes next when the league is a step on the way to a contest', () => {

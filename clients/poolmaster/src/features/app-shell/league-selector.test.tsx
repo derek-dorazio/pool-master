@@ -76,6 +76,19 @@ describe('LeagueSelector', () => {
     );
   });
 
+  it('offers Join another league to a member who already has a league, and asks the shell to open the join form', async () => {
+    const onJoinLeague = vi.fn();
+    const { user } = renderSelector([buildLeague({ id: 'league-1', leagueCode: 'LEAGUE1', name: 'Office Pool' })], 'LEAGUE1', new Set(), { onJoinLeague });
+
+    await user.click(screen.getByTestId('league-selector-toggle'));
+    const join = screen.getByTestId('league-selector-join');
+    expect(join).toHaveTextContent('Join another league');
+    await user.click(join);
+
+    expect(onJoinLeague).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('league-selector-menu')).not.toBeInTheDocument();
+  });
+
   it('marks the current league with a check and the selected accent, and no other league', async () => {
     const { user } = renderSelector([
       buildLeague({ id: 'league-1', leagueCode: 'LEAGUE1', name: 'League One' }),
@@ -203,7 +216,7 @@ function renderSelector(
   leagues: SelectorLeague[],
   activeLeagueCode: string | null = 'LEAGUE1',
   commissionerLeagueIds: ReadonlySet<string> = new Set(),
-  handlers: { onCreateLeague?: () => void; onNavigate?: (path: string) => void } = {},
+  handlers: { onCreateLeague?: () => void; onJoinLeague?: () => void; onNavigate?: (path: string) => void } = {},
 ) {
   const user = userEvent.setup();
   const utils = render(
@@ -213,6 +226,7 @@ function renderSelector(
         commissionerLeagueIds={commissionerLeagueIds}
         leagues={leagues}
         onCreateLeague={handlers.onCreateLeague ?? (() => undefined)}
+        onJoinLeague={handlers.onJoinLeague ?? (() => undefined)}
         onNavigate={handlers.onNavigate ?? (() => undefined)}
       />
     </MemoryRouter>,

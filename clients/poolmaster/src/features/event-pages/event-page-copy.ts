@@ -19,8 +19,6 @@ export interface EventPageCopy {
   eyebrow: string;
   /** The hook line under the name, repeated by the page's ads and tiles. */
   hook: string;
-  /** When picks close, beside the date: "Picks close at the first kickoff". */
-  picksClose: string;
   /** The real league the footer says the page is not affiliated with. */
   leagueName: string;
   /** Each offer's card, by its template's key. */
@@ -54,9 +52,6 @@ export const EVENT_PAGE_COPY: Readonly<Record<string, Readonly<Record<string, Re
         },
         get hook() {
           return displayString('page.eventPages.copyFootballNflChampionshipWeekendHook');
-        },
-        get picksClose() {
-          return displayString('page.eventPages.copyFootballNflChampionshipWeekendPicksClose');
         },
         get leagueName() {
           return displayString('page.eventPages.copyFootballNflChampionshipWeekendLeagueName');
@@ -137,7 +132,6 @@ export function eventPageCopy(page: Pick<EventPageDto, 'sport' | 'sportUrlSegmen
     name: nameFromUrlSegment(page.urlSegment),
     eyebrow: '',
     hook: sportWord(page.sport, 'blurb'),
-    picksClose: displayString('page.eventPages.fallbackPicksClose'),
     leagueName: displayString('page.eventPages.fallbackLeagueName'),
     offers: {},
   };

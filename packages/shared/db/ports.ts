@@ -846,8 +846,22 @@ export interface SeasonSlotOfSeason {
   sportLeagueSeasonId: string;
 }
 
+/** A team of a contest's league that has not entered it (#3437): no entry of it submitted. */
+export interface ContestSquadYetToEnter {
+  squadId: string;
+  name: string;
+  /** It holds an entry with nothing submitted yet: started, not entered. */
+  hasUnsubmittedEntry: boolean;
+}
+
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
+  /**
+   * The active teams of the contest's league with no entry in it that submitted an event (#3437),
+   * the rule `ContestEntryRepository.countForContest` counts entered teams by, by name. Each says
+   * whether it holds an unsubmitted entry. One read; empty for a contest that is gone.
+   */
+  findSquadsYetToEnter(contestId: string): Promise<ContestSquadYetToEnter[]>;
   /** The contest's own row in one read, remembered for the request; null when there is none (#2089). */
   findHeadById(id: string): Promise<ContestHead | null>;
   /** The contests under `ids`, in one read, missing ones left out (#1315). */

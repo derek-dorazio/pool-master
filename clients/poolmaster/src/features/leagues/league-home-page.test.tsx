@@ -163,6 +163,7 @@ function primeMocks({
   entriesByContest = {},
   cups = [] as CupDto[],
   eventStarts = {},
+  locks = {},
   isActive = true,
   hasTeam = true,
   role = 'MEMBER',
@@ -183,6 +184,8 @@ function primeMocks({
   cups?: CupDto[];
   entriesByContest?: Record<string, ReturnType<typeof entry>[]>;
   eventStarts?: Record<string, string>;
+  /** Each contest's lock, by contest id, as the API sends it (#3079); its event's start unless given. */
+  locks?: Record<string, string>;
   isActive?: boolean;
   hasTeam?: boolean;
   role?: 'MEMBER' | 'COMMISSIONER';
@@ -196,14 +199,14 @@ function primeMocks({
       squadMembership: hasTeam ? buildLeagueSquadMember() : null,
     },
   )));
-  // The contest list carries each contest's start (#2015), which is when its entries close: here its event's.
+  // The contest list carries each contest's first start, its event's, and its lock (#3079): the start unless given.
   listContestsMock.mockResolvedValue(apiSuccess({
     contests: contests.map((listed) => {
       const sportEvents = listed.sportEvents.map((sportEvent) => ({
         ...sportEvent,
         startDate: eventStarts[sportEvent.sportEventId] ?? sportEvent.startDate,
       }));
-      return { ...listed, sportEvents, startsAt: sportEvents.at(0)?.startDate ?? null };
+      return { ...listed, sportEvents, startsAt: sportEvents.at(0)?.startDate ?? null, locksAt: listed.id in locks ? locks[listed.id] : sportEvents.at(0)?.startDate ?? null };
     }),
   }));
   getLeagueSquadMock.mockImplementation(getLeagueSquadFrom(
@@ -297,6 +300,19 @@ describe('League Home', () => {
     expect(hero.getByTestId('league-home-hero-sooner-link')).toHaveAccessibleName('RBC Heritage Tiers');
   });
 
+  it('counts an open hero down to the contest\'s lock the API sends, never its first game\'s start', async () => {
+    primeMocks({
+      contests: [contest('sooner', 'RBC Heritage Tiers', 'OPEN', 'event-sooner', 11)],
+      eventStarts: { 'event-sooner': '2026-04-13T02:06:00.000Z' },
+      locks: { sooner: '2026-04-12T14:06:00.000Z' },
+    });
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-sooner'));
+    expect(hero.getByRole('timer')).toHaveAccessibleName('Entries close in 2 days 2 hours 6 minutes');
+  });
+
   it('offers Edit picks and Add entry on an open hero once the team is in, saying which entry is in', async () => {
     primeMocks({
       contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN')],
@@ -309,6 +325,22 @@ describe('League Home', () => {
     expect(await hero.findByRole('link', { name: 'Edit picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/open-1/entries/open-1-team-1');
     expect(hero.getByRole('button', { name: 'Add entry' })).toBeInTheDocument();
     expect(hero.getByTestId('league-home-hero-open-1-note')).toHaveTextContent('team-1 entry is in');
+  });
+
+  it('shows a View contest button on an open hero, before and after the team enters, so the contest page is one visible tap away', async () => {
+    primeMocks({
+      contests: [contest('open-1', 'RBC Heritage Tiers', 'OPEN'), contest('open-2', 'Masters Tiers', 'OPEN')],
+      entriesByContest: { 'open-1': [entry('open-1', 'team-1')] },
+    });
+
+    renderLeagueHome();
+
+    const entered = within(await screen.findByTestId('league-home-hero-open-1'));
+    await entered.findByRole('link', { name: 'Edit picks' });
+    expect(entered.getByRole('link', { name: 'View contest' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/open-1');
+    const notEntered = within(await screen.findByTestId('league-home-hero-open-2'));
+    await notEntered.findByRole('button', { name: 'Make your picks' });
+    expect(notEntered.getByRole('link', { name: 'View contest' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/open-2');
   });
 
   it('offers to finish the picks on a hero when the team has an entry it has not submitted', async () => {
