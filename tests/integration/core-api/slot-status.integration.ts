@@ -80,7 +80,7 @@ async function week(games: number, status: 'SCHEDULED' | 'DRAFT' = 'SCHEDULED', 
       { sideNumber: 1, sportEventParticipantId: row(index * 2 + 1), homeAway: HomeAway.AWAY },
       { sideNumber: 2, sportEventParticipantId: row(index * 2), homeAway: HomeAway.HOME },
     ],
-    isNeutralSite: false, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+    isNeutralSite: false, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
   })));
   // The Games lock from their kickoffs, as the job the bracket's write queues locks them (#3078).
   await refreshEventLockRows(prisma, [event.id]);

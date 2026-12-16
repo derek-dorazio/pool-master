@@ -86,7 +86,7 @@ export class MockContestFeedAdapter implements SportDataProvider, ProviderPayloa
   private readonly scenarioIdByExternalId = new Map<string, string>();
 
   /** It reads every league a test names. */
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
 

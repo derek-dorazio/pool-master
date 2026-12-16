@@ -3,7 +3,7 @@ import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
-import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
+import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, poolmasterTestProvider, providerRowOf } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
 
 /** The provider rows in memory, with the repository's answers. */
@@ -12,6 +12,10 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
   return {
     findAll: () => Promise.resolve(rows),
     findById: (id) => Promise.resolve(rows.find((row) => row.id === id) ?? null),
+    findByCode: (code) => Promise.resolve(rows.find((row) => row.code === code) ?? null),
+    findEnabled: () => Promise.resolve(rows.filter((row) => row.isEnabled).map((row) => ({ ...row, leagues: row.leagues.filter((league) => league.isEnabled) }))),
+    findLeagueById: (id) => Promise.resolve(rows.flatMap((row) => row.leagues.filter((league) => league.id === id).map((league) => ({ provider: providerRowOf(row), league })))[0] ?? null),
+    findLeagueByCode: (code, leagueCode) => Promise.resolve(rows.filter((row) => row.code === code).flatMap((row) => row.leagues.filter((league) => league.code === leagueCode).map((league) => ({ provider: providerRowOf(row), league })))[0] ?? null),
     createIfMissing: (provider) => {
       const existing = rows.find((row) => row.code === provider.code);
       if (existing !== undefined) return Promise.resolve(existing);

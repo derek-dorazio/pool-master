@@ -1,7 +1,7 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -892,7 +892,7 @@ describe('Provider game slate (#1728)', () => {
   describe('a root admin\'s load of the provider\'s seeds (10h.2c.4)', () => {
     /** The provider's seeds the stand-in answers: each fixture's teams by feed id, seed for seed. */
     let providerSeeds: { externalId: string; seed: number; groupValue: string | null }[] = [];
-    const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeagueCode: string; providerSeasonId: string }) => Promise.resolve(providerSeeds));
+    const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeague: ProviderLeagueWithProvider; providerSeasonId: string }) => Promise.resolve(providerSeeds));
     beforeAll(() => getProviderRegistry().register(fakeSportDataProvider({ providerId: PROVIDER, getPlayoffSeeds })));
     const load = (seasonSlotId: string, viewer: { headers: Record<string, string> }) => getApp().inject({
       method: 'POST', url: `/api/v1/events/season-slots/${seasonSlotId}/bracket-seats/provider-seeds`, headers: viewer.headers, payload: {},
@@ -910,7 +910,7 @@ describe('Provider game slate (#1728)', () => {
 
       const slot = okBody(response, SeasonSlotBracketSeatsResponseSchema).slot;
       expect(getPlayoffSeeds).toHaveBeenCalledTimes(1);
-      expect(getPlayoffSeeds).toHaveBeenCalledWith(Sport.FOOTBALL, { providerLeagueCode: 'nfl', providerSeasonId: '2026' });
+      expect(getPlayoffSeeds).toHaveBeenCalledWith(Sport.FOOTBALL, { providerLeague: expect.objectContaining({ league: expect.objectContaining({ code: 'nfl', isEnabled: true }), provider: expect.objectContaining({ code: 'BALLDONTLIE', isEnabled: true }) }), providerSeasonId: '2026' });
       expect(slot.providerSeeds).toBe('SENT');
       const participantOfRow = new Map((await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } })).map((each) => [each.id, each.participantId]));
       expect(slot.seats.map((seat) => [seat.seed, seat.participantId])).toEqual([[1, participantOfRow.get(row.get(1) ?? '')], [2, participantOfRow.get(row.get(2) ?? '')], [3, participantOfRow.get(row.get(3) ?? '')], [4, null]]);

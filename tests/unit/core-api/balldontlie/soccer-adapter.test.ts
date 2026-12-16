@@ -3,7 +3,7 @@ import { EventGrouping, ProviderGameState, Sport, type ProviderPlace } from '../
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
-import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
+import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { post, reg, mappedSeasonTypes } from '../../../support/provider-places';
 
@@ -71,9 +71,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   global.fetch = api.fetch;
   let clock = now;
   const adapter = new BalldontlieAdapter({
-    connection: () => ({ baseUrl: 'https://api.balldontlie.io', requestsPerMinute: 600 }),
     apiKey: API_KEY,
-    leagues: BALLDONTLIE_TEST_LEAGUES,
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });
@@ -107,7 +105,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeagueCode: 'epl', seasonTypes: mappedSeasonTypes('epl'), providerSeasonId: '2026' });
+      const events = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeague: balldontlieLeague('epl'), seasonTypes: mappedSeasonTypes('epl'), providerSeasonId: '2026' });
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([['2026', undefined]]);
       expect(eplRequests(harness.api)).toEqual(['/epl/v2/matches?season=2026&per_page=100']);
@@ -117,7 +115,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      await expect(harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2026-11-25T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeagueCode: 'epl', seasonTypes: mappedSeasonTypes('epl') })).rejects.toThrow('by Season');
+      await expect(harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2026-11-25T00:00:00Z'), to: new Date('2026-12-31T23:59:59Z') }, { providerLeague: balldontlieLeague('epl'), seasonTypes: mappedSeasonTypes('epl') })).rejects.toThrow('by Season');
       expect(eplRequests(harness.api)).toEqual([]);
     });
 
@@ -125,7 +123,7 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
       const harness = setup(defaultRoutes, Date.UTC(2027, 5, 30));
       restore = harness.restore;
 
-      await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeagueCode: 'epl', seasonTypes: mappedSeasonTypes('epl'), providerSeasonId: '2026' });
+      await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeague: balldontlieLeague('epl'), seasonTypes: mappedSeasonTypes('epl'), providerSeasonId: '2026' });
 
       expect(eplRequests(harness.api).map((line) => /season=(\d+)/.exec(line)?.[1])).toEqual(['2026']);
     });
@@ -166,8 +164,8 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
 
     const season = { providerSeasonId: '2025' };
     const teams = [
-      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeagueCode: 'epl', ...season }),
-      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeagueCode: 'worldcup', ...season }),
+      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeague: balldontlieLeague('epl'), ...season }),
+      ...await harness.adapter.getLeagueParticipants(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup'), ...season }),
     ];
 
     expect(teams).toHaveLength(14);
@@ -220,7 +218,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    await expect(harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2021-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeagueCode: 'worldcup', seasonTypes: mappedSeasonTypes('worldcup') })).rejects.toThrow('by Season');
+    await expect(harness.adapter.getUpcomingEvents(Sport.SOCCER, { from: new Date('2021-01-01T00:00:00Z'), to: new Date('2026-12-31T00:00:00Z') }, { providerLeague: balldontlieLeague('worldcup'), seasonTypes: mappedSeasonTypes('worldcup') })).rejects.toThrow('by Season');
     expect(worldCupRequests(harness.api)).toEqual([]);
   });
 
@@ -228,7 +226,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const named = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeagueCode: 'worldcup', seasonTypes: mappedSeasonTypes('worldcup'), providerSeasonId: '2022' });
+    const named = await harness.adapter.getUpcomingEvents(Sport.SOCCER, undefined, { providerLeague: balldontlieLeague('worldcup'), seasonTypes: mappedSeasonTypes('worldcup'), providerSeasonId: '2022' });
     expect(named.map((event) => event.externalId)).toEqual(['2022']);
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2022&per_page=100']);
   });
@@ -284,7 +282,7 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     const harness = setup({ ...defaultRoutes, '/fifa/worldcup/v1/group_standings': () => ({ body: readBalldontlieFixture('fifa', 'group-standings-2026.json') }) });
     restore = harness.restore;
 
-    const seeds = await harness.adapter.getPlayoffSeeds(Sport.SOCCER, { providerLeagueCode: 'worldcup', providerSeasonId: '2026' });
+    const seeds = await harness.adapter.getPlayoffSeeds(Sport.SOCCER, { providerLeague: balldontlieLeague('worldcup'), providerSeasonId: '2026' });
 
     expect(seeds).toEqual([
       { externalId: '15', seed: 1, groupValue: 'A' }, { externalId: '16', seed: 2, groupValue: 'A' },

@@ -4,7 +4,7 @@
  * the head-to-head family.
  */
 
-import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, FactSource, GamePeriodScore, HomeAway, LockTime, MatchEnding, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundSlot, StartPrecision } from '../domain';
 
 /** One side of a match being created (#2046): its fixed number, its team or none yet, and where it plays Game 1. */
 export interface MatchSideWrite {
@@ -34,6 +34,11 @@ export interface SportEventRoundMatchWrite {
   loserAdvancesToSideNumber: number | null;
   /** The seed group the match is played inside; null for none. The caller checks it is the event's competition's. */
   seedGroupId: string | null;
+  /**
+   * Its Game 1's lock, written in the Game's insert (#3376): the lock rule's (`gameLockOf`) for its
+   * kickoff, worked out by the caller; null with no kickoff.
+   */
+  gameOneLock: LockTime | null;
 }
 
 /**

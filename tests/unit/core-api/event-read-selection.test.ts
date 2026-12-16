@@ -1,5 +1,6 @@
 import { EventGrouping, ProviderSeasonType, SlotProviderMatchType, type ProviderEventScope, type ProviderPlace } from '@poolmaster/shared/domain';
 import { eventReadSelectionOf, type EventReadCapabilities } from '../../../packages/core-api/src/modules/ingestion/core/event-read-selection';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 
 // How an event's games are picked out of its league's (#3282): one decision for every adapter.
 
@@ -10,7 +11,7 @@ const SPAN = { startsAt: new Date('2026-06-11T00:00:00.000Z'), endsAt: new Date(
 
 function scope(overrides: Partial<ProviderEventScope> = {}): ProviderEventScope {
   return {
-    providerLeagueCode: 'league',
+    providerLeague: balldontlieLeague('league'),
     providerSeasonId: '2026',
     slotPlaces: [],
     seasonTypes: [ProviderSeasonType.POSTSEASON],

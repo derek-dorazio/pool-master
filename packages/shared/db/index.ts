@@ -226,6 +226,7 @@ export type {
   CurrentSeasonSlot,
   SyncedSlotsRecord,
   EventSlotKickoffs,
+  EventLockRule,
   EventLocks,
   EventLockSlot,
   EventLockGame,
@@ -309,7 +310,7 @@ export type {
   PayerPaymentRecord,
   PaymentPayer,
 } from './billing-ports';
-export type { ProviderSettingsRepository } from './provider-ports';
+export type { ProviderLeagueSettingsWithProvider, ProviderSettingsRepository } from './provider-ports';
 export type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayer, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from './provider-remap-ports';
 export type {
   ProviderSyncFindingLeagueCount,

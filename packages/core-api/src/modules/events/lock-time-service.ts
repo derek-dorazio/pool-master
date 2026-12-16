@@ -9,7 +9,7 @@
  * missing keeps the last lock. A cancelled slot or Game keeps whatever lock it had. Test slots go
  * the same way, from their own starts.
  */
-import type { EventLockGame, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { EventLockGame, EventLockRule, EventLockSlot, EventLocks, LockWrites, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { earliestLock, lockStartOf, lockTimeOf, LockSource, MatchStatus, nextLock, SeasonSlotStatus, type BackgroundJobOutcome, type LockTime } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
@@ -60,9 +60,7 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
     const gameLocks: LockTime[] = [];
     for (const game of slot.games) {
       if (!takesLock(game)) continue;
-      // A kickoff fed as a day only locks by the profile's fallback on that day, not at its midnight (#3068).
-      const candidate = game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), event.profile, event.timeZone);
-      const next = nextLock(game.lock, candidate, now);
+      const next = gameLockOf(game, event, now);
       if (next !== null) games.push({ gameId: game.gameId, ...next });
       const lock = next ?? game.lock;
       if (lock !== null) gameLocks.push(lock);
@@ -73,13 +71,26 @@ function locksToWrite(event: EventLocks, now: Date): Omit<LockWrites, 'jobs'> {
   return { slots, games, now };
 }
 
+/**
+ * The one rule of a Game's lock (#3077): the lock it moves to at `now`, or null when it keeps the
+ * one it has (`nextLock`), or takes none (cancelled or moved). Its league's lead before its
+ * kickoff; a kickoff fed as a day only locks by the profile's fallback on that day, not at its
+ * midnight (#3068). `refreshEventLocks` writes it over stored Games, and a bracket write puts it
+ * in each new Game's insert (#3376), so both paths lock a Game alike.
+ */
+export function gameLockOf(game: Pick<EventLockGame, 'status' | 'moved' | 'kickoff' | 'lock'>, rule: EventLockRule, now: Date): LockTime | null {
+  if (!takesLock(game)) return null;
+  const candidate = game.kickoff === null ? null : lockTimeOf(lockStartOf(game.kickoff), rule.profile, rule.timeZone);
+  return nextLock(game.lock, candidate, now);
+}
+
 /** A Game takes a lock unless it was cancelled or moved to another. */
-function takesLock(game: EventLockGame): boolean {
+function takesLock(game: Pick<EventLockGame, 'status' | 'moved'>): boolean {
   return !game.moved && game.status !== MatchStatus.CANCELLED;
 }
 
 /** The lock a slot's Games, else its posted start, else its window give it now; null with none of them. */
-function slotCandidate(slot: EventLockSlot, gameLocks: readonly LockTime[], event: Pick<EventLocks, 'profile' | 'timeZone'>): LockTime | null {
+function slotCandidate(slot: EventLockSlot, gameLocks: readonly LockTime[], event: EventLockRule): LockTime | null {
   const fromGames = earliestLock(gameLocks);
   if (fromGames !== null) return fromGames;
   if (slot.startsAt !== null) return lockTimeOf({ kind: LockSource.START_TIME, startsAt: slot.startsAt }, event.profile, event.timeZone);

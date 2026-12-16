@@ -6,7 +6,7 @@
  */
 import { BackgroundJobStatus, BackgroundJobType, LeaguePlan, LeaguePlanChangeReason, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, providerRowsAlwaysHeld } from '../../support/in-memory-background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { PlanPreviewNotices } from '../../../packages/core-api/src/modules/notifications';
 import { planPreviewEndingJobHandler } from '../../../packages/core-api/src/modules/notifications/plan-preview-ending-job-handler';
@@ -65,7 +65,7 @@ describe('PlanPreviewNotices', () => {
      */
     const sweep = async (now: Date): Promise<void> => {
       await service.queueDue(now);
-      await new BackgroundJobRunner({ providerRowsHeld: providerRowsAlwaysHeld, now: () => new Date(),
+      await new BackgroundJobRunner({ now: () => new Date(),
         unitOfWork: passThroughUnitOfWork,
         jobs: jobRows,
         handlers: jobHandlers({ LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(service, () => now) }),

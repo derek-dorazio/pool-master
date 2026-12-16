@@ -320,9 +320,11 @@ holding an event as its write left it passes it in, and no step reads it again.
 - **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
   `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
   rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
-- **In transition.** A root admin's bracket write (`SportEventBracketService`) still dates its
-  slots and works out its locks and tiebreaker games by job (`SPORT_EVENT_BRACKET_WRITTEN`), until
-  #3400 writes them with the bracket's rows. A root admin's slot status move
+- **In transition.** A root admin's bracket write (`SportEventBracketService`) writes each new
+  Game's lock in its insert (`gameLockOf`, the owner `refreshEventLocks` also uses, #3376), but
+  still dates its slots, works out its slot locks and tiebreaker games, and moves the locks of
+  Games it re-times, by job (`SPORT_EVENT_BRACKET_WRITTEN`): those are writes per round, which the
+  request budget cannot hold; #2833 owns them. A root admin's slot status move
   (`SlotStatusService.setSlotStatus`) calls the lock, tiebreaker and competition owners itself,
   not through `afterWrite`, whose slot step would move the admin's slot back, until #3389. A sync
   that still commits each write (#3005) derives in a unit of its own. No status is moved by a job:

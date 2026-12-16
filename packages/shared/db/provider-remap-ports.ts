@@ -1,7 +1,10 @@
-import type { BackgroundJobStatus, EventWeekName, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueProviderMapping } from '../domain';
+import type { BackgroundJobStatus, EventWeekName, ProviderSeasonPlace, ProviderSyncFindingReason, Sport, SportLeagueFeedMapping } from '../domain';
 
-/** A provider league mapping a re-map reads (#2032): the league's current one, or the one it will switch to. */
-export interface RemapProviderMapping extends SportLeagueProviderMapping {
+/**
+ * A provider league mapping a re-map reads (#2032): the league's current one, or the one it will
+ * switch to, with the provider league and provider rows its reads of the provider work for (#3383).
+ */
+export interface RemapProviderMapping extends SportLeagueFeedMapping {
   sportLeagueId: string;
   /** Its sport league, as a provider read and a Game's local day need it. */
   sportLeague: { name: string; sport: Sport; timeZone: string };

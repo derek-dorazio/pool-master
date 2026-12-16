@@ -21,6 +21,8 @@ import type {
 import { EventGrouping, ProviderCode, SportEventParticipantStatus, ProviderEventIdKind, ProviderSeasonType } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { reg } from '../../support/provider-places';
+import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
+import { feedScope } from '../../support/balldontlie-feed-scope';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -55,14 +57,9 @@ function emptyLiveScorePersistenceResult() {
   };
 }
 
-/**
- * A real `ProviderRegistry` running this provider (or none), with `all` spied on so a test can
- * count the scheduler's reads of it; the lookups are the registry's own.
- */
+/** A real `ProviderRegistry` with this provider's adapter built (or none); the lookups are the registry's own. */
 function createMockRegistry(provider: SportDataProvider | null): ProviderRegistry {
-  const registry = registryWith(provider);
-  jest.spyOn(registry, 'all');
-  return registry;
+  return registryWith(provider);
 }
 
 class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPayloadDiagnostics {
@@ -70,7 +67,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
   readonly providerName = 'Deferred Provider';
   readonly providerCode = ProviderCode.BALLDONTLIE;
 
-  servesLeague(): boolean {
+  hasReaderFor(): boolean {
     return true;
   }
   private readonly captureStorage = new AsyncLocalStorage<ProviderPayloadCapture[]>();
@@ -163,7 +160,9 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
 
 
 /** A game league's event's place in its provider's schedule (#2182). */
-const WEEK_SCOPE = { providerLeagueCode: 'nfl', providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
+/** A tournament's scope: read by its own id under its league, with no Season. */
+const OWN_ID_SCOPE = feedScope('pga', null);
+const WEEK_SCOPE = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
 
 describe('EventFeedSync', () => {
   let mockProvider: SportDataProvider;
@@ -225,7 +224,7 @@ describe('EventFeedSync', () => {
       const [job] = await scheduler.runEventSync({
         sport: 'GOLF',
         providerId: 'mock-provider',
-        eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: null,
+        eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE,
         kinds: ['FIELD'],
       });
 
@@ -258,7 +257,7 @@ describe('EventFeedSync', () => {
       const registry = createMockRegistry(mockProvider);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
       expect(job.status).toBe('COMPLETED');
       expect(job.errors).toBe(0);
@@ -273,7 +272,7 @@ describe('EventFeedSync', () => {
       const registry = createMockRegistry(provider);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
       expect(job.status).toBe('FAILED');
       expect(job.errors).toBe(1);
@@ -290,7 +289,7 @@ describe('EventFeedSync', () => {
       const logger = fakeLogger();
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date(), logger);
 
-      await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+      await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -323,7 +322,7 @@ describe('EventFeedSync', () => {
       const [job] = await scheduler.runEventSync({
         sport: 'GOLF',
         providerId: 'mock-provider',
-        eventId: 'e1', sportEventId: 'sport-event-e1', scope: null,
+        eventId: 'e1', sportEventId: 'sport-event-e1', scope: OWN_ID_SCOPE,
         kinds: ['SCORES'],
       });
 
@@ -342,7 +341,7 @@ describe('EventFeedSync', () => {
       const request: EventSyncRequest = {
         sport: 'GOLF',
         providerId: 'deferred-provider',
-        eventId: 'evt-ext', sportEventId: 'sport-event-evt-ext', scope: null,
+        eventId: 'evt-ext', sportEventId: 'sport-event-evt-ext', scope: OWN_ID_SCOPE,
         kinds: ['SCORES'],
       };
 
@@ -434,9 +433,9 @@ describe('EventFeedSync', () => {
       });
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
-      expect(provider.getLiveScores).toHaveBeenCalledWith('evt-1', null);
+      expect(provider.getLiveScores).toHaveBeenCalledWith('evt-1', OWN_ID_SCOPE);
       expect(mockCallbacks.onLiveScores).toHaveBeenCalledWith(mockResult, { sportEventId: 'sport-event-evt-1', providerId: 'mock-provider' });
       expect(job.status).toBe('COMPLETED');
       expect(job.recordsProcessed).toBe(1);
@@ -462,7 +461,7 @@ describe('EventFeedSync', () => {
       const registry = createMockRegistry(provider);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
       expect(job.status).toBe('COMPLETED');
       expect(job.recordsProcessed).toBe(0);
@@ -473,7 +472,7 @@ describe('EventFeedSync', () => {
       const registry = createMockRegistry(null);
       const scheduler = new EventFeedSync(registry, mockCallbacks, () => new Date());
 
-      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+      const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
       expect(job.status).toBe('FAILED');
       expect(job.jobType).toBe('EVENT_LIVE_SCORES_SYNC');
@@ -542,11 +541,11 @@ describe('EventFeedSync', () => {
       const jobs = await scheduler.runEventSync({
         sport: 'GOLF',
         providerId: 'mock-provider',
-        eventId: 'masters-2026', sportEventId: 'sport-event-masters-2026', scope: null,
+        eventId: 'masters-2026', sportEventId: 'sport-event-masters-2026', scope: OWN_ID_SCOPE,
         kinds: ['FIELD'],
       });
 
-      expect(provider.getEventDetails).toHaveBeenCalledWith('masters-2026', null);
+      expect(provider.getEventDetails).toHaveBeenCalledWith('masters-2026', OWN_ID_SCOPE);
       expect(mockCallbacks.onEventDetail).not.toHaveBeenCalled();
       expect(jobs).toHaveLength(1);
       expect(jobs[0]).toEqual(expect.objectContaining({
@@ -580,7 +579,7 @@ describe('EventFeedSync job outcomes', () => {
     const callbacks = createMockCallbacks();
     const scheduler = new EventFeedSync(createMockRegistry(null), callbacks, () => new Date());
 
-    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: null, kinds: ['FIELD'] });
+    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE, kinds: ['FIELD'] });
 
     expect(job).toMatchObject({ status: 'FAILED', providerId: 'mock-provider', errorLog: [expect.objectContaining({ error: 'No provider registered' })] });
     expect(callbacks.onEventDetail).not.toHaveBeenCalled();
@@ -590,7 +589,7 @@ describe('EventFeedSync job outcomes', () => {
     const provider = fakeSportDataProvider({ getEventDetails: jest.fn().mockResolvedValue(detail([])) });
     const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
-    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: null, kinds: ['FIELD'] });
+    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'evt-1', sportEventId: 'sport-event-evt-1', scope: OWN_ID_SCOPE, kinds: ['FIELD'] });
 
     expect(job).toMatchObject({
       status: 'COMPLETED',
@@ -603,7 +602,7 @@ describe('EventFeedSync job outcomes', () => {
     const provider = fakeSportDataProvider({ getLiveScores: jest.fn().mockRejectedValue('socket hang up') });
     const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date(), fakeLogger());
 
-    const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+    const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
     expect(job).toMatchObject({ status: 'FAILED', errors: 1, errorLog: [expect.objectContaining({ error: 'socket hang up' })] });
   });
@@ -615,7 +614,7 @@ describe('EventFeedSync job outcomes', () => {
     const provider = fakeSportDataProvider({ getLiveScores: jest.fn().mockResolvedValue(result) });
     const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
-    const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1');
+    const job = await scheduler.pollLiveScores('GOLF', 'mock-provider', 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
 
     expect(job).toMatchObject({ status: 'COMPLETED', recordsProcessed: expected });
   });
@@ -642,21 +641,21 @@ describe('EventFeedSync with two providers running', () => {
     const callbacks = createMockCallbacks();
     const scheduler = new EventFeedSync(registry, callbacks, () => new Date());
 
-    const job = await scheduler.pollLiveScores('GOLF', 'balldontlie', '41', 'sport-event-41');
+    const job = await scheduler.pollLiveScores('GOLF', 'balldontlie', '41', 'sport-event-41', OWN_ID_SCOPE);
 
     expect(job).toMatchObject({ status: 'COMPLETED', providerId: 'balldontlie' });
-    expect(secondary.getLiveScores).toHaveBeenCalledWith('41', null);
+    expect(secondary.getLiveScores).toHaveBeenCalledWith('41', OWN_ID_SCOPE);
     expect(primary.getLiveScores).not.toHaveBeenCalled();
     expect(callbacks.onLiveScores).toHaveBeenCalledWith(liveScores('41'), { sportEventId: 'sport-event-41', providerId: 'balldontlie' });
   });
 
-  it('fails the sync, calling no provider, when the linked provider is not running here', async () => {
+  it('fails the sync, calling no provider, when the event has no feed scope: its league no longer syncs from the provider its feed id names', async () => {
     const { primary, secondary, registry } = twoGolfProviders();
     const scheduler = new EventFeedSync(registry, createMockCallbacks(), () => new Date());
 
-    const job = await scheduler.pollLiveScores('GOLF', 'sportradar', '41', 'sport-event-41');
+    const job = await scheduler.pollLiveScores('GOLF', 'balldontlie', '41', 'sport-event-41', null);
 
-    expect(job).toMatchObject({ status: 'FAILED', providerId: 'sportradar', errorLog: [expect.objectContaining({ error: 'No provider registered' })] });
+    expect(job).toMatchObject({ status: 'FAILED', providerId: 'balldontlie', errorLog: [expect.objectContaining({ error: 'No provider registered' })] });
     expect(secondary.getLiveScores).not.toHaveBeenCalled();
     expect(primary.getLiveScores).not.toHaveBeenCalled();
   });
@@ -673,7 +672,7 @@ describe('EventFeedSync with a provider that keeps its own payloads', () => {
     });
     const scheduler = new EventFeedSync(createMockRegistry(provider), createMockCallbacks(), () => new Date());
 
-    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'e1', sportEventId: 'sport-event-e1', scope: null, kinds: ['SCORES'] });
+    const [job] = await scheduler.runEventSync({ sport: 'GOLF', providerId: 'mock-provider', eventId: 'e1', sportEventId: 'sport-event-e1', scope: OWN_ID_SCOPE, kinds: ['SCORES'] });
 
     expect(clearProviderPayloads).toHaveBeenCalledTimes(1);
     expect(job.providerPayload).toEqual({ rawCaptured: true, rawTruncated: false, raw: kept });
