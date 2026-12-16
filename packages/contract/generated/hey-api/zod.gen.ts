@@ -9599,7 +9599,10 @@ export const zProviderIdentityMappingsResponse = z.object({
         conferences: z.int().gte(-9007199254740991).lte(9007199254740991),
         divisions: z.int().gte(-9007199254740991).lte(9007199254740991),
         seedGroups: z.int().gte(-9007199254740991).lte(9007199254740991),
-        events: z.int().gte(-9007199254740991).lte(9007199254740991)
+        events: z.int().gte(-9007199254740991).lte(9007199254740991),
+        participants: z.int().gte(-9007199254740991).lte(9007199254740991),
+        games: z.int().gte(-9007199254740991).lte(9007199254740991),
+        seasons: z.int().gte(-9007199254740991).lte(9007199254740991)
     })
 });
 
@@ -32200,7 +32203,8 @@ export const zProviderDocument = z.union([
  */
 export const zProviderDocumentLoadResponse = z.object({
     providerDocumentId: z.uuid(),
-    syncsQueued: z.int().gte(1).lte(9007199254740991)
+    syncsQueued: z.int().gte(1).lte(9007199254740991),
+    gamesNotHeld: z.array(z.string())
 });
 
 /**

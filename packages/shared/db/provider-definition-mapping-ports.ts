@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderPlace } from '../domain';
+import type { ParticipantType, ProviderCode, ProviderPlace } from '../domain';
 
 /** A mapping some sync of a league reads, with its provider. */
 export interface LeagueSyncMapping {
@@ -26,6 +26,15 @@ export interface LeagueMappingDefinitions {
    * read by their Season's id there (#2338).
    */
   sportEventIds: readonly string[];
+  /**
+   * The league's participants, each with the providers (Provider row ids) it holds an id at
+   * already (#3288 slice c3): one a provider made from its own document keeps that id there.
+   */
+  participants: readonly { id: string; participantType: ParticipantType; heldAtProviderIds: readonly string[] }[];
+  /** The league's Games not moved to another (#3288 slice c3), by id. */
+  gameIds: readonly string[];
+  /** The league's Seasons, by id (#3288 slice c3): at a provider naming our keys a Season is read by its own id. */
+  seasonIds: readonly string[];
   /** Slot definitions, by key. */
   slots: readonly { id: string; key: string }[];
   /** Positions, by code. */
@@ -52,6 +61,18 @@ export interface ProviderDefinitionMappingRows {
   seedGroups: readonly { sportLeagueCompetitionId: string; seedGroupId: string; providerValue: string }[];
   /** An event and the id the provider reads it by (#3288 slice c). */
   events: readonly { sportEventId: string; externalId: string }[];
+  /**
+   * A participant and the id the provider reads it by (#3288 slice c3), written only at a provider
+   * it holds no id at yet (`heldAtProviderIds`).
+   */
+  participants: readonly { participantId: string; participantType: ParticipantType; externalId: string; heldAtProviderIds: readonly string[] }[];
+  /** A Game and the id the provider reads it by (#3288 slice c3). */
+  games: readonly { gameId: string; externalId: string }[];
+  /**
+   * A Season and the id the provider reads it by (#3288 slice c3), written only where the Season has
+   * no id at that mapping yet: an id a root admin gave it there stays.
+   */
+  seasons: readonly { sportLeagueSeasonId: string; providerSeasonId: string }[];
 }
 
 /** A provider mapping rows are written under, and its provider's row (an event's mapping names the provider too). */
@@ -87,7 +108,8 @@ export interface ProviderDefinitionMappingRepository {
    * kind it added in all. The tables' unique keys decide what is missing: a row whose value the mapping
    * already holds (for a seed group, within its competition, so two competitions sharing a group
    * code each gain their own row, #3386), or (for a seed group only) whose definition already has
-   * its row there, is left as it is and not counted. A slot's rows are keyed by the value alone, so a slot definition that
+   * its row there, is left as it is and not counted. A Season, an event, a participant and a Game
+   * each hold one id per provider (mapping), so one already held there is left as it is. A slot's rows are keyed by the value alone, so a slot definition that
    * already has another row (a name pattern, say) still gains this one: a slot is matched by any
    * of its rows. An event holds one id per provider, so an event the provider already has an id for
    * (its own, from its own load) keeps it and is not counted. Writing the same rows again adds none.

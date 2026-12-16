@@ -4,7 +4,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { ProviderDocumentEventTarget, ProviderDocumentGameTarget, ProviderDocumentLoadTime, ProviderDocumentRepository, ProviderDocumentScope, ProviderDocumentSeasonTarget, ProviderDocumentWrite, StoredProviderDocument } from '@poolmaster/shared/db';
-import { ProviderSyncKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequest, ProviderSyncKind } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { toJsonValue } from './prisma-json-value';
@@ -98,13 +98,13 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
       .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId));
   }
 
-  async findGameTargets(providerLeagueId: string, providerGameIds: readonly string[]): Promise<ProviderDocumentGameTarget[]> {
+  async findGameTargets(providerLeagueId: string, kind: typeof ProviderSyncKind.SCORES | typeof ProviderSyncKind.BOX_SCORES, providerGameIds: readonly string[]): Promise<ProviderDocumentGameTarget[]> {
     if (providerGameIds.length === 0) return [];
     const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
-      where: { externalId: { in: [...providerGameIds] }, sportLeagueProviderMapping: syncingFrom(providerLeagueId, ProviderSyncKind.BOX_SCORES) },
-      select: { sportLeagueId: true, sportEventRoundMatchGameId: true, game: { select: { sportEventId: true } } },
+      where: { externalId: { in: [...providerGameIds] }, game: { movedToGameId: null }, sportLeagueProviderMapping: syncingFrom(providerLeagueId, kind) },
+      select: { sportLeagueId: true, sportEventRoundMatchGameId: true, externalId: true, game: { select: { sportEventId: true } } },
       orderBy: { sportEventRoundMatchGameId: 'asc' },
     });
-    return rows.map((row) => ({ sportLeagueId: row.sportLeagueId, sportEventId: row.game.sportEventId, sportEventRoundMatchGameId: row.sportEventRoundMatchGameId }));
+    return rows.map((row) => ({ sportLeagueId: row.sportLeagueId, sportEventId: row.game.sportEventId, sportEventRoundMatchGameId: row.sportEventRoundMatchGameId, providerGameId: row.externalId }));
   }
 }

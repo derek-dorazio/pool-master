@@ -103,6 +103,12 @@ export interface ProviderEventScope {
    * no such slot.
    */
   dateWindow: { span: ProviderDateSpan | null } | null;
+  /**
+   * The provider's id for each of the event's own Games at the mapping its sync of the kind reads
+   * (#3288): what cuts a document holding a whole Season's games to this event's. A game none of the
+   * event's Games holds an id for is not the event's. Empty for an event with no Game mapped there.
+   */
+  gameExternalIds: readonly string[];
 }
 
 /** A span of time a provider's games are read in: from `startsAt`, inclusive, to `endsAt`, exclusive. */

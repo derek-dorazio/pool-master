@@ -304,7 +304,7 @@ describe('sport league handlers', () => {
     webhooks: { isOn: () => false },
   });
   const identityMappings = {
-    apply: jest.fn((..._args: unknown[]) => Promise.resolve({ slots: 2, positions: 1, conferences: 0, divisions: 0, seedGroups: 0, events: 0 })),
+    apply: jest.fn((..._args: unknown[]) => Promise.resolve({ slots: 2, positions: 1, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 })),
   } satisfies Partial<ProviderIdentityMappingService>;
   const seasonAdmin = {
     propose: mockFn<SeasonAdminService['propose']>(() => Promise.resolve({

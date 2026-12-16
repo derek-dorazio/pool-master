@@ -175,6 +175,8 @@ function feedScope(providerLeague: ProviderLeagueWithProvider, providerSeasonId:
     dateWindow: null,
     weeks: [],
     windows: [],
+    // A vendor's reads never cut by our Games: the check holds none.
+    gameExternalIds: [],
   };
 }
 

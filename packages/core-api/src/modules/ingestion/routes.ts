@@ -172,8 +172,8 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
         + '400 FST_ERR_VALIDATION naming each field that does not fit the kind\'s shape. 404 PROVIDER_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND naming the league code. '
         + '422 PROVIDER_DOCUMENT_SHAPE_VERSION for a shapeVersion that is not the kind\'s current one; PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; PROVIDER_LEAGUE_DISABLED for a provider league that is switched off; '
         + 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the Season id, event read id or game ids the document names (the message names it); '
-        + 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores under an event read id with no FIELD document loaded, which names the games each event takes; '
-        + 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now. A refused load stores nothing. Root admin only.',
+        + 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now, or none of a game scores document\'s games is a Game of them. A refused load stores nothing. '
+        + 'Game scores are synced for each event whose own Games hold an id at the provider league for one of the document\'s games, and each event takes only those games (#3288); a game no Game holds is listed in gamesNotHeld, never placed. Root admin only.',
       operationId: 'loadProviderDocument',
       body: schemaRef('ProviderDocument'),
       response: { 202: schemaRef('ProviderDocumentLoadResponse'), ...errors(400, 404, 413, 422) },
@@ -271,7 +271,9 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
         + 'The job checks the data rows the new provider league must have, matches the league\'s Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. '
         + 'What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for "map to". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. '
         + 'The syncs re-mapped are those named, or every sync the league runs, and they must all read one provider league now (#3288). '
-        + '404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from no provider league, or they sync from that one.',
+        + 'A provider league the sport league is not mapped to yet is mapped first, refused as choosing it for a sync is (404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND); a mapping no switch follows is read by no sync. '
+        + 'A provider league of a provider that names our own keys reads no feed and matches nothing: the job writes the league\'s own ids there (the identity mapping action\'s rows, each only where missing) and raises no finding (#3288). '
+        + '404 SPORT_LEAGUE_NOT_FOUND; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from no provider league, or they sync from that one.',
       operationId: 'queueProviderRemap',
       params: {
         type: 'object',
