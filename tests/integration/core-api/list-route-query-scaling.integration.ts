@@ -48,6 +48,7 @@ import { crownSeasonCompetition } from '../../support/season-champions';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { type SettledPlace, writeSettledStandings, writeSquadFinishes } from '../../support/settled-standings';
 
 // No mocks.
 
@@ -192,13 +193,15 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
         });
         await prisma.contestConfiguration.create({ data: { contestId: contest.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId) } });
       }
+      // Settled places and finishes are the list read's input, not its subject.
+      const places: SettledPlace[] = [];
       for (const [position, squad] of seeded.squads.entries()) {
         const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: squad.name } });
-        // poolmaster-allow-computed-write: settled places are the list read's input, not its subject
-        await prisma.contestEntryStanding.create({ data: { contestId: contest.id, contestEntryId: entry.id, position: position + 1, scoredPickCount: 4, settledAt: endsAt } });
-        if (squares) continue;
-        // poolmaster-allow-computed-write: settled finishes are the list read's input, not its subject
-        await prisma.contestSquadFinish.create({ data: { leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1, rankedEntryCount: seeded.squads.length } });
+        places.push({ contestEntryId: entry.id, position: position + 1, displayPosition: null, scoredPickCount: 4, settledAt: endsAt });
+      }
+      await writeSettledStandings(prisma, contest.id, places);
+      if (!squares) {
+        await writeSquadFinishes(prisma, contest.id, seeded.squads.map((squad, position) => ({ leagueId: seeded.league.id, championshipYear: year, squadId: squad.id, contestId: contest.id, place: position + 1, tiedCount: 1, rankedEntryCount: seeded.squads.length })));
       }
       if (cupPerContest || index === 0) {
         const { sportLeagueId } = edition;

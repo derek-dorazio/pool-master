@@ -19,6 +19,7 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
+import { writeSquadFinishes } from '../../support/settled-standings';
 
 const YEAR = 2026;
 
@@ -90,8 +91,9 @@ async function postgresWorld(): Promise<CupsWorld> {
     squad: async () => (await prisma.squad.create({ data: { leagueId, name: `Cup Squad ${randomUUID().slice(0, 8)}`, createdBy: commissionerId }, select: { id: true } })).id,
     finish: async (contestId, squadId, place) => {
       const contest = await prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
-      // poolmaster-allow-computed-write: a team's finish is the contract case's given; the settlement that ranks it is not what the contract tests
-      await prisma.contestSquadFinish.create({ data: { ...contest, contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4 } });
+      // Settlement writes a contest's finishes together, so the contest's earlier ones go with this one.
+      const earlier = await prisma.contestSquadFinish.findMany({ where: { contestId }, select: { leagueId: true, championshipYear: true, squadId: true, contestId: true, place: true, tiedCount: true, rankedEntryCount: true } });
+      await writeSquadFinishes(prisma, contestId, [...earlier, { ...contest, contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4 }]);
     },
   };
 }
