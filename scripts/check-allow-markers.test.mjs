@@ -17,15 +17,15 @@ const LOOP = 'for (const id of ids) {\n  // poolmaster-allow-query-in-loop: thre
 
 describe('findMarkers', () => {
   it('finds a line comment marker and a JSX block comment marker, each with its line', () => {
-    const text = 'const a = 1;\n// poolmaster-allow-position: the feed sends them in order\n{/* poolmaster-allow-list-lookup: on screen */}\n';
+    const text = 'const a = 1;\n// poolmaster-allow-query-in-loop: three rows at most\n{/* poolmaster-allow-list-lookup: on screen */}\n';
     assert.deepEqual(findMarkers(text).map(({ line, marker }) => [line, marker]), [
-      [2, 'poolmaster-allow-position'],
+      [2, 'poolmaster-allow-query-in-loop'],
       [3, 'poolmaster-allow-list-lookup'],
     ]);
   });
 
   it('ignores a marker word written mid-sentence in prose, which excuses nothing', () => {
-    assert.deepEqual(findMarkers('// see how a poolmaster-allow-position marker reads\n'), []);
+    assert.deepEqual(findMarkers('// see how a poolmaster-allow-query-in-loop marker reads\n'), []);
   });
 });
 
@@ -52,10 +52,10 @@ describe('findPlacementProblems', () => {
   });
 
   it('reports a marker word with its colon that does not start its comment, which no rule reads, as in a doc block or after other words', async () => {
-    const text = '/**\n * poolmaster-allow-position: the feed sends them in order\n */\n// note; poolmaster-allow-list-lookup: on screen\n';
+    const text = '/**\n * poolmaster-allow-query-in-loop: three rows at most\n */\n// note; poolmaster-allow-list-lookup: on screen\n';
     const problems = await findPlacementProblems([{ path: 'packages/core-api/src/a.ts', text }], { owners, ruleRuns });
     assert.equal(problems.length, 2);
-    assert.match(problems[0], /a\.ts:2: poolmaster-allow-position is not a marker: put it at the start of its own comment/);
+    assert.match(problems[0], /a\.ts:2: poolmaster-allow-query-in-loop is not a marker: put it at the start of its own comment/);
     assert.match(problems[1], /a\.ts:4: poolmaster-allow-list-lookup is not a marker/);
   });
 
@@ -68,7 +68,7 @@ describe('findPlacementProblems', () => {
 describe('the real owners and ESLint config', () => {
   it('takes each rule marker word from the rule itself, and each script marker word from its script', async () => {
     const markers = (await markerOwners()).map((owner) => owner.marker);
-    for (const marker of ['poolmaster-allow-query-in-loop', 'poolmaster-allow-position', 'poolmaster-allow-list-lookup', 'poolmaster-allow-league-name']) {
+    for (const marker of ['poolmaster-allow-query-in-loop', 'poolmaster-allow-list-lookup', 'poolmaster-allow-league-name']) {
       assert.ok(markers.includes(marker), `${marker} has no owner`);
     }
   });

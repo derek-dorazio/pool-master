@@ -45,7 +45,7 @@ export function redactUrlForLog(url: string): string {
     .slice(queryStart + 1)
     .split('&')
     .map((pair) => {
-      const key = pair.split('=', 1)[0];
+      const [key = ''] = pair.split('=', 1);
       return REDACTED_QUERY_KEYS.has(key) ? `${key}=[REDACTED]` : pair;
     })
     .join('&');

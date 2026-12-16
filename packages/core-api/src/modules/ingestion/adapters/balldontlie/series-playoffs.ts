@@ -17,7 +17,7 @@
  * league and kind of participant.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
@@ -120,7 +120,11 @@ function seriesOf(games: readonly PlayoffGame[]): PlayoffSeries[] {
   for (const game of games) byPair.set(pairOf(game), [...(byPair.get(pairOf(game)) ?? []), game]);
   return [...byPair.values()]
     .map((seriesGames) => [...seriesGames].sort((left, right) => left.start - right.start || left.id - right.id))
-    .sort((left, right) => left[0].start - right[0].start || pairOf(left[0]).localeCompare(pairOf(right[0])))
+    .sort((left, right) => {
+      const leftFirst = itemAt(left, 0, 'series game');
+      const rightFirst = itemAt(right, 0, 'series game');
+      return leftFirst.start - rightFirst.start || pairOf(leftFirst).localeCompare(pairOf(rightFirst));
+    })
     // Sorted by start above: the series' games numbered in the order they are played.
     .map((seriesGames) => ({ games: seriesGames.map((game, index) => ({ game, gameNumber: index + 1 })) }));
 }

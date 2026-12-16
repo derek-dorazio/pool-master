@@ -33,7 +33,7 @@ export function fromsInto<const Table extends StatusMoves<string>, To extends ke
   const froms: FromsInto<Table, To>[] = [];
   for (const from of Object.keys(table) as (keyof Table)[]) {
     // The row lists `to`, which is what `FromsInto` says of a status in the type.
-    if (table[from].includes(to)) froms.push(from as FromsInto<Table, To>);
+    if (table[from]?.includes(to) === true) froms.push(from as FromsInto<Table, To>);
   }
   return froms;
 }

@@ -220,18 +220,19 @@ export function resolveCoveredSeasonSlots(
   if (chosenId !== null && chosen === undefined) {
     return { problem: ContestCoverageProblem.SLOT_NOT_COVERABLE };
   }
-  if (ofEvent.length === 0) {
+  const [firstOfEvent] = ofEvent;
+  if (firstOfEvent === undefined) {
     return { problem: ContestCoverageProblem.NO_LISTED_SLOT };
   }
   switch (template.coverageMode) {
     case TemplateCoverageMode.ALL_LISTED:
       return { seasonSlotIds: ofEvent.map((slot) => slot.id) };
     case TemplateCoverageMode.ONE_SLOT: {
-      const only = chosen ?? (ofEvent.length === 1 ? ofEvent[0] : undefined);
+      const only = chosen ?? (ofEvent.length === 1 ? firstOfEvent : undefined);
       return only === undefined ? { problem: ContestCoverageProblem.SLOT_NOT_CHOSEN } : { seasonSlotIds: [only.id] };
     }
     case TemplateCoverageMode.FROM_SLOT: {
-      const start = chosen ?? ofEvent[0];
+      const start = chosen ?? firstOfEvent;
       const runsThrough = start.isTestData ? ofEvent : listed;
       const competition = runsThrough.filter((slot) => slot.seasonCompetitionId === start.seasonCompetitionId && slot.isTestData === start.isTestData);
       return { seasonSlotIds: competition.slice(competition.indexOf(start)).map((slot) => slot.id) };

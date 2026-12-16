@@ -63,6 +63,7 @@ export class PostgresJobLock implements JobLock {
             AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${key}, 0)
         ) THEN true
         ELSE pg_try_advisory_lock(hashtextextended(${key}, 0)) END AS held`;
+    if (row === undefined) throw new Error('The advisory lock read answered no row.');
     const held = row.held;
     if (held && !this.held.has(key)) {
       this.held.add(key);

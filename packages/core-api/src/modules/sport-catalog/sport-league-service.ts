@@ -50,6 +50,7 @@ import {
   type SportConfig,
   type SportLeague,
   type SportLeagueSeasonSlot,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import { SportCatalogError } from './errors';
 import { requireSport } from './sport-row';
@@ -249,7 +250,7 @@ export class SportLeagueService {
 
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
     const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
-    return sportLeague ? (await this.summarize([sportLeague]))[0] : null;
+    return sportLeague ? onlyOne(await this.summarize([sportLeague]), 'sport league summary') : null;
   }
 
   /**
@@ -367,7 +368,7 @@ export class SportLeagueService {
     if (updates.autoReleaseDaysBeforeStart !== undefined && updates.autoReleaseDaysBeforeStart !== sportLeague.autoReleaseDaysBeforeStart) {
       this.deps.logger?.info({ sportLeagueId, autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }, 'Set sport league automatic release window');
     }
-    return (await this.summarize([updated]))[0];
+    return onlyOne(await this.summarize([updated]), 'sport league summary');
   }
 
   /**

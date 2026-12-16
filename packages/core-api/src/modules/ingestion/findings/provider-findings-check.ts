@@ -78,6 +78,7 @@ import {
   START_GRACE_MS,
   startWatchHorizonEnd,
   type ProviderSyncKind,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../background-jobs/background-job-outcome';
@@ -157,7 +158,8 @@ export class ProviderFindingsCheck {
         return;
       }
       failures.push(outcome.reason);
-      this.options.logger?.error({ action: checks[index].action, data: { providerRowId: checks[index].providerRowId }, err: outcome.reason }, checks[index].message);
+      const { action, providerRowId, message } = itemAt(checks, index, 'findings check');
+      this.options.logger?.error({ action, data: { providerRowId }, err: outcome.reason }, message);
     });
     if (failures.length > 0) {
       throw new PermanentBackgroundJobError(`${failures.length} of the provider's findings checks failed`, { cause: failures[0] });

@@ -13,8 +13,8 @@ import { PublicReadPath } from '../../core/public-cache';
 const BillingSettingsSchema = BillingConfigSchema.superRefine((config, context) => {
   for (const plan of LEAGUE_PLANS) {
     config.expansionPrices[plan].forEach((band, index, bands) => {
-      if (index === 0) return;
       const below = bands[index - 1];
+      if (below === undefined) return;
       if (band.entriesPerContest <= below.entriesPerContest) {
         context.addIssue({
           code: 'custom',

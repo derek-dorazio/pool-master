@@ -250,8 +250,9 @@ export class EmailSender {
         this.options.logger?.warn({ action: 'email.sender.throttled', data: refs }, 'Email transport throttled; trying again shortly');
         return;
       }
-      if (message.attempts <= RETRY_DELAYS_MS.length) {
-        const retryDelay = RETRY_DELAYS_MS[message.attempts - 1];
+      // The delay before the next try, none once every retry is spent.
+      const retryDelay = RETRY_DELAYS_MS[message.attempts - 1];
+      if (retryDelay !== undefined) {
         if (this.isPastSendBy(message, now + retryDelay)) {
           await this.giveUpLate(message);
           return;

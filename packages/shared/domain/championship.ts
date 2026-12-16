@@ -5,6 +5,7 @@
 import { assertNever, ChampionshipCounting, ChampionshipTile, RecordType } from '@poolmaster/contract';
 import { pointsOf, rankTallies, type PointsProfile, type Ranked } from './cup-points';
 import type { ContestSquadFinish } from './types';
+import { itemAt } from './list-picks';
 
 /**
  * Which finishes a league championship counts (#2035): a platform profile the league picks, which a
@@ -112,7 +113,7 @@ export function tallyChampionship(
     tally.points += finish.points;
     tally.played += 1;
     tally.places.push(finish.place);
-    if (finish.place <= CHAMPIONSHIP_MATRIX_PLACES) tally.finishes[finish.place - 1] += 1;
+    if (finish.place <= CHAMPIONSHIP_MATRIX_PLACES) tally.finishes[finish.place - 1] = itemAt(tally.finishes, finish.place - 1, 'place count') + 1;
     if (finish.place <= 3) tally.podiums += 1;
   }
   return [...tallies.values()].map(({ places, ...tally }) => ({ ...tally, medals: medalsOf(places) }));
@@ -122,8 +123,8 @@ export function tallyChampionship(
 export function rankChampionshipTallies<T extends ChampionshipTally>(tallies: readonly T[]): Ranked<T>[] {
   return rankTallies(tallies, (left, right) =>
     right.points - left.points
-    || right.finishes[0] - left.finishes[0]
-    || right.finishes[1] - left.finishes[1]);
+    || itemAt(right.finishes, 0, '1sts count') - itemAt(left.finishes, 0, '1sts count')
+    || itemAt(right.finishes, 1, '2nds count') - itemAt(left.finishes, 1, '2nds count'));
 }
 
 /** One medal tile: the most any squad has of its count, and every squad holding it. */

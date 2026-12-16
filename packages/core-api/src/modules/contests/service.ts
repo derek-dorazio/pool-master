@@ -95,6 +95,7 @@ import {
   scoreRankOf,
   contestHasEntryRoom,
   squadHasEntryRoom,
+  soleItem,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDto, type ContestEntryPlaceDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
@@ -487,8 +488,9 @@ export class ContestService {
    */
   private async findCutoffs(contests: readonly Contest[]): Promise<Map<string, ContestCutoff>> {
     const ruled = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
-    const configurations = ruled.length === 1
-      ? [await this.deps.configurations.findByContest(ruled[0].id)].filter((configuration) => configuration !== null)
+    const onlyRuled = soleItem(ruled);
+    const configurations = onlyRuled !== undefined
+      ? [await this.deps.configurations.findByContest(onlyRuled.id)].filter((configuration) => configuration !== null)
       : await this.deps.configurations.findByContests(ruled.map((contest) => contest.id));
     const rulesOf = new Map(configurations.map((configuration) => [configuration.contestId, configuration.rules]));
     return new Map(ruled.flatMap((contest) => {

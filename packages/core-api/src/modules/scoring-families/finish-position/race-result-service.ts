@@ -46,6 +46,7 @@ import {
   SportEventParticipantStatus,
   requireProviderCodeOfSourceId,
   sessionRounds,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
@@ -175,7 +176,7 @@ export class RaceResultService {
     }
 
     const rows = input.rows.map((row, index): RaceResultPreviewRow => {
-      const { resolution, participant } = resolved[index];
+      const { resolution, participant } = itemAt(resolved, index, 'resolved row');
       const after: RaceResultValues = {
         resultStatus: row.resultStatus,
         finishPosition: row.finishPosition,

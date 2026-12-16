@@ -33,6 +33,7 @@ import {
   PickEmMode,
   PickOutcome,
   type SportEventRoundMatch,
+  soleItem,
 } from '@poolmaster/shared/domain';
 import type { BracketScore, ScoredBracketPick } from './bracket-picks';
 
@@ -175,7 +176,7 @@ export function scoreGamePicks(
  */
 export function slotTiebreakerGame<Match extends Pick<SportEventRoundMatch, 'id' | 'slot'>>(games: readonly Match[]): Match | null {
   const named = games.filter((game) => game.slot.tiebreakerMatchId === game.id);
-  return named.length === 1 ? named[0] : null;
+  return soleItem(named) ?? null;
 }
 
 /** A played game's combined score, both teams together: what a tiebreaker guesses. Null until it completes. */

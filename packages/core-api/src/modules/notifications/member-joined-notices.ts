@@ -18,7 +18,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
@@ -87,11 +87,12 @@ export async function untoldJoins(
 ): Promise<Array<{ leagueId: string; untold: LeagueMembership[] }>> {
   const joins = busy.flatMap(({ joins: leagueJoins }) => leagueJoins);
   if (joins.length === 0) return [];
-  const [[toldThatDay], toldAtOnce] = await Promise.all([
+  const [toldEachDay, toldAtOnce] = await Promise.all([
     email.leaguesToldAbout('LEAGUE_MEMBER_JOINED', [{ kind: EmailSubjectKind.LEAGUE_DAY, day: emailDay(day) }]),
     email.toldAbout('LEAGUE_MEMBER_JOINED', joins.map(atOnceAbout)),
   ]);
-  const toldJoins = new Set(joins.filter((_join, index) => toldAtOnce[index]).map((join) => join.id));
+  const toldThatDay = onlyOne(toldEachDay, 'leagues told that day');
+  const toldJoins = new Set(joins.filter((_join, index) => itemAt(toldAtOnce, index, 'told answer')).map((join) => join.id));
   return busy
     .filter(({ leagueId }) => !toldThatDay.has(leagueId))
     .map(({ leagueId, joins: leagueJoins }) => ({ leagueId, untold: leagueJoins.filter((join) => !toldJoins.has(join.id)) }))

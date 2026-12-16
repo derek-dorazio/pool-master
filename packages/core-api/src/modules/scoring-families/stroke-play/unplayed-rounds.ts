@@ -22,6 +22,7 @@ import {
   SportEventStatus,
   type SportEvent,
   SportEventParticipantStatus,
+  soleItem,
 } from '@poolmaster/shared/domain';
 import type { SportEventParticipantView } from '../../events/sport-event-participant-service';
 import { scoredRoundsOf, type ScoredRound } from './scored-rounds';
@@ -53,7 +54,7 @@ export function holesPerRound(event: Pick<SportEvent, 'slotDefinitions'>): numbe
   const counts = [
     ...new Set(event.slotDefinitions.map((definition) => definition.periods?.count ?? null)),
   ];
-  return counts.length === 1 ? counts[0] : null;
+  return soleItem(counts) ?? null;
 }
 
 /** A golfer's contest score and the rounds in it that were scored as unplayed. */

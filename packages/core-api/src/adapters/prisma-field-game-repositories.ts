@@ -9,7 +9,7 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
@@ -162,8 +162,8 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
   // The round's first FIELD match holds its results; a round with none gets one, numbered after the round's last match.
   const toCreate: Array<{ round: (typeof eventRounds)[number]; game: FieldGameWrite; match: FieldMatch }> = [];
   const resolved = found.map(({ round, game }) => {
-    // poolmaster-allow-position: the read takes the round's first FIELD match by matchNumber, the one that holds its results
-    const existing = round.matches.at(0);
+    // The read takes (`take: 1`) the round's first FIELD match by matchNumber, the one that holds its results.
+    const existing = atMostOne(round.matches, 'FIELD match of the round');
     if (!existing) {
       const match: FieldMatch = { id: randomUUID(), roundNumber: round.roundNumber, gameId: randomUUID(), sides: [] };
       toCreate.push({ round, game, match });

@@ -4,7 +4,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { LatestRemap, ProviderRemapRepository, RemapConfirmedSlotGame, RemapKickoffOverride, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, ParticipantType, ProviderSyncFindingReason, RemapProviderJobKickoffsSchema, STANDING_ADMIN_OVERRIDE_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, gameKickoffOf, gameKickoffWithPrecisionOf } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, BackgroundJobStatus, BackgroundJobType, ParticipantType, ProviderSyncFindingReason, RemapProviderJobKickoffsSchema, STANDING_ADMIN_OVERRIDE_STATUSES, ACTIVE_LEAGUE_CONTEST_STATUSES, gameKickoffOf, gameKickoffWithPrecisionOf, onlyOne } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { FEED_MAPPING_SELECT, toFeedMapping } from './prisma-sync-provider';
 import type { RepositoryClient } from '../core/repository-client';
@@ -163,7 +163,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
       bySeason.get(game.match.sportEvent.sportLeagueSeasonId)?.games.push({
         sportEventRoundMatchGameId: game.id,
         sportEventId: game.sportEventId,
-        currentExternalId: game.providerMappings[0].externalId,
+        currentExternalId: onlyOne(game.providerMappings, 'game id at the old provider').externalId,
         // Game 1's kickoff is its match's (#2689).
         scheduledDate: gameKickoffOf(game, game.match),
         teamExternalIds,

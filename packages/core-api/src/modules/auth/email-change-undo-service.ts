@@ -135,7 +135,7 @@ export class EmailChangeUndoService {
     }));
     // sendMany writes through its record step whenever it has an email to record; if it ever
     // returned early instead, the address would be unchanged with no error, so that fails here.
-    if (updated === undefined) throw new Error(`Recorded no email change for user ${user.id}`);
+    if (updated === undefined || email === undefined) throw new Error(`Recorded no email change for user ${user.id}`);
     if (email.status === EmailMessageStatus.SKIPPED) {
       this.deps.logger?.warn({
         action: 'userService.emailChanged.emailSkipped',

@@ -1,7 +1,7 @@
 import type { CupTrophy, EmailTemplateKey, Medals, SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { ContestEventChangeKind, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars, onlyOne, soleItem } from '@poolmaster/shared/domain';
 
 export type SystemEmailTemplateKey = EmailTemplateKey;
 
@@ -1310,16 +1310,15 @@ function renderLeagueMemberJoinedEmail(
   const { language } = context;
   const members = displayString('email.leagueMemberJoined.members', { count: data.memberCount }, language);
   // An email sent at once is about the one join that sent it.
-  const single = data.timing === MemberJoinedTiming.AT_ONCE;
-  const first = data.joined[0];
-  const subject = single
-    ? displayString('email.leagueMemberJoined.subjectOne', { name: first.name, league: data.leagueName }, language)
+  const single = data.timing === MemberJoinedTiming.AT_ONCE ? onlyOne(data.joined, 'member who joined') : undefined;
+  const subject = single !== undefined
+    ? displayString('email.leagueMemberJoined.subjectOne', { name: single.name, league: data.leagueName }, language)
     : displayString('email.leagueMemberJoined.subjectMore', { count: data.joined.length, league: data.leagueName }, language);
-  const intro = !single
+  const intro = single === undefined
     ? displayString('email.leagueMemberJoined.joinedYesterday', { count: data.joined.length, league: data.leagueName }, language)
-    : first.squadName === null
-      ? displayString('email.leagueMemberJoined.joined', { name: first.name, league: data.leagueName }, language)
-      : displayString('email.leagueMemberJoined.joinedAs', { name: first.name, league: data.leagueName, team: first.squadName }, language);
+    : single.squadName === null
+      ? displayString('email.leagueMemberJoined.joined', { name: single.name, league: data.leagueName }, language)
+      : displayString('email.leagueMemberJoined.joinedAs', { name: single.name, league: data.leagueName, team: single.squadName }, language);
   const total = displayString('email.leagueMemberJoined.total', { members }, language);
   const membersAndOwners = displayString('email.leagueMemberJoined.membersAndOwners', undefined, language);
   return buildMessage(context, {
@@ -1552,17 +1551,19 @@ function entryReceiptContent(receipt: EntryReceipt, dates: EmailReaderStyle): {
           : displayString('email.contestEntryCompleted.changeBracketUntil', { day: formatDay(receipt.changeUntil, dates) }, language),
         kind: 'submitted',
       };
-    case EntryReceiptKind.SURVIVOR:
+    case EntryReceiptKind.SURVIVOR: {
+      const onlyPick = soleItem(receipt.picks);
       return {
         sections: [{
           title: displayString('email.contestEntryCompleted.survivorPicks', { event: receipt.eventName, count: receipt.picks.length }, language),
           rows: receipt.picks.map((pick): [string, string] => [pick.team, displayString('email.contestEntryCompleted.survivorGame', { matchup: pick.matchup, day: formatDay(pick.kickoff, dates) }, language)]),
         }],
-        changeLine: receipt.picks.length === 1
-          ? displayString('email.contestEntryCompleted.changePickUntil', { day: formatDay(receipt.picks[0].kickoff, dates) }, language)
+        changeLine: onlyPick !== undefined
+          ? displayString('email.contestEntryCompleted.changePickUntil', { day: formatDay(onlyPick.kickoff, dates) }, language)
           : displayString('email.contestEntryCompleted.changeEachPick', undefined, language),
         kind: 'submitted',
       };
+    }
     case EntryReceiptKind.QUICK_PICK:
       return {
         sections: [{

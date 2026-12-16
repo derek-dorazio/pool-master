@@ -38,6 +38,7 @@ import {
   matchSpread,
   sideOfParticipant,
   HomeAway,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import {
   emailRecipientOf,
@@ -171,7 +172,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
       await this.deps.email.sendMany(TEMPLATE_KEY, holders.flatMap((entry) => {
         const boxes = board.boxes
           .filter((box) => box.contestEntryId === entry.id)
-          .map((box) => ({ rowNumber: digits.rowDigits[box.rowIndex], columnNumber: digits.columnDigits[box.columnIndex] }))
+          .map((box) => ({ rowNumber: itemAt(digits.rowDigits, box.rowIndex, 'row digit'), columnNumber: itemAt(digits.columnDigits, box.columnIndex, 'column digit') }))
           .sort((left, right) => left.rowNumber - right.rowNumber || left.columnNumber - right.columnNumber);
         return this.ownerEmails(setting, {
           contest,

@@ -246,6 +246,9 @@ export function buildInvitation(overrides: Partial<LeagueInvitation> = {}): Leag
 }
 
 /** One Season slot a contest covers: a scheduled tournament slot of the REGULAR competition, unless overridden. */
+/** Covered slots built one after another play in that order, unless a test gives its own. */
+let coveredSlotsBuilt = 0;
+
 export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): ContestCoveredSlot {
   const slotDefinitionId = overrides.slotDefinitionId ?? nextId();
   const seasonSlotId = overrides.seasonSlotId ?? `season-slot-${slotDefinitionId}`;
@@ -265,6 +268,7 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     sportEventId: null,
     competitionCode: 'REGULAR',
     competitionName: null,
+    playOrder: coveredSlotsBuilt++,
     ...overrides,
     // Locked at its start unless the test says otherwise, as a lock profile with no lead places it (#3078).
     locksAt: overrides.locksAt !== undefined ? overrides.locksAt : overrides.startsAt ?? null,

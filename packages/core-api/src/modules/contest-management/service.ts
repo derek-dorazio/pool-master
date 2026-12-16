@@ -117,6 +117,7 @@ import {
   isPicksByTierRules,
   alreadyRunningContest,
   formatContestTypeName,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList, withScoringOfType } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
@@ -1211,7 +1212,7 @@ export class ContestManagementService {
     const now = this.now();
     const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
     sportEvents.forEach((sportEvent, index) => {
-      const timing = timings[index];
+      const timing = itemAt(timings, index, 'event timing');
       const { reason } = eventOpening(sportEvent, contestType, now, timing);
       if (reason === null && !hasSportEventStarted(timing, now)) return;
       this.logger.warn({

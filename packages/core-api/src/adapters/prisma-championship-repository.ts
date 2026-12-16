@@ -4,7 +4,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
-import { compareCoveredSlots, contestCountsInCup, ContestStatus, previousSeasonIds, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, contestCountsInCup, ContestStatus, previousSeasonIds, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES, soleItem } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient } from '../core/repository-client';
@@ -214,8 +214,8 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
         .sort(compareCoveredSlots);
       const events = [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []))
         .map((event) => [event.id, event])).values()];
-      // poolmaster-allow-position: the contest's one event, named only when it covers exactly one.
-      const onlyEvent = events.length === 1 ? events.at(0) : undefined;
+      // The contest's event, named only when it covers exactly one.
+      const onlyEvent = soleItem(events);
       const season = row.sportLeagueSeason;
       return [{
         id: row.id,

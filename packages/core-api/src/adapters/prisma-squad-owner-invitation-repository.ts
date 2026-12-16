@@ -107,7 +107,9 @@ export class PrismaSquadOwnerInvitationRepository
       where: { id, status: { in: [...move.from] } },
       data: { ...riders, status: move.to },
     });
-    return rows.length > 0 ? mapToInvitation(rows[0]) : null;
+    // One row at most: the update names the row by its id.
+    const [row] = rows;
+    return row === undefined ? null : mapToInvitation(row);
   }
 }
 

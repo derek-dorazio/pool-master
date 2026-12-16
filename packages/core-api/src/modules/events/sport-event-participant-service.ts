@@ -45,6 +45,7 @@ import {
   type SportEventParticipant,
   sideOfParticipant,
   TierSetKind,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -296,7 +297,7 @@ export class SportEventParticipantService implements EventFieldReads {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     if (row.status === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
-    const [consequence] = await this.consequencesOf(sportEventId, [toStatus]);
+    const consequence = onlyOne(await this.consequencesOf(sportEventId, [toStatus]), 'field row status consequence');
     const rebuild = await this.rebuild(sportEventId);
     await this.deps.field.updateMany([{ id: row.id, updates: { status: toStatus } }], rebuild.jobs);
     rebuild.queued();

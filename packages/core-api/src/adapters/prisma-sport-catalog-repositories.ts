@@ -85,7 +85,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode, SyncKindOffer
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, providerCodeOfSourceId, ProviderSyncKind, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, providerCodeOfSourceId, ProviderSyncKind, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, itemAt, soleItem } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -531,7 +531,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         slots: {
           select: { seasonSlot: { select: {
             id: true,
-            seasonCompetition: { select: { firstGameAt: true, competition: { select: { eventGrouping: true, sportLeague: { select: { timeZone: true } } } } } },
+            seasonCompetition: { select: { firstGameAt: true, competition: { select: { id: true, eventGrouping: true, sportLeague: { select: { timeZone: true } } } } } },
             definition: { select: { weekNumber: true, providerMappings: { where: { matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK }, select: { matchType: true, sportLeagueProviderMappingId: true } } } },
           } } },
           // Only for stable output: nothing reads these slots by position.
@@ -558,8 +558,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
         }) } } } },
       },
     });
-    // poolmaster-allow-position: an event never crosses competitions, so any slot names its competition
-    const competition = event?.slots.at(0)?.seasonSlot.seasonCompetition.competition;
+    // An event never crosses competitions: its slots all name one.
+    const competitions = new Map((event?.slots ?? []).map(({ seasonSlot }) => [seasonSlot.seasonCompetition.competition.id, seasonSlot.seasonCompetition.competition]));
+    if (competitions.size > 1) throw new Error(`Sport event ${sportEventId} has slots in more than one competition.`);
+    const competition = soleItem([...competitions.values()]);
     const league = event === null ? null : kindMappingOf(event.sportLeagueSeason.sportLeague.syncProviders);
     if (competition === undefined || league === null) return null;
     return {
@@ -682,7 +684,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       });
       if (mappings.length > 0) await tx.sportEventProviderMapping.createMany({ data: mappings });
       const slots = inputs.flatMap((input, index) => (input.seasonSlotIds ?? []).map((sportLeagueSeasonCompetitionSlotId) => ({
-        sportEventId: ids[index],
+        sportEventId: itemAt(ids, index, 'event id'),
         sportLeagueSeasonId: input.sportLeagueSeasonId,
         sportLeagueSeasonCompetitionSlotId,
       })));
@@ -889,8 +891,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>> {
-    if (sportEventIds.length === 1) {
-      const [onlyId] = sportEventIds;
+    const onlyId = soleItem(sportEventIds);
+    if (onlyId !== undefined) {
       // One event's slots need no link back to it: two reads, the slots and their definitions.
       const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
         where: { eventSlot: { sportEventId: onlyId } },
@@ -1546,7 +1548,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       // One updateMany per distinct patch; rows given the same values share one (waits on #2836).
       const results = await Promise.all(groups.map(({ data, ids }) => updateFieldRowsWhere(tx, { id: { in: ids } }, data)));
       // An update of a missing row fails, as one update per row would, so none of the save stands.
-      if (results.some((result, index) => result.count !== new Set(groups[index].ids).size)) {
+      if (results.some((result, index) => result.count !== new Set(itemAt(groups, index, 'patch group').ids).size)) {
         throw new Error('A field row to update does not exist.');
       }
       await rewriteValuations(tx, valuations);

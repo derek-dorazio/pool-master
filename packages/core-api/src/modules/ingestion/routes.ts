@@ -30,6 +30,7 @@ import type { ActivityService } from '../activity/activity-service';
 import type { ProviderRemapService } from './remap/provider-remap-service';
 import type { JobStarter } from '../background-jobs/background-job-queue';
 import { AccessRole } from '../../plugins/route-access';
+import { onlyOne } from '@poolmaster/shared/domain';
 
 export interface IngestionModuleOptions {
   ingestionService: IngestionService;
@@ -257,7 +258,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
         sportLeagueId: request.params.sportLeagueId,
         sportLeagueSeasonId: request.body.sportLeagueSeasonId,
       }));
-      const [presented] = await opts.activity.present([job]);
+      const presented = onlyOne(await opts.activity.present([job]), 'presented job');
       return reply.code(202).send({ job: toActivityJobDto(presented) });
     },
   });
@@ -289,7 +290,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
         syncProviderLeagueId: request.body.syncProviderLeagueId,
         syncKinds: request.body.syncKinds,
       }));
-      const [presented] = await opts.activity.present([job]);
+      const presented = onlyOne(await opts.activity.present([job]), 'presented job');
       return reply.code(202).send({ job: toActivityJobDto(presented) });
     },
   });

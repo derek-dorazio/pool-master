@@ -6,7 +6,7 @@
  * mappings (#2011, `placeSlotsByName`).
  */
 
-import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { assertNever, CompetitionFormat, GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus, soleItem } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -247,7 +247,7 @@ function courseParForRound(tournament: PgaTournament, roundNumber: number): numb
   const pars = tournament.courses
     .filter((entry) => entry.rounds.includes(roundNumber))
     .map((entry) => entry.course.par ?? null);
-  return pars.length === 1 ? pars[0] : null;
+  return soleItem(pars) ?? null;
 }
 
 function roundScoreToPar(path: string, tournament: PgaTournament, round: PgaResultRound): number {

@@ -25,6 +25,7 @@ import {
   type ProviderSeasonType,
   type EventName,
   type BackgroundJobRequest,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -416,7 +417,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
 
   async findById(id: string): Promise<ProviderSyncFinding | null> {
     const row = await this.prisma.providerSyncFinding.findUnique({ where: { id }, include: FINDING_INCLUDE });
-    return row === null ? null : (await this.toFindings([row]))[0];
+    return row === null ? null : onlyOne(await this.toFindings([row]), 'finding');
   }
 
   /**
@@ -436,7 +437,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
         },
         include: FINDING_INCLUDE,
       });
-      return (await this.toFindings([row]))[0];
+      return onlyOne(await this.toFindings([row]), 'finding');
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return null;
       throw error;

@@ -31,6 +31,7 @@ import {
   InviteType,
   LeagueMembershipStatus,
   LeagueRole,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
@@ -215,7 +216,7 @@ export class InvitationService {
     }
     const now = this.deps.now();
     const addresses = [...toInvite];
-    const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'> => ({
+    const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'> & { email: string } => ({
       id: randomUUID(),
       leagueId: input.leagueId,
       email,
@@ -225,16 +226,16 @@ export class InvitationService {
       currentUses: 0,
       invitedBy: input.invitedBy,
     }));
-    const { created, emailStates } = await this.createInvitationsWithEmails(invitations, invitations.map((invitation, index) => ({
+    const { created, emailStates } = await this.createInvitationsWithEmails(invitations, invitations.map((invitation) => ({
       invitationId: invitation.id,
-      email: addresses[index],
+      email: invitation.email,
       inviterName,
       league: { id: input.leagueId, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       inviteCode: invitation.inviteCode,
       expiresAt: invitation.expiresAt ?? now,
       message: input.message,
     })));
-    const sent = created.map((invitation, index): InvitationWithEmailState => ({ invitation, emailState: emailStates[index] }));
+    const sent = created.map((invitation, index): InvitationWithEmailState => ({ invitation, emailState: itemAt(emailStates, index, 'email state') }));
     this.logger?.info({
       action: 'leagueInvitation.sendEmail.success',
       data: {

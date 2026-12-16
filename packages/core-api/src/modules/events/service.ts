@@ -89,6 +89,7 @@ import {
   sportEventStatusStepsOfSlots,
   type EventReleaseConsequence,
   type TestDataFactSource,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
@@ -488,7 +489,7 @@ export class SportEventService {
     });
     const seasonIds = new Set(founds.map((found) => found.sportLeagueSeasonId));
     const [first] = founds;
-    if (seasonIds.size !== 1) {
+    if (first === undefined || seasonIds.size !== 1) {
       throw new SportEventError('A test event\'s slots are all of one Season.', 'SEASON_SLOTS_NOT_ONE_SEASON', 422);
     }
     const { sportLeague } = await this.resolveSportLeague(first.sportLeagueId);
@@ -525,7 +526,7 @@ export class SportEventService {
         seasonSlotIds: slots.map((slot) => slot.id),
       },
       rounds: dailyRoundSchedule(rounds, dates.startDate),
-    }], slots));
+    }], slots), 'created event');
     const derived = await this.deps.derivations.afterWrite([summary.event.id], [EventWrite.EVENT_CREATED]);
 
     this.deps.logger?.info(
@@ -533,7 +534,7 @@ export class SportEventService {
       'Created test sport event',
     );
     // Its slots' locks, worked out by the derivation, as a read now gives them.
-    return derived.locks === 0 ? summary : onlyOne(await this.withSlotsNow([summary]));
+    return derived.locks === 0 ? summary : onlyOne(await this.withSlotsNow([summary]), 'created event');
   }
 
   /**
@@ -707,7 +708,7 @@ export class SportEventService {
       if (playable.length === 0) {
         // Nothing new: already linked, or the first competition's own reason (NO_SLOT or ALREADY_STARTED when nothing matched).
         const [first] = judged;
-        skipped.push({ externalId, name, reason: linkedIds.length > 0 || judged.length === 0 ? 'ALREADY_LINKED' : first.reason ?? 'SLOT_TAKEN' });
+        skipped.push({ externalId, name, reason: linkedIds.length > 0 || first === undefined ? 'ALREADY_LINKED' : first.reason ?? 'SLOT_TAKEN' });
         continue;
       }
       // An event of a format its provider does not score is never offered (#2430): no event, so no contest.
@@ -856,10 +857,10 @@ export class SportEventService {
     namePatterns: readonly SlotNamePattern[],
   ): Promise<{ slots: SyncSeasonSlot[]; handledCodes: Set<string>; unplaced: ProviderSeasonImport['unplacedNames'] }> {
     const unplacedEvents = namePatterns.length === 0 ? [] : input.providerEvents.flatMap((providerEvent) => {
-      const [play] = providerEvent.providerSlots;
+      const [play, ...otherPlays] = providerEvent.providerSlots;
       // Only one of our events, which the feed names, is placed by its name: a slate names none (#2442).
       // A name links only a vendor id (a tournament's): a season place is its mappings' alone.
-      if (providerEvent.providerSlots.length !== 1 || play.place?.matchType !== SlotProviderMatchType.PROVIDER_CODE || providerEvent.name === null) return [];
+      if (play === undefined || otherPlays.length > 0 || play.place?.matchType !== SlotProviderMatchType.PROVIDER_CODE || providerEvent.name === null) return [];
       const { place } = play;
       return matchProviderSlots([play], seasonSlots).matched.length === 0
         ? [{ name: providerEvent.name, play: { ...play, place } }]
@@ -1304,19 +1305,17 @@ export class SportEventService {
 
   /** A released event with the counts a reader of it needs: a DRAFT is not found, as only a root admin sees drafts (#431). */
   async requireReleasedSummary(sportEventId: string): Promise<SportEventSummary> {
-    return (await this.summarize([await this.requireReleasedEvent(sportEventId)]))[0];
+    return onlyOne(await this.summarize([await this.requireReleasedEvent(sportEventId)]), 'event summary');
   }
 
   /** Any event, a draft too, with a root admin's counts and its release checks: what a root admin reads (#431). */
   async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
-    const [summary] = await this.summarizeForAdmin([await this.requireEvent(sportEventId)]);
-    return this.withReleaseChecks(summary);
+    return this.withReleaseChecks(onlyOne(await this.summarizeForAdmin([await this.requireEvent(sportEventId)]), 'event summary'));
   }
 
   /** The event with a root admin's counts: what every admin action answers with. */
   async requireAdminSummary(sportEventId: string): Promise<SportEventAdminSummary> {
-    const [summary] = await this.summarizeForAdmin([await this.requireEvent(sportEventId)]);
-    return summary;
+    return onlyOne(await this.summarizeForAdmin([await this.requireEvent(sportEventId)]), 'event summary');
   }
 
   /**
@@ -1548,13 +1547,6 @@ function eventIdsOf(providerEvents: ReadonlyArray<{ externalId: string; idKind: 
 /** The event's ids at one provider, as the adapter keys it: one at most, since an event has one id per provider. */
 function externalIdsAt(event: SportEvent, providerId: string): string[] {
   return event.providerMappings.filter((mapping) => providerSourceIdOf(mapping.providerCode) === providerId).map((mapping) => mapping.externalId);
-}
-
-/** The one summary of a single-edition create. */
-function onlyOne(summaries: readonly SportEventAdminSummary[]): SportEventAdminSummary {
-  const summary = summaries.at(0);
-  if (summary === undefined || summaries.length !== 1) throw new Error(`Expected one created event, got ${summaries.length}.`);
-  return summary;
 }
 
 /** Whether every one of an event's slots is two sides meeting (#2043), so each is one round of it (#2355). */

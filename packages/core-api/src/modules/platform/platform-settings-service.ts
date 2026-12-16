@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PlatformRuntimeConfigRepository, UserRepository } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfigChange } from '@poolmaster/shared/domain';
 import { SETTINGS_HISTORY_LIMIT } from '@poolmaster/shared/dto/settings.dto';
-import { formatPersonName } from '@poolmaster/shared/domain';
+import { formatPersonName, itemAt } from '@poolmaster/shared/domain';
 import type { AppSettingsService, SettingsState } from './app-settings-service';
 import type { SettingsGroup } from './settings-group';
 import type { DomainEvents } from '../domain-events/domain-events';
@@ -72,8 +72,8 @@ export class PlatformSettingsService {
     const actors = await this.actors(states.map((state) => state.updatedById));
     return groups.map((group, index) => ({
       group,
-      state: states[index],
-      updatedBy: actorFor(actors, states[index].updatedById),
+      state: itemAt(states, index, 'settings state'),
+      updatedBy: actorFor(actors, itemAt(states, index, 'settings state').updatedById),
     }));
   }
 

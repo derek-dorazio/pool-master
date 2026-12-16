@@ -8,7 +8,7 @@
 
 import type { BracketSeatTeam, EventBracketSeats, SeasonSeatTeam, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem } from '@poolmaster/shared/domain';
+import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem, soleItem } from '@poolmaster/shared/domain';
 import type { ReseedBye } from './bracket-reseed';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 
@@ -177,7 +177,8 @@ export function providerSeedChanges(data: SeasonSlotBracketSeats, seeds: readonl
     const participantId = participantOf.get(seed.externalId);
     if (participantId === undefined || heldElsewhere.has(participantId)) return [];
     const fits = slotSeats.filter((seat) => seat.seed === seed.seed && (seed.seedGroupId === null ? inGroup(seat.seedGroupId, participantId) : seat.seedGroupId === seed.seedGroupId && !data.seasonGroupSeatIds.has(seat.seatId)));
-    return fits.length === 1 ? [{ seatId: fits[0].seatId, participantId, seedGroupId: null }] : [];
+    const seat = soleItem(fits);
+    return seat === undefined ? [] : [{ seatId: seat.seatId, participantId, seedGroupId: null }];
   });
   const namings = new Map<string, number>();
   for (const { seatId } of placed) namings.set(seatId, (namings.get(seatId) ?? 0) + 1);

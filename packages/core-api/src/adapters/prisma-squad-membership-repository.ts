@@ -111,7 +111,9 @@ export class PrismaSquadMembershipRepository implements SquadMembershipRepositor
   ): Promise<SquadMembership | null> {
     const rows = await forgettingReads(ReadMemoKey.squadMembership, () =>
       this.prisma.squadMembership.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { ...riders, status: move.to } }));
-    return rows.length > 0 ? mapToSquadMembership(rows[0]) : null;
+    // One row at most: the update names the row by its id.
+    const [row] = rows;
+    return row === undefined ? null : mapToSquadMembership(row);
   }
 
 }
