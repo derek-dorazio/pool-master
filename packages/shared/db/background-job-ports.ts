@@ -50,7 +50,7 @@ export interface BackgroundJobRepository {
    */
   claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
   /**
-   * Whether a queued provider sync (`BACKGROUND_JOB_IS_PROVIDER_SYNC`), of any provider, is due by
+   * Whether a queued provider sync (`providerSyncJobTypes`), of any provider, is due by
    * `now` (#2029, #3383): one read. A box score backfill for ratings gives way while one is.
    * Due: a queued job's run time has come.
    */

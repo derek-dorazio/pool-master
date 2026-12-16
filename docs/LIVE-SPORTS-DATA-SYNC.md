@@ -898,7 +898,7 @@ Each run reads one event's missing Games (the event of the first team's newest m
 next run one `BOX_SCORES` interval later, carrying the Games already asked for, so a Game the
 provider never answers for is asked once per backfill. It runs only in a league offering a
 player-pick contest. It gives way to provider syncs: while any provider sync job (a job type
-`BACKGROUND_JOB_IS_PROVIDER_SYNC` marks, of any provider) is queued and due, it runs again one
+`providerSyncJobTypes` names: the types that record sync runs, of any provider) is queued and due, it runs again one
 interval later without calling the provider, and the try does not count. A job names no provider
 (#3383), so it gives way to another provider's syncs as well as its own. The backfill rates nothing itself (#2918): the stat rows a
 run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and

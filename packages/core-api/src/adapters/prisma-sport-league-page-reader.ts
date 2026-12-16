@@ -500,7 +500,6 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
 }
 
 /**
-/**
  * The selected mapping's provider league as the Syncs card names and edits it (#3282): what every
  * sync provider read selects, with how its provider's syncs start, whose keys its documents use
  * and its expected gaps between loads, and whether its provider is on with its webhooks (#3383).
