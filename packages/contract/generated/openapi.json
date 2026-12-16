@@ -46403,6 +46403,35 @@
               null
             ]
           },
+          "squadsYetToEnter": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "squadId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The team."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The team's name."
+                },
+                "hasUnsubmittedEntry": {
+                  "type": "boolean",
+                  "description": "Whether the team holds an entry in the contest with nothing submitted yet: started, not entered."
+                }
+              },
+              "required": [
+                "squadId",
+                "name",
+                "hasUnsubmittedEntry"
+              ],
+              "additionalProperties": false,
+              "description": "A team of the contest's league that has not entered it (#3437)."
+            },
+            "description": "For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter."
+          },
           "canEditRules": {
             "type": "boolean",
             "description": "Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers \"Edit\" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`."
@@ -46485,6 +46514,7 @@
           "byeCountsAsWin",
           "salaryCap",
           "openBlockedBy",
+          "squadsYetToEnter",
           "canEditRules",
           "canChangeCoverage",
           "canChangeBoxLimit",
@@ -49647,6 +49677,35 @@
                   null
                 ]
               },
+              "squadsYetToEnter": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "squadId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The team."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The team's name."
+                    },
+                    "hasUnsubmittedEntry": {
+                      "type": "boolean",
+                      "description": "Whether the team holds an entry in the contest with nothing submitted yet: started, not entered."
+                    }
+                  },
+                  "required": [
+                    "squadId",
+                    "name",
+                    "hasUnsubmittedEntry"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A team of the contest's league that has not entered it (#3437)."
+                },
+                "description": "For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter."
+              },
               "canEditRules": {
                 "type": "boolean",
                 "description": "Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers \"Edit\" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`."
@@ -49729,6 +49788,7 @@
               "byeCountsAsWin",
               "salaryCap",
               "openBlockedBy",
+              "squadsYetToEnter",
               "canEditRules",
               "canChangeCoverage",
               "canChangeBoxLimit",

@@ -89,9 +89,10 @@ export function CreateLeagueModal({
 
     const suggestedCode = suggestLeagueCode(nameValue);
     if (suggestedCode) {
+      // Checked as typed only once a save was tried: a name two letters in is not yet an error.
       form.setValue("leagueCode", suggestedCode, {
         shouldDirty: false,
-        shouldValidate: true,
+        shouldValidate: form.formState.isSubmitted,
       });
     }
   }
@@ -224,8 +225,10 @@ export function CreateLeagueModal({
             disabled={createLeagueMutation.isPending}
             id="create-league-name"
             {...registeredName}
-            onBlur={(event) => {
-              void registeredName.onBlur(event);
+            // The address is suggested as the name is typed (#3435), not when the name loses focus:
+            // the address box appearing on blur moved Create league from under the first click.
+            onChange={(event) => {
+              void registeredName.onChange(event);
               seedLeagueCodeFromName(event.target.value);
             }}
             placeholder={displayString('page.leagues.createLeagueBigDawgs')}

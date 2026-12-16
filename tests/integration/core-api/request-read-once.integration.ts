@@ -435,6 +435,7 @@ describe('Opening a contest (#1355)', () => {
       // separate loads took 13, one per table.
       ['SELECT contest_configurations', 1],
       ['SELECT contest_draws', 2],
+      ['SELECT contest_entries', 1], // which teams yet to enter have started an entry, read with the teams (#3437)
       ['SELECT contest_season_slots', 2], // the contest's covered Season slots, which give its events (#2014)
       ['SELECT contest_squares_draws', 2],
       ['SELECT contest_squares_games', 2],
@@ -442,12 +443,14 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT league_memberships', 1], // the commissioner's own membership is kept from creating the contest (#1438)
       // The league once, and the contest's league with each of its two reads (#2692).
       ['SELECT leagues', 3],
-      ['SELECT sport_event_participants', 3],
+      // The field once for the opening checks and once for the reply's tiers; the opened email counts
+      // the tiers from their rows alone, so it reads no field (#3437).
+      ['SELECT sport_event_participants', 2],
       ['SELECT sport_event_provider_mappings', 1],
       // The event read counts its Round rows (#2008). A contest read no longer reads its covered
       // slots' rounds: their definitions' places put an event's slots in play order (#2287).
       ['SELECT sport_event_rounds', 1],
-      ['SELECT sport_event_slot_participant_valuations', 3], // one more: the rules check's grouped count of each tier's size (#2107)
+      ['SELECT sport_event_slot_participant_valuations', 2], // one more: the rules check's grouped count of each tier's size (#2107)
       ['SELECT sport_event_slot_tiers', 2], // the rules check and the reply share one read of the tiers (#2107)
       // The slot definitions the event plays, read with it (#2010), and one read of both events'
       // tier slots, each with its Season slot and definition for play order, remembered for the
@@ -463,8 +466,9 @@ describe('Opening a contest (#1355)', () => {
       // Each contest read's covered slots' phases, their place in play (#2287), in place of their rounds.
       ['SELECT sport_league_phases', 3],
       // Each event's Season seats, which give a seated field its seeds (10h.2c.5), remembered per
-      // event for the request: one read per event, however often its field is read.
-      ['SELECT sport_league_season_competition_slot_bracket_seats', 2],
+      // event for the request: one read, for the event whose tiers the reply reads, however often
+      // its field is read.
+      ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT sport_league_season_competition_slots', 4], // with the covered slots, and the tier slots'
       // A contest's and its events' sport through each one's Season and league (#2042, #2004):
       // one statement per level for each read that carries a sport, never one per event.
@@ -473,6 +477,7 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT sport_league_sync_providers', 2], // each league read reads its per-kind sync providers (#3288)
       ['SELECT sport_leagues', 4],
       ['SELECT sports', 3],
+      ['SELECT squads', 1], // the league's teams yet to enter the now open contest (#3437)
       ['SELECT users', 1],
       ['UPDATE contests', 1],
     ]);

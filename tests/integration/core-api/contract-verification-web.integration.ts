@@ -619,6 +619,8 @@ describe('Contract verification (web)', () => {
     expect(openRes.statusCode).toBe(200);
     const openParsed = ContestManagementResponseSchema.safeParse(openRes.json());
     expect(openParsed.success).toBe(true);
+    // Open, it names the league's teams yet to enter (#3437): the owner's own team, not started.
+    expect(openParsed.data?.contest.squadsYetToEnter).toEqual([expect.objectContaining({ hasUnsubmittedEntry: false })]);
 
     // The viewer's own entries across the league's open and live contests (#1197).
     const myEntriesRes = await getApp().inject({
