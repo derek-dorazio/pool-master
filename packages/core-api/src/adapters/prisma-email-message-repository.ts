@@ -233,6 +233,15 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     return new Map([...latest].map(([sportEventId, { startsAt }]) => [sportEventId, startsAt]));
   }
 
+  async findLastToldStartOfContest(query: { contestId: string; sportEventId: string; exceptBackgroundJobId: string }): Promise<Date | undefined> {
+    const latest = await this.prisma.emailSubjectContestEventRescheduled.findFirst({
+      where: { contestId: query.contestId, sportEventId: query.sportEventId, backgroundJobId: { not: query.exceptBackgroundJobId } },
+      orderBy: { createdAt: 'desc' },
+      select: { startsAt: true },
+    });
+    return latest?.startsAt;
+  }
+
   async findTold(query: { templateKey: EmailTemplateKey; abouts: readonly EmailSubject[] }): Promise<boolean[]> {
     const told = new Set((await this.subjectsTold(query.templateKey, query.abouts)).map(aboutKey));
     return query.abouts.map((about) => told.has(aboutKey(about)));

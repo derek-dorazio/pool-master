@@ -2072,7 +2072,7 @@ model EmailSubjectContestRound {
 }
 
 /// An email telling a contest one of its events moved (#2418, #1735): the move from one start to another, so a move back is told again.
-/// Definitive for: which move of a contest's event an event-changed email to its recipient told; the unique key says once.
+/// Definitive for: which move of a contest's event an event-changed email to its recipient told, and the start it told; the unique key says once per telling job.
 model EmailSubjectContestEventRescheduled {
   /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId String                 @id @map("email_message_id") @db.Uuid
@@ -2090,9 +2090,11 @@ model EmailSubjectContestEventRescheduled {
   /// The event that moved.
   /// Source: FK (SportEvent). Write: ONCE.
   sportEventId   String                 @map("sport_event_id") @db.Uuid
-  /// The start it moved from.
-  /// Source: COPY (SportEvent.startDate before the move). Write: ONCE.
-  previousStart  DateTime               @map("previous_start") @db.Timestamptz
+  /// The CONTEST_EVENT_CHANGED_EMAILS job that told the move (#3039): a retry of it tells no one
+  /// twice, and a later move back to a start told before is a new job, so it is told again. Not a
+  /// relation: finished job rows are pruned, and this row outlives them.
+  /// Source: SYSTEM (the telling job's id). Write: ONCE.
+  backgroundJobId String                @map("background_job_id") @db.Uuid
   /// The start it moved to, the start the email told.
   /// Source: COPY (SportEvent.startDate after the move). Write: ONCE.
   startsAt       DateTime               @map("starts_at") @db.Timestamptz
@@ -2105,7 +2107,7 @@ model EmailSubjectContestEventRescheduled {
   contest      Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
   sportEvent   SportEvent   @relation(fields: [sportEventId], references: [id], onDelete: Cascade)
 
-  @@unique([templateKey, recipientKey, contestId, sportEventId, previousStart, startsAt])
+  @@unique([templateKey, recipientKey, contestId, sportEventId, backgroundJobId])
   @@index([contestId])
   @@index([sportEventId, createdAt])
   @@map("email_subject_contest_event_reschedules")

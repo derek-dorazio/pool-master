@@ -15,6 +15,7 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
+  MatchStatus,
   SlotPollStatus,
   Sport,
   SportEventStatus,
@@ -37,7 +38,6 @@ import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/cor
 
 const STARTS_AT = new Date('2026-04-09T11:40:00.000Z');
 /** A start an event moved from, before `STARTS_AT`. */
-const EARLIER = new Date('2026-04-02T11:40:00.000Z');
 /** The tests' clock: a week before STARTS_AT. */
 const NOW = new Date('2026-04-02T11:40:00.000Z');
 
@@ -56,6 +56,8 @@ describe('ContestNotices', () => {
   let jobRows: InMemoryBackgroundJobs;
   /** Each Season slot's tiebreaker game as it stands, which a tiebreaker change's job checks again (#3112). */
   let tiebreakerGames: Map<string, string>;
+  /** Each Game's start as it stands, which a tiebreaker change's job reads for its email (#3039); none, no start yet. */
+  let gameStarts: Map<string, Date>;
 
   beforeEach(() => {
     world = new InMemoryContestWorld();
@@ -69,6 +71,7 @@ describe('ContestNotices', () => {
     eventReads = [];
     jobRows = inMemoryBackgroundJobs(() => NOW);
     tiebreakerGames = new Map();
+    gameStarts = new Map();
   });
 
   function notices(overrides: Partial<ContestNoticeDeps> = {}): ContestNotices {
@@ -144,8 +147,10 @@ describe('ContestNotices', () => {
       finalStandings: { configurations: world.configurationRepo(), standings: world.standingRepo(), entries: world.entryRepo() },
       matches: { findBySportEvent: async () => [] },
       slots: { findBySportEvents: async ([sportEventId = '']) => [...tiebreakerGames].map(([seasonSlotId, tiebreakerGameId]) => ({
-        sportEventId, sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null, games: [],
+        sportEventId, sportEventSlotId: `event-${seasonSlotId}`, seasonSlotId, sportLeagueId: 'sport-league-1', pollStatus: SlotPollStatus.NOT_POLLED, tiebreakerGameId, chosen: null, locksAt: null,
+        games: [{ id: tiebreakerGameId, scheduledDate: gameStarts.get(tiebreakerGameId) ?? null, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, sportEventRoundMatchId: 'match-1', gameNumber: 1, ranked: false }],
       })) },
+      messages: outbox,
       notices: notices(),
       logger,
     });
@@ -156,13 +161,13 @@ describe('ContestNotices', () => {
     const jobs = eventChangedJobs();
     for (const row of jobRows.rows.filter((candidate) => candidate.status === 'QUEUED')) {
       Object.assign(row, { status: 'SUCCEEDED', dedupeKey: undefined });
-      await jobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(row.payload));
+      await jobs.contestEventChanged(ContestEventChangedEmailsJobPayloadSchema.parse(row.payload), { jobId: row.id });
     }
   }
 
   /** The jobs C6 or C7 answers for a change, written in one write as the change's own write carries them. */
   async function writeChangedJobs(sportEvent: SportEvent, change: SportEventChange, overrides: Partial<ContestNoticeDeps> = {}): Promise<void> {
-    await jobRows.enqueueAll(await notices(overrides).sportEventChangedJobs(sportEvent, change));
+    await jobRows.enqueueAll(await notices(overrides).sportEventChangedJobs(sportEvent.id, change));
   }
 
   /** C6 or C7 as an event change tells it: the event takes the change, its write carries each contest's job, and the jobs run. */
@@ -394,12 +399,13 @@ describe('ContestNotices', () => {
       await enterGuessing(pickEm.id, silent, null);
 
       tiebreakerGames.set(seasonSlotId, 'game-9');
-      await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId: 'game-9', gameStartsAt: GAME_STARTS_AT }]));
+      gameStarts.set('game-9', GAME_STARTS_AT);
+      await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId: 'game-9' }]));
 
       expect(jobRows.rows.map((row) => row.payload)).toEqual([{
         contestId: pickEm.id,
         sportEventId: week.id,
-        change: { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId, tiebreakerGameId: 'game-9', gameStartsAt: GAME_STARTS_AT.toISOString() },
+        change: { kind: 'TIEBREAKER_GAME_CHANGED', seasonSlotId, tiebreakerGameId: 'game-9' },
       }]);
 
       await runEventChangedJobs();
@@ -420,7 +426,7 @@ describe('ContestNotices', () => {
       await enterGuessing(pickEm.id, guesser, 41);
       const tell = async (tiebreakerGameId: string) => {
         tiebreakerGames.set(seasonSlotId, tiebreakerGameId);
-        await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId, gameStartsAt: null }]));
+        await jobRows.enqueueAll(await notices().tiebreakerGamesChangedJobs(week.id, [{ seasonSlotId, tiebreakerGameId }]));
         await runEventChangedJobs();
       };
 
@@ -749,13 +755,13 @@ describe('ContestNotices', () => {
       const memberReads = [jest.spyOn(leagues, 'findById'), jest.spyOn(memberships, 'findByLeagues'), jest.spyOn(entries, 'findByContest')];
       const writes = jest.spyOn(jobRows, 'enqueueAll');
 
-      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER }, { leagues, memberships, entries });
+      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED }, { leagues, memberships, entries });
 
       expect(writes).toHaveBeenCalledTimes(1);
       expect(jobRows.rows.map((row) => row.payload)).toEqual([first, second, third].map((contest) => ({
         contestId: contest.id,
         sportEventId: masters.id,
-        change: { kind: 'RESCHEDULED', startsAt: STARTS_AT.toISOString(), previousStart: EARLIER.toISOString() },
+        change: { kind: 'RESCHEDULED' },
       })));
       expect(memberReads.map((read) => read.mock.calls.length)).toEqual([0, 0, 0]);
       expect(outbox.rows).toEqual([]);
@@ -773,20 +779,25 @@ describe('ContestNotices', () => {
       expect(jobRows.rows.map((row) => ContestEventChangedEmailsJobPayloadSchema.parse(row.payload).contestId)).toEqual([season.id]);
     });
 
-    it('queues one job for the same change told twice before it runs, and another for a later move', async () => {
+    it('queues one job for moves told before it runs, which tells the start as it stands when it runs, in one email (#3039)', async () => {
       const league = world.addLeague();
       const newStart = new Date('2026-04-16T11:40:00.000Z');
+      const later = new Date('2026-04-23T11:40:00.000Z');
       const masters = world.addSportEvent({ name: 'The Masters', startDate: newStart });
       world.addContest(league.id, { sportEventIds: [masters.id] });
+      const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
 
-      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
-      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
-      await writeChangedJobs({ ...masters, startDate: new Date('2026-04-23T11:40:00.000Z') }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: newStart });
+      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED });
+      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED });
+      world.sportEvents.set(masters.id, { ...masters, startDate: later });
+      await writeChangedJobs({ ...masters, startDate: later }, { kind: ContestEventChangeKind.RESCHEDULED });
 
-      expect(jobRows.rows.map((row) => ContestEventChangedEmailsJobPayloadSchema.parse(row.payload).change)).toEqual([
-        { kind: 'RESCHEDULED', startsAt: newStart.toISOString(), previousStart: STARTS_AT.toISOString() },
-        { kind: 'RESCHEDULED', startsAt: '2026-04-23T11:40:00.000Z', previousStart: newStart.toISOString() },
-      ]);
+      expect(jobRows.rows.map((row) => ContestEventChangedEmailsJobPayloadSchema.parse(row.payload).change)).toEqual([{ kind: 'RESCHEDULED' }]);
+
+      await runEventChangedJobs();
+
+      expect(outbox.rows).toHaveLength(1);
+      expect(textTo(commissioner.user.id)).toContain('The Masters has been rescheduled to Apr 23, 2026');
     });
 
     it('answers one job per open or live contest on the event for the caller to write with its change, writing none itself', async () => {
@@ -795,7 +806,7 @@ describe('ContestNotices', () => {
       const open = world.addContest(league.id, { sportEventIds: [masters.id] });
       world.addContest(league.id, { sportEventIds: [masters.id], status: ContestStatus.DRAFT });
 
-      const jobs = await notices().sportEventChangedJobs({ id: masters.id, startDate: STARTS_AT }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
+      const jobs = await notices().sportEventChangedJobs(masters.id, { kind: ContestEventChangeKind.RESCHEDULED });
 
       expect(jobs.map((job) => ContestEventChangedEmailsJobPayloadSchema.parse(job.payload).contestId)).toEqual([open.id]);
       expect(jobRows.rows).toEqual([]);
@@ -816,7 +827,7 @@ describe('ContestNotices', () => {
       await enter(second.id, entrant, masters.id, true);
       await enter(third.id, clubEntrant, masters.id, true);
 
-      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
+      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED });
 
       expect(new Set(outbox.rows.map((row) => `${row.recipientUserId ?? ''}:${row.contestId ?? ''}`))).toEqual(new Set([
         `${officeCommissioner.user.id}:${first.id}`,
@@ -848,15 +859,15 @@ describe('ContestNotices', () => {
       const league = world.addLeague();
       world.addContest(league.id, { sportEventIds: [masters.id] });
       const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
-      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
+      await writeChangedJobs(masters, { kind: ContestEventChangeKind.RESCHEDULED });
       const [job] = jobRows.rows;
       const payload = ContestEventChangedEmailsJobPayloadSchema.parse(job.payload);
       const jobs = eventChangedJobs();
       jest.spyOn(outbox, 'recordMany').mockRejectedValueOnce(new Error('outbox unavailable'));
 
-      await expect(jobs.contestEventChanged(payload)).rejects.toThrow('outbox unavailable');
-      await jobs.contestEventChanged(payload);
-      await jobs.contestEventChanged(payload);
+      await expect(jobs.contestEventChanged(payload, { jobId: job.id })).rejects.toThrow('outbox unavailable');
+      await jobs.contestEventChanged(payload, { jobId: job.id });
+      await jobs.contestEventChanged(payload, { jobId: job.id });
 
       expect(recipientIds()).toEqual([commissioner.user.id]);
     });
@@ -867,7 +878,7 @@ describe('ContestNotices', () => {
       world.addContest(drafting.id, { status: ContestStatus.DRAFT, sportEventIds: [masters.id] });
       member(drafting.id, 'Draft', { role: LeagueRole.COMMISSIONER });
 
-      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: EARLIER });
+      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED });
 
       expect(outbox.rows).toEqual([]);
     });
@@ -916,36 +927,36 @@ describe('ContestNotices', () => {
       world.addContest(league.id, { name: 'Masters Pick 6', sportEventIds: [masters.id] });
       member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
 
-      await tellChanged({ ...masters, startDate: first }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
-      await tellChanged({ ...masters, startDate: second }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: first });
-      await tellChanged({ ...masters, startDate: first }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: second });
+      await tellChanged({ ...masters, startDate: first }, { kind: ContestEventChangeKind.RESCHEDULED });
+      await tellChanged({ ...masters, startDate: second }, { kind: ContestEventChangeKind.RESCHEDULED });
+      await tellChanged({ ...masters, startDate: first }, { kind: ContestEventChangeKind.RESCHEDULED });
 
       expect(outbox.rows.map((row) => row.subject)).toEqual(['New date: The Masters', 'New date: The Masters', 'New date: The Masters']);
     });
 
-    it('gives the old and new start of a moved event, keeps the picks open, records the event and change on the email, and tells a second move again', async () => {
+    it('gives only the new start of a moved event, keeps the picks open, records the event, the start and the telling job on the email, tells a second job for the same move nothing, and tells a later move again', async () => {
       const league = world.addLeague();
       const newStart = new Date('2026-04-16T11:40:00.000Z');
       const masters = world.addSportEvent({ name: 'The Masters', startDate: newStart });
       world.addContest(league.id, { name: 'Masters Pick 6', sportEventIds: [masters.id] });
       const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
 
-      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
-      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
+      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED });
+      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED });
 
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0]?.subject).toBe('New date: The Masters');
-      // The email is about the move, from the start it had to the one it told, which the sync reads to space a feed's moves (#1735).
+      // The email is about the move its job told, at the start it told, which the sync reads to space a feed's moves (#1735).
       expect(outbox.abouts.get(expectDefined(outbox.rows[0]).id))
-        .toMatchObject({ kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, sportEventId: masters.id, previousStart: STARTS_AT, startsAt: newStart });
-      expect(textTo(commissioner.user.id)).toContain('The Masters has moved from Thu, Apr 9, 2026');
-      expect(textTo(commissioner.user.id)).toContain('to Thu, Apr 16, 2026');
+        .toMatchObject({ kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, sportEventId: masters.id, backgroundJobId: expectDefined(jobRows.rows[0]).id, startsAt: newStart });
+      expect(textTo(commissioner.user.id)).toContain('The Masters has been rescheduled to Apr 16, 2026');
+      expect(textTo(commissioner.user.id)).not.toContain('moved from');
       expect(textTo(commissioner.user.id)).toContain('Picks for Masters Pick 6 stay open until the new start.');
 
-      await tellChanged({ ...masters, startDate: new Date('2026-04-23T11:40:00.000Z') }, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: newStart });
+      await tellChanged({ ...masters, startDate: new Date('2026-04-23T11:40:00.000Z') }, { kind: ContestEventChangeKind.RESCHEDULED });
 
       expect(outbox.rows).toHaveLength(2);
-      expect(outbox.rows[1]?.textBody).toContain('to Thu, Apr 23, 2026');
+      expect(outbox.rows[1]?.textBody).toContain('rescheduled to Apr 23, 2026');
     });
 
     it('says nothing of a squares board\'s picks when its event moves, since the board closes at its own game\'s kickoff', async () => {
@@ -954,9 +965,9 @@ describe('ContestNotices', () => {
       world.addContest(league.id, { name: 'Masters Squares', contestType: ContestType.SQUARES, sportEventIds: [masters.id] });
       const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
 
-      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
+      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED });
 
-      expect(textTo(commissioner.user.id)).toContain('The Masters has moved from Thu, Apr 9, 2026');
+      expect(textTo(commissioner.user.id)).toContain('The Masters has been rescheduled to Apr 16, 2026');
       expect(textTo(commissioner.user.id)).not.toContain('stay open');
     });
   });

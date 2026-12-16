@@ -4573,7 +4573,6 @@ export const enUS = {
       downPlaces_other: 'Down {{count}} places since the last update.',
       yourPlace: 'Your place: {{place}}, {{entry}}',
       yourPlaceWithScore: 'Your place: {{place}}, {{entry}}, {{score}}',
-      moved: '{{from}} to {{to}}',
     },
     leagueMemberInvite: {
       subject: '{{inviter}} invited you to {{league}}',
@@ -4792,7 +4791,7 @@ export const enUS = {
     contestEventChanged: {
       movedSubject: 'New date: {{event}}',
       movedTitle: 'Event moved',
-      moved: '{{event}} has moved from {{move}}.',
+      moved: '{{event}} has been rescheduled to {{when}}.',
       picksStayOpen: 'Picks for {{contest}} stay open until the new start.',
       cancelledSubject: 'Cancelled: {{event}}',
       cancelledTitle: 'Event cancelled',

@@ -64,7 +64,6 @@ import { activeLeagueMembers, activeLeagueMembersWithRoles, commissionersAndEntr
 import {
   contestEventChangedEmailsJob,
   tiebreakerGameChangedEmailsJob,
-  type ContestEventChangedEmailsJobPayload,
   type ContestReopenedEmailsJobPayload,
 } from './contest-email-job-requests';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -96,20 +95,27 @@ function toEmailEvent(sportEvent: SportEvent): ContestEmailEvent {
 
 /** What happened to an event, as EventLifecycleService and SportEventService report it. */
 export type SportEventChange =
-  | { kind: typeof ContestEventChangeKind.RESCHEDULED; previousStart: Date }
+  | { kind: typeof ContestEventChangeKind.RESCHEDULED }
   | { kind: typeof ContestEventChangeKind.CANCELLED };
+
+/**
+ * An event change as its job tells it, read when the job runs (#3039): a move by the job that
+ * tells it, which keys its email, and a replaced tiebreaker game with that game's start, null
+ * while it has none.
+ */
+export type ToldSportEventChange =
+  | { kind: typeof ContestEventChangeKind.RESCHEDULED; jobId: string }
+  | { kind: typeof ContestEventChangeKind.CANCELLED }
+  | { kind: typeof ContestEventChangeKind.TIEBREAKER_GAME_CHANGED; seasonSlotId: string; tiebreakerGameId: string; gameStartsAt: Date | null };
 
 /** The event-changed seam EventLifecycleService calls. */
 export interface SportEventChangedNotice {
   /**
    * C6's job for each contest the change tells, for the caller to write with the change itself
    * (#1464): a postponement or a moved start that fails, or loses a race, queues nothing, and
-   * one that lands always has its jobs. Only `sportEvent`'s id and start are read.
+   * one that lands always has its jobs.
    */
-  sportEventChangedJobs(
-    sportEvent: Pick<SportEvent, 'id' | 'startDate'>,
-    change: SportEventChange,
-  ): Promise<BackgroundJobRequest[]>;
+  sportEventChangedJobs(sportEventId: string, change: SportEventChange): Promise<BackgroundJobRequest[]>;
   /**
    * The change email's job for each open or live contest on the event covering a slot whose
    * tiebreaker game was replaced (#2016), one per contest and slot, for the caller to write with
@@ -122,20 +128,20 @@ export interface SportEventChangedNotice {
 const TOLD_OF_EVENT_CHANGES = ACTIVE_LEAGUE_CONTEST_STATUSES;
 
 /**
- * What a contest's event-changed email is about (#2418): a move from the start the change left to
- * the start the email tells (the event's as the job reads it, which the events sync compares with
- * its start, #1735), a cancellation at its start, or a slot's new tiebreaker game.
+ * What a contest's event-changed email is about (#2418): a move told by its job, at the start the
+ * email tells (the event's as the job reads it, which the events sync compares with its start,
+ * #1735), a cancellation at its start, or a slot's new tiebreaker game.
  */
 function eventChangeSubject(
   contestId: string,
   sportEvent: Pick<SportEvent, 'id' | 'startDate'>,
-  change: ContestEventChangedEmailsJobPayload['change'],
+  change: ToldSportEventChange,
 ): EmailSubjectByTemplate['CONTEST_EVENT_CHANGED'] {
   switch (change.kind) {
     case ContestEventChangeKind.RESCHEDULED:
-      return { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId: sportEvent.id, previousStart: new Date(change.previousStart), startsAt: sportEvent.startDate };
+      return { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId: sportEvent.id, backgroundJobId: change.jobId, startsAt: sportEvent.startDate };
     case ContestEventChangeKind.CANCELLED:
-      return { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId, sportEventId: sportEvent.id, startsAt: new Date(change.startsAt) };
+      return { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId, sportEventId: sportEvent.id, startsAt: sportEvent.startDate };
     case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
       return { kind: EmailSubjectKind.CONTEST_TIEBREAKER_GAME, contestId, seasonSlotId: change.seasonSlotId, sportEventRoundMatchGameId: change.tiebreakerGameId };
   }
@@ -300,16 +306,13 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
    * cancelled) ends it, and its no-scores result (F2) says so instead, so it gets no job. That is
    * decided here, before settlement finishes those contests. A failure throws for the caller.
    */
-  async sportEventChangedJobs(
-    sportEvent: Pick<SportEvent, 'id' | 'startDate'>,
-    change: SportEventChange,
-  ): Promise<BackgroundJobRequest[]> {
+  async sportEventChangedJobs(sportEventId: string, change: SportEventChange): Promise<BackgroundJobRequest[]> {
     const jobs = this.requireJobs();
-    const onEvent = await this.deps.contests.findBySportEvent(sportEvent.id, TOLD_OF_EVENT_CHANGES);
+    const onEvent = await this.deps.contests.findBySportEvent(sportEventId, TOLD_OF_EVENT_CHANGES);
     const contests = change.kind === ContestEventChangeKind.CANCELLED
-      ? await this.stillToPlay(onEvent, sportEvent.id)
+      ? await this.stillToPlay(onEvent, sportEventId)
       : onEvent;
-    return contests.map((contest) => contestEventChangedEmailsJob(jobs, contest.id, sportEvent, change));
+    return contests.map((contest) => contestEventChangedEmailsJob(jobs, contest.id, sportEventId, change));
   }
 
   async tiebreakerGamesChangedJobs(sportEventId: string, slots: readonly SlotTiebreakerGameChange[]): Promise<BackgroundJobRequest[]> {
@@ -328,14 +331,14 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
 
   /**
    * C6 or C7 for one contest, from its job (#1458): its commissioners and the members with a
-   * submitted entry, each once. `sportEvent` is the event as the change left it; `change` is the
-   * job's. The contest is told whatever its status now, since a cancellation's job may run after
+   * submitted entry, each once. `sportEvent` is the event as the job read it; `change` is the
+   * job's, as it read it. The contest is told whatever its status now, since a cancellation's job may run after
    * settlement has finished a contest that goes on to other events. A replaced tiebreaker game
    * (#2016) is told only to the owners of the entries that guessed it on that slot. A failure to
    * queue throws, for its job to retry; the outbox key is the contest, the change and the person,
    * so a retry queues only what the failed try did not. Answers how many it queued (#1861).
    */
-  async contestEventChanged(contest: Contest, sportEvent: SportEvent, change: ContestEventChangedEmailsJobPayload['change']): Promise<number> {
+  async contestEventChanged(contest: Contest, sportEvent: SportEvent, change: ToldSportEventChange): Promise<number> {
     const [league, sportLeague, members, told] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
@@ -366,7 +369,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   private async toldOfChange(
     contest: Contest,
     sportEvent: SportEvent,
-    change: ContestEventChangedEmailsJobPayload['change'],
+    change: ToldSportEventChange,
   ): Promise<{ change: ContestEventChange; recipient: (userId: string, role: LeagueRole) => boolean } | null> {
     switch (change.kind) {
       case ContestEventChangeKind.CANCELLED:
@@ -380,7 +383,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
             // No games are read here, so a test slot under way stands on its event's timing. A
             // squares board closes at its own Game's kickoff, which a new event start does not
             // decide, so the email says nothing of its picks.
-            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, []), now) },
+            : { kind: change.kind, newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, []), now) },
           recipient: (userId, role) => isCommissionerOrEntrant(userId, role, entrants),
         };
       }
@@ -392,7 +395,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         const owners = new Set((await this.deps.squadMemberships.findBySquads([...new Set(guessed.map((entry) => entry.squadId))]))
           .map((owner) => owner.userId));
         return {
-          change: { kind: change.kind, slotName: slotLabel(slot), gameStartsAt: change.gameStartsAt === null ? null : new Date(change.gameStartsAt) },
+          change: { kind: change.kind, slotName: slotLabel(slot), gameStartsAt: change.gameStartsAt },
           recipient: (userId) => owners.has(userId),
         };
       }

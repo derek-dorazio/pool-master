@@ -216,7 +216,7 @@ type RuleWrite = SlotTiebreakerRuleWrite & Followed & {
 
 /** The slot's game replaced by `game`. */
 function gameChange(slot: SlotTiebreakerState, game: SlotTiebreakerGame): SlotTiebreakerGameChange {
-  return { seasonSlotId: slot.seasonSlotId, tiebreakerGameId: game.id, gameStartsAt: game.scheduledDate };
+  return { seasonSlotId: slot.seasonSlotId, tiebreakerGameId: game.id };
 }
 
 function viewOf(slot: SlotTiebreakerState, now: Date): SlotTiebreakerView {

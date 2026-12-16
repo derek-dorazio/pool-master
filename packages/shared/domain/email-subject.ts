@@ -26,7 +26,11 @@ export type EmailSubject =
   | { kind: typeof EmailSubjectKind.ENTRY; entryId: string }
   | { kind: typeof EmailSubjectKind.ENTRY_SUBMISSION; entryId: string; sportEventId: string; submittedAt: Date }
   | { kind: typeof EmailSubjectKind.CONTEST_ROUND; contestId: string; sportEventRoundId: string }
-  | { kind: typeof EmailSubjectKind.CONTEST_EVENT_RESCHEDULED; contestId: string; sportEventId: string; previousStart: Date; startsAt: Date }
+  /**
+   * A move of a contest's event, told by one job (#3039): the job's id keys it, so a retry tells
+   * no one twice and a later move back to a start told before is told again.
+   */
+  | { kind: typeof EmailSubjectKind.CONTEST_EVENT_RESCHEDULED; contestId: string; sportEventId: string; backgroundJobId: string; startsAt: Date }
   | { kind: typeof EmailSubjectKind.CONTEST_EVENT_START; contestId: string; sportEventId: string; startsAt: Date }
   | { kind: typeof EmailSubjectKind.CONTEST_TIEBREAKER_GAME; contestId: string; seasonSlotId: string; sportEventRoundMatchGameId: string }
   | { kind: typeof EmailSubjectKind.CONTEST_SLOT_COUNTDOWN; contestId: string; contestSeasonSlotId: string; hoursBefore: number }

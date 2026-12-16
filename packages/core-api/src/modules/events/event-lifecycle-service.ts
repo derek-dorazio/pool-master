@@ -261,20 +261,18 @@ export class EventLifecycleService {
   }
 
   /**
-   * The follow-ups of an admin's edit that moves a released event's start from `previousStart`
-   * to `sportEvent.startDate` (#1464), for the edit to write with the new start, and the wake to
+   * The follow-ups of an admin's edit that moves a released event's start to
+   * `sportEvent.startDate` (#1464), for the edit to write with the new start, and the wake to
    * call once it has committed. A live contest never reopens: its lock passed and is frozen (#3078).
    * `membersToldRecently` holds back only the change email (#1735).
    */
   async sportEventRescheduledJobs(
     sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>,
-    previousStart: Date,
     options: { membersToldRecently: boolean },
   ): Promise<JobsForWrite> {
     return this.domainEvents.collect({
       type: DomainEventType.SPORT_EVENT_RESCHEDULED,
       sportEvent: { id: sportEvent.id, startDate: sportEvent.startDate, status: sportEvent.status },
-      previousStart,
       membersToldRecently: options.membersToldRecently,
     });
   }

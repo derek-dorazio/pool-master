@@ -433,23 +433,12 @@ describe('pool-master-98i system email templates', () => {
     expect(message.text).not.toContain('7:40 AM');
   });
 
-  it('gives a moved event\'s old and new days, and their times when it moved within the same day', () => {
+  it('tells only the start a moved event is rescheduled to, with its time, never the start it left (#3039)', () => {
     const moved = EMAIL_TEMPLATE_FIXTURES.CONTEST_EVENT_CHANGED;
-    const eastern = { timeZone: 'America/New_York' };
-    const sameDay = {
-      ...moved,
-      change: {
-        kind: ContestEventChangeKind.RESCHEDULED,
-        previousStart: new Date('2027-04-08T12:00:00.000Z'),
-        newStart: new Date('2027-04-08T15:30:00.000Z'),
-        picksOpen: true,
-      },
-    };
+    const text = renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', moved, { timeZone: 'America/New_York' }).text;
 
-    expect(renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', moved, eastern).text)
-      .toContain('The Masters has moved from Thu, Apr 8, 2027 to Thu, Apr 15, 2027.');
-    expect(renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', sameDay, eastern).text)
-      .toContain('The Masters has moved from Apr 8, 2027, 8:00 AM EDT to Apr 8, 2027, 11:30 AM EDT.');
+    expect(text).toContain('The Masters has been rescheduled to Apr 15, 2027, 8:00 AM EDT.');
+    expect(text).not.toContain('moved from');
   });
 
   it('tells a reader with a draft entry that it won\'t count until submitted', () => {

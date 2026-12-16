@@ -59,7 +59,6 @@ function rescheduled(status: SportEventStatus): SportEventRescheduled {
   return {
     type: DomainEventType.SPORT_EVENT_RESCHEDULED,
     sportEvent: { id: 'sport-event-1', startDate: START, status },
-    previousStart: new Date('2026-04-25T20:00:00.000Z'),
     membersToldRecently: false,
   };
 }
@@ -559,16 +558,13 @@ describe('Cup crowning handlers (#2036)', () => {
 describe('SPORT_EVENT_RESCHEDULED handlers', () => {
   const [tell] = DOMAIN_EVENT_HANDLERS.SPORT_EVENT_RESCHEDULED;
 
-  it('tells the leagues on a released event whose start moved, with the previous start', async () => {
+  it('tells the leagues on a released event whose start moved, by the event alone', async () => {
     const notice = recordingSportEventChangedNotice();
     const event = rescheduled(SportEventStatus.SCHEDULED);
 
     expect(await tell.jobs(event, { queue: watchedQueue(), sportEventChanged: notice }))
       .toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
-    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(
-      { id: 'sport-event-1', startDate: START },
-      { kind: 'RESCHEDULED', previousStart: event.previousStart },
-    );
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith('sport-event-1', { kind: 'RESCHEDULED' });
   });
 
   it('tells no league of a feed\'s move inside the gap after members were told of an earlier one (#1735)', () => {
@@ -880,7 +876,7 @@ describe('DomainEvents.collectEach, for a guarded batch write', () => {
 
   it('keeps every event\'s jobs when two events are about one subject', async () => {
     const { events: domain } = domainEvents({ sportEventChanged: recordingSportEventChangedNotice() });
-    const twice: SportEventRescheduled[] = [events[0], { ...events[0], previousStart: new Date('2026-04-18T20:00:00.000Z') }];
+    const twice: SportEventRescheduled[] = [events[0], { ...events[0], sportEvent: { ...events[0].sportEvent, startDate: new Date('2026-04-18T20:00:00.000Z') } }];
 
     const batch = await domain.collectEach(twice, (event) => event.sportEvent.id);
 

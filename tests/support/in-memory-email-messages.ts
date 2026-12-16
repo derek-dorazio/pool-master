@@ -204,6 +204,12 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       return Promise.resolve(new Map(moves().sort((left, right) => left.row.createdAt.getTime() - right.row.createdAt.getTime()).flatMap(({ about }) =>
         sportEventIds.includes(about.sportEventId) ? [[about.sportEventId, about.startsAt] as const] : [])));
     },
+    findLastToldStartOfContest({ contestId, sportEventId, exceptBackgroundJobId }) {
+      const told = moves()
+        .filter(({ about }) => about.contestId === contestId && about.sportEventId === sportEventId && about.backgroundJobId !== exceptBackgroundJobId)
+        .sort((left, right) => left.row.createdAt.getTime() - right.row.createdAt.getTime());
+      return Promise.resolve(told.at(-1)?.about.startsAt);
+    },
     findTold({ templateKey, abouts: asked }) {
       const told = new Set(rows.flatMap((row) => {
         const about = abouts.get(row.id);
