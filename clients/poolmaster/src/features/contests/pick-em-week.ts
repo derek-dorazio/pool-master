@@ -76,14 +76,6 @@ export function teamPollRank(game: Pick<PickEmGame, 'sides'>, team: PickEmTeam):
   return game.sides.find((side) => side.team?.sportEventParticipantId === team.sportEventParticipantId)?.pollRank ?? null;
 }
 
-/** The week's first kickoff: a draft week still unsubmitted then scores nothing. Null for a week with no games. */
-export function firstKickoff(games: readonly PickEmGame[]): string | null {
-  return games.reduce<string | null>(
-    (first, game) => (first === null || Date.parse(game.kickoff) < Date.parse(first) ? game.kickoff : first),
-    null,
-  );
-}
-
 /**
  * The tiebreaker field's label, naming its game (#1769): "Tiebreaker · total points, Seahawks at
  * 49ers", or null while the week has no tiebreaker game.

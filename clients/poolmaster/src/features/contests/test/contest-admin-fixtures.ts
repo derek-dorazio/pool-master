@@ -173,14 +173,21 @@ export function buildContestSportEvent(
 }
 
 /**
- * A contest as a contest read gives it. Its `startsAt` is the API's computed cutoff (#2015): unless
- * a test names one, its first event's start, as the API answers for an event with no scheduled games.
+ * A contest as a contest read gives it. Its `locksAt` is the API's lock and its `startsAt` the real
+ * first start (#3079): unless a test names them, its first event's start, five minutes earlier for
+ * the lock, as a lock profile seeds it from a timed start.
  */
+/** A timed start's lock as the default lock profile seeds it: five minutes before. */
+function fiveMinutesBefore(start: string | null | undefined): string | null {
+  return start ? new Date(Date.parse(start) - 5 * 60_000).toISOString() : null;
+}
+
 export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
   const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   return withCoverage({
     membersPick: true,
     startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
+    locksAt: 'locksAt' in overrides ? overrides.locksAt : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
     id: 'contest-1',
     name: 'Masters One-and-Done',
     status: 'DRAFT',

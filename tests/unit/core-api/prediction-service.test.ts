@@ -495,10 +495,14 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
   });
 });
 
-describe('PredictionService.getGamePicks — the round picks close in', () => {
-  it('names no close round for a pick\'em week: only a bracket that starts after its event\'s first round closes in a later round', async () => {
+describe('PredictionService.getGamePicks — when each pick locks', () => {
+  it('gives each pick\'em game its own Game 1 lock as when its pick locks, apart from its kickoff', async () => {
     const context = setup();
-    expect((await context.service.getGamePicks(context.input)).picksCloseInRound).toBeNull();
+    const view = await context.service.getGamePicks(context.input);
+    expect(view.games.some((game) => game.locksAt !== null)).toBe(true);
+    for (const game of view.games) {
+      expect(game.locksAt).toEqual(game.match.games.find((each) => each.gameNumber === 1)?.locksAt ?? null);
+    }
   });
 });
 

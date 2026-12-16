@@ -257,8 +257,9 @@ function primeMocks(opts?: {
           scoringFamily: 'STROKE_PLAY',
         }],
         myEntryIds: myEntries.map((entry) => entry.id),
-        // The contest's computed start (#2015): its event's, as the API answers for an event with no scheduled games.
+        // The contest's first start, its event's, and its lock five minutes before (#3079), as the API answers them.
         startsAt: opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z',
+        locksAt: new Date(Date.parse(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z') - 5 * 60_000).toISOString(),
         ...(opts?.endsAt ? { endsAt: opts.endsAt } : {}),
       }),
     },

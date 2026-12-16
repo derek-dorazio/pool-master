@@ -29,7 +29,7 @@ export function OpenContestFromListDialog({
   const isLoading = eventQuery.isLoading || managedQuery.isLoading;
   const isError = eventQuery.isError || managedQuery.isError;
   const checks = eventQuery.data && managedQuery.data && !isLoading && !isError
-    ? getContestReadinessChecks(eventQuery.data, { openBlockedBy: managedQuery.data.openBlockedBy, startsAt: contest.startsAt }, new Date())
+    ? getContestReadinessChecks(eventQuery.data, { openBlockedBy: managedQuery.data.openBlockedBy, locksAt: contest.locksAt }, new Date())
     : null;
 
   return (

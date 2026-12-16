@@ -267,18 +267,20 @@ describe('PredictionService on a bracket — filling it in', () => {
   });
 });
 
-describe('PredictionService on a bracket — the round its picks close in', () => {
-  it('names no later round for a bracket covering the whole event: its picks close at the event\'s start', async () => {
+describe('PredictionService on a bracket — when its picks lock', () => {
+  it('gives every game of a bracket the one lock the whole bracket is picked by, never each game\'s own', async () => {
     const context = setup();
     const view = await context.service.getGamePicks(context.input);
-    expect(view.picksCloseInRound).toBeNull();
+    const locks = new Set(view.games.map((game) => game.locksAt?.toISOString() ?? null));
+    expect(locks.size).toBe(1);
+    expect([...locks][0]).not.toBeNull();
   });
 
-  it('names the round a second-chance bracket starts in, which its picks close at, when it leaves the event\'s first round out', async () => {
+  it('gives a second-chance bracket\'s games the one lock of the round it starts in', async () => {
     const context = setup({ coversFromRound: 2 });
     const view = await context.service.getGamePicks(context.input);
     expect([...new Set(view.games.map((game) => game.match.roundNumber))]).toEqual([2, 3]);
-    expect(view.picksCloseInRound).toBe(2);
+    expect(new Set(view.games.map((game) => game.locksAt?.toISOString() ?? null)).size).toBe(1);
   });
 });
 

@@ -36,7 +36,7 @@ function NotOpenCard({
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
   tierCount: number;
 }) {
-  const checks = getContestReadinessChecks(event, { openBlockedBy, startsAt: contest.startsAt }, new Date());
+  const checks = getContestReadinessChecks(event, { openBlockedBy, locksAt: contest.locksAt }, new Date());
   const isReady = checks.every((check) => check.isMet);
 
   return (
@@ -108,14 +108,14 @@ function OpenCard({
   return (
     <LifecyclePanel
       actions={<ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />}
-      help={contest.startsAt
-        ? displayString('page.contests.statusOpenHelpAt', { eventStart: sportVocabulary(event.sport).eventStart, startsAt: formatDateTimeDisplay(contest.startsAt, displayPreferences) })
+      help={contest.locksAt
+        ? displayString('page.contests.statusOpenHelpAt', { eventStart: sportVocabulary(event.sport).eventStart, locksAt: formatDateTimeDisplay(contest.locksAt, displayPreferences) })
         : displayString('page.contests.statusOpenHelp', { eventStart: sportVocabulary(event.sport).eventStart })}
       stats={entered
         ? [
           { label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
           { label: displayString('page.contests.statusYetToEnter'), testId: 'contest-stat-teams-to-go', value: formatNumber(squadsYetToEnter.length, locale) },
-          { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') },
+          { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.locksAt ? formatTimeUntil(contest.locksAt) : displayString('word.notScheduled') },
         ]
         : undefined}
       status={contest.status}
@@ -162,19 +162,19 @@ function DrawOpenCard({
   const drawState = useContestDrawState(contest.id);
   const drawnAt = contest.drawnAt;
 
-  const { eventStart, participant } = sportVocabulary(event.sport);
-  // The contest's start is the API's, from its first covered game (#2015); none until that game is scheduled.
-  const startsAt = contest.startsAt ? formatDateTimeDisplay(contest.startsAt, displayPreferences) : displayString('word.notScheduledYet');
-  const untilStart = { label: displayString('page.contests.statusUntilStarts'), testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') };
+  const { participant } = sportVocabulary(event.sport);
+  // The contest's lock is the API's (#3079): entries close, the draw runs and the contest goes live then; none until it is set.
+  const locksAt = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.notScheduledYet');
+  const untilClose = { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.locksAt ? formatTimeUntil(contest.locksAt) : displayString('word.notScheduled') };
 
   if (drawnAt) {
     return (
       <LifecyclePanel
         actions={<ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />}
-        help={displayString('page.contests.statusDrawnHelp', { participants: participant.many, eventStart, startsAt })}
+        help={displayString('page.contests.statusDrawnHelp', { participants: participant.many, locksAt })}
         stats={[
           { label: displayString('page.contests.statusDrawn'), testId: 'contest-draw-ran', value: formatDateTimeDisplay(drawnAt, displayPreferences) },
-          untilStart,
+          untilClose,
         ]}
         status={contest.status}
         title={displayString('page.contests.statusDrawHasRun')}
@@ -199,10 +199,10 @@ function DrawOpenCard({
           <ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />
         </>
       )}
-      help={displayString('page.contests.statusDrawHelp', { eventStart, startsAt, participants: participant.many })}
+      help={displayString('page.contests.statusDrawHelp', { locksAt, participants: participant.many })}
       stats={entryCount === undefined
         ? undefined
-        : [{ label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entryCount, displayPreferences.locale) }, untilStart]}
+        : [{ label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entryCount, displayPreferences.locale) }, untilClose]}
       status={contest.status}
       title={entryCount === undefined ? displayString('page.contests.statusMembersCanEnter') : displayString('page.contests.statusWaitingForDraw', { count: entryCount })}
     >

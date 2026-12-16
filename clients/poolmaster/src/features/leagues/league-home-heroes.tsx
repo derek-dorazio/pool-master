@@ -12,7 +12,6 @@ import {
   usePickEmLeaderboardQuery,
   useSurvivorLeaderboardQuery,
 } from '@/features/contests/use-contest-leaderboard';
-import { listedContestStartsAt } from '@/features/contests/use-contest-schedule';
 import {
   Countdown,
   Eyebrow,
@@ -259,7 +258,8 @@ function OpenHero({
     myEntries: entries,
     placeByEntryId: myEntries.placeByEntryId,
   });
-  const closesAt = listedContestStartsAt(contest);
+  // The contest's lock, the one deadline every screen shows (#3079).
+  const closesAt = contest.locksAt ?? null;
   const note = step.kind === 'note'
     ? step.note
     : step.kind === 'entered' && entries?.length
@@ -301,7 +301,9 @@ function OpenHero({
           </Text>
           <Countdown label={displayString('page.leagues.homeHeroesEntriesCloseIn')} now={now} testId={`${testId}-countdown`} tone="inverseAccent" until={closesAt} />
         </>
-      ) : null}
+      ) : (
+        <Text data-testid={`${testId}-closes`} tone="onInverseMuted">{displayString('word.opensOnceGameTimeSet')}</Text>
+      )}
     </HeroTile>
   );
 }
