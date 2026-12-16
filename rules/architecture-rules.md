@@ -362,7 +362,7 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   refresh both do nothing, so neither moves with its Games. Only a root admin's slot action
   (`AdminSlotStatusService.setSlotStatus`, `POST /events/:eventId/slots/:seasonSlotId/status`,
   audited with `statusSetAt` and `statusSetByUserId`) moves a slot then. It derives through
-  `afterWrite` like any writer (`EventWrite.SLOT_STATUS_SET`, naming the slot): the slot step
+  the one derivation (`EventDerivations.afterAdminSlotSet`, which takes the move and the slot it set together): the slot step
   leaves the event's slots as they stand, the set one as set, the event follows its slots at once through the same lifecycle writer
   with the `ROOT_ADMIN` actor, and its competition with it. A later derivation recomputes the slot
   from its Matches as usual (`ADMIN_SLOT_STATUS_MOVES`). Switching it back on derives

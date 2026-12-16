@@ -1,7 +1,7 @@
 /**
  * A root admin's move of a Season slot's status by hand (#2013), and what each move will do (#3300).
  * The move is a guarded write of the slot, kept with who set it, and then derives through
- * `EventDerivations.afterWrite` like every other writer of an event (#3389): the derivation leaves
+ * the one derivation, `EventDerivations.afterAdminSlotSet` (#3389), which leaves
  * the slot as the admin set it, moves the event as the admin's move, and moves the slot's
  * competition. The system's own rule for a slot's status, from its Matches, is
  * `SlotStatusService.refreshSlots`; a later derivation applies it to this slot too
@@ -31,7 +31,7 @@ import {
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
 import { SportEventError } from './errors';
-import { EventWrite, type EventDerivations } from './event-derivations';
+import type { EventDerivations } from './event-derivations';
 import type { StatusRefreshResult } from './slot-status-service';
 
 export interface AdminSlotStatusServiceDeps {
@@ -41,7 +41,7 @@ export interface AdminSlotStatusServiceDeps {
   /** The contests a slot's move reaches, counted for its consequence (#3300). */
   contests: Pick<ContestRepository, 'countCoveringSeasonSlot' | 'countFinishingWithSeasonSlot'>;
   /** The one derivation of an event's facts (#3111): what the move moves, in the request's unit of work. */
-  derivations: Pick<EventDerivations, 'afterWrite'>;
+  derivations: Pick<EventDerivations, 'afterAdminSlotSet'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -75,7 +75,7 @@ export class AdminSlotStatusService {
    * A root admin sets one of the event's slots to a status by hand (#2013): starts it, completes it,
    * or cancels it, on a synced or a test event alike. The write is guarded and carries the slot's
    * follow-ups as the refresh's does, and keeps who set it. The move then derives through
-   * `EventDerivations.afterWrite` in the same request (#3389): the slot stays as the admin set it,
+   * `EventDerivations.afterAdminSlotSet` in the same request (#3389): the slot stays as the admin set it,
    * the event takes the status its slots give it, its automatic lifecycle switched on or off, so the
    * answer shows where it stands, and the slot's competition follows. 404
    * SEASON_SLOT_NOT_FOUND for a slot the event does not cover; 409
@@ -86,7 +86,7 @@ export class AdminSlotStatusService {
    * A test slot has no feed, so a root admin who starts it, or completes it before it started, is
    * its start (#3078): its posted start
    * and its Games' kickoffs still ahead move to now with the status, and its locks and tiebreaker
-   * games are worked out again in the same request (`EventWrite.SLOTS_RESCHEDULED`), so the lock passes and its contests go live as a real slot's do at
+   * games are worked out again in the same request (`startsNow`), so the lock passes and its contests go live as a real slot's do at
    * its lock. A real slot's status never locks it: its lock follows the feed's starts.
    */
   async setSlotStatus(input: { sportEventId: string; seasonSlotId: string; toStatus: SeasonSlotStatus; actorUserId: string }): Promise<SlotStatusSetResult> {
@@ -129,11 +129,10 @@ export class AdminSlotStatusService {
     // What the move moves, through the one derivation (#3389): a test slot started now is a
     // reschedule (its locks and tiebreaker games), the slot stays as set, the event follows its
     // slots as the admin's move, and the slot's competition follows it.
-    await this.deps.derivations.afterWrite(
-      [sportEventId],
-      startsNow ? [EventWrite.SLOT_STATUS_SET, EventWrite.SLOTS_RESCHEDULED] : [EventWrite.SLOT_STATUS_SET],
-      [event],
-      [{ sportEventId, seasonSlotId, slots: slots.map((each) => (each.seasonSlotId === seasonSlotId ? { ...each, status: toStatus } : each)) }],
+    await this.deps.derivations.afterAdminSlotSet(
+      { sportEventId, seasonSlotId, slots: slots.map((each) => (each.seasonSlotId === seasonSlotId ? { ...each, status: toStatus } : each)) },
+      event,
+      { startsNow },
     );
     return { changedCount: 1, consequence };
   }
