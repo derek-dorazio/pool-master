@@ -125,8 +125,8 @@ export function toEffectiveTierDtoList(
     assignments: tier.participants.map((participant) => ({
       sportEventParticipantId: participant.sportEventParticipantId,
       participantId: participant.participantId,
+      // No salary: only a tiered contest has tiers here, and salary is budget-only (#3450).
       tierOrderIndex: participant.tierOrderIndex,
-      price: participant.price,
     })),
   }));
 }

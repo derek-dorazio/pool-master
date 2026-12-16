@@ -19646,8 +19646,6 @@ export interface components {
                 participantId: string;
                 /** @description Within-tier ordering position; null when the participant has no explicit order. */
                 tierOrderIndex: number | null;
-                /** @description Per-participant budget price when the event defines one; null otherwise. */
-                price: number | null;
             }[];
         };
         /** @description One event of a managed contest, with the tiers it inherits from it (#713). */
@@ -19668,8 +19666,6 @@ export interface components {
                     participantId: string;
                     /** @description Within-tier ordering position; null when the participant has no explicit order. */
                     tierOrderIndex: number | null;
-                    /** @description Per-participant budget price when the event defines one; null otherwise. */
-                    price: number | null;
                 }[];
             }[];
             /** @description The picks per tier the tiered contest may take on these tiers (#2107), as on SportEventDto.tieredRosterChoices. Empty for any other format, and while the tiers are not all filled. */
@@ -19706,8 +19702,6 @@ export interface components {
                         participantId: string;
                         /** @description Within-tier ordering position; null when the participant has no explicit order. */
                         tierOrderIndex: number | null;
-                        /** @description Per-participant budget price when the event defines one; null otherwise. */
-                        price: number | null;
                     }[];
                 }[];
                 /** @description The picks per tier the tiered contest may take on these tiers (#2107), as on SportEventDto.tieredRosterChoices. Empty for any other format, and while the tiers are not all filled. */
@@ -20621,8 +20615,6 @@ export interface components {
                             participantId: string;
                             /** @description Within-tier ordering position; null when the participant has no explicit order. */
                             tierOrderIndex: number | null;
-                            /** @description Per-participant budget price when the event defines one; null otherwise. */
-                            price: number | null;
                         }[];
                     }[];
                     /** @description The picks per tier the tiered contest may take on these tiers (#2107), as on SportEventDto.tieredRosterChoices. Empty for any other format, and while the tiers are not all filled. */
@@ -24981,6 +24973,7 @@ export interface components {
                 entryName: string;
                 participantId: string | null;
                 participantName: string | null;
+                /** @description The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one. */
                 price?: number;
                 tierId?: string;
                 tierName?: string;
@@ -25026,6 +25019,7 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing. */
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */
@@ -25076,6 +25070,7 @@ export interface components {
                 entryName: string;
                 participantId: string | null;
                 participantName: string | null;
+                /** @description The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one. */
                 price?: number;
                 tierId?: string;
                 tierName?: string;
@@ -25891,6 +25886,7 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing. */
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */
