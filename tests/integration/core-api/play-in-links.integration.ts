@@ -1,11 +1,12 @@
 import { expect } from '@jest/globals';
-import { MatchStatus, PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { PlayInOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf } from '../helpers';
 import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat, toSide } from '../play-in-playoff';
 import { createSportEventRow } from '../../support/sport-event-rows';
+import { decideMatches } from '../../support/match-rows';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -141,8 +142,8 @@ describe('play-in links (10h.2f.2)', () => {
     expect((await bracketOf(fixture.event.id)).slice(0, 2).map((match) => match.to)).toEqual(['2#2/2', '2#1/2']);
 
     const first = await getPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: fixture.event.id, matchNumber: 1, sportEventRound: { roundNumber: 1 } }, select: { id: true } });
-    // poolmaster-allow-computed-write: a decided play-in, the state the refusal guards; the fixture's games carry no result
-    await getPrisma().sportEventRoundMatch.update({ where: { id: first.id }, data: { status: MatchStatus.COMPLETED } });
+    // The play-in is decided, as its result is written: the state the refusal guards.
+    await decideMatches(getPrisma(), [first.id]);
     await expect(seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'))
       .rejects.toMatchObject({ code: 'PLAY_IN_DECIDED', statusCode: 422 });
     expect((await bracketOf(fixture.event.id)).slice(0, 2).map((match) => match.to)).toEqual(['2#2/2', '2#1/2']);
