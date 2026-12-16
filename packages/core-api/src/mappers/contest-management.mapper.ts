@@ -14,7 +14,7 @@ import {
   type ContestScoring,
 } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
-import type { ContestOffering } from '../modules/contest-management/offerings';
+import type { LeagueContestOffering } from '../modules/contest-management/offerings';
 
 /**
  * A stored scoring its contest type cannot take (#3379): every write pairs them (the template's
@@ -90,8 +90,11 @@ export function mapContestConfigTemplateDto(
   };
 }
 
-/** An offering as Create contest reads it (#2020): the facts `offeringsOf` computed that a screen shows. */
-export function toContestOfferingDto(offering: ContestOffering): ContestOfferingDto {
+/**
+ * An offering as Create contest reads it (#2020): the facts `offeringsOf` computed that a screen
+ * shows, and the league's contest already running it (#3460).
+ */
+export function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
   return {
     templateId: offering.templateId,
     contestType: offering.contestType,
@@ -106,6 +109,7 @@ export function toContestOfferingDto(offering: ContestOffering): ContestOffering
     endsAt: offering.endsAt?.toISOString() ?? null,
     opening: offering.opening,
     teams: offering.teams.map((team) => ({ ...team })),
+    existingContestId: offering.existingContestId,
   };
 }
 

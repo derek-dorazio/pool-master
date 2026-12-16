@@ -1426,7 +1426,7 @@ export interface paths {
         };
         /**
          * List what a contest can be made of now
-         * @description Every active template of every sport league, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Every active template of every sport league, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, its default scoring, and the league's contest already running it (#3460), which createContest would refuse a second of; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Eight reads, however many templates, slots, events, favorites and contests: the five of the offerings, the league's current contests, its favorites and the sports. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listContestOfferings"];
         put?: never;
@@ -19531,6 +19531,11 @@ export interface components {
                 /** @description Its name. */
                 name: string;
             }[];
+            /**
+             * Format: uuid
+             * @description The league's unfinished contest (ContestDto.id) already running the offering (#3460): the same contest type covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the format "Already running" and links here. Null when the league runs none.
+             */
+            existingContestId: string | null;
         };
         /** @description What a commissioner can make a contest of (#2020). */
         ContestOfferingListResponse: {
@@ -19597,6 +19602,11 @@ export interface components {
                     /** @description Its name. */
                     name: string;
                 }[];
+                /**
+                 * Format: uuid
+                 * @description The league's unfinished contest (ContestDto.id) already running the offering (#3460): the same contest type covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the format "Already running" and links here. Null when the league runs none.
+                 */
+                existingContestId: string | null;
             }[];
             /** @description Each event the offerings are made on, once, with its next slot still to start: the league's favorite sport leagues' events first (#2722), then the rest, each group in the offerings' order. Create contest lists events in this order. */
             events: {
@@ -19628,7 +19638,7 @@ export interface components {
         ContestOfferingAtSlotResponse: {
             /**
              * Format: uuid
-             * @description The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+             * @description The league's unfinished contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460): the same contest type covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
              */
             existingContestId: string | null;
         };
@@ -45027,7 +45037,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league's contests of the new contest's season already use its plan's sports leagues a year, and this event is in another sports league (#947). Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event's golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap. */
+            /** @description PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league's contests of the new contest's season already use its plan's sports leagues a year, and this event is in another sports league (#947). CONTEST_ALREADY_RUNNING — the league already runs a contest of the same contest type on exactly the slots this one would cover (a squares contest, on the same Game), checked under the league's row lock (#3460): a league runs one contest per format on them, and a second is run in another league. The league's offering names it (ContestOfferingDto.existingContestId). Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event's golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -45692,7 +45702,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill. */
+            /** @description CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_ALREADY_RUNNING — the league already runs another contest of the same contest type on exactly the new slots (#3460), checked under the league's row lock. CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill. */
             409: {
                 headers: {
                     [name: string]: unknown;

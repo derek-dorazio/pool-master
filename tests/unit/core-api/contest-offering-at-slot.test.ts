@@ -5,6 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import {
+  alreadyRunningContest,
   ContestStatus,
   ContestType,
   LeaguePhase,
@@ -29,7 +30,6 @@ import {
   type OfferableEvent,
   type OfferableSeasonSlot,
 } from '../../../packages/core-api/src/modules/contest-management/offerings';
-import { contestOnSlotSet } from '../../../packages/core-api/src/modules/contest-management/slot-set';
 import { ContestManagementService, type ContestCreateSportEventState, type ContestManagementServiceDeps } from '../../../packages/core-api/src/modules/contest-management/service';
 import { buildContest } from '../../factories';
 import { testRules } from '../../support/rules-configuration';
@@ -155,18 +155,33 @@ describe('offeringAtSlot', () => {
   });
 });
 
-describe('contestOnSlotSet', () => {
+describe('alreadyRunningContest', () => {
   it('does not take a whole-playoff contest for the Super Bowl\'s, though both are on the playoffs event', () => {
     const wholePlayoff = contest('contest-whole', ContestType.CLUTCH_CARD, ['slot-wild-card', 'slot-championship', 'slot-super-bowl']);
 
-    expect(contestOnSlotSet([wholePlayoff], ContestType.CLUTCH_CARD, ['slot-super-bowl'])).toBeNull();
+    expect(alreadyRunningContest([wholePlayoff], { contestType: ContestType.CLUTCH_CARD, seasonSlotIds: ['slot-super-bowl'] })).toBeNull();
   });
 
   it('takes a contest of the same type on exactly the slots, in any order, and not one of another type', () => {
     const pickEm = contest('contest-pick-em', ContestType.PICK_EM, ['slot-super-bowl', 'slot-championship']);
     const card = contest('contest-card', ContestType.CLUTCH_CARD, ['slot-super-bowl', 'slot-championship']);
 
-    expect(contestOnSlotSet([pickEm, card], ContestType.CLUTCH_CARD, ['slot-championship', 'slot-super-bowl'])?.id).toBe('contest-card');
+    expect(alreadyRunningContest([pickEm, card], { contestType: ContestType.CLUTCH_CARD, seasonSlotIds: ['slot-championship', 'slot-super-bowl'] })?.id).toBe('contest-card');
+  });
+
+  it('does not take a contest on fewer or more slots than the target, so a later starting week is another contest', () => {
+    const fromWeekOne = contest('contest-week-1', ContestType.SURVIVOR, ['slot-wild-card', 'slot-championship', 'slot-super-bowl']);
+
+    expect(alreadyRunningContest([fromWeekOne], { contestType: ContestType.SURVIVOR, seasonSlotIds: ['slot-championship', 'slot-super-bowl'] })).toBeNull();
+    expect(alreadyRunningContest([fromWeekOne], { contestType: ContestType.SURVIVOR, seasonSlotIds: ['slot-wild-card', 'slot-championship', 'slot-super-bowl', 'slot-pro-bowl'] })).toBeNull();
+  });
+
+  it('takes a squares contest only on the same Game when the target names one, and on any Game of the slots when it names none, as an offering does', () => {
+    const onGameOne = buildContest({ ...contest('contest-squares', ContestType.SQUARES, ['slot-super-bowl']), squaresGame: { sportEventRoundMatchGameId: 'game-1' } });
+
+    expect(alreadyRunningContest([onGameOne], { contestType: ContestType.SQUARES, seasonSlotIds: ['slot-super-bowl'], sportEventRoundMatchGameId: 'game-1' })?.id).toBe('contest-squares');
+    expect(alreadyRunningContest([onGameOne], { contestType: ContestType.SQUARES, seasonSlotIds: ['slot-super-bowl'], sportEventRoundMatchGameId: 'game-2' })).toBeNull();
+    expect(alreadyRunningContest([onGameOne], { contestType: ContestType.SQUARES, seasonSlotIds: ['slot-super-bowl'] })?.id).toBe('contest-squares');
   });
 });
 

@@ -1352,6 +1352,7 @@ export const enUS = {
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand and cannot be re-settled.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
+    CONTEST_ALREADY_RUNNING: 'This league already runs a contest of this format on these games. To run another, set it up in a second league.',
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
@@ -1704,6 +1705,9 @@ export const enUS = {
    * context to extractErrorMessage. Placeholders take the sport's words from the screen.
    */
   errorContext: {
+    CONTEST_ALREADY_RUNNING: {
+      contestEvents: 'This league already runs a contest of this format on that event. Pick another event, or set the second one up in another league.',
+    },
     CONTEST_BRACKET_SINGLE_EVENT: {
       contestSetup: 'A bracket contest covers one tournament, so it can’t take another event.',
     },
