@@ -11,7 +11,7 @@ import { findBracketProblems, SportEventBracketService, type BracketMatchInput }
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { recordingDerivations } from '../../support/event-derivations';
 
 const AS_OF = new Date('2030-07-18T20:00:00.000Z');
@@ -52,7 +52,7 @@ async function setup() {
     return store.addToField(event.id, team.id, { seedNumber: index + 1 }).id;
   });
   let sequence = 0;
-  const brackets = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS,
+  const brackets = new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE,
     domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),

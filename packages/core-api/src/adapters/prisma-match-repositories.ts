@@ -141,7 +141,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     const idOfMatch = new Map((feed?.matches ?? []).flatMap((match) => (match.gameOneExternalId === null ? [] : [[match.id, match.gameOneExternalId] as const])));
     const roundByNumber = new Map(rounds.map((round) => [round.roundNumber, round]));
     // Ids chosen here, so the sides, Games and side results go in one insert each.
-    const data = matches.map(({ roundNumber, sides, isNeutralSite, ...match }) => {
+    const data = matches.map(({ roundNumber, sides, isNeutralSite, gameOneLock, ...match }) => {
       const round = roundByNumber.get(roundNumber);
       if (round === undefined) {
         throw new Error(`Sport event ${sportEventId} has no round ${roundNumber}`);
@@ -152,6 +152,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         sportEventSlotId: round.sportEventSlotId,
         gameId: randomUUID(),
         isNeutralSite,
+        // Its lock, worked out by the lock rule before the write, goes in the Game's own insert (#3376).
+        lock: gameOneLock ?? { locksAt: null, lockSource: null },
         sides: sides.map((side) => ({ ...side, id: randomUUID() })),
       };
     });
@@ -161,7 +163,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         data: data.flatMap(({ match, sides }) => sides.map(({ homeAway: _homeAway, ...side }) => ({ ...side, sportEventId, sportEventRoundMatchId: match.id }))),
       }),
       // Every match has its Game 1 from the start, played in its round's slot, with both sides' results.
-      createGames(this.prisma, data.map(({ match, gameId, sportEventSlotId, isNeutralSite }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, status: match.status, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite }))),
+      createGames(this.prisma, data.map(({ match, gameId, sportEventSlotId, isNeutralSite, lock }) => ({ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId, gameNumber: 1, status: match.status, scheduledDate: match.scheduledDate, scheduledDatePrecision: match.scheduledDatePrecision, isNeutralSite, ...lock }))),
       createSideResults(this.prisma, data.flatMap(({ match, gameId, sides }) => sides.map((side) => ({
         sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameId, sportEventRoundMatchSideId: side.id, homeAway: side.homeAway,
       })))),
