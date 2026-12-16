@@ -34,7 +34,7 @@ Already enforced mechanically, and therefore **not** triggers:
 | Env-var fallbacks | `poolmaster/no-env-fallbacks` (ESLint) |
 | A gate sending its refusal without awaiting it | `poolmaster/no-unawaited-send-error` (ESLint) |
 | A repository or Prisma call per loop iteration or `.map` row in the backend | `poolmaster/no-query-in-loop` (ESLint) |
-| A follow-up job or board rebuild queued by the writer instead of a domain event handler | `poolmaster/follow-ups-via-domain-events` (ESLint) |
+| A follow-up job or board rebuild queued by the writer instead of a domain event handler | the type: a service is given `JobRequests` at most (builds, never queues); only the composition root hands `JobStarter` to sweeps, admin and webhook routes and the runner (#3152) |
 | A background job request with no dedupe key | the type: `BackgroundJobOptions.dedupeKey` is required, and `null` (each request runs) carries its reason at the call |
 | A job payload with an optional field, a flag, a copied fact or feed data | `poolmaster/job-payload-shape` (ESLint) |
 | A screen keeping one row, a count or an id/status/year slice of a list query | `poolmaster/no-list-lookup` (ESLint) |

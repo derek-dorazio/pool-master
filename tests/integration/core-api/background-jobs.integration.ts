@@ -23,7 +23,7 @@ import {
 } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters';
 import { LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
-import { jobHandlers, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { jobHandlers, TEST_JOB_START, testCurrentJobStart, testJobStarts } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
 import {
   BackgroundJobQueue,
@@ -80,7 +80,7 @@ describe('background job table (#1440)', () => {
       await enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId));
     }
     const ran: string[] = [];
-    const runner = () => new BackgroundJobRunner({ now: () => new Date(),
+    const runner = () => new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: repository(),
       handlers: jobHandlers({
@@ -308,7 +308,7 @@ describe('background job table (#1440)', () => {
     const heldEventId = randomUUID();
     const jobs = repository();
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ now: () => new Date(),
+    const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs,
       handlers: jobHandlers({ RELEASE_SPORT_EVENT: releaseSportEventJobHandler({ autoReleaseEvent: async () => expectDefined(attempts.shift()) }) }),
@@ -365,7 +365,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
 
   it('writes the answered job with the outcome, started by the job, in the job\'s own unit of work', async () => {
     const { queue, runner } = jobAnsweringOne('SUCCEEDS');
-    const job = await enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { start: TEST_JOB_START });
+    const job = await enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() });
 
     await runner.drain();
 
@@ -565,14 +565,14 @@ describe('Activity reads and job results (#1819)', () => {
       await prisma.backgroundJob.update({ where: { id }, data: { createdAt, ...(finished ? { status: BackgroundJobStatus.SUCCEEDED, completedAt: createdAt } : {}) } });
       return { id };
     };
-    const settle = (sportEventId: string) => enqueueOneReturning(queue, BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId, settleAt: new Date(now).toISOString() }, { dedupeKey: null, start: TEST_JOB_START });
-    const syncLeague = (sportLeagueId: string) => enqueueOneReturning(queue, BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null, start: TEST_JOB_START });
+    const settle = (sportEventId: string) => enqueueOneReturning(queue, BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), sportEventId, settleAt: new Date(now).toISOString() }, { dedupeKey: null });
+    const syncLeague = (sportLeagueId: string) => enqueueOneReturning(queue, BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { dedupeKey: null });
     const leagueSync = await queuedAt(syncLeague(sportLeague.id), at(1), true);
     const eventSettle = await queuedAt(settle(event.id), at(2));
     const oldEventSettle = await queuedAt(settle(event.id), at(48));
     await queuedAt(syncLeague(other.sportLeague.id), at(1));
     await queuedAt(settle(other.event.id), at(1));
-    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { dedupeKey: null, start: TEST_JOB_START }), at(1));
+    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.REBUILD_LEADERBOARDS, { subject: LeaderboardRebuildSubject.CONTEST, id: randomUUID() }, { dedupeKey: null }), at(1));
     const window = { createdFrom: at(24), createdTo: at(0) };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);
 
@@ -591,7 +591,7 @@ describe('Activity reads and job results (#1819)', () => {
       update: {},
     });
     const empty = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Activity Jobs Empty ${randomUUID().slice(0, 8)}` } });
-    const job = await enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { dedupeKey: null, start: TEST_JOB_START });
+    const job = await enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: repository(), currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: empty.id }, { dedupeKey: null });
 
     await expect(repository().findActivity({ sportLeagueId: empty.id, createdFrom: new Date(Date.now() - HOUR), createdTo: new Date(Date.now() + HOUR) }))
       .resolves.toEqual([expect.objectContaining({ id: job.id, sportLeagueId: empty.id })]);

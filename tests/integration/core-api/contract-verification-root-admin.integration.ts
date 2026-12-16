@@ -135,6 +135,8 @@ import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/in
 import { buildTestFastify } from '../../support/test-fastify';
 import { createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
+import { testJobStarts } from '../../support/in-memory-background-jobs';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -355,11 +357,12 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   });
 
   app.setErrorHandler(globalErrorHandler);
+  // As the app registers it: a job a root admin route queues records ADMIN and the admin (#3152).
+  await app.register(requestJobStart, { starts: testJobStarts });
   await app.register(authGuard);
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
     jobs: new PrismaBackgroundJobRepository(prisma, dueRowClaimsOver(prisma)),
-    retries: backgroundJobs.queue,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -376,6 +379,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
       documents: new PrismaProviderDocumentRepository(prisma),
     }),
     leagueEventsSync,
+    jobs: backgroundJobs.queue,
     providerRemap: new ProviderRemapService({
       now: () => new Date(),
       remap: new PrismaProviderRemapRepository(getAppPrisma()),
@@ -387,7 +391,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     activity,
     providerSettings: providerRows.settingsService,
   });
-  await app.register(activityModule, { prefix: '/api/v1/activity', activity });
+  await app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs.queue });
   await app.register(participantsModule, { prefix: '/api/v1/participants', participantService: integrationParticipantService(prisma, testDomainEvents({ queue: backgroundJobs.queue })), eventFieldCache: integrationEventFieldCache });
   await app.register(eventsModule, {
     prefix: '/api/v1/events',
@@ -398,6 +402,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationAdminSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
+    jobs: backgroundJobs.queue,
   });
   await app.ready();
 

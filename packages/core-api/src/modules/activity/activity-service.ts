@@ -12,11 +12,11 @@
 import type { Clock } from '../../core/clock';
 import type {
   BackgroundJobRepository,
+  BackgroundJobRequeue,
   ProviderSyncRunRepository,
   SportEventRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
-import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import {
   ACTIVITY_ATTENTION,
   canRetryBackgroundJob,
@@ -95,8 +95,6 @@ export interface ActivityJob {
 export class ActivityService {
   constructor(private readonly deps: {
     jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity'>;
-    /** Requeues a FAILED job and wakes the runner (#2432). */
-    retries: Pick<BackgroundJobQueue, 'requeueFailed'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findLinks'>;
     sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
@@ -127,12 +125,11 @@ export class ActivityService {
   }
 
   /**
-   * A root admin's retry of a FAILED job (#2432): queued again with its own payload, due now, its
-   * tries reset, answered as its Activity row. Refuses a job that is not FAILED (409) or does not
-   * exist (404).
+   * A root admin's retry of a FAILED job (#2432), which its route queued again with its own
+   * payload, due now, its tries reset (#3152): answered as its Activity row. Refuses a job that was
+   * not FAILED (409) or does not exist (404).
    */
-  async retry(jobId: string): Promise<ActivityJob> {
-    const requeue = await this.deps.retries.requeueFailed(jobId);
+  async retried(jobId: string, requeue: BackgroundJobRequeue): Promise<ActivityJob> {
     if (requeue.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
     if (requeue.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId);
     const [presented] = await this.present([requeue.job]);

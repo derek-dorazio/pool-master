@@ -70,6 +70,7 @@ import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.map
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
+import type { JobStarter } from '../background-jobs/background-job-queue';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
 import type { SeasonSlotWindowService } from './season-slot-window-service';
@@ -124,7 +125,9 @@ export interface EventHandlerDeps {
   /** A root admin sets a Season slot's date window (#2149), from the published schedule. */
   slotWindows: Pick<SeasonSlotWindowService, 'setWindow'>;
   /** A root admin re-settles a Season slot whose results were corrected after it completed (18.B). */
-  slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
+  slotResettles: Pick<SlotResettleService, 'preview' | 'resettleJob'>;
+  /** Starts the Re-settle's job (#3152); the service only builds it. */
+  jobs: Pick<JobStarter, 'enqueueAll'>;
   /** The moment an answer's readiness and sync kinds are read as of (#3082). */
   now: Clock;
   /** The app's one event field cache (#1163): a slot write forgets its event's field. */
@@ -136,7 +139,7 @@ export interface EventHandlerDeps {
  * contract code and status and reaches the caller through the global error handler; only
  * the provider-sync errors, which carry neither, are mapped here.
  */
-export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, now, fieldCache }: EventHandlerDeps) {
+export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
   const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, kickoffEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
@@ -580,11 +583,12 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; seasonSlotId: string } }>,
     ): Promise<SlotResettleResponse> => {
       await requireEvent(request.params.eventId);
-      const consequence = await slotResettles.resettle({
+      const { consequence, job } = await slotResettles.resettleJob({
         sportEventId: request.params.eventId,
         seasonSlotId: request.params.seasonSlotId,
         actorUserId: rootAdminUserId(request),
       });
+      await jobs.enqueueAll([job]);
       return { seasonSlotId: request.params.seasonSlotId, consequence: toSlotResettleConsequenceDto(consequence) };
     },
 

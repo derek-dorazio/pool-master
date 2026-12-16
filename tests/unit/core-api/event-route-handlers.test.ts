@@ -9,7 +9,7 @@ import { periodBody, resultBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { ContestStatus, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -202,7 +202,9 @@ function fakes() {
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn<SlotStatusSetResult>({ changedCount: 1, consequence: CANCEL_CONSEQUENCE }), statusMoves: fn<SlotStatusMoveConsequence[]>([CANCEL_CONSEQUENCE]) };
-  const slotResettles = { preview: fn(RESETTLE_PREVIEW), resettle: fn(RESETTLE_PREVIEW.consequence) };
+  const resettleJob: BackgroundJobRequest = { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload: {}, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' } };
+  const slotResettles = { preview: fn(RESETTLE_PREVIEW), resettleJob: fn({ consequence: RESETTLE_PREVIEW.consequence, job: resettleJob }) };
+  const jobs = { enqueueAll: fn(1) };
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };
   const typedServices: SportEventServices = {
     sportEvents: stubInstance(SportEventService, services.sportEvents),
@@ -233,8 +235,9 @@ function fakes() {
     slotResettles,
     slotGames: { slotGames: notCalledHere, setSlotGames: notCalledHere },
     slotWindows,
+    jobs,
   });
-  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, handlers };
+  return { services, ingestion, eventOverviews, slotStatuses, slotResettles, slotWindows, jobs, handlers, resettleJob };
 }
 const params = { eventId: EVENT_ID };
 
@@ -718,11 +721,12 @@ describe('a field row\'s status set by hand', () => {
 describe('a slot\'s Re-settle', () => {
   const slotParams = { eventId: EVENT_ID, seasonSlotId: 'slot-1' };
 
-  it('records the signed-in root admin as the one who re-settled, answers the slot and what it does, and refuses to run with no one signed in', async () => {
-    const { handlers, slotResettles } = fakes();
+  it('records the signed-in root admin as the one who re-settled, queues the job the service answers, answers the slot and what it does, and refuses to run with no one signed in', async () => {
+    const { handlers, slotResettles, jobs, resettleJob } = fakes();
 
     await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', consequence: RESETTLE_PREVIEW.consequence } }));
-    expect(slotResettles.resettle).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', actorUserId: admin.userId });
+    expect(slotResettles.resettleJob).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'slot-1', actorUserId: admin.userId });
+    expect(jobs.enqueueAll).toHaveBeenCalledWith([resettleJob]);
 
     await expect(callHandler(handlers.resettleEventSlot, stubRequest({ params: slotParams }))).rejects.toThrow('without a signed-in user');
   });
@@ -732,7 +736,7 @@ describe('a slot\'s Re-settle', () => {
 
     await expect(callHandler(handlers.previewEventSlotResettle, stubRequest({ params: slotParams, authUser: admin }))).resolves.toEqual(expect.objectContaining({ body: { seasonSlotId: 'slot-1', ...RESETTLE_PREVIEW } }));
     expect(slotResettles.preview).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
-    expect(slotResettles.resettle).not.toHaveBeenCalled();
+    expect(slotResettles.resettleJob).not.toHaveBeenCalled();
   });
 });
 

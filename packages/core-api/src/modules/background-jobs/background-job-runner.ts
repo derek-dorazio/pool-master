@@ -16,7 +16,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { BackgroundJobRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { BACKGROUND_JOB_RECORDS_SYNC_RUNS, JobErrorType, type BackgroundJob, type BackgroundJobType, type JobTrigger } from '@poolmaster/shared/domain';
 import { errorMessageWithCause } from '../../core/error-message';
-import { runWithJobStart, SYSTEM_START } from '../../core/job-start';
+import type { JobStarts } from '../../core/job-start';
 import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
 import { outsideRequest } from '../../core/request-scope';
 import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
@@ -88,6 +88,11 @@ export class PermanentBackgroundJobError extends Error {
 export interface BackgroundJobRunnerOptions {
   jobs: Pick<BackgroundJobRepository, 'claimDue' | 'enqueueAll' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
   handlers: BackgroundJobHandlers;
+  /**
+   * The app's job start scope (#1861, #3152): each handler runs in it as SYSTEM, so a job it
+   * queues records SYSTEM and not the start of the job that runs.
+   */
+  starts: Pick<JobStarts, 'runJobHandler'>;
   /**
    * Each job's handler and its outcome commit in one unit of work (#3005), and so does each of the
    * runner's own claims and marks.
@@ -286,7 +291,7 @@ export class BackgroundJobRunner {
       const handler = this.options.handlers[job.type] as (payload: unknown, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
       // Jobs the handler queues were started by this one (#1861). A lease renewal commits at once,
       // apart from the job's unit of work, so other tasks see it.
-      const run = () => runWithJobStart(SYSTEM_START, () => handler(parsed.data, {
+      const run = () => this.options.starts.runJobHandler(() => handler(parsed.data, {
         jobId: job.id,
         attempt: job.attempts,
         logger: this.options.logger,
