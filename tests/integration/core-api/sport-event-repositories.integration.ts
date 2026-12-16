@@ -37,6 +37,7 @@ import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncMappingIdOf } from '../../support/league-sync';
@@ -961,8 +962,8 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
   /** Gives an event one more slot the sync keeps, starting `daysAhead` days from now, with this status. */
   async function addSlot(event: { id: string; sportLeagueId: string; sportLeagueSeasonId: string }, daysAhead: number, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) {
     const slotId = await testSlotIdIn(getPrisma(), event.sportLeagueId, event.sportLeagueSeasonId, new Date(NOW.getTime() + daysAhead * DAY_MS), null, false);
-    // poolmaster-allow-computed-write: each slot status the read must handle, set as the test asks
-    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status } });
+    // Each status the read must handle, as a root admin moves a slot to it.
+    await setSlotStatusByHand(getPrisma(), [slotId], status, (await createTestUser({ isRootAdmin: true })).user.id);
     await getPrisma().sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slotId } });
   }
 

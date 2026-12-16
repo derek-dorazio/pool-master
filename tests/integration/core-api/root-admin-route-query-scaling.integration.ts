@@ -9,6 +9,9 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
 import {
+  BackgroundJobType,
+  JobErrorType,
+  JobTrigger,
   ProviderCode,
   providerSourceIdOf,
   ProviderSyncFindingKind,
@@ -67,6 +70,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
+import { failedJob } from '../../support/failed-jobs';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
@@ -243,13 +247,10 @@ async function seedRateLimitedJobs() {
   // (a Season slate's event holds none, #2338): both events' jobs are BALLDONTLIE's. The tennis
   // provider syncs no league, so it counts none.
   await mapEventToProvider(prisma, events[0].id, { providerId: provider.providerId, externalId: `limited-${suffix}` });
+  // The league's sync ran into the provider's rate limit and failed for good, as the job runner leaves it.
+  await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, start: { trigger: JobTrigger.SYSTEM } }, JobErrorType.RATE_LIMITED);
   await prisma.backgroundJob.createMany({
     data: [
-      {
-        type: 'SYNC_LEAGUE_EVENTS' as const, trigger: 'SYSTEM' as const, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id },
-        // poolmaster-allow-computed-write: a failed, rate-limited job, a state the admin read counts; the runner's markFailed is not under test here (#3042 moves it)
-        sportLeagueId: sportLeague.id, status: 'FAILED' as const, errorType: 'RATE_LIMITED' as const, completedAt: new Date(),
-      },
       ...events.map((event) => ({
         type: 'ACTIVATE_EVENT_CONTESTS' as const, trigger: 'SYSTEM' as const, payload: { sportEventId: event.id },
         sportEventId: event.id, status: 'QUEUED' as const, errorType: 'RATE_LIMITED' as const, startedAt: new Date(), runAt: new Date(Date.now() + DAY),

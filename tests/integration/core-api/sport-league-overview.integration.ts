@@ -16,7 +16,8 @@ import { syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
-import { linkTestSlot } from '../../support/test-slots';
+import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { linkTestSlot, undateSyncedSlot } from '../../support/test-slots';
 import { makeSeasonCurrent } from '../../support/current-season';
 
 beforeAll(() => setupIntegrationTests());
@@ -66,8 +67,8 @@ async function event(sportLeagueId: string, { championshipYear, ...input }: { ch
   });
   const slotId = await linkTestSlot(prisma, created, false);
   const slotStatus: Record<NonNullable<typeof input.status>, SeasonSlotStatus> = { DRAFT: SeasonSlotStatus.SCHEDULED, SCHEDULED: SeasonSlotStatus.SCHEDULED, COMPLETED: SeasonSlotStatus.COMPLETED, CANCELLED: SeasonSlotStatus.CANCELLED };
-  // poolmaster-allow-computed-write: the slot refresh sets a synced slot's status from its Games; these events have none, so the test gives the status that refresh would
-  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus[input.status ?? 'SCHEDULED'] } });
+  // These events have no Games to move their slot, so a root admin moves it where they would have.
+  await setSlotStatusByHand(prisma, [slotId], slotStatus[input.status ?? 'SCHEDULED'], (await createTestUser({ isRootAdmin: true })).user.id);
   return created;
 }
 
@@ -165,8 +166,8 @@ describe('PrismaSportLeagueOverviewReader', () => {
   it('reads a league\'s next start from a slot the feed calls under way before its posted start, since it has not started (#3010)', async () => {
     const tour = await sportLeague('Early Feed Tour');
     const feedEarly = await event(tour.id, { championshipYear: 2027, startDate: days(2) });
-    // poolmaster-allow-computed-write: the feed calls the slot under way early; the reader must go by its posted start
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: feedEarly.id } }, data: { status: 'IN_PROGRESS' } });
+    // The slot is called under way early (here by a root admin's move); the reader must go by its posted start.
+    await setEventSlotsStatusByHand(getPrisma(), feedEarly.id, SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
     await event(tour.id, { championshipYear: 2027, startDate: days(8) });
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
@@ -202,8 +203,9 @@ describe('PrismaSportLeagueOverviewReader', () => {
   it('reads no next start for a league whose only slot still to be played has no start yet', async () => {
     const tour = await sportLeague('Unscheduled Tour');
     const unscheduled = await event(tour.id, { championshipYear: 2027, startDate: days(20) });
-    // poolmaster-allow-computed-write: a slot's start is its first Game's, which the sync has not placed yet
-    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: unscheduled.id } }, data: { startsAt: null } });
+    // A slot's start is its first Game's, which the sync has not placed yet.
+    const { sportLeagueSeasonCompetitionSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: unscheduled.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await undateSyncedSlot(getPrisma(), sportLeagueSeasonCompetitionSlotId);
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
