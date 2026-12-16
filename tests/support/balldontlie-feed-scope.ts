@@ -24,6 +24,7 @@ export function feedScope(
     seasonTypes: mappedSeasonTypes(providerLeagueCode),
     eventGrouping,
     dateWindow,
+    gameExternalIds: [],
     weeks,
     windows,
   };

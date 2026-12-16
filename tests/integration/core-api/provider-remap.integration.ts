@@ -32,6 +32,8 @@ import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingesti
 import { providerLookupOf } from '../../../packages/core-api/src/modules/ingestion/provider-lookup';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
+import { PrismaProviderDefinitionMappingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-definition-mapping-repository';
 import type { ProviderSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import type { SportDataProviderLookup } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -120,6 +122,11 @@ function findingsService() {
   });
 }
 
+/** The identity action's own service, which a re-map onto a provider naming our keys writes through (#3288). */
+function identityMappings() {
+  return new ProviderIdentityMappingService({ mappings: new PrismaProviderDefinitionMappingRepository(getPrisma()), findings: findingsService() });
+}
+
 function remapService(now: () => Date = () => NOW) {
   const prisma = getPrisma();
   return new ProviderRemapService({
@@ -128,6 +135,8 @@ function remapService(now: () => Date = () => NOW) {
     // The new provider league's reads, as test data: within one provider nothing reads them.
     schedule: { listSeasonGamesAt: () => Promise.resolve([]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
+    identity: identityMappings(),
+    providerLeagues: integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues,
     jobs: testJobQueue(),
     now,
   });
@@ -148,6 +157,8 @@ async function runRemapJob(
     sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
     schedule: { listSeasonGamesAt: () => Promise.resolve([...seasonGames]), listSeasonRosterAt: () => Promise.resolve([]) },
     findings: findingsService(),
+    identity: identityMappings(),
+    providerLeagues: integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues,
     jobs: jobs.queue,
     now,
   });
@@ -365,7 +376,8 @@ describe('Provider switch (#2032)', () => {
       { sportLeagueProviderMappingId: league.currentMappingId, sportLeagueSeasonCompetitionSlotId: bowl, externalId: 'g-501' },
       { sportLeagueProviderMappingId: league.nextMappingId, sportLeagueSeasonCompetitionSlotId: bowl, externalId: 'g-501' },
     ]));
-    expect(outcome.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 1, playersMapped: 0, gamesMapped: 0 }));
+    // A vendor names no key of ours, so its re-map writes no identity row (#3288).
+    expect(outcome.result).toEqual(expect.objectContaining({ slotGamesConfirmed: 1, playersMapped: 0, gamesMapped: 0, identityMappingsAdded: null }));
 
     // A second run finds it confirmed already and writes nothing more.
     const again = await remapService().run({ sportLeagueId: league.id, sportLeagueProviderMappingId: league.nextMappingId, fromSportLeagueProviderMappingId: league.currentMappingId });
@@ -374,20 +386,6 @@ describe('Provider switch (#2032)', () => {
 });
 
 describe('The re-map\'s reads (#2032)', () => {
-  it('lists the provider leagues a league is mapped to, its own and the new one, and none of another league\'s', async () => {
-    const league = await footballLeague();
-    // A second league mapped to the same two provider leagues: its rows must not be counted.
-    await footballLeague();
-    const repository = new PrismaProviderRemapRepository(getPrisma());
-    const current = await getPrisma().sportLeagueProviderMapping.findUniqueOrThrow({ where: { id: league.currentMappingId }, select: { providerLeagueId: true } });
-
-    const mapped = await repository.findMappedProviderLeagueIds(league.id);
-
-    expect(new Set(mapped)).toEqual(new Set([current.providerLeagueId, league.nextProviderLeagueId]));
-    expect(mapped).toHaveLength(2);
-    expect(await repository.findMappedProviderLeagueIds(randomUUID())).toEqual([]);
-  });
-
   it('reads a league\'s data, Games, players and confirmed slot games in the same number of queries whatever their count', async () => {
     const small = await footballLeague();
     const large = await footballLeague();

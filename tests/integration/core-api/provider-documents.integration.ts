@@ -197,7 +197,7 @@ describe('loadProviderDocument (#3282)', () => {
 
     expect(res.statusCode).toBe(202);
     const answer = res.json<ProviderDocumentLoadResponse>();
-    expect(answer).toEqual({ providerDocumentId: expect.any(String), syncsQueued: 1 });
+    expect(answer).toEqual({ providerDocumentId: expect.any(String), syncsQueued: 1, gamesNotHeld: [] });
     expect(await documentsOf(providerLeague.id)).toEqual([expect.objectContaining({
       id: answer.providerDocumentId, syncKind: ProviderSyncKind.EVENTS, providerSeasonId: SEASON_ID, eventReadId: null, shapeVersion: 1, document, loadedByUserId: admin.user.id,
     })]);
@@ -272,16 +272,17 @@ describe('loadProviderDocument (#3282)', () => {
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
-  it('refuses game scores under an event read id with no field document loaded (422 PROVIDER_DOCUMENT_FIELD_NOT_LOADED), storing nothing', async () => {
+  it('refuses game scores none of whose games is a Game of the events read by the id (422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC), storing nothing (#3288)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
     await event(league, 'Week one', 'week-1');
+    const unheld = { providerGameId: 'game-9', homeTeamExternalId: 'home', awayTeamExternalId: 'away', state: 'FINAL' as const, homeScore: 21, awayScore: 17 };
 
-    const res = await load(scoresDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: 'week-1' }), admin.headers);
+    const res = await load(scoresDocumentWire({ providerLeagueCode: providerLeague.code, eventReadId: 'week-1', scores: { category: 'GAME', games: [unheld] } }), admin.headers);
 
     expect(res.statusCode).toBe(422);
-    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_FIELD_NOT_LOADED', message: expect.stringContaining('week-1') });
+    expect(zErrorEnvelope.parse(res.json()).error).toMatchObject({ code: 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', message: expect.stringContaining('week-1') });
     expect(await documentsOf(providerLeague.id)).toEqual([]);
   });
 
@@ -345,9 +346,9 @@ describe('writeSportLeagueProviderIdentityMappings (#3282)', () => {
     const afterAdded = await write(league.sportLeagueId, admin.accessToken);
 
     expect([first.statusCode, second.statusCode, afterAdded.statusCode]).toEqual([200, 200, 200]);
-    expect(first.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots, positions: 1, conferences: 1, divisions: 0, seedGroups: 0, events: 0 } });
-    expect(second.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0 } });
-    expect(afterAdded.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0, events: 0 } });
+    expect(first.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots, positions: 1, conferences: 1, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 } });
+    expect(second.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 } });
+    expect(afterAdded.json<ProviderIdentityMappingsResponse>()).toEqual({ added: { slots: 0, positions: 1, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 0, games: 0, seasons: 0 } });
     expect(await positionCodes(league.sportLeagueId)).toEqual(['QB', 'RB']);
     expect(await findingStatuses(league.sportLeagueId)).toEqual({ 'CONFERENCE_UNMAPPED EAST': ProviderSyncFindingStatus.RESOLVED, 'CONFERENCE_UNMAPPED NORTH': ProviderSyncFindingStatus.OPEN });
   });
@@ -629,13 +630,16 @@ describe('PrismaProviderDocumentRepository', () => {
     const prisma = getPrisma();
     await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), week, [{ roundNumber: 1, scheduledDate: week.startDate }]);
     const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: week.id }, select: { id: true, sportEventSlotId: true } });
-    const match = await createMatchRow(prisma, { sportEventId: week.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true, providerMapping: { providerCode: ProviderCode.POOLMASTER, externalId: 'game-1' } });
+    // Made at a league that reads a provider naming our keys, the Game is named there by its own id (#3288).
+    const match = await createMatchRow(prisma, { sportEventId: week.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true });
     const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true } });
 
-    await expect(repository().findGameTargets(providerLeague.id, ['game-1', 'game-2'])).resolves.toEqual([
-      { sportLeagueId: league.sportLeagueId, sportEventId: week.id, sportEventRoundMatchGameId: game.id },
-    ]);
-    await expect(repository().findGameTargets(providerLeague.id, ['game-2'])).resolves.toEqual([]);
-    await expect(repository().findGameTargets(providerLeague.id, [])).resolves.toEqual([]);
+    for (const kind of [ProviderSyncKind.SCORES, ProviderSyncKind.BOX_SCORES] as const) {
+      await expect(repository().findGameTargets(providerLeague.id, kind, [game.id, 'game-2'])).resolves.toEqual([
+        { sportLeagueId: league.sportLeagueId, sportEventId: week.id, sportEventRoundMatchGameId: game.id, providerGameId: game.id },
+      ]);
+    }
+    await expect(repository().findGameTargets(providerLeague.id, ProviderSyncKind.SCORES, ['game-2'])).resolves.toEqual([]);
+    await expect(repository().findGameTargets(providerLeague.id, ProviderSyncKind.SCORES, [])).resolves.toEqual([]);
   });
 });

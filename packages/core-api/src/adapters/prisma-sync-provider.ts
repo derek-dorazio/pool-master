@@ -5,7 +5,8 @@
  * (#3366), so a provider league added after the task started reads the same as one a migration added.
  */
 import type { Prisma } from '@prisma/client';
-import { ProviderSyncKind } from '@poolmaster/contract';
+import { ProviderSyncKind, type ParticipantType } from '@poolmaster/contract';
+import type { RepositoryTransactionClient } from '../core/repository-client';
 import { providerSourceIdOf, syncProviderOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from '@poolmaster/shared/domain';
 
 /** A sport league's provider mapping with its provider league and that league's provider. */
@@ -252,4 +253,36 @@ export function ourKeysMappingsOf(rows: readonly SyncMappingWithProviderRow[]): 
     if (!byProvider.has(providerRowId)) byProvider.set(providerRowId, { sportLeagueProviderMappingId: row.sportLeagueProviderMapping.id, providerRowId });
   }
   return [...byProvider.values()];
+}
+
+/**
+ * The mappings at a provider naming our keys that some sync of a league reads (#3288 slice c3), in
+ * one read: where a participant or Game the league gains gets its row named by our own id.
+ */
+export async function ourKeysMappingsOfLeague(prisma: Pick<RepositoryTransactionClient, 'sportLeagueSyncProvider'>, sportLeagueId: string): Promise<OurKeysSyncMapping[]> {
+  return ourKeysMappingsOf(await prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId }, ...SYNC_MAPPINGS_WITH_PROVIDER_SELECT }));
+}
+
+/** A participant a league gains, as its mapping rows name it. */
+interface OurKeysParticipant {
+  participantId: string;
+  sportLeagueId: string;
+  participantType: ParticipantType;
+}
+
+/**
+ * The rows that name each participant by its own id at every provider of `mappings` but the one
+ * whose feed made it (`madeBy`): a provider naming our keys that made it from its own document holds
+ * its row already, and an event's own provider is never given a second.
+ */
+export function ourKeysParticipantRows(mappings: readonly OurKeysSyncMapping[], participants: readonly OurKeysParticipant[], madeBy: string | null) {
+  return mappings.filter((mapping) => mapping.providerRowId !== madeBy).flatMap(({ providerRowId }) => participants.map((participant) => ({ ...participant, providerId: providerRowId, externalId: participant.participantId })));
+}
+
+/**
+ * The rows that name each Game by its own id at every mapping of `mappings` but the one whose feed
+ * made it (`madeAt`). The table's key (one id per Game per mapping) leaves one a Game holds as it is.
+ */
+export function ourKeysGameRows(sportLeagueId: string, mappings: readonly OurKeysSyncMapping[], gameIds: readonly string[], madeAt: string | null) {
+  return mappings.filter((mapping) => mapping.sportLeagueProviderMappingId !== madeAt).flatMap(({ sportLeagueProviderMappingId }) => gameIds.map((gameId) => ({ sportEventRoundMatchGameId: gameId, sportLeagueId, sportLeagueProviderMappingId, externalId: gameId })));
 }

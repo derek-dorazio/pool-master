@@ -156,6 +156,14 @@ export interface SportLeagueRepository {
    */
   setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague>;
   /**
+   * Maps the league to a provider league when it is not yet (#3288): what a re-map onto a provider
+   * league does first. Inserted only where missing, by the same function `setSyncProviders` maps with
+   * (the one writer of the table outside migrations), and answers the mapping's id. It selects no
+   * sync: which provider league a sync reads is `syncProviderOf`'s answer alone, never whether a
+   * mapping exists, so a mapping no switch follows is left in place, harmless.
+   */
+  ensureMapping(id: string, providerLeagueId: string): Promise<string>;
+  /**
    * What the provider league would sync for the league (`syncKindsOffered`): whether the league's
    * mapping to it names a position code (false while there is no mapping), and whether the league
    * has an active template of a contest picking players. A fixed two reads.

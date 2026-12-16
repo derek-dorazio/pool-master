@@ -165,7 +165,7 @@ export interface SportLeagueServiceDeps {
   /** The open ERROR findings that hold a provider switch back (#2032). */
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
-  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemap' | 'findMappedProviderLeagueIds'>;
+  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemap'>;
   /** The poll a switch's provider league sends, and the open ranked pick'em contests that wait on one (#2567). */
   polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
@@ -488,9 +488,9 @@ export class SportLeagueService {
     if (remap?.status !== BackgroundJobStatus.SUCCEEDED) blockers.push(SyncProviderChangeBlocker.REMAP_NOT_FINISHED);
     if (openErrorFindings > 0) blockers.push(SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS);
     if (strandedRankedContests.length > 0) blockers.push(SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT);
+    // A re-map maps the league to the provider league first when it is not yet (#3288), so one is offered either way.
     const readFromOne = new Set(switching.map((kind) => syncProviderOf(sportLeague, kind)?.id)).size === 1;
-    const remapOffered = blockers.includes(SyncProviderChangeBlocker.REMAP_NOT_FINISHED) && readFromOne
-      && (await this.deps.remapRuns.findMappedProviderLeagueIds(sportLeague.id)).includes(providerLeagueId);
+    const remapOffered = blockers.includes(SyncProviderChangeBlocker.REMAP_NOT_FINISHED) && readFromOne;
     return { ...base, state: blockers.length === 0 ? SyncProviderChangeState.READY : SyncProviderChangeState.BLOCKED, blockers, strandedRankedContests, remapOffered };
   }
 
@@ -522,6 +522,17 @@ export class SportLeagueService {
       'SPORT_LEAGUE_NOT_SYNCED',
       422,
     );
+  }
+
+  /**
+   * Maps the league to a provider league a re-map is about to target, when it is not yet (#3288):
+   * the first step of preparing a provider league for a league. Refused exactly as choosing that
+   * provider league for a sync is, by the same check: 404 PROVIDER_LEAGUE_NOT_FOUND, 422
+   * PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND; a refusal maps nothing. Selects no sync.
+   */
+  async mapForRemap(sportLeague: SportLeague, providerLeagueId: string): Promise<void> {
+    await this.assertEventSyncFits(sportLeague, providerLeagueId);
+    await this.deps.sportLeagues.ensureMapping(sportLeague.id, providerLeagueId);
   }
 
   /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */
@@ -573,16 +584,15 @@ export class SportLeagueService {
       throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
     const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport ?? null;
-    const selectedId = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS)?.providerLeagueId ?? null;
     // An unsynced league has nothing to switch from, so it re-maps onto none (PROVIDER_REMAP_NOT_A_SWITCH).
-    const mapped = new Set(selectedId === null ? [] : await this.deps.remapRuns.findMappedProviderLeagueIds(sportLeague.id));
+    const selectedId = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS)?.providerLeagueId ?? null;
     return (await this.deps.providers.enabledLeagues())
       .filter((found) => this.syncRefusal(sport, found) === null)
       .map(({ provider, league }) => ({
         providerLeagueId: league.id,
         providerLeagueName: league.name,
         providerName: provider.name,
-        remapTarget: isRemapTarget({ currentProviderLeagueId: selectedId, providerLeagueId: league.id, mapped: mapped.has(league.id) }),
+        remapTarget: isRemapTarget({ currentProviderLeagueId: selectedId, providerLeagueId: league.id }),
       }))
       .sort((left, right) => left.providerName.localeCompare(right.providerName) || left.providerLeagueName.localeCompare(right.providerLeagueName));
   }

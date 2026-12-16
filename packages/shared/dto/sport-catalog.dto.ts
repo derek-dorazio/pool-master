@@ -615,6 +615,9 @@ const ProviderIdentityMappingsResponseSchema = z.object({
     divisions: z.number().int().describe('Division mapping rows added.'),
     seedGroups: z.number().int().describe('Seed group mapping rows added.'),
     events: z.number().int().describe('Event ids added: each of the league\'s events, read by its own id at the provider (#3288).'),
+    participants: z.number().int().describe('Participant ids added: each of the league\'s participants with no id at the provider yet, read there by its own id (#3288).'),
+    games: z.number().int().describe('Game ids added: each of the league\'s Games, read by its own id at the provider (#3288).'),
+    seasons: z.number().int().describe('Season ids added: each of the league\'s Seasons with no id at the provider yet, read there by its own id (#3288). A Season given an id there by a root admin keeps it.'),
   }).describe('How many provider mapping rows of each kind the call added, over every provider naming our keys that a sync of the league reads. A definition that already had its row adds none, so a second call answers zeros.'),
 }).describe('What writing a league\'s identity mapping rows added.');
 export type ProviderIdentityMappingsResponse = z.infer<typeof ProviderIdentityMappingsResponseSchema>;

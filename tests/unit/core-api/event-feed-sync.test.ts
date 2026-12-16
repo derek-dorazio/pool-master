@@ -162,7 +162,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
 /** A game league's event's place in its provider's schedule (#2182). */
 /** A tournament's scope: read by its own id under its league, with no Season. */
 const OWN_ID_SCOPE = feedScope('pga', null);
-const WEEK_SCOPE = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
+const WEEK_SCOPE = { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, gameExternalIds: [], weeks: [], windows: [] };
 
 describe('EventFeedSync', () => {
   let mockProvider: SportDataProvider;

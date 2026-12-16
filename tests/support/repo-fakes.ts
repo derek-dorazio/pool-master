@@ -436,6 +436,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findFeedSource: one(),
     findSeasonSlateScope: jest.fn().mockResolvedValue({ seasonTypes: [], dateWindow: null }),
     setSyncProviders: one(),
+    ensureMapping: jest.fn().mockResolvedValue('mapping-made'),
     findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: false }),
     ...overrides,
   };
