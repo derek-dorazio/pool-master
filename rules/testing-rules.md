@@ -308,16 +308,17 @@ type-aware rules hold `tests/**` to this.
   run: a match's teams and seats, not its conference; a Game's scores, not its outcome. In #2749
   the test data hand-set each NFL playoff match's `SportEventRoundMatch.seedGroupId`, so the
   tests agreed with the fixture rather than the code and a release defect shipped. Builders
-  leave COMPUTED fields to the code. `npm run rules:check:computed-test-writes`
-  (`scripts/check-computed-test-writes.mjs`, in `rules:check`) fails a Prisma write in test code
-  that sets one, unless the line before says why the real computation cannot run:
-  `// poolmaster-allow-computed-write: <why>`. No list lets a file keep any. Under #3160 a status
-  or computed column is written only by its owner's port method, and a builder reaches a
-  computed state by calling that method, so new test code adds no such marker; the few states
-  the code cannot produce (an old stored format, a race) are written in one support module
-  (`architecture-principles.md` §5 *In transition*). The check reads the
-  object literal written as `data` (or `create`/`update`), so `const data = { seedGroupId };
-  create({ data })` gets past it; review holds that.
+  leave COMPUTED fields to the code. A status or computed column is written only by its owner
+  (`architecture-principles.md` §4 *The target shape*), and a builder in `tests/support` reaches
+  a computed state by calling that owner: a result through the result writer, a slot's dates
+  through the sync's write, a settled place through settlement's writers. A state no production
+  code can make is written only in `tests/support/unreachable-states.ts`, one named function per
+  state, and only for one of four reasons, which its comment names: the database refuses it (the
+  test proves the refusal), another connection wrote it mid-race, an earlier deploy stored it,
+  or it is a corrupt state production refuses or repairs (the comment names that guard). A test
+  of a state that fits none of these tests nothing production does, and goes with the code only
+  it reaches. Shared rows a suite seeded and must put back go through
+  `tests/support/teardown-writes.ts`. Review holds this; no check script reads it.
 - Never clear a type error or lint finding with `as X`, `as unknown as T` or `as never` on a
   double. That makes the double lie about the contract, which is worse than `any` because it is
   invisible. (`as never` fits any parameter, so it is the same escape hatch in one step.)
@@ -568,7 +569,7 @@ each test type says how to write it.
 
 | Layer | Test type | Owns | Does not own | Required when the change… | Runs |
 |---|---|---|---|---|---|
-| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as`, `as never`, or `as T` on an `unknown` or `any` value (`poolmaster/no-test-double-cast`), no hand-set computed column (`rules:check:computed-test-writes`) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
+| Unit | Logic test (`tests/unit`; §1B, §7) | How a service, calculator, mapper or job handler reacts to every case of data its dependencies can return: every branch of business logic, against port doubles and typed builders. Gates, for all test code: no `as unknown as`, `as never`, or `as T` on an `unknown` or `any` value (`poolmaster/no-test-double-cast`), no hand-set computed column (§1B, held by review) | Queries, ORM mapping, or what a repository returns for given rows | adds or changes any logic | every push, no DB |
 | Unit | Domain event handler test and the pinned handler map (§8) | This event in, these job requests out; the map changes only on purpose | The work the jobs do | adds or changes a follow-up | every push, no DB |
 | Repository integration | Postgres test per case (`tests/integration/core-api`; *The unit/repository boundary* below, §6, §9C) | Each case a repository method serves (its port doc's `Cases:` list) against Postgres: each filter, join, order, aggregate and write, and the mapping between Prisma rows and domain types. Gates: every query call runs in one (`check-query-call-sites`), every listed case is named by one, and every write that picks rows by a filter has a `[leaves-others]` test (`rules:check:query-cases`) | Business decisions made on the results | adds or changes a repository method or its query | CI shards, real DB |
 | Repository integration | Migration test (`model-change-rules.md` *Migration Rules For Backend Model Cleanup*) | The migration applies to a database holding the rows the old model allowed, and leaves them right | Code that reads the new shape | adds a migration that moves rows from one shape to another | CI shards, real DB |
