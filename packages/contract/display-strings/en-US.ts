@@ -2493,7 +2493,7 @@ export const enUS = {
       sectionCardSection: 'section',
       choiceChipsClear: 'Clear {{label}}',
       confirmDialogClose: 'Close {{title}}',
-      countdownAria: '{{label}} {{days}} days {{hours}} hours {{minutes}} minutes',
+      countdownAria: '{{label}} {{days}} {{dayWord}} {{hours}} {{hourWord}} {{minutes}} {{minuteWord}}',
       routeLoadingSession: 'Loading your {{product}} session...',
       legacyRedirectsLoadingContestTypes: 'Loading contest types...',
       routeGuardsLoadingCommissionerTools: 'Loading Commissioner tools...',

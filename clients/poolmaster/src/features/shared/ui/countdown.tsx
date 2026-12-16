@@ -36,7 +36,15 @@ export function Countdown({
   ];
   return (
     <div
-      aria-label={displayString('page.shared.countdownAria', { label, days: countdown.days, hours: countdown.hours, minutes: countdown.minutes })}
+      aria-label={displayString('page.shared.countdownAria', {
+        label,
+        days: countdown.days,
+        dayWord: displayString('word.day', { count: countdown.days }),
+        hours: countdown.hours,
+        hourWord: displayString('word.hour', { count: countdown.hours }),
+        minutes: countdown.minutes,
+        minuteWord: displayString('word.minute', { count: countdown.minutes }),
+      })}
       className="flex gap-2"
       data-testid={testId}
       role="timer"
