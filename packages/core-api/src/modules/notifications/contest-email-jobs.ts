@@ -175,7 +175,7 @@ export class ContestEmailJobs {
   private async toldChange(
     contestId: string,
     sportEvent: SportEvent,
-    change: ContestEventChangedEmailsJobPayload['change'],
+    change: Exclude<ContestEventChangedEmailsJobPayload['change'], { kind: typeof ContestEventChangeKind.LOCK_MOVED }>,
     jobId: string,
   ): Promise<ToldSportEventChange | null> {
     switch (change.kind) {
@@ -191,8 +191,6 @@ export class ContestEmailJobs {
         const game = slot?.games.find((read) => read.id === change.tiebreakerGameId);
         return game === undefined ? null : { ...change, gameStartsAt: game.scheduledDate };
       }
-      case ContestEventChangeKind.LOCK_MOVED:
-        throw new Error('A lock-moved change is told by lockMoved, which reads its pick window');
     }
   }
 
@@ -230,9 +228,9 @@ export class ContestEmailJobs {
       kind: ContestEventChangeKind.LOCK_MOVED,
       jobId,
       entriesCloseAt,
-      window: window.contestSeasonSlotId === null
+      window: window.coveredSlot === null
         ? { scope: PickWindowScope.CONTEST }
-        : { scope: PickWindowScope.SLOT, contestSeasonSlotId: window.contestSeasonSlotId, slotName: slotNameOf(contest, window.contestSeasonSlotId) },
+        : { scope: PickWindowScope.SLOT, contestSeasonSlotId: window.coveredSlot.contestSeasonSlotId, slotName: slotLabel(window.coveredSlot) },
       entriesOpen: areContestEntriesOpen(contest, windows.map((candidate) => candidate.window), now),
     };
     return { changedCount: await this.deps.notices.contestEventChanged(contest, sportEvent, change) };
@@ -258,10 +256,3 @@ export class ContestEmailJobs {
 
 /** Which window a lock-moved job tells of, as it carries it. */
 type LockMovedWindowOf = Extract<ContestEventChangedEmailsJobPayload['change'], { kind: typeof ContestEventChangeKind.LOCK_MOVED }>['window'];
-
-/** A covered slot's name as the contest names it ("Week 5"). */
-function slotNameOf(contest: Contest, contestSeasonSlotId: string): string {
-  const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-  if (slot === undefined) throw new Error(`Contest ${contest.id} has no covered slot ${contestSeasonSlotId}`);
-  return slotLabel(slot);
-}

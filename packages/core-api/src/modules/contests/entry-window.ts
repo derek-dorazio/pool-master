@@ -166,6 +166,8 @@ export interface ContestPickWindow<Event extends EventTiming & { id: string }> {
   entrySlotId: string | null;
   /** The covered slot the window is, for a contest picked slot by slot; null for a window on the whole event. */
   contestSeasonSlotId: string | null;
+  /** That covered slot, as the contest covers it (its name for an email); null for a window on the whole event. */
+  coveredSlot: ContestCoveredSlot | null;
   coverage: ContestRoundCoverage;
   cutoff: ContestCutoff;
   window: EventTiming;
@@ -193,11 +195,12 @@ export function contestPickWindows<Event extends EventTiming & { id: string }>(
         sportEvent,
         entrySlotId: slot.contestSeasonSlotId,
         contestSeasonSlotId: slot.contestSeasonSlotId,
+        coveredSlot: slot,
         coverage: scope.coverage,
         cutoff: contestCutoff(rules, { ...contest, coveredSlots: scope.coveredSlots }),
       }];
     })
-    : sportEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), contestSeasonSlotId: null, coverage: contestRoundCoverage(contest), cutoff }));
+    : sportEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), contestSeasonSlotId: null, coveredSlot: null, coverage: contestRoundCoverage(contest), cutoff }));
   return scopes.map((scope) => ({
     ...scope,
     window: cutoffTiming(scope.cutoff, scope.sportEvent, matches.filter((match) => match.sportEventId === scope.sportEvent.id)),
