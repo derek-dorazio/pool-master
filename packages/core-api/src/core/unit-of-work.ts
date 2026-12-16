@@ -281,8 +281,9 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
       async (tx) => {
         // The unit's first statement, for this transaction alone (`is_local`): no other code sets a
         // lock limit, and the next unit on this connection starts from the server's default. It
-        // reads no data, so a request's query count leaves it out.
-        await outsideQueryUsage(() => tx.$queryRaw`SELECT set_config('lock_timeout', ${`${limits.lockTimeoutMs}ms`}, true)`);
+        // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
+        // awaited, so the await sits inside the uncounted scope.
+        await outsideQueryUsage(async () => { await tx.$queryRaw`SELECT set_config('lock_timeout', ${`${limits.lockTimeoutMs}ms`}, true)`; });
         return scope.run({ tx, afterCommit: hooks, afterEnd: ended, kept, savepointsOpen: 0 }, work);
       },
       { timeout: limits.timeoutMs, maxWait: limits.maxWaitMs },

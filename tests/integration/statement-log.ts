@@ -29,6 +29,9 @@ export function statementShape(sql: string): string {
   return sql.replace(/\$\d+/g, '$?').replace(/IN \((?:\$\?,)*\$\?\)/g, 'IN ($?...)');
 }
 
+/** The lock limit every unit of work sets as its first statement after `BEGIN`, as its shape. */
+export const LOCK_LIMIT = "SELECT set_config('lock_timeout', $?, true)";
+
 /** The pool's liveness check when it opens a connection: when it runs depends on the pool, not on the call. */
 const CONNECTION_CHECK = 'SELECT 1';
 
