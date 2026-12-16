@@ -102,7 +102,10 @@ export const JOB_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 120_000, maxWaitM
  * Raised by code, never by message text, for exactly two cases today:
  * - a lock read (`adapters/row-locks.ts`, `adapters/due-row-claims.ts`) that waited past the unit's
  *   lock limit: Prisma's `P2010` carrying Postgres `55P03`;
- * - a unit that could not get a pooled connection within its `maxWaitMs`: Prisma's `P2028`.
+ * - a unit that could not get a pooled connection within its `maxWaitMs`: Prisma's `P2028`, read
+ *   only when the unit's work never started. `P2028` is every transaction-manager error, so one
+ *   after the work began (the unit ran past its `timeoutMs`, or its transaction is gone) stays the
+ *   error it is: a 500 for a route, a failed attempt for a job.
  *
  * A model call (`update`, `create`, ...) that meets a lock also gives up at the limit, but Prisma
  * 6 reports it with no code, so it answers 500 and writes nothing until the client reports the
@@ -124,10 +127,13 @@ export class ServerBusyError extends Error {
 /** Postgres: a lock was not granted within `lock_timeout`. */
 const LOCK_NOT_AVAILABLE = '55P03';
 
-/** Whether a unit's error is one `ServerBusyError` answers, read from the error's codes alone. */
-function isBusy(error: unknown): boolean {
+/**
+ * Whether a unit's error is one `ServerBusyError` answers, read from the error's codes alone.
+ * `started` is whether the transaction's work began: a `P2028` before it is the connection wait.
+ */
+function isBusy(error: unknown, started: boolean): boolean {
   if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return false;
-  if (error.code === 'P2028') return true;
+  if (error.code === 'P2028') return !started;
   const meta: unknown = error.meta;
   return error.code === 'P2010' && typeof meta === 'object' && meta !== null && Reflect.get(meta, 'code') === LOCK_NOT_AVAILABLE;
 }
@@ -276,9 +282,11 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
     }
   };
   let result: T;
+  let started = false;
   try {
     result = await base.$transaction(
       async (tx) => {
+        started = true;
         // The unit's first statement, for this transaction alone (`is_local`): no other code sets a
         // lock limit, and the next unit on this connection starts from the server's default. It
         // reads no data, so a request's query count leaves it out. A Prisma query runs when it is
@@ -291,7 +299,7 @@ export async function unitOfWork<T>(client: PrismaClient, work: () => Promise<T>
   } catch (error) {
     for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
     await writeKept();
-    throw isBusy(error) ? new ServerBusyError(error) : error;
+    throw isBusy(error, started) ? new ServerBusyError(error) : error;
   }
   for (const hook of ended) runReporting(hook, 'unitOfWork.afterEnd.failed');
   // The writes have committed: a hook that fails is reported and the rest still run.
@@ -364,6 +372,8 @@ export function unitOfWorkClient(base: PrismaClient, writes: 'refuse' | 'allow')
           if (typeof work === 'function') {
             const run = work as (tx: Prisma.TransactionClient) => Promise<unknown>;
             if (open) return run(open.tx);
+            // The route's limits, whoever calls: a job that still commits each write
+            // (`JOB_COMMITS_EACH_WRITE`) gets them too, until #3005 gives it a unit of its own.
             return unitOfWork(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
               timeoutMs: options?.timeout ?? ROUTE_UNIT_OF_WORK.timeoutMs,
               maxWaitMs: options?.maxWait ?? ROUTE_UNIT_OF_WORK.maxWaitMs,

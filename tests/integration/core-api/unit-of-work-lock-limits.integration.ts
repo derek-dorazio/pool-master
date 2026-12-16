@@ -166,7 +166,10 @@ describe('unit of work lock and connection limits (#3071)', () => {
     await app.ready();
     let release: () => void = () => undefined;
     const released = new Promise<void>((resolve) => { release = resolve; });
-    const busy = unitOfWork(client, () => released, ROUTE_UNIT_OF_WORK);
+    let holding: () => void = () => undefined;
+    const isHolding = new Promise<void>((resolve) => { holding = resolve; });
+    const busy = unitOfWork(client, async () => { holding(); await released; }, ROUTE_UNIT_OF_WORK);
+    await isHolding;
 
     try {
       const response = await app.inject({ method: 'POST', url: '/needs-a-connection' });
@@ -179,6 +182,28 @@ describe('unit of work lock and connection limits (#3071)', () => {
       await busy;
       await app.close();
       await single.$disconnect();
+    }
+  });
+
+  it('answers a route whose unit runs past its own time limit with a 500, not 503 BUSY_TRY_AGAIN, and keeps none of its writes', async () => {
+    // Prisma's P2028 also reports a transaction that expired, not only a connection wait.
+    const email = addressOf('outlasts-its-unit');
+    const app = await appWithRoutes({ ...ROUTE_UNIT_OF_WORK, timeoutMs: 300 }, (routes) => {
+      routes.post('/outlasts-its-unit', async () => {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        await refusing.emailSuppression.create({ data: { email, suppressionReason: EmailSuppressionReason.BOUNCE } });
+        return { ok: true };
+      });
+    });
+
+    try {
+      const response = await app.inject({ method: 'POST', url: '/outlasts-its-unit' });
+
+      expect(response.statusCode).toBe(500);
+      expect(response.headers['retry-after']).toBeUndefined();
+      expect(await suppressed(email)).toBe(false);
+    } finally {
+      await app.close();
     }
   });
 
