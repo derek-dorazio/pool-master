@@ -28,6 +28,8 @@ export interface SportLeagueProviderMapping {
   providerRowId: string;
   /** Whether the provider is switched on, as the mapping's own read found its row (#3383). */
   providerIsEnabled: boolean;
+  /** Whether the provider's plan includes player stats, as the mapping's own read found its row (#3383). */
+  providerHasPlayerStats: boolean;
   /**
    * The provider's adapter id, as its feed's events and participants name it, read through
    * `providerSourceIdOf`.

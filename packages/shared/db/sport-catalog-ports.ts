@@ -72,6 +72,8 @@ import type {
   CurrentSeasonCandidate,
   ProviderDateSpan,
   ProviderSeasonType,
+  ProviderLeagueSettings,
+  ProviderSettings,
 } from '../domain';
 
 export interface SportRepository {
@@ -109,6 +111,21 @@ export interface SportLeagueUses {
   participantCount: number;
 }
 
+/**
+ * What paces a synced league's syncs and findings (#3384): its selected provider league's own
+ * settings (`ProviderLeagueSettings`) and its provider's (`ProviderSettings`), each a column of
+ * those rows read with the league, never a default for a row the task has not seen.
+ */
+export type ProviderLeaguePace = Pick<ProviderLeagueSettings, 'isEnabled' | 'webhookEventSet' | 'quietAfterMinutes' | 'typicalGameMinutes' | 'statCorrectionHours' | 'loadExpectations'>
+  & { provider: Pick<ProviderSettings, 'syncStart' | 'hasPlayerStats'> };
+
+/** A sport league a provider's sync creates the events of, with its selected provider league's pace. */
+export interface EventSyncedLeague extends SportLeague {
+  /** The mapping its events sync reads (#3288), whose provider league paces the league. */
+  eventsMapping: SportLeagueProviderMapping;
+  providerLeaguePace: ProviderLeaguePace;
+}
+
 export interface SportLeagueRepository {
   findById(id: string): Promise<SportLeague | null>;
   /** The sports leagues with these ids that exist. */
@@ -120,8 +137,12 @@ export interface SportLeagueRepository {
    * - one-sport: the leagues of the named sport
    */
   findAll(filters: SportLeagueFilters): Promise<SportLeague[]>;
-  /** The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name. */
-  findEventSynced(): Promise<SportLeague[]>;
+  /**
+   * The active sport leagues whose events a provider's sync creates (domain-model-concepts §1 *The sync owns events*, #1725), by name,
+   * each with its events sync's provider league's own settings read in the same query (#3384, #3288), so a
+   * provider league another task added paces its league like one a migration added.
+   */
+  findEventSynced(): Promise<EventSyncedLeague[]>;
   update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
   /**
    * Deletes the sport league unless something still uses it (#1400), in one transaction that locks
@@ -961,6 +982,11 @@ export interface SportLeagueOverviewReader {
 /** A sync kind's provider mapping as the League page reads it (#3288): with its provider league as the Syncs card names and edits it. */
 export interface SportLeaguePageMapping extends SportLeagueProviderMapping {
   syncProvider: SportLeagueSyncProvider;
+  /**
+   * The provider this mapping names, read with the league (#3383): whether it is switched on with
+   * its webhooks, which with its secret set here says its live scores follow the webhook.
+   */
+  syncProviderSwitch: Pick<ProviderSettings, 'code' | 'isEnabled' | 'webhooksEnabled'>;
 }
 
 export interface SportLeaguePageLeague {

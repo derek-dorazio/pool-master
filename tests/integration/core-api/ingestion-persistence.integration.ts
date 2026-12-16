@@ -23,6 +23,7 @@ import { recordStatements, statementsOn, StatementVerb } from '../statement-log'
 import { expectSameStatementCount } from '../query-scaling';
 import { timed } from '../../support/timed-starts';
 import { eventRows } from '../leaves-others';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 const rankedEventIds = [
   'integration-ingestion-event',
@@ -465,7 +466,7 @@ describe('IngestionPersistence', () => {
       const games = [game('stale-bowl', TEAMS[0], TEAMS[1]), ...cfpGames];
       const prisma = getPrisma();
       const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
-      const findings = integrationSyncFindings(getAppPrisma(), { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] });
+      const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
       const persistence = new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings);
       const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Bowl Games', startDate: new Date('2026-12-20T12:00:00.000Z') });
       await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });

@@ -19,6 +19,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { rowLocksOver } from '../../support/lock-code';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 // Tiers and prices made from the feed after each field sync (#1822), against real Postgres: the
 // valuations and the event's pricing values written through the adapters, a hand edit kept, a
@@ -129,7 +130,7 @@ describe('Synced field valuation (#1822)', () => {
         jobs: testJobQueue(),
         domainEvents: testDomainEvents(),
         repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-        providers: { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] },
+        providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
         participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
         slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
         now: () => new Date(),
@@ -156,7 +157,7 @@ describe('Synced field valuation (#1822)', () => {
       providerGames: { afterFieldLoad: async () => slate },
       valuation: valuationService(),
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
-      findings: integrationSyncFindings(getAppPrisma(), { all: () => [balldontlieTestProvider({ id: provider.id, leagues: [] })] }),
+      findings: integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })])),
     });
     const listed = { ...ref, games: [] };
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED } });

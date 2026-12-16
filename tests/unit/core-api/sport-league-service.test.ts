@@ -71,7 +71,7 @@ function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly 
 /** A league mapped to BALLDONTLIE's PGA TOUR and syncing from it. */
 const SYNCED_TO_PGA = {
   id: 'mapping-pga', providerLeagueId: 'pl-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'balldontlie',
 };
 
 function participant(id: string, name: string): Participant {

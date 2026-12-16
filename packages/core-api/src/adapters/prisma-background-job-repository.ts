@@ -7,6 +7,7 @@ import type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue,
 import {
   BACKGROUND_JOB_INITIAL_STATUS,
   BackgroundJobStatus,
+  providerSyncJobTypes,
   REQUEUE_FAILED_JOB,
   type BackgroundJobStatusMove,
   type BackgroundJob,
@@ -47,9 +48,9 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return insertBackgroundJobs(this.prisma, requests);
   }
 
-  async hasDueJob(input: { providerId: string; types: readonly BackgroundJobType[]; now: Date }): Promise<boolean> {
+  async hasDueProviderSync(now: Date): Promise<boolean> {
     const due = await this.prisma.backgroundJob.findFirst({
-      where: { status: BackgroundJobStatus.QUEUED, runAt: { lte: input.now }, providerId: input.providerId, type: { in: [...input.types] } },
+      where: { status: BackgroundJobStatus.QUEUED, runAt: { lte: now }, type: { in: providerSyncJobTypes() } },
       select: { id: true },
     });
     return due !== null;
@@ -367,7 +368,6 @@ function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreate
     dedupeKey: request.dedupeKey ?? null,
     sportLeagueId: request.sportLeagueId ?? null,
     sportEventId: request.sportEventId ?? null,
-    providerId: request.providerId ?? null,
     trigger: request.start.trigger,
     startedByUserId: 'startedByUserId' in request.start ? request.start.startedByUserId : null,
   };
@@ -393,7 +393,6 @@ function toBackgroundJob(row: BackgroundJobRow, startedBy?: StartedByRow | null)
     lastError: row.lastError ?? undefined,
     sportLeagueId: row.sportLeagueId ?? undefined,
     sportEventId: row.sportEventId ?? undefined,
-    providerId: row.providerId ?? undefined,
     result: (row.result ?? undefined) as BackgroundJobResult | undefined,
     trigger: row.trigger,
     startedBy: startedBy ?? undefined,

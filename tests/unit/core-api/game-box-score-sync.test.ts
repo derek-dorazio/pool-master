@@ -4,7 +4,6 @@ import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modu
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
-import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { eventsReadBy } from '../../support/event-read-id';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
@@ -31,7 +30,7 @@ const GAME: StatGame = {
 
 function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: string, ids: readonly string[]) => Promise<ProviderPlayerGameStats[]>; league?: SportLeague | null } = {}) {
   const league = options.league === undefined
-    ? buildSportLeague({ id: 'league-nfl', syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nfl' }))})
+    ? buildSportLeague({ id: 'league-nfl', syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nfl', providerHasPlayerStats: options.hasPlayerStats ?? true })) })
     : options.league;
   const asked: Array<readonly string[]> = [];
   const raised: Array<Omit<ProviderSyncFindingRaise, 'providerId'>> = [];
@@ -51,7 +50,6 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
     now: () => new Date(),
     sportLeagues: { findById: () => Promise.resolve(league) },
     sportEvents: eventsReadBy('2026'),
-    providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: options.hasPlayerStats ?? true })] },
     // The scoring a change runs is the writer's own test's subject.
     scores: { scoreGames: (input) => Promise.resolve({ gamesScored: input.sportEventRoundMatchGameIds.length, rowsWritten: 0 }) },
     unitOfWork: passThroughUnitOfWork,

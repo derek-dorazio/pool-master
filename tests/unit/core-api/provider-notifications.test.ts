@@ -9,9 +9,8 @@ import {
 } from '../../../packages/core-api/src/modules/ingestion/provider-notifications';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
-import { buildSportLeague } from '../../factories';
+import { buildEventSyncedLeague } from '../../factories';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
-import { syncedBy } from '../../support/selected-mapping';
 
 const NOW = new Date('2026-11-15T18:00:00.000Z');
 
@@ -58,13 +57,13 @@ const MAPPED_GAME: ProviderMappedGame = {
 };
 
 /** Two synced leagues: the NFL, synced from the provider's `nfl`, and one from another of its leagues. */
-const syncedFrom = (providerLeagueCode: string): SportLeagueProviderMapping | null => ({
+const syncedFrom = (providerLeagueCode: string): SportLeagueProviderMapping => ({
   id: `mapping-${providerLeagueCode}`, providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'balldontlie',
 });
 const SYNCED_LEAGUES = [
-  buildSportLeague({ id: 'league-nfl', syncProviders: syncedBy(syncedFrom('nfl'))}),
-  buildSportLeague({ id: 'league-nba', syncProviders: syncedBy(syncedFrom('nba'))}),
+  buildEventSyncedLeague({ id: 'league-nfl', eventsMapping: syncedFrom('nfl') }),
+  buildEventSyncedLeague({ id: 'league-nba', eventsMapping: syncedFrom('nba') }),
 ];
 
 function setup(

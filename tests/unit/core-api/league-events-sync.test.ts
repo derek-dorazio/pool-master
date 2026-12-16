@@ -186,7 +186,7 @@ function build(options: {
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
   });
-  const runner = new BackgroundJobRunner({ 
+  const runner = new BackgroundJobRunner({
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers: jobHandlers({ SYNC_LEAGUE_EVENTS: (payload, context) => sync.run(payload, context) }),
@@ -197,7 +197,7 @@ function build(options: {
   // What the sync tick queues for the leagues' events syncs: one scheduled job each.
   const queueScheduled = () => queue.enqueueAll(options.leagues
     .filter((league) => eventsMappingOf(league) !== null && league.isActive)
-    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { start: SCHEDULE_START, providerCode: expectDefined(eventsMappingOf(league)).providerCode })));
+    .map((league) => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { start: SCHEDULE_START })));
   return { sync, queueScheduled, runner, jobs, syncRuns, seasonSchedule, seasonTeams, sportEvents, findings, sourceResolves: () => sourceResolvesOf(findings), logger, slotStatuses };
 }
 

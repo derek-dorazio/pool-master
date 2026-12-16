@@ -3,7 +3,7 @@
  * mapping with its provider league and that league's provider joined, for unit tests that hand a
  * mocked Prisma client the rows a read returns.
  */
-import { ProviderSyncKind, providerSourceIdOf, syncProviderOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueSyncKindProvider, type SportLeagueSyncProvider } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, providerSourceIdOf, syncProviderOf, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueSyncKindProvider, type SportLeagueSyncProvider } from '@poolmaster/shared/domain';
 import type { SportLeaguePageMapping } from '@poolmaster/shared/db';
 import type { Prisma } from '@prisma/client';
 import { buildProviderMapping } from '../factories';
@@ -12,12 +12,13 @@ import type { FEED_MAPPING_SELECT, SelectedMappingRow } from '../../packages/cor
 type FeedMappingRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof FEED_MAPPING_SELECT }>;
 
 export interface TestProviderLeague {
-  provider: SelectedMappingRow['providerLeague']['provider'];
+  /** The provider columns; a plan with no player stats unless a test says otherwise. */
+  provider: Omit<SelectedMappingRow['providerLeague']['provider'], 'hasPlayerStats'> & { hasPlayerStats?: boolean };
   league: Omit<SelectedMappingRow['providerLeague'], 'provider'>;
 }
 
 export function selectedMappingRow({ provider, league }: TestProviderLeague, id = `mapping-${league.id}`): SelectedMappingRow {
-  return { id, providerLeagueId: league.id, providerLeague: { ...league, provider } };
+  return { id, providerLeagueId: league.id, providerLeague: { ...league, provider: { hasPlayerStats: false, ...provider } } };
 }
 
 /**
@@ -35,6 +36,7 @@ export function feedMappingOf(providerLeague: ProviderLeagueWithProvider, id = `
     providerName: provider.name,
     providerRowId: provider.id,
     providerIsEnabled: provider.isEnabled,
+    providerHasPlayerStats: provider.hasPlayerStats,
     providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };
@@ -80,6 +82,10 @@ export function eventsMappingOf<Mapping>(league: { syncProviders: readonly Sport
  * A sport league page's `syncProviders` when every kind reads one mapping of `provider` (#3288),
  * that mapping sent as `providerId`; none when `provider` is null.
  */
-export function pageSyncProviders(provider: SportLeagueSyncProvider | null, providerId = 'balldontlie'): readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[] {
-  return syncedBy(provider === null ? null : { ...buildProviderMapping({ providerId, providerLeagueId: provider.providerLeagueId }), syncProvider: provider });
+export function pageSyncProviders(
+  provider: SportLeagueSyncProvider | null,
+  providerId = 'balldontlie',
+  syncProviderSwitch: SportLeaguePageMapping['syncProviderSwitch'] = { code: ProviderCode.BALLDONTLIE, isEnabled: true, webhooksEnabled: false },
+): readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[] {
+  return syncedBy(provider === null ? null : { ...buildProviderMapping({ providerId, providerLeagueId: provider.providerLeagueId }), syncProvider: provider, syncProviderSwitch });
 }

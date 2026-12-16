@@ -27,13 +27,9 @@ import type { BackgroundJobRepository, SportLeagueRepository, SyncDueWorkReader 
 import {
   syncProviderOf,
   ProviderSyncKind,
-  BackgroundJobKind,
-  BackgroundJobType,
   JobErrorType,
-  backgroundJobTypesOfKind,
   syncSeasonStateOf,
   type BackgroundJobRequest,
-  type ProviderCode,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { schedulePolicyDelayMs } from '../../core/schedule-policy-delay';
@@ -45,10 +41,7 @@ import type { GameBoxScoreSync } from '../ingestion/stats/game-box-score-sync';
 import type { PlayerRatingService } from './player-rating-service';
 import { backfillRatingBoxScoresRequest, type BackfillRatingBoxScoresJobPayload } from './rating-box-score-backfill-job';
 
-/** The provider syncs a backfill gives way to: every sync job but its own kind. */
-const PROVIDER_SYNC_TYPES = backgroundJobTypesOfKind(BackgroundJobKind.SYNC).filter((type) => type !== BackgroundJobType.BACKFILL_RATING_BOX_SCORES);
-
-/** A provider sync of the backfill's Provider is due: the backfill runs again later, and the try does not count. */
+/** A provider sync is due: the backfill runs again later, and the try does not count. */
 class RatingBackfillGaveWayError extends Error implements DeferredJobError {
   readonly jobErrorType = JobErrorType.CHECK_FAILED;
 
@@ -63,9 +56,7 @@ export interface RatingBoxScoreBackfillDeps {
   ratings: Pick<PlayerRatingService, 'findMissingWindowGames'>;
   dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
   schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES' | 'seasonLeadDays'>> };
-  jobHistory: Pick<BackgroundJobRepository, 'hasDueJob'>;
-  /** The Provider row of a code, as the job queue keys a sync job to it; undefined for a code with no row. */
-  providerIdOf: (code: ProviderCode) => string | undefined;
+  jobHistory: Pick<BackgroundJobRepository, 'hasDueProviderSync'>;
   boxScores: Pick<GameBoxScoreSync, 'syncGames'>;
   jobs: JobRequests;
   now: Clock;
@@ -110,8 +101,8 @@ export class RatingBoxScoreBackfill {
 
     const now = this.now();
     const nextRunAt = new Date(now.getTime() + await this.boxScoreIntervalMs(league, now));
-    const providerId = this.deps.providerIdOf(mapping.providerCode);
-    if (providerId !== undefined && await this.deps.jobHistory.hasDueJob({ providerId, types: PROVIDER_SYNC_TYPES, now })) {
+    // It gives way to any provider's due sync, its own provider's or another's (#3383): a job names no provider.
+    if (await this.deps.jobHistory.hasDueProviderSync(now)) {
       throw new RatingBackfillGaveWayError(nextRunAt);
     }
 

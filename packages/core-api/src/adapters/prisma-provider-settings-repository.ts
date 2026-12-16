@@ -9,9 +9,14 @@ import type { RepositoryClient } from '../core/repository-client';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { providerConnectionOf } from './prisma-sync-provider';
 
+/** A provider league's expected gaps between loads (`ProviderLeagueSettings.loadExpectations`), by sync kind. */
+export const LOAD_EXPECTATIONS_SELECT = {
+  syncExpectations: { select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } },
+} satisfies Prisma.ProviderLeagueSelect & Prisma.ProviderLeagueInclude;
+
 const LEAGUE_INCLUDE = {
   sport: { select: { sport: true } },
-  syncExpectations: { select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } },
+  ...LOAD_EXPECTATIONS_SELECT,
 } satisfies Prisma.ProviderLeagueInclude;
 
 const PROVIDER_INCLUDE = {

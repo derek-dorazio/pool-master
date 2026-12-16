@@ -5,31 +5,32 @@
  * both start from this one list.
  */
 
-import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import type { ProviderCode, SportLeague } from '@poolmaster/shared/domain';
-import { syncProviderOf, ProviderSyncKind } from '@poolmaster/shared/domain';
+import type { EventSyncedLeague, ProviderLeaguePace, SyncedLeagueRef } from '@poolmaster/shared/db';
+import type { ProviderCode } from '@poolmaster/shared/domain';
 
 /** A synced league, with the provider its selected mapping names. */
 export interface SyncedLeagueMapping extends SyncedLeagueRef {
   providerCode: ProviderCode;
   /** The feed's id for its provider, as the league's mapping carries it. */
   providerId: string;
-  /** The provider's league (`providerLeagues.id`), whose Provider row settings pace the league. */
+  /** The provider's league (`providerLeagues.id`). */
   providerLeagueId: string;
+  /** Its provider league's own settings, read with the league (#3384). */
+  pace: ProviderLeaguePace;
 }
 
 /** Each active league synced from a provider that is switched on and one of `builtProviderCodes`, in the order given. */
-export function syncedLeagueMappings(leagues: readonly SportLeague[], builtProviderCodes: ReadonlySet<ProviderCode>): SyncedLeagueMapping[] {
+export function syncedLeagueMappings(leagues: readonly EventSyncedLeague[], builtProviderCodes: ReadonlySet<ProviderCode>): SyncedLeagueMapping[] {
   return leagues.flatMap((league) => {
-    // The tick and the findings check go by the provider the league's events sync reads (#3288).
-    const mapping = syncProviderOf(league, ProviderSyncKind.EVENTS);
-    if (!league.isActive || mapping === null || !mapping.providerIsEnabled || !builtProviderCodes.has(mapping.providerCode)) return [];
+    const mapping = league.eventsMapping;
+    if (!league.isActive || !mapping.providerIsEnabled || !builtProviderCodes.has(mapping.providerCode)) return [];
     return [{
       sportLeagueId: league.id,
       sportLeagueProviderMappingId: mapping.id,
       providerCode: mapping.providerCode,
       providerId: mapping.providerId,
       providerLeagueId: mapping.providerLeagueId,
+      pace: league.providerLeaguePace,
     }];
   });
 }

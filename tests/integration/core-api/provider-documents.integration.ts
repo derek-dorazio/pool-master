@@ -116,9 +116,9 @@ describe('createProviderLeague (#3282)', () => {
 
     expect(league).toMatchObject({ ...leagueBody(code), isEnabled: true });
     const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/providers', headers: admin.headers });
-    const listed = ProviderListResponseSchema.parse(listRes.json()).providers.find((summary) => summary.settings?.code === ProviderCode.POOLMASTER);
+    const listed = ProviderListResponseSchema.parse(listRes.json()).providers.find((summary) => summary.settings.code === ProviderCode.POOLMASTER);
     expect(listed?.settings).toMatchObject({ connection: null, syncStart: 'ON_LOAD', webhooksEnabled: false });
-    expect(listed?.settings?.leagues.map((each) => each.id)).toContain(league.id);
+    expect(listed?.settings.leagues.map((each) => each.id)).toContain(league.id);
   });
 
   it('refuses a code the provider already has (409), a provider that is called (422), an unknown provider (404), a body missing a field (400) and a member (403), adding no league', async () => {

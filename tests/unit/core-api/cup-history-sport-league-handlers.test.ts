@@ -293,7 +293,7 @@ describe('sport league handlers', () => {
         roster: null,
       }]),
     },
-    webhookProviderIds: () => [],
+    webhooks: { isOn: () => false },
   });
   const identityMappings = {
     apply: jest.fn((..._args: unknown[]) => Promise.resolve({ slots: 2, positions: 1, conferences: 0, divisions: 0, seedGroups: 0 })),

@@ -73,7 +73,6 @@ export class ProviderRemapService {
     // poolmaster-allow-direct-job: a root admin's Run re-mapping starts the league's re-map
     return this.deps.jobs.enqueueRequestReturning(remapProviderJob(this.deps.jobs, { sportLeagueId: league.id, sportLeagueProviderMappingId: to.id }, {
       start: { trigger: JobTrigger.ADMIN, startedByUserId: input.requestedByUserId },
-      providerCode: to.providerCode,
     }));
   }
 

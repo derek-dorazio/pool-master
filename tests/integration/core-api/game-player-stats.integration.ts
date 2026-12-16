@@ -19,7 +19,6 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectSameStatementCount } from '../query-scaling';
-import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
@@ -44,8 +43,16 @@ import { eventsReadBy } from '../../support/event-read-id';
 const EVENT_ID = '3d0b6a52-7c1e-4f48-9a2b-5e6f7a8b9c0d';
 const EVENT_READ_ID = '2026';
 
-beforeAll(() => setupIntegrationTests());
+/** BALLDONTLIE's `hasPlayerStats` as its migration left it: the box score sync reads the plan with the league. */
+let providerHadPlayerStats = false;
+beforeAll(async () => {
+  await setupIntegrationTests();
+  const prisma = getPrisma();
+  providerHadPlayerStats = (await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).hasPlayerStats;
+  await prisma.provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: true } });
+});
 afterAll(async () => {
+  await getPrisma().provider.update({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats: providerHadPlayerStats } });
   await cleanupTestData();
   await teardownIntegrationTests();
 });
@@ -121,7 +128,6 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
     sportEvents: eventsReadBy(EVENT_READ_ID),
-    providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
     boxScoreSource: { listBoxScores: async () => lines() },
     stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     findings,
@@ -376,7 +382,6 @@ describe('a provider plan with no player stats (#2686)', () => {
       now: () => new Date(),
       sportLeagues: new PrismaSportLeagueRepository(getPrisma(), rowLocksOver(getPrisma())),
       sportEvents: eventsReadBy(EVENT_READ_ID),
-      providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
       // The provider answers 401 for a plan without the league's stats, which the reader reports as a refusal.
       boxScoreSource: {
         listBoxScores: async () => {
@@ -871,7 +876,6 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
         now: () => new Date(),
         sportLeagues: new PrismaSportLeagueRepository(appPrisma, rowLocksOver(appPrisma)),
         sportEvents: eventsReadBy(EVENT_READ_ID),
-        providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
         boxScoreSource: { listBoxScores: async () => lines() },
         stats: new PrismaGamePlayerStatRepository(appPrisma, rowLocksOver(appPrisma)),
         findings,

@@ -50,10 +50,11 @@ export interface BackgroundJobRepository {
    */
   claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
   /**
-   * Whether a queued job of one of these types, reading this Provider, is due by `now` (#2029): one read.
-   * Due: a queued job's run time has come: the sync tick holds a provider's pull while one is due.
+   * Whether a queued provider sync (`providerSyncJobTypes`), of any provider, is due by
+   * `now` (#2029, #3383): one read. A box score backfill for ratings gives way while one is.
+   * Due: a queued job's run time has come.
    */
-  hasDueJob(input: { providerId: string; types: readonly BackgroundJobType[]; now: Date }): Promise<boolean>;
+  hasDueProviderSync(now: Date): Promise<boolean>;
   /**
    * Whether a job of `type` about this event runs, or is queued due by `now` (#2927): one read.
    * Due: a queued job's run time has come: a sweep queues no second job while one runs or is due.

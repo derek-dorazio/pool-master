@@ -19,7 +19,7 @@ export const providerLeagueColumns = (sportOrder: ExplicitEnumOrder<string>) => 
   }),
   columnHelper.accessor('isEnabled', {
     header: 'On',
-    meta: { info: 'Whether the provider\'s adapter reads the league. A change takes effect when the servers next start.', type: { kind: 'boolean' } },
+    meta: { info: 'Whether the provider\'s adapter reads the league. A change takes effect at the provider\'s next sync.', type: { kind: 'boolean' } },
     cell: ({ getValue }) => (getValue() ? 'On' : 'Off'),
   }),
   columnHelper.accessor('providerName', {

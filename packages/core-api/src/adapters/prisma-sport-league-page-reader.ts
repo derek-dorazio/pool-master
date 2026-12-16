@@ -14,6 +14,7 @@ import type {
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
+  SportLeaguePageMapping,
   SportLeaguePageParticipant,
   SportLeaguePageReader,
   SportLeaguePageRun,
@@ -30,7 +31,7 @@ import type {
   SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider
 } from '@poolmaster/shared/domain';
 import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
-import { kindMappingIdOf, kindSyncSelect, SYNC_PROVIDER_SELECT, toSelectedProviderMapping } from './prisma-sync-provider';
+import { kindMappingIdOf, kindSyncSelect, SELECTED_MAPPING_SELECT, toSelectedProviderMapping } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient } from '../core/repository-client';
@@ -495,7 +496,11 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       sport: sport.sport,
       syncProviders: syncProviders.map(({ syncKind, sportLeagueProviderMapping }) => ({
         syncKind,
-        mapping: { ...toSelectedProviderMapping(sportLeagueProviderMapping), syncProvider: syncProviderOf(sportLeagueProviderMapping.providerLeague) },
+        mapping: {
+          ...toSelectedProviderMapping(sportLeagueProviderMapping),
+          syncProvider: syncProviderOf(sportLeagueProviderMapping.providerLeague),
+          syncProviderSwitch: syncProviderSwitchOf(sportLeagueProviderMapping.providerLeague.provider),
+        },
       })),
       tierSources: platformTierProfile.sources.map(({ basis }) => basis),
     };
@@ -505,15 +510,14 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
 /**
  * A sync kind's mapping's provider league as the Syncs card names and edits it (#3282): what every
  * sync provider read selects, with how its provider's syncs start, whose keys its documents use
- * and its expected gaps between loads.
+ * and its expected gaps between loads, and whether its provider is on with its webhooks (#3383).
  */
-const SELECTED_MAPPING = SYNC_PROVIDER_SELECT.syncProviders.select.sportLeagueProviderMapping.select;
 const PAGE_MAPPING_SELECT = {
-  ...SELECTED_MAPPING,
+  ...SELECTED_MAPPING_SELECT,
   providerLeague: {
     select: {
-      ...SELECTED_MAPPING.providerLeague.select,
-      provider: { select: { ...SELECTED_MAPPING.providerLeague.select.provider.select, syncStart: true, namesOurKeys: true } },
+      ...SELECTED_MAPPING_SELECT.providerLeague.select,
+      provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, syncStart: true, namesOurKeys: true, webhooksEnabled: true } },
       syncExpectations: { select: { syncKind: true, expectedGapMinutes: true }, orderBy: { syncKind: 'asc' } },
     },
   },
@@ -530,6 +534,10 @@ function syncProviderOf(row: PageProviderLeagueRow): SportLeagueSyncProvider {
     namesOurKeys: row.provider.namesOurKeys,
     loadExpectations: row.syncExpectations.map(({ syncKind, expectedGapMinutes }) => ({ syncKind, expectedGapMinutes })),
   };
+}
+
+function syncProviderSwitchOf(provider: PageProviderLeagueRow['provider']): SportLeaguePageMapping['syncProviderSwitch'] {
+  return { code: provider.code, isEnabled: provider.isEnabled, webhooksEnabled: provider.webhooksEnabled };
 }
 
 type RunRow = Prisma.ProviderSyncRunGetPayload<{ select: typeof RUN_SELECT }>;

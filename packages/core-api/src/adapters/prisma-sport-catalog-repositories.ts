@@ -52,6 +52,7 @@ import type {
   SportEventSlotTierRepository,
   SportEventStatusMoveWrite,
   SportEventUpdate,
+  EventSyncedLeague,
   SportLeagueFilters,
   SportLeagueRepository,
   SportLeagueUpdate,
@@ -90,7 +91,8 @@ import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
-import { FEED_SYNC_PROVIDERS_SELECT, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSyncProviders } from './prisma-sync-provider';
+import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
+import { FEED_SYNC_PROVIDERS_SELECT, kindMappingOf, kindSyncSelect, syncsKindFrom, PROVIDER_LEAGUE_WITH_PROVIDER_SELECT, SELECTED_MAPPING_SELECT, SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf, toFeedSyncProviders, toProviderLeagueWithProvider, toSelectedProviderMapping, toSyncProviders } from './prisma-sync-provider';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
@@ -104,6 +106,58 @@ import type { RowLocks } from './row-locks';
 type Db = RepositoryClient;
 
 type SportLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof SYNC_PROVIDER_SELECT }>;
+
+/**
+ * A synced league's sync rows per kind (#3288), each mapping with what its provider league paces
+ * (#3384); the events sync's mapping paces the league.
+ */
+const EVENT_SYNCED_INCLUDE = {
+  syncProviders: {
+    select: {
+      syncKind: true,
+      sportLeagueProviderMapping: {
+        select: {
+          ...SELECTED_MAPPING_SELECT,
+          providerLeague: {
+            select: {
+              ...SELECTED_MAPPING_SELECT.providerLeague.select,
+              provider: { select: { ...SELECTED_MAPPING_SELECT.providerLeague.select.provider.select, syncStart: true, hasPlayerStats: true } },
+              isEnabled: true,
+              webhookEventSet: true,
+              quietAfterMinutes: true,
+              typicalGameMinutes: true,
+              ...LOAD_EXPECTATIONS_SELECT,
+            },
+          },
+        },
+      },
+    },
+    orderBy: { syncKind: 'asc' },
+  },
+} satisfies Prisma.SportLeagueInclude;
+
+type EventSyncedLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof EVENT_SYNCED_INCLUDE }>;
+
+/** The league with its events sync's provider league's pace. `SYNCED_LEAGUE` answers only leagues with an events sync; the check narrows the type. */
+function toEventSyncedLeague(row: EventSyncedLeagueRow): EventSyncedLeague[] {
+  const league = toSportLeague(row);
+  const events = row.syncProviders.find(({ syncKind }) => syncKind === ProviderSyncKind.EVENTS)?.sportLeagueProviderMapping ?? null;
+  if (events === null) return [];
+  const { isEnabled, webhookEventSet, quietAfterMinutes, typicalGameMinutes, statCorrectionHours, syncExpectations, provider } = events.providerLeague;
+  return [{
+    ...league,
+    eventsMapping: toSelectedProviderMapping(events),
+    providerLeaguePace: {
+      isEnabled,
+      webhookEventSet,
+      quietAfterMinutes,
+      typicalGameMinutes,
+      statCorrectionHours,
+      loadExpectations: syncExpectations,
+      provider: { syncStart: provider.syncStart, hasPlayerStats: provider.hasPlayerStats },
+    },
+  }];
+}
 
 export class PrismaSportRepository implements SportRepository {
   constructor(private readonly prisma: Db) {}
@@ -156,13 +210,13 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return rows.map(toSportLeague);
   }
 
-  async findEventSynced(): Promise<SportLeague[]> {
+  async findEventSynced(): Promise<EventSyncedLeague[]> {
     const rows = await this.prisma.sportLeague.findMany({
       where: SYNCED_LEAGUE,
-      include: SYNC_PROVIDER_SELECT,
+      include: EVENT_SYNCED_INCLUDE,
       orderBy: { name: 'asc' },
     });
-    return rows.map(toSportLeague);
+    return rows.flatMap(toEventSyncedLeague);
   }
 
   async update(id: string, updates: SportLeagueUpdate): Promise<SportLeague> {

@@ -48,6 +48,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -662,9 +663,10 @@ describe('game scores from a provider', () => {
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['SELECT participant_provider_mappings', 1],
-      // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
-      // the derivation's reads of the event names its provider ids' providers (#2004).
-      ['SELECT providers', 2],
+      // The mappings' Provider rows, for their names (#2040): one read for the batch; each of the
+      // derivation's reads of the event names its provider ids' providers (#2004); and the
+      // findings' Provider read by its code when the batch closes its findings (#3383).
+      ['SELECT providers', 3],
       ['SELECT sport_event_participants', 1],
       ['SELECT sport_event_provider_mappings', 1],
       // The event's Games with their provider ids (#2007), read once for the batch.
@@ -742,7 +744,7 @@ describe('game scores from a provider', () => {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
     await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
-    const findings = integrationSyncFindings(getAppPrisma(), { all: () => [balldontlieTestProvider({ id: providerRow.id, leagues: [] })] });
+    const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: providerRow.id, leagues: [] })]));
     // The sync tick raised it (its raise is covered in sync-tick.integration.ts): the event has been in play with no word from the provider for its quiet wait.
     await findings.raiseOfSource(PROVIDER, [{
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
@@ -824,9 +826,10 @@ describe('game scores from a provider', () => {
       ['INSERT sport_event_participant_standings', 2],
       // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
-      // The mappings' Provider rows, for their names (#2040), in one read for the batch; and each
-      // read of the event names its provider ids' providers (#2004), one more each.
-      ['SELECT providers', 4],
+      // The mappings' Provider rows, for their names (#2040), in one read for the batch; each read
+      // of the event names its provider ids' providers (#2004), one more each; and the findings'
+      // Provider read by its code when the batch closes its findings (#3383).
+      ['SELECT providers', 5],
       ['SELECT sport_event_participant_standings', 2],
       ['SELECT sport_event_participants', 2],
       ['SELECT sport_event_provider_mappings', 3],
@@ -1460,11 +1463,13 @@ describe('period scores from the feed (#2476)', () => {
       .filter(([, count]) => count !== 0);
     // Pinned: both Games' periods written together (their side results read once for their ids, one
     // delete, one insert), and the agreeing Games' PERIOD_SCORES_DISAGREE findings closed in one
-    // statement; the batch's standing overrides, whose sides' periods a root admin holds, read once.
+    // statement, after one read of the findings' Provider by its code (#3383); the batch's standing
+    // overrides, whose sides' periods a root admin holds, read once.
     expect(extra).toEqual([
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
       ['INSERT sport_event_round_match_game_side_result_period_scores', 1],
       ['SELECT admin_overrides', 1],
+      ['SELECT providers', 1],
       ['SELECT sport_event_round_match_game_side_results', 1],
       ['SELECT sport_event_round_match_sides', 1],
       ['UPDATE provider_sync_findings', 1],

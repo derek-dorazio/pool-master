@@ -193,7 +193,8 @@ admin; 409 `PROVIDER_LEAGUE_CODE_TAKEN`, 422 `PROVIDER_LEAGUES_NOT_ADDABLE` for 
 provider). Every task serves the league at once: a load, a sync being turned on and a sync job
 each read the provider league with its provider from the database when they run (#3383), and a
 repository read of a sport league or event joins its selected mapping's provider league and
-provider (`SYNC_PROVIDER_SELECT`, #3366), so none depends on rows a task read earlier.
+provider (`SYNC_PROVIDER_SELECT`, #3366), so none depends on rows a task read earlier. The sync tick and the findings check read each synced
+league with its provider league's pace in the same query (`findEventSynced`, #3384).
 
 **Documents.** A document is what the provider states for one sync kind and one scope. Its shape is
 the zod schema of its kind in `packages/shared/dto/provider-document.dto.ts`, the one definition:
@@ -349,9 +350,11 @@ or switched off takes hold at the next piece of work on every task, with no rest
 rebuilt. `requireEnabledProvidersBuilt` reads the enabled rows once as a deployed task starts and
 refuses the start when an enabled called provider's adapter was not built, or none was.
 
-Until the rest of #3383 lands, the sync tick's cadence facts, the webhook switch and the
-Providers list still read the task's `ProviderSettingsStore`, which reads the rows again every
-minute.
+Nothing else holds the rows either: the sync tick and the findings check read each synced league
+with its provider league's pace (`findEventSynced`, #3384); a webhook delivery reads its
+provider's row once and acts on its enabled leagues; the webhook pace, the rate-limit finding, the
+box score sync's plan check, the findings' Provider ids and the Providers page each read the rows
+when they act.
 
 ### Rate limit and retries
 
@@ -376,8 +379,10 @@ the provider answered. Once every call has been turned away for 15 minutes, each
 Provider syncs gets one `PROVIDER_RATE_LIMITED` WARNING; once the streak lasts a league's
 `quietAfterMinutes` it becomes an ERROR (logged for the alarm, *Sync findings* below). The
 Provider's next answer resolves them. The streak is held in memory per task, so a restart begins
-a new one; its first answer resolves what an earlier task left open. The leagues are read only
-when a refusal comes past a threshold not yet reached, so a short burst of 429s reads nothing.
+a new one; its first answer resolves what an earlier task left open. The synced leagues, each with
+its provider league's quiet threshold and switch, are read when a refusal comes at least a minute
+into the streak and at most once a minute after (#3383), so a short burst of 429s reads nothing and
+a severity changes within a minute of its threshold.
 
 **The Providers page** also counts each provider's rate-limited jobs of the last 24 hours (jobs
 whose latest try hit the client's 429). Jobs carry no provider: a job belongs to the provider
@@ -897,10 +902,11 @@ rows, in a league a provider syncs, queues one `BACKFILL_RATING_BOX_SCORES` job 
 Each run reads one event's missing Games (the event of the first team's newest missing Game) through `GameBoxScoreSync` and queues the
 next run one `BOX_SCORES` interval later, carrying the Games already asked for, so a Game the
 provider never answers for is asked once per backfill. It runs only in a league offering a
-player-pick contest. It gives way to the provider's own syncs: while any sync job keyed to the
-same Provider row is queued and due, it runs again one interval later without calling the
-provider, and the try does not count. The backfill rates nothing itself (#2918): the stat rows a
-run writes go through the stat writer, which scores the Games in the same unit of work (#3118), and
+player-pick contest. It gives way to provider syncs: while any provider sync job (a job type
+`providerSyncJobTypes` names: the types that record sync runs, of any provider) is queued and due, it runs again one
+interval later without calling the provider, and the try does not count. A job names no provider
+(#3383), so it gives way to another provider's syncs as well as its own. The backfill rates nothing itself (#2918): the stat rows a
+run writes go through the stat writer, whose `GAME_PLAYER_STATS_CHANGED` scores the Games, and
 that scoring rates the league through the handler map, so the league is rated after every run that
 writes rows rather than once at the end. Such a rating still finds the Games not read yet missing
 and asks for a backfill again. The next run waiting under the league's dedupe key absorbs it. Only

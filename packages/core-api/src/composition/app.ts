@@ -92,9 +92,8 @@ import { ProviderNotificationService } from '../modules/ingestion/provider-notif
 import { GamePlayerScoreService } from '../modules/player-scores/game-player-score-service';
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
-import { ProviderSyncKind, ProviderSyncStart } from '@poolmaster/shared/domain';
-import { notifiedProviderCadenceOf, providerLeagueLoadExpectations, providerLeagueQuietAfterMs, providerLeagueSendsNotifications, providerLeagueStatCorrectionHours, providerLeagueTypicalGameMinutes } from '../modules/ingestion/notified-provider-cadence';
-import { ProviderSettingsStore } from '../modules/ingestion/provider-settings-store';
+import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { notifiedProviderCadenceOf } from '../modules/ingestion/notified-provider-cadence';
 import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
 import { IngestionService } from '../modules/ingestion/ingestion-service';
@@ -206,7 +205,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Clock } from '../core/clock';
 import type { JobLock } from '../core/job-lock';
 import type { CdnInvalidator } from '../core/cdn-invalidator';
-import type { JobStart, ProviderCode } from '@poolmaster/shared/domain';
+import type { JobStart } from '@poolmaster/shared/domain';
 import type { TaskRolePlan } from '../core/task-role';
 import type { EventFieldCache } from '../modules/events/event-field-cache';
 import type { EmailEventsModuleOptions } from '../modules/email/email-events-routes';
@@ -271,14 +270,12 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
 
   // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
-  const providerSettings = new ProviderSettingsStore(adapters.providerSettings, app.log);
-  const providerWebhooks = new ProviderWebhookSwitch(providerSettings, edges.providerWebhookSecrets);
+  const providerWebhooks = new ProviderWebhookSwitch(adapters.providerSettings, edges.providerWebhookSecrets);
   const providers = providerLookupOf(adapters.providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
   const testDataAllowed = allowsTestData(readAppEnv(edges.env));
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
   const seasonSchedule = new ProviderSeasonScheduleReader(adapters.sportLeagues, registry);
-  const webhookProviderIds = () => providerWebhooks.onProviderIds();
   const appSettings = new AppSettingsService({
     repository: adapters.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
@@ -302,7 +299,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // Work a request hands off rather than waits for (#1439): queued here, run by the runner below.
   // Each job records what started it: the request, sweep or job's handler under way (#1861).
   // A sync job is keyed to its Provider row from the settings the task holds (#2040).
-  const backgroundJobs = buildBackgroundJobQueue(adapters, { now, currentStart: edges.currentJobStart, providerIdOf: (code) => providerSettings.byCode(code)?.id });
+  const backgroundJobs = buildBackgroundJobQueue(adapters, { now, currentStart: edges.currentJobStart });
   // The app's one tier service (#3004): contests, selections, notices and the event admin read tiers through it.
   const tiers = buildSportEventTierService(adapters, {
     now,
@@ -323,7 +320,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindings = buildProviderSyncFindingService(adapters, {
     now,
-    providers: providerSettings,
+    providers: adapters.providerSettings,
     participants: participantService,
     jobs: backgroundJobs,
     domainEvents,
@@ -357,7 +354,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const providerRateLimits = new ProviderRateLimitWatch({
     now: now,
     findings: syncFindings,
-    providers: providerSettings,
+    providers: adapters.providerSettings,
     syncedLeagues: () => adapters.sportLeagues.findEventSynced(),
     logger: app.log,
   });
@@ -820,7 +817,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     now: now,
     sportLeagues: adapters.sportLeagues,
     sportEvents: adapters.sportEvents,
-    providers: providerSettings,
     boxScoreSource: seasonSchedule,
     stats: adapters.gamePlayerStats,
     findings: syncFindings,
@@ -833,9 +829,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     boxScores: gameBoxScoreSync,
     runLedger: providerSyncRunLedger,
   });
-  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats` (#2026). */
-  const providerHasPlayerStats = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.hasPlayerStats === true;
-  const providerSyncsOnSchedule = (providerCode: ProviderCode) => providerSettings.byCode(providerCode)?.syncStart === ProviderSyncStart.SCHEDULED;
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
     now: now,
@@ -846,12 +839,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     jobs: backgroundJobs,
     registry,
     schedule: ingestionConfigService,
-    notifiedProviderCadence: () => notifiedProviderCadenceOf(providerSettings, providerWebhooks),
-    quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
-    leagueSendsNotifications: providerLeagueSendsNotifications(providerSettings),
-    statCorrectionHours: providerLeagueStatCorrectionHours(providerSettings),
-    providerHasPlayerStats,
-    providerSyncsOnSchedule,
+    notifiedProviderCadence: () => notifiedProviderCadenceOf(providerWebhooks),
     jobLock,
     sweeps: lockedSweeps,
     logger: app.log,
@@ -863,11 +851,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     dueWork: adapters.syncDueWork,
     registry,
     schedule: ingestionConfigService,
-    quietAfterMs: providerLeagueQuietAfterMs(providerSettings),
-    typicalGameMinutes: providerLeagueTypicalGameMinutes(providerSettings),
-    loadExpectations: providerLeagueLoadExpectations(providerSettings),
     documents: adapters.providerDocuments,
-    providerHasPlayerStats,
     findings: syncFindings,
     logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
@@ -886,7 +870,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     syncRuns: adapters.providerSyncRuns,
     sportLeagues: adapters.sportLeagues,
-    providerSettings,
+    providerSettings: adapters.providerSettings,
     webhooks: providerWebhooks,
     jobHistory: adapters.backgroundJobs,
     syncRunLedger: providerSyncRunLedger,
@@ -904,7 +888,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     dueWork: adapters.syncDueWork,
     schedule: ingestionConfigService,
     jobHistory: adapters.backgroundJobs,
-    providerIdOf: (code) => providerSettings.byCode(code)?.id,
     boxScores: gameBoxScoreSync,
     jobs: backgroundJobs,
   });
@@ -1070,7 +1053,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, adapters.pollRanks, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
-  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhookProviderIds });
+  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhooks: providerWebhooks });
   app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,
@@ -1133,7 +1116,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagueEventsSync,
     providerRemap,
     activity,
-    providerSettings: buildProviderSettingsService(adapters, { store: providerSettings, webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
+    providerSettings: buildProviderSettingsService(adapters, { webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
     providerDocuments: buildProviderDocumentService(adapters, { jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
     newestProviderDocuments: new NewestProviderDocumentReader({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments }),
   });
@@ -1169,7 +1152,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       logger: app.log,
     }),
     webhooks: providerWebhooks,
-    providerSettings,
+    providers: adapters.providerSettings,
   });
   app.register(emailEventsModule, {
     prefix: '/api/v1/email',
@@ -1195,7 +1178,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
 
   return {
     appSettings,
-    providerSettings,
     providerWebhooks,
     providerRateLimits,
     syncFindings,

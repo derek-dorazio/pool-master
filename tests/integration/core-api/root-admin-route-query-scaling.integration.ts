@@ -918,8 +918,10 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       // Season, league, its sync rows per kind (#3288) and their mapping: one read each for all of
       // them (#2004); the provider league and provider are one read each, in both the leagues' read
       // and the events' (#3366). Its events are counted through the leagues it syncs, with no read of
-      // its row (#2614).
-      statements: 18,
+      // its row (#2614). The Provider rows are read with the request (#3383): the rows, their leagues,
+      // the leagues' sports and their load expectations, one read each; the synced leagues' read
+      // carries each provider league's load expectations, one more (#3384).
+      statements: 23,
     });
   });
 });

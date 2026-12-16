@@ -168,7 +168,7 @@ async function playersOnSite(client: Client, leagueName: string, players: Readon
   if (codes.size > 0) {
     const { providers } = await must(listProviders({ client }), 'List providers');
     // Only the providers the players name, so the feed id read below asks no other.
-    for (const { settings } of providers) if (settings !== null && codes.has(settings.code)) providerIds.set(settings.code, settings.id);
+    for (const { settings } of providers) if (codes.has(settings.code)) providerIds.set(settings.code, settings.id);
     for (const code of codes) found(providerIds.get(code), `${leagueName}: provider ${code}'s Provider row`);
     for (const [providerCode, providerId] of providerIds) {
       const { providerMappings } = await must(listSportLeagueProviderMappings({ client, query: { providerId, sportLeagueId } }), `List ${providerCode} feed ids`);

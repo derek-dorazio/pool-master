@@ -45,15 +45,16 @@ import {
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
+import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
 
 
 export interface SportLeaguePageServiceDeps {
   reader: SportLeaguePageReader;
   /**
-   * The providers whose webhooks drive their live scores, with a poll only while an event is in
-   * play (#1499): their row switched on and their secret set, read now.
+   * Whether a provider's webhooks drive its live scores, with a poll only while an event is in
+   * play (#1499): its row, read with the league, switched on with its webhooks, and its secret set here.
    */
-  webhookProviderIds: () => readonly string[];
+  webhooks: Pick<ProviderWebhookSwitch, 'isOn'>;
   /** The clock a draft's planned release is judged by (its next slot to start, #2049). */
   now: Clock;
 }
@@ -72,7 +73,7 @@ export class SportLeaguePageService {
     return {
       // The Syncs dialog saves through the provider league the events sync reads (#3288 b moves it onto each row).
       provider: syncProviderOf(facts.league, ProviderSyncKind.EVENTS)?.syncProvider ?? null,
-      syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { webhookProviderIds: this.deps.webhookProviderIds(), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, rowsOf: SyncRowsOf.LEAGUE }),
+      syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { scoresByWebhook: this.scoresByWebhook(facts.league), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, rowsOf: SyncRowsOf.LEAGUE }),
     };
   }
 
@@ -134,7 +135,13 @@ export class SportLeaguePageService {
   /** The Event page's header and sync rows (#1889). Null when the event does not exist. */
   async getEventOverview(sportEventId: string): Promise<SportEventOverview | null> {
     const facts = await this.deps.reader.readEventPageFacts(sportEventId);
-    return facts === null ? null : buildSportEventOverview(facts, { webhookProviderIds: this.deps.webhookProviderIds(), now: this.now() });
+    return facts === null ? null : buildSportEventOverview(facts, { scoresByWebhook: this.scoresByWebhook(facts.league), now: this.now() });
+  }
+
+  /** Whether the webhooks of the provider the league's scores sync reads are on (#3288), so its live scores follow them. */
+  private scoresByWebhook(league: SportLeaguePageLeague): boolean {
+    const scores = syncProviderOf(league, ProviderSyncKind.SCORES);
+    return scores !== null && this.deps.webhooks.isOn(scores.syncProviderSwitch);
   }
 }
 
@@ -150,7 +157,7 @@ export class SportLeaguePageService {
 export function buildSportLeagueSyncs(
   league: SportLeaguePageLeague,
   latestRuns: readonly SportLeaguePageRun[],
-  context: { webhookProviderIds: readonly string[]; syncsRoster: boolean; readsBoxScores: boolean; rowsOf: SyncRowsOf },
+  context: { scoresByWebhook: boolean; syncsRoster: boolean; readsBoxScores: boolean; rowsOf: SyncRowsOf },
 ): SportLeagueSync[] {
   return Object.values(ProviderSyncKind)
     .filter((kind) => kind !== ProviderSyncKind.ROSTER || context.syncsRoster)
@@ -167,7 +174,7 @@ export function buildSportLeagueSyncs(
         runCount: run === null ? 0 : 1,
         failedRunCount: run?.status === ProviderSyncRunStatus.FAILED ? 1 : 0,
       });
-      const mode = syncModeOf(kind, provider, providerId !== null && context.webhookProviderIds.includes(providerId));
+      const mode = syncModeOf(kind, provider, providerId !== null && context.scoresByWebhook);
       const offReason = syncOffReasonOf({ isActive: league.isActive, providerId });
       const action = offReason !== null || provider === null ? null : syncActionOf(kind, provider, context.rowsOf);
       return {
@@ -273,7 +280,7 @@ const EVENT_SYNC_KINDS: readonly ProviderSyncKind[] = [ProviderSyncKind.FIELD, P
  */
 export function buildSportEventOverview(
   facts: SportEventPageFacts,
-  context: { webhookProviderIds: readonly string[]; now: Date },
+  context: { scoresByWebhook: boolean; now: Date },
 ): SportEventOverview {
   const { league, event, latestRuns } = facts;
   const synced = !event.isTestData;

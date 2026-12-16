@@ -23,7 +23,7 @@ import type {
   SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
-import type { CupContest, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { CupContest, EventSyncedLeague, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { ContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
@@ -38,7 +38,7 @@ import type {
   PickEmLeaderboardResponse,
   SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestScoringBounds } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestScoringBounds, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
@@ -60,6 +60,8 @@ import {
   SeasonSlotStatus,
   SlotKind,
   ProviderCode,
+  ProviderSyncStart,
+  ProviderWebhookEventSet,
   BoardLayout,
   ContestEntryStatus,
   PickEmMode,
@@ -121,6 +123,7 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerName: 'BALLDONTLIE',
     providerRowId: 'provider-bdl',
     providerIsEnabled: true,
+    providerHasPlayerStats: true,
     providerId: 'balldontlie',
     ...overrides,
   };
@@ -150,6 +153,38 @@ export function buildSportLeague(overrides: Partial<SportLeague> = {}): SportLea
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
+  };
+}
+
+/** A provider league's pace as its row holds it (#3384): a game's quiet window and length, webhooks on, a clock-started provider with stats. */
+export function buildProviderLeaguePace(overrides: Partial<ProviderLeaguePace> = {}): ProviderLeaguePace {
+  return {
+    isEnabled: true,
+    webhookEventSet: ProviderWebhookEventSet.GAME_PERIODS,
+    quietAfterMinutes: 20,
+    typicalGameMinutes: 180,
+    statCorrectionHours: 120,
+    loadExpectations: [],
+    provider: { syncStart: ProviderSyncStart.SCHEDULED, hasPlayerStats: true },
+    ...overrides,
+  };
+}
+
+/**
+ * An active sport league synced from a provider's league (#1997) as `findEventSynced` reads it,
+ * with that provider league's pace (#3384).
+ */
+export function buildEventSyncedLeague(
+  overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueProviderMapping } = {},
+  pace: Partial<ProviderLeaguePace> = {},
+): EventSyncedLeague {
+  const eventsMapping = overrides.eventsMapping ?? buildProviderMapping();
+  return {
+    ...buildSportLeague(overrides),
+    // One mapping for every kind (#3288), as the league settings Save sets it.
+    syncProviders: Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, mapping: eventsMapping })),
+    eventsMapping,
+    providerLeaguePace: buildProviderLeaguePace(pace),
   };
 }
 

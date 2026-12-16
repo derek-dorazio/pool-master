@@ -8408,7 +8408,7 @@ export type ProviderLeagueDto = {
         expectedGapMinutes: number;
     }>;
     /**
-     * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
+     * Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one.
      */
     isEnabled: boolean;
 };
@@ -8438,11 +8438,11 @@ export type ProviderSettingsDto = {
      */
     connection: {
         /**
-         * Where the adapter calls the provider. Taken by each task within a minute.
+         * Where the adapter calls the provider. Read with each call.
          */
         baseUrl: string;
         /**
-         * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+         * The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call.
          */
         requestsPerMinute: number;
         /**
@@ -8471,7 +8471,7 @@ export type ProviderSettingsDto = {
      */
     namesOurKeys: boolean;
     /**
-     * Whether the provider is used at all. A change takes effect when the server tasks next start.
+     * Whether the provider is used at all. Read for each sync, so a change takes effect at the next one.
      */
     isEnabled: boolean;
     /**
@@ -8524,7 +8524,7 @@ export type ProviderSettingsDto = {
             expectedGapMinutes: number;
         }>;
         /**
-         * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
+         * Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one.
          */
         isEnabled: boolean;
     }>;
@@ -8575,7 +8575,7 @@ export type ProviderSummaryDto = {
      */
     rateLimitedJobsLast24h: number;
     /**
-     * The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row.
+     * The provider's row and leagues, which the Providers page edits. Every provider listed has its row.
      */
     settings: {
         /**
@@ -8599,11 +8599,11 @@ export type ProviderSummaryDto = {
          */
         connection: {
             /**
-             * Where the adapter calls the provider. Taken by each task within a minute.
+             * Where the adapter calls the provider. Read with each call.
              */
             baseUrl: string;
             /**
-             * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+             * The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call.
              */
             requestsPerMinute: number;
             /**
@@ -8632,7 +8632,7 @@ export type ProviderSummaryDto = {
          */
         namesOurKeys: boolean;
         /**
-         * Whether the provider is used at all. A change takes effect when the server tasks next start.
+         * Whether the provider is used at all. Read for each sync, so a change takes effect at the next one.
          */
         isEnabled: boolean;
         /**
@@ -8685,11 +8685,11 @@ export type ProviderSummaryDto = {
                 expectedGapMinutes: number;
             }>;
             /**
-             * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
+             * Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one.
              */
             isEnabled: boolean;
         }>;
-    } | null;
+    };
 };
 
 /**
@@ -8745,11 +8745,11 @@ export type ProviderSettingsResponse = {
          */
         connection: {
             /**
-             * Where the adapter calls the provider. Taken by each task within a minute.
+             * Where the adapter calls the provider. Read with each call.
              */
             baseUrl: string;
             /**
-             * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+             * The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call.
              */
             requestsPerMinute: number;
             /**
@@ -8778,7 +8778,7 @@ export type ProviderSettingsResponse = {
          */
         namesOurKeys: boolean;
         /**
-         * Whether the provider is used at all. A change takes effect when the server tasks next start.
+         * Whether the provider is used at all. Read for each sync, so a change takes effect at the next one.
          */
         isEnabled: boolean;
         /**
@@ -8831,7 +8831,7 @@ export type ProviderSettingsResponse = {
                 expectedGapMinutes: number;
             }>;
             /**
-             * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
+             * Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one.
              */
             isEnabled: boolean;
         }>;
@@ -8936,7 +8936,7 @@ export type ProviderLeagueResponse = {
             expectedGapMinutes: number;
         }>;
         /**
-         * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
+         * Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one.
          */
         isEnabled: boolean;
     };
@@ -9069,7 +9069,7 @@ export type ProviderListResponse = {
          */
         rateLimitedJobsLast24h: number;
         /**
-         * The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row.
+         * The provider's row and leagues, which the Providers page edits. Every provider listed has its row.
          */
         settings: {
             /**
@@ -9093,11 +9093,11 @@ export type ProviderListResponse = {
              */
             connection: {
                 /**
-                 * Where the adapter calls the provider. Taken by each task within a minute.
+                 * Where the adapter calls the provider. Read with each call.
                  */
                 baseUrl: string;
                 /**
-                 * The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute.
+                 * The provider plan's request limit a minute, which every sync service holds its calls to. Read with each call.
                  */
                 requestsPerMinute: number;
                 /**
@@ -9126,7 +9126,7 @@ export type ProviderListResponse = {
              */
             namesOurKeys: boolean;
             /**
-             * Whether the provider is used at all. A change takes effect when the server tasks next start.
+             * Whether the provider is used at all. Read for each sync, so a change takes effect at the next one.
              */
             isEnabled: boolean;
             /**
@@ -9179,11 +9179,11 @@ export type ProviderListResponse = {
                     expectedGapMinutes: number;
                 }>;
                 /**
-                 * Whether the provider's adapter reads the league. A change takes effect when the server tasks next start.
+                 * Whether the provider's adapter reads the league. Read for each sync, so a change takes effect at the next one.
                  */
                 isEnabled: boolean;
             }>;
-        } | null;
+        };
     }>;
     /**
      * The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself.

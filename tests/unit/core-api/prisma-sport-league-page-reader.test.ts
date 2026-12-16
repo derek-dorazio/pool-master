@@ -35,7 +35,7 @@ const PAGE_MAPPING = {
   ...SYNCED_TO_BALLDONTLIE,
   providerLeague: {
     ...SYNCED_TO_BALLDONTLIE.providerLeague,
-    provider: { ...SYNCED_TO_BALLDONTLIE.providerLeague.provider, syncStart: ProviderSyncStart.SCHEDULED, namesOurKeys: false },
+    provider: { ...SYNCED_TO_BALLDONTLIE.providerLeague.provider, syncStart: ProviderSyncStart.SCHEDULED, namesOurKeys: false, isEnabled: true, webhooksEnabled: false },
     syncExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }],
   },
 };
@@ -80,8 +80,9 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
 
     const mapping = {
       id: 'mapping-provider-league-pga', providerLeagueId: 'provider-league-pga', providerLeagueCode: 'pga', providerLeagueName: 'PGA TOUR',
-      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerId: 'balldontlie',
+      providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'balldontlie',
       syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
+      syncProviderSwitch: { code: 'BALLDONTLIE', isEnabled: true, webhooksEnabled: false },
     };
     expect(facts).toEqual({ league: { id: 'tour', sport: Sport.GOLF, isActive: true, autoReleaseDaysBeforeStart: 7, tierSources: ['ODDS', 'SEED'], syncProviders: syncedBy(mapping) },
       latestRuns: [], syncsRoster: false, readsBoxScores: false });

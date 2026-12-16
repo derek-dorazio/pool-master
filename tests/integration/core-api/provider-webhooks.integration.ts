@@ -297,6 +297,25 @@ describe('BALLDONTLIE webhook receiver', () => {
     expect(await queuedSyncs()).toHaveLength(0);
   });
 
+  it('refuses with 403 the very next delivery once BALLDONTLIE\'s webhooks are switched off on its row, and accepts again once they are back on, with no restart (#3383)', async () => {
+    await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095', synced: true });
+    const prisma = getPrisma();
+    const before = await prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { webhooksEnabled: true } });
+    try {
+      await prisma.provider.update({ where: { code: 'BALLDONTLIE' }, data: { webhooksEnabled: false } });
+      const off = await post(signedBalldontlieDelivery(PAYLOADS.nflGameEnded));
+      expect(off.statusCode).toBe(403);
+      expect(await queuedSyncs()).toHaveLength(0);
+
+      await prisma.provider.update({ where: { code: 'BALLDONTLIE' }, data: { webhooksEnabled: true } });
+      const on = await post(signedBalldontlieDelivery(PAYLOADS.nflGameEnded));
+      expect(on.statusCode).toBe(200);
+      expect(await queuedSyncs()).not.toHaveLength(0);
+    } finally {
+      await prisma.provider.update({ where: { code: 'BALLDONTLIE' }, data: { webhooksEnabled: before.webhooksEnabled } });
+    }
+  });
+
   it('verifies a delivery that carries no delivery id like any other: acknowledges it signed, refuses it unsigned with 403', async () => {
     const delivery = signedBalldontlieDelivery(PAYLOADS.nflTouchdown);
     const withoutId = (names: readonly string[]) => Object.fromEntries(Object.entries(delivery.headers)

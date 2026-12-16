@@ -14,19 +14,16 @@
 
 import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderSettings } from '@poolmaster/shared/domain';
+import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import { providerByCode } from '../provider-settings-store';
 import { GamePlayerStatWriter, type GamePlayerStatWriteCounts, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
 
 export interface GameBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   /** The Games' event and its feed scope: the id its reads are asked with (`feedEventIdOf`). */
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
-  /** The Provider rows, in memory (ProviderSettingsStore): whose plan has player stats. */
-  providers: { all(): readonly ProviderSettings[] };
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfLeagueOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
@@ -66,8 +63,8 @@ export class GameBoxScoreSync {
     const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (mapping === null) throw new GameBoxScoreSyncError(`No provider syncs ${sportLeague.name}, so it has no box scores.`);
 
-    const provider = providerByCode(this.options.providers.all(), mapping.providerCode);
-    if (provider?.hasPlayerStats !== true) {
+    // Whether the plan has player stats is read with the league (#3383).
+    if (!mapping.providerHasPlayerStats) {
       await this.raisePlanHasNoStats(mapping.providerId, sportLeagueId);
       return { planHasStats: false };
     }
