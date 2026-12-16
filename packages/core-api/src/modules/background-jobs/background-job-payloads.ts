@@ -109,7 +109,9 @@ export const BACKGROUND_JOB_PAYLOADS = {
 
 /**
  * Every payload holds only ids, moments and cases (#3416): a payload that holds anything else fails
- * typecheck here, its message the job type, the field and why (`payload-shape.ts`).
+ * typecheck here, its message the job type, the field and why (`payload-shape.ts`). With two or
+ * more refused at once the compiler prints the refusals' alias instead: hover `PayloadShapesHeld`
+ * to list each by name.
  */
 export type PayloadShapesHeld = PayloadShapesHold<PayloadShapeRefusals<typeof BACKGROUND_JOB_PAYLOADS>>;
 

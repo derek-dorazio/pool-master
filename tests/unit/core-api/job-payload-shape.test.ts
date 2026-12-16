@@ -22,6 +22,7 @@ const refused = {
   undefinedField: z.object({ a: z.undefined() }),
   flag: z.object({ a: z.boolean() }),
   listOfObjects: z.object({ a: z.array(z.object({ b: Id })) }),
+  listOfNumbers: z.object({ a: z.number().array() }),
   unknownValue: z.object({ a: z.unknown() }),
   anyValue: z.object({ a: z.any() }),
   recordValue: z.object({ a: z.record(z.string(), Id) }),
@@ -49,16 +50,19 @@ describe('the job payload-shape type', () => {
       Same<RefusalOf<typeof refused.undefinedField>, 'CASE.a: optional field'>,
       Same<RefusalOf<typeof refused.flag>, 'CASE.a: flag'>,
       Same<RefusalOf<typeof refused.listOfObjects>, 'CASE.a: list of anything but ids'>,
+      Same<RefusalOf<typeof refused.listOfNumbers>, 'CASE.a: list of anything but ids'>,
       Same<RefusalOf<typeof refused.unknownValue>, 'CASE.a: open value'>,
       Same<RefusalOf<typeof refused.anyValue>, 'CASE.a: open value'>,
       Same<RefusalOf<typeof refused.recordValue>, 'CASE.a: open value'>,
       Same<RefusalOf<typeof refused.transformed>, 'CASE.a: a schema kind no payload holds'>,
       Same<RefusalOf<typeof refused.nestedInCase>, 'CASE.a.b: flag'>,
-    ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true];
+    ] = [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true];
     const held: Same<RefusalOf<typeof heldPayload>, never> = true;
 
     expect([...refusals, held].every(Boolean)).toBe(true);
+    // The schemas are values only so that the cases above can name their types: a schema the test
+    // reads only as a type is refused by lint (no-unused-vars).
     expect(heldPayload.safeParse({ of: 'CANCELLED', sportEventId: '7f1c2a9e-0c4b-4d2e-9a51-3b8e6f0d1c22', kind: 'A' }).success).toBe(true);
-    expect(Object.keys(refused)).toHaveLength(14);
+    expect(Object.keys(refused)).toHaveLength(refusals.length);
   });
 });

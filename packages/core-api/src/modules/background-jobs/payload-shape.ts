@@ -36,5 +36,11 @@ export type PayloadShapeRefusal<S, Path extends string> =
 /** The refusals of every schema in a payload map, each named by its job type. */
 export type PayloadShapeRefusals<Map extends Record<string, z.ZodType>> = { [K in keyof Map & string]: PayloadShapeRefusal<Map[K], K> }[keyof Map & string];
 
-/** Compiles only when `Refusals` is never: a refused payload's message shows as the type that does not satisfy `never`. */
+/**
+ * Compiles only when `Refusals` is never: a refused payload's message shows as the type that does
+ * not satisfy `never`. With two or more refusals the compiler prints the refusals' alias instead of
+ * the messages; hovering the type that applies this one lists every message. (`& string` at the
+ * use site would print them all, but lint refuses an intersection with `never`, and an alias
+ * around it prints its own name again.)
+ */
 export type PayloadShapesHold<Refusals extends never> = Refusals;
