@@ -14,6 +14,7 @@ import type {
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
+  SportLeaguePageMapping,
   SportLeaguePageParticipant,
   SportLeaguePageReader,
   SportLeaguePageRun,
@@ -29,8 +30,8 @@ import type {
   SportLeagueSeasonDetail,
   SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider
 } from '@poolmaster/shared/domain';
-import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
-import { SELECTED_MAPPING_SELECT, syncProviderIdOf } from './prisma-sync-provider';
+import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
+import { kindMappingIdOf, kindSyncSelect, SELECTED_MAPPING_SELECT, toSelectedProviderMapping } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient } from '../core/repository-client';
@@ -68,9 +69,9 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         where: { sportLeagueId },
         _max: { createdAt: true },
       }),
-      // The roster sync runs where the selected mapping names a position code (#2025).
+      // The roster sync runs where the mapping it reads names a position code (#2025, #3288).
       this.prisma.sportLeaguePositionProviderMapping.findFirst({
-        where: { sportLeagueId, sportLeagueProviderMapping: { selectedBy: { isNot: null } } },
+        where: { sportLeagueId, sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.ROSTER } } } },
         select: { id: true },
       }),
       // The box score sync runs where the league offers a contest picking players (#2026).
@@ -162,7 +163,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
 
   async readSeasons(sportLeagueId: string): Promise<SportLeagueSeasonDetail[] | null> {
     const [league, seasons, phases, competitions, slots] = await Promise.all([
-      this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { currentSeasonId: true, selectedProviderMappingId: true } }),
+      this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { currentSeasonId: true, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } }),
       this.prisma.sportLeagueSeason.findMany({
         where: { sportLeagueId },
         select: {
@@ -207,6 +208,8 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       }),
     ]);
     if (league === null) return null;
+    // A slot's games are placed by the mapping the events sync reads (#3288).
+    const eventsMappingId = kindMappingIdOf(league.syncProviders);
     // The slots' bracket seats (#2053), counted in one grouped read by the slots' own ids.
     const seatGroups = slots.length === 0 ? [] : await this.prisma.sportLeagueSeasonCompetitionSlotBracketSeat.groupBy({
       by: ['sportLeagueSeasonCompetitionSlotId'],
@@ -217,7 +220,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const slotsByCompetition = new Map<string, SportLeagueSeasonCompetitionSlot[]>();
     for (const { sportLeagueSeasonCompetitionId, eventSlot, definition: { providerMappings, ...definition }, ...slot } of slots) {
       const list = slotsByCompetition.get(sportLeagueSeasonCompetitionId) ?? [];
-      const selected = providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === league.selectedProviderMappingId);
+      const selected = providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === eventsMappingId);
       list.push({
         ...toSeasonSlot({ ...slot, definition }),
         sportEventId: eventSlot?.sportEventId ?? null,
@@ -481,26 +484,31 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       where: { id: sportLeagueId },
       select: {
         id: true, isActive: true, autoReleaseDaysBeforeStart: true,
-        selectedProviderMapping: { select: PAGE_MAPPING_SELECT },
+        syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: PAGE_MAPPING_SELECT } }, orderBy: { syncKind: 'asc' } },
         sport: { select: { sport: true } },
         platformTierProfile: { select: { sources: { orderBy: { orderIndex: 'asc' }, select: { basis: true } } } },
       },
     });
     if (row === null) return null;
-    const { sport, selectedProviderMapping, platformTierProfile, ...league } = row;
+    const { sport, syncProviders, platformTierProfile, ...league } = row;
     return {
       ...league,
       sport: sport.sport,
-      syncProviderId: syncProviderIdOf({ selectedProviderMapping }),
-      syncProvider: syncProviderOf(selectedProviderMapping?.providerLeague ?? null),
-      syncProviderSwitch: syncProviderSwitchOf(selectedProviderMapping?.providerLeague.provider ?? null),
+      syncProviders: syncProviders.map(({ syncKind, sportLeagueProviderMapping }) => ({
+        syncKind,
+        mapping: {
+          ...toSelectedProviderMapping(sportLeagueProviderMapping),
+          syncProvider: syncProviderOf(sportLeagueProviderMapping.providerLeague),
+          syncProviderSwitch: syncProviderSwitchOf(sportLeagueProviderMapping.providerLeague.provider),
+        },
+      })),
       tierSources: platformTierProfile.sources.map(({ basis }) => basis),
     };
   }
 }
 
 /**
- * The selected mapping's provider league as the Syncs card names and edits it (#3282): what every
+ * A sync kind's mapping's provider league as the Syncs card names and edits it (#3282): what every
  * sync provider read selects, with how its provider's syncs start, whose keys its documents use
  * and its expected gaps between loads, and whether its provider is on with its webhooks (#3383).
  */
@@ -517,8 +525,7 @@ const PAGE_MAPPING_SELECT = {
 
 type PageProviderLeagueRow = Prisma.SportLeagueProviderMappingGetPayload<{ select: typeof PAGE_MAPPING_SELECT }>['providerLeague'];
 
-function syncProviderOf(row: PageProviderLeagueRow | null): SportLeagueSyncProvider | null {
-  if (row === null) return null;
+function syncProviderOf(row: PageProviderLeagueRow): SportLeagueSyncProvider {
   return {
     providerId: row.provider.id,
     providerLeagueId: row.id,
@@ -529,8 +536,8 @@ function syncProviderOf(row: PageProviderLeagueRow | null): SportLeagueSyncProvi
   };
 }
 
-function syncProviderSwitchOf(provider: PageProviderLeagueRow['provider'] | null): SportLeaguePageLeague['syncProviderSwitch'] {
-  return provider === null ? null : { code: provider.code, isEnabled: provider.isEnabled, webhooksEnabled: provider.webhooksEnabled };
+function syncProviderSwitchOf(provider: PageProviderLeagueRow['provider']): SportLeaguePageMapping['syncProviderSwitch'] {
+  return { code: provider.code, isEnabled: provider.isEnabled, webhooksEnabled: provider.webhooksEnabled };
 }
 
 type RunRow = Prisma.ProviderSyncRunGetPayload<{ select: typeof RUN_SELECT }>;

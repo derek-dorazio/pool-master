@@ -31,7 +31,7 @@ export interface ProviderRateLimitWatchDeps {
   /** The Provider rows, read when an answer ends a streak: the Provider's id to resolve under. */
   providers: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
   /** The sport leagues a provider's sync creates events for, each with its mapping and its provider league's pace. */
-  syncedLeagues: () => Promise<readonly Pick<EventSyncedLeague, 'id' | 'selectedProviderMapping' | 'providerLeaguePace'>[]>;
+  syncedLeagues: () => Promise<readonly Pick<EventSyncedLeague, 'id' | 'eventsMapping' | 'providerLeaguePace'>[]>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -129,7 +129,7 @@ export class ProviderRateLimitWatch {
     let providerId: string | null = null;
     const changed: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }[] = [];
     for (const league of await this.deps.syncedLeagues()) {
-      const mapping = league.selectedProviderMapping;
+      const mapping = league.eventsMapping;
       const pace = league.providerLeaguePace;
       if (mapping.providerCode !== code || !mapping.providerIsEnabled || !pace.isEnabled) continue;
       providerId = mapping.providerRowId;

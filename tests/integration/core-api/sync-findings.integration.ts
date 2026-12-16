@@ -53,6 +53,7 @@ import { fixtureSeasonId, freshEventEdition } from '../../support/event-edition'
 import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
 beforeAll(() => setupIntegrationTests());
@@ -558,7 +559,7 @@ describe('the startup webhook check', () => {
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const syncedLeagues = synced.map(({ id }) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
+    const syncedLeagues = synced.map(({ id }) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
 
     await service.checkWebhookSecrets({ syncedLeagues, isMissingSecret: () => true });
     const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
@@ -586,7 +587,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
       now: () => NOW,
     });
-    const synced = (ids: string[]) => ids.map((id) => ({ id, selectedProviderMapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }));
+    const synced = (ids: string[]) => ids.map((id) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
 
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id, dropped.id]), isMissingSecret: () => true });
     await service.checkWebhookSecrets({ syncedLeagues: synced([kept.id]), isMissingSecret: () => true });

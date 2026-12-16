@@ -6,6 +6,7 @@ import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
 import { buildProviderMapping, buildSportLeague, buildProviderSyncRun } from '../../factories';
+import { syncedBy } from '../../support/selected-mapping';
 
 /**
  * An event's box score job (#2026): it reads the due Games' box scores through the league's box
@@ -20,7 +21,7 @@ const NOW = new Date('2027-01-11T20:00:00.000Z');
 
 function harness(options: { league?: SportLeague | null; result?: () => Promise<GameBoxScoreSyncResult> } = {}) {
   const league = options.league === undefined
-    ? buildSportLeague({ id: LEAGUE_ID, selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'nfl' }) })
+    ? buildSportLeague({ id: LEAGUE_ID, syncProviders: syncedBy(buildProviderMapping({ providerLeagueCode: 'nfl' }))})
     : options.league;
   const created: ProviderSyncRun[] = [];
   const updates: Array<{ id: string; status: string; startedAt?: Date | null; outcomeCode: string | null; errorMessage: string | null; stats: Record<string, number>; changedCount: number | null; errorCount: number }> = [];
@@ -152,7 +153,7 @@ describe('EventBoxScoreSync', () => {
     await expect(gone.run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect(gone.created).toEqual([]);
 
-    const unsynced = harness({ league: buildSportLeague({ id: LEAGUE_ID, selectedProviderMapping: null }) });
+    const unsynced = harness({ league: buildSportLeague({ id: LEAGUE_ID, syncProviders: []}) });
     await expect(unsynced.run()).rejects.toThrow('No provider syncs');
     expect(unsynced.created).toEqual([]);
   });

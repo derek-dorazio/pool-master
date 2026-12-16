@@ -3,7 +3,8 @@
  * by the slot's event's field rows, and each league's poll size from its selected provider league.
  */
 import type { UnfinishedRankedContest, PollRankReader } from '@poolmaster/shared/db';
-import { type SeasonSlotPoll, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
+import { ProviderSyncKind, type SeasonSlotPoll, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaPollRankReader implements PollRankReader {
@@ -14,10 +15,10 @@ export class PrismaPollRankReader implements PollRankReader {
     const leagues = await this.prisma.sportLeague.findMany({
       // A league with no feed, or a feed that sends no poll, comes back and is left out below.
       where: { id: { in: [...new Set(sportLeagueIds)] } },
-      select: { id: true, selectedProviderMapping: { select: { providerLeague: { select: { pollRankCount: true } } } } },
+      select: { id: true, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { providerLeague: { select: { pollRankCount: true } } }) },
     });
     return new Map(leagues.flatMap((league) => {
-      const count = league.selectedProviderMapping?.providerLeague.pollRankCount ?? null;
+      const count = kindMappingOf(league.syncProviders)?.providerLeague.pollRankCount ?? null;
       return count === null ? [] : [[league.id, count] as const];
     }));
   }
@@ -25,9 +26,9 @@ export class PrismaPollRankReader implements PollRankReader {
   async findPollRankCountOfSeason(sportLeagueSeasonId: string): Promise<number | null> {
     const season = await this.prisma.sportLeagueSeason.findUnique({
       where: { id: sportLeagueSeasonId },
-      select: { sportLeague: { select: { selectedProviderMapping: { select: { providerLeague: { select: { pollRankCount: true } } } } } } },
+      select: { sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { providerLeague: { select: { pollRankCount: true } } }) } } },
     });
-    return season?.sportLeague.selectedProviderMapping?.providerLeague.pollRankCount ?? null;
+    return season === null ? null : kindMappingOf(season.sportLeague.syncProviders)?.providerLeague.pollRankCount ?? null;
   }
 
   async findPollRankCountOfProviderLeague(providerLeagueId: string): Promise<number | null> {

@@ -11,13 +11,14 @@ import {
   gameKickoffWithPrecisionOf,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
-  START_FINDING_KINDS,
+  START_FINDING_KINDS, ProviderSyncKind
 } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 import { placesByConfirmedGames, placesByWindow } from './slot-placement';
 import { NOT_TEST_EVENT, SYNCED_LEAGUE } from './prisma-synced-event';
 import type { RepositoryClient } from '../core/repository-client';
+import { kindMappingIdOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** An event a provider syncs: of a synced league, and no test event. */
 const SYNCED_EVENT: Prisma.SportEventWhereInput = { sportLeague: SYNCED_LEAGUE, ...NOT_TEST_EVENT };
@@ -49,7 +50,7 @@ const SLOT_SELECT = {
       name: true,
       slotKind: true,
       weekNumber: true,
-      sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } }, selectedProviderMappingId: true } },
+      sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } }, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } },
       providerMappings: { select: { sportLeagueProviderMappingId: true, matchType: true } },
     },
   },
@@ -62,14 +63,16 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
   async findUpcomingStarts(input: { from: Date; to: Date }): Promise<UpcomingStartSlotView[]> {
     const findings = await this.prisma.providerSyncFinding.findMany({
       where: { status: ProviderSyncFindingStatus.OPEN, kind: { in: [...START_FINDING_KINDS] } },
-      select: { id: true, kind: true, seasonSlotId: true, sportEventId: true, providerValue: true, sportLeague: { select: { selectedProviderMappingId: true } } },
+      select: { id: true, kind: true, seasonSlotId: true, sportEventId: true, providerValue: true, sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } } },
       orderBy: { id: 'asc' },
     });
-    // A Game finding names its Game by its league's provider's id for it, on its event (#3064).
-    const gameFindings = findings.flatMap(({ id, kind, sportEventId, providerValue, sportLeague }) => (kind === ProviderSyncFindingKind.GAME_KICKOFF_MISSING
-      && sportEventId !== null && providerValue !== null && sportLeague.selectedProviderMappingId !== null
-      ? [{ id, kind, sportEventId, sportLeagueProviderMappingId: sportLeague.selectedProviderMappingId, externalId: providerValue }]
-      : []));
+    // A Game finding names its Game by its league's events provider's id for it, on its event (#3064, #3288).
+    const gameFindings = findings.flatMap(({ id, kind, sportEventId, providerValue, sportLeague }) => {
+      const mappingId = kindMappingIdOf(sportLeague.syncProviders);
+      return kind === ProviderSyncFindingKind.GAME_KICKOFF_MISSING && sportEventId !== null && providerValue !== null && mappingId !== null
+        ? [{ id, kind, sportEventId, sportLeagueProviderMappingId: mappingId, externalId: providerValue }]
+        : [];
+    });
     const findingGameWheres = gameFindings.map((finding): Prisma.SportEventRoundMatchGameWhereInput => ({
       sportEventId: finding.sportEventId,
       providerMappings: { some: { sportLeagueProviderMappingId: finding.sportLeagueProviderMappingId, externalId: finding.externalId } },
@@ -133,7 +136,8 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
       const startsInWindow = slot.startsAt !== null && slot.startsAt >= input.from && slot.startsAt <= input.to;
       // A slot under way since before the window shows only for its Games in it.
       if (!startsInWindow && openFindings.length === 0 && games.length === 0) return [];
-      const selectedMappings = definition.providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === definition.sportLeague.selectedProviderMappingId);
+      const eventsMappingId = kindMappingIdOf(definition.sportLeague.syncProviders);
+      const selectedMappings = definition.providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === eventsMappingId);
       return [{
         seasonSlotId: slot.id,
         sportLeague: { id: definition.sportLeague.id, name: definition.sportLeague.name, sport: definition.sportLeague.sport.sport, sportUrlSegment: definition.sportLeague.sport.urlSegment },

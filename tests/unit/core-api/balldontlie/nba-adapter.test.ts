@@ -7,7 +7,7 @@ import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontli
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
 import { playIn, mappedSeasonTypes, post } from '../../../support/provider-places';
-import { feedMappingOf } from '../../../support/selected-mapping';
+import { feedMappingOf, syncedBy } from '../../../support/selected-mapping';
 
 /**
  * The adapter's NBA playoffs reads against a fake BALLDONTLIE that checks every request it
@@ -275,7 +275,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
     restore = harness.restore;
     const league = {
       name: 'NBA Playoffs', sport: Sport.BASKETBALL, participantType: ParticipantType.TEAM,
-      selectedProviderMapping: feedMappingOf(balldontlieLeague('nba'), 'mapping'),
+      syncProviders: syncedBy(feedMappingOf(balldontlieLeague('nba'), 'mapping')),
     };
     // The league's slot mappings name the play-in and the postseason, so those are what is read (#2442);
     // no slot of the league is placed by a date window (#2155).

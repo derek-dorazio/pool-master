@@ -16,7 +16,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
-import { syncLeagueTo } from '../support/league-sync';
+import { syncLeagueTo, syncMappingIdOf } from '../support/league-sync';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
 
@@ -105,8 +105,7 @@ describe('SDK Functional: Provider switch', () => {
     expectFunctionalError(refused, { status: 409, code: 'PROVIDER_SWITCH_NOT_READY' });
     expect(resolved.response?.status).toBe(200);
     expect(switched.response?.status).toBe(200);
-    const after = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } });
-    expect(after.selectedProviderMappingId).toBe(league.nextMappingId);
+    expect(await syncMappingIdOf(database, league.id)).toBe(league.nextMappingId);
   });
 
   it('refuses to queue a re-map onto the provider league the league already syncs from with 422', async () => {

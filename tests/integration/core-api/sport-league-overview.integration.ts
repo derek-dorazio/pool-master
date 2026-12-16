@@ -30,10 +30,10 @@ beforeEach(() => cleanupTestData());
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 /**
  * The overview's reads with every relation it reads present, however many leagues, events, runs and
- * findings there are; each league's sync provider is its selected mapping, its provider league
- * and that league's provider, one read each (#3366).
+ * findings there are; each league's sync provider is its events sync row (#3288), that row's
+ * mapping, its provider league and that league's provider, one read each (#3366).
  */
-const STATEMENTS = 14;
+const STATEMENTS = 15;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (count: number) => new Date(NOW.getTime() + count * DAY_MS);
 
