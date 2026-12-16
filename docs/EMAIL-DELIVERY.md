@@ -685,7 +685,8 @@ start told before is told again. Each job checks that its change still stands be
 move whose event is at the start these members were last told by another job (a second job for a
 move already told, or a move back to it), a cancellation whose event is no longer cancelled, or a
 tiebreaker game no longer its slot's, sends nothing. Known behaviour: a move and a move back before
-anything was told sends "rescheduled to" the original start once, since no start history is kept.
+anything was told sends "rescheduled to" the original start once, since no start history is kept. A move made while that contest's job is already running queues a second job, so both can send
+"rescheduled to" the latest start.
 
 The same email tells a replaced tiebreaker game (#2016): when an event slot's tiebreaker game is
 replaced by another, by the rule or a root admin, each open or live contest covering the slot gets

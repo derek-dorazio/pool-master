@@ -2071,7 +2071,7 @@ model EmailSubjectContestRound {
   @@map("email_subject_contest_rounds")
 }
 
-/// An email telling a contest one of its events moved (#2418, #1735): the move from one start to another, so a move back is told again.
+/// An email telling a contest one of its events moved (#2418, #1735, #3039): the start it told and the job that told it, so a retry tells no one twice and a later move back is told again.
 /// Definitive for: which move of a contest's event an event-changed email to its recipient told, and the start it told; the unique key says once per telling job.
 model EmailSubjectContestEventRescheduled {
   /// Source: FK (EmailMessage). Write: ONCE.
