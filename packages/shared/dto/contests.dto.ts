@@ -46,6 +46,7 @@ export const CreateContestRequestSchema = z.object({
   configuration: ContestConfigurationRequestSchema.optional().describe('The contest configuration. With a template, replaces the template\'s configuration; without one, is the configuration.'),
   startingSlotId: z.uuid().optional().describe('The Season slot the contest starts at (#2014): for a template covering one slot, the slot it covers; for one covering from a slot on, its first. Left out, the event\'s first slot the template lists. It must be one of the events\' slots the template lists: 422 CONTEST_COVERAGE_SLOT_NOT_COVERABLE otherwise, and 422 CONTEST_COVERAGE_SLOT_NOT_CHOSEN for a one-slot template on an event holding several of its slots with none chosen. An event holding none of them is refused with 422 CONTEST_COVERAGE_NO_LISTED_SLOT.'),
   sportEventRoundMatchGameId: z.uuid().optional().describe('A squares contest\'s Game (#711, #2050): one of the event\'s squares Game choices (GET /sport-events/{eventId}/squares-games), a Game of a slot that takes squares not yet kicked off. Required for SQUARES (422 CONTEST_SQUARES_GAME_REQUIRED) and refused for every other contest type; 422 CONTEST_SQUARES_GAME_INVALID for any other Game.'),
+  confirmedSameFormatContestIds: z.array(z.uuid()).optional().describe('The league\'s contests of the same contest type from other presets on the same slots that the commissioner has been warned of and confirms running beside (#3468): the offering\'s sameFormatRunning contest ids. Refused with 409 CONTEST_SAME_FORMAT_RUNNING while one running there is not in it, so a contest set up meanwhile is never confirmed unseen. Left out, none.'),
 }).refine(
   (request) => request.templateId !== undefined || request.configuration !== undefined,
   { error: 'Name a template, supply a configuration, or both.', params: { code: CONTEST_CONFIGURATION_REQUIRED } },
@@ -77,6 +78,7 @@ export type ContestSportEventDto = z.infer<typeof ContestSportEventDtoSchema>;
 const SetContestCoverageRequestSchema = z.object({
   sportEventIds: z.array(z.uuid()).min(1).describe('The events the contest covers instead, as at create: from the contest\'s sport league and Season, each released, with its field loaded and not yet started.'),
   startingSlotId: z.uuid().optional().describe('The Season slot the contest starts at, as at create. Left out, the events\' first slot the template lists.'),
+  confirmedSameFormatContestIds: z.array(z.uuid()).optional().describe('The league\'s contests of the same contest type from other presets on the same slots that the commissioner has been warned of and confirms running beside (#3468): the offering\'s sameFormatRunning contest ids. Refused with 409 CONTEST_SAME_FORMAT_RUNNING while one running there is not in it, so a contest set up meanwhile is never confirmed unseen. Left out, none.'),
 }).describe('Request payload for changing the event and starting slot of a contest still in Set up.');
 export type SetContestCoverageRequest = z.infer<typeof SetContestCoverageRequestSchema>;
 

@@ -6,6 +6,7 @@ import { testSlotName } from '@poolmaster/shared/display-strings';
 import type { Prisma } from '@prisma/client';
 import type {
   ContestAlreadyRunning,
+  ContestSameFormatRunning,
   ContestCreate,
   ContestCreateResult,
   CoveredSlotsReplaceResult,
@@ -20,7 +21,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { alreadyRunningContest, type ContestLikeTarget, compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockingWithinWhere } from './prisma-lock';
@@ -127,6 +128,19 @@ const CONTEST_INCLUDE = {
   squaresDraw: { select: { drawnAt: true } },
 } as const;
 
+/** A contest read with the preset it was made from (#3468): what the duplicate rule compares. */
+const CONTEST_WITH_PRESET_INCLUDE = {
+  ...CONTEST_INCLUDE,
+  configuration: { select: { templateId: true } },
+} as const;
+
+/** A contest row read with `CONTEST_WITH_PRESET_INCLUDE`, as the domain's contest with its preset. */
+function mapToContestWithPreset(row: Parameters<typeof mapToContest>[0] & { configuration: { templateId: string } | null }): ContestWithPreset {
+  // A contest is written with its configuration, all or none (create): one without is a broken row.
+  if (row.configuration === null) throw new Error(`Contest ${row.id} has no configuration.`);
+  return { ...mapToContest(row), templateId: row.configuration.templateId };
+}
+
 /**
  * The contests in any of these statuses that a Season slot runs (18.A): those covering it, but a
  * contest played on one Game (squares), which goes live and settles with that Game. The one
@@ -216,13 +230,13 @@ export class PrismaContestRepository implements ContestRepository {
     return new Map(grouped.map((row) => [row.leagueId, row._count._all]));
   }
 
-  async findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]> {
+  async findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]> {
     const rows = await this.prisma.contest.findMany({
       where: currentOfLeagueWhere(leagueId, now),
       orderBy: { createdAt: 'desc' },
-      include: CONTEST_INCLUDE,
+      include: CONTEST_WITH_PRESET_INCLUDE,
     });
-    return rows.map(mapToContest);
+    return rows.map(mapToContestWithPreset);
   }
 
   async findFinishedByLeague(leagueId: string, championshipYear: number): Promise<Contest[]> {
@@ -271,7 +285,7 @@ export class PrismaContestRepository implements ContestRepository {
     return byYear;
   }
 
-  async create(contest: ContestCreate, limits: ContestYearLimits, now: Date): Promise<ContestCreateResult> {
+  async create(contest: ContestCreate, limits: ContestYearLimits, now: Date, confirmedSameFormatContestIds: readonly string[]): Promise<ContestCreateResult> {
     const { configuration } = contest;
     return forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
       // The league's row lock stops any other contest of the league being made or moved until this
@@ -281,9 +295,10 @@ export class PrismaContestRepository implements ContestRepository {
       if (full) return full;
       const running = await runningAlready(tx, contest.leagueId, {
         contestType: contest.contestType,
+        templateId: configuration.templateId,
         seasonSlotIds: contest.seasonSlotIds,
         ...(contest.squaresGameId !== undefined && { sportEventRoundMatchGameId: contest.squaresGameId }),
-      }, now);
+      }, now, confirmedSameFormatContestIds);
       if (running) return running;
       const row = await tx.contest.create({
         data: {
@@ -539,7 +554,7 @@ export class PrismaContestRepository implements ContestRepository {
     return forgettingReads(ReadMemoKey.contest, () => (jobs ? this.prisma.$transaction(write) : write(this.prisma)));
   }
 
-  async replaceCoveredSlots(id: string, leagueId: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][], now: Date): Promise<CoveredSlotsReplaceResult> {
+  async replaceCoveredSlots(id: string, leagueId: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][], now: Date, confirmedSameFormatContestIds: readonly string[]): Promise<CoveredSlotsReplaceResult> {
     // The league's row lock comes first, as create takes it (#3460), so no contest of the league is
     // made or moved onto the same slots meanwhile. Then the contest row lock, as every entry write and
     // the draw take it (#644), so an entry created meanwhile is either seen here or created after with
@@ -548,17 +563,17 @@ export class PrismaContestRepository implements ContestRepository {
       await this.locks.league(leagueId);
       await this.locks.contest(id);
       // One read under both locks: the contest itself, and the league's other current contests on
-      // any of the new slots, which `alreadyRunningContest` judges against its contest type.
+      // any of the new slots, which `contestsRunningOnSlots` judges against its contest type and preset.
       const read = (await tx.contest.findMany({
         where: { OR: [{ id, leagueId }, { AND: [currentOfLeagueWhere(leagueId, now), { id: { not: id }, seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } } }] }] },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-        include: CONTEST_INCLUDE,
-      })).map(mapToContest);
+        include: CONTEST_WITH_PRESET_INCLUDE,
+      })).map(mapToContestWithPreset);
       const contest = read.find((row) => row.id === id);
       if (contest === undefined) throw new Error(`Contest ${id} is not one of league ${leagueId}'s.`);
       if (!whileIn.includes(contest.status)) return { status: 'notInStatus' as const };
-      const running = alreadyRunningContest(read.filter((row) => row.id !== id), { contestType: contest.contestType, seasonSlotIds });
-      if (running) return { status: 'alreadyRunning' as const, contest: running };
+      const running = runningVerdict(contestsRunningOnSlots(read.filter((row) => row.id !== id), { contestType: contest.contestType, templateId: contest.templateId, seasonSlotIds }), confirmedSameFormatContestIds);
+      if (running) return running;
       const next = seasonSlotIds.length === 0 ? [] : await tx.sportEventSlot.findMany({
         where: { sportLeagueSeasonId: contest.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } },
         select: { sportEventId: true },
@@ -814,9 +829,19 @@ function currentOfLeagueWhere(leagueId: string, now: Date): Prisma.ContestWhereI
 }
 
 /**
- * The league's current contest a new contest `target` would duplicate (#3460, `alreadyRunningContest`);
- * null when there is none. Read under the league's row lock. Only the league's current contests of
- * its type on one of its slots are read, and the rule picks the one on exactly them.
+ * Why the league's contests on a contest's slots stop it (#3460, #3468): one of its preset, or
+ * others of its format the commissioner has not confirmed. Null when nothing does.
+ */
+function runningVerdict(running: ContestsRunningOnSlots<ContestWithPreset>, confirmedSameFormatContestIds: readonly string[]): ContestAlreadyRunning | ContestSameFormatRunning | null {
+  if (running.samePreset) return { status: 'alreadyRunning', contest: running.samePreset };
+  const unconfirmed = unconfirmedOtherPresets(running, confirmedSameFormatContestIds);
+  return unconfirmed.length > 0 ? { status: 'sameFormatRunning', contests: unconfirmed } : null;
+}
+
+/**
+ * What the league's current contests on a new contest `target`'s slots stop it by (#3460, #3468,
+ * `runningVerdict`); null when nothing does. Read under the league's row lock. Only the league's
+ * current contests of its type on one of its slots are read, and the rule picks those on exactly them.
  *
  * Due: a draft stops counting as running once its covered slot's lock time passes, which no status
  * records, so the read compares that time with `now`, as `findCurrentByLeague` does.
@@ -826,7 +851,8 @@ async function runningAlready(
   leagueId: string,
   target: ContestLikeTarget,
   now: Date,
-): Promise<ContestAlreadyRunning | null> {
+  confirmedSameFormatContestIds: readonly string[],
+): Promise<ContestAlreadyRunning | ContestSameFormatRunning | null> {
   const rows = await tx.contest.findMany({
     where: {
       AND: [currentOfLeagueWhere(leagueId, now), {
@@ -835,10 +861,9 @@ async function runningAlready(
       }],
     },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    include: CONTEST_INCLUDE,
+    include: CONTEST_WITH_PRESET_INCLUDE,
   });
-  const contest = alreadyRunningContest(rows.map(mapToContest), target);
-  return contest === null ? null : { status: 'alreadyRunning', contest };
+  return runningVerdict(contestsRunningOnSlots(rows.map(mapToContestWithPreset), target), confirmedSameFormatContestIds);
 }
 
 /**

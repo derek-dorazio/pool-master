@@ -66,13 +66,24 @@ export interface ContestOffering {
   teams: SeasonSlotTeam[];
 }
 
-/**
- * An offering as one league sees it: with the league's unfinished contest already running it
- * (`alreadyRunningContest`, #3460), which a second contest of it would duplicate; null when none is.
- */
-export interface LeagueContestOffering extends ContestOffering {
-  existingContestId: string | null;
+/** A league's contest of an offering's format from another preset, on the same slots (#3468). */
+export interface SameFormatRunningContest {
+  contestId: string;
+  templateId: string;
 }
+
+/**
+ * What a league runs on an offering's slots (`contestsRunningOnSlots`, #3460, #3468): its contest
+ * of the same preset, which a second would duplicate (null when none is), and its contests of the
+ * same format from other presets, which a second must be confirmed beside.
+ */
+export interface OfferingRunning {
+  existingContestId: string | null;
+  sameFormatRunning: SameFormatRunningContest[];
+}
+
+/** An offering as one league sees it: with what the league already runs on its slots. */
+export interface LeagueContestOffering extends ContestOffering, OfferingRunning {}
 
 /** An event an offering is made on, as its card reads it (#2020). */
 export interface OfferingEvent {

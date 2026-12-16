@@ -335,6 +335,7 @@ export function offeringFixture(
     teams: [],
     // The league runs no contest of it unless a test says so.
     existingContestId: null,
+    sameFormatRunning: [],
   };
 }
 

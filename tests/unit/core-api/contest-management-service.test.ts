@@ -529,7 +529,7 @@ describe('ContestManagementService', () => {
       // A tiered contest picks teams, so no composite scores it.
       platformScoringProfileId: null,
       configuration: expect.anything(),
-    }, PLATINUM_SEASON_LIMIT, expect.any(Date));
+    }, PLATINUM_SEASON_LIMIT, expect.any(Date), []);
     expect(result).toBe('contest-1');
     // The cups that count the new contest are made for it, once it is written (#2036).
     expect(cupsAsked).toEqual(['contest-1']);
@@ -661,7 +661,7 @@ describe('ContestManagementService', () => {
     })).resolves.toBe('contest-1');
     expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], expect.objectContaining({ setKind: TierSetKind.PLAYER }));
     // Its picks are scored by the league's profile, copied onto it as it is made.
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ platformScoringProfileId: LEAGUE_SCORING_PROFILE_ID }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ platformScoringProfileId: LEAGUE_SCORING_PROFILE_ID }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({ rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 } }),
       null,
@@ -2726,7 +2726,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
     await service.createContest({ leagueId: 'league-1' }, tiered([US_OPEN, MASTERS, PGA]));
 
-    expect(contestRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: [MASTERS, PGA, US_OPEN].map(slotOf) }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    expect(contestRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: [MASTERS, PGA, US_OPEN].map(slotOf) }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
   });
 
   it('refuses a contest on events of two Seasons with 422 CONTEST_EVENTS_SEASON_MISMATCH, creating nothing', async () => {
@@ -2826,7 +2826,7 @@ describe('ContestManagementService — a contest of several events', () => {
 
       await service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] });
 
-      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', 'league-1', [PGA].map(slotOf), [ContestStatus.DRAFT], expect.any(Date));
+      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', 'league-1', [PGA].map(slotOf), [ContestStatus.DRAFT], expect.any(Date), []);
     });
 
     it('refuses a change once the contest has left Set up with 409 CONTEST_EVENTS_LOCKED, changing nothing', async () => {
@@ -2936,7 +2936,7 @@ describe('ContestManagementService — a contest of several events', () => {
       await service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] });
 
       expect(configurationRepo.editSettings).not.toHaveBeenCalled();
-      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', 'league-1', [PGA].map(slotOf), [ContestStatus.DRAFT], expect.any(Date));
+      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', 'league-1', [PGA].map(slotOf), [ContestStatus.DRAFT], expect.any(Date), []);
     });
 
     it('refuses moving a budget draft to an event whose slot is not priced with 409 CONTEST_EVENT_NOT_PRICED, changing nothing', async () => {
@@ -3064,7 +3064,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: pickEmRules }));
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ contestType: ContestType.PICK_EM }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ contestType: ContestType.PICK_EM }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
   });
 
   it('stores a ranked pick\'em\'s top N when the league\'s weekly poll ranks at least that many teams', async () => {
@@ -3100,7 +3100,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.PICK_EM,
-    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
     }), null);
@@ -3201,7 +3201,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.SURVIVOR,
-    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, lives: 1 },
     }), null);
@@ -3304,7 +3304,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.BRACKET,
       seasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
-    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.BRACKET },
       maxEntriesPerSquad: 2,
@@ -3491,7 +3491,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.SQUARES,
       squaresGameId: GAME_ID,
-    }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
       maxEntriesPerSquad: 1,
@@ -3507,7 +3507,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
   });
 
   it('covers its game\'s slot, not a different starting slot the commissioner sent, so a squares contest never covers a slot its game is not in', async () => {
@@ -3519,7 +3519,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest({ startingSlotId: `season-slot-${EVENT_SLOT.id}` }));
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ seasonSlotIds: ['season-slot-definition-final'] }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
   });
 
   it('refuses a squares contest on a Game of a slot its template does not list with 422, so a squares Game is always in a covered slot', async () => {
@@ -3630,7 +3630,7 @@ describe('ContestManagementService squares rules (#711)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
 
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ squaresGameId: GAME_ID }), PLATINUM_SEASON_LIMIT, expect.any(Date));
+    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ squaresGameId: GAME_ID }), PLATINUM_SEASON_LIMIT, expect.any(Date), []);
   });
 
   it('refuses a game sent for a contest that is not squares with CONTEST_SQUARES_GAME_INVALID', async () => {
@@ -3716,7 +3716,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       .rejects.toMatchObject({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', statusCode: 409 });
     expect(contests.create).toHaveBeenCalledWith(
       expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }),
-      { sportLeaguesPerYear: 5, sportLeagueId: PGA_TOUR_LEAGUE_ID }, expect.any(Date),
+      { sportLeaguesPerYear: 5, sportLeagueId: PGA_TOUR_LEAGUE_ID }, expect.any(Date), [],
     );
     expect(configurationWrites).not.toHaveBeenCalled();
     expect(cupsAsked).toEqual([]);
@@ -3776,7 +3776,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST);
 
-    expect(contests.create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1' }), { sportLeaguesPerYear: null }, expect.any(Date));
+    expect(contests.create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1' }), { sportLeaguesPerYear: null }, expect.any(Date), []);
   });
 });
 

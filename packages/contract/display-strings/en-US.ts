@@ -1355,7 +1355,7 @@ export const enUS = {
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand and cannot be re-settled.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
-    CONTEST_ALREADY_RUNNING: 'This league already runs a contest of this format on these games. To run another, set it up in a second league.',
+    CONTEST_ALREADY_RUNNING: 'This league already runs this contest on these games. To run another, set it up in a second league.',
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
@@ -1417,6 +1417,7 @@ export const enUS = {
     CONTEST_NOT_FOUND: 'Contest not found.',
     CONTEST_NOT_RANDOM_DRAW: 'This contest isn’t a sweepstakes, so there is no draw to run.',
     CONTEST_RULES_CONTEST_TYPE_MISMATCH: 'These rules do not match the contest\'s pick type.',
+    CONTEST_SAME_FORMAT_RUNNING: 'This league already runs a contest of this format on these games with another setup. Confirm to run both.',
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
     CONTEST_TIEBREAKER_NOT_TAKEN: 'This contest has no tiebreaker to guess.',
     CONTEST_TIEBREAKER_OUT_OF_RANGE: 'That tiebreaker guess is outside the range this contest takes.',
@@ -1709,7 +1710,7 @@ export const enUS = {
    */
   errorContext: {
     CONTEST_ALREADY_RUNNING: {
-      contestEvents: 'This league already runs a contest of this format on that event. Pick another event, or set the second one up in another league.',
+      contestEvents: 'This league already runs this contest on that event. Pick another event, or set the second one up in another league.',
     },
     CONTEST_BRACKET_SINGLE_EVENT: {
       contestSetup: 'A bracket contest covers one tournament, so it can’t take another event.',

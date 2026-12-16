@@ -872,7 +872,7 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
       });
     }
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [week2.event.id])).seasonSlotIds, [contest.status], new Date())).resolves.toEqual({ status: 'replaced' });
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [week2.event.id])).seasonSlotIds, [contest.status], new Date(), [])).resolves.toEqual({ status: 'replaced' });
 
     await expect(repos().predictions.findByEntryAndEvent(entry.id, week1.event.id)).resolves.toEqual([]);
     expect((await repos().predictions.findByEntryAndEvent(entry.id, week2.event.id)).map((pick) => pick.sportEventRoundMatchId))

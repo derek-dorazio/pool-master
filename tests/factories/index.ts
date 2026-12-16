@@ -675,6 +675,7 @@ export function buildContestOffering(overrides: Partial<LeagueContestOffering> =
     openingReason: null,
     teams: [],
     existingContestId: null,
+    sameFormatRunning: [],
     ...overrides,
   };
 }

@@ -74,7 +74,7 @@ function primeLeagues(leagues: ReturnType<typeof buildLeague>[], role: LeagueRol
   listLeaguesMock.mockResolvedValue({
     data: listLeaguesData(leagues, leagues.map((league) => buildLeagueMembership({ id: `m-${league.id}`, leagueId: league.id, role }))),
   });
-  getContestOfferingAtSlotMock.mockResolvedValue({ data: { existingContestId: null } });
+  getContestOfferingAtSlotMock.mockResolvedValue({ data: { existingContestId: null, sameFormatRunning: [] } });
 }
 
 afterEach(() => {
@@ -143,6 +143,7 @@ describe('Start from an event page', () => {
     getContestOfferingAtSlotMock.mockImplementation(({ path, query }: { path: { id: string }; query: { templateId: string; seasonSlotId: string } }) => Promise.resolve({
       data: {
         existingContestId: path.id === 'league-FAMILY' && query.templateId === 'template-nfl-squares' && query.seasonSlotId === 'season-slot-nfl-squares' ? 'contest-sq' : null,
+        sameFormatRunning: [],
       },
     }));
     // The year uses the plan's five, so the API answers that the offer's sports league is over the cap.

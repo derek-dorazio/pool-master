@@ -725,7 +725,7 @@ describe('Contest management integration', () => {
           scoring: TEST_SCORING,
           tiebreaker: null,
         },
-      }, { sportLeaguesPerYear: null }, new Date())).rejects.toThrow();
+      }, { sportLeaguesPerYear: null }, new Date(), [])).rejects.toThrow();
 
       await expect(prisma.contest.count({ where: { leagueId } })).resolves.toBe(contestCount);
     });
