@@ -1,3 +1,4 @@
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -29,6 +30,7 @@ import {
   endJobAnswer,
   integrationAdapters,
   integrationEventDerivations,
+  viaRootAdminRequest,
 } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
@@ -188,7 +190,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     const [norris, leclerc, piastri] = await gridOf(event.id, league.id, ['31', '32', '33']);
 
-    const outcome = await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).persistSessionUpdatesForSportEvent(event.id, [
       session({ providerSessionId: '5501', sessionType: 'Practice', startsAt: '2027-05-28T11:30:00.000Z', runners: [runner('33', 1), runner('31', 2)] }),
       session({ runners: [runner('31', 1), runner('32', 2), runner('33', null, GameSideStatus.DID_NOT_FINISH)] }),
     ], SYNCED_PROVIDER_ID);
@@ -213,7 +215,7 @@ describe('Formula 1 race results from the feed (#2045)', () => {
     const prisma = getPrisma();
     await gridOf(event.id, league.id, ['31', '32']);
 
-    const outcome = await createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()).persistSessionUpdatesForSportEvent(event.id, [
+    const outcome = await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).persistSessionUpdatesForSportEvent(event.id, [
       session({ runners: [runner('31', 1), runner('32', 2)] }),
     ], SYNCED_PROVIDER_ID);
 

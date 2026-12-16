@@ -5,6 +5,7 @@
  * hundreds of contests live at once, so the handlers read nothing per contest: the same
  * statements go to the database for 2 contests as for 20 (`rules/testing-rules.md` §9B).
  */
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BackgroundJobType, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
@@ -60,7 +61,8 @@ function jobsOf(type: BackgroundJobType, contestIds: readonly string[]) {
 
 function lifecycle() {
   const { queue } = integrationBackgroundJobs();
-  return createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue });
+  // Its go-live is the ACTIVATE_EVENT_CONTESTS job's.
+  return calledVia(createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: queue }), viaJobHandler);
 }
 
 describe('ContestLifecycle through the event lifecycle', () => {

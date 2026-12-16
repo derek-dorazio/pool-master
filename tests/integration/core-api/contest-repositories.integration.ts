@@ -1,4 +1,4 @@
-import { asTestLaidJob, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { asTestLaidJob, viaJobHandler, calledVia } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
@@ -2390,7 +2390,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     const emailJobs = createContestEmailJobs(integrationAdapters(), { notices, logger: fakeLogger() });
     const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
-      contestSettlement: createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
+      contestSettlement: calledVia(createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }), viaJobHandler),
       jobs: jobs.queue,
       findings: integrationSyncFindings(),
       goLiveJobs: jobs.queue,

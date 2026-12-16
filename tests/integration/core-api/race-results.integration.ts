@@ -385,7 +385,7 @@ describe('horse racing contest — read and settled from the finishing order', (
     const { prisma, event, owner, contest, winners, scratch } = seeded;
     await calledVia(createRaceResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistSessionUpdatesForSportEvent: viaJobHandler }).applyResults(event.id, officialOrder(seeded));
 
-    await expect(finishSlotsAndSettle(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), event.id, { settleAt: new Date() }))
+    await expect(finishSlotsAndSettle(calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler), event.id, { settleAt: new Date() }))
       .resolves.toEqual([expect.objectContaining({ contestId: contest.id, completed: true, standingsUpserted: 2 })]);
 
     const standings = await prisma.contestEntryStanding.findMany({

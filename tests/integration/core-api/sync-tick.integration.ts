@@ -36,7 +36,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { linkedProviderEvent } from '../../support/event-edition';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { heldHere } from '../../support/job-locks';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { asTestLaidJob, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
@@ -492,7 +492,7 @@ describe('one sync tick', () => {
       const jobs = new PrismaBackgroundJobRepository(getAppPrisma(), dueRowClaimsOver(getAppPrisma()));
       const queue = new BackgroundJobQueue({ now: () => at(-6 * MINUTE), jobs, currentStart: testCurrentJobStart });
       // A run already finished, so it holds no dedupe key.
-      const ran = await queue.enqueueRequestReturning(queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.id }, { runAt: at(-6 * MINUTE), dedupeKey: null }));
+      const ran = await queue.enqueueRequestReturning(asTestLaidJob(() => queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: live.id }, { runAt: at(-6 * MINUTE), dedupeKey: null })));
       await getPrisma().backgroundJob.update({ where: { id: ran.id }, data: { status: 'SUCCEEDED', startedAt: at(-6 * MINUTE), completedAt: at(-6 * MINUTE) } });
       return live;
     };

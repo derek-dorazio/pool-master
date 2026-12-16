@@ -853,7 +853,7 @@ describe('mock contest feed provider event-first verification', () => {
     const provider = new MockContestFeedAdapter(mockProvider.baseUrl);
     const registry = new ProviderRegistry();
     registry.register(provider);
-    const settlement = createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
+    const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
     // One queue and one runner over the job table, as the app has: two runners here would each
     // claim the other's jobs and fail them as unexpected.
     const backgroundJobs = integrationBackgroundJobs();

@@ -1,3 +1,4 @@
+import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
@@ -573,7 +574,7 @@ describe('PrismaProviderDocumentRepository', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await addedProviderLeague(admin.headers);
     const league = await mappedLeague(providerLeague);
-    const job = syncLeagueEventsJob(integrationBackgroundJobs().queue, { of: SyncLeagueEventsOf.SEASON, ...league }, {});
+    const job = asTestLaidJob(() => syncLeagueEventsJob(integrationBackgroundJobs().queue, { of: SyncLeagueEventsOf.SEASON, ...league }, {}));
     const now = new Date('2026-07-01T00:00:00.000Z');
 
     await asWriteRoute(() => repository().store(write(providerLeague.id, admin.user.id, now, 'with a job'), [job]));

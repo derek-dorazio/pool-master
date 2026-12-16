@@ -480,7 +480,7 @@ export function integrationSlotResettles(
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: jobs });
   return buildSlotResettleService(integrationAdapters(prisma), {
     now: () => new Date(),
-    settlement: wiring.settlement ?? createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }),
+    settlement: wiring.settlement ?? calledVia(createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }), viaJobHandler),
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,

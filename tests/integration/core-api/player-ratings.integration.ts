@@ -26,7 +26,7 @@ import { jobDeferredUntilOf } from '../../../packages/core-api/src/modules/backg
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { RatingBoxScoreBackfill, type RatingBoxScoreBackfillDeps } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
 import { BackfillRatingBoxScoresJobPayloadSchema } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill-job';
-import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { PrismaGamePlayerScoreRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-score-repository';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
@@ -41,7 +41,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { oneEventSlotId } from '../../support/test-slots';
 import { expectSameStatementCount } from '../query-scaling';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationBoxScoreScoring } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationBoxScoreScoring, asRootAdminRequest } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
@@ -165,7 +165,8 @@ async function ratedLeague(input: { teams: number; playersPerTeam: number; weeks
 }
 
 function service() {
-  return new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents(), findings: integrationSyncFindings() });
+  // Its rating is the RATE_LEAGUE_PLAYERS job's.
+  return calledVia(new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents(), findings: integrationSyncFindings() }), viaJobHandler);
 }
 
 const ratingsOf = async (sportLeagueId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({
@@ -247,7 +248,7 @@ describe('rating a league\'s players', () => {
     // As the admin route does twice: the service answers the job and the route queues it.
     const queue = integrationBackgroundJobs().queue;
     for (let press = 0; press < 2; press += 1) {
-      await queue.enqueueAll([(await integrationSyncFindings().rerunRatingsJob(finding.id, { userId: randomUUID() })).job]);
+      await asRootAdminRequest(async () => queue.enqueueAll([(await integrationSyncFindings().rerunRatingsJob(finding.id, { userId: randomUUID() })).job]));
     }
 
     expect((await ratingJobs()).map((job) => job.payload)).toEqual([{ sportLeagueId: league.id }]);
@@ -267,7 +268,7 @@ describe('rating a league\'s players', () => {
   it('scoring a completed slot\'s Games under the composite writes a rating of the league with the scores, so the queued scoring closes the loop', async () => {
     const { league, weeks, boxScore } = await ratedLeague({ teams: 2, playersPerTeam: 1, weeks: 1 });
     await boxScore(1, () => 9, false);
-    const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() });
+    const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() }), viaJobHandler);
 
     await expect(scores.scoreGames({ sportLeagueId: league.id, sportEventRoundMatchGameIds: (weeks[0]?.games ?? []).map((game) => game.id) })).resolves.toMatchObject({ gamesScored: 1 });
 
@@ -498,7 +499,7 @@ async function chainedBackfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>
   });
   const answering = new RatingBoxScoreBackfill({ ...run.deps, boxScores });
   const backfill = { run: (...args: Parameters<RatingBoxScoreBackfill['run']>) => endJobAnswer(() => answering.run(...args)) };
-  const scores = new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() });
+  const scores = calledVia(new GamePlayerScoreService({ now: () => new Date(), scores: new PrismaGamePlayerScoreRepository(getAppPrisma()), stats: new PrismaGamePlayerStatRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents() }), viaJobHandler);
   const runner = integrationBackgroundJobs().runWith({
     SCORE_GAME_PLAYERS: async (payload) => ({ changedCount: (await scores.scoreGames(payload)).rowsWritten }),
     RATE_LEAGUE_PLAYERS: async (payload) => ({ changedCount: (await service().rateLeague(payload.sportLeagueId)).ratingsChanged }),
@@ -557,7 +558,7 @@ describe('RATE_LEAGUE_PLAYERS job', () => {
     for (const week of [1, 2]) {
       await boxScore(week, (player) => (player.name === 'Player 0-0' ? 4 + week : 3));
     }
-    const rating = new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), findings: integrationSyncFindings() });
+    const rating = calledVia(new PlayerRatingService({ now: () => new Date(), ratings: new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())), domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), findings: integrationSyncFindings() }), viaJobHandler);
 
     await expect(rating.rateLeague(league.id)).resolves.toMatchObject({ playersRated: 4, ratingsChanged: 4 });
 
