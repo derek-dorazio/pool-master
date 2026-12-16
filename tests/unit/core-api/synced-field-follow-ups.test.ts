@@ -9,13 +9,16 @@ import type { SyncedFieldValuationService } from '../../../packages/core-api/src
 import { mockFn } from '../../support/mock-fn';
 import { timed } from '../../support/timed-starts';
 
+/** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
+const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
+
 // The SYNC_EVENT_GAMES_AND_TIERS job (#1952): what a field sync used to run inline after its
 // write, the provider's games and then the tiers and prices, now run from the job's payload.
 
 const KICKOFF = '2026-09-13T17:00:00.000Z';
 const PAYLOAD: SyncEventGamesAndTiersJobPayload = {
   sportEventId: 'sport-event-1',
-  providerId: 'balldontlie',
+  providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID,
   externalId: 'week-2',
   games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: { at: KICKOFF, precision: StartPrecision.DATE_TIME } }],
 };
@@ -35,7 +38,7 @@ function followUps(options: {
   const providerGames = { afterFieldLoad: mockFn<ProviderGameSlateService['afterFieldLoad']>(async () => { steps.push('games'); return options.slate ?? null; }) };
   const valuation = { afterFieldLoad: mockFn<SyncedFieldValuationService['afterFieldLoad']>(async () => { steps.push('tiers'); return options.valuation ?? UNCHANGED_VALUATION; }) };
   const sportEvents = { findById: jest.fn(async (id: string) => (id === 'sport-event-1' ? { id, sportLeagueId: 'nfl' } as SportEvent : null)) };
-  const findings = { checkEventOfSource: jest.fn(async (_check: unknown) => undefined) };
+  const findings = { checkEventOfProvider: jest.fn(async (_check: unknown) => undefined) };
   return { steps, providerGames, valuation, findings, service: new SyncedFieldFollowUps({ providerGames, valuation, sportEvents, findings }) };
 }
 
@@ -48,7 +51,7 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
     expect(steps).toEqual(['games', 'tiers']);
     expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({
       sportEventId: 'sport-event-1',
-      providerId: 'balldontlie',
+      providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID,
       externalId: 'week-2',
       games: [{ games: [{ providerGameId: 'g1', gameNumber: 1 }], teams: { homeExternalId: 'bears', awayExternalId: 'lions' }, scheduledAt: timed(new Date(KICKOFF)) }],
     });
@@ -61,20 +64,20 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
       teams: { homeExternalId: 'aces', awayExternalId: 'liberty' }, scheduledAt: timed(new Date(KICKOFF)),
     };
     const undated: ProviderScheduledGame = { games: [{ providerGameId: 't1', gameNumber: 1 }], teams: { homeExternalId: 'lynx', awayExternalId: 'storm' }, scheduledAt: null };
-    const job = syncEventGamesAndTiersJob(testJobQueue(), { sportEvent: { id: 'sport-event-1', status: SportEventStatus.DRAFT }, providerId: 'balldontlie', externalId: '2026', games: [series, undated] });
+    const job = syncEventGamesAndTiersJob(testJobQueue(), { sportEvent: { id: 'sport-event-1', status: SportEventStatus.DRAFT }, providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: [series, undated] });
     const { providerGames, service } = followUps();
 
     await service.run(SyncEventGamesAndTiersJobPayloadSchema.parse(job.payload));
 
-    expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: '2026', games: [series, undated] });
+    expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: [series, undated] });
   });
 
   it('lists no games when the provider listed none', async () => {
     const { providerGames, service } = followUps();
 
-    await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'postseason' });
+    await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: 'postseason' });
 
-    expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'postseason' });
+    expect(providerGames.afterFieldLoad).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: 'postseason' });
   });
 
   it('reports the games it loaded and the tiers and prices it made, with the run\'s stats, as the job\'s result', async () => {
@@ -118,8 +121,8 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
         warnings: [],
       },
     });
-    expect(findings.checkEventOfSource).toHaveBeenCalledWith({
-      kind: 'GAMES_NOT_SYNCED', sportLeagueId: 'nfl', sportEventId: 'sport-event-1', providerSourceId: 'balldontlie', found: true,
+    expect(findings.checkEventOfProvider).toHaveBeenCalledWith({
+      kind: 'GAMES_NOT_SYNCED', sportLeagueId: 'nfl', sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_ID, found: true,
     });
   });
 
@@ -128,16 +131,16 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
 
     await service.run(PAYLOAD);
 
-    expect(findings.checkEventOfSource).toHaveBeenCalledWith(expect.objectContaining({ kind: 'GAMES_NOT_SYNCED', found: false }));
+    expect(findings.checkEventOfProvider).toHaveBeenCalledWith(expect.objectContaining({ kind: 'GAMES_NOT_SYNCED', found: false }));
   });
 
   it('checks no games finding when the provider listed none, or the event is gone', async () => {
     const { service, findings } = followUps();
 
-    await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'week-2' });
+    await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: 'week-2' });
     await service.run({ ...PAYLOAD, sportEventId: 'deleted-event' });
 
-    expect(findings.checkEventOfSource).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'GAMES_NOT_SYNCED' }));
+    expect(findings.checkEventOfProvider).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'GAMES_NOT_SYNCED' }));
   });
 
   it('raises a FIELD_HAS_NO_ORDER finding on the event when no source its league\'s profiles list orders the field', async () => {
@@ -145,8 +148,8 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
 
     await service.run(PAYLOAD);
 
-    expect(findings.checkEventOfSource).toHaveBeenCalledWith({
-      kind: 'FIELD_HAS_NO_ORDER', sportLeagueId: 'nfl', sportEventId: 'sport-event-1', providerSourceId: 'balldontlie', found: true,
+    expect(findings.checkEventOfProvider).toHaveBeenCalledWith({
+      kind: 'FIELD_HAS_NO_ORDER', sportLeagueId: 'nfl', sportEventId: 'sport-event-1', providerRowId: PROVIDER_ROW_ID, found: true,
     });
   });
 
@@ -155,7 +158,7 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
 
     await service.run(PAYLOAD);
 
-    expect(findings.checkEventOfSource).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
+    expect(findings.checkEventOfProvider).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
   });
 
   it('leaves the FIELD_HAS_NO_ORDER finding alone when the event is locked or the valuation failed, since neither says whether the field has an order', async () => {
@@ -164,14 +167,14 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
 
       await service.run(PAYLOAD);
 
-      expect(findings.checkEventOfSource).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER' }));
+      expect(findings.checkEventOfProvider).not.toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER' }));
     }
   });
 
   it('leaves no Activity row when the provider listed no games and the tiers and prices are unchanged', async () => {
     const { service } = followUps();
 
-    expect(await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', externalId: 'week-2' })).toBe(DISCARD_BACKGROUND_JOB);
+    expect(await service.run({ sportEventId: 'sport-event-1', providerId: 'balldontlie', providerRowId: PROVIDER_ROW_ID, externalId: 'week-2' })).toBe(DISCARD_BACKGROUND_JOB);
   });
 
   it('leaves no Activity row for a run that changed nothing and has nothing to report, as most repeat syncs are', async () => {

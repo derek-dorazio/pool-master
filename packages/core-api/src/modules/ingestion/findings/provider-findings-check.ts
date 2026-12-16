@@ -93,7 +93,7 @@ export interface ProviderFindingsCheckOptions {
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfSourceCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -120,8 +120,8 @@ interface CheckCounts {
 
 /** One check of one feed's leagues, with what its failure logs. */
 interface ProviderCheck {
-  /** The feed's id for the provider, as its leagues' mappings carry it: what findings are raised under. */
-  providerId: string;
+  /** The Provider row its leagues' mappings joined: what findings are raised under (#3406). */
+  providerRowId: string;
   action: string;
   message: string;
   check: () => Promise<CheckCounts>;
@@ -146,7 +146,7 @@ export class ProviderFindingsCheck {
     const now = this.now();
     const [config, leagues] = await Promise.all([this.options.schedule.getConfig(), this.leaguesOf(payload)]);
     if (leagues.length === 0) return DISCARD_BACKGROUND_JOB;
-    const checks = [...groupBy(leagues, (league) => league.providerId)].flatMap(([providerId, providerLeagues]) => this.checksOf(providerId, providerLeagues, config, now));
+    const checks = [...groupBy(leagues, (league) => league.providerRowId)].flatMap(([providerRowId, providerLeagues]) => this.checksOf(providerRowId, providerLeagues, config, now));
     const outcomes = await Promise.allSettled(checks.map(({ check }) => check()));
     const counts: CheckCounts = { opened: 0, resolved: 0 };
     const failures: unknown[] = [];
@@ -157,7 +157,7 @@ export class ProviderFindingsCheck {
         return;
       }
       failures.push(outcome.reason);
-      this.options.logger?.error({ action: checks[index].action, data: { providerId: checks[index].providerId }, err: outcome.reason }, checks[index].message);
+      this.options.logger?.error({ action: checks[index].action, data: { providerRowId: checks[index].providerRowId }, err: outcome.reason }, checks[index].message);
     });
     if (failures.length > 0) {
       throw new PermanentBackgroundJobError(`${failures.length} of the provider's findings checks failed`, { cause: failures[0] });
@@ -168,29 +168,29 @@ export class ProviderFindingsCheck {
   }
 
   /** The checks of one feed's leagues: the Game and slot findings always, the others while their syncs are on. */
-  private checksOf(providerId: string, leagues: readonly CheckedLeague[], config: IngestionScheduleConfig, now: Date): ProviderCheck[] {
+  private checksOf(providerRowId: string, leagues: readonly CheckedLeague[], config: IngestionScheduleConfig, now: Date): ProviderCheck[] {
     const checks: ProviderCheck[] = [
-      { providerId, action: 'ingestion.syncFinding.overdueGamesFailed', message: 'Could not raise or resolve the overdue and postponed Game findings', check: () => this.checkOverdueGames(providerId, leagues, now) },
-      { providerId, action: 'ingestion.syncFinding.slotsWithoutGamesFailed', message: 'Could not raise or resolve the covered slots with no Games', check: () => this.checkSlotsWithoutGames(providerId, leagues, now) },
-      { providerId, action: 'ingestion.syncFinding.slotsWithoutStartFailed', message: 'Could not raise or resolve the covered slots with no start time', check: () => this.checkSlotsWithoutStart(providerId, leagues, now) },
-      { providerId, action: 'ingestion.syncFinding.gamesWithoutKickoffFailed', message: 'Could not raise or resolve the covered Games with no start time', check: () => this.checkGamesWithoutKickoff(providerId, leagues, now) },
-      { providerId, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(providerId, leagues, now) },
-      { providerId, action: 'ingestion.syncFinding.slotsNotSettledFailed', message: 'Could not raise or resolve the covered slots finished and not settled', check: () => this.checkSlotsNotSettled(providerId, leagues, now) },
-      { providerId, action: 'ingestion.syncFinding.nextSeasonsFailed', message: 'Could not raise or resolve the leagues needing their next Season', check: () => this.checkNextSeasons(providerId, leagues, config, now) },
-      { providerId, action: 'ingestion.syncFinding.overdueLoadsFailed', message: 'Could not raise or resolve the loads overdue while a Season slot is in progress', check: () => this.checkOverdueLoads(providerId, leagues, now) },
+      { providerRowId, action: 'ingestion.syncFinding.overdueGamesFailed', message: 'Could not raise or resolve the overdue and postponed Game findings', check: () => this.checkOverdueGames(providerRowId, leagues, now) },
+      { providerRowId, action: 'ingestion.syncFinding.slotsWithoutGamesFailed', message: 'Could not raise or resolve the covered slots with no Games', check: () => this.checkSlotsWithoutGames(providerRowId, leagues, now) },
+      { providerRowId, action: 'ingestion.syncFinding.slotsWithoutStartFailed', message: 'Could not raise or resolve the covered slots with no start time', check: () => this.checkSlotsWithoutStart(providerRowId, leagues, now) },
+      { providerRowId, action: 'ingestion.syncFinding.gamesWithoutKickoffFailed', message: 'Could not raise or resolve the covered Games with no start time', check: () => this.checkGamesWithoutKickoff(providerRowId, leagues, now) },
+      { providerRowId, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(providerRowId, leagues, now) },
+      { providerRowId, action: 'ingestion.syncFinding.slotsNotSettledFailed', message: 'Could not raise or resolve the covered slots finished and not settled', check: () => this.checkSlotsNotSettled(providerRowId, leagues, now) },
+      { providerRowId, action: 'ingestion.syncFinding.nextSeasonsFailed', message: 'Could not raise or resolve the leagues needing their next Season', check: () => this.checkNextSeasons(providerRowId, leagues, config, now) },
+      { providerRowId, action: 'ingestion.syncFinding.overdueLoadsFailed', message: 'Could not raise or resolve the loads overdue while a Season slot is in progress', check: () => this.checkOverdueLoads(providerRowId, leagues, now) },
     ];
     if (config.SCORES.enabled) {
-      checks.push({ providerId, action: 'ingestion.syncFinding.quietLiveScoresFailed', message: 'Could not raise No live scores for the quiet events in play', check: () => this.raiseQuietLiveScores(providerId, leagues, now) });
+      checks.push({ providerRowId, action: 'ingestion.syncFinding.quietLiveScoresFailed', message: 'Could not raise No live scores for the quiet events in play', check: () => this.raiseQuietLiveScores(providerRowId, leagues, now) });
     }
     if (config.BOX_SCORES.enabled) {
-      checks.push({ providerId, action: 'ingestion.syncFinding.plansWithoutStatsFailed', message: 'Could not raise the plans with no player stats', check: () => this.raisePlansWithoutStats(providerId, leagues) });
+      checks.push({ providerRowId, action: 'ingestion.syncFinding.plansWithoutStatsFailed', message: 'Could not raise the plans with no player stats', check: () => this.raisePlansWithoutStats(providerRowId, leagues) });
     }
     return checks;
   }
 
   /** Raises the findings under the provider, answering how many opened; raises nothing when there are none. */
-  private async raise(providerId: string, raises: Parameters<ProviderFindingsCheckOptions['findings']['raiseOfSourceCounted']>[1]): Promise<number> {
-    return raises.length === 0 ? 0 : this.options.findings.raiseOfSourceCounted(providerId, raises);
+  private async raise(providerRowId: string, raises: Parameters<ProviderFindingsCheckOptions['findings']['raiseOfProviderCounted']>[1]): Promise<number> {
+    return raises.length === 0 ? 0 : this.options.findings.raiseOfProviderCounted(providerRowId, raises);
   }
 
   /** Every league synced here from the job's provider when it runs, each with its provider league's settings. */
@@ -206,11 +206,11 @@ export class ProviderFindingsCheck {
   }
 
   /** A league offering a contest that picks players must be on a plan with player stats (#2026). */
-  private async raisePlansWithoutStats(providerId: string, leagues: readonly CheckedLeague[]): Promise<CheckCounts> {
+  private async raisePlansWithoutStats(providerRowId: string, leagues: readonly CheckedLeague[]): Promise<CheckCounts> {
     const withoutStats = leagues.filter((league) => !league.pace.provider.hasPlayerStats);
     if (withoutStats.length === 0) return { opened: 0, resolved: 0 };
     const offering = await this.options.dueWork.findPlayerPickLeagueIds({ leagues: withoutStats });
-    const opened = await this.raise(providerId, withoutStats.filter((league) => offering.has(league.sportLeagueId)).map((league) => ({
+    const opened = await this.raise(providerRowId, withoutStats.filter((league) => offering.has(league.sportLeagueId)).map((league) => ({
       kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId: league.sportLeagueId,
@@ -226,11 +226,11 @@ export class ProviderFindingsCheck {
    * (#2094): nothing changed by a scores sync and no notification since play got under way, or
    * since the last of either.
    */
-  private async raiseQuietLiveScores(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async raiseQuietLiveScores(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const live = await this.options.dueWork.findLiveEvents({ leagues, now });
     const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
     const quiet = live.filter((event) => isQuietEvent(event, leaguesById.get(event.sportLeagueId), now));
-    const opened = await this.raise(providerId, quiet.map((event) => ({
+    const opened = await this.raise(providerRowId, quiet.map((event) => ({
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: event.sportLeagueId,
@@ -247,10 +247,10 @@ export class ProviderFindingsCheck {
    * league's provider; one that provider does not map is skipped. The provider's other findings of
    * each kind resolve, since their Games no longer hold them.
    */
-  private async checkOverdueGames(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async checkOverdueGames(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const games = await this.options.dueWork.findOverdueGames({ leagues, now });
     const { heldGameIds, raises } = gameFindingsOf(leagues, games, now);
-    const opened = await this.raise(providerId, raises.map((raise) => ({
+    const opened = await this.raise(providerRowId, raises.map((raise) => ({
       kind: raise.kind,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: raise.sportLeagueId,
@@ -260,7 +260,7 @@ export class ProviderFindingsCheck {
     })));
     let resolved = 0;
     for (const kind of GAME_FINDING_KINDS) {
-      resolved += await this.options.findings.resolveGameFindingsNoLongerHeld(kind, providerId, heldGameIds[kind]);
+      resolved += await this.options.findings.resolveGameFindingsNoLongerHeld(kind, providerRowId, heldGameIds[kind]);
     }
     return { opened, resolved };
   }
@@ -270,25 +270,25 @@ export class ProviderFindingsCheck {
    * SLOT_HAS_NO_GAMES; started and not yet handed over, SLOT_GAMES_NOT_PLACED_AT_START. The
    * provider's others of each kind resolve. A slot is named by its own id.
    */
-  private async checkSlotsWithoutGames(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async checkSlotsWithoutGames(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const slots = await this.options.dueWork.findCoveredSlotsWithoutGames({ leagues, now });
     const ended = slotsWithoutGamesOf(slots.filter((slot) => slot.endsAt.getTime() < now.getTime()), now);
     const started = slotsStartedWithoutGamesOf(slots, now);
-    const opened = await this.raiseSlotFindings(providerId, [
+    const opened = await this.raiseSlotFindings(providerRowId, [
       ...ended.raises.map((slot) => ({ kind: ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, slot })),
       ...started.raises.map((slot) => ({ kind: ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START, slot })),
     ]);
-    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerId, ended.heldSeasonSlotIds)
-      + await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START, providerId, started.heldSeasonSlotIds);
+    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_HAS_NO_GAMES, providerRowId, ended.heldSeasonSlotIds)
+      + await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START, providerRowId, started.heldSeasonSlotIds);
     return { opened, resolved };
   }
 
   /** The covered Season slots with no posted start once it is due (#3064), and the provider's others resolved. */
-  private async checkSlotsWithoutStart(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async checkSlotsWithoutStart(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const slots = await this.options.dueWork.findCoveredSlotsWithoutStart({ leagues });
     const { heldSeasonSlotIds, raises } = slotsWithoutStartOf(slots, now);
-    const opened = await this.raiseSlotFindings(providerId, raises.map((slot) => ({ kind: ProviderSyncFindingKind.START_TIME_MISSING, slot })));
-    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.START_TIME_MISSING, providerId, heldSeasonSlotIds);
+    const opened = await this.raiseSlotFindings(providerRowId, raises.map((slot) => ({ kind: ProviderSyncFindingKind.START_TIME_MISSING, slot })));
+    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.START_TIME_MISSING, providerRowId, heldSeasonSlotIds);
     return { opened, resolved };
   }
 
@@ -297,10 +297,10 @@ export class ProviderFindingsCheck {
    * horizon or started (#3064), named by their id at the league's provider; one it does not map is
    * skipped. The provider's others resolve.
    */
-  private async checkGamesWithoutKickoff(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async checkGamesWithoutKickoff(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const games = await this.options.dueWork.findUndatedCoveredGames({ leagues, horizonEnd: startWatchHorizonEnd(now) });
     const { heldGameIds, raises } = gamesWithoutKickoffOf(leagues, games);
-    const opened = await this.raise(providerId, raises.map((raise) => ({
+    const opened = await this.raise(providerRowId, raises.map((raise) => ({
       kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: raise.sportLeagueId,
@@ -308,7 +308,7 @@ export class ProviderFindingsCheck {
       providerValue: raise.providerValue,
       providerValueName: null,
     })));
-    const resolved = await this.options.findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerId, heldGameIds);
+    const resolved = await this.options.findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_KICKOFF_MISSING, providerRowId, heldGameIds);
     return { opened, resolved };
   }
 
@@ -318,10 +318,10 @@ export class ProviderFindingsCheck {
    * league's provider; one it does not map is skipped. The provider's others resolve: the feed
    * moved the status or the kickoff, or GAME_OVERDUE holds it now.
    */
-  private async checkGamesNotStarted(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async checkGamesNotStarted(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const games = await this.options.dueWork.findGamesPastKickoff({ leagues, ...gameNotStartedWindowOf(now) });
     const { heldGameIds, raises } = gamesNotStartedOf(leagues, games, now);
-    const opened = await this.raise(providerId, raises.map((raise) => ({
+    const opened = await this.raise(providerRowId, raises.map((raise) => ({
       kind: ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: raise.sportLeagueId,
@@ -329,7 +329,7 @@ export class ProviderFindingsCheck {
       providerValue: raise.providerValue,
       providerValueName: null,
     })));
-    const resolved = await this.options.findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF, providerId, heldGameIds);
+    const resolved = await this.options.findings.resolveGameFindingsNoLongerHeld(ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF, providerRowId, heldGameIds);
     return { opened, resolved };
   }
 
@@ -339,11 +339,11 @@ export class ProviderFindingsCheck {
    * length of their provider league has passed since their play ended. Each names the event playing
    * it, whose Complete move is its fix. The provider's others resolve.
    */
-  private async checkSlotsNotSettled(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async checkSlotsNotSettled(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const slots = await this.options.dueWork.findCoveredSlotsAwaitingSettle({ leagues });
     const { heldSeasonSlotIds, raises } = slotsNotSettledOf(leagues, slots, now);
-    const opened = await this.raiseSlotFindings(providerId, raises.map((slot) => ({ kind: ProviderSyncFindingKind.SLOT_NOT_SETTLED, slot })));
-    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_NOT_SETTLED, providerId, heldSeasonSlotIds);
+    const opened = await this.raiseSlotFindings(providerRowId, raises.map((slot) => ({ kind: ProviderSyncFindingKind.SLOT_NOT_SETTLED, slot })));
+    const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_NOT_SETTLED, providerRowId, heldSeasonSlotIds);
     return { opened, resolved };
   }
 
@@ -352,10 +352,10 @@ export class ProviderFindingsCheck {
    * and raised alike once every one of them ends within the platform's next-Season lead, which is
    * itself the wait. The provider's others resolve.
    */
-  private async checkNextSeasons(providerId: string, leagues: readonly CheckedLeague[], config: IngestionScheduleConfig, now: Date): Promise<CheckCounts> {
+  private async checkNextSeasons(providerRowId: string, leagues: readonly CheckedLeague[], config: IngestionScheduleConfig, now: Date): Promise<CheckCounts> {
     const spans = groupBy(await this.options.dueWork.findSeasonSpans({ leagues, now }), (span) => span.sportLeagueId);
     const held = leagues.filter((league) => isNextSeasonNeeded(spans.get(league.sportLeagueId) ?? [], now, config.nextSeasonLeadDays));
-    const opened = await this.raise(providerId, held.map((league) => ({
+    const opened = await this.raise(providerRowId, held.map((league) => ({
       kind: ProviderSyncFindingKind.NEXT_SEASON_MISSING,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: league.sportLeagueId,
@@ -363,7 +363,7 @@ export class ProviderFindingsCheck {
       providerValue: null,
       providerValueName: null,
     })));
-    const resolved = await this.options.findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, providerId, held.map((league) => league.sportLeagueId));
+    const resolved = await this.options.findings.resolveLeagueFindingsNoLongerHeld(ProviderSyncFindingKind.NEXT_SEASON_MISSING, providerRowId, held.map((league) => league.sportLeagueId));
     return { opened, resolved };
   }
 
@@ -375,7 +375,7 @@ export class ProviderFindingsCheck {
    * The provider's other PROVIDER_LOAD_OVERDUE findings resolve: no slot of the league is in
    * progress, the expectation is gone, or the document was loaded.
    */
-  private async checkOverdueLoads(providerId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+  private async checkOverdueLoads(providerRowId: string, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
     const expecting = leagues.flatMap((league) => {
       const expectations = league.pace.loadExpectations;
       return expectations.length === 0 ? [] : [{ league, expectations }];
@@ -400,7 +400,7 @@ export class ProviderFindingsCheck {
         }
       }
     }
-    const opened = await this.raise(providerId, held.map(({ sportLeagueId, syncKind }) => ({
+    const opened = await this.raise(providerRowId, held.map(({ sportLeagueId, syncKind }) => ({
       kind: ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId,
@@ -409,13 +409,13 @@ export class ProviderFindingsCheck {
       providerValueName: null,
       syncKind,
     })));
-    const resolved = await this.options.findings.resolveLoadOverdueNoLongerHeld(providerId, held);
+    const resolved = await this.options.findings.resolveLoadOverdueNoLongerHeld(providerRowId, held);
     return { opened, resolved };
   }
 
   /** Raises slot findings, each a WARNING naming its Season slot, and the event playing it where the kind names one. */
-  private async raiseSlotFindings(providerId: string, raises: ReadonlyArray<{ kind: SlotFindingKind; slot: { sportLeagueId: string; seasonSlotId: string; sportEventId?: string } }>): Promise<number> {
-    return this.raise(providerId, raises.map(({ kind, slot }) => ({
+  private async raiseSlotFindings(providerRowId: string, raises: ReadonlyArray<{ kind: SlotFindingKind; slot: { sportLeagueId: string; seasonSlotId: string; sportEventId?: string } }>): Promise<number> {
+    return this.raise(providerRowId, raises.map(({ kind, slot }) => ({
       kind,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: slot.sportLeagueId,

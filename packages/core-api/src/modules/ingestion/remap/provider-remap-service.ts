@@ -16,7 +16,7 @@ export interface ProviderRemapServiceDeps {
   remap: Omit<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueKindOfProviderNotSeenSince'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeagueOfProviderNotSeenSince'>;
   /** Builds a root admin's re-map, which its route starts (#3152). */
   jobs: JobRequests;
   logger?: FastifyBaseLogger;
@@ -148,12 +148,12 @@ export class ProviderRemapService {
 
     await this.deps.findings.raise(raises);
     const resolveSubjects = [
-      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, providerId: from.providerRowId },
-      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerId: from.providerRowId },
-      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, providerId: to.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, providerRowId: from.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerRowId: from.providerRowId },
+      { kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, providerRowId: to.providerRowId },
     ];
-    for (const subject of resolveSubjects) {
-      await this.deps.findings.resolveLeagueKindOfProviderNotSeenSince({ ...subject, sportLeagueId: payload.sportLeagueId, runStartedAt });
+    for (const { kind, providerRowId } of resolveSubjects) {
+      await this.deps.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowId, { kind, sportLeagueId: payload.sportLeagueId, lastSeenBefore: runStartedAt });
     }
     const result = {
       missingMappings: missing.length,
