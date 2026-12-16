@@ -24975,6 +24975,7 @@ export interface components {
                 entryName: string;
                 participantId: string | null;
                 participantName: string | null;
+                /** @description The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one. */
                 price?: number;
                 tierId?: string;
                 tierName?: string;
@@ -25020,6 +25021,7 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing. */
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */
@@ -25070,6 +25072,7 @@ export interface components {
                 entryName: string;
                 participantId: string | null;
                 participantName: string | null;
+                /** @description The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one. */
                 price?: number;
                 tierId?: string;
                 tierName?: string;
@@ -25885,6 +25888,7 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    /** @description The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing. */
                     price?: number | null;
                     ranking?: number | null;
                     /** @description The bracket seed, 1 the best, shown in the selection room for a knockout event; null where the event seeds nobody. */

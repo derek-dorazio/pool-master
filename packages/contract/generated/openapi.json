@@ -62604,6 +62604,7 @@
                   ]
                 },
                 "price": {
+                  "description": "The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one.",
                   "type": "number"
                 },
                 "tierId": {
@@ -62745,6 +62746,7 @@
                         "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
+                        "description": "The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing.",
                         "type": [
                           "number",
                           "null"
@@ -62938,6 +62940,7 @@
                   ]
                 },
                 "price": {
+                  "description": "The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one.",
                   "type": "number"
                 },
                 "tierId": {
@@ -65352,6 +65355,7 @@
                         "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
+                        "description": "The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing.",
                         "type": [
                           "number",
                           "null"
