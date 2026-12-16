@@ -786,11 +786,6 @@ async function sportLeagueIdsByYear(
   return rows.map((row) => row.sportLeagueId);
 }
 
-/**
- * Null when the championship year has room for a contest in `limits.sportLeagueId`, else the cap and how
- * many sports leagues it already uses. Takes the league's row lock first, so contests made or moved into the
- * year meanwhile are counted, and two racing for its last sports league cannot both get it.
- */
 /** A championship year without room for the contest's sports league, read under the league's row lock. */
 async function yearWithoutRoom(
   tx: RepositoryTransactionClient,
@@ -823,7 +818,8 @@ function currentOfLeagueWhere(leagueId: string, now: Date): Prisma.ContestWhereI
  * null when there is none. Read under the league's row lock. Only the league's current contests of
  * its type on one of its slots are read, and the rule picks the one on exactly them.
  *
- * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft stops counting as running then, as in `findCurrentByLeague`.
+ * Due: a draft stops counting as running once its covered slot's lock time passes, which no status
+ * records, so the read compares that time with `now`, as `findCurrentByLeague` does.
  */
 async function runningAlready(
   tx: RepositoryTransactionClient,

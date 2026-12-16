@@ -1605,7 +1605,6 @@ export class ContestManagementService {
   }
 }
 
-/** A season without room for the contest's sports league (#947); `outcome` says what is refused. */
 /**
  * The league already runs a contest of this type on exactly these slots (#3460, Derek 12-16): a
  * second is refused, so two for one event are never set up by accident. Another one is run in
@@ -1619,6 +1618,7 @@ function alreadyRunningError(existing: Pick<Contest, 'name' | 'contestType'>): C
   );
 }
 
+/** A season without room for the contest's sports league (#947); `outcome` says what is refused. */
 function sportsLeagueLimitError(cap: number, championshipYear: number, used: number, outcome: string): ContestManagementError {
   return new ContestManagementError(
     `This league's plan allows ${cap} ${cap === 1 ? 'sports league' : 'sports leagues'} a year, and ${championshipYear} already has contests in ${used}. ${outcome}`,
