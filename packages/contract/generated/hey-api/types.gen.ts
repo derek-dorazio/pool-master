@@ -20485,6 +20485,23 @@ export type ContestManagementDetailDto = {
      */
     openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
     /**
+     * For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by, so this list and that count always add up to the league's active teams. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.
+     */
+    squadsYetToEnter: Array<{
+        /**
+         * The team.
+         */
+        squadId: string;
+        /**
+         * The team's name.
+         */
+        name: string;
+        /**
+         * Whether the team holds an entry in the contest with nothing submitted yet: started, not entered.
+         */
+        hasUnsubmittedEntry: boolean;
+    }>;
+    /**
      * Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`.
      */
     canEditRules: boolean;
@@ -21884,6 +21901,23 @@ export type ContestManagementResponse = {
          * Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
          */
         openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
+        /**
+         * For an Open contest, the league's active teams with no entry that submitted an event (#3437), by name: the teams the commissioner may chase. Entered is the rule `enteredSquadCount` counts by, so this list and that count always add up to the league's active teams. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.
+         */
+        squadsYetToEnter: Array<{
+            /**
+             * The team.
+             */
+            squadId: string;
+            /**
+             * The team's name.
+             */
+            name: string;
+            /**
+             * Whether the team holds an entry in the contest with nothing submitted yet: started, not entered.
+             */
+            hasUnsubmittedEntry: boolean;
+        }>;
         /**
          * Whether the contest's rules and name may change now (#2873): true in Set up only, by the rule updateContestConfiguration applies; once the contest is open to the league its rules are locked for good. A client offers "Edit" on the rules only when this is true. An Open squares contest's box limit alone is `canChangeBoxLimit`.
          */

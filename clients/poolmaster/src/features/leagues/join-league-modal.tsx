@@ -27,6 +27,7 @@ export function JoinLeagueModal({ isOpen, onClose }: { isOpen: boolean; onClose:
   return (
     <FormModal
       canSave={Boolean(code)}
+      description={displayString('page.welcome.joinAnotherBody')}
       onCancel={handleClose}
       onOpenChange={(open) => {
         if (!open) handleClose();

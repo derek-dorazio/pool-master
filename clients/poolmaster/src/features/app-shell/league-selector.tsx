@@ -39,7 +39,7 @@ type LeagueSelectorProps = {
 /**
  * The league picker in the app bar: a wide, squared control whose width never follows the
  * league's name (a long name ends in an ellipsis inside it), opening the list of the viewer's
- * leagues with the current one checked, then Join a league and Create league.
+ * leagues with the current one checked, then Join another league and Create league.
  */
 export function LeagueSelector({
   activeLeagueCode,
@@ -137,9 +137,12 @@ export function LeagueSelector({
             onJoinLeague();
           }}
         >
-          <span className="flex h-8 w-8 flex-none items-center justify-center rounded-md border border-dashed border-muted-foreground text-muted-foreground">
+          <Text
+            className="flex h-8 w-8 flex-none items-center justify-center rounded-md border border-dashed border-muted-foreground"
+            tone="muted"
+          >
             <LogIn aria-hidden="true" className="h-4 w-4" />
-          </span>
+          </Text>
           <DropdownMenuItemText name={displayString('page.appShell.leagueSelectorJoinLeague')} />
         </DropdownMenuItem>
         <DropdownMenuItem

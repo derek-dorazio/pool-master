@@ -8,6 +8,8 @@ import {
   CheckList,
   LinkButton,
   Notice,
+  Text,
+  formatAndList,
   formatDateTimeDisplay,
   formatNumber,
   useDisplayPreferences,
@@ -90,11 +92,13 @@ function OpenCard({
   contest,
   event,
   leagueCode,
+  squadsYetToEnter,
   teamCount,
 }: {
   contest: ContestDto;
   event: SportEventDto;
   leagueCode: string;
+  squadsYetToEnter: ContestManagementDetailDto['squadsYetToEnter'];
   teamCount: number;
 }) {
   const displayPreferences = useDisplayPreferences();
@@ -110,13 +114,24 @@ function OpenCard({
       stats={entered
         ? [
           { label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
-          { label: displayString('page.contests.statusYetToEnter'), testId: 'contest-stat-teams-to-go', value: formatNumber(Math.max(teamCount - entered.teamCount, 0), locale) },
+          { label: displayString('page.contests.statusYetToEnter'), testId: 'contest-stat-teams-to-go', value: formatNumber(squadsYetToEnter.length, locale) },
           { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') },
         ]
         : undefined}
       status={contest.status}
       title={entered ? displayString('page.contests.statusMembersEntered', { entered: formatNumber(entered.teamCount, locale), total: formatNumber(teamCount, locale) }) : displayString('page.contests.statusMembersCanEnter')}
-    />
+    >
+      {/* Who to chase (#3437): the API's names, a team that started an entry marked so. */}
+      {squadsYetToEnter.length ? (
+        <Text data-testid="contest-yet-to-enter" tone="onInverseMuted">
+          {displayString('page.contests.statusYetToEnterNames', {
+            names: formatAndList(squadsYetToEnter.map((squad) => (squad.hasUnsubmittedEntry
+              ? displayString('page.contests.statusYetToEnterStarted', { name: squad.name })
+              : squad.name)), locale),
+          })}
+        </Text>
+      ) : null}
+    </LifecyclePanel>
   );
 }
 
@@ -243,6 +258,7 @@ export function ContestStatusCard({
   event,
   leagueCode,
   openBlockedBy,
+  squadsYetToEnter,
   teamCount,
   tiebreaker,
   tierCount,
@@ -254,6 +270,8 @@ export function ContestStatusCard({
   leagueCode: string;
   /** What holds a set-up contest's Open back now, the API's (#2015); null when it can open. */
   openBlockedBy: ContestManagementDetailDto['openBlockedBy'];
+  /** The teams an open contest is still waiting on, the API's (#3437). */
+  squadsYetToEnter: ContestManagementDetailDto['squadsYetToEnter'];
   teamCount: number;
   /** The contest's tiebreaker, the API's: a set-up contest's preview takes guesses in its range. */
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
@@ -280,6 +298,7 @@ export function ContestStatusCard({
             contest={contest}
             event={event}
             leagueCode={leagueCode}
+            squadsYetToEnter={squadsYetToEnter}
             teamCount={teamCount}
           />
         );

@@ -5,6 +5,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
+  ContestSquadYetToEnter,
   CoverableSeasonSlotRow,
   ContestYearLimits,
   LeagueChampionshipYearRepository,
@@ -647,6 +648,11 @@ export class ContestManagementService {
       contestType: contest.contestType,
       templateId: configuration.templateId,
     }, 'contest management get contest completed');
+    return this.detailOf(contest, configuration);
+  }
+
+  /** The commissioner's view of a contest whose configuration the caller has already read. */
+  private async detailOf(contest: Contest, configuration: ContestConfiguration): Promise<ContestManagementDetailDto> {
     return buildContestManagementDetail(
       contest,
       configuration,
@@ -654,6 +660,7 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, configuration),
       await this.pollRankCountOf(contest),
+      await this.squadsYetToEnterOf(contest),
     );
   }
 
@@ -721,6 +728,7 @@ export class ContestManagementService {
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, refreshedConfiguration),
       await this.pollRankCountOf(contest),
+      await this.squadsYetToEnterOf(contest),
     );
   }
 
@@ -787,7 +795,13 @@ export class ContestManagementService {
     }
     await this.onContestOpened(contest.id, contest.leagueId);
 
-    return this.getContest(leagueId, contestId);
+    // Answered as getContest answers it, from the contest read again now it is open; opening
+    // changes no configuration, so the one read above stands.
+    const openContest = await this.contestRepo.findById(contestId);
+    if (!openContest) {
+      throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
+    }
+    return this.detailOf(openContest, configuration);
   }
 
   /**
@@ -989,6 +1003,14 @@ export class ContestManagementService {
    * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
    * here as there, never a check quietly skipped (#2302).
    */
+  /**
+   * The teams an Open contest is still waiting on (#3437), as the repository reads them; none for
+   * a contest in any other status, where nobody can enter. One read, for an Open contest only.
+   */
+  private async squadsYetToEnterOf(contest: Contest): Promise<ContestSquadYetToEnter[]> {
+    return contest.status === ContestStatus.OPEN ? this.contestRepo.findSquadsYetToEnter(contest.id) : [];
+  }
+
   private async openBlockedBy(contest: Contest, configuration: { rules: ContestRules }): Promise<ContestOpenRefusal | null> {
     if (contest.status !== ContestStatus.DRAFT) return null;
     return this.openingRefusal(contest, await this.findContestSportEvents(contest), contestCutoff(configuration.rules, contest));
@@ -1729,6 +1751,7 @@ function buildContestManagementDetail(
   openBlockedBy: ContestOpenRefusal | null,
   /** How many teams the contest's league's weekly poll ranks (#2165); null with no poll. */
   pollRankCount: number | null,
+  squadsYetToEnter: readonly ContestSquadYetToEnter[],
 ): ContestManagementDetailDto {
   // Every event of a contest that picks by tier has the same number of tiers (the set it picks
   // from is checked equal across them), so the first event's tiers are the contest's.
@@ -1746,6 +1769,7 @@ function buildContestManagementDetail(
     byeCountsAsWin: byeCountsAsWin(contest.contestType),
     salaryCap,
     openBlockedBy,
+    squadsYetToEnter: squadsYetToEnter.map(({ squadId, name, hasUnsubmittedEntry }) => ({ squadId, name, hasUnsubmittedEntry })),
     canEditRules: canChangeRules(contest),
     canChangeCoverage: coverageChangeRefusal(contest) === null,
     canChangeBoxLimit: canChangeBoxLimitOnly(contest),

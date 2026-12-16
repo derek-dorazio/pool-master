@@ -25,7 +25,7 @@ describe('JoinLeagueModal, joining another league by code', () => {
   it('opens the invite page for the code a member already in a league types, as Welcome does', async () => {
     const { user } = renderModal();
 
-    expect(screen.getByRole('dialog', { name: 'Join a league' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Join another league' })).toHaveAccessibleDescription('Type the invite code for the league you are joining. You stay in your other leagues.');
     expect(screen.getByTestId('join-league-email-hint')).toBeInTheDocument();
     await user.type(screen.getByRole('textbox', { name: 'Invite code' }), ' abc123 ');
     await user.click(screen.getByTestId('join-league-submit'));

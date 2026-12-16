@@ -76,13 +76,13 @@ describe('LeagueSelector', () => {
     );
   });
 
-  it('offers Join a league to a member who already has a league, and asks the shell to open the join form', async () => {
+  it('offers Join another league to a member who already has a league, and asks the shell to open the join form', async () => {
     const onJoinLeague = vi.fn();
     const { user } = renderSelector([buildLeague({ id: 'league-1', leagueCode: 'LEAGUE1', name: 'Office Pool' })], 'LEAGUE1', new Set(), { onJoinLeague });
 
     await user.click(screen.getByTestId('league-selector-toggle'));
     const join = screen.getByTestId('league-selector-join');
-    expect(join).toHaveTextContent('Join a league');
+    expect(join).toHaveTextContent('Join another league');
     await user.click(join);
 
     expect(onJoinLeague).toHaveBeenCalledTimes(1);

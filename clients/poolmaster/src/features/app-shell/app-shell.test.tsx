@@ -101,7 +101,7 @@ vi.mock('@/features/app-shell/league-selector', () => ({
         Create league
       </button>
       <button data-testid="mock-league-selector-join" onClick={onJoinLeague} type="button">
-        Join a league
+        Join another league
       </button>
       <button
         data-testid="mock-league-selector-navigate"
@@ -464,7 +464,7 @@ describe('AppShell', () => {
     renderAppShell();
 
     fireEvent.click(await screen.findByTestId('mock-league-selector-join'));
-    expect(await screen.findByRole('dialog', { name: 'Join a league' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Join another league' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     await waitFor(() => expect(screen.queryByTestId('join-league-modal')).not.toBeInTheDocument());

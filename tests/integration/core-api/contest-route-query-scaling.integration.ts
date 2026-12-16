@@ -140,6 +140,38 @@ async function seedRosterContest({ entries, events, golfers = 2, tiers = 2 }: { 
   return { ...seeded, contest, majors, entries: contestEntries };
 }
 
+/** An OPEN tiered contest on one upcoming major in a league of `teams` teams, none entered, every other one with a draft entry (#3437). */
+async function seedOpenContestAwaitingTeams(teams: number) {
+  const prisma = getPrisma();
+  const seeded = await seedLeagueWithTeams(teams);
+  const major = await seedEventWithField(2, { startsInDays: 7, status: SportEventStatus.SCHEDULED });
+  await seedTiers(major.event.id, major.field, 2);
+  const contest = await prisma.contest.create({
+    data: {
+      leagueId: seeded.league.id,
+      ...(await contestOnEvents(prisma, [major.event.id])),
+      name: `Open major ${seeded.suffix}`,
+      status: ContestStatus.OPEN,
+      contestType: ContestType.TIERED,
+    },
+  });
+  await prisma.contestConfiguration.create({
+    data: {
+      scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
+      contestId: contest.id,
+      templateId: await contestTemplateId(prisma, contest.id),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+    },
+  });
+  for (const [index, squad] of seeded.squads.entries()) {
+    if (index % 2 === 1) continue;
+    await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: await entrySlotsCreate(prisma, contest.id, {}) },
+    });
+  }
+  return { ...seeded, contest };
+}
+
 /** A league whose commissioner has a team with one draft entry in each of `contests` OPEN contests, each over `events` upcoming majors of its own. */
 async function seedMyEntries({ contests, events, contestType = ContestType.TIERED }: { contests: number; events: number; contestType?: ContestType }) {
   const prisma = getPrisma();
@@ -717,6 +749,15 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: (events) => seedRosterContest({ entries: 1, events }),
       call: ({ league, contest, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/contests/${contest.id}`, commissioner),
       rowsShown: (response) => okBody(response, ContestManagementResponseSchema).contest.sportEvents.length,
+    });
+  });
+
+  it('GET an open contest to manage: the same statements for 2 teams yet to enter as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/contests/{contestId}',
+      seed: seedOpenContestAwaitingTeams,
+      call: ({ league, contest, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/contests/${contest.id}`, commissioner),
+      rowsShown: (response) => okBody(response, ContestManagementResponseSchema).contest.squadsYetToEnter.length,
     });
   });
 

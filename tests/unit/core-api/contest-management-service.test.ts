@@ -834,6 +834,7 @@ describe('ContestManagementService', () => {
         return [draft.id];
       });
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
+      const configurations = createContestConfigurationRepo();
       const polls = pollRankCounts({}, options?.seasonPollRankCount ?? null);
       const service = calledVia(new ContestManagementService({
         domainEvents: testDomainEvents(),
@@ -841,7 +842,7 @@ describe('ContestManagementService', () => {
       polls,
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
-        configurations: createContestConfigurationRepo(),
+        configurations,
         tiers,
         seasons: coverableSeasons(),
         sportEventReader: options?.reader ?? createSportEventReader(),
@@ -851,7 +852,7 @@ describe('ContestManagementService', () => {
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
       }), COMMISSIONER_ROUTES);
-      return { service, contestCoreRepo, tiers, polls };
+      return { service, contestCoreRepo, configurations, tiers, polls };
     }
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
@@ -952,6 +953,18 @@ describe('ContestManagementService', () => {
       expect(raced.contestOpened).not.toHaveBeenCalled();
     });
 
+    it('answers an opened contest with its configuration read once, and as not found when the contest was deleted the moment it opened', async () => {
+      const opened = buildService();
+      const detail = await opened.service.openContest('league-1', 'contest-1');
+      expect(detail).toMatchObject({ status: ContestStatus.OPEN, squadsYetToEnter: [] });
+      expect(opened.configurations.findByContest).toHaveBeenCalledTimes(1);
+
+      const deleted = buildService();
+      const draft = await deleted.contestCoreRepo.findById('contest-1');
+      jest.mocked(deleted.contestCoreRepo.findById).mockReset().mockResolvedValueOnce(draft).mockResolvedValueOnce(null);
+      await expect(deleted.service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+    });
+
     it('still opens the contest when the new contest email cannot be queued', async () => {
       const contestOpened = { contestOpened: jest.fn().mockRejectedValue(new Error('database unavailable')) };
 
@@ -999,6 +1012,25 @@ describe('ContestManagementService', () => {
       const tiered = buildService({ seasonPollRankCount: 25 });
       await expect(tiered.service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: null } });
       expect(tiered.polls.findPollRankCountOfSeason).not.toHaveBeenCalled();
+    });
+
+    it('names the teams an Open contest is still waiting on, as its repository reads them, so the manage page shows who is yet to enter (#3437)', async () => {
+      const waiting = [
+        { squadId: 'squad-a', name: 'Absent Ants', hasUnsubmittedEntry: false },
+        { squadId: 'squad-s', name: 'Started Sharks', hasUnsubmittedEntry: true },
+      ];
+      const { service, contestCoreRepo } = buildService({ status: ContestStatus.OPEN });
+      jest.mocked(contestCoreRepo.findSquadsYetToEnter).mockResolvedValue(waiting);
+
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: waiting });
+      expect(contestCoreRepo.findSquadsYetToEnter).toHaveBeenCalledWith('contest-1');
+    });
+
+    it.each([ContestStatus.DRAFT, ContestStatus.ACTIVE, ContestStatus.COMPLETED])('names no team yet to enter a %s contest, where nobody can enter, and reads none', async (status) => {
+      const { service, contestCoreRepo } = buildService({ status });
+
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ squadsYetToEnter: [] });
+      expect(contestCoreRepo.findSquadsYetToEnter).not.toHaveBeenCalled();
     });
 
     it('tells the manage page its rules can be edited only in Set up, by the rule updateContestConfiguration applies (#2873)', async () => {

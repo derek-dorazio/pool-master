@@ -13305,6 +13305,11 @@ export const zContestManagementDetailDto = z.object({
         'FIELD_NOT_DECIDED',
         'PICKS_NOT_TIERED'
     ]).nullable(),
+    squadsYetToEnter: z.array(z.object({
+        squadId: z.uuid(),
+        name: z.string(),
+        hasUnsubmittedEntry: z.boolean()
+    })),
     canEditRules: z.boolean(),
     canChangeCoverage: z.boolean(),
     canChangeBoxLimit: z.boolean(),
@@ -13910,6 +13915,11 @@ export const zContestManagementResponse = z.object({
             'FIELD_NOT_DECIDED',
             'PICKS_NOT_TIERED'
         ]).nullable(),
+        squadsYetToEnter: z.array(z.object({
+            squadId: z.uuid(),
+            name: z.string(),
+            hasUnsubmittedEntry: z.boolean()
+        })),
         canEditRules: z.boolean(),
         canChangeCoverage: z.boolean(),
         canChangeBoxLimit: z.boolean(),
