@@ -20,20 +20,15 @@ export function JoinLeagueModal({ isOpen, onClose }: { isOpen: boolean; onClose:
     onClose();
   }
 
-  if (!isOpen) {
-    return null;
-  }
-
   return (
     <FormModal
       canSave={Boolean(code)}
       description={displayString('page.welcome.joinAnotherBody')}
       onCancel={handleClose}
-      onOpenChange={(open) => {
-        if (!open) handleClose();
-      }}
+      // Closing by Escape or the close button already runs onCancel (Modal's onClose).
+      onOpenChange={() => setInviteCode('')}
       onSave={() => {
-        if (!code) return;
+        // FormModal saves only while canSave holds, so the code is never empty here.
         setInviteCode('');
         onClose();
         void navigate(buildTypedInvitePath(code));

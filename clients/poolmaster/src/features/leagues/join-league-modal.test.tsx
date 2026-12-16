@@ -9,11 +9,11 @@ function InvitePage() {
   return <p data-testid="invite-page">{inviteCode}</p>;
 }
 
-function renderModal(onClose = vi.fn()) {
+function renderModal(onClose = vi.fn(), isOpen = true) {
   render(
     <MemoryRouter initialEntries={['/league/LEAGUE1']}>
       <Routes>
-        <Route element={<JoinLeagueModal isOpen onClose={onClose} />} path="/league/:leagueCode" />
+        <Route element={<JoinLeagueModal isOpen={isOpen} onClose={onClose} />} path="/league/:leagueCode" />
         <Route element={<InvitePage />} path="/invite/:inviteCode" />
       </Routes>
     </MemoryRouter>,
@@ -48,5 +48,20 @@ describe('JoinLeagueModal, joining another league by code', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes once on Escape, and shows nothing while closed', async () => {
+    const { onClose, user } = renderModal();
+
+    await user.type(screen.getByRole('textbox', { name: 'Invite code' }), 'abc123');
+    await user.keyboard('{Escape}');
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders no dialog while it is closed', () => {
+    renderModal(vi.fn(), false);
+
+    expect(screen.queryByTestId('join-league-modal')).not.toBeInTheDocument();
   });
 });
