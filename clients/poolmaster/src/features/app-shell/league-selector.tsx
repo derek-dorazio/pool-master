@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, LogIn } from "lucide-react";
 import type { LeagueDto } from '@/lib/api';
 import { getLogger } from "@/lib/logger";
 import {
@@ -31,13 +31,15 @@ type LeagueSelectorProps = {
   commissionerLeagueIds: ReadonlySet<string>;
   leagues: LeagueDto[];
   onCreateLeague: () => void;
+  /** Opens the join-by-code form (#3436): the way into another league for someone already in one. */
+  onJoinLeague: () => void;
   onNavigate: (path: string) => void;
 };
 
 /**
  * The league picker in the app bar: a wide, squared control whose width never follows the
  * league's name (a long name ends in an ellipsis inside it), opening the list of the viewer's
- * leagues with the current one checked, then Create league.
+ * leagues with the current one checked, then Join a league and Create league.
  */
 export function LeagueSelector({
   activeLeagueCode,
@@ -45,6 +47,7 @@ export function LeagueSelector({
   commissionerLeagueIds,
   leagues,
   onCreateLeague,
+  onJoinLeague,
   onNavigate,
 }: LeagueSelectorProps) {
   const logger = getLogger().child({
@@ -122,6 +125,23 @@ export function LeagueSelector({
         })}
 
         {selectorLeagues.length > 0 ? <DropdownMenuSeparator /> : null}
+        <DropdownMenuItem
+          data-testid="league-selector-join"
+          onSelect={() => {
+            logger.info(
+              {
+                action: "leagueSelector.joinRequested",
+              },
+              "Requested joining a league from the selector",
+            );
+            onJoinLeague();
+          }}
+        >
+          <span className="flex h-8 w-8 flex-none items-center justify-center rounded-md border border-dashed border-muted-foreground text-muted-foreground">
+            <LogIn aria-hidden="true" className="h-4 w-4" />
+          </span>
+          <DropdownMenuItemText name={displayString('page.appShell.leagueSelectorJoinLeague')} />
+        </DropdownMenuItem>
         <DropdownMenuItem
           data-testid="league-selector-create"
           onSelect={() => {

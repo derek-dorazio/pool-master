@@ -2412,6 +2412,8 @@ export const enUS = {
       joinCodeHelp: 'Your commissioner can read it to you from their Invites page.',
       joinCodeSubmit: 'Join',
       joinEmailHint: 'No code? Look for the invite email from your commissioner and open the join link in it.',
+      // The league menu's Join a league dialog (#3436), for someone already in a league.
+      joinTitle: 'Join a league',
       startBody: 'You\'ll be the commissioner. Next we\'ll help you invite members, check your settings and set up your first contest.',
     },
     shared: {
@@ -2795,6 +2797,7 @@ export const enUS = {
       leagueSelectorLeague: 'League',
       leagueSelectorSelectLeague: 'Select league',
       leagueSelectorYourLeagues: 'Your leagues',
+      leagueSelectorJoinLeague: 'Join a league',
       leagueSelectorNotCurrentlyActive: 'Not currently active',
       notFoundSignIn: 'Sign in',
       notFoundGoToMy: 'Go to my leagues',
@@ -2970,6 +2973,7 @@ export const enUS = {
       homeHeroesLive: 'Live',
       homeHeroesEntriesCloseIn: 'Entries close in',
       homeHeroesAddEntry: 'Add entry',
+      homeHeroesViewContest: 'View contest',
       homeHeroesMakeYourPicks: 'Make your picks',
       homeHeroesJoinTheDraw: 'Join the draw',
       homeYouCanStill: 'You can still see standings and history. Entries and changes are closed while the league is inactive.',
@@ -3316,7 +3320,7 @@ export const enUS = {
       invitePeopleSending: 'Sending...',
       invitePeopleSendInvites: 'Send invites',
       invitePeoplePasteEmails: 'Paste one email or a whole list, separated by commas or new lines. Each person gets their own link by email.',
-      invitePeopleInviteCode: 'Invite code: {{code}}. Someone can type it on the Welcome page instead of opening the link.',
+      invitePeopleInviteCode: 'Invite code: {{code}}. Someone can type it under Join a league in the league menu instead of opening the link.',
       invitePeopleJoinLink: 'Join link',
       invitePeopleNoJoinLink: 'No join link yet',
       invitePeopleCouldnTCopy: "Couldn't copy. Select the link and copy it by hand.",

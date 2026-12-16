@@ -89,14 +89,19 @@ vi.mock('@/features/account/account-menu', () => ({
 vi.mock('@/features/app-shell/league-selector', () => ({
   LeagueSelector: ({
     onCreateLeague,
+    onJoinLeague,
     onNavigate,
   }: {
     onCreateLeague: () => void;
+    onJoinLeague: () => void;
     onNavigate: (path: string) => void;
   }) => (
     <div>
       <button data-testid="mock-league-selector-create" onClick={onCreateLeague} type="button">
         Create league
+      </button>
+      <button data-testid="mock-league-selector-join" onClick={onJoinLeague} type="button">
+        Join a league
       </button>
       <button
         data-testid="mock-league-selector-navigate"
@@ -451,6 +456,18 @@ describe('AppShell', () => {
     fireEvent.click(screen.getByTestId('mock-create-league-modal-close'));
 
     await waitFor(() => expect(screen.queryByTestId('mock-create-league-modal')).not.toBeInTheDocument());
+  });
+
+  it('opens the join-by-code dialog from the league selector for a member already in a league, and closes it on Cancel', async () => {
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [] } });
+
+    renderAppShell();
+
+    fireEvent.click(await screen.findByTestId('mock-league-selector-join'));
+    expect(await screen.findByRole('dialog', { name: 'Join a league' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId('join-league-modal')).not.toBeInTheDocument());
   });
 
   it('opens the create-league dialog when the page is reached with createLeague=1 in the address', async () => {
