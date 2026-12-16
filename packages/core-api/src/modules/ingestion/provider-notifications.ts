@@ -154,16 +154,23 @@ export class ProviderNotificationService {
     try {
       const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping.providerId === notification.providerId
         && league.selectedProviderMapping.providerLeagueCode === notification.providerLeagueCode);
-      // The leagues synced from one provider league share its Provider row, which the read joined.
-      if (leagues.length === 0) return;
-      await this.deps.findings.raiseOfProvider(leagues[0].selectedProviderMapping.providerRowId, leagues.map((league) => ({
-        kind: ProviderSyncFindingKind.GAME_UNKNOWN,
-        severity: ProviderSyncFindingSeverity.WARNING,
-        sportLeagueId: league.id,
-        sportEventId: null,
-        providerValue: notification.gameId,
-        providerValueName: null,
-      })));
+      // Each league's findings go under the Provider row its mapping joined; the leagues of one
+      // provider league share one row, so this is one raise.
+      const byProviderRow = new Map<string, typeof leagues>();
+      for (const league of leagues) {
+        const providerRowId = league.selectedProviderMapping.providerRowId;
+        byProviderRow.set(providerRowId, [...(byProviderRow.get(providerRowId) ?? []), league]);
+      }
+      for (const [providerRowId, rowLeagues] of byProviderRow) {
+        await this.deps.findings.raiseOfProvider(providerRowId, rowLeagues.map((league) => ({
+          kind: ProviderSyncFindingKind.GAME_UNKNOWN,
+          severity: ProviderSyncFindingSeverity.WARNING,
+          sportLeagueId: league.id,
+          sportEventId: null,
+          providerValue: notification.gameId,
+          providerValueName: null,
+        })));
+      }
     } catch (err) {
       this.deps.logger?.error(
         { action: 'ingestion.syncFinding.raiseFailed', err, providerId: notification.providerId, gameId: notification.gameId },

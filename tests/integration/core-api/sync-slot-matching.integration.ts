@@ -767,7 +767,9 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
     const run = await recordStatements(() => runSync(sync, league.id));
 
-    expect(new Set((await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } })).map((finding) => finding.kind))).toEqual(new Set([ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]));
+    const raised = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
+    expect(new Set(raised.map((finding) => finding.kind))).toEqual(new Set([ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]));
+    expect(new Set(raised.map((finding) => finding.providerId))).toEqual(new Set([PROVIDER_ROW_ID]));
     // The run's own reads of the league's selected mapping join its provider league and Provider
     // (#3366): those are its only reads of providers. Before #3406 each findings call read its
     // Provider again by the feed's code, 13 more here.

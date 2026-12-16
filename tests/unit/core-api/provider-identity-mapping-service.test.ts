@@ -56,7 +56,7 @@ function mappingsOver(league: () => LeagueMappingDefinitions | null) {
 function setup({ league = () => definitions() }: { league?: () => LeagueMappingDefinitions | null } = {}) {
   const { repository, writes } = mappingsOver(league);
   const addMissing = jest.spyOn(repository, 'addMissing');
-  const resolveValuesOfProvider = jest.fn((_source: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }) => Promise.resolve(input.providerValues.length));
+  const resolveValuesOfProvider = jest.fn((_providerRowId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerValues: readonly string[] }) => Promise.resolve(input.providerValues.length));
   const logger = fakeLogger();
   const service = new ProviderIdentityMappingService({
     mappings: repository,

@@ -93,11 +93,11 @@ function checkOf(options: {
   loads?: ProviderDocumentLoadTime[];
 }) {
   const findings = {
-    raiseOfProviderCounted: mockFn<ProviderSyncFindingService['raiseOfProviderCounted']>(async (_providerSourceId, raises) => (options.opens ?? ((all) => all.length))(raises)),
-    resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _providerSourceId: string, _heldGameIds: readonly string[]) => 0),
-    resolveSlotFindingsNoLongerHeld: jest.fn(async (_kind: SlotFindingKind, _providerSourceId: string, _heldSeasonSlotIds: readonly string[]) => 0),
-    resolveLeagueFindingsNoLongerHeld: jest.fn(async (_kind: LeagueFindingKind, _providerSourceId: string, _heldSportLeagueIds: readonly string[]) => 0),
-    resolveLoadOverdueNoLongerHeld: jest.fn(async (_providerSourceId: string, _held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]) => 0),
+    raiseOfProviderCounted: mockFn<ProviderSyncFindingService['raiseOfProviderCounted']>(async (_providerRowId, raises) => (options.opens ?? ((all) => all.length))(raises)),
+    resolveGameFindingsNoLongerHeld: jest.fn(async (_kind: GameFindingKind, _providerRowId: string, _heldGameIds: readonly string[]) => 0),
+    resolveSlotFindingsNoLongerHeld: jest.fn(async (_kind: SlotFindingKind, _providerRowId: string, _heldSeasonSlotIds: readonly string[]) => 0),
+    resolveLeagueFindingsNoLongerHeld: jest.fn(async (_kind: LeagueFindingKind, _providerRowId: string, _heldSportLeagueIds: readonly string[]) => 0),
+    resolveLoadOverdueNoLongerHeld: jest.fn(async (_providerRowId: string, _held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]) => 0),
   };
   const documents = { findNewestLoadTimes: jest.fn(async (_providerLeagueIds: readonly string[]) => options.loads ?? []) };
   let now = NOW;

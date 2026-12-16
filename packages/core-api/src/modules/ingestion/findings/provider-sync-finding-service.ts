@@ -70,7 +70,7 @@ export interface FindingsNeedingAction {
 
 export interface ProviderSyncFindingServiceDeps {
   repository: ProviderSyncFindingRepository;
-  /** The Provider rows, read for each question (#3383). */
+  /** The Provider rows, read only by the webhook secret check (`checkWebhookSecrets`); every other question takes the row id its caller holds (#3406). */
   providers: Pick<ProviderSettingsRepository, 'findAll'>;
   /** Mapping a participant from a finding goes through the participants' own bind. */
   participants: Pick<ParticipantService, 'findById' | 'bindProviderMapping'>;
