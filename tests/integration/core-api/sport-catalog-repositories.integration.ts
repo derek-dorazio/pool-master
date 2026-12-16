@@ -6,9 +6,9 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests, integrationTiers } from '../helpers';
 import { eventRows } from '../leaves-others';
-import { writeGolfRounds } from '../golf-rounds';
+import { enterGolfRound } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
+import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, Sport, eventDatesFromSlots } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -1057,14 +1057,19 @@ describe('SportEvent core repositories', () => {
     const outsider = await getPrisma().sportEventParticipant.create({
       data: { sportEventId: otherEvent.id, participantId: (await createParticipant(sport.id, 'Elsewhere')).id },
     });
-    for (const [sep, position] of [[leader, 1], [unranked, null], [second, 2], [outsider, 1]] as const) {
-      // poolmaster-allow-computed-write: standings at set places are the read's input, not its subject
-      await getPrisma().sportEventParticipantStanding.create({ data: { sportEventParticipantId: sep.id, position, status: 'ACTIVE' } });
-    }
-    await writeGolfRounds(getPrisma(), event.id, [round2, round1].map((round) => ({
-      roundNumber: round.roundNumber,
-      scores: [{ sportEventParticipantId: leader.id, strokes: 70, scoreToPar: -2 }],
-    })));
+    // The rounds entered as an upload enters them, and each standing follows from its golfer's
+    // rounds: the leader two rounds ahead, second after one, the withdrawn golfer unranked, and
+    // a golfer of another event leading that one. The leader's second round goes in first, so the
+    // read, not the order of entry, puts the rounds in order.
+    await enterGolfRound(event.id, round2.roundNumber, [{ participantId: leader.participantId, strokes: 70, scoreToPar: -2 }]);
+    await enterGolfRound(event.id, round1.roundNumber, [
+      { participantId: leader.participantId, strokes: 70, scoreToPar: -2 },
+      { participantId: second.participantId, strokes: 72, scoreToPar: 0 },
+      { participantId: unranked.participantId, strokes: 40, scoreToPar: 4, status: GameSideStatus.DID_NOT_FINISH },
+    ]);
+    await oneEventSlotId(getPrisma(), otherEvent.id);
+    const [otherRound] = await createEventRounds(getPrisma(), otherEvent.id, 1);
+    await enterGolfRound(otherEvent.id, otherRound.roundNumber, [{ participantId: outsider.participantId, strokes: 65, scoreToPar: -7 }]);
 
     expect((await new PrismaSportEventRoundRepository(getAppPrisma()).findBySportEvent(event.id)).map((row) => row.roundNumber)).toEqual([1, 2]);
     const { sportLeagueId } = event;
@@ -1075,8 +1080,8 @@ describe('SportEvent core repositories', () => {
       row.fieldResults.map(({ sportEventRoundId, roundNumber }) => [sportEventRoundId, roundNumber]),
     ])).toEqual([
       ['Leader', 1, [[round1.id, 1], [round2.id, 2]]],
-      ['Second', 2, []],
-      ['Unranked', null, []],
+      ['Second', 2, [[round1.id, 1]]],
+      ['Unranked', null, [[round1.id, 1]]],
     ]);
   });
 
