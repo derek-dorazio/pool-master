@@ -11,7 +11,8 @@ import { PrismaContestConfigurationRepository, PrismaContestRepository, PrismaSp
 import { writeFixtureConfiguration } from '../../support/contest-rows';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { dateSyncedSlot, linkTestSlot } from '../../support/test-slots';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedContest, seedEvent, seedLeague } from './postgres-rows';
 import { rowLocksOver } from '../../support/lock-code';
@@ -66,8 +67,8 @@ async function postgresWorld(): Promise<ContestsWorld> {
       const event = await prisma.sportEvent.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonId: true, sportLeagueSeason: { select: { sportLeagueId: true } } } });
       const slotId = await linkTestSlot(prisma, { id, sportLeagueSeasonId: event.sportLeagueSeasonId, startDate }, false);
       await dateSyncedSlot(prisma, slotId, { startsAt: startDate, endsAt: null });
-      // poolmaster-allow-computed-write: the slot's status is the contract case's given; the slot status service that moves it is not what the contract tests
-      if (slotStatus !== undefined) await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: slotStatus } });
+      // The case's slot status, as a root admin sets it.
+      if (slotStatus !== undefined) await setSlotStatusByHand(prisma, [slotId], slotStatus, (await createTestUser({ isRootAdmin: true })).user.id);
       return { id, sportLeagueSeasonId: event.sportLeagueSeasonId, sportLeagueId: event.sportLeagueSeason.sportLeagueId };
     },
     contest: async (leagueId, sportEventIds, options = {}) => {
