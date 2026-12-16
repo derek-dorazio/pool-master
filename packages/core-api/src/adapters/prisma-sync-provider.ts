@@ -210,3 +210,46 @@ export function kindMappingOf<Mapping>(rows: readonly { sportLeagueProviderMappi
 export function kindMappingIdOf(rows: readonly { sportLeagueProviderMapping: { id: string } }[]): string | null {
   return kindMappingOf(rows)?.id ?? null;
 }
+
+/**
+ * Select on a sport league's `syncProviders` every mapping its syncs read, each with its provider's
+ * row id, code and whether it names our own keys (`Provider.namesOurKeys`, #3288 slice c). Read the
+ * events one back with `kindMappingOf` after `syncRowsOfKind`, and those at a provider naming our keys with
+ * `ourKeysMappingsOf`.
+ */
+export const SYNC_MAPPINGS_WITH_PROVIDER_SELECT = {
+  select: { syncKind: true, sportLeagueProviderMapping: { select: { id: true, providerLeague: { select: { provider: { select: { id: true, code: true, namesOurKeys: true } } } } } } },
+} as const satisfies Prisma.SportLeague$syncProvidersArgs;
+
+type SyncMappingWithProviderRow = Prisma.SportLeagueSyncProviderGetPayload<typeof SYNC_MAPPINGS_WITH_PROVIDER_SELECT>;
+
+/** The rows of one kind of a `SYNC_MAPPINGS_WITH_PROVIDER_SELECT` read, for `kindMappingOf`. */
+export function syncRowsOfKind(rows: readonly SyncMappingWithProviderRow[], kind: ProviderSyncKind): SyncMappingWithProviderRow[] {
+  return rows.filter((row) => row.syncKind === kind);
+}
+
+/** A league's sync rows in the sync kinds' own order: the one order every reader of them goes by. */
+export function inSyncKindOrder<Row extends { syncKind: ProviderSyncKind }>(rows: readonly Row[]): Row[] {
+  const kindOrder = Object.values(ProviderSyncKind);
+  return [...rows].sort((left, right) => kindOrder.indexOf(left.syncKind) - kindOrder.indexOf(right.syncKind));
+}
+
+/** A mapping some sync of a league reads at a provider that names our keys, with that provider's row id. */
+export interface OurKeysSyncMapping {
+  sportLeagueProviderMappingId: string;
+  providerRowId: string;
+}
+
+/**
+ * The mappings of a `SYNC_MAPPINGS_WITH_PROVIDER_SELECT` read at a provider that names our keys:
+ * a provider whose documents name an event by our own event id. One per provider, since an event
+ * holds one id per provider: the one the earliest sync kind reads, in the kinds' own order.
+ */
+export function ourKeysMappingsOf(rows: readonly SyncMappingWithProviderRow[]): OurKeysSyncMapping[] {
+  const byProvider = new Map<string, OurKeysSyncMapping>();
+  for (const row of inSyncKindOrder(rows.filter((each) => each.sportLeagueProviderMapping.providerLeague.provider.namesOurKeys))) {
+    const providerRowId = row.sportLeagueProviderMapping.providerLeague.provider.id;
+    if (!byProvider.has(providerRowId)) byProvider.set(providerRowId, { sportLeagueProviderMappingId: row.sportLeagueProviderMapping.id, providerRowId });
+  }
+  return [...byProvider.values()];
+}

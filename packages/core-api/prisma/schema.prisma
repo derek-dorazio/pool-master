@@ -4764,10 +4764,14 @@ model SportEvent {
   @@map("sport_events")
 }
 
-/// The provider's id for an event (#2004, plan §9d): the sync writes one when it creates the event
-/// from its provider's schedule, under the league's provider mapping it read, when the provider's id
-/// names that one event (a tournament, a race). An event with none is a test event, made by hand on
-/// a test slot, or an event a Season slate reaches, found by Season and slot (#2338).
+/// The provider's id for an event (#2004, plan §9d). Three writers: the event's create
+/// (`SportEventRepository.createMany`) writes its events provider's id, under the league's provider
+/// mapping it read, when that id names this one event (a tournament, a race), and in the same unit of
+/// work our own event id at every provider a sync of the league reads that names our keys (#3288);
+/// the identity action (`ProviderDefinitionMappingRepository.addMissing`) writes our own id for events
+/// made before at each such provider; a provider switch's re-map writes the new provider's id. An event
+/// with none is a test event, made by hand on a test slot, or an event a Season slate reaches, found by
+/// Season and slot (#2338): a slate's events get no our-keys row either.
 /// Definitive for: none, a provider mapping of SportEvent.
 model SportEventProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -4776,11 +4780,12 @@ model SportEventProviderMapping {
   /// The Provider row whose id this is (a uuid, never the adapter's source id); one per event.
   /// Source: FK (Provider). Write: ONCE.
   providerId                   String   @map("provider_id") @db.Uuid
-  /// The league's provider mapping the sync read the event under.
+  /// The league's provider mapping the event is read under: its events provider's, or the mapping of a provider naming our keys.
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
-  /// The provider's own id for the event, as it sends it: an event-shaped league's id for this one event.
-  /// Source: FEED (the provider's event id). Write: ONCE.
+  /// The provider's own id for the event, as it sends it: an event-shaped league's id for this one event;
+  /// at a provider that names our keys, our own event id (#3288).
+  /// Source: FEED (the provider's event id), or SYSTEM (our event id, at a provider naming our keys). Write: ONCE.
   externalId                   String   @map("external_id") @db.VarChar(255)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz

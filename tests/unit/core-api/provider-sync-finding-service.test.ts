@@ -647,7 +647,7 @@ describe('ProviderSyncFindingService league resolves by source', () => {
 describe('ProviderSyncFindingService league questions under the Provider row (#2979, #3406)', () => {
   const league = { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: 'pga' };
   const asked = [
-    { name: 'resolveValuesOfProvider', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveValuesOfProvider(from, { ...league, providerValues: ['masters'] }), question: { resolveOpenOfLeagueValues: { ...league, providerId: PROVIDER.id, providerValues: ['masters'] } } },
+    { name: 'resolveValuesOfProvider', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveValuesOfProvider(from, { ...league, providerValues: ['masters'] }), question: { resolveOpenOfLeagueValues: { ...league, providerIds: [PROVIDER.id], providerValues: ['masters'] } } },
     { name: 'resolveValuesWithoutEventOfProvider', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveValuesWithoutEventOfProvider(from, { ...league, providerValues: ['2027'] }), question: { resolveOpenOfLeagueWithoutEventValues: { ...league, providerId: PROVIDER.id, providerValues: ['2027'] } } },
     { name: 'resolveOfProviderExceptValues', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveOfProviderExceptValues(from, { ...league, exceptProviderValues: ['63'] }), question: { resolveOpenOfLeagueExceptValues: { ...league, providerId: PROVIDER.id, exceptProviderValues: ['63'] } } },
     { name: 'resolveSlotsOfProvider', ask: (findings: ProviderSyncFindingService, from: string) => findings.resolveSlotsOfProvider(from, { ...league, seasonSlotIds: ['final'] }), question: { resolveOpenOfLeagueSlots: { ...league, providerId: PROVIDER.id, seasonSlotIds: ['final'] } } },
@@ -669,6 +669,19 @@ describe('ProviderSyncFindingService league questions under the Provider row (#2
     await ask(findings, PROVIDER.id);
 
     expect(table.resolved).toEqual([question]);
+  });
+
+  it('asks one repository question at every Provider row given, for values and for values within a competition (the identity action at every provider naming our keys, #3288)', async () => {
+    const { findings, table } = service();
+    const competitionValues = [{ sportLeagueCompetitionId: 'east', providerValue: 'A' }];
+
+    await findings.resolveValuesOfProviders([PROVIDER.id, 'provider-two'], { ...league, providerValues: ['masters'] });
+    await findings.resolveCompetitionValuesOfProviders([PROVIDER.id, 'provider-two'], { ...league, competitionValues });
+
+    expect(table.resolved).toEqual([
+      { resolveOpenOfLeagueValues: { ...league, providerIds: [PROVIDER.id, 'provider-two'], providerValues: ['masters'] } },
+      { resolveOpenOfLeagueCompetitionValues: { ...league, providerIds: [PROVIDER.id, 'provider-two'], competitionValues } },
+    ]);
   });
 });
 
@@ -782,7 +795,7 @@ describe('ProviderSyncFindingService mapped participants', () => {
 
     await findings.resolveMappedParticipants({ sportLeagueId: 'nfl', providerId: PROVIDER.id, externalIds: ['p-1', 'p-2'] });
 
-    expect(table.resolved).toEqual([{ resolveOpenOfLeagueValues: { kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: 'nfl', providerId: PROVIDER.id, providerValues: ['p-1', 'p-2'] } }]);
+    expect(table.resolved).toEqual([{ resolveOpenOfLeagueValues: { kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, sportLeagueId: 'nfl', providerIds: [PROVIDER.id], providerValues: ['p-1', 'p-2'] } }]);
   });
 });
 

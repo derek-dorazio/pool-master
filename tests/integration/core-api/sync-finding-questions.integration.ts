@@ -419,13 +419,14 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeagueValues', () => 
     const provider = await providerId();
     const event = await eventIn(league);
     const at = { sportLeagueId: league, providerId: provider };
+    const question = { sportLeagueId: league, providerIds: [provider] };
 
     const { changed, statuses } = await statusesAfter([
       labelled('no-event', { ...at, providerValue: 'p-1' }),
       labelled('on-event', { ...at, sportEventId: event.id, providerValue: 'p-1' }),
       labelled('other-value', { ...at, providerValue: 'p-2' }),
       labelled('other-league', { ...at, sportLeagueId: other, providerValue: 'p-1' }),
-    ], () => repository().resolveOpenOfLeagueValues({ kind: KIND, ...at, providerValues: ['p-1'] }, LATER));
+    ], () => repository().resolveOpenOfLeagueValues({ kind: KIND, ...question, providerValues: ['p-1'] }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ 'no-event': RESOLVED, 'on-event': RESOLVED, 'other-value': OPEN, 'other-league': OPEN });

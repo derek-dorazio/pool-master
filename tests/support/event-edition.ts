@@ -343,6 +343,11 @@ export async function linkedProviderEvent(
     startDate: Date;
     /** The event's sport league, the fixture tour unless named. */
     sportLeagueId?: string;
+    /**
+     * True gives the id in the insert, as the events sync does (#2004), which needs the league's
+     * events provider to be the one named; left out, the id is written after, under any provider.
+     */
+    asTheSyncMakesIt?: boolean;
   },
 ) {
   const edition = await freshEventEdition(prisma, { championshipYear: input.startDate.getUTCFullYear(), sportLeagueId: input.sportLeagueId });
@@ -353,8 +358,9 @@ export async function linkedProviderEvent(
   const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, await keyedSlotDefinitionId(prisma, edition.sportLeagueId, key), {
     isTestData: false, label: key, dates: { startsAt: input.startDate, endsAt: null },
   });
-  const event = await createEventOnSlots(prisma, { ...edition, name: input.name, seasonSlotIds: [seasonSlotId], rounds: LINKED_EVENT_ROUNDS });
-  await mapEventToProvider(prisma, event.id, { providerId: input.providerId, externalId: input.externalId });
+  const providerRef = { providerId: input.providerId, externalId: input.externalId };
+  const event = await createEventOnSlots(prisma, { ...edition, name: input.name, seasonSlotIds: [seasonSlotId], rounds: LINKED_EVENT_ROUNDS, ...(input.asTheSyncMakesIt === true && { providerRef }) });
+  if (input.asTheSyncMakesIt !== true) await mapEventToProvider(prisma, event.id, providerRef);
   return event;
 }
 

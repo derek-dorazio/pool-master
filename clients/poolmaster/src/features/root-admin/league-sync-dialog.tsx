@@ -110,7 +110,7 @@ function IdentityMappingsSection({ sportLeagueId }: { sportLeagueId: string }) {
     },
     invalidates: [...leagueSyncReads(sportLeagueId), ...syncFindingReads()],
     onSuccess: (added) => showToast({
-      title: `Added ${String(added.slots)} slot, ${String(added.positions)} position, ${String(added.conferences)} conference, ${String(added.divisions)} division and ${String(added.seedGroups)} seed group mappings`,
+      title: `Added ${String(added.slots)} slot, ${String(added.positions)} position, ${String(added.conferences)} conference, ${String(added.divisions)} division, ${String(added.seedGroups)} seed group and ${String(added.events)} event mappings`,
       tone: 'success',
     }),
     onError: (error) => {

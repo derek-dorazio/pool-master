@@ -3393,7 +3393,7 @@ export interface paths {
         put?: never;
         /**
          * Write a league's identity mapping rows
-         * @description For a league that syncs from a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282): writes the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none at the provider league it syncs from. Each row's provider value is the definition's own key or code, which is how that provider's documents name it. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league syncing from a provider whose values are its own. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description For a league some sync of which reads a provider naming our own keys (ProviderSettingsDto.namesOurKeys, #3282; its events sync or another, #3288): writes, at each such provider league its syncs read, the provider mapping row of each of the league's slot definitions, positions, conferences, divisions and seed groups that has none there, and each of its events' id there. Each row's provider value is the definition's own key or code, or the event's own id, which is how that provider's documents name it; an event made later gets its id there as it is made. Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider naming our keys. A refusal writes nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["writeSportLeagueProviderIdentityMappings"];
         delete?: never;
@@ -12870,7 +12870,7 @@ export interface components {
                     /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
                     expectedGapMinutes: number;
                 }[];
-                /** @description Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider's documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing. */
+                /** @description Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: a provider some sync of it reads (this one or another, #3288) names slots, positions, conferences, divisions, seed groups and events by our own keys. Run again at any time, it adds only what is missing. */
                 offersIdentityMappings: boolean;
             } | null;
             /** @description One per sync kind, always all three: EVENTS, FIELD, SCORES. */
@@ -14781,7 +14781,7 @@ export interface components {
         };
         /** @description What writing a league's identity mapping rows added. */
         ProviderIdentityMappingsResponse: {
-            /** @description How many provider mapping rows of each kind the call added. A definition that already had its row adds none, so a second call answers zeros. */
+            /** @description How many provider mapping rows of each kind the call added, over every provider naming our keys that a sync of the league reads. A definition that already had its row adds none, so a second call answers zeros. */
             added: {
                 /** @description Slot definition mapping rows added. */
                 slots: number;
@@ -14793,6 +14793,8 @@ export interface components {
                 divisions: number;
                 /** @description Seed group mapping rows added. */
                 seedGroups: number;
+                /** @description Event ids added: each of the league's events, read by its own id at the provider (#3288). */
+                events: number;
             };
         };
         /** @description One Season slot. */

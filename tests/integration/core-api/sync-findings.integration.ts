@@ -246,7 +246,7 @@ describe('the sync findings table', () => {
     });
     await repository().raise([unmappedGroup(east.id, 'A'), unmappedGroup(west.id, 'A'), unmappedGroup(east.id, 'B')], NOW);
 
-    const resolved = await repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerId: provider.id, competitionValues: [{ sportLeagueCompetitionId: east.id, providerValue: 'A' }] }, NOW);
+    const resolved = await repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerIds: [provider.id], competitionValues: [{ sportLeagueCompetitionId: east.id, providerValue: 'A' }] }, NOW);
 
     expect(resolved).toBe(1);
     const statuses = await prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { sportLeagueCompetitionId: true, providerValue: true, status: true } });
@@ -255,7 +255,7 @@ describe('the sync findings table', () => {
       `west A ${ProviderSyncFindingStatus.OPEN}`,
       `east B ${ProviderSyncFindingStatus.OPEN}`,
     ]));
-    await expect(repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerId: provider.id, competitionValues: [] }, NOW)).resolves.toBe(0);
+    await expect(repository().resolveOpenOfLeagueCompetitionValues({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: league.id, providerIds: [provider.id], competitionValues: [] }, NOW)).resolves.toBe(0);
   });
 
   it('resolves a Season\'s open findings about its events but those still found, leaving another Season\'s of the same league open (#2431)', async () => {
@@ -328,7 +328,7 @@ describe('the sync findings table', () => {
       kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, severity: ProviderSyncFindingSeverity.INFO, sportLeagueId, sportEventId: null, providerId: provider.id, providerValue, providerValueName: providerValue,
     });
     await repository().raise([unlisted('players'), unlisted('memorial'), unlisted('masters')], NOW);
-    await repository().resolveOpenOfLeagueValues({ kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerId: provider.id, providerValues: ['masters'] }, NOW);
+    await repository().resolveOpenOfLeagueValues({ kind: ProviderSyncFindingKind.EVENT_ROUNDS_UNLISTED, sportLeagueId, providerIds: [provider.id], providerValues: ['masters'] }, NOW);
     const later = new Date(NOW.getTime() + 60_000);
 
     const escalated = await repository().escalateOpenOfLeagueValues(
