@@ -31,7 +31,7 @@ import {
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
-import { competitionFor, seasonCompetitionFor } from '../../support/competitions';
+import { competitionFor } from '../../support/competitions';
 import { get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { contestOnEvents, createContestRow } from '../../support/contest-rows';
@@ -44,6 +44,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { crownSeasonCompetition } from '../../support/season-champions';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
@@ -215,21 +216,25 @@ async function seedTrophyRoom({ years, contestsPerYear, cupPerContest = false, r
 async function seedSportLeagueWithSeasons(years: number) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
+  // A league whose championship ends in a final two teams play, so the final's winner is crowned.
   const sport = await prisma.sport.upsert({
-    where: { sport: Sport.GOLF },
-    create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
+    where: { sport: Sport.FOOTBALL },
+    create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) },
     update: {},
   });
-  const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Seasons Tour ${suffix}` } });
-  const competition = await competitionFor(prisma, { sportLeagueId: sportLeague.id, phase: 'POSTSEASON', code: 'CHAMPIONSHIP' });
+  const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Scaling Seasons League ${suffix}` } });
+  await competitionFor(prisma, { sportLeagueId: sportLeague.id, phase: 'POSTSEASON', code: 'CHAMPIONSHIP' });
+  // The championship's final, each Season's played and decided, crowns that Season's champion.
+  const finalDefinitionId = await keyedSlotDefinitionId(prisma, sportLeague.id, `${SYNCED_SLOT_KEY_PREFIX}FINAL_${suffix}`.toUpperCase(), { phase: 'POSTSEASON', slotKind: 'FINAL' });
+  const { user: rootAdmin } = await createTestUser({ isRootAdmin: true });
   for (let offset = 0; offset < years; offset += 1) {
     const year = LAST_SEEDED_YEAR - offset;
     const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, year);
-    const champion = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Champion ${suffix} ${String(year)}`, participantType: 'INDIVIDUAL' } });
-    const seasonCompetitionId = await seasonCompetitionFor(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, competition });
-    // poolmaster-allow-computed-write: a decided competition and its champion are the Seasons read's input, not its subject
-    await prisma.sportLeagueSeasonCompetition.update({ where: { id: seasonCompetitionId }, data: { status: 'COMPLETED', championParticipantId: champion.id } });
-    await createSlottedEvent(prisma, { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `Scaling Seasons Open ${suffix} ${String(year)}`, status: 'COMPLETED', slots: [{ startsAt: new Date(`${String(year)}-06-11T12:00:00.000Z`) }] });
+    const [champion, runnerUp] = await Promise.all(['Champion', 'Runner-up'].map((role) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${role} ${suffix} ${String(year)}`, participantType: 'TEAM' } })));
+    await crownSeasonCompetition(prisma, {
+      sportLeagueId: sportLeague.id, sportLeagueSeasonId, finalDefinitionId, startsAt: new Date(`${String(year)}-06-11T12:00:00.000Z`),
+      eventName: `Scaling Seasons Open ${suffix} ${String(year)}`, champion: expectDefined(champion).id, runnerUp: expectDefined(runnerUp).id, actorUserId: rootAdmin.id,
+    });
   }
   return sportLeague;
 }
