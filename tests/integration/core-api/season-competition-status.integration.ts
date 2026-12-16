@@ -30,10 +30,13 @@ import { createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { uniqueTestSlotLabel } from '../../support/test-slots';
+import { decideMatch } from '../../support/match-rows';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { recordStatements, statementCounts } from '../statement-log';
 import {
   cleanupTestData,
+  createTestUser,
   getAppPrisma,
   getPrisma,
   integrationEventDerivations,
@@ -51,7 +54,10 @@ afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
-beforeEach(() => cleanupTestData());
+beforeEach(async () => {
+  await cleanupTestData();
+  rootAdminId = undefined;
+});
 
 const KICKOFF = new Date('2027-01-10T18:00:00.000Z');
 
@@ -118,7 +124,7 @@ async function phaseIdOf(seasonCompetitionId: string): Promise<string> {
  * One event playing the given slots, a round each in the order given with one Match of two teams
  * of their own. Answers the event, each Match's id and the participant on each of its sides.
  */
-async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSeasonId: string }, seasonSlotIds: readonly string[]) {
+async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSeasonId: string }, seasonSlotIds: readonly string[], options: { firstSideTwoOpen?: boolean } = {}) {
   const prisma = getPrisma();
   const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId: sportLeague.sportLeagueId, sportLeagueSeasonId: sportLeague.sportLeagueSeasonId, name: `Final ${randomUUID()}`, startDate: KICKOFF, status: 'SCHEDULED', autoLifecycleEnabled: true,
@@ -139,27 +145,22 @@ async function bracketEvent(sportLeague: { sportLeagueId: string; sportLeagueSea
     id: match.id, roundNumber: index + 1, matchNumber: 1,
     sides: [
       { sideNumber: 1, sportEventParticipantId: rowOf(index * 2), homeAway: HomeAway.NONE },
-      { sideNumber: 2, sportEventParticipantId: rowOf(index * 2 + 1), homeAway: HomeAway.NONE },
+      { sideNumber: 2, sportEventParticipantId: options.firstSideTwoOpen === true && index === 0 ? null : rowOf(index * 2 + 1), homeAway: HomeAway.NONE },
     ],
     isNeutralSite: true, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null, gameOneLock: null,
   })));
   return { event, matches };
 }
 
-/** Writes a Match's result as the feed states it: `winnerSide` WON, the other LOST; null leaves both pending. */
-async function decide(matchId: string, winnerSide: 1 | 2 | null) {
-  const prisma = getPrisma();
-  // poolmaster-allow-computed-write: outcomes are the competition status rule's input, set and taken back in the orders the test walks
-  await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: matchId }, data: { outcome: MatchSideOutcome.PENDING } });
-  if (winnerSide === null) return;
-  // poolmaster-allow-computed-write: outcomes are the competition status rule's input
-  await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: matchId, sideNumber: winnerSide }, data: { outcome: MatchSideOutcome.WON } });
-  // poolmaster-allow-computed-write: outcomes are the competition status rule's input
-  await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: matchId, sideNumber: winnerSide === 1 ? 2 : 1 }, data: { outcome: MatchSideOutcome.LOST } });
-}
+/** Writes a Match's result as the feed states it, through the result writer: `winnerSide` WON, the other LOST. */
+const decide = (matchId: string, winnerSide: 1 | 2) => decideMatch(getPrisma(), matchId, winnerSide);
 
-// poolmaster-allow-computed-write: slot statuses are the rule's input, moved back and forth in orders an admin's moves cannot make
-const setSlot = (id: string, status: SeasonSlotStatus) => getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id }, data: { status } });
+let rootAdminId: string | undefined;
+/** Sets a slot's status as a root admin does (`setSlotStatusByHand`): the competition status rule's input. */
+const setSlot = async (id: string, status: SeasonSlotStatus) => {
+  rootAdminId ??= (await createTestUser({ isRootAdmin: true })).user.id;
+  await setSlotStatusByHand(getPrisma(), [id], status, rootAdminId);
+};
 const competitionRow = (id: string) => getPrisma().sportLeagueSeasonCompetition.findUniqueOrThrow({ where: { id }, select: { status: true, championParticipantId: true } });
 const phaseStatus = async (id: string) => (await getPrisma().sportLeagueSeasonPhase.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
 const findings = (seasonSlotId: string, kind: ProviderSyncFindingKind) => getPrisma().providerSyncFinding.findMany({ where: { seasonSlotId, kind }, select: { status: true } });
@@ -224,7 +225,7 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: expectDefined(real.matches[0], 'final').sides[1] });
   });
 
-  it('completes a phase only once every competition with a real slot has, a competition with none never holding it open, and takes it back when one reopens', async () => {
+  it('completes a phase only once every competition with a real slot has, a competition with none never holding it open, and takes it back when a new slot joins one', async () => {
     const fixture = await season();
     const semi = await fixture.slot(SlotKind.SEMIFINAL);
     const quarter = await fixture.slot(SlotKind.QUARTERFINAL);
@@ -244,7 +245,8 @@ describe('a Season competition\'s and phase\'s status (#2158)', () => {
     await expect(refreshAll()).resolves.toEqual({ changedCount: 0 });
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.COMPLETED);
 
-    await setSlot(semi, SeasonSlotStatus.IN_PROGRESS);
+    // The sync adds a round the competition had not scheduled yet.
+    await fixture.slot(SlotKind.FINAL);
     await refreshAll();
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.IN_PROGRESS);
   });
@@ -264,9 +266,8 @@ describe('the Season competition status reads and writes (#2158)', () => {
     const unplaced = await fixture.slot(SlotKind.FINAL);
     await expect(repository().findCompetition(fixture.playoffs)).resolves.toMatchObject({ finalSlots: [{ seasonSlotId: unplaced, sportEventId: null, matches: [] }] });
 
-    const { event, matches } = await bracketEvent(fixture, [unplaced]);
-    // poolmaster-allow-computed-write: a final with an empty side, a state the rule must read
-    await getPrisma().sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: expectDefined(matches[0], 'final').id, sideNumber: 2 }, data: { sportEventParticipantId: null } });
+    // A final whose second team is not known yet: its seat is loaded empty.
+    const { event } = await bracketEvent(fixture, [unplaced], { firstSideTwoOpen: true });
 
     const read = await repository().findCompetition(fixture.playoffs);
     expect(read?.finalSlots).toEqual([{ seasonSlotId: unplaced, sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]);
@@ -394,14 +395,14 @@ describe('a Season competition\'s champion (#2158)', () => {
     expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: null });
     expect(await findings(final, ProviderSyncFindingKind.CHAMPION_UNDETERMINED)).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
 
-    await setSlot(final, SeasonSlotStatus.COMPLETED);
+    // The feed's result for the final comes in after all; the slot stays as the admin set it.
     await decide(expectDefined(matches[0], 'final').id, 1);
     await statuses().refreshCompetition(fixture.playoffs);
     expect((await competitionRow(fixture.playoffs)).championParticipantId).toBe(expectDefined(matches[0], 'final').sides[0]);
     expect(await findings(final, ProviderSyncFindingKind.CHAMPION_UNDETERMINED)).toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
   });
 
-  it('clears the champion when the competition reopens', async () => {
+  it('clears the champion when a new slot reopens the competition', async () => {
     const fixture = await season();
     const final = await fixture.slot(SlotKind.FINAL);
     const { matches } = await bracketEvent(fixture, [final]);
@@ -409,7 +410,8 @@ describe('a Season competition\'s champion (#2158)', () => {
     await setSlot(final, SeasonSlotStatus.COMPLETED);
     await statuses().refreshCompetition(fixture.playoffs);
 
-    await setSlot(final, SeasonSlotStatus.IN_PROGRESS);
+    // The sync adds a round the competition had not scheduled yet.
+    await fixture.slot(SlotKind.SEMIFINAL);
     await expect(statuses().refreshCompetition(fixture.playoffs)).resolves.toEqual({ changedCount: 1 });
 
     expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null });

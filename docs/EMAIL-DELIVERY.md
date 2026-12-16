@@ -674,14 +674,19 @@ job per contest, in one insert (#1458); each job builds its contest's emails sec
 outside the request, so an event on hundreds of contests costs the admin's click two queries. When the
 event's picks are still open (the contest takes picks, isn't drawn, and the event hasn't reached
 its start), a moved event's email says they stay open until the new start. A moved event's email
-gives its old and new start. A cancelled event counts for nothing; a contest it leaves with no
+gives only the start it is rescheduled to, never the one it left (#3039). A cancelled event counts for nothing; a contest it leaves with no
 event to play (its only one, or the last not already cancelled) is not told, since it ends with
 no scores and its final results email says why. Which
 contests a cancellation tells is decided before the event's contests settle. Its
-subject names the change and its starts (a move, the start it left and the one it told), so a move
-back to an earlier new date is told again. Each job checks that its change still stands before it sends (#3112): a
-move whose event is back at the start it left, a cancellation whose event is no longer cancelled,
-or a tiebreaker game no longer its slot's, sends nothing.
+job carries ids only (#3039) and reads the event's start, or the tiebreaker game's, when it runs:
+two moves before it runs are one job and one email, at the latest start. A move's subject is the
+start it told and the job that told it, so a retry tells no one twice and a later move back to a
+start told before is told again. Each job checks that its change still stands before it sends (#3112): a
+move whose event is at the start these members were last told by another job (a second job for a
+move already told, or a move back to it), a cancellation whose event is no longer cancelled, or a
+tiebreaker game no longer its slot's, sends nothing. Known behaviour: a move and a move back before
+anything was told sends "rescheduled to" the original start once, since no start history is kept. A move made while that contest's job is already running queues a second job, so both can send
+"rescheduled to" the latest start.
 
 The same email tells a replaced tiebreaker game (#2016): when an event slot's tiebreaker game is
 replaced by another, by the rule or a root admin, each open or live contest covering the slot gets

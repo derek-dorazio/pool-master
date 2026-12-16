@@ -15,7 +15,9 @@ import { sportLeagueRowDefaults } from '../support/league-profiles';
 import { sportRowKeys } from '../support/sport-rows';
 import { sportPlay } from '../support/sport-play';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
-import { createSlottedEvent } from '../support/slotted-events';
+import { createEventOnSlots, createSlottedEvent } from '../support/slotted-events';
+import { testSlotIdIn, undatedSyncedSlotIdIn } from '../support/test-slots';
+import type { PrismaClient } from '@prisma/client';
 import { createMatchRow, readMatchRow } from '../support/match-rows';
 import { defineTiersByHand, valueByHand, tierSetSlot } from '../support/event-tier-sets';
 
@@ -118,7 +120,12 @@ export async function seedTiers(sportEventId: string, field: readonly { id: stri
  * each game is loaded advancing into it (the first's winner to side 2, the second's to side 1), so
  * a played game's result fills the final's side as the result writer does.
  */
-export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean }) {
+/**
+ * With `undatedRound`, the week's event also plays a later round in a slot the feed has not dated
+ * yet, as the events sync loads an event with its competition's unplayed slots: its one game has
+ * teams but no kickoff, so neither it nor its slot has a lock.
+ */
+export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false, undatedRound = false }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean; undatedRound?: boolean }) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
@@ -132,15 +139,27 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const event = await createSlottedEvent(prisma, {
-    sportLeagueId: sportLeague.id,
-    sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear()),
-    name: `Scaling Week ${suffix}`,
-    slots: [{ startsAt: startDate }],
-    // Its games are round 1's; a later round, a day after each, has none.
-    rounds,
-    status,
-  });
+  const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear());
+  const undatedSlotId = undatedRound ? await undatedSyncedSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId) : null;
+  const event = undatedSlotId === null
+    ? await createSlottedEvent(prisma, {
+      sportLeagueId: sportLeague.id,
+      sportLeagueSeasonId,
+      name: `Scaling Week ${suffix}`,
+      slots: [{ startsAt: startDate }],
+      // Its games are round 1's; a later round, a day after each, has none.
+      rounds,
+      status,
+    })
+    // A round in each slot: the dated one first.
+    : await createEventOnSlots(prisma, {
+      sportLeagueId: sportLeague.id,
+      sportLeagueSeasonId,
+      name: `Scaling Week ${suffix}`,
+      seasonSlotIds: [await testSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId, startDate, null, false), undatedSlotId],
+      rounds: 2,
+      status,
+    });
   const round = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 1 } } });
   const finalRound = withFinal ? await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: event.id, roundNumber: 2 } } }) : null;
   const finalMatch = finalRound === null ? null : await createMatchRow(prisma, {
@@ -171,5 +190,20 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
   }
   // The week's last kickoff is its tiebreaker game, as the rule the sync's bracket load queues names it (#2048).
   await applySlotTiebreakerRule(event.id);
-  return { event, games: matches, final: finalMatch === null ? null : await readMatchRow(prisma, finalMatch.id) };
+  const undated = undatedSlotId === null ? null : await undatedRoundGame(prisma, { sportLeagueId: sportLeague.id, sportEventId: event.id, seasonSlotId: undatedSlotId, suffix });
+  return { event, games: matches, final: finalMatch === null ? null : await readMatchRow(prisma, finalMatch.id), undated };
+}
+
+/** The undated round's one game: its teams set, no kickoff yet. */
+async function undatedRoundGame(prisma: PrismaClient, input: { sportLeagueId: string; sportEventId: string; seasonSlotId: string; suffix: string }) {
+  const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: input.sportEventId, eventSlot: { sportLeagueSeasonCompetitionSlotId: input.seasonSlotId } } });
+  const teams = [];
+  for (const side of ['Away', 'Home']) {
+    const participant = await prisma.participant.create({ data: { sportLeagueId: input.sportLeagueId, name: `${side} ${input.suffix} later`, participantType: 'TEAM' } });
+    teams.push((await prisma.sportEventParticipant.create({ data: { sportEventId: input.sportEventId, participantId: participant.id } })).id);
+  }
+  const game = await createMatchRow(prisma, {
+    sportEventId: input.sportEventId, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber: 1, teams: [teams[0] ?? null, teams[1] ?? null], isNeutralSite: false,
+  });
+  return { seasonSlotId: input.seasonSlotId, game };
 }

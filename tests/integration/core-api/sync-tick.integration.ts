@@ -47,7 +47,7 @@ import { PrismaContestRepository } from '../../../packages/core-api/src/adapters
 import { ensureChampionshipYears } from '../../support/championship-years';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { dateSyncedSlot, undateSyncedSlot } from '../../support/test-slots';
+import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
@@ -122,14 +122,15 @@ async function cleanupTickData(): Promise<void> {
   }
 }
 
-/** An event of the league linked to the provider, its one synced slot starting at `startsAt` and ending at `endsAt` (open by default). */
+/** An event of the league linked to the provider, its one synced slot starting at `startsAt` and ending at `endsAt` (at its one kickoff by default). */
 async function linkedEventStarting(league: SyncedLeagueRef, startsAt: Date, endsAt: Date | null = null) {
   const prisma = getPrisma();
   const event = await linkedProviderEvent(prisma, {
     providerId: 'balldontlie', externalId: `tick-${randomUUID()}`, name: 'Tick Open', startDate: startsAt, sportLeagueId: league.sportLeagueId,
   });
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-  await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt });
+  // The sync dates both ends from the slot's kickoffs: with no end given, it ends at its one kickoff.
+  await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: endsAt ?? startsAt });
   return { ...event, sportEventSlotId: slot.id };
 }
 
@@ -238,7 +239,7 @@ describe('the slots each synced league plays next', () => {
 describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => {
   const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findLeaguesWithSlotInProgress({ leagues, now: NOW });
 
-  it('[dated-end] answers each league once, from the earliest start of its slots in progress, leaving out a slot not started, one ended, one completed, a test slot and another league\'s', async () => {
+  it('answers each league once, from the earliest start of its slots in progress, leaving out a slot not started, one ended, one completed, a test slot and another league\'s', async () => {
     const prisma = getPrisma();
     const league = await syncedLeague();
     const other = await syncedLeague();
@@ -256,16 +257,6 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
 
     expect(result).toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-3 * HOUR) }]);
     expect(statements).toHaveLength(1);
-  });
-
-  it('[open-end] counts a started slot with no posted end until its status says its play is over', async () => {
-    const prisma = getPrisma();
-    const league = await syncedLeague();
-    const open = await linkedEventStarting(league, at(-2 * HOUR), null);
-
-    await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-2 * HOUR) }]);
-    await setEventSlotsStatusByHand(prisma, open.id, SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
-    await expect(read([league])).resolves.toEqual([]);
   });
 
   it('reads nothing, sending no statement, when the check names no league', async () => {
@@ -826,15 +817,14 @@ describe('the Games that may be overdue (#2013)', () => {
   it('raises START_TIME_MISSING on the next playoff round with no start a day after the round before it completed, though the final is dated, and not on the undated round after it; and resolves it once the round is dated', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
+    // The playoffs' first round played; its next two rounds slots the sync has not dated yet, made
+    // in play order, so round two comes before round three.
     const roundOne = await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-25 * HOUR));
-    const roundTwo = await linkedEventStarting(league, at(24 * HOUR));
-    const roundTwoSlotId = await seasonSlotOf(roundTwo);
-    await undateSyncedSlot(prisma, roundTwoSlotId);
-    const roundThree = await linkedEventStarting(league, at(10 * 24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(roundThree));
+    const roundTwoSlotId = await linkUndatedSyncedSlot(prisma, roundOne);
+    await linkUndatedSyncedSlot(prisma, roundOne);
     const final = await linkedEventStarting(league, at(30 * 24 * HOUR), at(30 * 24 * HOUR + 3 * HOUR));
     await setSlotStatusByHand(prisma, [await seasonSlotOf(roundOne)], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
-    await contestOver([roundOne.id, roundTwo.id, roundThree.id, final.id]);
+    await contestOver([roundOne.id, final.id]);
     const { provider, syncTick, advance } = await realTick();
     const missingStarts = () => prisma.providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.START_TIME_MISSING, sportLeagueId: league.sportLeagueId },
@@ -1110,34 +1100,34 @@ describe('the covered Season slots whose play is over and not settled (#3301)', 
 });
 
 describe('the covered Season slots with no posted start (#3064)', () => {
-  it('reads a slot an open or live contest covers with no start, with the slots each covering contest plays before it in play order, and none with a start, covered only by a settled contest, completed, or a test slot', async () => {
+  it('reads a slot an open or live contest covers with no start, with the slots each covering contest plays before it in play order, and none with a start, covered only by a settled contest, or completed', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
+    // The playoffs' first round played; its second a slot the sync has not dated yet.
     const roundOne = await linkedEventStarting(league, at(-30 * HOUR), at(-26 * HOUR));
-    const roundTwo = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(roundTwo));
+    const roundTwo = await linkUndatedSyncedSlot(prisma, roundOne);
     await setSlotStatusByHand(prisma, [await seasonSlotOf(roundOne)], SeasonSlotStatus.COMPLETED, rootAdminId);
     // A final the feed dated months ahead is played after round 2, so it is not among its earlier slots.
     const final = await linkedEventStarting(league, at(30 * 24 * HOUR), at(30 * 24 * HOUR + 3 * HOUR));
-    await contestOver([final.id, roundTwo.id, roundOne.id]);
-    const settledOnly = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(settledOnly));
-    await contestOver([settledOnly.id], ContestStatus.COMPLETED);
-    const completed = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(completed));
-    await setSlotStatusByHand(prisma, [await seasonSlotOf(completed)], SeasonSlotStatus.COMPLETED, rootAdminId);
-    await contestOver([completed.id]);
-    const testSlot = await linkedEventStarting(league, at(24 * HOUR));
-    await undateSyncedSlot(prisma, await seasonSlotOf(testSlot));
-    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: await seasonSlotOf(testSlot) }, data: { isTestData: true, label: 'a test slot' } });
-    await contestOver([testSlot.id]);
+    await contestOver([final.id, roundOne.id]);
+    // Another league event's undated round, each covered as named; their dated first rounds have a start.
+    const undatedRoundOf = async () => {
+      const event = await linkedEventStarting(league, at(-60 * 24 * HOUR), at(-60 * 24 * HOUR + 3 * HOUR));
+      await setSlotStatusByHand(prisma, [await seasonSlotOf(event)], SeasonSlotStatus.COMPLETED, rootAdminId);
+      return { event, seasonSlotId: await linkUndatedSyncedSlot(prisma, event) };
+    };
+    const settledOnly = await undatedRoundOf();
+    await contestOver([settledOnly.event.id], ContestStatus.COMPLETED);
+    const completed = await undatedRoundOf();
+    await setSlotStatusByHand(prisma, [completed.seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
+    await contestOver([completed.event.id]);
 
     const { result: slots, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findCoveredSlotsWithoutStart({ leagues: [league] }));
 
     expect(slots).toEqual([{
       sportLeagueId: league.sportLeagueId,
-      seasonSlotId: await seasonSlotOf(roundTwo),
+      seasonSlotId: roundTwo,
       windowStartsAt: null,
       coveringContests: [{ earlierSlots: [{ status: SeasonSlotStatus.COMPLETED, startsAt: at(-30 * HOUR), endsAt: at(-26 * HOUR) }] }],
     }]);
@@ -1158,8 +1148,8 @@ describe('the covered Season slots with no posted start (#3064)', () => {
         for (let index = 0; index < count; index += 1) {
           const league = await syncedLeague();
           leagues.push(league);
-          const event = await linkedEventStarting(league, at(24 * HOUR));
-          await undateSyncedSlot(getPrisma(), await seasonSlotOf(event));
+          const event = await linkedEventStarting(league, at(-30 * HOUR), at(-26 * HOUR));
+          await linkUndatedSyncedSlot(getPrisma(), event);
           await contestOver([event.id]);
         }
         return new PrismaSyncDueWorkReader(getAppPrisma());

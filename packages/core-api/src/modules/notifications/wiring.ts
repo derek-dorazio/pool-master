@@ -39,6 +39,7 @@ import type {
   ContestEntryStandingRepository,
   ContestRepository,
   ContestSquaresRepository,
+  EmailMessageRepository,
   LeagueFavoriteSportLeagueRepository,
   LeagueMembershipRepository,
   LeagueRepository,
@@ -63,6 +64,7 @@ export interface NotificationPorts {
   readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
   readonly contestEntryStandings: ContestEntryStandingRepository;
   readonly contests: ContestRepository;
+  readonly emailMessages: EmailMessageRepository;
   readonly leagueFavoriteSportLeagues: LeagueFavoriteSportLeagueRepository;
   readonly leagueMemberships: LeagueMembershipRepository;
   readonly leagues: LeagueRepository;
@@ -130,7 +132,7 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
 }
 
 /** The handlers of the contest email jobs (#1387, #1458), over `notices`. */
-export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
+export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'emailMessages' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger: FastifyBaseLogger;
 }): ContestEmailJobs {
@@ -144,6 +146,7 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
     },
     matches: ports.sportEventRoundMatches,
     slots: ports.slotTiebreakers,
+    messages: ports.emailMessages,
     ...options,
   });
 }

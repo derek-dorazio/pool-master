@@ -66,6 +66,7 @@ import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/sl
 import { createMatchRow } from '../../support/match-rows';
 import { enqueueOne } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { standingsEmailPositionHeldOpen } from '../../support/unreachable-states';
 
 // The contest-cluster ports (#247) against real Postgres: what each read returns and in what
 // order, what each write leaves behind, and that deleting a contest takes everything under it.
@@ -1720,8 +1721,7 @@ describe('StandingsEmailPositionRepository (#877, #3122)', () => {
     let placed: () => void = () => undefined;
     const holding = new Promise<void>((resolve) => { placed = resolve; });
     const first = getPrisma().$transaction(async (tx) => {
-      // poolmaster-allow-computed-write: a record held open before its commit, which record() itself cannot be paused to show
-      await tx.contestEntryStandingsEmailPosition.create({ data: { contestEntryId: leader.id, position: 1 } });
+      await standingsEmailPositionHeldOpen(tx, { contestEntryId: leader.id, position: 1 });
       placed();
       await released;
     }, { timeout: 30_000 });
@@ -1804,10 +1804,9 @@ describe('EmailMessageRepository.findLeaguesTold (#893, #1169, #2418)', () => {
 
 /** A move of `sportEventId` told to `user`, recorded `minutesAgo` minutes ago: the move's subject row carries when it was told (#1735). */
 async function toldMove(outbox: PrismaEmailMessageRepository, at: { leagueId: string; contestId: string; suffix: string }, sportEventId: string, startsAt: Date, user: string, minutesAgo: number) {
-  const previousStart = new Date('2027-06-10T12:00:00.000Z');
   const { message } = await outbox.record(skippedEmail(
     'CONTEST_EVENT_CHANGED',
-    { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: at.contestId, sportEventId, previousStart, startsAt },
+    { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: at.contestId, sportEventId, backgroundJobId: randomUUID(), startsAt },
     user,
     at.suffix,
     { leagueId: at.leagueId, contestId: at.contestId },
@@ -2402,7 +2401,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     });
     // Held until the transition has returned, so the email is seen to come from its jobs (#1448, #1458).
     const runner = integrationBackgroundJobs().runWith({
-      CONTEST_EVENT_CHANGED_EMAILS: (payload) => emailJobs.contestEventChanged(payload),
+      CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => emailJobs.contestEventChanged(payload, context),
     });
 
     await asRootAdminRequest(() => lifecycle.applySportEventStatusTransition({
@@ -2414,7 +2413,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     // The cancellation's own write decides which contests hear of it and carries one job for the
     // one contest that goes on, building no email itself (#1458).
     await expect(prisma.backgroundJob.findMany({ where: { type: 'CONTEST_EVENT_CHANGED_EMAILS' }, select: { payload: true } })).resolves.toEqual([{
-      payload: { contestId: open.id, sportEventId: event.id, change: { kind: 'CANCELLED', startsAt: event.startDate.toISOString() } },
+      payload: { contestId: open.id, sportEventId: event.id, change: { kind: 'CANCELLED' } },
     }]);
     await runner.drain();
     await deliverQueuedEmail();

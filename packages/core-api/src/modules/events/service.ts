@@ -1013,7 +1013,7 @@ export class SportEventService {
 
   /**
    * The TELL_SETTLED_EVENT_START job (#1735, #3150): tells one event's members the start the feed
-   * settled on, from the start they were last told, on the moved start's one path (a contest the
+   * settled on, on the moved start's one path (a contest the
    * held move already reopened is open, so none reopens again). The event and its told start are
    * read as they stand now: an event gone, never told of a move, or told its current start since
    * the job was queued tells nothing, and the job leaves no row. The same change told twice is one
@@ -1024,7 +1024,7 @@ export class SportEventService {
     if (event === null) return DISCARD_BACKGROUND_JOB;
     const toldStart = (await this.deps.rescheduleNotices.lastToldStarts([sportEventId])).get(sportEventId);
     if (toldStart === undefined || !isToldOtherStart(toldStart, event)) return DISCARD_BACKGROUND_JOB;
-    const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
+    const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, { membersToldRecently: false });
     if (told.jobs.length === 0) return DISCARD_BACKGROUND_JOB;
     // The job answers its follow-ups (#3152): the runner writes them with its outcome.
     return new QueuesJobs(told.jobs, () => {
@@ -1050,7 +1050,7 @@ export class SportEventService {
     // A moved start's follow-ups are written with the new start (#1464, #1946), so an edit that
     // fails tells nobody and one that lands always tells those its handlers tell.
     const told = shiftMs !== 0
-      ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, startedAt, { membersToldRecently: options.membersToldRecently })
+      ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
     // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
     const written = combineJobsForWrite(

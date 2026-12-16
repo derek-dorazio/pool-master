@@ -252,7 +252,8 @@ export async function seasonSlotOfDefinition(
     },
     select: { id: true },
   });
-  if (options.dates !== undefined) await dateSyncedSlot(prisma, seasonSlot.id, options.dates);
+  // The sync dates a slot's both ends from its kickoffs: a slot given no end ends at its one kickoff.
+  if (options.dates !== undefined) await dateSyncedSlot(prisma, seasonSlot.id, { startsAt: options.dates.startsAt, endsAt: options.dates.endsAt ?? options.dates.startsAt });
   return seasonSlot.id;
 }
 

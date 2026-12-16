@@ -9,12 +9,13 @@ import { hasSportEventStarted, SeasonSlotStatus, Sport, SportEventStatus } from 
 import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { neverOpeningDraft } from '../../../packages/core-api/src/adapters/never-opening-draft';
 import { contestCutoff, cutoffTiming } from '../../../packages/core-api/src/modules/contests/entry-window';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { linkTestSlot } from '../../support/test-slots';
+import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
+import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { refreshEventLockRows } from '../../support/lock-rows';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -54,6 +55,8 @@ const CASES: DraftCase[] = [
   { name: 'a test slot ahead', slot: { isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: new Date(NOW.getTime() + HOUR) }, event: UPCOMING_EVENT, pastCutoff: false },
 ];
 
+let rootAdminId: string | undefined;
+
 /** A draft tiered contest covering one slot of its own event, in a sport league of its own. */
 async function draftCovering(draft: DraftCase): Promise<{ contestId: string; leagueId: string }> {
   const prisma = getPrisma();
@@ -64,11 +67,17 @@ async function draftCovering(draft: DraftCase): Promise<{ contestId: string; lea
   });
   const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2025);
   const event = await prisma.sportEvent.create({ data: { sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: `Cutoff ${draft.name} ${suffix}`, ...draft.event } });
-  const seasonSlotId = await linkTestSlot(prisma, event, draft.slot.isTestData);
-  // poolmaster-allow-computed-write: each case sets the slot's state as given, combinations the sync never leaves included, to check the two cutoff readings agree on any state
-  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { status: draft.slot.status, startsAt: draft.slot.startsAt } });
-  // The lock follows the start, as the lock-time job the sync's write queues moves it; a start
-  // taken away keeps the lock it had, and a cancelled slot keeps its lock too.
+  // The slot as the case gives it: dated as the feed or the admin dated it, or not yet dated by the
+  // feed, and moved by a root admin to the case's status.
+  const { startsAt } = draft.slot;
+  const seasonSlotId = startsAt === null
+    ? await undatedSyncedSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId)
+    : await testSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId, startsAt, new Date(startsAt.getTime() + 3 * HOUR), draft.slot.isTestData);
+  await prisma.sportEventSlot.create({ data: { sportEventId: event.id, sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: seasonSlotId } });
+  rootAdminId ??= (await createTestUser({ isRootAdmin: true })).user.id;
+  await setSlotStatusByHand(prisma, [seasonSlotId], draft.slot.status, rootAdminId);
+  // The lock follows the start, as the lock-time job the sync's write queues moves it; a slot with
+  // no start has none, and a cancelled slot keeps its lock.
   await refreshEventLockRows(prisma, [event.id]);
   const league = await prisma.league.create({ data: { cupName: 'Cutoff Cup', leagueCode: `CUT${suffix.toUpperCase()}`, name: `Cutoff League ${suffix}` } });
   const contest = await prisma.contest.create({

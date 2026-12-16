@@ -39,7 +39,6 @@ import { ESLint } from 'eslint';
 import plugin from '../eslint-rules/index.mjs';
 import { githubIssueState } from './check-flaky-tests.mjs';
 import * as balldontlieLeagueNames from './check-balldontlie-league-names.mjs';
-import * as computedTestWrites from './check-computed-test-writes.mjs';
 
 const PLUGIN_PREFIX = 'poolmaster';
 const MARKER_PREFIX = 'poolmaster-allow-';
@@ -59,7 +58,6 @@ const WAITS_ON_WORDS = /\(\s*waits? on\b|waits? on\s+#?\d/i;
 const WAITS_ON_HINT = '"(waits on #<issue>)"';
 
 const SCRIPT_OWNERS = [
-  ['scripts/check-computed-test-writes.mjs', computedTestWrites],
   ['scripts/check-balldontlie-league-names.mjs', balldontlieLeagueNames],
 ];
 

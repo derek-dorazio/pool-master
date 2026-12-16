@@ -75,8 +75,9 @@ function queued(world: Named, overrides: Partial<QueuedRecord> = {}): QueuedReco
   };
 }
 
-function move(world: Named, sportEventId: string, startsAt: Date): EmailMessageRecord {
-  const about: EmailSubject = { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: world.contestId, sportEventId, previousStart: DUE, startsAt };
+/** A move of `sportEventId` to `startsAt` told by the job `backgroundJobId` (#3039), by default a job of its own. */
+function move(world: Named, sportEventId: string, startsAt: Date, backgroundJobId: string = randomUUID()): EmailMessageRecord {
+  const about: EmailSubject = { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: world.contestId, sportEventId, backgroundJobId, startsAt };
   return queued(world, { templateKey: 'CONTEST_EVENT_CHANGED', about, contestId: world.contestId });
 }
 
@@ -343,6 +344,21 @@ describeRepositoryContract<OutboxWorld>(
         await recorded(w.messages, move(w, w.sportEventId, minutesAfterDue(60)));
         await recorded(w.messages, move(w, w.sportEventId, minutesAfterDue(120)));
         expect(await w.messages.findLastToldStarts([w.sportEventId, w.otherSportEventId])).toEqual(new Map([[w.sportEventId, minutesAfterDue(120)]]));
+      });
+    });
+
+    describe('EmailMessageRepository.findLastToldStartOfContest', () => {
+      it('answers the start the contest was last told its event moved to by any job but the one asked, and nothing for a contest never told (#3039)', async () => {
+        const w = world();
+        const [first, second] = [randomUUID(), randomUUID()];
+        await recorded(w.messages, move(w, w.sportEventId, minutesAfterDue(60), first));
+        await recorded(w.messages, move(w, w.sportEventId, minutesAfterDue(120), second));
+        const asked = { contestId: w.contestId, sportEventId: w.sportEventId };
+        expect(await w.messages.findLastToldStartOfContest({ ...asked, exceptBackgroundJobId: randomUUID() })).toEqual(minutesAfterDue(120));
+        expect(await w.messages.findLastToldStartOfContest({ ...asked, exceptBackgroundJobId: second })).toEqual(minutesAfterDue(60));
+        expect(await w.messages.findLastToldStartOfContest({ ...asked, exceptBackgroundJobId: first })).toEqual(minutesAfterDue(120));
+        expect(await w.messages.findLastToldStartOfContest({ contestId: randomUUID(), sportEventId: w.sportEventId, exceptBackgroundJobId: first })).toBeUndefined();
+        expect(await w.messages.findLastToldStartOfContest({ ...asked, sportEventId: w.otherSportEventId, exceptBackgroundJobId: first })).toBeUndefined();
       });
     });
 
