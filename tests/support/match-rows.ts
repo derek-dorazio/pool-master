@@ -157,6 +157,12 @@ async function matchPlaceOf(prisma: PrismaClient, id: string) {
   return { sportEventId: match.sportEventId, place: { roundNumber: match.sportEventRound.roundNumber, matchNumber: match.matchNumber } };
 }
 
+/** Decides the match of `id` through the result writer, `winnerSideNumber` winning 1-0. */
+export async function decideMatch(prisma: PrismaClient, id: string, winnerSideNumber: 1 | 2): Promise<void> {
+  const { sportEventId, place } = await matchPlaceOf(prisma, id);
+  await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber, sides: [{ sideNumber: winnerSideNumber, score: 1 }, { sideNumber: winnerSideNumber === 1 ? 2 : 1, score: 0 }] });
+}
+
 /** Decides each match of `ids` through the result writer, side 1 winning 1-0. */
 export async function decideMatches(prisma: PrismaClient, ids: readonly string[]): Promise<void> {
   for (const id of ids) {

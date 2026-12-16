@@ -19,6 +19,7 @@ import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, tear
 import { DAY, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { contestOnEvents } from '../../support/contest-rows';
 import { rowLocksOver } from '../../support/lock-code';
+import { writeSettledStandings } from '../../support/settled-standings';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -162,8 +163,8 @@ describe('notification batch reads (#1336)', () => {
     const squad = (index: number) => expectDefined(squads[index]).id;
     const place = async (contestId: string, squadIndex: number, entryNumber: number, name: string, position: number) => {
       const entry = await prisma.contestEntry.create({ data: { contestId, squadId: squad(squadIndex), entryNumber, name } });
-      // poolmaster-allow-computed-write: settled places are the notification read's input, not its subject
-      await prisma.contestEntryStanding.create({ data: { contestId, contestEntryId: entry.id, position, displayPosition: String(position), scoredPickCount: 0, settledAt: new Date() } });
+      // Settled places are the notification read's input, not its subject.
+      await writeSettledStandings(prisma, contestId, [{ contestEntryId: entry.id, position }]);
     };
     await place(tied.id, 0, 2, 'Azalea', 1);
     await place(tied.id, 1, 1, 'Magnolia', 1);

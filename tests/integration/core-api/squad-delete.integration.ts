@@ -39,6 +39,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
+import { writeSettledStandings } from '../../support/settled-standings';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -115,8 +116,8 @@ async function seedLeagueWithContestHistory() {
         isAutoPicked: false,
       },
     });
-    // poolmaster-allow-computed-write: a settled standing the squad's delete must remove; how it was settled is not the subject
-    await prisma.contestEntryStanding.create({ data: { contestId: contest.id, contestEntryId: entry.id, position: 1, scoredPickCount: 1, settledAt: new Date() } });
+    // A settled standing the squad's delete must remove; how it was settled is not the subject.
+    await writeSettledStandings(prisma, contest.id, [{ contestEntryId: entry.id, position: 1, displayPosition: null, scoredPickCount: 1 }]);
     return entry;
   };
   const ownerEntry = await seedEntry(ownerSquad.id);

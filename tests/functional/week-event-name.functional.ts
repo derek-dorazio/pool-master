@@ -44,7 +44,7 @@ async function weekEvents() {
   await database.sportLeagueCompetition.updateMany({ where: { sportLeagueId: league.id }, data: { eventGrouping: 'EVENT_PER_SLOT' } });
   const eventOn = async (name: string | null, seasonSlotId: string, startDate: string) => {
     // The sync dates the week's slot from its games, and the event takes its dates from the slot.
-    await dateSyncedSlot(database, seasonSlotId, { startsAt: new Date(startDate), endsAt: null });
+    await dateSyncedSlot(database, seasonSlotId, { startsAt: new Date(startDate), endsAt: new Date(startDate) });
     return (await createEventOnSlots(database, { name, sportLeagueId: league.id, sportLeagueSeasonId: seasonId, seasonSlotIds: [seasonSlotId] })).id;
   };
   const week5 = await eventOn(null, await slotOf(5), '2027-10-07T00:15:00.000Z');

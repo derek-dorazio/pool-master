@@ -39,6 +39,7 @@ import { RunAgainLater } from '../../../packages/core-api/src/modules/background
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { rowLocksOver } from '../../support/lock-code';
 import { eventsReadBy } from '../../support/event-read-id';
+import { playerStatOnAnotherMatchSide } from '../../support/unreachable-states';
 
 /** The event the box score reads are asked for, and the id it is read by: the box scores are the subject, not the event. */
 const EVENT_ID = '3d0b6a52-7c1e-4f48-9a2b-5e6f7a8b9c0d';
@@ -211,8 +212,7 @@ describe('a Game\'s box score', () => {
     const prisma = getPrisma();
     const otherSide = await prisma.sportEventRoundMatchSide.findFirstOrThrow({ where: { sportEventRoundMatchId: games[1].sportEventRoundMatchId }, select: { id: true } });
 
-    // poolmaster-allow-computed-write: a row naming another Match's side, which the database's key refuses
-    await expect(prisma.sportEventRoundMatchGamePlayerStat.create({ data: { sportLeagueId: league.id, sportEventRoundMatchId: games[0].sportEventRoundMatchId, sportEventRoundMatchGameId: games[0].id, sportEventRoundMatchSideId: otherSide.id, participantId: roster[0].id, stat: SportStat.PASSING_YARDS, value: 1 } })).rejects.toThrow(/sport_event_round_match_game_player_stats_side_fkey/);
+    await expect(playerStatOnAnotherMatchSide(prisma, { sportLeagueId: league.id, sportEventRoundMatchId: games[0].sportEventRoundMatchId, sportEventRoundMatchGameId: games[0].id, sportEventRoundMatchSideId: otherSide.id, participantId: roster[0].id, stat: SportStat.PASSING_YARDS, value: 1 })).rejects.toThrow(/sport_event_round_match_game_player_stats_side_fkey/);
   });
 
   it('replaces the same Game\'s stat rows from two overlapping writes, one after the other, leaving one write\'s whole set', async () => {

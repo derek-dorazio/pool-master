@@ -29,6 +29,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { endOfAnswer } from '../../support/job-answers';
 import { selectSyncProvider } from '../../support/league-sync';
+import { reopenChampionshipYears } from '../../support/teardown-writes';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -227,8 +228,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
 
   // The years are global rows no test cleanup removes, so a run settled earlier must not leave this one's years settled.
   beforeEach(async () => {
-    // poolmaster-allow-computed-write: resets global year rows an earlier run settled; teardown of shared rows, not test data
-    await getPrisma().championshipYear.updateMany({ where: { id: { in: [YEAR - 1, YEAR, YEAR + 1, YEAR + 2, YEAR + 3, YEAR + 4] } }, data: { status: 'OPEN', settledAt: null } });
+    await reopenChampionshipYears(getPrisma(), [YEAR - 1, YEAR, YEAR + 1, YEAR + 2, YEAR + 3, YEAR + 4]);
   });
 
   // The CHECK_CHAMPIONSHIP_YEAR job's check of one year, as if run at `now`.
