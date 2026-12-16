@@ -204,6 +204,12 @@ afterAll(async () => {
   await disconnectFunctionalPrisma();
 });
 
+
+/** A one-kickoff slot's dates as the sync writes them, its kickoff a minute ago: it starts and ends there. */
+function kickedOffAMinuteAgo() {
+  const at = new Date(Date.now() - 60_000);
+  return { startsAt: at, endsAt: at };
+}
 describe('SDK Functional: Contests and Entries', () => {
   it('creates a template-first managed contest as a draft that becomes entry-ready once the commissioner opens it', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({
@@ -1266,7 +1272,7 @@ describe('SDK Functional: Contests and Entries', () => {
     // The slot's posted start passing is what starts it (#3010), its status alone no longer does: the
     // sync dates it a minute ago. Picks show once the slot's lock passes (#3078), which the lock-time
     // job works out from that start.
-    await dateSyncedSlot(prisma, (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: sportEvent.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId, { startsAt: new Date(Date.now() - 60_000), endsAt: null });
+    await dateSyncedSlot(prisma, (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: sportEvent.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId, kickedOffAMinuteAgo());
     await prisma.contest.update({
       where: { id: contestId },
       data: { status: ContestStatus.ACTIVE },
@@ -1408,7 +1414,7 @@ describe('SDK Functional: Contests and Entries', () => {
     // The slot's posted start passing is what starts it (#3010), its status alone no longer does: the
     // sync dates it a minute ago. Picks show once the slot's lock passes (#3078), which the lock-time
     // job works out from that start.
-    await dateSyncedSlot(prisma, (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: sportEvent.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId, { startsAt: new Date(Date.now() - 60_000), endsAt: null });
+    await dateSyncedSlot(prisma, (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: sportEvent.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId, kickedOffAMinuteAgo());
     await prisma.contest.update({
       where: { id: contestId },
       data: { status: ContestStatus.ACTIVE },

@@ -11,7 +11,7 @@ import { PrismaSportEventRoundMatchRepository } from '../../../packages/core-api
 import { PrismaContestResettleRepository } from '../../../packages/core-api/src/adapters/prisma-contest-resettle-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
-import { createMatchRow, readMatchRow } from '../../support/match-rows';
+import { createMatchRow, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { contestOnEvents } from '../../support/contest-rows';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get } from '../list-route-seeds';
@@ -339,8 +339,8 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
     // The feed adds a game to week 1 late: the slot's games no longer complete it.
     const played = await readMatchRow(prisma, corrected.game.id);
     const lateId = (await createMatchRow(prisma, {
-      sportEventId: corrected.event.id, sportEventRoundId: played.sportEventRoundId, matchNumber: GAMES_PER_WEEK + 1, isNeutralSite: false,
-      teams: played.sides.map((side) => expectDefined(side.sportEventParticipantId, 'team')),
+      sportEventId: corrected.event.id, sportEventRoundId: played.sportEventRoundId, sportEventSlotId: (await getPrisma().sportEventRound.findUniqueOrThrow({ where: { id: played.sportEventRoundId }, select: { sportEventSlotId: true } })).sportEventSlotId, matchNumber: GAMES_PER_WEEK + 1, isNeutralSite: false,
+      teams: [rowSideTeam(played, 1), rowSideTeam(played, 2)],
     })).id;
     await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
     await drainBackgroundJobs();

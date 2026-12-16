@@ -31,7 +31,7 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents } from '../../support/contest-rows';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
-import { cancelMatches, createMatchRow, decideMatches, readMatchRow } from '../../support/match-rows';
+import { cancelMatches, createMatchRow, decideMatches, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { rowLocksOver } from '../../support/lock-code';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
@@ -172,8 +172,8 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     // The feed adds a game to the week after it completed: the slot's Matches no longer complete it.
     const played = await readMatchRow(getPrisma(), expectDefined(matchIds[0], 'match'));
     await createMatchRow(getPrisma(), {
-      sportEventId: event.id, sportEventRoundId: played.sportEventRoundId, matchNumber: matchIds.length + 1, isNeutralSite: false,
-      teams: played.sides.map((side) => expectDefined(side.sportEventParticipantId, 'team')),
+      sportEventId: event.id, sportEventRoundId: played.sportEventRoundId, sportEventSlotId: (await getPrisma().sportEventRound.findUniqueOrThrow({ where: { id: played.sportEventRoundId }, select: { sportEventSlotId: true } })).sportEventSlotId, matchNumber: matchIds.length + 1, isNeutralSite: false,
+      teams: [rowSideTeam(played, 1), rowSideTeam(played, 2)],
     });
     await expect(service().refreshSlots([event.id])).resolves.toMatchObject({ changedCount: 0, movedCompetitionIds: [] });
     await service().refreshSlots([event.id]);

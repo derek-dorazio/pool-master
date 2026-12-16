@@ -201,7 +201,7 @@ async function startSlotsAtEventStarts(prisma: ReturnType<typeof getPrisma>): Pr
     select: { sportLeagueSeasonCompetitionSlotId: true, sportEvent: { select: { startDate: true } } },
   });
   for (const slot of slots) {
-    await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt: slot.sportEvent.startDate, endsAt: null });
+    await dateSyncedSlot(prisma, slot.sportLeagueSeasonCompetitionSlotId, { startsAt: slot.sportEvent.startDate, endsAt: slot.sportEvent.startDate });
   }
 }
 
@@ -871,8 +871,10 @@ describe('mock contest feed provider event-first verification', () => {
       displayName: 'Golf Live E2E Root Admin',
       isRootAdmin: true,
     });
+    let syncClock: Date | null = null;
     const providerService = new IngestionService({
-      now: () => new Date(),
+      // The test's clock: now, until the rerun below moves it to just after the event's end.
+      now: () => syncClock ?? new Date(),
       registry,
       sportEvents: new PrismaSportEventRepository(getAppPrisma()),
       syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
@@ -1037,6 +1039,10 @@ describe('mock contest feed provider event-first verification', () => {
     expect(completedLiveCandidates.map((live) => live.sportEventId)).not.toContain(event.id);
 
     provider.pinEventState(eventExternalId, 'golf-completed');
+    // The feed's tournament is dated in the past: the rerun comes an hour after the event's end, inside
+    // its provider's correction window, as a correction from the feed would.
+    const { endDate } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: await linkedEventId(eventExternalId) }, select: { endDate: true } });
+    syncClock = new Date(expectDefined(endDate, 'end').getTime() + 60 * 60_000);
     const rerunCompletedDetail = await providerService.syncSportEvent(await linkedEventId(eventExternalId), [ProviderSyncKind.FIELD], rootAdmin.user.id, rootAdmin.user.email);
     await waitForProviderSyncRuns(rerunCompletedDetail.syncRuns.map((run) => run.id));
     await expect(prisma.contestEntryStanding.count({

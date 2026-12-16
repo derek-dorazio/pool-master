@@ -182,21 +182,11 @@ export async function undatedSyncedSlotIdIn(prisma: PrismaClient | Prisma.Transa
 export async function dateSyncedSlot(
   prisma: PrismaClient | Prisma.TransactionClient,
   seasonSlotId: string,
-  dates: { startsAt: Date; endsAt: Date | null },
+  dates: { startsAt: Date; endsAt: Date },
 ): Promise<void> {
   await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { id: true } });
-  if (dates.endsAt === null) {
-    await prisma.sportLeagueSeasonCompetitionSlot.update({
-      where: { id: seasonSlotId },
-      // poolmaster-allow-computed-write: a start with its end still open; the sync's write dates both ends from its games' kickoffs, and tests read the open end
-      data: { startsAt: dates.startsAt, endsAt: null },
-    });
-  } else {
-    if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-    await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({
-      eventSlots: [], slotDates: [{ seasonSlotId, startsAt: dates.startsAt, endsAt: dates.endsAt }], confirmedWindows: [],
-    });
-  }
+  if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
+  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, ...dates }], confirmedWindows: [] });
   // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
   await refreshSlotLockRows(prisma, seasonSlotId);
 }
