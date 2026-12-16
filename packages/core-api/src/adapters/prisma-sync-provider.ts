@@ -8,11 +8,11 @@ import type { Prisma } from '@prisma/client';
 import { providerSourceIdOf, type ProviderConnection, type ProviderLeagueWithProvider, type SportLeagueFeedMapping, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
 /** A sport league's selected provider mapping with its provider league and that league's provider. */
-const SELECTED_MAPPING_SELECT = {
+export const SELECTED_MAPPING_SELECT = {
   id: true,
   providerLeagueId: true,
   providerLeague: {
-    select: { id: true, code: true, name: true, statCorrectionHours: true, provider: { select: { id: true, code: true, name: true, isEnabled: true, syncStart: true } } },
+    select: { id: true, code: true, name: true, statCorrectionHours: true, provider: { select: { id: true, code: true, name: true, isEnabled: true, hasPlayerStats: true, syncStart: true } } },
   },
 } satisfies Prisma.SportLeagueProviderMappingSelect;
 
@@ -32,6 +32,7 @@ export function toSelectedProviderMapping(mapping: SelectedMappingRow | null): S
     providerRowId: league.provider.id,
     providerIsEnabled: league.provider.isEnabled,
     providerSyncStart: league.provider.syncStart,
+    providerHasPlayerStats: league.provider.hasPlayerStats,
     providerId: providerSourceIdOf(league.provider.code),
   };
 }
@@ -106,6 +107,7 @@ export function toFeedMapping(mapping: FeedMappingRow): SportLeagueFeedMapping {
     providerRowId: provider.id,
     providerIsEnabled: provider.isEnabled,
     providerSyncStart: provider.syncStart,
+    providerHasPlayerStats: provider.hasPlayerStats,
     providerId: providerSourceIdOf(provider.code),
     providerLeague,
   };

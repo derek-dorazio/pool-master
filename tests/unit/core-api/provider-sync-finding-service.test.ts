@@ -43,6 +43,7 @@ import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ing
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
@@ -179,7 +180,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
   const logger = fakeLogger();
   const deps: ProviderSyncFindingServiceDeps = {
     repository: table.repository,
-    providers: { all: () => [PROVIDER] },
+    providers: providerRowsReading([PROVIDER]),
     participants: {
       findById: async (id) => (id === 'participant-1' ? participant() : id === 'elsewhere' ? participant({ id, sportLeagueId: 'league-2', name: 'Kai Moss' }) : null),
       bindProviderMapping: async (participantId, providerId, externalId) => {
@@ -434,7 +435,7 @@ describe('ProviderSyncFindingService raising', () => {
 
   it('resolves every Provider\'s missing webhook secret findings in one statement, however many Providers there are, each keeping the leagues it still syncs (#3150)', async () => {
     const other = { ...PROVIDER, id: 'provider-other', code: 'OTHER' as typeof PROVIDER.code };
-    const { findings, table } = service({ providers: { all: () => [PROVIDER, other] } });
+    const { findings, table } = service({ providers: providerRowsReading([PROVIDER, other]) });
 
     await findings.checkWebhookSecrets({
       syncedLeagues: [buildSportLeague({ id: 'nfl', selectedProviderMapping: buildProviderMapping({ providerCode: PROVIDER.code }) })],

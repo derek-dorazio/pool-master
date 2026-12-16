@@ -36,7 +36,7 @@ function service(overrides: Partial<IngestionService> = {}) {
   const defaults = {
     listProviders: jest.fn((..._args: unknown[]) => Promise.resolve<ProviderSummary[]>([{
       providerId: 'feed', providerName: 'Feed', status: null, errorRate: null, lastEventAt: null, activeEventCount: 0, requestsPerMinute: null,
-      webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: null,
+      webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...balldontlieTestProvider(), webhookSecretSet: false },
     }])),
     getSyncRun: jest.fn((..._args: unknown[]) => Promise.resolve({ ...run, details: null })),
     syncSportEvent: jest.fn((..._args: unknown[]) => Promise.resolve({ sport: Sport.GOLF, eventId: 'e1', requestedKinds: ['SCORES'], submittedAt: AT, syncRuns: [run] })),

@@ -86,7 +86,6 @@ function setup({
     jobs: { enqueueAll: jest.fn(), enqueueReturning: jest.fn(), requeueFailed: jest.fn() },
     currentStart: () => ({ trigger: JobTrigger.SCHEDULE }),
     now: () => NOW,
-    providerIdOf: (code) => providers.find((provider) => provider.code === code)?.id,
   });
   queue.wakes({ wake });
   const documents = {
@@ -148,7 +147,7 @@ describe('ProviderDocumentService.load', () => {
 
     await load(eventsDocumentWire());
 
-    expect(stored[0].jobs[0]).toMatchObject({ start: { trigger: JobTrigger.ADMIN, startedByUserId: ADMIN }, providerId: POOLMASTER_TEST_PROVIDER_ID });
+    expect(stored[0].jobs[0]).toMatchObject({ start: { trigger: JobTrigger.ADMIN, startedByUserId: ADMIN } });
   });
 
   it('queues one roster sync for a league, however many of its Seasons the provider names by the document\'s id', async () => {

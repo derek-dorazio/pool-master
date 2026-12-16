@@ -35,7 +35,7 @@ const PAGE_MAPPING = {
   ...SYNCED_TO_BALLDONTLIE,
   providerLeague: {
     ...SYNCED_TO_BALLDONTLIE.providerLeague,
-    provider: { ...SYNCED_TO_BALLDONTLIE.providerLeague.provider, syncStart: ProviderSyncStart.SCHEDULED, namesOurKeys: false },
+    provider: { ...SYNCED_TO_BALLDONTLIE.providerLeague.provider, syncStart: ProviderSyncStart.SCHEDULED, namesOurKeys: false, isEnabled: true, webhooksEnabled: false },
     syncExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }],
   },
 };
@@ -79,6 +79,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
     const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
 
     expect(facts).toEqual({ league: { id: 'tour', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', autoReleaseDaysBeforeStart: 7, tierSources: ['ODDS', 'SEED'],
+        syncProviderSwitch: { code: 'BALLDONTLIE', isEnabled: true, webhooksEnabled: false },
         syncProvider: { providerId: 'provider-bdl', providerLeagueId: 'provider-league-pga', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 30 }] },
       }, latestRuns: [], syncsRoster: false, readsBoxScores: false });
     expect(prisma.providerSyncRun.findMany).not.toHaveBeenCalled();

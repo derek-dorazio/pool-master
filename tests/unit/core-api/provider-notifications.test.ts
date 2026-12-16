@@ -1,4 +1,4 @@
-import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeague, HomeAway, ProviderSyncStart } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeagueProviderMapping, HomeAway, ProviderSyncStart } from '@poolmaster/shared/domain';
 import type { GameIdScope, ProviderMappedGame, GameNotifiedEventQuery, ProviderIdNotifiedEventQuery, ProviderNotifiedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
@@ -9,7 +9,7 @@ import {
 } from '../../../packages/core-api/src/modules/ingestion/provider-notifications';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { fakeLogger } from '../../support/fake-logger';
-import { buildSportLeague } from '../../factories';
+import { buildEventSyncedLeague } from '../../factories';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 
 const NOW = new Date('2026-11-15T18:00:00.000Z');
@@ -57,13 +57,13 @@ const MAPPED_GAME: ProviderMappedGame = {
 };
 
 /** Two synced leagues: the NFL, synced from the provider's `nfl`, and one from another of its leagues. */
-const syncedFrom = (providerLeagueCode: string): SportLeague['selectedProviderMapping'] => ({
+const syncedFrom = (providerLeagueCode: string): SportLeagueProviderMapping => ({
   id: `mapping-${providerLeagueCode}`, providerLeagueId: `provider-league-${providerLeagueCode}`, providerLeagueCode, providerLeagueName: providerLeagueCode.toUpperCase(),
-  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerSyncStart: ProviderSyncStart.SCHEDULED, providerId: 'balldontlie',
+  providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerId: 'balldontlie',
 });
 const SYNCED_LEAGUES = [
-  buildSportLeague({ id: 'league-nfl', selectedProviderMapping: syncedFrom('nfl') }),
-  buildSportLeague({ id: 'league-nba', selectedProviderMapping: syncedFrom('nba') }),
+  buildEventSyncedLeague({ id: 'league-nfl', selectedProviderMapping: syncedFrom('nfl') }),
+  buildEventSyncedLeague({ id: 'league-nba', selectedProviderMapping: syncedFrom('nba') }),
 ];
 
 function setup(

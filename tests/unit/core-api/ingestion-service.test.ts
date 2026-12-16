@@ -16,6 +16,7 @@ import { reg } from '../../support/provider-places';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedScope } from '../../support/balldontlie-feed-scope';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { providerRowsReading } from '../../support/provider-rows-reading';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'jobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
@@ -25,7 +26,7 @@ function ports(overrides: Partial<Omit<IngestionPorts, 'syncRuns'>> & { syncRuns
     sportEvents: fakeSportEventRepo(),
     jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: syncRuns.jobs, currentStart: testCurrentJobStart }),
     sportLeagues: { findEventSynced: () => Promise.resolve([]) },
-    providerSettings: { all: () => [] },
+    providerSettings: providerRowsReading([]),
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     ...overrides,

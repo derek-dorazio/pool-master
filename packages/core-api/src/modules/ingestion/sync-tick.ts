@@ -33,7 +33,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, LiveEventView, SportLeagueRepository, SyncDueWorkReader, UnitOfWork } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, EventSyncedLeague, LiveEventView, SportLeagueRepository, SyncDueWorkReader, UnitOfWork } from '@poolmaster/shared/db';
 import {
   BackgroundJobType,
   fieldWindowEventIds,
@@ -41,11 +41,11 @@ import {
   isSyncDue,
   playUnderwaySince,
   ProviderSyncKind,
+  syncsOnSchedule,
+  ProviderWebhookEventSet,
   SYNC_TICK_MS,
   syncSeasonStateOf,
   type BackgroundJobRequest,
-  type ProviderCode,
-  type SportLeague,
   type SyncSeasonState,
 } from '@poolmaster/shared/domain';
 import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
@@ -64,18 +64,19 @@ import type { EventSyncKind } from './core/sync-orchestrator';
 import type { ProviderRegistry } from './core/provider-registry';
 
 /**
- * How the tick paces the scores of providers that send webhook notifications (#1499). Each
- * notification syncs its event within a minute, so the tick is only their safety net: it syncs each
+ * How the tick paces the scores of one provider that sends webhook notifications (#1499). Each
+ * notification syncs its event within a minute, so the tick is only its safety net: it syncs each
  * such event every `pollIntervalMs`, one played as a FIELD (a golf round) every
  * `roundPollIntervalMs`, and warns when play has gone on for its provider league's quiet window
  * with no notification. Other providers' events keep the SCORES interval.
  */
-export interface NotifiedProviderCadence {
-  /** The providers sending notifications, by the id their feeds carry. */
-  providerIds: readonly string[];
+export interface NotifiedProviderPace {
   pollIntervalMs: number;
   roundPollIntervalMs: number;
 }
+
+/** Each provider sending notifications, by the id its feeds carry, with its own pace from its row. */
+export type NotifiedProviderCadence = ReadonlyMap<string, NotifiedProviderPace>;
 
 const LOCK_KEY = 'sync-tick';
 /** One hour, for the stat correction window's hours. */
@@ -88,34 +89,8 @@ export interface SyncTickOptions {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
-  /** Read each tick, so a change to a Provider row takes effect (#1997); undefined while no provider sends webhooks. */
-  notifiedProviderCadence: () => NotifiedProviderCadence | undefined;
-  /**
-   * How long an event of a provider league (`providerLeagues.id`) may be in play with nothing
-   * from its provider before the tick says so: its Provider row's `quietAfterMinutes`, read each
-   * tick. Zero says never.
-   */
-  quietAfterMs: (providerLeagueId: string) => number;
-  /**
-   * Whether a provider league (`providerLeagues.id`) is notified at all: a league that subscribes
-   * to no webhook events (its set is NONE, #2045) keeps the SCORES interval and is never warned
-   * quiet for want of a notification, however its provider's other leagues are paced.
-   */
-  leagueSendsNotifications: (providerLeagueId: string) => boolean;
-  /**
-   * How long after a contest picking players settles a provider league's (`providerLeagues.id`)
-   * box scores are still read, in hours: its Provider row's `statCorrectionHours`, read each tick
-   * (#2026). Undefined for a league no Provider row has, whose box scores stop at settlement.
-   */
-  statCorrectionHours: (providerLeagueId: string) => number | undefined;
-  /** Whether a provider's plan includes player stats: its Provider row's `hasPlayerStats`, read each tick (#2026). */
-  providerHasPlayerStats: (providerCode: ProviderCode) => boolean;
-  /**
-   * Whether the clock starts a provider's syncs: its Provider row's `syncStart` is SCHEDULED, read
-   * each tick (#3282). A provider whose syncs start when a document is loaded is queued nothing
-   * here but its findings check; Sync now and a load start its syncs.
-   */
-  providerSyncsOnSchedule: (providerCode: ProviderCode) => boolean;
+  /** Read each tick, so a change to a Provider row takes effect (#1997); empty while no provider sends webhooks. */
+  notifiedProviderCadence: () => Promise<NotifiedProviderCadence>;
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;
   jobLock: JobLock;
@@ -125,14 +100,22 @@ export interface SyncTickOptions {
   logger?: FastifyBaseLogger;
 }
 
-/** A synced league the tick queues for, with what its jobs name. */
+/**
+ * A synced league the tick queues for, with what its jobs name and its pace, read with the league
+ * each tick (#3384), so a change to a Provider row takes effect on the next tick.
+ */
 interface TickLeague extends SyncedLeagueMapping {
-  /** The provider league's quiet window, read once per tick. */
+  /**
+   * How long one of its events may be in play with nothing from its provider before the tick
+   * says so: its provider league's `quietAfterMinutes`.
+   */
   quietAfterMs: number;
-  /** Whether the provider league subscribes to webhook events. */
+  /**
+   * Whether its provider league is notified at all: a league that subscribes to no webhook events
+   * (its set is NONE, #2045) keeps the SCORES interval and is never warned quiet for want of a
+   * notification, however its provider's other leagues are paced.
+   */
   sendsNotifications: boolean;
-  /** The provider league's stat correction window in hours, read once per tick; undefined when no Provider row has the league. */
-  statCorrectionHours: number | undefined;
   /** Which of its kind's intervals each sync takes. */
   seasonState: SyncSeasonState;
 }
@@ -178,8 +161,9 @@ export class SyncTick {
     const synced = this.syncedLeagues(await this.options.sportLeagues.findEventSynced());
     if (synced.length === 0) return 0;
     const everyLeague = await this.withSeasonStates(synced, now, config.seasonLeadDays);
-    // Only a provider the clock starts has syncs due by it (#3282); every synced league's findings are still checked.
-    const leagues = everyLeague.filter((league) => this.options.providerSyncsOnSchedule(league.providerCode));
+    // Only a provider the clock starts (its `syncStart` is SCHEDULED) has syncs due by it (#3282); every synced
+    // league's findings are still checked. Sync now and a load start an ON_LOAD provider's syncs.
+    const leagues = everyLeague.filter((league) => syncsOnSchedule(league.pace.provider.syncStart));
     const [events, field, scores, rosters, boxScores] = await Promise.all([
       config.EVENTS.enabled ? this.eventsJobs(leagues, intervalFor(config.EVENTS), now) : [],
       this.fieldJobs(leagues, intervalFor(config.FIELD), now),
@@ -207,12 +191,11 @@ export class SyncTick {
   }
 
   /** Each active league synced from a provider running here (#2073), with its provider league's settings. */
-  private syncedLeagues(leagues: readonly SportLeague[]): Array<Omit<TickLeague, 'seasonState'>> {
+  private syncedLeagues(leagues: readonly EventSyncedLeague[]): Array<Omit<TickLeague, 'seasonState'>> {
     return syncedLeagueMappings(leagues, this.options.registry.builtCodes()).map((league) => ({
       ...league,
-      quietAfterMs: this.options.quietAfterMs(league.providerLeagueId),
-      sendsNotifications: this.options.leagueSendsNotifications(league.providerLeagueId),
-      statCorrectionHours: this.options.statCorrectionHours(league.providerLeagueId),
+      quietAfterMs: league.pace.quietAfterMinutes * 60_000,
+      sendsNotifications: league.pace.webhookEventSet !== ProviderWebhookEventSet.NONE,
     }));
   }
 
@@ -223,7 +206,7 @@ export class SyncTick {
    */
   private findingsJobs(leagues: readonly TickLeague[]): BackgroundJobRequest[] {
     const providerCodes = new Set(leagues.map((league) => league.providerCode));
-    return [...providerCodes].map((providerCode) => checkProviderFindingsJob(this.options.jobs, { providerCode }, { start: SCHEDULE_START, providerCode }));
+    return [...providerCodes].map((providerCode) => checkProviderFindingsJob(this.options.jobs, { providerCode }, { start: SCHEDULE_START }));
   }
 
   private async eventsJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
@@ -235,7 +218,7 @@ export class SyncTick {
     });
     return leagues
       .filter((league) => isSyncDue(lastRunAt.get(league.sportLeagueId), intervalMs(league), now))
-      .map((league) => syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START, providerCode: league.providerCode }));
+      .map((league) => syncLeagueEventsJob(this.options.jobs, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START }));
   }
 
   /** Each league with a roster whose roster sync is due: the leagues are read for positions once. */
@@ -251,7 +234,7 @@ export class SyncTick {
     });
     return withRosters
       .filter((league) => isSyncDue(lastRunAt.get(league.sportLeagueId), intervalMs(league), now))
-      .map((league) => syncLeagueRosterJob(this.options.jobs, { sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START, providerCode: league.providerCode }));
+      .map((league) => syncLeagueRosterJob(this.options.jobs, { sportLeagueId: league.sportLeagueId }, { start: SCHEDULE_START }));
   }
 
   /**
@@ -263,13 +246,13 @@ export class SyncTick {
   private async boxScoreJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
     const offering = await this.options.dueWork.findPlayerPickLeagueIds({ leagues });
     if (offering.size === 0) return [];
-    const withStats = leagues.filter((league) => offering.has(league.sportLeagueId) && this.options.providerHasPlayerStats(league.providerCode));
+    const withStats = leagues.filter((league) => offering.has(league.sportLeagueId) && league.pace.provider.hasPlayerStats);
     if (withStats.length === 0) return [];
     const games = await this.options.dueWork.findBoxScoreGames({
       leagues: withStats.map((league) => ({
         sportLeagueId: league.sportLeagueId,
         sportLeagueProviderMappingId: league.sportLeagueProviderMappingId,
-        correctionsSince: new Date(now.getTime() - (league.statCorrectionHours ?? 0) * HOUR_MS),
+        correctionsSince: new Date(now.getTime() - league.pace.statCorrectionHours * HOUR_MS),
       })),
       now,
     });
@@ -284,7 +267,7 @@ export class SyncTick {
     return [...gameIdsByEvent].flatMap(([sportEventId, event]) => {
       const league = leaguesById.get(event.sportLeagueId);
       if (league === undefined || !isSyncDue(lastRunAt.get(sportEventId), intervalMs(league), now)) return [];
-      return [syncEventBoxScoresJob(this.options.jobs, { sportLeagueId: league.sportLeagueId, sportEventId, sportEventRoundMatchGameIds: event.gameIds }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [syncEventBoxScoresJob(this.options.jobs, { sportLeagueId: league.sportLeagueId, sportEventId, sportEventRoundMatchGameIds: event.gameIds }, { start: SCHEDULE_START })];
     });
   }
 
@@ -297,25 +280,25 @@ export class SyncTick {
     return eventIds.flatMap((sportEventId) => {
       const league = leaguesById.get(leagueOfEvent.get(sportEventId) ?? '');
       if (league === undefined || !isSyncDue(lastRunAt.get(sportEventId), intervalMs(league), now)) return [];
-      return [eventSyncJob(this.options.jobs, ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [eventSyncJob(this.options.jobs, ProviderSyncKind.FIELD, { of: EventSyncOf.OWN_RUN, sportEventId }, { start: SCHEDULE_START })];
     });
   }
 
   private async scoresJobs(leagues: readonly TickLeague[], intervalMs: LeagueInterval, now: Date): Promise<BackgroundJobRequest[]> {
     const live = await this.options.dueWork.findLiveEvents({ leagues, now });
     const lastRunAt = await this.latestEventJobs(ProviderSyncKind.SCORES, live.map((event) => event.sportEventId), now);
-    const cadence = this.options.notifiedProviderCadence();
+    const cadence = await this.options.notifiedProviderCadence();
     const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
     return live.flatMap((event) => {
       const league = leaguesById.get(event.sportLeagueId);
       if (league === undefined) return [];
-      const notified = league.sendsNotifications && cadence !== undefined && cadence.providerIds.includes(league.providerId);
-      if (notified) this.warnIfQuiet(event, league, now);
-      const eventIntervalMs = !notified
+      const pace = league.sendsNotifications ? cadence.get(league.providerId) : undefined;
+      if (pace !== undefined) this.warnIfQuiet(event, league, now);
+      const eventIntervalMs = pace === undefined
         ? intervalMs(league)
-        : event.games.some((game) => game.playedAsField) ? cadence.roundPollIntervalMs : cadence.pollIntervalMs;
+        : event.games.some((game) => game.playedAsField) ? pace.roundPollIntervalMs : pace.pollIntervalMs;
       if (!isSyncDue(lastRunAt.get(event.sportEventId), eventIntervalMs, now)) return [];
-      return [eventSyncJob(this.options.jobs, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, { start: SCHEDULE_START, providerCode: league.providerCode })];
+      return [eventSyncJob(this.options.jobs, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, { start: SCHEDULE_START })];
     });
   }
 

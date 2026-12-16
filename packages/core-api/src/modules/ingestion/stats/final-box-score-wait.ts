@@ -91,7 +91,7 @@ export class FinalBoxScoreWait {
       sportLeagueId: event.sportLeagueId,
       sportEventId,
       sportEventRoundMatchGameIds: event.gameIds,
-    }, { providerCode: event.providerCode }));
+    }, {}));
   }
 }
 

@@ -28,6 +28,8 @@ export interface SportLeagueProviderMapping {
   providerRowId: string;
   /** Whether the provider is switched on, as the mapping's own read found its row (#3383). */
   providerIsEnabled: boolean;
+  /** Whether the provider's plan includes player stats, as the mapping's own read found its row (#3383). */
+  providerHasPlayerStats: boolean;
   /**
    * What starts the provider's syncs, as the mapping's own read found its row (#3393): only a
    * provider the clock starts has syncs queued by the app itself; one that starts on load syncs
