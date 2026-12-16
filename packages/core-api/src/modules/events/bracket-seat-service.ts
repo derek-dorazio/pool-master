@@ -48,7 +48,7 @@ export interface BracketSeatServiceDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The field's writer, which makes a seats-fed competition's draft field its seated teams (10h.2d). */
   fieldWriter: Pick<SportEventParticipantService, 'followSeats'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider'>;
   /** The league's provider, read for its seeds only when a root admin loads them. */
   providerSeeds: Pick<ProviderSeasonScheduleReader, 'listPlayoffSeeds'>;
   /** The jobs a link correction's voided seat picks set off: the event's boards rebuilt (10h.2f.2). */
@@ -265,7 +265,7 @@ export class BracketSeatService {
     // This competition's findings for a value some competition has since mapped resolve; another
     // competition's stay for its own load.
     if (data.providerId !== null) {
-      await this.deps.findings.resolveLeagueValuesOfProvider({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: data.sportLeagueId, providerId: data.providerId, sportLeagueCompetitionId, exceptProviderValues: unmapped });
+      await this.deps.findings.resolveCompetitionValuesExceptOfProvider({ kind: ProviderSyncFindingKind.SEED_GROUP_UNMAPPED, sportLeagueId: data.sportLeagueId, providerId: data.providerId, sportLeagueCompetitionId, exceptProviderValues: unmapped });
     }
     const seeds = fed.flatMap((seed): ProviderSeed[] => {
       if (seed.groupValue === null) return [{ externalId: seed.externalId, seed: seed.seed, seedGroupId: null }];

@@ -145,7 +145,7 @@ function harness(options: {
         resolved.push(subject);
         return Promise.resolve(1);
       },
-      resolveLeagueValuesOfProvider: (subject) => {
+      resolveCompetitionValuesExceptOfProvider: (subject) => {
         valuesResolved.push(subject);
         return Promise.resolve(0);
       },

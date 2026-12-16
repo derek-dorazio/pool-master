@@ -137,7 +137,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     resolveOpenOfLeagueCompetitionValues: resolve('resolveOpenOfLeagueCompetitionValues'),
     resolveOpenOfLeagueExceptValues: resolve('resolveOpenOfLeagueExceptValues'),
     resolveOpenOfLeagueWithoutEventValues: resolve('resolveOpenOfLeagueWithoutEventValues'),
-    resolveOpenOfLeagueWithoutEventExceptValues: resolve('resolveOpenOfLeagueWithoutEventExceptValues'),
+    resolveOpenOfCompetitionWithoutEventExceptValues: resolve('resolveOpenOfCompetitionWithoutEventExceptValues'),
     resolveOpenOfLeagueSlots: resolve('resolveOpenOfLeagueSlots'),
     resolveOpenOfSeasonValueExceptSlots: resolve('resolveOpenOfSeasonValueExceptSlots'),
     resolveOpenOfSeasonEventsExceptValues: resolve('resolveOpenOfSeasonEventsExceptValues'),

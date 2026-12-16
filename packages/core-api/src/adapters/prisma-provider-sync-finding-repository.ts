@@ -308,14 +308,17 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
-  async resolveOpenOfLeagueWithoutEventExceptValues(
-    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; sportLeagueCompetitionId?: string; exceptProviderValues: readonly string[] },
+  async resolveOpenOfCompetitionWithoutEventExceptValues(
+    question: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; sportLeagueCompetitionId: string; exceptProviderValues: readonly string[] },
     resolvedAt: Date,
   ): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, {
-        sportLeagueId: question.sportLeagueId, sportEventId: null, providerId: question.providerId, providerValue: exceptThese(question.exceptProviderValues),
-        ...(question.sportLeagueCompetitionId === undefined ? {} : { sportLeagueCompetitionId: question.sportLeagueCompetitionId }),
+        sportLeagueId: question.sportLeagueId,
+        sportLeagueCompetitionId: question.sportLeagueCompetitionId,
+        sportEventId: null,
+        providerId: question.providerId,
+        providerValue: exceptThese(question.exceptProviderValues),
       }),
       data: resolvedBySync(resolvedAt),
     });

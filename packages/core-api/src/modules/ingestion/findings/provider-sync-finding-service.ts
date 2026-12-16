@@ -373,13 +373,13 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * A league's check against one Provider's values, with no event (10h.3a, a seed load's group
-   * values), still finds these: the league's other OPEN findings of the kind naming that Provider
-   * resolve, in one statement; with `sportLeagueCompetitionId`, only that competition's (a seed
-   * load's, #3398). Returns how many did.
+   * A competition's check against one Provider's values, with no event (10h.3a, a seed load's group
+   * values), still finds these: the competition's other OPEN findings of the kind naming that
+   * Provider resolve, in one statement, and another competition's stay open (#3398). Returns how
+   * many did.
    */
-  async resolveLeagueValuesOfProvider(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; sportLeagueCompetitionId?: string; exceptProviderValues: readonly string[] }): Promise<number> {
-    return this.deps.repository.resolveOpenOfLeagueWithoutEventExceptValues(
+  async resolveCompetitionValuesExceptOfProvider(input: { kind: ProviderSyncFindingKind; sportLeagueId: string; providerId: string; sportLeagueCompetitionId: string; exceptProviderValues: readonly string[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfCompetitionWithoutEventExceptValues(
       { kind: input.kind, sportLeagueId: input.sportLeagueId, providerId: input.providerId, sportLeagueCompetitionId: input.sportLeagueCompetitionId, exceptProviderValues: input.exceptProviderValues },
       this.now(),
     );
