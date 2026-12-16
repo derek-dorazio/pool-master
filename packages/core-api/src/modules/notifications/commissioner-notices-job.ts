@@ -1,8 +1,10 @@
 /**
- * The job that sends one league's commissioner notices (#2850): its payload and the request the
- * commissioner notices sweep queues. Its handler is `commissionerNoticesJobHandler` over
- * `CommissionerNotices.noticeLeague`, which works out that league's C1, C2, digest and C4 again
- * when the job runs, so a league told since sends nothing.
+ * The jobs that send one league's commissioner notices (#2850, #3069): their payloads and requests.
+ * The commissioner notices sweep queues one LEAGUE_COMMISSIONER_NOTICES job per league due a
+ * notice; that job (`CommissionerNotices.noticeLeague`) works out the league's C1, C2, digest and
+ * C4 again when it runs and queues one LEAGUE_COMMISSIONER_NOTICE job per notice still due
+ * (`CommissionerNotices.sendNotice`), which works it out once more and sends it, so a notice told
+ * since sends nothing.
  */
 
 import { z } from 'zod';
@@ -21,5 +23,46 @@ export type CommissionerNoticesJobPayload = z.infer<typeof CommissionerNoticesJo
 export function commissionerNoticesJob(jobs: JobRequests, leagueId: string): BackgroundJobRequest {
   return jobs.request(BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES, { leagueId }, {
     dedupeKey: `${BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES}:${leagueId}`,
+  });
+}
+
+/** Which notice one LEAGUE_COMMISSIONER_NOTICE job sends (#3069). */
+export const CommissionerNoticeOf = {
+  /** C1 or C2 on a set of Season slots: which one is worked out as the job runs. */
+  SLOT_SET: 'SLOT_SET',
+  /** This Monday's weekly digest. */
+  WEEKLY_DIGEST: 'WEEKLY_DIGEST',
+  /** C4 on one draft contest. */
+  CONTEST_NOT_OPEN: 'CONTEST_NOT_OPEN',
+} as const;
+
+/**
+ * One notice due to one league (#3069): ids only. The league's job queues one per notice, so a
+ * notice that fails is sent, and fails, alone.
+ */
+export const CommissionerNoticeJobPayloadSchema = z.discriminatedUnion('of', [
+  z.object({ of: z.literal(CommissionerNoticeOf.SLOT_SET), leagueId: z.string().min(1), seasonSlotIds: z.array(z.string().min(1)).min(1) }),
+  z.object({ of: z.literal(CommissionerNoticeOf.WEEKLY_DIGEST), leagueId: z.string().min(1) }),
+  z.object({ of: z.literal(CommissionerNoticeOf.CONTEST_NOT_OPEN), leagueId: z.string().min(1), contestId: z.string().min(1) }),
+]);
+export type CommissionerNoticeJobPayload = z.infer<typeof CommissionerNoticeJobPayloadSchema>;
+
+/** The notice's own subject within its league, for its dedupe key. */
+function noticeKeyOf(notice: CommissionerNoticeJobPayload): string {
+  switch (notice.of) {
+    case CommissionerNoticeOf.SLOT_SET: return notice.seasonSlotIds.join(',');
+    case CommissionerNoticeOf.WEEKLY_DIGEST: return notice.of;
+    case CommissionerNoticeOf.CONTEST_NOT_OPEN: return notice.contestId;
+  }
+}
+
+/**
+ * The job for one notice due to one league, due as soon as its league's job queued it. Its dedupe
+ * key holds one waiting per league and notice, so the next sweep's league job queues nothing more
+ * while it waits.
+ */
+export function commissionerNoticeJob(jobs: JobRequests, notice: CommissionerNoticeJobPayload): BackgroundJobRequest {
+  return jobs.request(BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE, notice, {
+    dedupeKey: `${BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE}:${notice.leagueId}:${notice.of}:${noticeKeyOf(notice)}`,
   });
 }

@@ -154,8 +154,10 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: BackgroundJobKind.EMAIL,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobKind.STATUS,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
@@ -215,8 +217,10 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: false,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: false,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: false,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: false,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: false,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: false,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;

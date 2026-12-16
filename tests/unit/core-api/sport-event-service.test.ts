@@ -51,6 +51,8 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg, vendor } from '../../support/provider-places';
+import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { ProviderPlace } from '@poolmaster/shared/domain';
 
 /** Before every event's start in this file, so the release cutoff never depends on today. */
@@ -90,6 +92,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
   const derivations = recordingDerivations();
   const service = calledVia(new SportEventService({
     derivations,
+    unitOfWork: passThroughUnitOfWork,
     sportEvents,
     sportLeagues: store.sportLeagueRepo(),
     sports: store.sportRepo(),
@@ -1280,7 +1283,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     expect(await sportEvents.findById(testEvent.id)).toEqual(before);
   });
 
-  it('logs an event whose update fails and still keeps the league\'s other events current', async () => {
+  it('logs an event whose update a domain rule refuses and still keeps the league\'s other events current', async () => {
     const logger = fakeLogger();
     const { store, service, sportLeague, sportEvents } = setup(Sport.GOLF, undefined, undefined, logger);
     const second = providerEvent('pga-2026-b', 'Bravo Classic', 'A Links', new Date('2026-04-09T12:00:00.000Z'), new Date('2026-04-12T23:00:00.000Z'));
@@ -1289,7 +1292,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const [failing, kept] = created.map(({ event }) => event.id);
     const realUpdate = sportEvents.update.bind(sportEvents);
     jest.spyOn(sportEvents, 'update').mockImplementation(async (id, updates, options) => {
-      if (id === failing) throw new Error('round shift refused');
+      if (id === failing) throw new SportEventError('round shift refused', 'ROUND_BEYOND_SCHEDULE', 422);
       return realUpdate(id, updates, options);
     });
 
@@ -1305,6 +1308,26 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       expect.objectContaining({ sportEventId: failing, externalId: 'pga-2026-a', error: 'round shift refused' }),
       'Could not keep a synced event current with its provider',
     );
+  });
+
+  it('fails the sync when an event\'s update fails for any reason but a domain rule\'s refusal, carrying on with no other event (#3069)', async () => {
+    const { store, service, sportLeague, sportEvents } = setup(Sport.GOLF);
+    const second = providerEvent('pga-2026-b', 'Bravo Classic', 'A Links', new Date('2026-04-09T12:00:00.000Z'), new Date('2026-04-12T23:00:00.000Z'));
+    slotsFor(store, sportLeague, [listed, second]);
+    const { created } = await service.importProviderSeason(importOf(sportLeague, [listed, second]));
+    const [failing, other] = created.map(({ event }) => event.id);
+    const realUpdate = sportEvents.update.bind(sportEvents);
+    jest.spyOn(sportEvents, 'update').mockImplementation(async (id, updates, options) => {
+      if (id === failing) throw new Error('database unavailable');
+      return realUpdate(id, updates, options);
+    });
+
+    await expect(service.keepProviderEventsCurrent({
+      sportLeagueId: sportLeague.id,
+      providerId: FEED,
+      providerEvents: [{ ...listed, name: 'Alpha Renamed' }, { ...second, name: 'Bravo Renamed' }],
+    })).rejects.toThrow('database unavailable');
+    expect((await sportEvents.findById(expectDefined(other)))?.name).toBe('Bravo Classic');
   });
 
   it('never touches an event of another sport league linked to the same provider event', async () => {
@@ -1722,13 +1745,13 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     expect(noticeJobs(built.store)).toEqual([]);
   });
 
-  it('tells nobody, and moves nothing, when telling the leagues a released event moved fails before the edit is written', async () => {
+  it('tells nobody, and moves nothing, when telling the leagues a released event moved fails before the edit is written, failing the sync', async () => {
     const notice = recordingSportEventChangedNotice();
     notice.sportEventChangedJobs.mockRejectedValueOnce(new Error('database unavailable'));
     const built = await feedEvent(SportEventStatus.SCHEDULED, notice);
     const before = roundsOf(built.store, built.eventId);
 
-    await feedMovesStart(built, 7);
+    await expect(feedMovesStart(built, 7)).rejects.toThrow('database unavailable');
 
     expect(expectDefined(await built.store.sportEventRepo().findById(built.eventId)).startDate).toEqual(listed.startDate);
     expect(roundsOf(built.store, built.eventId)).toEqual(before);

@@ -153,6 +153,8 @@ export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestCo
 
 export function createCommissionerNotices(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntryStandings' | 'contests' | 'leagueFavoriteSportLeagues' | 'leagueMemberships' | 'leagues' | 'sportEventRoundMatches' | 'sportEvents' | 'sportLeagues' | 'users'>, options: {
   email: EmailService;
+  /** Where a league's job queues one job per notice due (#3069). */
+  jobs: JobRequests;
   readConfig: () => EmailConfig;
   appBaseUrl: string;
   logger: FastifyBaseLogger;
