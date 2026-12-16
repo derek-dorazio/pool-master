@@ -5,7 +5,7 @@
  * the email service is the real one over an in-memory outbox, so the tests assert on the emails
  * recorded.
  */
-import { ContestLiveStandingsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
+import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, type ContestStandingsAbout } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { legacyMatch } from '../../support/match-sides';
 import { sportPlay } from '../../support/sport-play';
 import type { StandingsEmailPosition } from '@poolmaster/shared/db';
@@ -40,9 +40,9 @@ import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/mod
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { LiveStandings } from '../../../packages/core-api/src/modules/notifications/live-standings';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
-import { contestLiveStandingsJobHandler, sportEventLiveStandingsJobHandler } from '../../../packages/core-api/src/modules/notifications/live-standings-job-handler';
-import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, viaJobHandler, TEST_JOB_START } from '../../support/in-memory-background-jobs';
+import { contestLiveStandingsJobHandler, contestStandingsMomentJobHandler, sportEventLiveStandingsJobHandler } from '../../../packages/core-api/src/modules/notifications/live-standings-job-handler';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { calledVia, inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, type InMemoryBackgroundJobs, testJobStarts, viaJobHandler, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { lastFinishedMatchRound } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/finished-rounds';
 import { lastFinishedRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/finished-rounds';
 import { fakeLogger, loggedEntries } from '../../support/fake-logger';
@@ -209,10 +209,13 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   let missingRounds: Set<string>;
   let failure: unknown;
   let sportLeagueFound: boolean;
+  /** The job table's clock: a job queued with no time is due at once on it, as the table's default is. */
+  let jobClock: () => Date;
 
   beforeEach(() => {
     world = new InMemoryContestWorld();
-    jobRows = inMemoryBackgroundJobs();
+    jobClock = () => new Date();
+    jobRows = inMemoryBackgroundJobs(() => jobClock());
     outbox = inMemoryEmailMessages();
     logger = fakeLogger();
     fields = new Map();
@@ -254,10 +257,15 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     return outbox.abouts.get(email.id);
   }
 
+  /** The moments a contest's check answers, one CONTEST_STANDINGS_MOMENT job each (#3069). */
+  function momentsOf(answer: unknown): ContestStandingsAbout[] {
+    return answer instanceof QueuesJobs ? answer.jobs.map((job) => ContestStandingsMomentJobPayloadSchema.parse(job.payload)) : [];
+  }
+
   /**
    * The live standings, with `queueDue(now)` running every contest's CONTEST_LIVE_STANDINGS job at
-   * `now`, as the jobs a results write queued would run then (#2849). A contest whose job throws
-   * fails alone, as its job would; the others are told.
+   * `now`, then each CONTEST_STANDINGS_MOMENT job it queues, as the jobs a results write queued
+   * would run then (#2849, #3069). A job that throws fails alone, as it would; the others run.
    */
   function standings(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })) {
     const service = liveStandings(config);
@@ -265,7 +273,8 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       service,
       queueDue: async (now: Date): Promise<void> => {
         for (const contestId of world.contests.keys()) {
-          await service.tellContest(contestId, now).catch(() => undefined);
+          const answer = await service.tellContest(contestId, now).catch(() => DISCARD_BACKGROUND_JOB);
+          for (const about of momentsOf(answer)) await service.tellMoment(about, now).catch(() => undefined);
         }
       },
     };
@@ -283,7 +292,8 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       unsubscribe: TEST_UNSUBSCRIBE,
       logger,
     });
-    return new LiveStandings({
+    // Each job's handler runs in the job's own scope, as the runner runs it (#3414).
+    return calledVia(new LiveStandings({
       contests: world.contestRepo(),
       sportEvents: world.sportEventRepo(),
       eventParticipants: { listEventParticipants: async (sportEventId) => fields.get(sportEventId) ?? [] },
@@ -353,7 +363,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       readConfig: () => config,
       appBaseUrl: 'https://app.example.test/',
       logger,
-    });
+    }), viaJobHandler);
   }
 
   /** A member of the league who owns a squad of their own. */
@@ -612,6 +622,43 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     }], []);
     await standings().queueDue(after(pgaSettledAt, 31));
     expect(outbox.rows).toHaveLength(0);
+  });
+
+  /** The "Picks close" line of a season contest's result email after the Masters, the PGA Championship next with the lock `locksAt` on it. */
+  async function picksCloseLine(locksAt: Date | null): Promise<string | undefined> {
+    const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+    const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
+    const pga = world.addSportEvent({ name: 'PGA Championship', startDate: new Date('2026-05-14T11:00:00.000Z'), status: SportEventStatus.SCHEDULED, roundCount: 4 });
+    const added = world.addContest(league.id, {
+      name: 'Majors Pool',
+      status: ContestStatus.ACTIVE,
+      contestType: ContestType.TIERED,
+      sportEventIds: [masters.id, pga.id],
+    });
+    world.contests.set(added.id, {
+      ...added,
+      coveredSlots: added.coveredSlots.map((slot) => (slot.sportEventId === pga.id ? { ...slot, locksAt } : slot)),
+    });
+    const ana = member(league.id, 'Ana');
+    const settledAt = new Date('2026-04-13T00:00:00.000Z');
+    await settle(added.id, masters.id, 'e1', settledAt);
+    boards.set(added.id, [row('e1', ana.squad, 1, -9, { events: [{ sportEventId: masters.id, score: -9, position: 2, displayPosition: 'T2' }] })]);
+
+    await standings().queueDue(after(settledAt, 31));
+
+    const [toAna] = emailsTo(ana.user.id);
+    return expectDefined(toAna.textBody, 'the plain text').split('\n').find((line) => line.startsWith('Picks close: '));
+  }
+
+  it('names the next event\'s picks closing at the contest\'s lock on it, a day before its start, not at the start', async () => {
+    const closes = await picksCloseLine(new Date('2026-05-13T04:00:00.000Z'));
+
+    expect(closes).toContain('May 13');
+    expect(closes).not.toContain('May 14');
+  });
+
+  it('names no picks close for a next event the contest has no lock on yet', async () => {
+    expect(await picksCloseLine(null)).toBeUndefined();
   });
 
   /** A live prediction contest of three weeks whose first week settled at `settledAt`. */
@@ -1466,14 +1513,16 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     const { league, masters, contest } = liveMasters();
     const ana = member(league.id, 'Ana');
     boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
-    const { service } = standings();
     let now = after(ROUND_1_DONE, 1);
+    jobClock = () => now;
+    const { service } = standings();
     const run = () => new BackgroundJobRunner({ starts: testJobStarts, 
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({
         SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(service, () => now),
         CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(service, () => now),
+        CONTEST_STANDINGS_MOMENT: contestStandingsMomentJobHandler(service, () => now),
       }),
       logger: fakeLogger(),
       now: () => now,
@@ -1497,14 +1546,16 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     // The round's last score lands 40 seconds into the minute.
     const finishedAt = new Date(ROUND_1_DONE.getTime() + 40_000);
     fields.set(masters.id, [golfer('g1', [done(1, finishedAt)]), golfer('g2', [done(1, after(finishedAt, -20))])]);
-    const { service } = standings();
     let now = new Date(finishedAt.getTime() + 5_000);
+    jobClock = () => now;
+    const { service } = standings();
     const run = () => new BackgroundJobRunner({ starts: testJobStarts, 
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({
         SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(service, () => now),
         CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(service, () => now),
+        CONTEST_STANDINGS_MOMENT: contestStandingsMomentJobHandler(service, () => now),
       }),
       logger: fakeLogger(),
       now: () => now,
@@ -1521,7 +1572,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     expect(emailsTo(ana.user.id)).toHaveLength(1);
   });
 
-  it('still sends another due moment when one moment\'s emails cannot be queued, then fails the check so the runner tries again', async () => {
+  it('queues each due moment as a job of its own, so one whose emails cannot be queued fails alone and the other is still sent (#3069)', async () => {
     const { league, masters, contest } = liveMasters();
     const ana = member(league.id, 'Ana');
     boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
@@ -1536,9 +1587,21 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       return calls === 1 ? Promise.reject(new Error('database unavailable')) : recordMany(...args);
     };
 
-    await expect(standings().service.tellContest(contest.id, after(ROUND_1_DONE, 31))).rejects.toThrow('database unavailable');
+    const { service } = standings();
+    const now = after(ROUND_1_DONE, 31);
+    const moments = momentsOf(await service.tellContest(contest.id, now));
+    expect(moments).toHaveLength(2);
+    const [first, second] = moments;
+
+    await expect(service.tellMoment(expectDefined(first), now)).rejects.toThrow('database unavailable');
+    await expect(service.tellMoment(expectDefined(second), now)).resolves.toEqual({ changedCount: 1 });
 
     expect(emailsTo(ana.user.id)).toHaveLength(1);
+    // The failed moment's job is tried again, and sends then.
+    await expect(service.tellMoment(expectDefined(first), now)).resolves.toEqual({ changedCount: 1 });
+    expect(emailsTo(ana.user.id)).toHaveLength(2);
+    // The contest's next check finds both told and queues nothing.
+    await expect(service.tellContest(contest.id, now)).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
 
   it('leaves no row for a contest no longer live, telling it nothing', async () => {
@@ -1551,25 +1614,54 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
     expect(outbox.rows).toHaveLength(0);
   });
 
-  it('CONTEST_LIVE_STANDINGS [run-twice]: a contest\'s check run again at the same time sends no email twice and leaves no row the second time', async () => {
-    const { league, contest } = liveMasters();
+  it('CONTEST_LIVE_STANDINGS [run-twice]: a contest\'s check run again at the same time queues the same moment, sends nothing itself, and queues nothing once it is told', async () => {
+    const { league, masters, contest } = liveMasters();
     const ana = member(league.id, 'Ana');
     boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
     const service = standings().service;
+    const now = after(ROUND_1_DONE, 31);
+    const round1 = { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(masters.id, 1) };
 
-    await expect(service.tellContest(contest.id, after(ROUND_1_DONE, 31))).resolves.toEqual({ changedCount: 1 });
-    await expect(service.tellContest(contest.id, after(ROUND_1_DONE, 31))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(momentsOf(await service.tellContest(contest.id, now))).toEqual([round1]);
+    expect(momentsOf(await service.tellContest(contest.id, now))).toEqual([round1]);
+    expect(outbox.rows).toHaveLength(0);
+    await service.tellMoment(round1, now);
+    await expect(service.tellContest(contest.id, now)).resolves.toBe(DISCARD_BACKGROUND_JOB);
     expect(emailsTo(ana.user.id)).toHaveLength(1);
   });
 
-  it('fails a contest\'s check whose board cannot be read, so the runner tries it again within the hour, and logs it', async () => {
-    const { league, contest } = liveMasters();
+  it('CONTEST_STANDINGS_MOMENT [run-twice]: a moment\'s job run again at the same time sends no email twice and leaves no row the second time', async () => {
+    const { league, masters, contest } = liveMasters();
+    const ana = member(league.id, 'Ana');
+    boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
+    const service = standings().service;
+    const round1 = { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(masters.id, 1) };
+
+    await expect(service.tellMoment(round1, after(ROUND_1_DONE, 31))).resolves.toEqual({ changedCount: 1 });
+    await expect(service.tellMoment(round1, after(ROUND_1_DONE, 31))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(emailsTo(ana.user.id)).toHaveLength(1);
+  });
+
+  it('discards a moment\'s job whose contest is no longer live by the time it runs, sending nothing', async () => {
+    const { league, masters, contest } = liveMasters();
+    const ana = member(league.id, 'Ana');
+    boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
+    world.contests.set(contest.id, { ...contest, status: ContestStatus.COMPLETED });
+    const round1 = { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(masters.id, 1) };
+
+    await expect(standings().service.tellMoment(round1, after(ROUND_1_DONE, 31))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(emailsTo(ana.user.id)).toEqual([]);
+  });
+
+  it('fails a moment\'s job whose board cannot be read, so the runner tries it again within the hour, and logs it', async () => {
+    const { league, masters, contest } = liveMasters();
     member(league.id, 'Ana');
     failingContestId = contest.id;
+    const round1 = { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(masters.id, 1) };
 
-    await expect(standings().service.tellContest(contest.id, after(ROUND_1_DONE, 31))).rejects.toBe(failure);
+    await expect(standings().service.tellMoment(round1, after(ROUND_1_DONE, 31))).rejects.toBe(failure);
     expect(logger.error).toHaveBeenCalledWith(
-      { action: 'email.liveStandings.failed', data: { contestId: contest.id, leagueId: league.id, error: 'leaderboard unavailable' } },
+      { action: 'email.liveStandings.failed', data: { contestId: contest.id, leagueId: league.id, about: EmailSubjectKind.CONTEST_ROUND, error: 'leaderboard unavailable' } },
       expect.any(String),
     );
   });

@@ -44734,20 +44734,12 @@
                   ],
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
-                },
-                "price": {
-                  "description": "Per-participant budget price when the event defines one; null otherwise.",
-                  "type": [
-                    "number",
-                    "null"
-                  ]
                 }
               },
               "required": [
                 "sportEventParticipantId",
                 "participantId",
-                "tierOrderIndex",
-                "price"
+                "tierOrderIndex"
               ],
               "additionalProperties": false,
               "description": "One participant's inherited tier placement for the contest's linked event."
@@ -44806,20 +44798,12 @@
                         ],
                         "minimum": -9007199254740991,
                         "maximum": 9007199254740991
-                      },
-                      "price": {
-                        "description": "Per-participant budget price when the event defines one; null otherwise.",
-                        "type": [
-                          "number",
-                          "null"
-                        ]
                       }
                     },
                     "required": [
                       "sportEventParticipantId",
                       "participantId",
-                      "tierOrderIndex",
-                      "price"
+                      "tierOrderIndex"
                     ],
                     "additionalProperties": false,
                     "description": "One participant's inherited tier placement for the contest's linked event."
@@ -44937,20 +44921,12 @@
                               ],
                               "minimum": -9007199254740991,
                               "maximum": 9007199254740991
-                            },
-                            "price": {
-                              "description": "Per-participant budget price when the event defines one; null otherwise.",
-                              "type": [
-                                "number",
-                                "null"
-                              ]
                             }
                           },
                           "required": [
                             "sportEventParticipantId",
                             "participantId",
-                            "tierOrderIndex",
-                            "price"
+                            "tierOrderIndex"
                           ],
                           "additionalProperties": false,
                           "description": "One participant's inherited tier placement for the contest's linked event."
@@ -48211,20 +48187,12 @@
                                   ],
                                   "minimum": -9007199254740991,
                                   "maximum": 9007199254740991
-                                },
-                                "price": {
-                                  "description": "Per-participant budget price when the event defines one; null otherwise.",
-                                  "type": [
-                                    "number",
-                                    "null"
-                                  ]
                                 }
                               },
                               "required": [
                                 "sportEventParticipantId",
                                 "participantId",
-                                "tierOrderIndex",
-                                "price"
+                                "tierOrderIndex"
                               ],
                               "additionalProperties": false,
                               "description": "One participant's inherited tier placement for the contest's linked event."
@@ -62643,6 +62611,7 @@
                   ]
                 },
                 "price": {
+                  "description": "The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one.",
                   "type": "number"
                 },
                 "tierId": {
@@ -62784,6 +62753,7 @@
                         "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
+                        "description": "The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing.",
                         "type": [
                           "number",
                           "null"
@@ -62977,6 +62947,7 @@
                   ]
                 },
                 "price": {
+                  "description": "The pick's salary in whole dollars, sent only in a budget contest (#3450); absent in a tiered or drawn one.",
                   "type": "number"
                 },
                 "tierId": {
@@ -65391,6 +65362,7 @@
                         "description": "The field row's status in the event: ACTIVE, or WITHDRAWN, ELIMINATED or DISQUALIFIED once it is out."
                       },
                       "price": {
+                        "description": "The golfer's salary in whole dollars, sent only in a budget contest or setup (#3450); absent in a tiered or drawn one, where salary means nothing.",
                         "type": [
                           "number",
                           "null"
@@ -107235,8 +107207,10 @@
               "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
               "LEAGUE_MEMBER_JOINED_EMAILS",
               "LEAGUE_COMMISSIONER_NOTICES",
+              "LEAGUE_COMMISSIONER_NOTICE",
               "SPORT_EVENT_LIVE_STANDINGS",
               "CONTEST_LIVE_STANDINGS",
+              "CONTEST_STANDINGS_MOMENT",
               "SPORT_EVENT_STILL_DRAFT_EMAILS",
               "DRAW_SWEEPSTAKES",
               "CHECK_PROVIDER_FINDINGS",
@@ -107614,8 +107588,10 @@
                     "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                     "LEAGUE_MEMBER_JOINED_EMAILS",
                     "LEAGUE_COMMISSIONER_NOTICES",
+                    "LEAGUE_COMMISSIONER_NOTICE",
                     "SPORT_EVENT_LIVE_STANDINGS",
                     "CONTEST_LIVE_STANDINGS",
+                    "CONTEST_STANDINGS_MOMENT",
                     "SPORT_EVENT_STILL_DRAFT_EMAILS",
                     "DRAW_SWEEPSTAKES",
                     "CHECK_PROVIDER_FINDINGS",
@@ -107958,8 +107934,10 @@
                   "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                   "LEAGUE_MEMBER_JOINED_EMAILS",
                   "LEAGUE_COMMISSIONER_NOTICES",
+                  "LEAGUE_COMMISSIONER_NOTICE",
                   "SPORT_EVENT_LIVE_STANDINGS",
                   "CONTEST_LIVE_STANDINGS",
+                  "CONTEST_STANDINGS_MOMENT",
                   "SPORT_EVENT_STILL_DRAFT_EMAILS",
                   "DRAW_SWEEPSTAKES",
                   "CHECK_PROVIDER_FINDINGS",

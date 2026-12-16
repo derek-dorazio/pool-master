@@ -749,7 +749,7 @@ describe('ContestEntryPage', () => {
       expect(screen.getByTestId('contest-entry-builder-heading')).toHaveTextContent('Saved lineup detail'),
     );
     expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument();
-    expect(screen.queryByText('Editable until the event starts')).not.toBeInTheDocument();
+    expect(screen.queryByText('Editable until entries close')).not.toBeInTheDocument();
   });
 
   it('shows the entry load failure state when the selection-state query fails', async () => {
@@ -1348,8 +1348,10 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       expect(screen.getAllByTestId('contest-entry-submit')).toHaveLength(1);
     });
 
-    it('keeps the status, phase and dates in a callout beside the entry name, opened and closed by tapping its icon', async () => {
+    it('keeps the status, phase and dates in a callout beside the entry name, with entries closing at the lock, opened and closed by tapping its icon', async () => {
       primeCommonMocks();
+      // The lock the API gives (#3079), which the Entries fact shows rather than the event's start (#3440).
+      getContestMock.mockResolvedValue({ data: { contest: contestFixture({ locksAt: '2099-04-08T16:00:00.000Z' }) } });
       getSelectionStateMock.mockResolvedValue({ data: selectionStateWithStatus('DRAFT') });
 
       renderContestEntryPage();
@@ -1359,8 +1361,9 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
       const callout = within(await openStatusCallout());
       expect(callout.getByTestId('contest-entry-status-entry-status')).toHaveTextContent('Not submitted');
-      expect(callout.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Editable until the event starts');
-      expect(callout.getByTestId('contest-entry-status-entries-close')).toHaveTextContent('Close when the event starts');
+      expect(callout.getByTestId('contest-entry-status-contest-phase')).toHaveTextContent('Editable until entries close');
+      expect(callout.getByTestId('contest-entry-status-entries-close')).toHaveTextContent('Close 4/8/2099, 4:00 PM UTC');
+      expect(callout.getByTestId('contest-entry-status-entries-close')).not.toHaveTextContent('event starts');
       // Labels stay one short word, so the dates beside them keep to one line on a phone.
       expect(callout.getByText('Entries')).toBeInTheDocument();
       expect(callout.getByText('Created')).toBeInTheDocument();

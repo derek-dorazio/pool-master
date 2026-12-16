@@ -32,6 +32,7 @@ import { integrationSettlementWiring,
   endJobAnswer, integrationAdapters, integrationContestService, integrationOfferings, integrationTiers,
   integrationEventFieldCache,
   asRootAdminRequest,
+  integrationEmailOutboxDeps,
 } from '../helpers';
 import { fixtureSeasonId, freshEventEdition, keyedSlotDefinitionId } from '../../support/event-edition';
 import { mockFn } from '../../support/mock-fn';
@@ -40,12 +41,14 @@ import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
-import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
+import { DISCARD_BACKGROUND_JOB, QueuesJobs, type BackgroundJobAnswer } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { ContestLiveStandingsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
-import { CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { CommissionerNoticeJobPayloadSchema, CommissionerNoticeOf, CommissionerNoticesJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job';
+import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../../../packages/core-api/src/modules/notifications/commissioner-notices-job-handler';
+import { whileTableRefuses } from '../refused-writes';
 import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJobs, createContestNotices, createEntryReminders, createLiveStandings } from '../../../packages/core-api/src/modules/notifications';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { fakeLogger } from '../../support/fake-logger';
@@ -2528,6 +2531,17 @@ describe('Live standings, a job per live contest (#2849)', () => {
     await expect(standings.tellContest(contest.id, now)).resolves.toBe(DISCARD_BACKGROUND_JOB);
     await expectSecondRunWritesNothing(() => standings.tellContest(contest.id, now));
   });
+
+  it('CONTEST_STANDINGS_MOMENT [run-twice]: a standings email no longer due writes nothing, run once or twice', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Quiet Moment Pool');
+    const standings = liveStandings();
+    const now = new Date('2026-06-01T12:00:00.000Z');
+    const about = { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: event.id } as const;
+
+    await expect(standings.tellMoment(about, now)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expectSecondRunWritesNothing(() => standings.tellMoment(about, now));
+  });
 });
 
 describe('Entry reminders on the Prisma adapters (#845)', () => {
@@ -2727,14 +2741,16 @@ describe('Commissioner notices, a job per league (#2850)', () => {
   /** Before the drafts' first event, which starts 2026-06-04 noon, inside the 48 hours C4 warns of. */
   const NOW = new Date('2026-06-03T00:00:00.000Z');
 
-  function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }))) {
-    return createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
-      email: emailServiceOver({ providerName: 'smtp', send }),
+  /** The notices, with an in-memory outbox over `send`, or `email` when a test watches the email tables. */
+  function commissionerNotices(send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' })), email = emailServiceOver({ providerName: 'smtp', send })) {
+    return calledVia(createCommissionerNotices(integrationAdapters(), { offerings: integrationOfferings(),
+      jobs: integrationBackgroundJobs().queue,
+      email,
       readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
       eventPages: integrationEventPages(),
-    });
+    }), viaJobHandler);
   }
 
   /** The commissioner notices sweep, built apart from its due reads and the job starter only (#3415). */
@@ -2761,7 +2777,7 @@ describe('Commissioner notices, a job per league (#2850)', () => {
         rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
       },
     });
-    return { league, draft, owner };
+    return { league, event, draft, owner };
   }
 
   const queuedFor = async (leagueIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICES' }, select: { payload: true } }))
@@ -2783,21 +2799,80 @@ describe('Commissioner notices, a job per league (#2850)', () => {
     await expect(queuedFor(ours)).resolves.toEqual([...ours].sort());
   });
 
-  it('LEAGUE_COMMISSIONER_NOTICES [run-twice]: a league\'s notices run again at the same time send its commissioners no second email and write nothing', async () => {
+  it('LEAGUE_COMMISSIONER_NOTICES [run-twice]: a league\'s notices job run again at the same time queues the same notice jobs, writes nothing itself, and nothing once each notice is told', async () => {
+    const notices = commissionerNotices();
+    const { league, draft } = await leagueWithClosingDraft();
+    const queuedNotices = (answer: BackgroundJobAnswer) => (answer instanceof QueuesJobs
+      ? answer.jobs.map((job) => CommissionerNoticeJobPayloadSchema.parse(job.payload))
+      : []);
+
+    const first = await notices.noticeLeague(league.id, NOW);
+    const second = await expectSecondRunWritesNothing(() => notices.noticeLeague(league.id, NOW));
+    expect(queuedNotices(first)).toEqual([{ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: draft.id }]);
+    expect(queuedNotices(second)).toEqual(queuedNotices(first));
+
+    await notices.sendNotice({ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: draft.id }, NOW);
+    await expect(notices.noticeLeague(league.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+  });
+
+  it('LEAGUE_COMMISSIONER_NOTICE [run-twice]: one notice run again at the same time sends its commissioners no second email and writes nothing', async () => {
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const notices = commissionerNotices(send);
     const { league, draft, owner } = await leagueWithClosingDraft();
+    const notice = { of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: draft.id } as const;
 
-    const first = await notices.noticeLeague(league.id, NOW);
+    const first = await notices.sendNotice(notice, NOW);
     // The first run's email is sent first, so its send is not taken for a second write.
     await deliverQueuedEmail();
     // The second run writes no row anywhere, not only no second email.
-    const second = await expectSecondRunWritesNothing(() => notices.noticeLeague(league.id, NOW));
+    const second = await expectSecondRunWritesNothing(() => notices.sendNotice(notice, NOW));
     await deliverQueuedEmail();
 
     expect(first).not.toBe(DISCARD_BACKGROUND_JOB);
     expect(second).toBe(DISCARD_BACKGROUND_JOB);
     const notOpen = send.mock.calls.map(([message]) => message).filter((message) => message.to === owner.user.email && message.subject.includes(draft.name));
     expect(notOpen).toHaveLength(1);
+  });
+
+  it('sends each of a league\'s notices in a job of its own: one whose email write is refused fails alone, the other is told, and the next league job queues only the failed one (#3069)', async () => {
+    const prisma = getPrisma();
+    // The email tables, so the refused write is a real one.
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      planEntitlements: integrationPlanEntitlements(), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const notices = commissionerNotices(undefined, email);
+    const { league, event, draft: told } = await leagueWithClosingDraft();
+    const refused = await createContest(league.id, event.id, 'Refused Draft', ContestStatus.DRAFT);
+    await prisma.contest.update({ where: { id: refused.id }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+    await prisma.contestConfiguration.create({
+      data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, refused.id)),
+        contestId: refused.id,
+        templateId: await contestTemplateId(prisma, refused.id),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
+      },
+    });
+    const runner = integrationBackgroundJobs().runWith({
+      LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(notices, () => NOW),
+      LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(notices, () => NOW),
+    });
+    const subjectOf = (contestId: string) => prisma.emailSubjectContest.findMany({ where: { contestId }, select: { contestId: true } });
+
+    await endJobAnswer(() => notices.noticeLeague(league.id, NOW));
+    await whileTableRefuses(prisma, 'email_subject_contests', 'INSERT', () => runner.drain(), `NEW.contest_id = '${refused.id}'`);
+
+    await expect(subjectOf(told.id)).resolves.toHaveLength(1);
+    await expect(subjectOf(refused.id)).resolves.toEqual([]);
+    const noticeJobs = await prisma.backgroundJob.findMany({ where: { type: 'LEAGUE_COMMISSIONER_NOTICE' }, select: { payload: true, status: true } });
+    const ours = noticeJobs.flatMap(({ payload, status }) => {
+      const notice = CommissionerNoticeJobPayloadSchema.parse(payload);
+      return notice.of === CommissionerNoticeOf.CONTEST_NOT_OPEN && notice.leagueId === league.id ? [{ contestId: notice.contestId, status }] : [];
+    });
+    expect(ours.sort((left, right) => left.status.localeCompare(right.status))).toEqual([
+      { contestId: refused.id, status: 'FAILED' },
+      { contestId: told.id, status: 'SUCCEEDED' },
+    ]);
+    const again = await notices.noticeLeague(league.id, NOW);
+    expect(again instanceof QueuesJobs ? again.jobs.map((job) => CommissionerNoticeJobPayloadSchema.parse(job.payload)) : [])
+      .toEqual([{ of: CommissionerNoticeOf.CONTEST_NOT_OPEN, leagueId: league.id, contestId: refused.id }]);
   });
 });

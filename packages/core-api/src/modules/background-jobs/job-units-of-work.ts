@@ -56,8 +56,10 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: false,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: false,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: false,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: false,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: false,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: false,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: false,
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: false,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;

@@ -291,6 +291,31 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       ({ kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId: [...world.contests.keys()][0], sportEventId: event.id, hoursBefore })));
   });
 
+  it('sends no reminder twice when the lock moves two days later after it went, and the next reminder at the new lock\'s own time', async () => {
+    const league = world.addLeague();
+    const event = world.addSportEvent({ startDate: CLOSES_AT });
+    const contest = contestWithRules(league.id, { sportEventIds: [event.id] });
+    const nora = member(league.id, 'Nora');
+    const service = reminders();
+    await sweep(service, before(CLOSES_AT, 48, 1));
+    await sweep(service, before(CLOSES_AT, 24, 1));
+    expect(outbox.rows).toHaveLength(2);
+
+    // The game moves two days later before the lock passed, and the lock follows it.
+    const movedLock = new Date(CLOSES_AT.getTime() + 48 * 60 * 60_000);
+    const moved = expectDefined(world.contests.get(contest.id), 'the contest');
+    world.contests.set(contest.id, { ...moved, coveredSlots: moved.coveredSlots.map((slot) => ({ ...slot, locksAt: movedLock })) });
+
+    await sweep(service, before(movedLock, 48, 1));
+    await sweep(service, before(movedLock, 24, 1));
+    expect(outbox.rows).toHaveLength(2);
+
+    await sweep(service, before(movedLock, 3, 1));
+    expect(remindedUserIds()).toEqual([nora.user.id, nora.user.id, nora.user.id]);
+    expect(abouts()).toEqual([48, 24, 3].map((hoursBefore) =>
+      ({ kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId: contest.id, sportEventId: event.id, hoursBefore })));
+  });
+
   it('logs at info only the sweep that queues a reminder, not the later sweeps in its grace hour', async () => {
     const league = world.addLeague();
     const event = world.addSportEvent({ startDate: CLOSES_AT });

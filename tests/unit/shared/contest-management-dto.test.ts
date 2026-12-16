@@ -288,7 +288,6 @@ describe('contest-management dto schemas', () => {
                 sportEventParticipantId: 'sep-1',
                 participantId: 'golfer-1',
                 tierOrderIndex: 1,
-                price: null,
               },
             ],
           },

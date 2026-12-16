@@ -216,7 +216,6 @@ export function buildTier(tierNumber: number, golferCount: number): EffectiveTie
       sportEventParticipantId: `sep-${tierNumber}-${index}`,
       participantId: `golfer-${tierNumber}-${index}`,
       tierOrderIndex: index,
-      price: null,
     })),
   };
 }

@@ -1023,16 +1023,11 @@ export class ContestService {
         await batched.rebuildLeaderboardSnapshot(contest, kind, key.contestSeasonSlotId);
         return { key, outcome: 'WRITTEN' };
       } catch (error) {
-        if (error instanceof ContestOperationError) {
-          this.logger.info({ contestId: key.contestId, contestSeasonSlotId: key.contestSeasonSlotId, code: error.code }, 'leaderboard snapshot dropped: the board can no longer be shown');
-          return { key, outcome: 'DROPPED' };
-        }
-        this.logger.error({
-          contestId: key.contestId,
-          contestSeasonSlotId: key.contestSeasonSlotId,
-          error: errorMessage(error),
-        }, 'leaderboard snapshot rebuild failed; the stored board stands until its next rebuild');
-        return { key, outcome: null };
+        // The board's own refusal, thrown by its computation before the one write: the board can
+        // no longer be shown, so it is dropped. Any other failure fails the rebuild (#3069).
+        if (!(error instanceof ContestOperationError)) throw error;
+        this.logger.info({ contestId: key.contestId, contestSeasonSlotId: key.contestSeasonSlotId, code: error.code }, 'leaderboard snapshot dropped: the board can no longer be shown');
+        return { key, outcome: 'DROPPED' };
       }
     }));
     // Every board that can no longer be shown is dropped in one statement, however many (#3150).

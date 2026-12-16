@@ -1706,7 +1706,7 @@ function renderContestOpenedEmail(
   const subject = displayString('email.contestOpened.subject', { contest: data.contestName }, language);
   // When picks close, to the minute: an entry made the evening before a start is still in time. A
   // round not scheduled yet closes at its first game, whenever that is.
-  const closesLine = data.closesAt === null ? displayString('email.contestOpened.whenFirstGameStarts', undefined, language) : formatInstant(data.closesAt, context);
+  const closesLine = data.closesAt === null ? displayString('email.contestOpened.beforeFirstGameOnceTimed', undefined, language) : formatInstant(data.closesAt, context);
   const closesLabel = data.events.length === 1
     ? displayString('email.common.picksClose', undefined, language)
     : displayString('email.contestOpened.firstPicksClose', undefined, language);
@@ -1741,7 +1741,7 @@ function renderContestOpenedEmail(
     preheader: displayString('email.contestOpened.preheader', {
       contest: data.contestName,
       closes: closesLabel,
-      when: data.closesAt === null ? displayString('email.contestOpened.whenFirstGameStartsInSentence', undefined, language) : closesLine,
+      when: data.closesAt === null ? displayString('email.contestOpened.beforeFirstGameOnceTimedInSentence', undefined, language) : closesLine,
     }, language),
     title: displayString('email.contestOpened.title', undefined, language),
     leagueName: data.leagueName,

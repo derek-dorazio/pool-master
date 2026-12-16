@@ -13016,8 +13016,7 @@ export const zEffectiveTierDto = z.object({
     assignments: z.array(z.object({
         sportEventParticipantId: z.string(),
         participantId: z.string(),
-        tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-        price: z.number().nullable()
+        tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
     }))
 });
 
@@ -13032,8 +13031,7 @@ export const zContestManagementSportEventDto = z.object({
         assignments: z.array(z.object({
             sportEventParticipantId: z.string(),
             participantId: z.string(),
-            tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-            price: z.number().nullable()
+            tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
         }))
     })),
     tieredRosterChoices: z.array(z.object({
@@ -13057,8 +13055,7 @@ export const zContestManagementDetailDto = z.object({
             assignments: z.array(z.object({
                 sportEventParticipantId: z.string(),
                 participantId: z.string(),
-                tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-                price: z.number().nullable()
+                tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
             }))
         })),
         tieredRosterChoices: z.array(z.object({
@@ -13667,8 +13664,7 @@ export const zContestManagementResponse = z.object({
                 assignments: z.array(z.object({
                     sportEventParticipantId: z.string(),
                     participantId: z.string(),
-                    tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
-                    price: z.number().nullable()
+                    tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
                 }))
             })),
             tieredRosterChoices: z.array(z.object({
@@ -30306,8 +30302,10 @@ export const zActivityJobDto = z.object({
         'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
         'LEAGUE_MEMBER_JOINED_EMAILS',
         'LEAGUE_COMMISSIONER_NOTICES',
+        'LEAGUE_COMMISSIONER_NOTICE',
         'SPORT_EVENT_LIVE_STANDINGS',
         'CONTEST_LIVE_STANDINGS',
+        'CONTEST_STANDINGS_MOMENT',
         'SPORT_EVENT_STILL_DRAFT_EMAILS',
         'DRAW_SWEEPSTAKES',
         'CHECK_PROVIDER_FINDINGS',
@@ -30442,8 +30440,10 @@ export const zActivityListResponse = z.object({
             'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
             'LEAGUE_MEMBER_JOINED_EMAILS',
             'LEAGUE_COMMISSIONER_NOTICES',
+            'LEAGUE_COMMISSIONER_NOTICE',
             'SPORT_EVENT_LIVE_STANDINGS',
             'CONTEST_LIVE_STANDINGS',
+            'CONTEST_STANDINGS_MOMENT',
             'SPORT_EVENT_STILL_DRAFT_EMAILS',
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
@@ -30567,8 +30567,10 @@ export const zActivityJobResponse = z.object({
             'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
             'LEAGUE_MEMBER_JOINED_EMAILS',
             'LEAGUE_COMMISSIONER_NOTICES',
+            'LEAGUE_COMMISSIONER_NOTICE',
             'SPORT_EVENT_LIVE_STANDINGS',
             'CONTEST_LIVE_STANDINGS',
+            'CONTEST_STANDINGS_MOMENT',
             'SPORT_EVENT_STILL_DRAFT_EMAILS',
             'DRAW_SWEEPSTAKES',
             'CHECK_PROVIDER_FINDINGS',
