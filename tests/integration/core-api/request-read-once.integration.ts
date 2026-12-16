@@ -121,6 +121,7 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // a copy on the event would undo #2042, and a process-wide copy of the sports would be a second
   // source. The derivation's steps read the Season and league again.
   ['SELECT sport_league_seasons', 3],
+  ['SELECT sport_league_sync_providers', 3], // each league read reads its per-kind sync providers (#3288)
   ['SELECT sport_leagues', 3],
   ['SELECT sports', 2],
   // The match, its Game 1, each side's outcome and each side's score (#2046).
@@ -174,6 +175,7 @@ const PINNED_TRANSITION_COUNTS: Array<[string, number]> = [
   // event following it (#2042): one statement per level, constant, and kept for the reason the game
   // result's pin gives (#2089).
   ['SELECT sport_league_seasons', 2],
+  ['SELECT sport_league_sync_providers', 2], // each league read reads its per-kind sync providers (#3288)
   ['SELECT sport_leagues', 2],
   ['SELECT sports', 2],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.
@@ -466,6 +468,7 @@ describe('Opening a contest (#1355)', () => {
       // one statement per level for each read that carries a sport, never one per event.
       // Constant, and kept for the reason the game result's pin gives (#2089).
       ['SELECT sport_league_seasons', 3],
+      ['SELECT sport_league_sync_providers', 2], // each league read reads its per-kind sync providers (#3288)
       ['SELECT sport_leagues', 4],
       ['SELECT sports', 3],
       ['SELECT users', 1],
@@ -865,6 +868,7 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT sport_league_season_competitions', 1],
   ['SELECT sport_league_season_phases', 1],
   ['SELECT sport_league_seasons', 4], // a sport is read through its event's Season and league (#2042, #2004), kept as the game result's pin says (#2089)
+  ['SELECT sport_league_sync_providers', 3], // each league read reads its per-kind sync providers (#3288)
   ['SELECT sport_leagues', 4],
   ['SELECT sports', 4],
   // The settle resolves the slot's own SLOT_NOT_SETTLED finding in its transaction (#3301): one guarded write, none open here.

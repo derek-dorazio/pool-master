@@ -5,7 +5,7 @@
  * particulars live in sport extension rows and are not part of these types.
  */
 
-import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
+import type { ScoringFamily, ProviderCode, ProviderSyncKind, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
@@ -14,7 +14,7 @@ import type { SlotPeriods } from './slot-periods';
 
 /**
  * A sport league's link to one provider's league (#1997), with the names the screens show. A
- * league may be mapped to more than one provider; its `selectedProviderMapping` is the one synced.
+ * league may be mapped to more than one provider; its `syncProviders` say which each sync kind reads.
  */
 export interface SportLeagueProviderMapping {
   id: string;
@@ -51,6 +51,38 @@ export interface SportLeagueFeedMapping extends SportLeagueProviderMapping {
   providerLeague: ProviderLeagueWithProvider;
 }
 
+/**
+ * One sync kind of a sport league and the provider mapping it reads (#3288): a row of
+ * `SportLeagueSyncProvider`. One per kind synced; a kind with none is not synced.
+ */
+export interface SportLeagueSyncKindProvider<Mapping = SportLeagueProviderMapping> {
+  syncKind: ProviderSyncKind;
+  mapping: Mapping;
+}
+
+/**
+ * The provider mapping a sport league's sync of `kind` reads (#3288); null when that kind is not
+ * synced. The one way any code learns a kind's provider: a reader inside a sync asks for the job's
+ * own kind, and a reader outside one for the kind whose sync writes the fact it reads.
+ */
+export function syncProviderOf<Mapping>(
+  league: { syncProviders: readonly SportLeagueSyncKindProvider<Mapping>[] },
+  kind: ProviderSyncKind,
+): Mapping | null {
+  return league.syncProviders.find((row) => row.syncKind === kind)?.mapping ?? null;
+}
+
+/**
+ * Each provider mapping one of a sport league's sync kinds reads, once each, by kind order of its
+ * first kind (#3288): for a reader that asks which providers a league is synced from at all (a
+ * provider's rate limit or webhook secret touches every kind it serves), never which kind reads one.
+ */
+export function syncMappingsOf<Mapping extends { id: string }>(league: { syncProviders: readonly SportLeagueSyncKindProvider<Mapping>[] }): Mapping[] {
+  const byId = new Map<string, Mapping>();
+  for (const row of league.syncProviders) if (!byId.has(row.mapping.id)) byId.set(row.mapping.id, row.mapping);
+  return [...byId.values()];
+}
+
 /** A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's League. */
 export interface SportLeague extends DomainEntity {
   sportId: string;
@@ -66,10 +98,10 @@ export interface SportLeague extends DomainEntity {
   timeZone: string;
   isActive: boolean;
   /**
-   * The provider league whose sync creates and keeps its events (domain-model-concepts §1 *The sync owns events*, #1997): one of its own
-   * provider mappings. Null: the league is not synced.
+   * The provider mapping each synced kind reads (#3288; domain-model-concepts §1 *The sync owns
+   * events*): read through `syncProviderOf`. None: the league is not synced.
    */
-  selectedProviderMapping: SportLeagueProviderMapping | null;
+  syncProviders: readonly SportLeagueSyncKindProvider[];
   /**
    * How many days before its start a synced DRAFT event is released on its own once every ready
    * check passes (#1823); null releases only by hand. 1 to 30, 7 for a new league.

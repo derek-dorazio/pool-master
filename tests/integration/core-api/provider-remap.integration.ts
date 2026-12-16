@@ -35,7 +35,7 @@ import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createPickEmContestRow } from '../../support/ranked-pick-em-contests';
 import { replaceContestRules } from '../../support/rules-configuration';
-import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { syncLeagueTo, syncMappingIdOf, syncSeasonsTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
@@ -47,6 +47,7 @@ import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
 import { rowLocksOver } from '../../support/lock-code';
+import { eventsMappingOf } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
@@ -188,7 +189,7 @@ describe('Provider switch (#2032)', () => {
 
     expect(await openFindings(league.id)).toEqual([]);
     const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
-    expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(switched)?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('refuses the switch with 409 while no re-map onto the new provider league has run, though no ERROR is open, and allows it once the re-map finishes, closing the old provider\'s open warnings and notices and leaving the waived ones', async () => {
@@ -203,7 +204,7 @@ describe('Provider switch (#2032)', () => {
     const settings = integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues;
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))
       .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
-    expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } })).selectedProviderMappingId).toBe(league.currentMappingId);
+    expect(await syncMappingIdOf(getPrisma(), league.id)).toBe(league.currentMappingId);
 
     await runRemapJob(league);
     await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
@@ -228,13 +229,13 @@ describe('Provider switch (#2032)', () => {
     await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
     await expect(refusal).rejects.toThrow(/Bowl Week Top 10 \(top 10\), Top 25 Saturdays \(top 25\)/);
     await expect(refusal).rejects.not.toThrow(/Every Game Saturdays/);
-    expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } })).selectedProviderMappingId).toBe(league.currentMappingId);
+    expect(await syncMappingIdOf(getPrisma(), league.id)).toBe(league.currentMappingId);
 
     await getPrisma().contest.update({ where: { id: ranked.id }, data: { status: ContestStatus.COMPLETED } });
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId })).rejects.toThrow(/Bowl Week Top 10/);
     await getPrisma().$transaction((tx) => replaceContestRules(tx, setUp.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }));
     const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
-    expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(switched)?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('raises an ERROR for a Season the new provider league has no id for and refuses the switch with 409, and allows it once a root admin sets that id (#2596)', async () => {
@@ -275,7 +276,7 @@ describe('Provider switch (#2032)', () => {
 
     expect(await openFindings(league.id)).toEqual([]);
     const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
-    expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
+    expect(eventsMappingOf(switched)?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('re-maps nothing of a same-provider switch\'s players or Games, whose ids stay valid, and confirms each admin-confirmed slot game for the new mapping as the same game', async () => {

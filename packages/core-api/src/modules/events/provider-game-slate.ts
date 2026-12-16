@@ -12,6 +12,7 @@ import type {
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import {
+  ProviderSyncKind,
   compareMatchPlaces,
   eventPlaysMatches,
   isAtPlace,
@@ -389,7 +390,7 @@ export class ProviderGameSlateService {
     const uncoded = input.games.some((game) => game.slotPlace === undefined || isRoundlessPostseason(game.slotPlace));
     const [rounds, scope, placed] = await Promise.all([
       this.deps.rounds.listRounds(sportEventId),
-      input.games.length > 0 ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId) : Promise.resolve(null),
+      input.games.length > 0 ? this.deps.sportEvents.findFeedScope(sportEventId, input.providerId, ProviderSyncKind.FIELD) : Promise.resolve(null),
       uncoded ? this.deps.sportEvents.findPlacedGames(sportEventId, input.providerId) : Promise.resolve([]),
     ]);
     // A Season slot that plays several rounds names no one round, so a game placed in it is left out.
