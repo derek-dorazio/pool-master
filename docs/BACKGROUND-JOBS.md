@@ -122,11 +122,11 @@ so on purpose.
 Adding a follow-up to a change: a handler beside its job's builder in the module that owns the
 job, listed under its event type in `DOMAIN_EVENT_HANDLERS`, its unit test (event in, job
 requests out, none when `when` says no), the pinned map in `domain-event-handlers.test.ts`, and
-`npm run docs:domain-events`. `poolmaster/follow-ups-via-domain-events` (ESLint) refuses a job or a
-board rebuild queued anywhere else; an entry point that starts work rather than reacting to a
-change (a webhook, an admin's route, a sweep on a timer) is the only caller that queues a job
-directly. The `// poolmaster-allow-direct-job` markers at those calls are being removed (#3152
-hands the job starter to those entry points alone), and no new one is added. Every request names a `dedupeKey`, which its options type requires; `dedupeKey: null`, with the reason on the line before, is for a job each request of which must run (#3015). A job whose run queues jobs (its next run, or one per contest of its subject) answers them in `QueuesJobs` and the runner writes them with its outcome; no handler calls the queue (#3152). A payload holds only ids, the moment of the change and who asked, with a typed `of` for its cases (`poolmaster/job-payload-shape`, #3014; `rules/architecture-rules.md` §4). A new kind of change is a member of `DomainEvent` and a value of
+`npm run docs:domain-events`. A service is given `JobRequests` at most, which builds a job and
+queues nothing (#3152): an entry point that starts work rather than reacting to a change (a
+webhook, an admin's route, a sweep on a timer) is the only caller the composition root hands
+`JobStarter`, and a service answers the job its route then queues. The contest service's
+stale-board rebuild is the one service still handed a queue, until #3114. Every request names a `dedupeKey`, which its options type requires; `dedupeKey: null`, with the reason on the line before, is for a job each request of which must run (#3015). A job whose run queues jobs (its next run, or one per contest of its subject) answers them in `QueuesJobs` and the runner writes them with its outcome; no handler calls the queue (#3152). A payload holds only ids, the moment of the change and who asked, with a typed `of` for its cases (`poolmaster/job-payload-shape`, #3014; `rules/architecture-rules.md` §4). A new kind of change is a member of `DomainEvent` and a value of
 `DomainEventType`; the map is exhaustive over it, so a type without an entry fails typecheck.
 
 Adding a type: a value in `BackgroundJobType` (domain enum and Prisma enum, by migration), its
@@ -155,12 +155,13 @@ handler is idempotent.
 
 - **Trigger**: every job records what started it, `SCHEDULE`, `WEBHOOK`, `ADMIN`,
   `COMMISSIONER` or `SYSTEM`, and for `ADMIN` and `COMMISSIONER` the person
-  (`started_by_user_id`). The queue reads it from the entry point's scope (`core/job-start.ts`):
-  a timed sweep and the sync scheduler open `SCHEDULE`, the webhook receiver passes `WEBHOOK`,
-  the runner opens `SYSTEM` around each handler, and a request records the role its route
-  requires (the root admin guard `ADMIN`, a commissioner gate `COMMISSIONER`, even for a root
-  admin) or `SYSTEM` for upkeep a member's request asks for. A job queued outside any of them
-  throws `JobStartMissingError`. A member's own action never queues a job of its own
+  (`started_by_user_id`). The queue reads it from the entry point's scope, one `JobStarts`
+  (`core/job-start.ts`) the composition root hands only to the entry points, and no caller names
+  it (#3152): a timed sweep and the sync scheduler open `SCHEDULE`, a `WEBHOOK_SIGNED` route
+  `WEBHOOK`, the runner opens `SYSTEM` around each handler, and a request records the role its
+  route requires (the root admin guard `ADMIN`, a commissioner gate `COMMISSIONER`, even for a
+  root admin) or `SYSTEM` for upkeep a member's request asks for. A job queued outside any of
+  them, or from a timer started outside one, throws `JobStartMissingError`. A member's own action never queues a job of its own
   (`rules/architecture-rules.md` §4 *Service Topology*). A sync run records its job's trigger.
 - **Changed count**: each handler returns `{ changedCount }`, the rows it created or changed
   (emails queued, events created or updated, contests settled, boards written); null on a job

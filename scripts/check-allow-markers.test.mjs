@@ -99,7 +99,7 @@ describe('findWaitingFormProblems', () => {
   });
 
   it('passes prose that says a thing waits on something, which is not the waiting form', () => {
-    assert.deepEqual(findWaitingFormProblems(file('// poolmaster-allow-direct-job: a waiting settlement asks for the box score read it waits on\n')), []);
+    assert.deepEqual(findWaitingFormProblems(file('// poolmaster-allow-query-in-loop: a waiting settlement asks for the box score read it waits on\n')), []);
   });
 
   it('fails a marker whose waits-on names no #ticket, or is not the last thing in brackets, naming the file and line', () => {
