@@ -591,8 +591,8 @@ describe('PrismaProviderDocumentRepository', () => {
     await mappedLeague(providerLeague, false);
     await mappedLeague(otherProviderLeague);
 
-    await expect(repository().findSeasonTargets(providerLeague.id, SEASON_ID)).resolves.toEqual([syncing]);
-    await expect(repository().findSeasonTargets(providerLeague.id, '2027')).resolves.toEqual([]);
+    await expect(repository().findSeasonTargets(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID)).resolves.toEqual([syncing]);
+    await expect(repository().findSeasonTargets(providerLeague.id, ProviderSyncKind.SCORES, '2027')).resolves.toEqual([]);
   });
 
   it('findEventTargets answers the event the provider league names by the id, and for a Season\'s id that Season\'s events with no id of their own there, never a test event', async () => {
@@ -607,9 +607,9 @@ describe('PrismaProviderDocumentRepository', () => {
     await event(elsewhere, 'Another provider league', 'open-1');
     const target = (sportEventId: string) => ({ sportLeagueId: league.sportLeagueId, sportEventId });
 
-    await expect(repository().findEventTargets(providerLeague.id, 'open-1')).resolves.toEqual([target(own.id)]);
-    await expect(repository().findEventTargets(providerLeague.id, SEASON_ID)).resolves.toEqual([target(bySeason.id)]);
-    await expect(repository().findEventTargets(providerLeague.id, 'open-2')).resolves.toEqual([]);
+    await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-1')).resolves.toEqual([target(own.id)]);
+    await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, SEASON_ID)).resolves.toEqual([target(bySeason.id)]);
+    await expect(repository().findEventTargets(providerLeague.id, ProviderSyncKind.SCORES, 'open-2')).resolves.toEqual([]);
   });
 
   it('findGameTargets answers the Games the provider league names by the ids, each with its event, and none for an id it does not name', async () => {

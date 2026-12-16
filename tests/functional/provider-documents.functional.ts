@@ -23,6 +23,7 @@ import { vendor } from '../support/provider-places';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestSportLeagues } from '../support/test-slots';
 import { insertTestSportLeague } from '../support/test-sport-league';
+import { syncMappingIdOf } from '../support/league-sync';
 
 // A provider whose reads return loaded documents (#3282), through the running API: a root admin
 // adds its league, turns a sport league's sync on with it, and loads documents; the sync jobs the
@@ -96,13 +97,14 @@ async function leagueSyncedFromDocuments(client: Client, sport: Sport, providerS
   sportLeagueIds.push(league.id);
   const synced = await updateSportLeague({ throwOnError: false, client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeague.id } });
   expect(synced.response?.status).toBe(200);
-  const { currentSeasonId, selectedProviderMappingId } = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true, selectedProviderMappingId: true } });
+  const { currentSeasonId } = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
+  const eventsMappingId = await syncMappingIdOf(database, league.id);
   const seasonId = expectDefined(currentSeasonId ?? undefined, 'the league\'s current Season');
   const named = await addSportLeagueSeasonProviderId({
     throwOnError: false, client, path: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId }, body: { providerLeagueId: providerLeague.id, providerSeasonId },
   });
   expect(named.response?.status).toBe(201);
-  return { league, seasonId, providerLeague, providerLeagueCode: code, sportLeagueProviderMappingId: expectDefined(selectedProviderMappingId ?? undefined, 'the league\'s selected provider mapping') };
+  return { league, seasonId, providerLeague, providerLeagueCode: code, sportLeagueProviderMappingId: expectDefined(eventsMappingId ?? undefined, 'the league\'s selected provider mapping') };
 }
 
 /**

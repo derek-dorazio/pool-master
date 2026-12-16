@@ -5,8 +5,9 @@
  */
 import { PrismaSlotProviderMatchType } from '@prisma/client';
 import type { LeagueMappingDefinitions, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows } from '@poolmaster/shared/db';
-import { SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
+import { kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 /** A slot mapping's match columns for a place: a vendor id, or a season type and the vendor's place in it. */
 function placeColumns(place: ProviderPlace) {
@@ -26,7 +27,7 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       select: {
         id: true,
         name: true,
-        selectedProviderMapping: { select: { id: true, providerLeagueId: true, providerLeague: { select: { provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } } } } },
+        syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeagueId: true, providerLeague: { select: { provider: { select: { id: true, code: true, name: true, namesOurKeys: true } } } } }),
         competitionSlots: { select: { id: true, key: true }, orderBy: { key: 'asc' } },
         positions: { select: { id: true, code: true }, orderBy: { code: 'asc' } },
         conferences: {
@@ -40,11 +41,11 @@ export class PrismaProviderDefinitionMappingRepository implements ProviderDefini
       },
     });
     if (league === null) return null;
-    const mapping = league.selectedProviderMapping;
+    const mapping = kindMappingOf(league.syncProviders);
     return {
       sportLeagueId: league.id,
       sportLeagueName: league.name,
-      selectedProviderMapping: mapping === null ? null : { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider },
+      eventsMapping: mapping === null ? null : { id: mapping.id, providerLeagueId: mapping.providerLeagueId, provider: mapping.providerLeague.provider },
       slots: league.competitionSlots,
       positions: league.positions,
       conferences: league.conferences.map(({ id, code }) => ({ id, code })),

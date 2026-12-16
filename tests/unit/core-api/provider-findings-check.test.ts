@@ -41,11 +41,11 @@ const SCHEDULE = {
 };
 
 /** A synced league as the check reads it, with its provider league's pace (#3384). */
-function league(overrides: Partial<SportLeague> & { selectedProviderMapping?: SportLeagueProviderMapping } = {}, pace: Partial<ProviderLeaguePace> = {}): EventSyncedLeague {
+function league(overrides: Partial<SportLeague> & { eventsMapping?: SportLeagueProviderMapping } = {}, pace: Partial<ProviderLeaguePace> = {}): EventSyncedLeague {
   return buildEventSyncedLeague({
     id: randomUUID(),
     isActive: true,
-    selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl' }),
+    eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl' }),
     ...overrides,
   }, { typicalGameMinutes: TYPICAL_GAME_MINUTES, ...pace });
 }
@@ -161,7 +161,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).toHaveBeenCalledTimes(2);
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: 'NO_PROVIDER_LIVE_SCORES', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: live.sportEventId, providerValue: null, providerValueName: null,
       }]);
     });
@@ -189,7 +189,7 @@ describe('ProviderFindingsCheck', () => {
     });
 
     it('takes each provider league\'s own window: a golf round quiet for an hour raises nothing', async () => {
-      const pga = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'pga' }) }, PGA_PACE);
+      const pga = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'pga' }) }, PGA_PACE);
       const round = liveEvent(pga.id, { games: [{ scheduledDate: at(-minutes(60)), playedAsField: true }] });
       const { run, findings } = checkOf({ leagues: [pga], live: [round], schedule: scoresOnly });
 
@@ -235,7 +235,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).toHaveBeenCalledTimes(2);
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: 'GAME_OVERDUE', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: game.sportEventId, providerValue: 'bdl-game-1', providerValueName: null,
       }]);
     });
@@ -265,8 +265,8 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).not.toHaveBeenCalled();
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping.providerId, []);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.eventsMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.eventsMapping.providerId, []);
     });
 
     it('judges a Game by its own league\'s typical length, and skips one that its league\'s provider has no id for', async () => {
@@ -300,14 +300,14 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [
         expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'still-late' }),
         expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'also-late' }),
       ]);
       expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledTimes(4);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping.providerId, ['still-late', 'also-late']);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping.providerId, []);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.eventsMapping.providerId, ['still-late', 'also-late']);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.eventsMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.eventsMapping.providerId, []);
     });
 
     it('raises GAME_POSTPONED_NO_DATE, not GAME_OVERDUE, for a Game the feed postponed that still has no new date a whole postponed wait after its start', async () => {
@@ -318,11 +318,11 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).toHaveBeenCalledTimes(1);
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: 'GAME_POSTPONED_NO_DATE', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: game.sportEventId, providerValue: 'bdl-postponed', providerValueName: null,
       }]);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping.providerId, ['bdl-postponed']);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.eventsMapping.providerId, ['bdl-postponed']);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', nfl.eventsMapping.providerId, []);
     });
 
     it('raises nothing yet for a Game postponed within the postponed wait, though a scheduled Game that old would be overdue', async () => {
@@ -336,7 +336,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).not.toHaveBeenCalled();
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_POSTPONED_NO_DATE', nfl.eventsMapping.providerId, []);
     });
 
     it('raises a postponed Game\'s finding in a league whose games run all day too, since the postponed wait is the same for every league', async () => {
@@ -349,7 +349,7 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(unknown.selectedProviderMapping.providerId, [expect.objectContaining({ kind: 'GAME_POSTPONED_NO_DATE' })]);
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(unknown.eventsMapping.providerId, [expect.objectContaining({ kind: 'GAME_POSTPONED_NO_DATE' })]);
     });
 
     it('still checks the covered slots, logs the failure and fails the job for good when the overdue check fails', async () => {
@@ -359,7 +359,7 @@ describe('ProviderFindingsCheck', () => {
 
       await expect(run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
 
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.eventsMapping.providerId, []);
       expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncFinding.overdueGamesFailed' }), expect.any(String));
     });
   });
@@ -377,7 +377,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).toHaveBeenCalledTimes(2);
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: 'SLOT_HAS_NO_GAMES', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, seasonSlotId: 'week-9', providerValue: null, providerValueName: null,
       }]);
     });
@@ -388,8 +388,8 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [expect.objectContaining({ kind: 'SLOT_GAMES_NOT_PLACED_AT_START', seasonSlotId: 'week-9' })]);
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.selectedProviderMapping.providerId, ['week-9']);
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [expect.objectContaining({ kind: 'SLOT_GAMES_NOT_PLACED_AT_START', seasonSlotId: 'week-9' })]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.eventsMapping.providerId, ['week-9']);
     });
 
     it('resolves the provider\'s other slot findings on every run, keeping those of every league\'s slots still without Games, and all of them when none is left', async () => {
@@ -405,8 +405,8 @@ describe('ProviderFindingsCheck', () => {
       jest.mocked(dueWork.findCoveredSlotsWithoutGames).mockResolvedValueOnce([]);
       await run();
 
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.selectedProviderMapping.providerId, ['week-9', 'round-2']);
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.eventsMapping.providerId, ['week-9', 'round-2']);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.eventsMapping.providerId, []);
     });
 
     it('still checks the Games, logs the failure and fails the job for good when the slot check fails', async () => {
@@ -438,11 +438,11 @@ describe('ProviderFindingsCheck', () => {
       await late.run();
       await early.run();
 
-      expect(late.findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(late.findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: 'SLOT_GAMES_NOT_PLACED_AT_START', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, seasonSlotId: 'week-15', providerValue: null, providerValueName: null,
       }]);
       expect(early.findings.raiseOfSourceCounted).not.toHaveBeenCalled();
-      expect(early.findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_GAMES_NOT_PLACED_AT_START', nfl.selectedProviderMapping.providerId, ['week-15']);
+      expect(early.findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_GAMES_NOT_PLACED_AT_START', nfl.eventsMapping.providerId, ['week-15']);
     });
 
     it('hands the slot to SLOT_HAS_NO_GAMES an overdue wait after its end, resolving its own finding, so one problem holds one finding', async () => {
@@ -452,8 +452,8 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [expect.objectContaining({ kind: 'SLOT_HAS_NO_GAMES', seasonSlotId: 'final' })]);
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_GAMES_NOT_PLACED_AT_START', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [expect.objectContaining({ kind: 'SLOT_HAS_NO_GAMES', seasonSlotId: 'final' })]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_GAMES_NOT_PLACED_AT_START', nfl.eventsMapping.providerId, []);
     });
   });
 
@@ -472,7 +472,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).not.toHaveBeenCalled();
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('START_TIME_MISSING', nba.selectedProviderMapping.providerId, []);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('START_TIME_MISSING', nba.eventsMapping.providerId, []);
     });
 
     it('raises one WARNING START_TIME_MISSING on the second round once the first round completed and a day has passed, and nothing an hour before', async () => {
@@ -483,10 +483,10 @@ describe('ProviderFindingsCheck', () => {
       await due.run();
       await early.run();
 
-      expect(due.findings.raiseOfSourceCounted).toHaveBeenCalledWith(nba.selectedProviderMapping.providerId, [{
+      expect(due.findings.raiseOfSourceCounted).toHaveBeenCalledWith(nba.eventsMapping.providerId, [{
         kind: 'START_TIME_MISSING', severity: 'WARNING', sportLeagueId: nba.id, sportEventId: null, seasonSlotId: 'round-2', providerValue: null, providerValueName: null,
       }]);
-      expect(due.findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('START_TIME_MISSING', nba.selectedProviderMapping.providerId, ['round-2']);
+      expect(due.findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('START_TIME_MISSING', nba.eventsMapping.providerId, ['round-2']);
       expect(early.findings.raiseOfSourceCounted).not.toHaveBeenCalled();
     });
 
@@ -497,7 +497,7 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(ncaaf.selectedProviderMapping.providerId, [expect.objectContaining({ kind: 'START_TIME_MISSING', seasonSlotId: 'bowl' })]);
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(ncaaf.eventsMapping.providerId, [expect.objectContaining({ kind: 'START_TIME_MISSING', seasonSlotId: 'bowl' })]);
     });
   });
 
@@ -525,10 +525,10 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(dueWork.findUndatedCoveredGames).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nhl.id })], horizonEnd: at(START_WATCH_HORIZON_MS) });
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nhl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nhl.eventsMapping.providerId, [{
         kind: 'GAME_KICKOFF_MISSING', severity: 'WARNING', sportLeagueId: nhl.id, sportEventId: 'playoffs', providerValue: 'game-5', providerValueName: null,
       }]);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_KICKOFF_MISSING', nhl.selectedProviderMapping.providerId, ['game-5']);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_KICKOFF_MISSING', nhl.eventsMapping.providerId, ['game-5']);
     });
 
     it('skips a Game its league\'s provider has no id for, and resolves the provider\'s others once every Game has a kickoff', async () => {
@@ -539,7 +539,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).not.toHaveBeenCalled();
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_KICKOFF_MISSING', nhl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_KICKOFF_MISSING', nhl.eventsMapping.providerId, []);
     });
   });
 
@@ -560,10 +560,10 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(dueWork.findGamesPastKickoff).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id })], from: at(-minutes(12 * 60)), to: at(-START_GRACE_MS) });
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: 'GAME_NOT_STARTED_AT_KICKOFF', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: 'week-5', providerValue: 'game-1', providerValueName: null,
       }]);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping.providerId, ['game-1']);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.eventsMapping.providerId, ['game-1']);
     });
 
     it('raises nothing for a day-only kickoff, whose time is missing rather than late, and resolves the provider\'s others', async () => {
@@ -573,7 +573,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted).not.toHaveBeenCalledWith(expect.anything(), [expect.objectContaining({ kind: 'GAME_NOT_STARTED_AT_KICKOFF' })]);
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.eventsMapping.providerId, []);
     });
 
     it('hands a Game over to GAME_OVERDUE once it is overdue by its league\'s typical length, resolving its not-started finding, and skips a Game the provider has no id for', async () => {
@@ -584,7 +584,7 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_NOT_STARTED_AT_KICKOFF', nfl.eventsMapping.providerId, []);
     });
   });
 
@@ -596,7 +596,7 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId: nfl.id, sportEventId: null, providerValue: null, providerValueName: null,
       }]);
     });
@@ -642,10 +642,10 @@ describe('ProviderFindingsCheck', () => {
 
       await run();
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, [{
+      expect(findings.raiseOfSourceCounted).toHaveBeenCalledWith(nfl.eventsMapping.providerId, [{
         kind: 'SLOT_NOT_SETTLED', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: week.sportEventId, seasonSlotId: week.seasonSlotId, providerValue: null, providerValueName: null,
       }]);
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', nfl.selectedProviderMapping.providerId, [week.seasonSlotId]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', nfl.eventsMapping.providerId, [week.seasonSlotId]);
     });
 
     it('raises nothing while the wait after its last game has not passed, but keeps an open one open', async () => {
@@ -656,7 +656,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_SETTLED')).toEqual([]);
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', nfl.selectedProviderMapping.providerId, [week.seasonSlotId]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', nfl.eventsMapping.providerId, [week.seasonSlotId]);
     });
 
     it('raises nothing for a slot with a Match still in progress, and resolves its open finding, since its play is not over', async () => {
@@ -667,7 +667,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_SETTLED')).toEqual([]);
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', nfl.eventsMapping.providerId, []);
     });
 
     it('judges a stroke-play slot by the feed\'s final, not by its rounds, so a tournament the feed called final a wait ago is raised and one it has not called final is not', async () => {
@@ -694,7 +694,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(nextSeasonRaises(findings)).toEqual([{ kind: 'NEXT_SEASON_MISSING', severity: 'WARNING', sportLeagueId: nfl.id, sportEventId: null, providerValue: null, providerValueName: null }]);
-      expect(findings.resolveLeagueFindingsNoLongerHeld).toHaveBeenCalledWith('NEXT_SEASON_MISSING', nfl.selectedProviderMapping.providerId, [nfl.id]);
+      expect(findings.resolveLeagueFindingsNoLongerHeld).toHaveBeenCalledWith('NEXT_SEASON_MISSING', nfl.eventsMapping.providerId, [nfl.id]);
     });
 
     it('raises nothing on a league whose Season ends just past the lead, and resolves its open finding', async () => {
@@ -704,7 +704,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(nextSeasonRaises(findings)).toEqual([]);
-      expect(findings.resolveLeagueFindingsNoLongerHeld).toHaveBeenCalledWith('NEXT_SEASON_MISSING', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveLeagueFindingsNoLongerHeld).toHaveBeenCalledWith('NEXT_SEASON_MISSING', nfl.eventsMapping.providerId, []);
     });
 
     it('raises nothing on a league whose next Season is already added, though its current one ends within the lead', async () => {
@@ -733,14 +733,14 @@ describe('ProviderFindingsCheck', () => {
     it('reads every league synced from its provider when it runs, leaving out one since deactivated, and raises and resolves each feed\'s findings under that feed\'s own id', async () => {
       const nfl = league();
       const deactivated = league({ isActive: false });
-      const otherFeed = league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'other-feed' }) });
+      const otherFeed = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerCode: ProviderCode.BALLDONTLIE, providerId: 'other-feed' }) });
       const { run, dueWork, findings } = checkOf({ leagues: [nfl, deactivated, otherFeed] });
 
       await run();
 
       expect(dueWork.findOverdueGames).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id })], now: NOW });
       expect(dueWork.findOverdueGames).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: otherFeed.id })], now: NOW });
-      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', nfl.eventsMapping.providerId, []);
       expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_HAS_NO_GAMES', 'other-feed', []);
       expect(findings.resolveSlotFindingsNoLongerHeld.mock.calls.filter(([kind]) => kind === 'SLOT_HAS_NO_GAMES')).toHaveLength(2);
     });
@@ -758,7 +758,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(dueWork.findOverdueGames).toHaveBeenCalledWith({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id }), expect.objectContaining({ sportLeagueId: newcomer.id })], now: NOW });
-      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', newcomer.selectedProviderMapping.providerId, ['newcomer-late']);
+      expect(findings.resolveGameFindingsNoLongerHeld).toHaveBeenCalledWith('GAME_OVERDUE', newcomer.eventsMapping.providerId, ['newcomer-late']);
     });
 
     it('leaves no row and reads nothing when none of its provider\'s leagues is synced any more', async () => {
@@ -790,7 +790,7 @@ describe('ProviderFindingsCheck', () => {
       await expect(run()).resolves.toEqual(expect.objectContaining({ changedCount: 1 }));
       await expect(run()).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
-      expect(findings.raiseOfSourceCounted).toHaveBeenNthCalledWith(2, nfl.selectedProviderMapping.providerId, [expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'late' })]);
+      expect(findings.raiseOfSourceCounted).toHaveBeenNthCalledWith(2, nfl.eventsMapping.providerId, [expect.objectContaining({ kind: 'GAME_OVERDUE', providerValue: 'late' })]);
     });
 
     it('[run-twice] a second run over the same unsettled slot and the same Season ending opens nothing, raising each again under its own subject, and leaves no row', async () => {
@@ -821,7 +821,7 @@ describe('ProviderFindingsCheck', () => {
   describe('the load overdue finding (#3282)', () => {
     const TOUR_PROVIDER_LEAGUE = 'tour-provider-league';
     const SCORES_EVERY_15: readonly ProviderLoadExpectation[] = [{ syncKind: ProviderSyncKind.SCORES, expectedGapMinutes: 15 }];
-    const tour = (loadExpectations = SCORES_EVERY_15) => league({ selectedProviderMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: TOUR_PROVIDER_LEAGUE, providerLeagueCode: 'tour' }) }, { loadExpectations });
+    const tour = (loadExpectations = SCORES_EVERY_15) => league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueId: TOUR_PROVIDER_LEAGUE, providerLeagueCode: 'tour' }) }, { loadExpectations });
     const overdueRaises = (findings: ReturnType<typeof checkOf>['findings']) => findings.raiseOfSourceCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'PROVIDER_LOAD_OVERDUE');
     /** The league with a Season slot in progress since this many minutes ago. */
     const slotInProgressFor = (sportLeagueId: string, playMinutes: number): LeagueSlotInProgressView => ({ sportLeagueId, inProgressSince: at(-minutes(playMinutes)) });
@@ -834,7 +834,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(overdueRaises(findings)).toEqual([{ kind: 'PROVIDER_LOAD_OVERDUE', severity: 'WARNING', sportLeagueId: league.id, sportEventId: null, providerValue: null, providerValueName: null, syncKind: 'SCORES' }]);
-      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping.providerId, [{ sportLeagueId: league.id, syncKind: 'SCORES' }]);
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.eventsMapping.providerId, [{ sportLeagueId: league.id, syncKind: 'SCORES' }]);
     });
 
     it('raises nothing a minute short of the gap, and resolves what was open', async () => {
@@ -844,7 +844,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(overdueRaises(findings)).toEqual([]);
-      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping.providerId, []);
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.eventsMapping.providerId, []);
     });
 
     it('counts the gap from the newest load of the kind once one came after the slot started: a load 10 minutes ago holds nothing, one 20 minutes ago holds it', async () => {
@@ -889,7 +889,7 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(overdueRaises(findings)).toEqual([]);
-      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.selectedProviderMapping.providerId, []);
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(league.eventsMapping.providerId, []);
     });
 
     it('reads neither the slots in progress nor the loads for leagues whose provider league expects none, and resolves what was open', async () => {
@@ -900,7 +900,7 @@ describe('ProviderFindingsCheck', () => {
 
       expect(documents.findNewestLoadTimes).not.toHaveBeenCalled();
       expect(dueWork.findLeaguesWithSlotInProgress).not.toHaveBeenCalled();
-      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(nfl.selectedProviderMapping.providerId, []);
+      expect(findings.resolveLoadOverdueNoLongerHeld).toHaveBeenCalledWith(nfl.eventsMapping.providerId, []);
     });
 
     it('reads the loads of the expecting provider leagues once, however many leagues sync from one', async () => {

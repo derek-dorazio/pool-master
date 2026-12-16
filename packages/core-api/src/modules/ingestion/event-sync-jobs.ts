@@ -70,7 +70,7 @@ export class EventSyncJobs {
     const feedRef = eventFeedRef(event);
     if (feedRef === undefined) throw new PermanentBackgroundJobError(`Sport event ${event.id} is synced by no provider any more`);
     // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
-    const feedScope = await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId);
+    const feedScope = await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId, kind);
     const eventId = feedEventIdOf(feedRef, feedScope);
     if (eventId === null) throw new PermanentBackgroundJobError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by`);
     const scope = { sport: event.sport, providerId: feedRef.providerId, eventId };

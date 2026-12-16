@@ -30,13 +30,13 @@ function season(championshipYear: number, overrides: Partial<NextSeasonFactsSeas
   };
 }
 
-function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMappingId?: string | null; found?: boolean; outcome?: 'CREATED' | 'CONFLICT'; now?: Date; currentSeasonId?: string | null; idFacts?: SeasonProviderIdFacts | null; idOutcome?: SeasonProviderIdAddOutcome } = {}) {
+function build(options: { seasons?: NextSeasonFactsSeason[]; eventsMappingId?: string | null; found?: boolean; outcome?: 'CREATED' | 'CONFLICT'; now?: Date; currentSeasonId?: string | null; idFacts?: SeasonProviderIdFacts | null; idOutcome?: SeasonProviderIdAddOutcome } = {}) {
   const seasons = options.seasons ?? [season(2026), season(2022)];
   const facts: NextSeasonFacts = {
     sportLeagueId: LEAGUE_ID,
     sportLeagueName: 'FIFA World Cup',
-    selectedProviderMappingId: options.selectedProviderMappingId === undefined ? MAPPING_ID : options.selectedProviderMappingId,
-    selectedProviderSyncStart: options.selectedProviderMappingId === null ? null : ProviderSyncStart.SCHEDULED,
+    eventsMappingId: options.eventsMappingId === undefined ? MAPPING_ID : options.eventsMappingId,
+    eventsSyncStart: options.eventsMappingId === null ? null : ProviderSyncStart.SCHEDULED,
     seasons,
   };
   const writes: Array<{ input: NextSeasonCreate; jobs: readonly unknown[] }> = [];
@@ -174,7 +174,7 @@ describe('SeasonAdminService.create', () => {
   });
 
   it('refuses a league with no feed with 422 SPORT_LEAGUE_NOT_SYNCED, since a Season is read only through its provider', async () => {
-    const { service, repo } = build({ selectedProviderMappingId: null });
+    const { service, repo } = build({ eventsMappingId: null });
 
     expect(await refusal(service.create(LEAGUE_ID, NEXT, 'admin-1'))).toEqual({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
     expect(repo.createNextSeason).not.toHaveBeenCalled();

@@ -4,6 +4,8 @@
  */
 
 import {
+  syncProviderOf,
+  ProviderSyncKind,
   AUTO_RELEASE_DAYS_RANGE,
   SportLeagueIssueType,
   adminSlotStatusMoves,
@@ -90,7 +92,8 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     currentSeasonId: sportLeague.currentSeasonId,
     timeZone: sportLeague.timeZone,
     isActive: sportLeague.isActive,
-    selectedProviderMapping: sportLeague.selectedProviderMapping === null ? null : toSportLeagueProviderMappingDto(sportLeague.selectedProviderMapping),
+    // The league settings' one provider is the one its events sync reads until the Syncs rows carry their own (#3288 b).
+    selectedProviderMapping: eventsMappingDtoOf(sportLeague),
     autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
     autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,
@@ -431,4 +434,10 @@ function toSlotWindowDto(window: SlotWindow): SeasonSlotWindowResponse['window']
 /** A Season slot's window after a root admin set it (#2149). */
 export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWindow): SeasonSlotWindowResponse {
   return { seasonSlotId, window: toSlotWindowDto(window) };
+}
+
+/** The provider mapping a league's events sync reads, as the league settings show it (#3288); null when its events are not synced. */
+function eventsMappingDtoOf(sportLeague: SportLeagueSummary): SportLeagueProviderMappingDto | null {
+  const mapping = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
+  return mapping === null ? null : toSportLeagueProviderMappingDto(mapping);
 }

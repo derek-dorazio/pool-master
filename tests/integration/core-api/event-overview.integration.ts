@@ -35,14 +35,14 @@ beforeEach(() => cleanupTestData());
 /**
  * The overview's whole cost, the root admin's session check included: the event; then its league,
  * its latest run of each kind, its field and the event page offering its series; then those latest runs and the
- * field's provider mappings; and the league's sync provider, its selected mapping one read, its
+ * field's provider mappings; and the league's sync provider, its events sync row (#3288) and that row's mapping one read each, its
  * provider league and that league's provider one read each (#1997, #3366); and the event's provider mappings and their providers, one
  * read each (#2004); and the league's tier profile and its sources, one read each (#2160); and the
  * event's slots' timing, which its planned release counts from (#2049); and the event's Season
  * seats, which give a seated field its seeds (10h.2c.5). A new read, or one sent per field row,
  * moves it.
  */
-const OVERVIEW_STATEMENTS = 18;
+const OVERVIEW_STATEMENTS = 19;
 
 /**
  * A draft golf event `golfers` strong in a synced tour of its own that releases a week out, each
@@ -151,7 +151,7 @@ describe('GET /api/v1/events/{eventId}/overview', () => {
     });
   });
 
-  it('sends exactly 18 statements, the session check included, the event\'s Season seats one read, the league\'s selected mapping, its provider league, the provider and the gaps expected between loads one read each (#3282), its tier profile and that profile\'s sources one read each (#2160), and the event\'s provider mappings and their providers one read each, for a field of 2 and of 20 alike', async () => {
+  it('sends exactly 19 statements, the session check included, the event\'s Season seats one read, the league\'s events sync row (#3288), its mapping, its provider league, the provider and the gaps expected between loads one read each (#3282), its tier profile and that profile\'s sources one read each (#2160), and the event\'s provider mappings and their providers one read each, for a field of 2 and of 20 alike', async () => {
     const { small, large } = await measureQueryScaling({
       seed: seedSyncedEvent,
       call: ({ event, rootAdmin }) => get(`/api/v1/events/${event.id}/overview`, rootAdmin),

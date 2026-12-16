@@ -28,7 +28,7 @@ const PGA = providerLeague('pga'); // quiet after 360 minutes
 
 /** A league synced from one of BALLDONTLIE's provider leagues, with that league's quiet threshold and switch. */
 const syncedFrom = (sportLeagueId: string, league: ProviderLeagueSettings) => buildEventSyncedLeague(
-  { id: sportLeagueId, selectedProviderMapping: buildProviderMapping({ providerLeagueId: league.id, providerRowId: PROVIDER.id }) },
+  { id: sportLeagueId, eventsMapping: buildProviderMapping({ providerLeagueId: league.id, providerRowId: PROVIDER.id }) },
   { quietAfterMinutes: league.quietAfterMinutes, isEnabled: league.isEnabled },
 );
 

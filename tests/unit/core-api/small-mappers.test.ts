@@ -34,6 +34,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildPickEmLeaderboard, buildProviderMapping, buildSportLeague, buildSurvivorLeaderboard, buildUser } from '../../factories';
+import { syncedBy } from '../../support/selected-mapping';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
@@ -452,14 +453,14 @@ describe('sport catalog mappers', () => {
     };
     const mapping = buildProviderMapping({ providerLeagueCode: 'nfl', providerLeagueName: 'NFL' });
 
-    const synced = mapSportLeagueToDto({ ...base, selectedProviderMapping: mapping });
+    const synced = mapSportLeagueToDto({ ...base, syncProviders: syncedBy(mapping) });
 
     expect(synced.selectedProviderMapping).toStrictEqual({
       id: mapping.id, providerLeagueId: mapping.providerLeagueId, providerLeagueCode: 'nfl', providerLeagueName: 'NFL',
       providerCode: mapping.providerCode, providerName: 'BALLDONTLIE', providerId: mapping.providerId,
     });
     expect(synced.selectedProviderMapping?.providerName).toBe('BALLDONTLIE');
-    expect(mapSportLeagueToDto({ ...base, selectedProviderMapping: null }).selectedProviderMapping).toBeNull();
+    expect(mapSportLeagueToDto({ ...base, syncProviders: [] }).selectedProviderMapping).toBeNull();
   });
 });
 

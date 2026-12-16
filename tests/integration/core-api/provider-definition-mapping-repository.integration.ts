@@ -77,7 +77,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       expect(await repository().findDefinitions(made.league.id)).toEqual({
         sportLeagueId: made.league.id,
         sportLeagueName: made.league.name,
-        selectedProviderMapping: { id: made.sportLeagueProviderMappingId, providerLeagueId: providerLeague.id, provider },
+        eventsMapping: { id: made.sportLeagueProviderMappingId, providerLeagueId: providerLeague.id, provider },
         slots: [{ id: made.slot.id, key: made.slot.key }],
         positions: [made.position],
         conferences: [made.conference],
@@ -90,7 +90,7 @@ describe('PrismaProviderDefinitionMappingRepository', () => {
       const league = await golfLeague();
 
       expect(await repository().findDefinitions(league.id)).toEqual({
-        sportLeagueId: league.id, sportLeagueName: league.name, selectedProviderMapping: null, slots: [], positions: [], conferences: [], divisions: [], seedGroups: [],
+        sportLeagueId: league.id, sportLeagueName: league.name, eventsMapping: null, slots: [], positions: [], conferences: [], divisions: [], seedGroups: [],
       });
     });
 

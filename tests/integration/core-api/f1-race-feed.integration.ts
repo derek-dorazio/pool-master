@@ -127,7 +127,7 @@ describe('Formula 1 as the migration maps it (#2045)', () => {
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({
       where: { providerLeague: { code: 'f1' }, sportLeague: { sport: { sport: Sport.AUTO_RACING } } },
       select: {
-        sportLeague: { select: { selectedProviderMappingId: true } },
+        syncKinds: { select: { syncKind: true } },
         providerLeague: { select: { webhookEventSet: true } },
         sessionTypes: { select: { providerSessionType: true } },
         slotMappings: { select: { matchType: true, providerValue: true } },
@@ -135,7 +135,7 @@ describe('Formula 1 as the migration maps it (#2045)', () => {
       },
     });
 
-    expect(mapping.sportLeague.selectedProviderMappingId).toBeNull();
+    expect(mapping.syncKinds).toEqual([]);
     expect(mapping.providerLeague.webhookEventSet).toBe('NONE');
     expect(mapping.sessionTypes).toEqual([{ providerSessionType: 'Race' }]);
     expect(mapping.slotMappings).toHaveLength(25);

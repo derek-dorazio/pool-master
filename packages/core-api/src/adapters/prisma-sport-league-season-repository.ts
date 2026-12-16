@@ -33,7 +33,8 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType } from '@poolmaster/shared/domain';
+import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
+import { ProviderSyncKind, gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -195,25 +196,25 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
   async findNextSeasonFacts(sportLeagueId: string): Promise<NextSeasonFacts | null> {
     const league = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
-      select: { id: true, name: true, selectedProviderMappingId: true, selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { syncStart: true } } } } } } },
+      select: { id: true, name: true, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true, providerLeague: { select: { provider: { select: { syncStart: true } } } } }) },
       relationLoadStrategy: 'join',
     });
     if (league === null) return null;
-    const mappingId = league.selectedProviderMappingId;
+    const mappingId = kindMappingIdOf(league.syncProviders);
     const seasons = await this.prisma.sportLeagueSeason.findMany({
       where: { sportLeagueId },
       select: {
         id: true, name: true, championshipYear: true, startsAt: true, endsAt: true,
-        // The id the league's selected provider mapping gives it: none when no mapping is selected.
-        providerMappings: { where: { sportLeagueProviderMapping: { selectedBy: { id: sportLeagueId } } }, select: { providerSeasonId: true } },
+        // The id the mapping the league's events sync reads gives it (#3288): none when the events are not synced.
+        providerMappings: { where: { sportLeagueProviderMapping: { syncKinds: { some: { sportLeagueId, syncKind: ProviderSyncKind.EVENTS } } } }, select: { providerSeasonId: true } },
       },
       orderBy: [{ startsAt: 'desc' }, { id: 'asc' }],
     });
     return {
       sportLeagueId: league.id,
       sportLeagueName: league.name,
-      selectedProviderMappingId: mappingId,
-      selectedProviderSyncStart: league.selectedProviderMapping?.providerLeague.provider.syncStart ?? null,
+      eventsMappingId: mappingId,
+      eventsSyncStart: kindMappingOf(league.syncProviders)?.providerLeague.provider.syncStart ?? null,
       seasons: seasons.map((season) => ({
         id: season.id,
         name: season.name,
@@ -536,7 +537,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
 
   async findEventSessionTypes(sportEventId: string): Promise<string[]> {
     const rows = await this.prisma.sportLeagueProviderSessionTypeMapping.findMany({
-      where: { sportLeagueProviderMapping: { selectedBy: { is: { sportEvents: { some: { id: sportEventId } } } } } },
+      // The session types of the provider the event's league's scores sync reads (#3288).
+      where: { sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.SCORES, sportLeague: { sportEvents: { some: { id: sportEventId } } } } } } },
       select: { providerSessionType: true },
       orderBy: { providerSessionType: 'asc' },
     });
@@ -596,11 +598,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         windowStartsAt: true,
         windowEndsAt: true,
         eventSlot: { select: { sportEvent: { select: { id: true, status: true } } } },
-        season: { select: { sportLeague: { select: { selectedProviderMappingId: true } } } },
+        season: { select: { sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } } } },
       },
     });
     if (slot === null) return null;
-    const mappingId = slot.season.sportLeague.selectedProviderMappingId;
+    const mappingId = kindMappingIdOf(slot.season.sportLeague.syncProviders);
     const event = slot.eventSlot?.sportEvent ?? null;
     const base = {
       seasonSlotId,
@@ -663,7 +665,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       select: {
         status: true,
         eventSlot: { select: { sportEventId: true } },
-        season: { select: { sportLeague: { select: { selectedProviderMappingId: true } } } },
+        season: { select: { sportLeague: { select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) } } } },
         definition: { select: { providerMappings: windowMappings } },
         // The windows already set on its competition's other slots, which the new one must not overlap.
         seasonCompetition: { select: { slots: {
@@ -673,7 +675,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       },
     });
     if (slot === null) return null;
-    const selected = slot.season.sportLeague.selectedProviderMappingId;
+    const selected = kindMappingIdOf(slot.season.sportLeague.syncProviders);
     return {
       seasonSlotId,
       placedByWindow: placedByWindowUnder(selected, slot.definition.providerMappings),

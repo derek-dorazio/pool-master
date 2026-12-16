@@ -11,7 +11,8 @@ export interface LeagueMappingDefinitions {
    * The mapping the league syncs from, with its provider league's provider as its row reads now
    * (joined with the league, never from rows a task holds); null for a league that syncs from none.
    */
-  selectedProviderMapping: { id: string; providerLeagueId: string; provider: { id: string; code: ProviderCode; name: string; namesOurKeys: boolean } } | null;
+  /** The mapping the league's events sync reads (#3288); null when its events are not synced. */
+  eventsMapping: { id: string; providerLeagueId: string; provider: { id: string; code: ProviderCode; name: string; namesOurKeys: boolean } } | null;
   /** Slot definitions, by key. */
   slots: readonly { id: string; key: string }[];
   /** Positions, by code. */
