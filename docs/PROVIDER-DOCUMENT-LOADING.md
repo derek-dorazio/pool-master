@@ -20,9 +20,11 @@ the league it is run for is chosen by the calls.
 | The mapping rows of its slots, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings` | a Syncs row's Details, Mappings |
 | The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` | a Syncs row's Details, Expected loads |
 
-A new Season's events are read as soon as it is made. Until its `EVENTS` document is loaded that
-read fails for want of one and shows on Findings as a failed events sync; the first `EVENTS`
-document resolves it.
+A new Season queues no events sync of its own: the provider's syncs start on load, so its events
+row shows it has not run yet until the first `EVENTS` document is loaded, which syncs the Season.
+Nor does the app queue a rating window week's field or scores sync, or a final Game's box score
+read, for such a provider: each comes with its loaded document, and a box score still missing past
+its provider league's wait raises a finding that asks for the load.
 
 The mapping step is run again whenever a slot definition, position, conference, division or seed
 group is added: it only adds the rows that are missing. A document that names one with no row

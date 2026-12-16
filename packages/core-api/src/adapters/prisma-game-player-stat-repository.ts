@@ -91,7 +91,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
                 sportLeague: {
                   select: {
                     selectedProviderMapping: {
-                      select: { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } },
+                      select: { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true, syncStart: true } } } } },
                     },
                   },
                 },
@@ -116,6 +116,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
           providerId: providerLeague.provider.id,
           providerCode: providerLeague.provider.code,
           waitMinutes: providerLeague.finalBoxScoreWaitMinutes,
+          syncStart: providerLeague.provider.syncStart,
           // The Game's id at its league's selected mapping (#2678).
           providerGameId: game.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected?.id)?.externalId ?? null,
         },

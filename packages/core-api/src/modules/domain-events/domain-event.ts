@@ -9,7 +9,7 @@
  * published unchanged if the delivery ever moves out of process.
  */
 
-import type { ContestEntryStatus, ContestStatus, ProviderCode, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
+import type { ContestEntryStatus, ContestStatus, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SportEvent, SportEventStatus } from '@poolmaster/shared/domain';
 import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
 
 export const DomainEventType = {
@@ -357,6 +357,8 @@ export interface SportLeagueSeasonCreated {
   sportLeagueId: string;
   /** The new Season (`SportLeagueSeason`). */
   sportLeagueSeasonId: string;
+  /** What starts the league's selected provider's syncs (`Provider.syncStart`, #3393): the clock, or a loaded document. */
+  syncStart: ProviderSyncStart;
 }
 
 export interface LeagueChampionshipYearClosed {
