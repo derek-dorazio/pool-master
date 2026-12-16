@@ -27,7 +27,7 @@ import { refusal } from '../../support/refusal';
 import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
 import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
-import { buildParticipant } from '../../factories';
+import { buildParticipant, eventSyncedBy } from '../../factories';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -69,6 +69,7 @@ function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
     id: EVENT_ID,
     providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'masters-2026' }],
     syncProviderId: 'balldontlie',
+    kindSyncProviders: eventSyncedBy('balldontlie'),
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     name: 'The Masters',

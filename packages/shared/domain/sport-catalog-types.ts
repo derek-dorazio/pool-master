@@ -5,7 +5,8 @@
  * particulars live in sport extension rows and are not part of these types.
  */
 
-import type { ScoringFamily, ProviderCode, ProviderSyncKind, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
+import { ProviderSyncKind } from '@poolmaster/contract';
+import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 import type { SlotPricing } from './budget-pricing';
@@ -36,6 +37,11 @@ export interface SportLeagueProviderMapping {
    * when a document is loaded.
    */
   providerSyncStart: ProviderSyncStart;
+  /**
+   * How long after a Game is final the provider league still corrects it, in hours (#2357): the
+   * window a sync of this mapping keeps reading a final Game's box score or an event's scores in.
+   */
+  providerLeagueStatCorrectionHours: number;
   /**
    * The provider's adapter id, as its feed's events and participants name it, read through
    * `providerSourceIdOf`.
@@ -81,6 +87,30 @@ export function syncMappingsOf<Mapping extends { id: string }>(league: { syncPro
   const byId = new Map<string, Mapping>();
   for (const row of league.syncProviders) if (!byId.has(row.mapping.id)) byId.set(row.mapping.id, row.mapping);
   return [...byId.values()];
+}
+
+/**
+ * What a provider league's mapping can sync for a sport league (#3288), as the league's own rows
+ * state it: whether the mapping names a position code, and whether the league offers a contest
+ * picking players.
+ */
+export interface SyncKindOffer {
+  namesPositions: boolean;
+  offersPlayerPicks: boolean;
+}
+
+/**
+ * The sync kinds a provider league offers a sport league (#3288): its events, fields and scores
+ * always; its roster where the mapping names a position code; its box scores where the league
+ * offers a contest picking players. In `ProviderSyncKind` order. The one rule the Syncs rows and
+ * the choice of a provider for every kind it offers both read.
+ */
+export function syncKindsOffered(offer: SyncKindOffer): ProviderSyncKind[] {
+  return Object.values(ProviderSyncKind).filter((kind) => {
+    if (kind === ProviderSyncKind.ROSTER) return offer.namesPositions;
+    if (kind === ProviderSyncKind.BOX_SCORES) return offer.offersPlayerPicks;
+    return true;
+  });
 }
 
 /** A real-world league, tour or conference within a sport — the PGA Tour, the NBA. Never the product's League. */

@@ -7370,7 +7370,14 @@ export const zLeagueEventsSyncRequest = z.object({
  * A root admin's Run re-mapping on a sport league, before switching its provider (#2032).
  */
 export const zProviderRemapRequest = z.object({
-    syncProviderLeagueId: z.uuid()
+    syncProviderLeagueId: z.uuid(),
+    syncKinds: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])).min(1).optional()
 });
 
 /**
@@ -7477,19 +7484,28 @@ export const zSportLeagueDto = z.object({
     currentSeasonId: z.uuid().nullable(),
     timeZone: z.string(),
     isActive: z.boolean(),
-    selectedProviderMapping: z.object({
-        id: z.uuid(),
-        providerLeagueId: z.uuid(),
-        providerLeagueCode: z.string(),
-        providerLeagueName: z.string(),
-        providerCode: z.enum([
-            'BALLDONTLIE',
-            'POOLMASTER',
-            'TEST_DATA'
+    syncProviders: z.array(z.object({
+        syncKind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
         ]),
-        providerName: z.string(),
-        providerId: z.string()
-    }).nullable(),
+        mapping: z.object({
+            id: z.uuid(),
+            providerLeagueId: z.uuid(),
+            providerLeagueCode: z.string(),
+            providerLeagueName: z.string(),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
+            providerName: z.string(),
+            providerId: z.string()
+        })
+    })),
     autoReleaseDaysBeforeStart: z.int().gte(1).lte(30).nullable(),
     autoReleaseDaysRange: z.object({
         min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -7512,6 +7528,148 @@ export const zSportLeagueDto = z.object({
     sportEventCount: z.int().gte(-9007199254740991).lte(9007199254740991),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime()
+});
+
+/**
+ * A root admin chooses the provider some of a sport league's syncs read. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when it or its provider is switched off or not running; 422 SYNC_KIND_NOT_OFFERED for a sync it does not offer the league; 422 SYNC_PROVIDER_EVENTS_REQUIRED for another sync of a league with no events provider; 422 SPORT_LEAGUE_NOT_SYNCED when an active league would lose its events provider; 409 PROVIDER_SWITCH_NOT_READY unless its preview is READY.
+ */
+export const zSyncProvidersRequest = z.object({
+    syncKinds: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])).min(1).optional(),
+    providerLeagueId: z.uuid().nullable()
+});
+
+/**
+ * A change of the provider some of a sport league's syncs read, as the preview is asked for it.
+ */
+export const zSyncProviderChangeQuery = z.object({
+    providerLeagueId: z.uuid().optional(),
+    syncKinds: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])).min(1).optional()
+});
+
+/**
+ * A standing admin override a provider change reaches: the first sync from the new provider meets it as any sync does.
+ */
+export const zSyncProviderChangeOverrideDto = z.object({
+    adminOverrideId: z.uuid(),
+    fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES']),
+    sportEvent: z.object({
+        id: z.uuid(),
+        name: z.string().nullable(),
+        weekName: z.object({
+            league: z.string(),
+            weekNumber: z.int().gte(1).lte(9007199254740991)
+        }).nullable()
+    }),
+    gameId: z.uuid(),
+    sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+    outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE'])
+});
+
+/**
+ * A ranked pick'em contest not yet final that a provider change would leave waiting for a poll that never comes.
+ */
+export const zSyncProviderChangeRankedContestDto = z.object({
+    contestId: z.uuid(),
+    name: z.string(),
+    rankedTopN: z.int().gte(1).lte(9007199254740991)
+});
+
+/**
+ * What a change of the provider some of a sport league's syncs read will do, worked out by the same function the change itself is refused by.
+ */
+export const zSyncProviderChangeDto = z.object({
+    state: z.enum([
+        'READY',
+        'CHECKING',
+        'BLOCKED'
+    ]),
+    syncKinds: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])),
+    switching: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])),
+    covered: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])),
+    uncovered: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])),
+    blockers: z.array(z.enum([
+        'REMAP_NOT_FINISHED',
+        'OPEN_ERROR_FINDINGS',
+        'RANKED_POLL_TOO_SHORT'
+    ])),
+    openErrorFindings: z.int().gte(0).lte(9007199254740991),
+    strandedRankedContests: z.array(z.object({
+        contestId: z.uuid(),
+        name: z.string(),
+        rankedTopN: z.int().gte(1).lte(9007199254740991)
+    })),
+    remapOffered: z.boolean(),
+    overrides: z.array(z.object({
+        adminOverrideId: z.uuid(),
+        fact: z.enum(['GAME_KICKOFF', 'GAME_PERIOD_SCORES']),
+        sportEvent: z.object({
+            id: z.uuid(),
+            name: z.string().nullable(),
+            weekName: z.object({
+                league: z.string(),
+                weekNumber: z.int().gte(1).lte(9007199254740991)
+            }).nullable()
+        }),
+        gameId: z.uuid(),
+        sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+        outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE'])
+    }))
+});
+
+/**
+ * Which of the sport league's syncs read a provider after the change.
+ */
+export const zSyncProvidersResponse = z.object({
+    covered: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ])),
+    uncovered: z.array(z.enum([
+        'EVENTS',
+        'FIELD',
+        'SCORES',
+        'ROSTER',
+        'BOX_SCORES'
+    ]))
 });
 
 /**
@@ -7571,19 +7729,28 @@ export const zSportLeagueListResponse = z.object({
         currentSeasonId: z.uuid().nullable(),
         timeZone: z.string(),
         isActive: z.boolean(),
-        selectedProviderMapping: z.object({
-            id: z.uuid(),
-            providerLeagueId: z.uuid(),
-            providerLeagueCode: z.string(),
-            providerLeagueName: z.string(),
-            providerCode: z.enum([
-                'BALLDONTLIE',
-                'POOLMASTER',
-                'TEST_DATA'
+        syncProviders: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
             ]),
-            providerName: z.string(),
-            providerId: z.string()
-        }).nullable(),
+            mapping: z.object({
+                id: z.uuid(),
+                providerLeagueId: z.uuid(),
+                providerLeagueCode: z.string(),
+                providerLeagueName: z.string(),
+                providerCode: z.enum([
+                    'BALLDONTLIE',
+                    'POOLMASTER',
+                    'TEST_DATA'
+                ]),
+                providerName: z.string(),
+                providerId: z.string()
+            })
+        })),
         autoReleaseDaysBeforeStart: z.int().gte(1).lte(30).nullable(),
         autoReleaseDaysRange: z.object({
             min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -7673,19 +7840,28 @@ export const zSportLeagueResponse = z.object({
         currentSeasonId: z.uuid().nullable(),
         timeZone: z.string(),
         isActive: z.boolean(),
-        selectedProviderMapping: z.object({
-            id: z.uuid(),
-            providerLeagueId: z.uuid(),
-            providerLeagueCode: z.string(),
-            providerLeagueName: z.string(),
-            providerCode: z.enum([
-                'BALLDONTLIE',
-                'POOLMASTER',
-                'TEST_DATA'
+        syncProviders: z.array(z.object({
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
             ]),
-            providerName: z.string(),
-            providerId: z.string()
-        }).nullable(),
+            mapping: z.object({
+                id: z.uuid(),
+                providerLeagueId: z.uuid(),
+                providerLeagueCode: z.string(),
+                providerLeagueName: z.string(),
+                providerCode: z.enum([
+                    'BALLDONTLIE',
+                    'POOLMASTER',
+                    'TEST_DATA'
+                ]),
+                providerName: z.string(),
+                providerId: z.string()
+            })
+        })),
         autoReleaseDaysBeforeStart: z.int().gte(1).lte(30).nullable(),
         autoReleaseDaysRange: z.object({
             min: z.int().gte(-9007199254740991).lte(9007199254740991),
@@ -7718,7 +7894,6 @@ export const zUpdateSportLeagueRequest = z.object({
     name: z.string().min(1).optional(),
     isActive: z.boolean().optional(),
     autoReleaseDaysBeforeStart: z.int().gte(1).lte(30).nullish(),
-    syncProviderLeagueId: z.uuid().nullish(),
     platformTierProfileId: z.uuid().optional(),
     platformScoringProfileId: z.uuid().nullish(),
     playerPlatformTierProfileId: z.uuid().nullish(),

@@ -531,7 +531,7 @@ async function statusesOf(sportLeagueId: string): Promise<Record<string, Provide
 }
 
 describe('PrismaProviderSyncFindingRepository.resolveOpenBelowError', () => {
-  it('[leaves-others] resolves the league\'s open WARNING and INFO findings at the Provider, leaving an ERROR, one naming no Provider and another league\'s open', async () => {
+  it('[leaves-others] resolves the league\'s open WARNING and INFO findings at the Providers asked, leaving an ERROR, one naming no Provider and another league\'s open', async () => {
     const [league, otherLeague] = [await golfLeague(), await golfLeague()];
     const provider = await providerId();
     const at = { sportLeagueId: league, providerId: provider };
@@ -542,7 +542,7 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenBelowError', () => {
       labelled('error', { ...at, providerValue: 'error', severity: ProviderSyncFindingSeverity.ERROR }),
       labelled('no-provider', { sportLeagueId: league }),
       labelled('other-league', { sportLeagueId: otherLeague, providerId: provider }),
-    ], () => repository().resolveOpenBelowError({ sportLeagueId: league, providerId: provider }, LATER));
+    ], () => repository().resolveOpenBelowError({ sportLeagueId: league, providerIds: [provider] }, LATER));
 
     expect(changed).toBe(2);
     expect(statuses).toEqual({ warning: RESOLVED, info: RESOLVED, error: OPEN, 'no-provider': OPEN, 'other-league': OPEN });

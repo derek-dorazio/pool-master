@@ -1,11 +1,12 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
-import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
+import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { expectDefined } from '../../support/expect-defined';
@@ -16,6 +17,10 @@ import { vendor } from '../../support/provider-places';
 import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { linkedProviderEvent, mapEventToProvider } from '../../support/event-edition';
+import { createMatchRow } from '../../support/match-rows';
+import { rowLocksOver } from '../../support/lock-code';
+import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import {
   asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
   withoutJsonBodyHeaders,
@@ -489,7 +494,7 @@ describe('a provider and a provider league written after the app started (#3383)
     sportLeagueIds.push(league.id);
 
     const offered = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${league.id}/provider-leagues`, headers: admin.headers });
-    const on = await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${league.id}`, headers: admin.headers, payload: JSON.stringify({ syncProviderLeagueId: providerLeague.id }) });
+    const on = await getApp().inject({ method: 'PUT', url: `/api/v1/sport-leagues/${league.id}/sync-providers`, headers: admin.headers, payload: JSON.stringify({ providerLeagueId: providerLeague.id }) });
 
     expect(SyncableProviderLeagueListResponseSchema.parse(offered.json()).providerLeagues).toContainEqual(expect.objectContaining({ providerLeagueId: providerLeague.id, providerName: 'Test data' }));
     expect([on.statusCode, on.body]).toEqual([200, expect.any(String)]);
@@ -506,6 +511,89 @@ describe('a provider and a provider league written after the app started (#3383)
     expect(left.events.map((event) => [event.name, event.providerMappings])).toEqual([['The Open', [{ externalId }]]]);
     expect(left.runs.map((run) => [run.kind, run.status])).toEqual([['EVENTS', 'COMPLETED']]);
     expect(left.jobs.filter((job) => !job.endsWith('SUCCEEDED'))).toEqual([]);
+  });
+});
+
+describe('choosing the provider a sport league\'s syncs read (#3288)', () => {
+  it('previewSyncProviderChange and selectSyncProviders match their DTOs: turning syncs on answers which read a provider, a switch with no finished re-map previews BLOCKED and is refused with 409 PROVIDER_SWITCH_NOT_READY, a sync not offered is refused with 422 SYNC_KIND_NOT_OFFERED, turning an active league\'s syncs off is refused with 422 SPORT_LEAGUE_NOT_SYNCED and once it is off answers none read one, and another sync with no events provider is refused with 422 SYNC_PROVIDER_EVENTS_REQUIRED', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const [from, to] = [await documentLeague(admin.headers), await documentLeague(admin.headers)];
+    const league = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Choose ${randomUUID()}` });
+    sportLeagueIds.push(league.id);
+    const url = `/api/v1/sport-leagues/${league.id}/sync-providers`;
+    const put = (payload: object) => getApp().inject({ method: 'PUT', url, headers: admin.headers, payload: JSON.stringify(payload) });
+
+    const onRes = await put({ providerLeagueId: from.id });
+    const previewRes = await getApp().inject({ method: 'GET', url: `${url}/change?providerLeagueId=${to.id}`, headers: admin.headers });
+    const refusedRes = await put({ providerLeagueId: to.id });
+    const notOfferedRes = await put({ providerLeagueId: from.id, syncKinds: [ProviderSyncKind.ROSTER] });
+    const activeOffRes = await put({ providerLeagueId: null });
+    const leagueOff = await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${league.id}`, headers: admin.headers, payload: JSON.stringify({ isActive: false }) });
+    const offRes = await put({ providerLeagueId: null });
+    const scoresRes = await put({ providerLeagueId: to.id, syncKinds: [ProviderSyncKind.SCORES] });
+
+    const fedByProvider: ProviderSyncKind[] = [ProviderSyncKind.EVENTS, ProviderSyncKind.FIELD, ProviderSyncKind.SCORES];
+    const all = Object.values(ProviderSyncKind);
+    expect([onRes.statusCode, SyncProvidersResponseSchema.parse(onRes.json())]).toEqual([200, { covered: fedByProvider, uncovered: all.filter((kind) => !fedByProvider.includes(kind)) }]);
+    expect([previewRes.statusCode, zSyncProviderChangeDto.parse(previewRes.json())]).toEqual([200, expect.objectContaining({ state: 'BLOCKED', switching: fedByProvider, blockers: ['REMAP_NOT_FINISHED'] })]);
+    expect([refusedRes.statusCode, zErrorEnvelope.parse(refusedRes.json()).error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
+    expect([notOfferedRes.statusCode, zErrorEnvelope.parse(notOfferedRes.json()).error.code]).toEqual([422, 'SYNC_KIND_NOT_OFFERED']);
+    expect([activeOffRes.statusCode, zErrorEnvelope.parse(activeOffRes.json()).error.code]).toEqual([422, 'SPORT_LEAGUE_NOT_SYNCED']);
+    expect(leagueOff.statusCode).toBe(200);
+    expect([offRes.statusCode, SyncProvidersResponseSchema.parse(offRes.json())]).toEqual([200, { covered: [], uncovered: all }]);
+    expect([scoresRes.statusCode, zErrorEnvelope.parse(scoresRes.json()).error.code]).toEqual([422, 'SYNC_PROVIDER_EVENTS_REQUIRED']);
+  });
+});
+
+describe('the preview of a provider switch (#3288)', () => {
+  it('lists every standing admin override the switching syncs reach in the same statements however many there are', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    await expectConstantQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/sync-providers/change',
+      seed: async (overrides) => {
+        const [from, to] = [await documentLeague(admin.headers), await documentLeague(admin.headers)];
+        const { sportLeagueId } = await syncedLeague(from.code, ProviderCode.POOLMASTER);
+        const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `switch-${randomUUID()}`, name: 'Switch Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId });
+        const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
+        const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+        for (let matchNumber = 1; matchNumber <= overrides; matchNumber += 1) {
+          const match = await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: slot.id, matchNumber, teams: [null, null], isNeutralSite: true });
+          const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id, gameNumber: 1 }, select: { id: true } });
+          await new PrismaAdminOverrideRepository(getAppPrisma()).open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: game.id }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'Kickoff from the league\'s site' });
+        }
+        return { sportLeagueId, providerLeagueId: to.id };
+      },
+      call: ({ sportLeagueId, providerLeagueId }) => getApp().inject({
+        method: 'GET', url: `/api/v1/sport-leagues/${sportLeagueId}/sync-providers/change`, headers: withoutJsonBodyHeaders(admin.headers), query: { providerLeagueId },
+      }),
+      rowsShown: (response) => {
+        expect(response.statusCode).toBe(200);
+        return zSyncProviderChangeDto.parse(response.json()).overrides.length;
+      },
+    });
+    await prisma.adminOverride.deleteMany({ where: { enteredByUserId: admin.user.id } });
+  });
+});
+
+describe('a league whose syncs read different providers (#3288)', () => {
+  it('refuses a Sync now of event syncs that read different providers with 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS, and a re-map of every sync with 422 PROVIDER_REMAP_KINDS_DIFFER, queuing nothing', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const documents = await documentLeague(admin.headers);
+    const { sportLeagueId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    // Scores from loaded documents, the rest from the vendor: what a per-sync choice leaves.
+    await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
+    const externalId = `split-${randomUUID().slice(0, 8)}`;
+    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId, name: 'Split Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId });
+    await mapEventToProvider(prisma, event.id, { providerId: 'poolmaster', externalId }, documents.code);
+
+    const syncNow = await post(`/api/v1/ingestion/events/${event.id}/sync`, { kinds: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }, admin.headers);
+    const remap = await post(`/api/v1/ingestion/sport-leagues/${sportLeagueId}/provider-remap`, { syncProviderLeagueId: documents.id }, admin.headers);
+
+    expect([syncNow.statusCode, zErrorEnvelope.parse(syncNow.json()).error.code]).toEqual([422, 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS']);
+    expect([remap.statusCode, zErrorEnvelope.parse(remap.json()).error.code]).toEqual([422, 'PROVIDER_REMAP_KINDS_DIFFER']);
+    await expect(prisma.backgroundJob.count({ where: { sportLeagueId } })).resolves.toBe(0);
   });
 });
 

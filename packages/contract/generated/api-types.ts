@@ -3153,7 +3153,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport league
-         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (#1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no provider league, or turns an active league's sync off without turning the league off with it: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateSportLeague"];
         trace?: never;
@@ -3193,6 +3193,46 @@ export interface paths {
          * @description Removes a test slot (QA only, #2075), all or nothing: the test event on it, the slot, and each test participant on that event's field that no other field holds; no other participant of the league. How a browser journey cleans up after itself. 404 SEASON_SLOT_NOT_FOUND for a slot that is not the league's; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps; 409 EVENT_HAS_CONTESTS while a contest covers its event. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         delete: operations["deleteTestSlot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sport-leagues/{sportLeagueId}/sync-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose the provider some of a sport league's syncs read
+         * @description The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        put: operations["selectSyncProviders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sport-leagues/{sportLeagueId}/sync-providers/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview a change of the provider a sport league's syncs read
+         * @description What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick'em the new poll cannot cover). Lists the standing admin overrides of facts a switching sync writes, each with what the new provider's first sync does to it by its kind (a fill gives way to the first full value; a correction is kept and a differing value held out). Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["previewSyncProviderChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -4165,7 +4205,7 @@ export interface paths {
         put?: never;
         /**
          * Sync an event now
-         * @description Queues one sync run per requested event-level feed for the event, read from its sport league's provider by the id the events sync gave it, and answers at once (202); the runs execute in a background job. 404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED for a test event, which no provider syncs; 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event's syncKinds (#2238). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Queues one sync run per requested event-level feed for the event, read from its sport league's provider by the id the events sync gave it, and answers at once (202); the runs execute in a background job. 404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED for a test event, which no provider syncs; 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event's syncKinds (#2238); 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS for kinds whose syncs read different providers, to sync one at a time (#3288). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["submitEventSync"];
         delete?: never;
@@ -4205,7 +4245,7 @@ export interface paths {
         put?: never;
         /**
          * Re-map a sport league onto another provider league
-         * @description Queues the sport league's re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). The job checks the data rows the new provider league must have, matches the league's Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for "map to". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. 404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from no provider league, or from that one. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Queues the sport league's re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). The job checks the data rows the new provider league must have, matches the league's Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for "map to". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. The syncs re-mapped are those named, or every sync the league runs, and they must all read one provider league now (#3288). 404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_KINDS_DIFFER for syncs that read different provider leagues now; 422 PROVIDER_REMAP_NOT_A_SWITCH when one of them syncs from no provider league, or they sync from that one. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["queueProviderRemap"];
         delete?: never;
@@ -11756,9 +11796,11 @@ export interface components {
         ProviderRemapRequest: {
             /**
              * Format: uuid
-             * @description The provider league (ProviderLeagueDto) the sport league will switch its sync to: one it is mapped to, other than the one it syncs from now. 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.
+             * @description The provider league (ProviderLeagueDto) the syncs will switch to: one the sport league is mapped to, other than the one they sync from now. 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.
              */
             syncProviderLeagueId: string;
+            /** @description The syncs that will switch (#3288); omitted, every sync the league runs. They must all read one provider league now: 422 PROVIDER_REMAP_KINDS_DIFFER otherwise. */
+            syncKinds?: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
         };
         /** @description A sport the platform runs contests on. */
         SportDto: {
@@ -11881,32 +11923,40 @@ export interface components {
             timeZone: string;
             /** @description Whether the sport league is in use; a read filter, not a write lock. */
             isActive: boolean;
-            /** @description The provider league whose sync creates and keeps the sport league's events: a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced. */
-            selectedProviderMapping: {
+            /** @description Which provider league each of the sport league's syncs reads (#3288), in sync kind order: a sync with no row is not synced. The EVENTS row's provider league creates and keeps the league's events: a scheduled pass imports its events for the current Season and every later one, each born DRAFT and linked for scores. Empty when the league is not synced. Changed only by `selectSyncProviders`. */
+            syncProviders: {
                 /**
-                 * Format: uuid
-                 * @description The mapping.
-                 */
-                id: string;
-                /**
-                 * Format: uuid
-                 * @description The provider league the sport league is mapped to (ProviderLeagueDto).
-                 */
-                providerLeagueId: string;
-                /** @description The provider's own code for its league, e.g. "nfl". */
-                providerLeagueCode: string;
-                /** @description The provider's own name for its league, e.g. "NFL". */
-                providerLeagueName: string;
-                /**
-                 * @description The provider.
+                 * @description The sync.
                  * @enum {string}
                  */
-                providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
-                /** @description The provider's name, e.g. "BALLDONTLIE". */
-                providerName: string;
-                /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
-                providerId: string;
-            } | null;
+                syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @description The provider league it reads. */
+                mapping: {
+                    /**
+                     * Format: uuid
+                     * @description The mapping.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description The provider league the sport league is mapped to (ProviderLeagueDto).
+                     */
+                    providerLeagueId: string;
+                    /** @description The provider's own code for its league, e.g. "nfl". */
+                    providerLeagueCode: string;
+                    /** @description The provider's own name for its league, e.g. "NFL". */
+                    providerLeagueName: string;
+                    /**
+                     * @description The provider.
+                     * @enum {string}
+                     */
+                    providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                    /** @description The provider's name, e.g. "BALLDONTLIE". */
+                    providerName: string;
+                    /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
+                    providerId: string;
+                };
+            }[];
             /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
             autoReleaseDaysBeforeStart: number | null;
             /** @description The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves. */
@@ -11973,6 +12023,163 @@ export interface components {
              */
             updatedAt: string;
         };
+        /** @description A root admin chooses the provider some of a sport league's syncs read. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when it or its provider is switched off or not running; 422 SYNC_KIND_NOT_OFFERED for a sync it does not offer the league; 422 SYNC_PROVIDER_EVENTS_REQUIRED for another sync of a league with no events provider; 422 SPORT_LEAGUE_NOT_SYNCED when an active league would lose its events provider; 409 PROVIDER_SWITCH_NOT_READY unless its preview is READY. */
+        SyncProvidersRequest: {
+            /** @description The syncs the change is for. Omitted: every sync the provider league offers the sport league (its events, fields and scores; its roster where its mapping names a position code; its box scores where the league offers a contest picking players). With a null provider league, a change that names EVENTS turns every sync off. */
+            syncKinds?: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+            /**
+             * Format: uuid
+             * @description The provider league (a ProviderLeagueDto id) the syncs read from now on, mapped to the sport league when it is not yet; null turns them off and keeps the mapping.
+             */
+            providerLeagueId: string | null;
+        };
+        /** @description A change of the provider some of a sport league's syncs read, as the preview is asked for it. */
+        SyncProviderChangeQuery: {
+            /**
+             * Format: uuid
+             * @description The provider league the syncs would read; omitted: turning them off.
+             */
+            providerLeagueId?: string;
+            /** @description The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync. */
+            syncKinds?: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+        };
+        /** @description A standing admin override a provider change reaches: the first sync from the new provider meets it as any sync does. */
+        SyncProviderChangeOverrideDto: {
+            /**
+             * Format: uuid
+             * @description The standing override (AdminOverrideDto id).
+             */
+            adminOverrideId: string;
+            /**
+             * @description The fact it holds; a sync the change moves writes it.
+             * @enum {string}
+             */
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+            /** @description The event of the Game it is on, with its shown name. */
+            sportEvent: {
+                /**
+                 * Format: uuid
+                 * @description The event (SportEventDto id).
+                 */
+                id: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+            };
+            /**
+             * Format: uuid
+             * @description The Game it is on, or is on a side of.
+             */
+            gameId: string;
+            /** @description The side of the Game it is about; null for the Game itself. */
+            sideNumber: number | null;
+            /**
+             * @description What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
+             * @enum {string}
+             */
+            outcome: "FILL_GIVES_WAY_TO_FULL_FEED_VALUE" | "CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE";
+        };
+        /** @description A ranked pick'em contest not yet final that a provider change would leave waiting for a poll that never comes. */
+        SyncProviderChangeRankedContestDto: {
+            /**
+             * Format: uuid
+             * @description The contest (ContestDto id).
+             */
+            contestId: string;
+            /** @description Its name. */
+            name: string;
+            /** @description How many ranked teams its games count. */
+            rankedTopN: number;
+        };
+        /** @description What a change of the provider some of a sport league's syncs read will do, worked out by the same function the change itself is refused by. */
+        SyncProviderChangeDto: {
+            /**
+             * @description READY: the change can be taken; CHECKING: the re-map onto the new provider league is queued or running; BLOCKED: `blockers` hold it back.
+             * @enum {string}
+             */
+            state: "READY" | "CHECKING" | "BLOCKED";
+            /** @description The syncs the change writes, in sync kind order. */
+            syncKinds: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+            /** @description Of those, the syncs that move from one provider league to another: what a re-map is needed for. Empty when the change turns syncs on or off. */
+            switching: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+            /** @description The league's syncs that read a provider after the change. */
+            covered: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+            /** @description The league's syncs that read none after the change. */
+            uncovered: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+            /** @description What holds the change back, each with its fix as its display string; empty unless BLOCKED. */
+            blockers: ("REMAP_NOT_FINISHED" | "OPEN_ERROR_FINDINGS" | "RANKED_POLL_TOO_SHORT")[];
+            /** @description The league's open ERROR findings, which hold a switch back (OPEN_ERROR_FINDINGS). */
+            openErrorFindings: number;
+            /** @description The ranked pick'em contests not yet final that the new provider league's poll cannot cover (blocker RANKED_POLL_TOO_SHORT), by name. */
+            strandedRankedContests: {
+                /**
+                 * Format: uuid
+                 * @description The contest (ContestDto id).
+                 */
+                contestId: string;
+                /** @description Its name. */
+                name: string;
+                /** @description How many ranked teams its games count. */
+                rankedTopN: number;
+            }[];
+            /** @description Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished, the switching syncs read one provider league now, and the sport league is mapped to the new one. */
+            remapOffered: boolean;
+            /** @description The standing admin overrides of facts a switching sync writes, by Game; empty when nothing switches. */
+            overrides: {
+                /**
+                 * Format: uuid
+                 * @description The standing override (AdminOverrideDto id).
+                 */
+                adminOverrideId: string;
+                /**
+                 * @description The fact it holds; a sync the change moves writes it.
+                 * @enum {string}
+                 */
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                /** @description The event of the Game it is on, with its shown name. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
+                /**
+                 * Format: uuid
+                 * @description The Game it is on, or is on a side of.
+                 */
+                gameId: string;
+                /** @description The side of the Game it is about; null for the Game itself. */
+                sideNumber: number | null;
+                /**
+                 * @description What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
+                 * @enum {string}
+                 */
+                outcome: "FILL_GIVES_WAY_TO_FULL_FEED_VALUE" | "CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE";
+            }[];
+        };
+        /** @description Which of the sport league's syncs read a provider after the change. */
+        SyncProvidersResponse: {
+            /** @description The league's syncs that read a provider now. */
+            covered: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+            /** @description The league's syncs that read none now. */
+            uncovered: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+        };
         /** @description Filters for the sport-league list. */
         SportLeagueListQuery: {
             /**
@@ -12021,32 +12228,40 @@ export interface components {
                 timeZone: string;
                 /** @description Whether the sport league is in use; a read filter, not a write lock. */
                 isActive: boolean;
-                /** @description The provider league whose sync creates and keeps the sport league's events: a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced. */
-                selectedProviderMapping: {
+                /** @description Which provider league each of the sport league's syncs reads (#3288), in sync kind order: a sync with no row is not synced. The EVENTS row's provider league creates and keeps the league's events: a scheduled pass imports its events for the current Season and every later one, each born DRAFT and linked for scores. Empty when the league is not synced. Changed only by `selectSyncProviders`. */
+                syncProviders: {
                     /**
-                     * Format: uuid
-                     * @description The mapping.
-                     */
-                    id: string;
-                    /**
-                     * Format: uuid
-                     * @description The provider league the sport league is mapped to (ProviderLeagueDto).
-                     */
-                    providerLeagueId: string;
-                    /** @description The provider's own code for its league, e.g. "nfl". */
-                    providerLeagueCode: string;
-                    /** @description The provider's own name for its league, e.g. "NFL". */
-                    providerLeagueName: string;
-                    /**
-                     * @description The provider.
+                     * @description The sync.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
-                    /** @description The provider's name, e.g. "BALLDONTLIE". */
-                    providerName: string;
-                    /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
-                    providerId: string;
-                } | null;
+                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                    /** @description The provider league it reads. */
+                    mapping: {
+                        /**
+                         * Format: uuid
+                         * @description The mapping.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description The provider league the sport league is mapped to (ProviderLeagueDto).
+                         */
+                        providerLeagueId: string;
+                        /** @description The provider's own code for its league, e.g. "nfl". */
+                        providerLeagueCode: string;
+                        /** @description The provider's own name for its league, e.g. "NFL". */
+                        providerLeagueName: string;
+                        /**
+                         * @description The provider.
+                         * @enum {string}
+                         */
+                        providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                        /** @description The provider's name, e.g. "BALLDONTLIE". */
+                        providerName: string;
+                        /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
+                        providerId: string;
+                    };
+                }[];
                 /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
                 autoReleaseDaysBeforeStart: number | null;
                 /** @description The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves. */
@@ -12166,32 +12381,40 @@ export interface components {
                 timeZone: string;
                 /** @description Whether the sport league is in use; a read filter, not a write lock. */
                 isActive: boolean;
-                /** @description The provider league whose sync creates and keeps the sport league's events: a scheduled pass imports that provider league's events for its current Season and every later one, each born DRAFT and linked for scores, skipping events already linked and series that already have that Season's edition. null when the league is not synced. */
-                selectedProviderMapping: {
+                /** @description Which provider league each of the sport league's syncs reads (#3288), in sync kind order: a sync with no row is not synced. The EVENTS row's provider league creates and keeps the league's events: a scheduled pass imports its events for the current Season and every later one, each born DRAFT and linked for scores. Empty when the league is not synced. Changed only by `selectSyncProviders`. */
+                syncProviders: {
                     /**
-                     * Format: uuid
-                     * @description The mapping.
-                     */
-                    id: string;
-                    /**
-                     * Format: uuid
-                     * @description The provider league the sport league is mapped to (ProviderLeagueDto).
-                     */
-                    providerLeagueId: string;
-                    /** @description The provider's own code for its league, e.g. "nfl". */
-                    providerLeagueCode: string;
-                    /** @description The provider's own name for its league, e.g. "NFL". */
-                    providerLeagueName: string;
-                    /**
-                     * @description The provider.
+                     * @description The sync.
                      * @enum {string}
                      */
-                    providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
-                    /** @description The provider's name, e.g. "BALLDONTLIE". */
-                    providerName: string;
-                    /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
-                    providerId: string;
-                } | null;
+                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                    /** @description The provider league it reads. */
+                    mapping: {
+                        /**
+                         * Format: uuid
+                         * @description The mapping.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description The provider league the sport league is mapped to (ProviderLeagueDto).
+                         */
+                        providerLeagueId: string;
+                        /** @description The provider's own code for its league, e.g. "nfl". */
+                        providerLeagueCode: string;
+                        /** @description The provider's own name for its league, e.g. "NFL". */
+                        providerLeagueName: string;
+                        /**
+                         * @description The provider.
+                         * @enum {string}
+                         */
+                        providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                        /** @description The provider's name, e.g. "BALLDONTLIE". */
+                        providerName: string;
+                        /** @description The id the provider's events carry as their providerId (SportEventDto.providerId). */
+                        providerId: string;
+                    };
+                }[];
                 /** @description How many days before its next slot starts a synced DRAFT event of the sport league is released for contests on its own, once every ready check passes (releaseChecks on the event). An hourly sweep tries each such event in the window, and logs each try with every check and its value. Null: events are released only by a root admin. 7 for a new sport league. */
                 autoReleaseDaysBeforeStart: number | null;
                 /** @description The automatic release windows autoReleaseDaysBeforeStart may take, inclusive (#2049): the settings form checks a value against it before it saves. */
@@ -12265,11 +12488,6 @@ export interface components {
             isActive?: boolean;
             /** @description Days before an event's next slot starts that its automatic release begins, within autoReleaseDaysRange; null turns automatic release off for the sport league. */
             autoReleaseDaysBeforeStart?: number | null;
-            /**
-             * Format: uuid
-             * @description Turns the sport league's event sync on with that provider league (a ProviderLeagueDto id), mapping the sport league to it when it is not yet, or off with null, which keeps the mapping. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when its provider or the league is switched off or not running; 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league while the league has an open ERROR finding.
-             */
-            syncProviderLeagueId?: string | null;
             /**
              * Format: uuid
              * @description Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist. An event already made keeps its tiers; its next auto-tiering uses the new profile.
@@ -12723,7 +12941,7 @@ export interface components {
         SyncableProviderLeagueDto: {
             /**
              * Format: uuid
-             * @description The provider league, as `syncProviderLeagueId` takes it.
+             * @description The provider league, as choosing a sync provider (`providerLeagueId`) takes it.
              */
             providerLeagueId: string;
             /** @description The provider's own name for the league. */
@@ -12739,7 +12957,7 @@ export interface components {
             providerLeagues: {
                 /**
                  * Format: uuid
-                 * @description The provider league, as `syncProviderLeagueId` takes it.
+                 * @description The provider league, as choosing a sync provider (`providerLeagueId`) takes it.
                  */
                 providerLeagueId: string;
                 /** @description The provider's own name for the league. */
@@ -52071,6 +52289,158 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    selectSyncProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncProvidersRequest"];
+            };
+        };
+        responses: {
+            /** @description Which of the sport league's syncs read a provider after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncProvidersResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    previewSyncProviderChange: {
+        parameters: {
+            query?: {
+                /** @description The provider league the syncs would read; omitted: turning them off. */
+                providerLeagueId?: string;
+                /** @description The syncs the change is for, as the change itself names them (`SyncProvidersRequest.syncKinds`); repeat the parameter for several. Omitted: every sync the provider league offers the sport league, or, turning syncs off, every sync. */
+                syncKinds?: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
+            };
+            header?: never;
+            path: {
+                sportLeagueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a change of the provider some of a sport league's syncs read will do, worked out by the same function the change itself is refused by. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncProviderChangeDto"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -4,7 +4,7 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
-import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, syncLeagueEvents, updateContestEntry, updateSportLeague, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse } from '@poolmaster/contract/sdk';
+import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
@@ -54,7 +54,7 @@ export async function addSeasonSyncedFrom(run: SeasonRun, urlSegment: string, pr
   const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
   if (!league) throw new Error(`No sport league at ${urlSegment}`);
   const providerLeagueCode = providerLeague.code;
-  await must(updateSportLeague({ client: run.admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeague.id } }), `Turn on ${league.name}'s sync`);
+  await must(selectSyncProviders({ client: run.admin, path: { sportLeagueId: league.id }, body: { providerLeagueId: providerLeague.id } }), `Turn on ${league.name}'s sync`);
   const { sportLeagueSeasonId } = await must(createSportLeagueSeason({
     client: run.admin,
     path: { sportLeagueId: league.id },

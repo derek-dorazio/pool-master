@@ -270,6 +270,11 @@ export function providerSummaryFixture(overrides: Partial<ProviderSummaryDto> = 
 }
 
 /** A sport league's mapping to one of BALLDONTLIE's leagues. */
+/** A league's sync rows as the API sends them (#3288): its events, field and scores read the one mapping. */
+export function syncProvidersFixture(mapping: SportLeagueProviderMappingDto = providerMappingFixture()): SportLeagueDto['syncProviders'] {
+  return (['EVENTS', 'FIELD', 'SCORES'] as const).map((syncKind) => ({ syncKind, mapping }));
+}
+
 export function providerMappingFixture(overrides: Partial<SportLeagueProviderMappingDto> = {}): SportLeagueProviderMappingDto {
   return {
     id: '00000000-0000-4000-8000-0000000000b1',
@@ -377,7 +382,7 @@ export function sportLeagueFixture(overrides: Partial<SportLeagueDto> = {}): Spo
     sportDisplayOrder: sportRow?.displayOrder ?? 5,
     urlSegment: name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
     name: 'PGA Tour',
-    selectedProviderMapping: null,
+    syncProviders: [],
     autoReleaseDaysBeforeStart: 7,
     autoReleaseDaysRange: { min: 1, max: 30 },
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',

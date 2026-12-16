@@ -100,7 +100,7 @@ export class NewestProviderDocumentReader {
     if (event === null || event.sportLeagueId !== league.id) {
       throw new NewestProviderDocumentError(`Sport event ${sportEventId} was not found in ${league.name}.`, 'SPORT_EVENT_NOT_FOUND');
     }
-    const feedRef = eventFeedRef(event);
+    const feedRef = eventFeedRef(event, syncKind);
     const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId, syncKind));
     return eventReadId === null ? null : { syncKind, eventReadId };
   }

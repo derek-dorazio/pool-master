@@ -1,13 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { SportLeagueOverviewDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminSportsPage } from './root-admin-sports-page';
 import { sportsCountLine } from './sport-league-overview-text';
-import { platformPricingProfilesFixture, providerMappingFixture, providerSummaryFixture, sportLeagueFixture, STANDARD_PLATFORM_PRICING_PROFILE_ID, SPORTS_FIXTURE } from './sport-test-fixtures';
+import { platformPricingProfilesFixture, syncProvidersFixture, providerSummaryFixture, sportLeagueFixture, STANDARD_PLATFORM_PRICING_PROFILE_ID, SPORTS_FIXTURE } from './sport-test-fixtures';
 import { buildLeagueOpenFindingsPath } from './sync-findings-links';
 
 // /manage/sports, the root admin's landing page (#1848): every sport league in one grid.
@@ -20,10 +21,8 @@ const {
   listPlatformRatingProfilesMock,
   listProvidersMock,
   listSportLeagueOverviewsMock,
-  listSyncableProviderLeaguesMock,
   listPlatformTierProfilesMock,
   mockLogger,
-  queueProviderRemapMock,
   updateSportLeagueMock,
 } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
@@ -36,10 +35,8 @@ const {
     listPlatformRatingProfilesMock: vi.fn(),
     listProvidersMock: vi.fn(),
     listSportLeagueOverviewsMock: vi.fn(),
-    listSyncableProviderLeaguesMock: vi.fn(),
     listPlatformTierProfilesMock: vi.fn(),
     mockLogger: logger,
-    queueProviderRemapMock: vi.fn(),
     updateSportLeagueMock: vi.fn(),
   };
 });
@@ -52,9 +49,7 @@ bindApiMocks({
   listPlatformRatingProfiles: listPlatformRatingProfilesMock,
   listProviders: listProvidersMock,
   listSportLeagueOverviews: listSportLeagueOverviewsMock,
-  listSyncableProviderLeagues: listSyncableProviderLeaguesMock,
   listPlatformTierProfiles: listPlatformTierProfilesMock,
-  queueProviderRemap: queueProviderRemapMock,
   updateSportLeague: updateSportLeagueMock,
 });
 
@@ -128,7 +123,6 @@ function overviews(): SportLeagueOverviewDto[] {
   ];
 }
 
-const MLB_PROVIDER_LEAGUE = { providerLeagueId: '00000000-0000-4000-8000-0000000000c2', providerLeagueName: 'MLB', providerName: 'BALLDONTLIE', remapTarget: true };
 
 function LocationProbe() {
   return <div data-testid="location">{useLocation().pathname}</div>;
@@ -137,7 +131,6 @@ function LocationProbe() {
 function renderPage() {
   listProvidersMock.mockResolvedValue({ data: { providers: [providerSummaryFixture()] } });
   // The API's list for a baseball league: BALLDONTLIE's MLB, the one provider league of its sport (#2064).
-  listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [MLB_PROVIDER_LEAGUE] } });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -310,7 +303,7 @@ describe('RootAdminSportsPage', () => {
 
   it('opens a sport league\'s settings from its ⚙ without leaving the grid, showing them before Edit with its tier profile by the name seeded for its code, and closes back to the grid', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
+    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, code: 'SEEDS_2_4_REST', name: 'Baseball seeds' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
     renderPage();
@@ -319,7 +312,8 @@ describe('RootAdminSportsPage', () => {
 
     expect(await screen.findByText('MLB settings')).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-sport-league-settings-status')).toHaveTextContent('On');
-    expect(await screen.findByTestId('root-admin-sport-league-settings-provider')).toHaveTextContent('BALLDONTLIE · PGA TOUR');
+    // Its syncs' providers are chosen on its Syncs card, not here (#3288).
+    expect(screen.queryByTestId('root-admin-sport-league-settings-provider')).not.toBeInTheDocument();
     expect(screen.getByTestId('root-admin-sport-league-settings-auto-release')).toHaveTextContent('7 days before start');
     expect(await screen.findByTestId('root-admin-sport-league-settings-tier-profile')).toHaveTextContent('Playoff seeds: 1-2, 3-4, 5+');
     expect(screen.queryByTestId('root-admin-sport-league-settings-status-input')).not.toBeInTheDocument();
@@ -331,7 +325,7 @@ describe('RootAdminSportsPage', () => {
 
   it('saves only the settings changed on Edit, then shows them again', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() });
+    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 3' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
@@ -402,7 +396,7 @@ describe('RootAdminSportsPage', () => {
 
   it('keeps Save off on a second Edit right after a save, so nothing unchanged is sent', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() });
+    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 3' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
@@ -442,29 +436,28 @@ describe('RootAdminSportsPage', () => {
 
   it('keeps the form open with the server\'s reason when the settings are refused', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB' }) } });
+    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', isActive: false }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: [] } });
     updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'PROVIDER_NOT_FOUND', message: 'BALLDONTLIE\'s mlb is switched off or not running.' } },
+      error: { error: { code: 'SPORT_LEAGUE_NOT_SYNCED', message: 'MLB would be active with no feed.' } },
       response: { status: 422 },
     });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
     await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
-    await screen.findByRole('option', { name: 'BALLDONTLIE · MLB' });
-    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-provider-input'), 'BALLDONTLIE · MLB');
+    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-status-input'), 'on');
     await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
 
-    expect(await screen.findByText('Provider not found.')).toBeInTheDocument();
-    expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ body: { syncProviderLeagueId: '00000000-0000-4000-8000-0000000000c2' } }));
-    expect(screen.getByTestId('root-admin-sport-league-settings-provider-input')).toBeInTheDocument();
+    expect(await screen.findByText(displayString('error.SPORT_LEAGUE_NOT_SYNCED'))).toBeInTheDocument();
+    expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ body: { isActive: true } }));
+    expect(screen.getByTestId('root-admin-sport-league-settings-status-input')).toBeInTheDocument();
   });
 
   it('shows a refusal of profiles that start with different sources under the pricing profile, not above the form', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() });
+    const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 3' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
@@ -483,159 +476,6 @@ describe('RootAdminSportsPage', () => {
     expect(await screen.findByText('The tier profile and the pricing profile must start with the same order source.')).toBeInTheDocument();
     expect(screen.getAllByText('The tier profile and the pricing profile must start with the same order source.')).toHaveLength(1);
     expect(screen.getByTestId('root-admin-sport-league-settings-pricing-profile-input')).toBeInTheDocument();
-  });
-
-  it.each([
-    [1, '1 open error in Findings'],
-    [2, '2 open errors in Findings'],
-  ])('shows a refused provider switch under Provider with the league\'s %i open error(s) and a link to them in Findings, rather than above the form', async (errorCount, title) => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [overview({ issues: [{ type: 'FINDINGS', count: errorCount + 1, items: [{ severity: 'ERROR', count: errorCount }, { severity: 'WARNING', count: 1 }] }] })] } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'PROVIDER_SWITCH_NOT_READY', message: 'MLB has 2 open ERROR finding(s); resolve or waive them before switching its provider.' } },
-      response: { status: 409 },
-    });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
-    await screen.findByRole('option', { name: 'BALLDONTLIE · MLB' });
-    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-provider-input'), 'BALLDONTLIE · MLB');
-    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
-
-    const notice = await screen.findByTestId('root-admin-sport-league-settings-switch-refused');
-    expect(notice).toHaveTextContent(title);
-    expect(notice).toHaveTextContent('Run re-mapping onto the new provider league and let it finish, then resolve or waive the league\'s open errors in Findings, before switching its provider.');
-    expect(within(notice).getByTestId('root-admin-sport-league-settings-open-findings')).toHaveAttribute('href', buildLeagueOpenFindingsPath('mlb', 'ERROR'));
-    expect(screen.getAllByText('Run re-mapping onto the new provider league and let it finish, then resolve or waive the league\'s open errors in Findings, before switching its provider.')).toHaveLength(1);
-  });
-
-  it('names the missing re-map as the reason a provider switch is refused when the league has no open error', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [overview({ issues: [] })] } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'PROVIDER_SWITCH_NOT_READY', message: 'MLB has no finished re-mapping onto provider league x; run re-mapping and let it finish before switching its provider.' } },
-      response: { status: 409 },
-    });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
-    await screen.findByRole('option', { name: 'BALLDONTLIE · MLB' });
-    await userEvent.selectOptions(screen.getByTestId('root-admin-sport-league-settings-provider-input'), 'BALLDONTLIE · MLB');
-    await userEvent.click(screen.getByTestId('root-admin-sport-league-settings-save'));
-
-    expect(await screen.findByTestId('root-admin-sport-league-settings-switch-refused')).toHaveTextContent('Run re-mapping onto the new provider league first');
-  });
-
-  it('queues a synced league\'s re-mapping onto the other provider league of its sport picked in its Actions, before a switch', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    queueProviderRemapMock.mockResolvedValue({ data: { job: { id: 'job-1' } } });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    const action = await screen.findByTestId('root-admin-sport-league-settings-action-remap');
-    expect(within(action).getByRole('option', { name: 'BALLDONTLIE · MLB' })).toBeInTheDocument();
-    expect(within(action).queryByRole('option', { name: 'BALLDONTLIE · PGA TOUR' })).not.toBeInTheDocument();
-    await userEvent.selectOptions(within(action).getByTestId('root-admin-sport-league-settings-remap-target'), 'BALLDONTLIE · MLB');
-    await userEvent.click(within(action).getByTestId('root-admin-sport-league-settings-remap-run'));
-
-    await waitFor(() => expect(queueProviderRemapMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { sportLeagueId: 'mlb' },
-      body: { syncProviderLeagueId: '00000000-0000-4000-8000-0000000000c2' },
-    })));
-    expect(await within(action).findByTestId('root-admin-sport-league-settings-remap-result')).toHaveTextContent('Re-mapping queued. What it cannot match shows in Findings.');
-  });
-
-  it('starts Run re-mapping with no provider league picked, so Run stays off until the admin picks one', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    const action = await screen.findByTestId('root-admin-sport-league-settings-action-remap');
-
-    expect(within(action).getByTestId('root-admin-sport-league-settings-remap-target')).toHaveValue('');
-    expect(within(action).getByTestId('root-admin-sport-league-settings-remap-run')).toBeDisabled();
-    expect(queueProviderRemapMock).not.toHaveBeenCalled();
-  });
-
-  it('says beside Run why the API refused a re-mapping, inside the dialog', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    queueProviderRemapMock.mockResolvedValue({ error: { error: { code: 'PROVIDER_LEAGUE_NOT_FOUND', message: 'MLB is not mapped to that provider league.' } }, status: 404 });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    const action = await screen.findByTestId('root-admin-sport-league-settings-action-remap');
-    await userEvent.selectOptions(within(action).getByTestId('root-admin-sport-league-settings-remap-target'), 'BALLDONTLIE · MLB');
-    await userEvent.click(within(action).getByTestId('root-admin-sport-league-settings-remap-run'));
-
-    expect(await within(action).findByRole('alert')).toBeInTheDocument();
-    expect(within(action).getByTestId('root-admin-sport-league-settings-remap-result')).not.toHaveTextContent('Re-mapping queued');
-  });
-
-  it('offers no re-mapping when the API marks none of the sport\'s provider leagues as a re-map target, as for a league mapped to its own feed only', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: providerMappingFixture() }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    renderPage();
-    listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [
-      { ...MLB_PROVIDER_LEAGUE, remapTarget: false },
-      { providerLeagueId: '00000000-0000-4000-8000-0000000000d1', providerLeagueName: 'College Baseball', providerName: 'BALLDONTLIE', remapTarget: false },
-    ] } });
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    expect(await screen.findByText('MLB settings')).toBeInTheDocument();
-    await waitFor(() => expect(listSyncableProviderLeaguesMock).toHaveBeenCalled());
-    await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
-    expect(screen.queryByTestId('root-admin-sport-league-settings-action-remap')).not.toBeInTheDocument();
-  });
-
-  it('offers as providers exactly the provider leagues the API lists for the league, with no sport filter of its own', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB' }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    renderPage();
-    listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [{ providerLeagueId: '00000000-0000-4000-8000-0000000000d1', providerLeagueName: 'Pro Baseball', providerName: 'Other Feed', remapTarget: false }] } });
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
-
-    const input = screen.getByTestId('root-admin-sport-league-settings-provider-input');
-    await within(input).findByRole('option', { name: 'Other Feed · Pro Baseball' });
-    expect(within(input).getAllByRole('option').map((option) => option.textContent)).toEqual(['No provider', 'Other Feed · Pro Baseball']);
-    expect(listSyncableProviderLeaguesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'mlb' } }));
-  });
-
-  it('offers no re-mapping for a league no provider syncs, which has nothing to re-map', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', selectedProviderMapping: null }) } });
-    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
-    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
-    renderPage();
-    // The API marks no re-map target for an unsynced league.
-    listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [{ ...MLB_PROVIDER_LEAGUE, remapTarget: false }] } });
-
-    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
-    expect(await screen.findByText('MLB settings')).toBeInTheDocument();
-    await waitFor(() => expect(listSyncableProviderLeaguesMock).toHaveBeenCalled());
-    // Let the list's answer render before checking the action stayed away.
-    await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
-    expect(screen.queryByTestId('root-admin-sport-league-settings-action-remap')).not.toBeInTheDocument();
   });
 
   it('says so in the settings dialog when the sport league cannot be read', async () => {

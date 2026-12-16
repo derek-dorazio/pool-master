@@ -143,10 +143,12 @@ Rules:
   The same sync jobs read it, so a loaded league gets the same writers, findings, runs, events
   and audit as a fed one, and no code may tell the two apart. It is chosen only by a
   model row, with no default and no fallback. It is never all or nothing: a later provider may
-  take some leagues or some kinds of data, so a league is to select one provider per sync kind
-  (events, field, scores, roster, box scores), with no priority order and no merging of two
-  providers' values. Selection per sync kind is decided and not yet built; today a league
-  selects one provider. Its provider rows are named
+  take some leagues or some kinds of data, so a league selects one provider per sync kind
+  (events, field, scores, roster, box scores; one `sport_league_sync_providers` row each), with
+  no priority order and no merging of two providers' values. A root admin chooses it per sync,
+  or one provider for every sync it offers, through `PUT /sport-leagues/{id}/sync-providers`
+  (#3288); every other sync needs an events provider, and code asks a kind's provider only
+  through `syncProviderOf(league, kind)`. Its provider rows are named
   for who stands behind the data (data we curate from published sources; test data), never for
   a sport or a kind of data. **Production holds no test data of any kind** (Derek,
   2026-12-14): test data lives only on QA and test environments. The test data provider's row

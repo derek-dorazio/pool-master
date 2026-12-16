@@ -109,8 +109,17 @@ sync asks for its job's own kind, and a reader outside one asks for the kind tha
 it reads (schedule, Seasons, slots and seeds: EVENTS; field: FIELD; scores and their findings:
 SCORES; positions: ROSTER; player stats and ratings: BOX_SCORES). The sync tick queues a roster
 or box score sync only for a league with that kind's row (positions are read under the ROSTER
-row's mapping, and stats need the BOX_SCORES row's provider to have them). The league settings Save still
-sets one provider league for every kind until the per-kind route lands. The built adapters are
+row's mapping, and stats need the BOX_SCORES row's provider to have them; the box score
+correction window is the BOX_SCORES row's provider league's `statCorrectionHours`, and the pace is
+the EVENTS row's). A root admin chooses the rows with `selectSyncProviders` (`PUT
+/sport-leagues/{id}/sync-providers`, *Switching a league's provider* below): EVENTS, FIELD and
+SCORES are offered by every provider league, ROSTER when its mapping names position codes, and
+BOX_SCORES when the league has an active player-pick template. Every other kind needs an EVENTS
+row: the rule is held by that one service method (with its test), not by a database constraint,
+because a constraint across rows of one table would have to be checked at commit. An event's feed
+id is read at the kind's own provider (`eventFeedRef(event, kind)`), and a Sync now whose kinds read
+different providers is refused with 422 `EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS`: sync them one
+at a time. The built adapters are
 held in `ProviderRegistry` by Provider code (#2073): `forLeague(league, kind)` resolves a kind's
 provider through its row, and refuses a kind with none (422 `SPORT_LEAGUE_NOT_SYNCED`) or
 whose provider is not running, its row switched off or its adapter not built here (404 `PROVIDER_NOT_FOUND`) rather than fall back to another provider
@@ -304,7 +313,7 @@ API; nothing is written to the database directly.
 | Step | Call |
 |---|---|
 | The provider league | `createProviderLeague` |
-| Turn the sport league's sync on with it | `updateSportLeague` with `syncProviderLeagueId` |
+| Turn the sport league's syncs on with it | `selectSyncProviders` with the provider league (every sync it offers) |
 | Each Season's id at the provider | `addSportLeagueSeasonProviderId` |
 | The mapping rows of its slot definitions, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings`, again after a definition is added |
 | The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` |
@@ -1425,8 +1434,10 @@ the switch waits on it.
 1. **Add the new provider league's data by migration.** Its mapping row, and the same data rows the
    current one has: position, conference, division and seed group codes, Season ids, slot values,
    scored formats, session types, and each team's id. The re-map checks these and derives none.
-2. **Run re-mapping** (the league's settings, Actions; `POST
-   /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league). It queues one
+2. **Run re-mapping** (a Syncs row's Details, Provider, or Choose provider on the Syncs card; `POST
+   /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league and, for some of
+   the syncs only, their `syncKinds`, which must all read the same provider league now, or 422
+   `PROVIDER_REMAP_KINDS_DIFFER`). It queues one
    `REMAP_PROVIDER` job that:
    - raises a `REMAP_MAPPING_MISSING` **ERROR** for each data row the new provider league lacks;
    - matches each **Game** by its two teams (through the new provider's team ids) and its day in the
@@ -1453,13 +1464,23 @@ the switch waits on it.
    confirmed slot games are re-mapped. The same Participants are kept; the old provider's rows stay.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
-4. **Switch** by picking the provider league in the settings. The Save is refused with 409
-   `PROVIDER_SWITCH_NOT_READY` until the league's newest re-map onto that provider league has
-   finished (none queued or running after it), and while **any** ERROR finding of the league is
-   open, the old feed's included, so a root admin resolves or waives those first. Without a
-   finished re-map, the new provider's first roster sync would make a second player of everyone. On the switch, the old provider's
-   open WARNING and INFO findings for the league close, since nothing syncs that feed for it any
-   more.
+4. **Switch** by choosing the provider league for one sync (its Syncs row's Details) or for every
+   sync it offers (Choose provider on the card; `selectSyncProviders`, with `syncKinds` for some of
+   them). The preview (`previewSyncProviderChange`, `GET .../sync-providers/change`) is the same
+   service function as the save: it answers READY, CHECKING while the re-map is queued or running,
+   or BLOCKED with its blockers, which syncs read a provider after the change and which none, and
+   each standing admin override of a fact a switching sync writes, with what the new provider's
+   first sync does to it: a FILL gives way to the first full value the new provider sends, and a
+   CORRECTION is kept, any differing value held out for the root admin (`heldFeedValue`). The Save
+   is refused with 409 `PROVIDER_SWITCH_NOT_READY` unless the preview is READY: the league's newest
+   re-map onto that provider league has finished (none queued or running after it), no ERROR
+   finding of the league is open, the old feed's included, and, when EVENTS switches, no
+   unfinished ranked contest wants a poll deeper than the new provider league ranks. Without a
+   finished re-map, the new provider's first roster sync would make a second player of everyone.
+   On the switch, the open WARNING and INFO findings of the providers the switching syncs read
+   before close, since nothing syncs that feed for those syncs any more. Turning syncs on or off
+   needs no re-map; turning off an active league's EVENTS sync is refused (422
+   `SPORT_LEAGUE_NOT_SYNCED`): turn the league off first.
 
 A second vendor's Game and player re-map is covered by unit tests until its provider code exists
 (#2517).

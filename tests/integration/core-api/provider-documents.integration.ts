@@ -178,7 +178,7 @@ describe('a provider league another task added (#3366)', () => {
     expect(res.statusCode).toBe(200);
     // The Provider row id stays on the server (#3380).
     expect(res.body).not.toContain('providerRowId');
-    expect(SportLeagueResponseSchema.parse(res.json()).sportLeague.selectedProviderMapping).toMatchObject({
+    expect(SportLeagueResponseSchema.parse(res.json()).sportLeague.syncProviders.find((row) => row.syncKind === ProviderSyncKind.EVENTS)?.mapping).toMatchObject({
       providerLeagueId: added.id, providerLeagueCode: code, providerLeagueName: `Documents ${code}`, providerCode: ProviderCode.POOLMASTER, providerId: POOLMASTER_SOURCE,
     });
   });

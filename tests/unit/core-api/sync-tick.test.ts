@@ -248,9 +248,12 @@ describe('SyncTick', () => {
     expect(dueWork.findBoxScoreGames).toHaveBeenCalledWith(expect.objectContaining({ leagues: [expect.objectContaining({ sportLeagueId: nfl.id })] }));
   });
 
-  it("reads each league's box scores with its own provider league's stat correction window, opening that many hours before now", async () => {
-    const nfl = league();
-    const golf = league({}, { statCorrectionHours: 24 });
+  it("reads each league's box scores with the stat correction window of the provider league its box scores sync reads (#3288), opening that many hours before now", async () => {
+    const nfl = league({ eventsMapping: buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'nfl', providerLeagueStatCorrectionHours: STAT_CORRECTION_HOURS }) });
+    const events = buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'pga', providerLeagueStatCorrectionHours: STAT_CORRECTION_HOURS });
+    const boxScores = buildProviderMapping({ id: randomUUID(), providerLeagueCode: 'pga-stats', providerLeagueStatCorrectionHours: 24 });
+    // Its events, and so its pace, from one provider league; its box scores from another.
+    const golf = league({ eventsMapping: events, syncProviders: [...syncRowsExcept(events, ProviderSyncKind.BOX_SCORES), { syncKind: ProviderSyncKind.BOX_SCORES, mapping: boxScores }] });
     const { tick, dueWork } = tickOf({ leagues: [nfl, golf], playerPick: [nfl.id, golf.id] });
 
     await tick.tick();
@@ -258,7 +261,7 @@ describe('SyncTick', () => {
     expect(dueWork.findBoxScoreGames).toHaveBeenCalledWith(expect.objectContaining({
       leagues: [
         expect.objectContaining({ sportLeagueId: nfl.id, correctionsSince: new Date(NOW.getTime() - STAT_CORRECTION_HOURS * 3_600_000) }),
-        expect.objectContaining({ sportLeagueId: golf.id, correctionsSince: new Date(NOW.getTime() - 24 * 3_600_000) }),
+        expect.objectContaining({ sportLeagueId: golf.id, sportLeagueProviderMappingId: boxScores.id, correctionsSince: new Date(NOW.getTime() - 24 * 3_600_000) }),
       ],
     }));
   });

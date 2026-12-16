@@ -24,7 +24,7 @@ import {
   sportEventFixture,
   sportEventOverviewFixture,
   sportEventRoundFixture,
-  providerMappingFixture,
+  syncProvidersFixture,
   sportLeagueFixture,
   tierFixture,
 } from './sport-test-fixtures';
@@ -209,7 +209,7 @@ function renderEventPage(path: string, {
   getEventMock.mockResolvedValue({ data: { event: synced ? { ...event, providerName: 'BALLDONTLIE' } : event } });
   synced ||= testEventInSyncedLeague;
   getEventOverviewMock.mockResolvedValue({ data: { overview } });
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [synced ? { ...PGA, selectedProviderMapping: providerMappingFixture() } : PGA] } });
+  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [synced ? { ...PGA, syncProviders: syncProvidersFixture() } : PGA] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [leagueOverview(synced ? { providerId: 'balldontlie' } : {})] } });
   listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PGA.platformTierProfileId, name: 'Six tiers', tiers: [], sportLeagueCount: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }] } });
   listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
