@@ -11,7 +11,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
-import { calendarWeek, JobTrigger, ProviderCode, providerSourceIdOf, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
+import { calendarWeek, JobTrigger, ProviderCode, providerSourceIdOf, ProviderSyncKind, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -234,7 +234,7 @@ describe('the events sync\'s rating-window events', () => {
     await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, gamesOf(week)).sync, league.id);
     const made = (await eventOnSlot(seasonSlotId)).event;
 
-    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(made?.id ?? '', providerSourceIdOf(ProviderCode.BALLDONTLIE));
+    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(made?.id ?? '', providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS);
     const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, current);
 
     expect(scope).toMatchObject({ providerSeasonId: '2026', slotPlaces: [], weeks: [{ seasonSlotId, week }] });

@@ -27,7 +27,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ProviderNotifiedEvent, SportEventRepository, SportEventRoundMatchGameRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, requireProviderCodeOfSourceId, type BackgroundJobRequest, type Sport } from '@poolmaster/shared/domain';
+import { syncProviderOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, requireProviderCodeOfSourceId, type BackgroundJobRequest, type Sport } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import { eventSyncJob, EventSyncOf, EventSyncWait } from './event-sync-job-requests';
@@ -152,20 +152,20 @@ export class ProviderNotificationService {
    */
   private async raiseUnknownGame(notification: Extract<ProviderNotification, { subject: 'GAME' }>): Promise<void> {
     try {
-      const leagues = (await this.deps.sportLeagues.findEventSynced()).filter((league) => league.selectedProviderMapping.providerId === notification.providerId
-        && league.selectedProviderMapping.providerLeagueCode === notification.providerLeagueCode);
-      // Each league's findings go under the Provider row its mapping joined; the leagues of one
-      // provider league share one row, so this is one raise.
-      const byProviderRow = new Map<string, typeof leagues>();
-      for (const league of leagues) {
-        const providerRowId = league.selectedProviderMapping.providerRowId;
-        byProviderRow.set(providerRowId, [...(byProviderRow.get(providerRowId) ?? []), league]);
-      }
-      for (const [providerRowId, rowLeagues] of byProviderRow) {
-        await this.deps.findings.raiseOfProvider(providerRowId, rowLeagues.map((league) => ({
+      // A game's notification is the scores sync's (#3288): the leagues whose scores are read from the provider's league it names.
+      const scored = (await this.deps.sportLeagues.findEventSynced()).flatMap((league) => {
+        const mapping = syncProviderOf(league, ProviderSyncKind.SCORES);
+        return mapping?.providerId === notification.providerId && mapping.providerLeagueCode === notification.providerLeagueCode ? [{ league, mapping }] : [];
+      });
+      // Each league's findings go under the Provider row its scores mapping joined; the leagues of
+      // one provider league share one row, so this is one raise.
+      const byProviderRow = new Map<string, string[]>();
+      for (const { league, mapping } of scored) byProviderRow.set(mapping.providerRowId, [...(byProviderRow.get(mapping.providerRowId) ?? []), league.id]);
+      for (const [providerRowId, sportLeagueIds] of byProviderRow) {
+        await this.deps.findings.raiseOfProvider(providerRowId, sportLeagueIds.map((sportLeagueId) => ({
           kind: ProviderSyncFindingKind.GAME_UNKNOWN,
           severity: ProviderSyncFindingSeverity.WARNING,
-          sportLeagueId: league.id,
+          sportLeagueId,
           sportEventId: null,
           providerValue: notification.gameId,
           providerValueName: null,

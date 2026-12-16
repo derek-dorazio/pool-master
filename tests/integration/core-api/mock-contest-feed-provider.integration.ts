@@ -59,6 +59,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { dateSyncedSlot } from '../../support/test-slots';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { selectSyncProvider } from '../../support/league-sync';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -190,7 +191,8 @@ async function syncLinkedEventsLeagues(prisma: ReturnType<typeof getPrisma>): Pr
     select: { sportLeagueProviderMapping: { select: { id: true, sportLeagueId: true } } },
   });
   for (const { sportLeagueProviderMapping: mapping } of mappings) {
-    await prisma.sportLeague.update({ where: { id: mapping.sportLeagueId }, data: { selectedProviderMappingId: mapping.id, isActive: true } });
+    await selectSyncProvider(prisma, mapping.sportLeagueId, mapping.id);
+    await prisma.sportLeague.update({ where: { id: mapping.sportLeagueId }, data: { isActive: true } });
   }
 }
 

@@ -25,6 +25,8 @@
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, SportLeagueRepository, SyncDueWorkReader } from '@poolmaster/shared/db';
 import {
+  syncProviderOf,
+  ProviderSyncKind,
   JobErrorType,
   syncSeasonStateOf,
   type BackgroundJobRequest,
@@ -90,7 +92,7 @@ export class RatingBoxScoreBackfill {
     const nothing = { sportEventId: null, gamesAsked: 0, rowsWritten: 0, continued: false };
     const sportLeague = await this.deps.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
-    const mapping = sportLeague.selectedProviderMapping;
+    const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (mapping === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name} any more`);
     const league = { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: mapping.id };
 

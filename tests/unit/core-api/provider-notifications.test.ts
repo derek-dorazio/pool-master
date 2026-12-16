@@ -62,8 +62,8 @@ const syncedFrom = (providerLeagueCode: string): SportLeagueProviderMapping => (
   providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: 'provider-bdl', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerId: 'balldontlie',
 });
 const SYNCED_LEAGUES = [
-  buildEventSyncedLeague({ id: 'league-nfl', selectedProviderMapping: syncedFrom('nfl') }),
-  buildEventSyncedLeague({ id: 'league-nba', selectedProviderMapping: syncedFrom('nba') }),
+  buildEventSyncedLeague({ id: 'league-nfl', eventsMapping: syncedFrom('nfl') }),
+  buildEventSyncedLeague({ id: 'league-nba', eventsMapping: syncedFrom('nba') }),
 ];
 
 function setup(

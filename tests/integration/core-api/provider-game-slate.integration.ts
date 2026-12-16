@@ -9,7 +9,7 @@ import { createRoundRows, createSportEventRow } from '../../support/sport-event-
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf } from '../helpers';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
+import { selectSyncProvider, SYNCED_PROVIDER_ID, syncLeagueTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
@@ -546,7 +546,7 @@ describe('Provider game slate (#1728)', () => {
 
   it('leaves an event of a league that is not synced without games', async () => {
     const { event, externalId, game } = await syncedWeek();
-    await getPrisma().sportLeague.updateMany({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: null } });
+    await selectSyncProvider(getPrisma(), event.sportLeagueId, null);
     const { providerGames } = integrationSportEventServices();
 
     await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, games: [game('g1', 'Bears', 'Lions', 0)] }))

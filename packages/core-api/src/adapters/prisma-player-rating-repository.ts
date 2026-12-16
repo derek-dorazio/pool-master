@@ -8,11 +8,12 @@
 
 import { PrismaSlotProviderMatchType } from '@prisma/client';
 import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWeekSlot, RatingWindowHistory, RatingWrite } from '@poolmaster/shared/db';
-import { MatchStatus, ParticipantType, ratingWindowSeasonIds, SeasonSlotStatus, type BackgroundJobRequest, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, MatchStatus, ParticipantType, ratingWindowSeasonIds, SeasonSlotStatus, type BackgroundJobRequest, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import type { RowLocks } from './row-locks';
 import { calendarWeekOf } from './prisma-slot-provider-place';
 import type { RepositoryClient } from '../core/repository-client';
+import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
 
 export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
   constructor(private readonly prisma: RepositoryClient, private readonly locks: RowLocks) {}
@@ -25,7 +26,8 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         currentSeasonId: true,
         platformScoringProfileId: true,
         platformRatingProfile: { select: { gamesCounted: true, lowestDropped: true, baselineFillPercent: true } },
-        selectedProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true, syncStart: true } } } } } },
+        // Ratings are worked out from box scores (#3288): the box score sync's provider.
+        syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { providerLeague: { select: { provider: { select: { code: true, syncStart: true } } } } }),
       },
     });
     if (league === null) return null;
@@ -34,8 +36,8 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       currentSeasonId: league.currentSeasonId,
       platformScoringProfileId: league.platformScoringProfileId,
       ratingProfile: league.platformRatingProfile,
-      providerCode: league.selectedProviderMapping?.providerLeague.provider.code ?? null,
-      providerSyncStart: league.selectedProviderMapping?.providerLeague.provider.syncStart ?? null,
+      providerCode: kindMappingOf(league.syncProviders)?.providerLeague.provider.code ?? null,
+      providerSyncStart: kindMappingOf(league.syncProviders)?.providerLeague.provider.syncStart ?? null,
     };
   }
 
@@ -126,10 +128,12 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
   async findUnfilledWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]> {
     const league = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
-      select: { selectedProviderMappingId: true, seasons: { select: { id: true, championshipYear: true }, orderBy: { championshipYear: 'desc' } } },
+      // A week slot is placed by the mapping the events sync reads (#3288).
+      select: { syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }), seasons: { select: { id: true, championshipYear: true }, orderBy: { championshipYear: 'desc' } } },
     });
-    if (league?.selectedProviderMappingId == null) return [];
-    const sportLeagueProviderMappingId = league.selectedProviderMappingId;
+    if (league === null) return [];
+    const sportLeagueProviderMappingId = kindMappingIdOf(league.syncProviders);
+    if (sportLeagueProviderMappingId === null) return [];
     const seasonIds = ratingWindowSeasonIds(league.seasons, sportLeagueSeasonId);
     if (seasonIds.length === 0) return [];
     const byWeek = { sportLeagueProviderMappingId, matchType: PrismaSlotProviderMatchType.CALENDAR_WEEK };

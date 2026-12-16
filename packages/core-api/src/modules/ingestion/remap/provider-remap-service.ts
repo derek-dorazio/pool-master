@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
+import { syncProviderOf, ProviderSyncKind, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -68,7 +68,7 @@ export class ProviderRemapService {
     if (league === null) throw new ProviderRemapError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
     if (to === null) throw new ProviderRemapError(`${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
-    if (!isRemapTarget({ selectedProviderLeagueId: league.selectedProviderMapping?.providerLeagueId ?? null, providerLeagueId: to.providerLeagueId, mapped: true })) {
+    if (!isRemapTarget({ selectedProviderLeagueId: syncProviderOf(league, ProviderSyncKind.EVENTS)?.providerLeagueId ?? null, providerLeagueId: to.providerLeagueId, mapped: true })) {
       throw new ProviderRemapError(`${league.name} does not sync from another provider league than ${to.providerLeagueName}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
     }
     // Its start is the request's: ADMIN, with the root admin who asked.
@@ -78,7 +78,7 @@ export class ProviderRemapService {
   async run(payload: RemapProviderJobPayload): Promise<ProviderRemapResult> {
     const runStartedAt = this.deps.now();
     const league = await this.deps.sportLeagues.findById(payload.sportLeagueId);
-    const fromId = league?.selectedProviderMapping?.id ?? null;
+    const fromId = (league === null ? null : syncProviderOf(league, ProviderSyncKind.EVENTS)?.id ?? null);
     const to = await this.deps.remap.findMapping(payload.sportLeagueId, payload.sportLeagueProviderMappingId);
     const from = fromId === null ? null : await this.deps.remap.findMapping(payload.sportLeagueId, fromId);
     if (from === null || to === null || from.id === to.id) {

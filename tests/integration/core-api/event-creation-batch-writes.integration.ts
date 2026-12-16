@@ -240,7 +240,7 @@ describe('Creating one event (#1253)', () => {
       ['SELECT sport_event_provider_mappings', 2], ['SELECT sport_event_round_match_games', 1], ['SELECT sport_event_round_matches', 1], ['SELECT sport_event_rounds', 3],
       ['SELECT sport_event_slots', 7], ['SELECT sport_events', 4], ['SELECT sport_league_competition_slots', 6],
       ['SELECT sport_league_competitions', 2], ['SELECT sport_league_phases', 2], ['SELECT sport_league_provider_mappings', 3], ['SELECT sport_league_season_competition_slots', 8],
-      ['SELECT sport_league_seasons', 2], ['SELECT sport_leagues', 4], ['SELECT sports', 3],
+      ['SELECT sport_league_seasons', 2], ['SELECT sport_league_sync_providers', 3], ['SELECT sport_leagues', 4], ['SELECT sports', 3],
       ['UPDATE sport_league_season_competition_slots', 1],
     ]);
     expect(created).toEqual(await sportEvents.requireAdminSummary(created.event.id));

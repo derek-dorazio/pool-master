@@ -145,6 +145,7 @@ describe('An event\'s field', () => {
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT sport_league_season_competition_slots', 2],
       ['SELECT sport_league_seasons', 1],
+      ['SELECT sport_league_sync_providers', 1], // each league read reads its per-kind sync providers (#3288)
       ['SELECT sport_leagues', 1],
       // The event's sport, read through its league (#2042).
       ['SELECT sports', 1],

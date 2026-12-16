@@ -9,6 +9,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
+  syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   compareByEnumOrder,
   PROVIDER_SYNC_FINDING_STATUS_ACTIONS,
@@ -307,13 +308,14 @@ export class ProviderSyncFindingService {
    * One statement for every Provider, whatever the number of Providers and leagues (#3150).
    */
   async checkWebhookSecrets(input: {
-    syncedLeagues: readonly Pick<SportLeague, 'id' | 'selectedProviderMapping'>[];
+    syncedLeagues: readonly Pick<SportLeague, 'id' | 'syncProviders'>[];
     isMissingSecret: (provider: ProviderSettings) => boolean;
   }): Promise<void> {
     const raises: ProviderSyncFindingRaise[] = [];
     const resolves = (await this.deps.providers.findAll()).map((provider) => {
       if (!input.isMissingSecret(provider)) return { providerId: provider.id };
-      const syncedIds = input.syncedLeagues.filter((league) => league.selectedProviderMapping?.providerCode === provider.code).map((league) => league.id);
+      // A league any of whose kinds the provider syncs (#3288) waits on its webhooks.
+      const syncedIds = input.syncedLeagues.filter((league) => syncMappingsOf(league).some((mapping) => mapping.providerCode === provider.code)).map((league) => league.id);
       for (const sportLeagueId of syncedIds) {
         raises.push({
           kind: ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING,

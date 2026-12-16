@@ -10,7 +10,7 @@ import {
   SportEventStatus,
   type BackgroundJobRequest,
   type ProviderLeagueSettings,
-  type ProviderSyncKind,
+  ProviderSyncKind,
   type ProviderSettings,
   type SportEvent,
 } from '@poolmaster/shared/domain';
@@ -119,7 +119,7 @@ describe('ProviderDocumentService.load', () => {
     const loaded = await load(wire);
 
     expect(loaded).toEqual({ providerDocumentId: 'doc-1', syncsQueued: 2 });
-    expect(documents.findSeasonTargets).toHaveBeenCalledWith(LEAGUE.id, DOCUMENT_SEASON_ID);
+    expect(documents.findSeasonTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.EVENTS, DOCUMENT_SEASON_ID);
     expect(stored).toHaveLength(1);
     expect(stored[0].write).toEqual({ providerLeagueId: LEAGUE.id, scope: { syncKind: 'EVENTS', providerSeasonId: DOCUMENT_SEASON_ID }, shapeVersion: 1, document: wire, loadedByUserId: ADMIN, loadedAt: NOW });
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual(seasons.map((season) => [BackgroundJobType.SYNC_LEAGUE_EVENTS, { of: 'SEASON', ...season }]));
@@ -168,7 +168,7 @@ describe('ProviderDocumentService.load', () => {
     const loaded = await load(fieldDocumentWire({ eventReadId: DOCUMENT_SEASON_ID }));
 
     expect(loaded.syncsQueued).toBe(2);
-    expect(documents.findEventTargets).toHaveBeenCalledWith(LEAGUE.id, DOCUMENT_SEASON_ID);
+    expect(documents.findEventTargets).toHaveBeenCalledWith(LEAGUE.id, ProviderSyncKind.FIELD, DOCUMENT_SEASON_ID);
     expect(stored[0].write.scope).toEqual({ syncKind: 'FIELD', eventReadId: DOCUMENT_SEASON_ID });
     expect(stored[0].jobs.map((job) => [job.type, job.payload])).toEqual([first, second].map((event) => [BackgroundJobType.SYNC_EVENT_FIELD, { of: 'OWN_RUN', sportEventId: event.id }]));
   });

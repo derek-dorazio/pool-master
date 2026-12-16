@@ -212,6 +212,7 @@ export type {
   SportEventPlayerFieldRow,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
+  SportLeaguePageMapping,
   SportLeaguePageParticipant,
   SportLeaguePageReader,
   SportLeaguePageRun,

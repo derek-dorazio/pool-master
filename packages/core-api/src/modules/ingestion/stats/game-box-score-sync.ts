@@ -14,7 +14,7 @@
 
 import type { GamePlayerStatRepository, SportEventRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../../core/clock';
-import { eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
@@ -60,7 +60,7 @@ export class GameBoxScoreSync {
   async syncGames(sportLeagueId: string, sportEventId: string, sportEventRoundMatchGameIds: readonly string[]): Promise<GameBoxScoreSyncResult> {
     const sportLeague = await this.options.sportLeagues.findById(sportLeagueId);
     if (!sportLeague) throw new GameBoxScoreSyncError(`Sport league ${sportLeagueId} was not found.`);
-    const mapping = sportLeague.selectedProviderMapping;
+    const mapping = syncProviderOf(sportLeague, ProviderSyncKind.BOX_SCORES);
     if (mapping === null) throw new GameBoxScoreSyncError(`No provider syncs ${sportLeague.name}, so it has no box scores.`);
 
     // Whether the plan has player stats is read with the league (#3383).
@@ -93,7 +93,7 @@ export class GameBoxScoreSync {
   private async eventReadIdOf(sportEventId: string): Promise<string> {
     const event = await this.options.sportEvents.findById(sportEventId);
     const feedRef = event === null ? undefined : eventFeedRef(event);
-    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.options.sportEvents.findFeedScope(sportEventId, feedRef.providerId));
+    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.options.sportEvents.findFeedScope(sportEventId, feedRef.providerId, ProviderSyncKind.BOX_SCORES));
     if (eventReadId === null) throw new GameBoxScoreSyncError(`Sport event ${sportEventId} has no id its provider reads it by, so it has no box scores.`);
     return eventReadId;
   }

@@ -125,8 +125,8 @@ async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; cover
  */
 async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() => Promise<void>> {
   const prisma = getPrisma();
-  const { selectedProviderMapping } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { selectedProviderMapping: { select: { providerLeagueId: true } } } });
-  const id = expectDefined(selectedProviderMapping?.providerLeagueId, 'the league\'s provider league');
+  const { sportLeagueProviderMapping } = await prisma.sportLeagueSyncProvider.findUniqueOrThrow({ where: { sportLeagueId_syncKind: { sportLeagueId, syncKind: ProviderSyncKind.EVENTS } }, select: { sportLeagueProviderMapping: { select: { providerLeagueId: true } } } });
+  const id = sportLeagueProviderMapping.providerLeagueId;
   await prisma.providerLeague.update({ where: { id }, data: { isEnabled: false } });
   return async () => { await prisma.providerLeague.update({ where: { id }, data: { isEnabled: true } }); };
 }
@@ -220,8 +220,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const { sportEventId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: slotIdOf(reg(5)) }, select: { sportEventId: true } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
-    await expect(events.findFeedScope(randomUUID(), providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toBeNull();
+    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS)).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
+    await expect(events.findFeedScope(randomUUID(), providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS)).resolves.toBeNull();
   });
 
   describe('REFRESH_SEASON_SLOT_DATES job: a slot whose event placed a Game is dated from its Games alone (#2689)', () => {
@@ -688,7 +688,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     const [{ id: sportEventId }] = await getPrisma().sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true } });
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE))).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
+    await expect(events.findFeedScope(sportEventId, providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS)).resolves.toEqual({ providerLeague: NFL_WITH_ITS_PROVIDER, providerSeasonId: '2027', slotPlaces: [{ seasonSlotId: slotIdOf(reg(5)), place: reg(5) }], seasonTypes: [ProviderSeasonType.REGULAR_SEASON], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] });
   });
 
   it('reads a fixed few statements to sync a Season\'s slate over its existing week events, however many weeks there are (#2338)', async () => {
@@ -1386,7 +1386,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('ACC') } } }, select: { id: true } });
     const span = { startsAt: new Date('2027-03-10T10:00:00Z'), endsAt: new Date('2027-03-16T12:00:00Z') };
 
-    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(event.id, providerSourceIdOf(ProviderCode.BALLDONTLIE));
+    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(event.id, providerSourceIdOf(ProviderCode.BALLDONTLIE), ProviderSyncKind.EVENTS);
 
     expect(scope?.dateWindow).toEqual({ span });
     await expect(readSeasonDateWindow(getAppPrisma(), sportLeagueProviderMappingId, '2027')).resolves.toEqual(span);

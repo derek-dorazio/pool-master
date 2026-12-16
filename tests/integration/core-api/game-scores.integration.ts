@@ -46,6 +46,7 @@ import { testCurrentJobStart, withTestJobStart } from '../../support/in-memory-b
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { enqueueOneReturning } from '../../support/enqueue-one';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { selectSyncProvider } from '../../support/league-sync';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -96,7 +97,7 @@ async function linkedBracket(sportOf: typeof Sport.BASKETBALL | typeof Sport.SOC
   // The seeded NBA has its BALLDONTLIE mapping without a selection, so the league's own mapping
   // counts too; a second mapping would outlive the test and show in the seeded mapping checks.
   const selected = await prisma.sportLeagueProviderMapping.findFirst({
-    where: { OR: [{ selectedBy: { is: { id: sportLeague.id } } }, { sportLeagueId: sportLeague.id }] },
+    where: { sportLeagueId: sportLeague.id },
     orderBy: { createdAt: 'asc' },
     select: { providerLeague: { select: { code: true } } },
   });
@@ -632,7 +633,7 @@ describe('game scores from a provider', () => {
     const nextProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'nba' }, select: { id: true } });
     const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
     await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
-    await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: next.id } });
+    await selectSyncProvider(prisma, sportLeagueId, next.id);
     const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
 
     const read = await games.findBySportEvent(event.id, ProviderCode.BALLDONTLIE);
@@ -691,6 +692,7 @@ describe('game scores from a provider', () => {
       ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
       ['SELECT sport_league_season_competition_slots', 3],
       ['SELECT sport_league_seasons', 2],
+      ['SELECT sport_league_sync_providers', 2],
       ['SELECT sport_leagues', 2],
       // The event's sport, read through its league (#2042), to pick its scoring family's writer.
       ['SELECT sports', 2],
@@ -710,7 +712,7 @@ describe('game scores from a provider', () => {
     // A league of its own, synced from the provider its event is mapped to, so its scores jobs run.
     const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Postponement League ${randomUUID().slice(0, 8)}`);
     const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
-    await getPrisma().sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(getPrisma(), event.sportLeagueId, mapping.id);
     const scheduledGame = { providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: null, awayScore: null };
     const scoresJob = async (getLiveScores: SportDataProvider['getLiveScores']) => {
       const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(getLiveScores) });
@@ -741,7 +743,7 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Quiet League ${randomUUID().slice(0, 8)}`);
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     const findings = integrationSyncFindings(getAppPrisma());
     // The sync tick raised it (its raise is covered in sync-tick.integration.ts): the event has been in play with no word from the provider for its quiet wait.
@@ -770,7 +772,7 @@ describe('game scores from a provider', () => {
     const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Shared Id League ${randomUUID().slice(0, 8)}`);
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true, providerLeague: { select: { code: true } } } });
-    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     // Another event of the Season holding the same provider id, its mapping older than the job's event's.
     const other = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
       sportLeagueId: event.sportLeagueId,
@@ -858,6 +860,7 @@ describe('game scores from a provider', () => {
       ['SELECT sport_league_season_competition_slot_poll_ranks', 1],
       ['SELECT sport_league_season_competition_slots', 8],
       ['SELECT sport_league_seasons', 5],
+      ['SELECT sport_league_sync_providers', 5],
       ['SELECT sport_leagues', 5],
       ['SELECT sports', 4],
       // Each final's two side scores on its Game 1 (#2046), and the Game's status, one row each.
@@ -1216,7 +1219,7 @@ describe('period scores from the feed (#2476)', () => {
       const nextProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'nba' }, select: { id: true } });
       const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
       await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
-      await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: next.id } });
+      await selectSyncProvider(prisma, sportLeagueId, next.id);
 
       await publish('', [{ providerGameId: 'g1-new', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(FEED_ONE) }], { sportEventId: event.id });
 
@@ -1242,7 +1245,7 @@ describe('period scores from the feed (#2476)', () => {
       const syncItsLeague = async (sportLeagueId: string) => {
         getProviderRegistry().register(fakeSportDataProvider({ providerId: PROVIDER }));
         const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true } });
-        await getPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+        await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
       };
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
@@ -1580,7 +1583,7 @@ describe('SYNC_EVENT_SCORES job', () => {
     const { event, externalId, teamId, matches } = await linkedBracket(Sport.BASKETBALL, `Scores Twice League ${randomUUID().slice(0, 8)}`);
     const prisma = getPrisma();
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    await selectSyncProvider(prisma, event.sportLeagueId, mapping.id);
     const games: GameScoreUpdate[] = [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.IN_PROGRESS, homeScore: 40, awayScore: 38 },
