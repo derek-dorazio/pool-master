@@ -12,7 +12,7 @@ import { DOCUMENT_SEASON_ID, eventsDocumentWire, fieldDocumentWire } from '../..
 const LOADED_AT = new Date('2027-03-01T12:00:00.000Z');
 const MAPPING = {
   id: 'mapping-tour', providerLeagueId: 'pl-tour', providerLeagueCode: 'tour', providerLeagueName: 'Harbor Tour',
-  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerId: 'poolmaster',
+  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerHasPlayerStats: false, providerId: 'poolmaster',
 };
 const LEAGUE = buildSportLeague({ id: 'league-tour', name: 'Harbor Tour', currentSeasonId: 'season-2026', selectedProviderMapping: MAPPING });
 const OWN_EVENT = buildSportEvent({

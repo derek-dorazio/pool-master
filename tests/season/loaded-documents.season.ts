@@ -46,7 +46,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
   };
 
   // The provider that takes documents is the one the API never calls and that names our own keys.
-  const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings?.connection === null && settings.namesOurKeys);
+  const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.map((each) => each.settings).find((settings) => settings.connection === null && settings.namesOurKeys);
   if (!provider) throw new Error('The reference data has no provider that takes documents');
   const { league: providerLeague } = await must(createProviderLeague({
     client: admin, path: { providerId: provider.id },

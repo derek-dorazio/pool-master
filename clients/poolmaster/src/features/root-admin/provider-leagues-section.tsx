@@ -10,9 +10,9 @@ import { useProviderSettingRanges, useProvidersQuery } from './use-providers-que
 
 /** Every provider's own leagues, each with its provider's name. */
 function leagueRowsOf(providers: readonly ProviderSummaryDto[]): ProviderLeagueRow[] {
-  return providers.flatMap((provider) => (provider.settings?.leagues ?? []).map((league) => ({
+  return providers.flatMap((provider) => provider.settings.leagues.map((league) => ({
     ...league,
-    providerId: provider.settings?.id ?? '',
+    providerId: provider.settings.id,
     providerName: provider.providerName,
   })));
 }

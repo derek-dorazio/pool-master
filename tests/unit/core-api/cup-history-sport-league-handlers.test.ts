@@ -255,7 +255,7 @@ describe('sport league handlers', () => {
     now: () => AT,
   });
   const pageLeague = {
-    id: 'sl1', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', syncProvider: { providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }, autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
+    id: 'sl1', sport: Sport.GOLF, isActive: true, syncProviderId: 'balldontlie', syncProvider: { providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }, syncProviderSwitch: null, autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
   const page = new SportLeaguePageService({ now: () => new Date(),
@@ -292,7 +292,7 @@ describe('sport league handlers', () => {
         roster: null,
       }]),
     },
-    webhookProviderIds: () => [],
+    webhooks: { isOn: () => false },
   });
   const identityMappings = {
     apply: jest.fn((..._args: unknown[]) => Promise.resolve({ slots: 2, positions: 1, conferences: 0, divisions: 0, seedGroups: 0 })),

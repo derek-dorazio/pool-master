@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, JobErrorType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
-import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -115,21 +114,19 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.hasDueJob', () => {
-      it('finds a queued job of one of the types reading the provider once it is due, and not one due later, of another type or reading no provider', async () => {
+    describe('BackgroundJobRepository.hasDueProviderSync', () => {
+      it('finds a queued provider sync once it is due, of any provider, and not one due later or a job that is no provider sync', async () => {
         const { jobs } = world();
-        await queued(jobs, { type: BackgroundJobType.SYNC_EVENT_FIELD, runAt: minutesFromNow(30), providerId: BALLDONTLIE_TEST_PROVIDER_ID });
-        await queued(jobs, { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { sportLeagueId: randomUUID() }, providerId: BALLDONTLIE_TEST_PROVIDER_ID });
-        await queued(jobs, { type: BackgroundJobType.SYNC_EVENT_FIELD });
-        const ask = (at: Date) => jobs.hasDueJob({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, types: [BackgroundJobType.SYNC_EVENT_FIELD], now: at });
-        expect(await ask(NOW)).toBe(false);
-        expect(await ask(minutesFromNow(30))).toBe(true);
+        await queued(jobs, { type: BackgroundJobType.SYNC_EVENT_FIELD, runAt: minutesFromNow(30) });
+        await queued(jobs, { type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'CONTEST', id: randomUUID() } });
+        expect(await jobs.hasDueProviderSync(NOW)).toBe(false);
+        expect(await jobs.hasDueProviderSync(minutesFromNow(30))).toBe(true);
       });
 
-      it('does not count a running job of the type, only a queued one', async () => {
+      it('does not count a running provider sync, only a queued one', async () => {
         const { jobs } = world();
-        await claimed(jobs, { providerId: BALLDONTLIE_TEST_PROVIDER_ID });
-        expect(await jobs.hasDueJob({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, types: [BackgroundJobType.SYNC_EVENT_FIELD], now: NOW })).toBe(false);
+        await claimed(jobs, {});
+        expect(await jobs.hasDueProviderSync(NOW)).toBe(false);
       });
     });
 

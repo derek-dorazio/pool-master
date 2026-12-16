@@ -132,7 +132,7 @@ async function load(client: Client, sportLeagueId: string, document: ProviderDoc
     const jobs = await database.backgroundJob.findMany({
       where: {
         createdAt: { gte: since },
-        OR: [{ provider: { code: ProviderCode.POOLMASTER } }, { sportLeagueId }, { sportEventId: { in: eventIds } }, ...eventIds.map((id) => ({ payload: { path: ['sportEventId'], equals: id } }))],
+        OR: [{ sportLeagueId }, { sportEventId: { in: eventIds } }, ...eventIds.map((id) => ({ payload: { path: ['sportEventId'], equals: id } }))],
       },
       select: { type: true, status: true, lastError: true },
     });
