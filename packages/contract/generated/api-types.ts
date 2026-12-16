@@ -2113,26 +2113,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/events/syncable": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the events of a Season that can run a sync now
-         * @description One Season's events, earliest start first, that can run `kind` now: the rule a sync request is checked against (422 EVENT_SYNC_KIND_UNAVAILABLE otherwise), so the Run event sync page offers exactly these. A test event runs no sync. Each event carries its root admin adminCounts. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
-         */
-        get: operations["listSyncableEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/events/{eventId}": {
         parameters: {
             query?: never;
@@ -4128,6 +4108,26 @@ export interface paths {
          * @description Loads one document for a provider whose reads return loaded documents (#3282): what that provider states for one sync kind and scope. The document is stored as the newest of its scope, and the sync of its kind is queued for each Season or event it is for, the same jobs "Sync now" queues; both are written together or not at all, and the answer comes at once (202). Follow the syncs on Activity. Loading a document again replaces what the provider states for that scope: a sync of an unchanged document changes nothing. A document states its whole scope, so an event or participant left out of it is one the provider no longer states. A body over 5 MB answers 413. 400 FST_ERR_VALIDATION naming each field that does not fit the kind's shape. 404 PROVIDER_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND naming the league code. 422 PROVIDER_DOCUMENT_SHAPE_VERSION for a shapeVersion that is not the kind's current one; PROVIDER_TAKES_NO_DOCUMENTS for a provider the API calls over the network; PROVIDER_LEAGUE_DISABLED for a provider league that is switched off; PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the Season id, event read id or game ids the document names (the message names it); PROVIDER_DOCUMENT_FIELD_NOT_LOADED for game scores under an event read id with no FIELD document loaded, which names the games each event takes; PROVIDER_DOCUMENT_NOTHING_TO_SYNC when the events it is for take no sync of the kind now. A refused load stores nothing. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["loadProviderDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingestion/provider-documents/newest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the last loaded provider document
+         * @description Answers the last document loaded for one of a sport league's syncs (#3282), from the provider league it syncs from, exactly as `loadProviderDocument` takes it: something to edit and load back. It is the document as it was loaded, never the product's current data: a correction or fill an admin made since that load is not in it. Loading it again unchanged changes nothing. A kind whose documents cover one event (FIELD, SCORES, BOX_SCORES) is asked with the event, and answers the document its syncs read, which for a league whose events are found by their Season's slots is the Season's; a kind whose documents cover a Season (EVENTS, ROSTER) answers the one loaded for the Season asked for, the league's current Season when none is. 404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league's; PROVIDER_DOCUMENT_NOT_LOADED when nothing was loaded for it yet. 422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event's kind asked with no event; PROVIDER_DOCUMENT_UNREADABLE for a stored document that no longer reads as its kind's current shape. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["getNewestProviderDocument"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -10780,6 +10780,986 @@ export interface components {
             /** @description Rank in the sport league; null unranks. */
             ranking?: number | null;
         };
+        /** @description A manual event sync request. */
+        EventSyncRequest: {
+            /** @description The sync kinds to run for the event, each once. */
+            kinds: ("FIELD" | "SCORES")[];
+        };
+        /** @description One of a provider's own leagues (#1997). */
+        ProviderLeagueDto: {
+            /**
+             * Format: uuid
+             * @description The provider league.
+             */
+            id: string;
+            /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
+            code: string;
+            /** @description The provider's own name for the league. */
+            name: string;
+            /**
+             * @description The sport the league plays.
+             * @enum {string}
+             */
+            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+            /**
+             * @description Which of the provider's webhook events the league sends for its games.
+             * @enum {string}
+             */
+            webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
+            /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
+            quietAfterMinutes: number;
+            /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
+            typicalGameMinutes: number;
+            /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+            statCorrectionHours: number;
+            /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
+            loadExpectations: {
+                /**
+                 * @description The sync kind whose loads are expected.
+                 * @enum {string}
+                 */
+                syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                expectedGapMinutes: number;
+            }[];
+            /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+            isEnabled: boolean;
+        };
+        /** @description A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager. */
+        ProviderSettingsDto: {
+            /**
+             * Format: uuid
+             * @description The Provider row.
+             */
+            id: string;
+            /**
+             * @description Which provider the row is; it picks the adapter.
+             * @enum {string}
+             */
+            code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+            /** @description The provider's display name. */
+            name: string;
+            /**
+             * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+             * @enum {string}
+             */
+            syncStart: "SCHEDULED" | "ON_LOAD";
+            /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+            connection: {
+                /**
+                 * Format: uri
+                 * @description Where the adapter calls the provider. Taken by each task within a minute.
+                 */
+                baseUrl: string;
+                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                requestsPerMinute: number;
+                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                webhookPollMinutes: number;
+                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                webhookRoundPollMinutes: number;
+            } | null;
+            /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
+            webhooksEnabled: boolean;
+            /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
+            webhookSecretSet: boolean;
+            /** @description Whether the provider plan includes player box scores. */
+            hasPlayerStats: boolean;
+            /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
+            namesOurKeys: boolean;
+            /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+            isEnabled: boolean;
+            /** @description The provider's own leagues, by code. */
+            leagues: {
+                /**
+                 * Format: uuid
+                 * @description The provider league.
+                 */
+                id: string;
+                /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
+                code: string;
+                /** @description The provider's own name for the league. */
+                name: string;
+                /**
+                 * @description The sport the league plays.
+                 * @enum {string}
+                 */
+                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                /**
+                 * @description Which of the provider's webhook events the league sends for its games.
+                 * @enum {string}
+                 */
+                webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
+                /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
+                quietAfterMinutes: number;
+                /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
+                typicalGameMinutes: number;
+                /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                statCorrectionHours: number;
+                /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
+                loadExpectations: {
+                    /**
+                     * @description The sync kind whose loads are expected.
+                     * @enum {string}
+                     */
+                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                    /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                    expectedGapMinutes: number;
+                }[];
+                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                isEnabled: boolean;
+            }[];
+        };
+        /** @description A sports-data provider with its health from its sync runs, and its settings. */
+        ProviderSummaryDto: {
+            /** @description The id the provider's events carry as their providerId. */
+            providerId: string;
+            /** @description Provider display name. */
+            providerName: string;
+            /**
+             * @description Health from the provider's sync runs submitted in the last hour (#1999): HEALTHY when none failed, DOWN when all did, DEGRADED when some did; null when none finished. No route calls the provider live.
+             * @enum {string|null}
+             */
+            status: "HEALTHY" | "DEGRADED" | "DOWN" | null;
+            /** @description The share of the provider's sync runs of the last hour that failed, 0 to 1; null when none finished. */
+            errorRate: number | null;
+            /**
+             * Format: date-time
+             * @description When one of the provider's events last changed; null when none is known.
+             */
+            lastEventAt: string | null;
+            /** @description The provider's events that are scheduled or in progress. */
+            activeEventCount: number;
+            /** @description The request rate core-api holds its calls to the provider to, a minute: its Provider row's requestsPerMinute. Null when the provider is not paced. */
+            requestsPerMinute: number | null;
+            /** @description True when the provider's webhooks are on: switched on for it and its signing secret is set, so its notifications are accepted. */
+            webhooksEnabled: boolean;
+            /** @description The active sport leagues whose selected provider mapping is to one of this provider's leagues. */
+            syncedSportLeagueCount: number;
+            /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
+            rateLimitedJobsLast24h: number;
+            /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
+            settings: {
+                /**
+                 * Format: uuid
+                 * @description The Provider row.
+                 */
+                id: string;
+                /**
+                 * @description Which provider the row is; it picks the adapter.
+                 * @enum {string}
+                 */
+                code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                /** @description The provider's display name. */
+                name: string;
+                /**
+                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                 * @enum {string}
+                 */
+                syncStart: "SCHEDULED" | "ON_LOAD";
+                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                connection: {
+                    /**
+                     * Format: uri
+                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     */
+                    baseUrl: string;
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    requestsPerMinute: number;
+                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                    webhookPollMinutes: number;
+                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                    webhookRoundPollMinutes: number;
+                } | null;
+                /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
+                webhooksEnabled: boolean;
+                /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
+                webhookSecretSet: boolean;
+                /** @description Whether the provider plan includes player box scores. */
+                hasPlayerStats: boolean;
+                /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
+                namesOurKeys: boolean;
+                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                isEnabled: boolean;
+                /** @description The provider's own leagues, by code. */
+                leagues: {
+                    /**
+                     * Format: uuid
+                     * @description The provider league.
+                     */
+                    id: string;
+                    /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
+                    code: string;
+                    /** @description The provider's own name for the league. */
+                    name: string;
+                    /**
+                     * @description The sport the league plays.
+                     * @enum {string}
+                     */
+                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                    /**
+                     * @description Which of the provider's webhook events the league sends for its games.
+                     * @enum {string}
+                     */
+                    webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
+                    /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
+                    quietAfterMinutes: number;
+                    /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
+                    typicalGameMinutes: number;
+                    /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                    statCorrectionHours: number;
+                    /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
+                    loadExpectations: {
+                        /**
+                         * @description The sync kind whose loads are expected.
+                         * @enum {string}
+                         */
+                        syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                        /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                        expectedGapMinutes: number;
+                    }[];
+                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                    isEnabled: boolean;
+                }[];
+            } | null;
+        };
+        /** @description Changes to a provider's settings; omitted fields are left alone. */
+        UpdateProviderRequest: {
+            /** @description Changes to the provider's connection. Refused with 422 PROVIDER_NOT_CALLED for a provider that has none (its connection is null). */
+            connection?: {
+                /**
+                 * Format: uri
+                 * @description An https URL.
+                 */
+                baseUrl?: string;
+                requestsPerMinute?: number;
+                webhookPollMinutes?: number;
+                webhookRoundPollMinutes?: number;
+            };
+            /** @description true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection. */
+            webhooksEnabled?: boolean;
+            hasPlayerStats?: boolean;
+            isEnabled?: boolean;
+        };
+        /** @description A provider's settings as saved. */
+        ProviderSettingsResponse: {
+            /** @description A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager. */
+            provider: {
+                /**
+                 * Format: uuid
+                 * @description The Provider row.
+                 */
+                id: string;
+                /**
+                 * @description Which provider the row is; it picks the adapter.
+                 * @enum {string}
+                 */
+                code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                /** @description The provider's display name. */
+                name: string;
+                /**
+                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                 * @enum {string}
+                 */
+                syncStart: "SCHEDULED" | "ON_LOAD";
+                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                connection: {
+                    /**
+                     * Format: uri
+                     * @description Where the adapter calls the provider. Taken by each task within a minute.
+                     */
+                    baseUrl: string;
+                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                    requestsPerMinute: number;
+                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                    webhookPollMinutes: number;
+                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                    webhookRoundPollMinutes: number;
+                } | null;
+                /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
+                webhooksEnabled: boolean;
+                /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
+                webhookSecretSet: boolean;
+                /** @description Whether the provider plan includes player box scores. */
+                hasPlayerStats: boolean;
+                /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
+                namesOurKeys: boolean;
+                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                isEnabled: boolean;
+                /** @description The provider's own leagues, by code. */
+                leagues: {
+                    /**
+                     * Format: uuid
+                     * @description The provider league.
+                     */
+                    id: string;
+                    /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
+                    code: string;
+                    /** @description The provider's own name for the league. */
+                    name: string;
+                    /**
+                     * @description The sport the league plays.
+                     * @enum {string}
+                     */
+                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                    /**
+                     * @description Which of the provider's webhook events the league sends for its games.
+                     * @enum {string}
+                     */
+                    webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
+                    /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
+                    quietAfterMinutes: number;
+                    /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
+                    typicalGameMinutes: number;
+                    /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                    statCorrectionHours: number;
+                    /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
+                    loadExpectations: {
+                        /**
+                         * @description The sync kind whose loads are expected.
+                         * @enum {string}
+                         */
+                        syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                        /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                        expectedGapMinutes: number;
+                    }[];
+                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                    isEnabled: boolean;
+                }[];
+            };
+        };
+        /** @description Changes to one of a provider's leagues; omitted fields are left alone. */
+        UpdateProviderLeagueRequest: {
+            quietAfterMinutes?: number;
+            typicalGameMinutes?: number;
+            statCorrectionHours?: number;
+            /** @description The league's expected gaps between loads, replacing the ones it has as one set; an empty list removes them all. 422 PROVIDER_TAKES_NO_DOCUMENTS for a league of a provider the API calls over the network. */
+            loadExpectations?: {
+                /**
+                 * @description The sync kind whose loads are expected.
+                 * @enum {string}
+                 */
+                syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                expectedGapMinutes: number;
+            }[];
+            isEnabled?: boolean;
+        };
+        /** @description A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events. */
+        CreateProviderLeagueRequest: {
+            /** @description The provider's own code for the league, unique among the provider's leagues. A loaded document names the league by it. */
+            code: string;
+            /** @description The provider's own name for the league. */
+            name: string;
+            /**
+             * @description The sport the league plays.
+             * @enum {string}
+             */
+            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+            quietAfterMinutes: number;
+            typicalGameMinutes: number;
+            statCorrectionHours: number;
+        };
+        /** @description A provider league as saved. */
+        ProviderLeagueResponse: {
+            /** @description One of a provider's own leagues (#1997). */
+            league: {
+                /**
+                 * Format: uuid
+                 * @description The provider league.
+                 */
+                id: string;
+                /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
+                code: string;
+                /** @description The provider's own name for the league. */
+                name: string;
+                /**
+                 * @description The sport the league plays.
+                 * @enum {string}
+                 */
+                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                /**
+                 * @description Which of the provider's webhook events the league sends for its games.
+                 * @enum {string}
+                 */
+                webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
+                /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
+                quietAfterMinutes: number;
+                /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
+                typicalGameMinutes: number;
+                /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                statCorrectionHours: number;
+                /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
+                loadExpectations: {
+                    /**
+                     * @description The sync kind whose loads are expected.
+                     * @enum {string}
+                     */
+                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                    /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                    expectedGapMinutes: number;
+                }[];
+                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                isEnabled: boolean;
+            };
+        };
+        /** @description The provider row a create answered: the one made, or the one that was already there. */
+        ProviderCreatedResponse: {
+            /**
+             * Format: uuid
+             * @description The Provider row (ProviderSettingsDto.id).
+             */
+            providerId: string;
+        };
+        /** @description The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself. */
+        ProviderSettingRangesDto: {
+            /** @description A provider's requestsPerMinute. */
+            requestsPerMinute: {
+                /** @description The smallest value the API takes. */
+                min: number;
+                /** @description The largest value the API takes. */
+                max: number;
+            };
+            /** @description A provider's webhookPollMinutes and webhookRoundPollMinutes. */
+            pollMinutes: {
+                /** @description The smallest value the API takes. */
+                min: number;
+                /** @description The largest value the API takes. */
+                max: number;
+            };
+            /** @description A provider league's quietAfterMinutes and typicalGameMinutes. */
+            leagueMinutes: {
+                /** @description The smallest value the API takes. */
+                min: number;
+                /** @description The largest value the API takes. */
+                max: number;
+            };
+            /** @description A provider league's statCorrectionHours. */
+            statCorrectionHours: {
+                /** @description The smallest value the API takes. */
+                min: number;
+                /** @description The largest value the API takes. */
+                max: number;
+            };
+            /** @description A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes). */
+            loadGapMinutes: {
+                /** @description The smallest value the API takes. */
+                min: number;
+                /** @description The largest value the API takes. */
+                max: number;
+            };
+        };
+        /** @description Every registered provider, and the ranges their settings may take. */
+        ProviderListResponse: {
+            providers: {
+                /** @description The id the provider's events carry as their providerId. */
+                providerId: string;
+                /** @description Provider display name. */
+                providerName: string;
+                /**
+                 * @description Health from the provider's sync runs submitted in the last hour (#1999): HEALTHY when none failed, DOWN when all did, DEGRADED when some did; null when none finished. No route calls the provider live.
+                 * @enum {string|null}
+                 */
+                status: "HEALTHY" | "DEGRADED" | "DOWN" | null;
+                /** @description The share of the provider's sync runs of the last hour that failed, 0 to 1; null when none finished. */
+                errorRate: number | null;
+                /**
+                 * Format: date-time
+                 * @description When one of the provider's events last changed; null when none is known.
+                 */
+                lastEventAt: string | null;
+                /** @description The provider's events that are scheduled or in progress. */
+                activeEventCount: number;
+                /** @description The request rate core-api holds its calls to the provider to, a minute: its Provider row's requestsPerMinute. Null when the provider is not paced. */
+                requestsPerMinute: number | null;
+                /** @description True when the provider's webhooks are on: switched on for it and its signing secret is set, so its notifications are accepted. */
+                webhooksEnabled: boolean;
+                /** @description The active sport leagues whose selected provider mapping is to one of this provider's leagues. */
+                syncedSportLeagueCount: number;
+                /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
+                rateLimitedJobsLast24h: number;
+                /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
+                settings: {
+                    /**
+                     * Format: uuid
+                     * @description The Provider row.
+                     */
+                    id: string;
+                    /**
+                     * @description Which provider the row is; it picks the adapter.
+                     * @enum {string}
+                     */
+                    code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                    /** @description The provider's display name. */
+                    name: string;
+                    /**
+                     * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
+                     * @enum {string}
+                     */
+                    syncStart: "SCHEDULED" | "ON_LOAD";
+                    /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
+                    connection: {
+                        /**
+                         * Format: uri
+                         * @description Where the adapter calls the provider. Taken by each task within a minute.
+                         */
+                        baseUrl: string;
+                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
+                        requestsPerMinute: number;
+                        /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
+                        webhookPollMinutes: number;
+                        /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
+                        webhookRoundPollMinutes: number;
+                    } | null;
+                    /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
+                    webhooksEnabled: boolean;
+                    /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
+                    webhookSecretSet: boolean;
+                    /** @description Whether the provider plan includes player box scores. */
+                    hasPlayerStats: boolean;
+                    /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
+                    namesOurKeys: boolean;
+                    /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
+                    isEnabled: boolean;
+                    /** @description The provider's own leagues, by code. */
+                    leagues: {
+                        /**
+                         * Format: uuid
+                         * @description The provider league.
+                         */
+                        id: string;
+                        /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
+                        code: string;
+                        /** @description The provider's own name for the league. */
+                        name: string;
+                        /**
+                         * @description The sport the league plays.
+                         * @enum {string}
+                         */
+                        sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                        /**
+                         * @description Which of the provider's webhook events the league sends for its games.
+                         * @enum {string}
+                         */
+                        webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
+                        /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
+                        quietAfterMinutes: number;
+                        /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
+                        typicalGameMinutes: number;
+                        /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
+                        statCorrectionHours: number;
+                        /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
+                        loadExpectations: {
+                            /**
+                             * @description The sync kind whose loads are expected.
+                             * @enum {string}
+                             */
+                            syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                            /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                            expectedGapMinutes: number;
+                        }[];
+                        /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
+                        isEnabled: boolean;
+                    }[];
+                } | null;
+            }[];
+            /** @description The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself. */
+            settingRanges: {
+                /** @description A provider's requestsPerMinute. */
+                requestsPerMinute: {
+                    /** @description The smallest value the API takes. */
+                    min: number;
+                    /** @description The largest value the API takes. */
+                    max: number;
+                };
+                /** @description A provider's webhookPollMinutes and webhookRoundPollMinutes. */
+                pollMinutes: {
+                    /** @description The smallest value the API takes. */
+                    min: number;
+                    /** @description The largest value the API takes. */
+                    max: number;
+                };
+                /** @description A provider league's quietAfterMinutes and typicalGameMinutes. */
+                leagueMinutes: {
+                    /** @description The smallest value the API takes. */
+                    min: number;
+                    /** @description The largest value the API takes. */
+                    max: number;
+                };
+                /** @description A provider league's statCorrectionHours. */
+                statCorrectionHours: {
+                    /** @description The smallest value the API takes. */
+                    min: number;
+                    /** @description The largest value the API takes. */
+                    max: number;
+                };
+                /** @description A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes). */
+                loadGapMinutes: {
+                    /** @description The smallest value the API takes. */
+                    min: number;
+                    /** @description The largest value the API takes. */
+                    max: number;
+                };
+            };
+        };
+        /** @description One sync against a provider: its kind, status and outcome. */
+        ProviderSyncRunDto: {
+            id: string;
+            /**
+             * Format: uuid
+             * @description The Provider the run read.
+             */
+            providerId: string;
+            /** @description That Provider's name. */
+            providerName: string;
+            /**
+             * @description The run's sport, its sport league's; null for a run with no sport league.
+             * @enum {string|null}
+             */
+            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
+            /** @description The provider's id for the run's event, read through sportEventId; null for a whole-sport run and for a provider event linked to no event of ours. */
+            eventId: string | null;
+            /**
+             * @description What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
+             * @enum {string}
+             */
+            kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+            /**
+             * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
+             * @enum {string}
+             */
+            trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
+            /**
+             * Format: uuid
+             * @description The sport league an EVENTS run synced, or a FIELD or SCORES run's event's league, where known.
+             */
+            sportLeagueId: string | null;
+            /**
+             * Format: uuid
+             * @description The PoolMaster event a FIELD or SCORES run synced, where known.
+             */
+            sportEventId: string | null;
+            /**
+             * Format: uuid
+             * @description The background job that ran it (its Activity row); null when no job ran it.
+             */
+            backgroundJobId: string | null;
+            /** @enum {string} */
+            status: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            completedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the run was submitted.
+             */
+            createdAt: string;
+            /**
+             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+             * @enum {string|null}
+             */
+            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+            errorMessage: string | null;
+            /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
+            stats: {
+                [key: string]: number;
+            };
+            /** @description The rows the run created, updated or deleted; null until it completes, and for a failed run. */
+            changedCount: number | null;
+            /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
+            errorCount: number;
+        };
+        /** @description One feed's sync against a provider, with its outcome and its detailed diagnostics. */
+        ProviderSyncRunDetailDto: {
+            id: string;
+            /**
+             * Format: uuid
+             * @description The Provider the run read.
+             */
+            providerId: string;
+            /** @description That Provider's name. */
+            providerName: string;
+            /**
+             * @description The run's sport, its sport league's; null for a run with no sport league.
+             * @enum {string|null}
+             */
+            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
+            /** @description The provider's id for the run's event, read through sportEventId; null for a whole-sport run and for a provider event linked to no event of ours. */
+            eventId: string | null;
+            /**
+             * @description What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
+             * @enum {string}
+             */
+            kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+            /**
+             * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
+             * @enum {string}
+             */
+            trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
+            /**
+             * Format: uuid
+             * @description The sport league an EVENTS run synced, or a FIELD or SCORES run's event's league, where known.
+             */
+            sportLeagueId: string | null;
+            /**
+             * Format: uuid
+             * @description The PoolMaster event a FIELD or SCORES run synced, where known.
+             */
+            sportEventId: string | null;
+            /**
+             * Format: uuid
+             * @description The background job that ran it (its Activity row); null when no job ran it.
+             */
+            backgroundJobId: string | null;
+            /** @enum {string} */
+            status: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            completedAt: string | null;
+            /**
+             * Format: date-time
+             * @description When the run was submitted.
+             */
+            createdAt: string;
+            /**
+             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+             * @enum {string|null}
+             */
+            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+            errorMessage: string | null;
+            /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
+            stats: {
+                [key: string]: number;
+            };
+            /** @description The rows the run created, updated or deleted; null until it completes, and for a failed run. */
+            changedCount: number | null;
+            /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
+            errorCount: number;
+            /** @description The run's detailed diagnostics; null before the run starts and once they are cleared, 30 days after submission. */
+            details: ({
+                /** @description Raw/debug provider payload captured for this run. */
+                providerPayload?: {
+                    /** @description Whether raw provider response JSON was captured for this run. */
+                    rawCaptured: boolean;
+                    /** @description Whether the captured raw provider payload was truncated before storage. */
+                    rawTruncated: boolean;
+                    /** @description Raw provider response JSON retained for debugging when capture is available. */
+                    raw?: unknown;
+                } & {
+                    [key: string]: unknown;
+                };
+                /** @description Serialized ingestion job details after an ingestion job is available. */
+                jobPayload?: {
+                    /** @description Internal ingestion job type that executed this sync feed. */
+                    jobType: string;
+                    /** @description Provider that executed the ingestion job. */
+                    providerId: string;
+                    /** @enum {string} */
+                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                    /** @description External event id for event-scoped jobs, when applicable. */
+                    eventExternalId?: string;
+                    /**
+                     * @description Internal ingestion job status.
+                     * @enum {string}
+                     */
+                    status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
+                    /**
+                     * Format: date-time
+                     * @description When the ingestion job started.
+                     */
+                    startedAt?: string;
+                    /**
+                     * Format: date-time
+                     * @description When the ingestion job completed.
+                     */
+                    completedAt?: string;
+                    /** @description Canonical records processed by the ingestion job. */
+                    recordsProcessed: number;
+                    /** @description Error count captured by the ingestion job. */
+                    errors: number;
+                    /** @description Ingestion error-log entries for root-admin investigation. */
+                    errorLog: {
+                        /** @description Failure message the ingestion job recorded. */
+                        error: string;
+                        /**
+                         * Format: date-time
+                         * @description When the failure was recorded.
+                         */
+                        at: string;
+                    }[];
+                };
+                /** @description Normalized write-effect diagnostics for PoolMaster writes: every row counted, changed rows kept. */
+                writeDiagnostics?: {
+                    /** @description Aggregate normalized write-effect counts for a provider sync run. */
+                    summary: {
+                        total: number;
+                        unchanged: number;
+                        created: number;
+                        updated: number;
+                        deleted: number;
+                    };
+                    rows: {
+                        /** @description Stable row id for this normalized write diagnostic row. */
+                        id: string;
+                        /** @description Normalized PoolMaster entity type represented by this row. */
+                        entityType: string;
+                        /**
+                         * @description Write effect for the normalized row.
+                         * @enum {string}
+                         */
+                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED";
+                        /** @description Provider id associated with this row, when applicable. */
+                        providerId?: string;
+                        /** @description Provider external id associated with this row, when applicable. */
+                        externalId?: string;
+                        /** @description Provider participant id associated with this row, when applicable. */
+                        participantExternalId?: string;
+                        /** @description PoolMaster internal id associated with this row, when known. */
+                        internalId?: string;
+                        /** @description Display name for the row, when known. */
+                        name?: string;
+                        /** @description Normalized before-state of the entity `entityType` names, for UPDATED or DELETED rows; shaped by that entity and shown only as a diff. */
+                        before?: {
+                            [key: string]: unknown;
+                        };
+                        /** @description Normalized after-state of the entity `entityType` names, for CREATED or UPDATED rows; shaped by that entity and shown only as a diff. */
+                        after?: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                };
+                /** @description Present when the run failed unexpectedly. */
+                failurePayload?: {
+                    /** @description The error that failed the run. */
+                    error: {
+                        /** @description The error's class name, when it was an Error. */
+                        name?: string;
+                        message: string;
+                    };
+                };
+            } & {
+                [key: string]: unknown;
+            }) | null;
+        };
+        /** @description A manual sync submission. The runs execute asynchronously after the request is accepted. */
+        ProviderManualSyncSubmissionResponse: {
+            /** @enum {string} */
+            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+            /** @description Provider event identifier the submitted runs sync. */
+            eventId: string;
+            /** @description The sync kinds the submission runs, each once. */
+            requestedKinds: ("FIELD" | "SCORES")[];
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            submittedAt: string;
+            syncRuns: {
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description The Provider the run read.
+                 */
+                providerId: string;
+                /** @description That Provider's name. */
+                providerName: string;
+                /**
+                 * @description The run's sport, its sport league's; null for a run with no sport league.
+                 * @enum {string|null}
+                 */
+                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
+                /** @description The provider's id for the run's event, read through sportEventId; null for a whole-sport run and for a provider event linked to no event of ours. */
+                eventId: string | null;
+                /**
+                 * @description What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
+                 * @enum {string}
+                 */
+                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /**
+                 * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
+                 * @enum {string}
+                 */
+                trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
+                /**
+                 * Format: uuid
+                 * @description The sport league an EVENTS run synced, or a FIELD or SCORES run's event's league, where known.
+                 */
+                sportLeagueId: string | null;
+                /**
+                 * Format: uuid
+                 * @description The PoolMaster event a FIELD or SCORES run synced, where known.
+                 */
+                sportEventId: string | null;
+                /**
+                 * Format: uuid
+                 * @description The background job that ran it (its Activity row); null when no job ran it.
+                 */
+                backgroundJobId: string | null;
+                /** @enum {string} */
+                status: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                startedAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                completedAt: string | null;
+                /**
+                 * Format: date-time
+                 * @description When the run was submitted.
+                 */
+                createdAt: string;
+                /**
+                 * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+                 * @enum {string|null}
+                 */
+                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+                errorMessage: string | null;
+                /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
+                stats: {
+                    [key: string]: number;
+                };
+                /** @description The rows the run created, updated or deleted; null until it completes, and for a failed run. */
+                changedCount: number | null;
+                /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
+                errorCount: number;
+            }[];
+        };
+        /** @description A root admin's Sync now on a sport league's events. */
+        LeagueEventsSyncRequest: {
+            /**
+             * Format: uuid
+             * @description The one Season to sync (SportLeagueSeasonDto); omitted, the league's current Season and every later one, as the schedule syncs. 404 SPORT_LEAGUE_SEASON_NOT_FOUND for one that is not the league's.
+             */
+            sportLeagueSeasonId?: string;
+        };
+        /** @description A root admin's Run re-mapping on a sport league, before switching its provider (#2032). */
+        ProviderRemapRequest: {
+            /**
+             * Format: uuid
+             * @description The provider league (ProviderLeagueDto) the sport league will switch its sync to: one it is mapped to, other than the one it syncs from now. 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.
+             */
+            syncProviderLeagueId: string;
+        };
         /** @description A sport the platform runs contests on. */
         SportDto: {
             /**
@@ -11596,15 +12576,26 @@ export interface components {
              */
             health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
             /**
-             * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+             * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
              * @enum {string}
              */
-            mode: "SCHEDULE" | "WEBHOOK";
+            mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
             /**
              * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
              * @enum {string|null}
              */
             offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+            /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+            providerName: string | null;
+            /**
+             * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+             * @enum {string|null}
+             */
+            action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+            /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+            expectedGapMinutes: number | null;
+            /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
+            offersLastLoadedDocument: boolean;
             /** @description Its latest run; null before any. */
             lastRun: {
                 /**
@@ -11637,6 +12628,33 @@ export interface components {
         };
         /** @description A sport league's syncs. */
         SportLeagueSyncListResponse: {
+            /** @description The provider league that syncs it; null when none does. */
+            provider: {
+                /**
+                 * Format: uuid
+                 * @description The Provider row, as the provider settings routes take it.
+                 */
+                providerId: string;
+                /**
+                 * Format: uuid
+                 * @description The provider league, as `updateProviderLeague` takes it (its `loadExpectations` are the rows' expected gaps).
+                 */
+                providerLeagueId: string;
+                /** @description The provider's name. */
+                name: string;
+                /** @description Every expected gap the provider league has, the whole set `updateProviderLeague` replaces: a save of one kind's gap sends these with that kind changed. */
+                loadExpectations: {
+                    /**
+                     * @description The sync kind whose loads are expected.
+                     * @enum {string}
+                     */
+                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                    /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
+                    expectedGapMinutes: number;
+                }[];
+                /** @description Whether `writeSportLeagueProviderIdentityMappings` may be run for the league: its provider's documents name slots, positions, conferences, divisions and seed groups by our own keys. Run again at any time, it adds only what is missing. */
+                offersIdentityMappings: boolean;
+            } | null;
             /** @description One per sync kind, always all three: EVENTS, FIELD, SCORES. */
             syncs: {
                 /**
@@ -11650,15 +12668,26 @@ export interface components {
                  */
                 health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
                 /**
-                 * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+                 * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
                  * @enum {string}
                  */
-                mode: "SCHEDULE" | "WEBHOOK";
+                mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
                 /**
                  * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
                  * @enum {string|null}
                  */
                 offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+                /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+                providerName: string | null;
+                /**
+                 * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+                 * @enum {string|null}
+                 */
+                action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+                /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+                expectedGapMinutes: number | null;
+                /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
+                offersLastLoadedDocument: boolean;
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -12063,15 +13092,26 @@ export interface components {
                  */
                 health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
                 /**
-                 * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+                 * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
                  * @enum {string}
                  */
-                mode: "SCHEDULE" | "WEBHOOK";
+                mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
                 /**
                  * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
                  * @enum {string|null}
                  */
                 offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+                /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+                providerName: string | null;
+                /**
+                 * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+                 * @enum {string|null}
+                 */
+                action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+                /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+                expectedGapMinutes: number | null;
+                /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
+                offersLastLoadedDocument: boolean;
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -12253,15 +13293,26 @@ export interface components {
                      */
                     health: "OK" | "ERROR" | "NOT_RUN_YET" | "OFF";
                     /**
-                     * @description SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
+                     * @description ON_LOAD: only a load of a document runs it (its provider's syncs start on load). SCHEDULE: the ingestion schedule runs it. WEBHOOK: the provider's webhook drives it, with a poll only while an event is in play (live scores of a provider whose webhook is set).
                      * @enum {string}
                      */
-                    mode: "SCHEDULE" | "WEBHOOK";
+                    mode: "SCHEDULE" | "WEBHOOK" | "ON_LOAD";
                     /**
                      * @description Why it is off, whenever health is OFF: LEAGUE_OFF while the sport league is off, NO_PROVIDER while it is on but no provider league syncs it. Null whenever health is not OFF. The web words it.
                      * @enum {string|null}
                      */
                     offReason: "LEAGUE_OFF" | "NO_PROVIDER" | null;
+                    /** @description The name of the provider it reads; null when no provider syncs the league (or the event). */
+                    providerName: string | null;
+                    /**
+                     * @description The one thing a root admin may do from this row, decided here: LOAD_DOCUMENT where its provider's syncs start on a load (`loadProviderDocument`), SYNC_NOW where its provider is called and the row can be started by hand (the league's event list, and each of an event's rows). Null while it is off, and for a league row nothing starts by hand. The web shows the button it is sent and decides nothing.
+                     * @enum {string|null}
+                     */
+                    action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
+                    /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
+                    expectedGapMinutes: number | null;
+                    /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
+                    offersLastLoadedDocument: boolean;
                     /** @description Its latest run; null before any. */
                     lastRun: {
                         /**
@@ -15027,19 +16078,6 @@ export interface components {
              * @description One Season's events (SportLeagueSeasonDto).
              */
             sportLeagueSeasonId?: string;
-        };
-        /** @description Which Season's events to list, and the sync they can run now (the Run event sync page). */
-        SyncableEventListQuery: {
-            /**
-             * Format: uuid
-             * @description The Season whose events are listed (SportLeagueSeasonDto).
-             */
-            sportLeagueSeasonId: string;
-            /**
-             * @description The sync the events can run now.
-             * @enum {string}
-             */
-            kind: "FIELD" | "SCORES";
         };
         /** @description Sport events matching the filters. */
         SportEventListResponse: {
@@ -36630,986 +37668,6 @@ export interface components {
                 }[];
             }[];
         };
-        /** @description A manual event sync request. */
-        EventSyncRequest: {
-            /** @description The sync kinds to run for the event, each once. */
-            kinds: ("FIELD" | "SCORES")[];
-        };
-        /** @description One of a provider's own leagues (#1997). */
-        ProviderLeagueDto: {
-            /**
-             * Format: uuid
-             * @description The provider league.
-             */
-            id: string;
-            /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
-            code: string;
-            /** @description The provider's own name for the league. */
-            name: string;
-            /**
-             * @description The sport the league plays.
-             * @enum {string}
-             */
-            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            /**
-             * @description Which of the provider's webhook events the league sends for its games.
-             * @enum {string}
-             */
-            webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
-            /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
-            quietAfterMinutes: number;
-            /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
-            typicalGameMinutes: number;
-            /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
-            statCorrectionHours: number;
-            /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
-            loadExpectations: {
-                /**
-                 * @description The sync kind whose loads are expected.
-                 * @enum {string}
-                 */
-                syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
-                expectedGapMinutes: number;
-            }[];
-            /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
-            isEnabled: boolean;
-        };
-        /** @description A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager. */
-        ProviderSettingsDto: {
-            /**
-             * Format: uuid
-             * @description The Provider row.
-             */
-            id: string;
-            /**
-             * @description Which provider the row is; it picks the adapter.
-             * @enum {string}
-             */
-            code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
-            /** @description The provider's display name. */
-            name: string;
-            /**
-             * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
-             * @enum {string}
-             */
-            syncStart: "SCHEDULED" | "ON_LOAD";
-            /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
-            connection: {
-                /**
-                 * Format: uri
-                 * @description Where the adapter calls the provider. Taken by each task within a minute.
-                 */
-                baseUrl: string;
-                /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                requestsPerMinute: number;
-                /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                webhookPollMinutes: number;
-                /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                webhookRoundPollMinutes: number;
-            } | null;
-            /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
-            webhooksEnabled: boolean;
-            /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
-            webhookSecretSet: boolean;
-            /** @description Whether the provider plan includes player box scores. */
-            hasPlayerStats: boolean;
-            /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
-            namesOurKeys: boolean;
-            /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
-            isEnabled: boolean;
-            /** @description The provider's own leagues, by code. */
-            leagues: {
-                /**
-                 * Format: uuid
-                 * @description The provider league.
-                 */
-                id: string;
-                /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
-                code: string;
-                /** @description The provider's own name for the league. */
-                name: string;
-                /**
-                 * @description The sport the league plays.
-                 * @enum {string}
-                 */
-                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                /**
-                 * @description Which of the provider's webhook events the league sends for its games.
-                 * @enum {string}
-                 */
-                webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
-                /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
-                quietAfterMinutes: number;
-                /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
-                typicalGameMinutes: number;
-                /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
-                statCorrectionHours: number;
-                /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
-                loadExpectations: {
-                    /**
-                     * @description The sync kind whose loads are expected.
-                     * @enum {string}
-                     */
-                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                    /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
-                    expectedGapMinutes: number;
-                }[];
-                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
-                isEnabled: boolean;
-            }[];
-        };
-        /** @description A sports-data provider with its health from its sync runs, and its settings. */
-        ProviderSummaryDto: {
-            /** @description The id the provider's events carry as their providerId. */
-            providerId: string;
-            /** @description Provider display name. */
-            providerName: string;
-            /**
-             * @description Health from the provider's sync runs submitted in the last hour (#1999): HEALTHY when none failed, DOWN when all did, DEGRADED when some did; null when none finished. No route calls the provider live.
-             * @enum {string|null}
-             */
-            status: "HEALTHY" | "DEGRADED" | "DOWN" | null;
-            /** @description The share of the provider's sync runs of the last hour that failed, 0 to 1; null when none finished. */
-            errorRate: number | null;
-            /**
-             * Format: date-time
-             * @description When one of the provider's events last changed; null when none is known.
-             */
-            lastEventAt: string | null;
-            /** @description The provider's events that are scheduled or in progress. */
-            activeEventCount: number;
-            /** @description The request rate core-api holds its calls to the provider to, a minute: its Provider row's requestsPerMinute. Null when the provider is not paced. */
-            requestsPerMinute: number | null;
-            /** @description True when the provider's webhooks are on: switched on for it and its signing secret is set, so its notifications are accepted. */
-            webhooksEnabled: boolean;
-            /** @description The active sport leagues whose selected provider mapping is to one of this provider's leagues. */
-            syncedSportLeagueCount: number;
-            /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
-            rateLimitedJobsLast24h: number;
-            /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
-            settings: {
-                /**
-                 * Format: uuid
-                 * @description The Provider row.
-                 */
-                id: string;
-                /**
-                 * @description Which provider the row is; it picks the adapter.
-                 * @enum {string}
-                 */
-                code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
-                /** @description The provider's display name. */
-                name: string;
-                /**
-                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
-                 * @enum {string}
-                 */
-                syncStart: "SCHEDULED" | "ON_LOAD";
-                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
-                connection: {
-                    /**
-                     * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
-                     */
-                    baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                    requestsPerMinute: number;
-                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                    webhookPollMinutes: number;
-                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                    webhookRoundPollMinutes: number;
-                } | null;
-                /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
-                webhooksEnabled: boolean;
-                /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
-                webhookSecretSet: boolean;
-                /** @description Whether the provider plan includes player box scores. */
-                hasPlayerStats: boolean;
-                /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
-                namesOurKeys: boolean;
-                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
-                isEnabled: boolean;
-                /** @description The provider's own leagues, by code. */
-                leagues: {
-                    /**
-                     * Format: uuid
-                     * @description The provider league.
-                     */
-                    id: string;
-                    /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
-                    code: string;
-                    /** @description The provider's own name for the league. */
-                    name: string;
-                    /**
-                     * @description The sport the league plays.
-                     * @enum {string}
-                     */
-                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                    /**
-                     * @description Which of the provider's webhook events the league sends for its games.
-                     * @enum {string}
-                     */
-                    webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
-                    /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
-                    quietAfterMinutes: number;
-                    /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
-                    typicalGameMinutes: number;
-                    /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
-                    statCorrectionHours: number;
-                    /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
-                    loadExpectations: {
-                        /**
-                         * @description The sync kind whose loads are expected.
-                         * @enum {string}
-                         */
-                        syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                        /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
-                        expectedGapMinutes: number;
-                    }[];
-                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
-                    isEnabled: boolean;
-                }[];
-            } | null;
-        };
-        /** @description Changes to a provider's settings; omitted fields are left alone. */
-        UpdateProviderRequest: {
-            /** @description Changes to the provider's connection. Refused with 422 PROVIDER_NOT_CALLED for a provider that has none (its connection is null). */
-            connection?: {
-                /**
-                 * Format: uri
-                 * @description An https URL.
-                 */
-                baseUrl?: string;
-                requestsPerMinute?: number;
-                webhookPollMinutes?: number;
-                webhookRoundPollMinutes?: number;
-            };
-            /** @description true is refused with 422 PROVIDER_WEBHOOK_SECRET_MISSING while the provider's signing secret is not set in this environment, and with 422 PROVIDER_NOT_CALLED for a provider with no connection. */
-            webhooksEnabled?: boolean;
-            hasPlayerStats?: boolean;
-            isEnabled?: boolean;
-        };
-        /** @description A provider's settings as saved. */
-        ProviderSettingsResponse: {
-            /** @description A data provider's settings (#1997): its Provider row and its leagues. The API key and webhook secret are not here: they stay in Secrets Manager. */
-            provider: {
-                /**
-                 * Format: uuid
-                 * @description The Provider row.
-                 */
-                id: string;
-                /**
-                 * @description Which provider the row is; it picks the adapter.
-                 * @enum {string}
-                 */
-                code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
-                /** @description The provider's display name. */
-                name: string;
-                /**
-                 * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
-                 * @enum {string}
-                 */
-                syncStart: "SCHEDULED" | "ON_LOAD";
-                /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
-                connection: {
-                    /**
-                     * Format: uri
-                     * @description Where the adapter calls the provider. Taken by each task within a minute.
-                     */
-                    baseUrl: string;
-                    /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                    requestsPerMinute: number;
-                    /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                    webhookPollMinutes: number;
-                    /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                    webhookRoundPollMinutes: number;
-                } | null;
-                /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
-                webhooksEnabled: boolean;
-                /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
-                webhookSecretSet: boolean;
-                /** @description Whether the provider plan includes player box scores. */
-                hasPlayerStats: boolean;
-                /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
-                namesOurKeys: boolean;
-                /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
-                isEnabled: boolean;
-                /** @description The provider's own leagues, by code. */
-                leagues: {
-                    /**
-                     * Format: uuid
-                     * @description The provider league.
-                     */
-                    id: string;
-                    /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
-                    code: string;
-                    /** @description The provider's own name for the league. */
-                    name: string;
-                    /**
-                     * @description The sport the league plays.
-                     * @enum {string}
-                     */
-                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                    /**
-                     * @description Which of the provider's webhook events the league sends for its games.
-                     * @enum {string}
-                     */
-                    webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
-                    /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
-                    quietAfterMinutes: number;
-                    /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
-                    typicalGameMinutes: number;
-                    /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
-                    statCorrectionHours: number;
-                    /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
-                    loadExpectations: {
-                        /**
-                         * @description The sync kind whose loads are expected.
-                         * @enum {string}
-                         */
-                        syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                        /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
-                        expectedGapMinutes: number;
-                    }[];
-                    /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
-                    isEnabled: boolean;
-                }[];
-            };
-        };
-        /** @description Changes to one of a provider's leagues; omitted fields are left alone. */
-        UpdateProviderLeagueRequest: {
-            quietAfterMinutes?: number;
-            typicalGameMinutes?: number;
-            statCorrectionHours?: number;
-            /** @description The league's expected gaps between loads, replacing the ones it has as one set; an empty list removes them all. 422 PROVIDER_TAKES_NO_DOCUMENTS for a league of a provider the API calls over the network. */
-            loadExpectations?: {
-                /**
-                 * @description The sync kind whose loads are expected.
-                 * @enum {string}
-                 */
-                syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
-                expectedGapMinutes: number;
-            }[];
-            isEnabled?: boolean;
-        };
-        /** @description A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events. */
-        CreateProviderLeagueRequest: {
-            /** @description The provider's own code for the league, unique among the provider's leagues. A loaded document names the league by it. */
-            code: string;
-            /** @description The provider's own name for the league. */
-            name: string;
-            /**
-             * @description The sport the league plays.
-             * @enum {string}
-             */
-            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            quietAfterMinutes: number;
-            typicalGameMinutes: number;
-            statCorrectionHours: number;
-        };
-        /** @description A provider league as saved. */
-        ProviderLeagueResponse: {
-            /** @description One of a provider's own leagues (#1997). */
-            league: {
-                /**
-                 * Format: uuid
-                 * @description The provider league.
-                 */
-                id: string;
-                /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
-                code: string;
-                /** @description The provider's own name for the league. */
-                name: string;
-                /**
-                 * @description The sport the league plays.
-                 * @enum {string}
-                 */
-                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                /**
-                 * @description Which of the provider's webhook events the league sends for its games.
-                 * @enum {string}
-                 */
-                webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
-                /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
-                quietAfterMinutes: number;
-                /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
-                typicalGameMinutes: number;
-                /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
-                statCorrectionHours: number;
-                /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
-                loadExpectations: {
-                    /**
-                     * @description The sync kind whose loads are expected.
-                     * @enum {string}
-                     */
-                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                    /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
-                    expectedGapMinutes: number;
-                }[];
-                /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
-                isEnabled: boolean;
-            };
-        };
-        /** @description The provider row a create answered: the one made, or the one that was already there. */
-        ProviderCreatedResponse: {
-            /**
-             * Format: uuid
-             * @description The Provider row (ProviderSettingsDto.id).
-             */
-            providerId: string;
-        };
-        /** @description The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself. */
-        ProviderSettingRangesDto: {
-            /** @description A provider's requestsPerMinute. */
-            requestsPerMinute: {
-                /** @description The smallest value the API takes. */
-                min: number;
-                /** @description The largest value the API takes. */
-                max: number;
-            };
-            /** @description A provider's webhookPollMinutes and webhookRoundPollMinutes. */
-            pollMinutes: {
-                /** @description The smallest value the API takes. */
-                min: number;
-                /** @description The largest value the API takes. */
-                max: number;
-            };
-            /** @description A provider league's quietAfterMinutes and typicalGameMinutes. */
-            leagueMinutes: {
-                /** @description The smallest value the API takes. */
-                min: number;
-                /** @description The largest value the API takes. */
-                max: number;
-            };
-            /** @description A provider league's statCorrectionHours. */
-            statCorrectionHours: {
-                /** @description The smallest value the API takes. */
-                min: number;
-                /** @description The largest value the API takes. */
-                max: number;
-            };
-            /** @description A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes). */
-            loadGapMinutes: {
-                /** @description The smallest value the API takes. */
-                min: number;
-                /** @description The largest value the API takes. */
-                max: number;
-            };
-        };
-        /** @description Every registered provider, and the ranges their settings may take. */
-        ProviderListResponse: {
-            providers: {
-                /** @description The id the provider's events carry as their providerId. */
-                providerId: string;
-                /** @description Provider display name. */
-                providerName: string;
-                /**
-                 * @description Health from the provider's sync runs submitted in the last hour (#1999): HEALTHY when none failed, DOWN when all did, DEGRADED when some did; null when none finished. No route calls the provider live.
-                 * @enum {string|null}
-                 */
-                status: "HEALTHY" | "DEGRADED" | "DOWN" | null;
-                /** @description The share of the provider's sync runs of the last hour that failed, 0 to 1; null when none finished. */
-                errorRate: number | null;
-                /**
-                 * Format: date-time
-                 * @description When one of the provider's events last changed; null when none is known.
-                 */
-                lastEventAt: string | null;
-                /** @description The provider's events that are scheduled or in progress. */
-                activeEventCount: number;
-                /** @description The request rate core-api holds its calls to the provider to, a minute: its Provider row's requestsPerMinute. Null when the provider is not paced. */
-                requestsPerMinute: number | null;
-                /** @description True when the provider's webhooks are on: switched on for it and its signing secret is set, so its notifications are accepted. */
-                webhooksEnabled: boolean;
-                /** @description The active sport leagues whose selected provider mapping is to one of this provider's leagues. */
-                syncedSportLeagueCount: number;
-                /** @description Background jobs for this provider whose latest try hit its rate limit in the last 24 hours: ended FAILED on it, or waiting to retry after it. A job belongs to the provider syncing its sport league, or the provider its event is linked to. */
-                rateLimitedJobsLast24h: number;
-                /** @description The provider's row and leagues, which the Providers page edits; null for a provider running without a Provider row. */
-                settings: {
-                    /**
-                     * Format: uuid
-                     * @description The Provider row.
-                     */
-                    id: string;
-                    /**
-                     * @description Which provider the row is; it picks the adapter.
-                     * @enum {string}
-                     */
-                    code: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
-                    /** @description The provider's display name. */
-                    name: string;
-                    /**
-                     * @description What starts the provider's syncs: SCHEDULED, the sync tick queues each kind on its interval; ON_LOAD, a kind syncs when a document of that kind is loaded. "Sync now" works for both. Read only.
-                     * @enum {string}
-                     */
-                    syncStart: "SCHEDULED" | "ON_LOAD";
-                    /** @description What the API calls the provider with; null for a provider the API never calls, whose reads return loaded documents. A SCHEDULED provider always has one. */
-                    connection: {
-                        /**
-                         * Format: uri
-                         * @description Where the adapter calls the provider. Taken by each task within a minute.
-                         */
-                        baseUrl: string;
-                        /** @description The provider plan's request limit a minute, which every sync service holds its calls to. Taken by each task within a minute. */
-                        requestsPerMinute: number;
-                        /** @description How often a notified event's scores are polled anyway while it is in play, in minutes. */
-                        webhookPollMinutes: number;
-                        /** @description How often a notified event played in rounds is polled while a round is under way, in minutes. */
-                        webhookRoundPollMinutes: number;
-                    } | null;
-                    /** @description Whether the provider's webhook notifications are taken. They are only while its signing secret is set too (webhookSecretSet). */
-                    webhooksEnabled: boolean;
-                    /** @description Whether the provider's webhook signing secret is set in this environment (Secrets Manager). Read only. */
-                    webhookSecretSet: boolean;
-                    /** @description Whether the provider plan includes player box scores. */
-                    hasPlayerStats: boolean;
-                    /** @description Whether the provider names a league's slots, positions, conferences, divisions and seed groups by our own keys and codes, so a league syncing from it can have its mapping rows written from its own definitions. */
-                    namesOurKeys: boolean;
-                    /** @description Whether the provider is used at all. A change takes effect when the server tasks next start. */
-                    isEnabled: boolean;
-                    /** @description The provider's own leagues, by code. */
-                    leagues: {
-                        /**
-                         * Format: uuid
-                         * @description The provider league.
-                         */
-                        id: string;
-                        /** @description The provider's own code for the league, as its API names it, e.g. "nfl". */
-                        code: string;
-                        /** @description The provider's own name for the league. */
-                        name: string;
-                        /**
-                         * @description The sport the league plays.
-                         * @enum {string}
-                         */
-                        sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                        /**
-                         * @description Which of the provider's webhook events the league sends for its games.
-                         * @enum {string}
-                         */
-                        webhookEventSet: "GAME_PERIODS" | "GAME_HALVES" | "GOLF_ROUNDS" | "NONE";
-                        /** @description How long a game may go between two of its notifications in normal play, in minutes; past it the live-score sweep warns that the webhook may have stopped. */
-                        quietAfterMinutes: number;
-                        /** @description How long one of its games usually takes from its scheduled start, in minutes: a Game's start plus this is when it should have ended, for the Game result overdue finding (GAME_OVERDUE). */
-                        typicalGameMinutes: number;
-                        /** @description How long after a contest that picks players settles its Games' box scores are still read, in hours, so a stat the provider corrects late is seen and raises STATS_CHANGED_AFTER_SETTLEMENT. */
-                        statCorrectionHours: number;
-                        /** @description The expected gap between the league's loads, one per sync kind that has one, by sync kind (#3282). Empty for a league with none, which is never overdue. */
-                        loadExpectations: {
-                            /**
-                             * @description The sync kind whose loads are expected.
-                             * @enum {string}
-                             */
-                            syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                            /** @description The longest the league may go between two loads of the kind while a Season slot of a league syncing from it is in progress (by the slot's own dates), in minutes. Past it the findings check raises PROVIDER_LOAD_OVERDUE; the next load of the kind resolves it. */
-                            expectedGapMinutes: number;
-                        }[];
-                        /** @description Whether the provider's adapter reads the league. A change takes effect when the server tasks next start. */
-                        isEnabled: boolean;
-                    }[];
-                } | null;
-            }[];
-            /** @description The ranges the API and the database hold each provider setting to (#1997), so the Providers page checks a value before it saves without holding the ranges itself. */
-            settingRanges: {
-                /** @description A provider's requestsPerMinute. */
-                requestsPerMinute: {
-                    /** @description The smallest value the API takes. */
-                    min: number;
-                    /** @description The largest value the API takes. */
-                    max: number;
-                };
-                /** @description A provider's webhookPollMinutes and webhookRoundPollMinutes. */
-                pollMinutes: {
-                    /** @description The smallest value the API takes. */
-                    min: number;
-                    /** @description The largest value the API takes. */
-                    max: number;
-                };
-                /** @description A provider league's quietAfterMinutes and typicalGameMinutes. */
-                leagueMinutes: {
-                    /** @description The smallest value the API takes. */
-                    min: number;
-                    /** @description The largest value the API takes. */
-                    max: number;
-                };
-                /** @description A provider league's statCorrectionHours. */
-                statCorrectionHours: {
-                    /** @description The smallest value the API takes. */
-                    min: number;
-                    /** @description The largest value the API takes. */
-                    max: number;
-                };
-                /** @description A provider league's expected gap between loads (ProviderLeagueDto.loadExpectations[].expectedGapMinutes). */
-                loadGapMinutes: {
-                    /** @description The smallest value the API takes. */
-                    min: number;
-                    /** @description The largest value the API takes. */
-                    max: number;
-                };
-            };
-        };
-        /** @description One sync against a provider: its kind, status and outcome. */
-        ProviderSyncRunDto: {
-            id: string;
-            /**
-             * Format: uuid
-             * @description The Provider the run read.
-             */
-            providerId: string;
-            /** @description That Provider's name. */
-            providerName: string;
-            /**
-             * @description The run's sport, its sport league's; null for a run with no sport league.
-             * @enum {string|null}
-             */
-            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
-            /** @description The provider's id for the run's event, read through sportEventId; null for a whole-sport run and for a provider event linked to no event of ours. */
-            eventId: string | null;
-            /**
-             * @description What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
-             * @enum {string}
-             */
-            kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-            /**
-             * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
-             * @enum {string}
-             */
-            trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
-            /**
-             * Format: uuid
-             * @description The sport league an EVENTS run synced, or a FIELD or SCORES run's event's league, where known.
-             */
-            sportLeagueId: string | null;
-            /**
-             * Format: uuid
-             * @description The PoolMaster event a FIELD or SCORES run synced, where known.
-             */
-            sportEventId: string | null;
-            /**
-             * Format: uuid
-             * @description The background job that ran it (its Activity row); null when no job ran it.
-             */
-            backgroundJobId: string | null;
-            /** @enum {string} */
-            status: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            startedAt: string | null;
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            completedAt: string | null;
-            /**
-             * Format: date-time
-             * @description When the run was submitted.
-             */
-            createdAt: string;
-            /**
-             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
-             * @enum {string|null}
-             */
-            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
-            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
-            errorMessage: string | null;
-            /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
-            stats: {
-                [key: string]: number;
-            };
-            /** @description The rows the run created, updated or deleted; null until it completes, and for a failed run. */
-            changedCount: number | null;
-            /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
-            errorCount: number;
-        };
-        /** @description One feed's sync against a provider, with its outcome and its detailed diagnostics. */
-        ProviderSyncRunDetailDto: {
-            id: string;
-            /**
-             * Format: uuid
-             * @description The Provider the run read.
-             */
-            providerId: string;
-            /** @description That Provider's name. */
-            providerName: string;
-            /**
-             * @description The run's sport, its sport league's; null for a run with no sport league.
-             * @enum {string|null}
-             */
-            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
-            /** @description The provider's id for the run's event, read through sportEventId; null for a whole-sport run and for a provider event linked to no event of ours. */
-            eventId: string | null;
-            /**
-             * @description What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
-             * @enum {string}
-             */
-            kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-            /**
-             * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
-             * @enum {string}
-             */
-            trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
-            /**
-             * Format: uuid
-             * @description The sport league an EVENTS run synced, or a FIELD or SCORES run's event's league, where known.
-             */
-            sportLeagueId: string | null;
-            /**
-             * Format: uuid
-             * @description The PoolMaster event a FIELD or SCORES run synced, where known.
-             */
-            sportEventId: string | null;
-            /**
-             * Format: uuid
-             * @description The background job that ran it (its Activity row); null when no job ran it.
-             */
-            backgroundJobId: string | null;
-            /** @enum {string} */
-            status: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            startedAt: string | null;
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            completedAt: string | null;
-            /**
-             * Format: date-time
-             * @description When the run was submitted.
-             */
-            createdAt: string;
-            /**
-             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
-             * @enum {string|null}
-             */
-            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
-            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
-            errorMessage: string | null;
-            /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
-            stats: {
-                [key: string]: number;
-            };
-            /** @description The rows the run created, updated or deleted; null until it completes, and for a failed run. */
-            changedCount: number | null;
-            /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
-            errorCount: number;
-            /** @description The run's detailed diagnostics; null before the run starts and once they are cleared, 30 days after submission. */
-            details: ({
-                /** @description Raw/debug provider payload captured for this run. */
-                providerPayload?: {
-                    /** @description Whether raw provider response JSON was captured for this run. */
-                    rawCaptured: boolean;
-                    /** @description Whether the captured raw provider payload was truncated before storage. */
-                    rawTruncated: boolean;
-                    /** @description Raw provider response JSON retained for debugging when capture is available. */
-                    raw?: unknown;
-                } & {
-                    [key: string]: unknown;
-                };
-                /** @description Serialized ingestion job details after an ingestion job is available. */
-                jobPayload?: {
-                    /** @description Internal ingestion job type that executed this sync feed. */
-                    jobType: string;
-                    /** @description Provider that executed the ingestion job. */
-                    providerId: string;
-                    /** @enum {string} */
-                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                    /** @description External event id for event-scoped jobs, when applicable. */
-                    eventExternalId?: string;
-                    /**
-                     * @description Internal ingestion job status.
-                     * @enum {string}
-                     */
-                    status: "PENDING" | "RUNNING" | "COMPLETED" | "FAILED";
-                    /**
-                     * Format: date-time
-                     * @description When the ingestion job started.
-                     */
-                    startedAt?: string;
-                    /**
-                     * Format: date-time
-                     * @description When the ingestion job completed.
-                     */
-                    completedAt?: string;
-                    /** @description Canonical records processed by the ingestion job. */
-                    recordsProcessed: number;
-                    /** @description Error count captured by the ingestion job. */
-                    errors: number;
-                    /** @description Ingestion error-log entries for root-admin investigation. */
-                    errorLog: {
-                        /** @description Failure message the ingestion job recorded. */
-                        error: string;
-                        /**
-                         * Format: date-time
-                         * @description When the failure was recorded.
-                         */
-                        at: string;
-                    }[];
-                };
-                /** @description Normalized write-effect diagnostics for PoolMaster writes: every row counted, changed rows kept. */
-                writeDiagnostics?: {
-                    /** @description Aggregate normalized write-effect counts for a provider sync run. */
-                    summary: {
-                        total: number;
-                        unchanged: number;
-                        created: number;
-                        updated: number;
-                        deleted: number;
-                    };
-                    rows: {
-                        /** @description Stable row id for this normalized write diagnostic row. */
-                        id: string;
-                        /** @description Normalized PoolMaster entity type represented by this row. */
-                        entityType: string;
-                        /**
-                         * @description Write effect for the normalized row.
-                         * @enum {string}
-                         */
-                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED";
-                        /** @description Provider id associated with this row, when applicable. */
-                        providerId?: string;
-                        /** @description Provider external id associated with this row, when applicable. */
-                        externalId?: string;
-                        /** @description Provider participant id associated with this row, when applicable. */
-                        participantExternalId?: string;
-                        /** @description PoolMaster internal id associated with this row, when known. */
-                        internalId?: string;
-                        /** @description Display name for the row, when known. */
-                        name?: string;
-                        /** @description Normalized before-state of the entity `entityType` names, for UPDATED or DELETED rows; shaped by that entity and shown only as a diff. */
-                        before?: {
-                            [key: string]: unknown;
-                        };
-                        /** @description Normalized after-state of the entity `entityType` names, for CREATED or UPDATED rows; shaped by that entity and shown only as a diff. */
-                        after?: {
-                            [key: string]: unknown;
-                        };
-                    }[];
-                };
-                /** @description Present when the run failed unexpectedly. */
-                failurePayload?: {
-                    /** @description The error that failed the run. */
-                    error: {
-                        /** @description The error's class name, when it was an Error. */
-                        name?: string;
-                        message: string;
-                    };
-                };
-            } & {
-                [key: string]: unknown;
-            }) | null;
-        };
-        /** @description A manual sync submission. The runs execute asynchronously after the request is accepted. */
-        ProviderManualSyncSubmissionResponse: {
-            /** @enum {string} */
-            sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-            /** @description Provider event identifier the submitted runs sync. */
-            eventId: string;
-            /** @description The sync kinds the submission runs, each once. */
-            requestedKinds: ("FIELD" | "SCORES")[];
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            submittedAt: string;
-            syncRuns: {
-                id: string;
-                /**
-                 * Format: uuid
-                 * @description The Provider the run read.
-                 */
-                providerId: string;
-                /** @description That Provider's name. */
-                providerName: string;
-                /**
-                 * @description The run's sport, its sport league's; null for a run with no sport league.
-                 * @enum {string|null}
-                 */
-                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
-                /** @description The provider's id for the run's event, read through sportEventId; null for a whole-sport run and for a provider event linked to no event of ours. */
-                eventId: string | null;
-                /**
-                 * @description What a sync run syncs: a sport league's EVENTS, an event's FIELD, or an event's SCORES.
-                 * @enum {string}
-                 */
-                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
-                /**
-                 * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
-                 * @enum {string}
-                 */
-                trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
-                /**
-                 * Format: uuid
-                 * @description The sport league an EVENTS run synced, or a FIELD or SCORES run's event's league, where known.
-                 */
-                sportLeagueId: string | null;
-                /**
-                 * Format: uuid
-                 * @description The PoolMaster event a FIELD or SCORES run synced, where known.
-                 */
-                sportEventId: string | null;
-                /**
-                 * Format: uuid
-                 * @description The background job that ran it (its Activity row); null when no job ran it.
-                 */
-                backgroundJobId: string | null;
-                /** @enum {string} */
-                status: "SUBMITTED" | "IN_PROGRESS" | "COMPLETED" | "FAILED" | "CANCELLED";
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                startedAt: string | null;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                completedAt: string | null;
-                /**
-                 * Format: date-time
-                 * @description When the run was submitted.
-                 */
-                createdAt: string;
-                /**
-                 * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
-                 * @enum {string|null}
-                 */
-                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
-                /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
-                errorMessage: string | null;
-                /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
-                stats: {
-                    [key: string]: number;
-                };
-                /** @description The rows the run created, updated or deleted; null until it completes, and for a failed run. */
-                changedCount: number | null;
-                /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
-                errorCount: number;
-            }[];
-        };
-        /** @description A root admin's Sync now on a sport league's events. */
-        LeagueEventsSyncRequest: {
-            /**
-             * Format: uuid
-             * @description The one Season to sync (SportLeagueSeasonDto); omitted, the league's current Season and every later one, as the schedule syncs. 404 SPORT_LEAGUE_SEASON_NOT_FOUND for one that is not the league's.
-             */
-            sportLeagueSeasonId?: string;
-        };
-        /** @description A root admin's Run re-mapping on a sport league, before switching its provider (#2032). */
-        ProviderRemapRequest: {
-            /**
-             * Format: uuid
-             * @description The provider league (ProviderLeagueDto) the sport league will switch its sync to: one it is mapped to, other than the one it syncs from now. 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.
-             */
-            syncProviderLeagueId: string;
-        };
         /** @description One background job on the Activity grid. */
         ActivityJobDto: {
             /** Format: uuid */
@@ -40007,6 +40065,29 @@ export interface components {
             providerDocumentId: string;
             /** @description How many syncs of the document's kind the load queued: one for each Season or event it is for. Follow them on Activity. */
             syncsQueued: number;
+        };
+        /** @description Which of a sport league's loaded documents to answer. */
+        NewestProviderDocumentQuery: {
+            /**
+             * Format: uuid
+             * @description The sport league whose sync the document was loaded for.
+             */
+            sportLeagueId: string;
+            /**
+             * @description The sync kind.
+             * @enum {string}
+             */
+            kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+            /**
+             * Format: uuid
+             * @description The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER).
+             */
+            sportEventId?: string;
+            /**
+             * Format: uuid
+             * @description The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind.
+             */
+            sportLeagueSeasonId?: string;
         };
         /** @enum {string} */
         ClientLogLevel: "debug" | "info" | "warn" | "error" | "fatal";
@@ -47323,67 +47404,6 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    listSyncableEvents: {
-        parameters: {
-            query: {
-                /** @description The Season whose events are listed (SportLeagueSeasonDto). */
-                sportLeagueSeasonId: string;
-                /** @description The sync the events can run now. */
-                kind: "FIELD" | "SCORES";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Sport events matching the filters. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SportEventListResponse"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -55187,6 +55207,80 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getNewestProviderDocument: {
+        parameters: {
+            query: {
+                /** @description The sport league whose sync the document was loaded for. */
+                sportLeagueId: string;
+                /** @description The sync kind. */
+                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @description The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER). */
+                sportEventId?: string;
+                /** @description The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind. */
+                sportLeagueSeasonId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDocument"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

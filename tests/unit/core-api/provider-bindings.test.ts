@@ -1,9 +1,10 @@
-import { ProviderCode } from '../../../packages/shared/domain';
+import { ProviderCode, type ProviderSettings } from '../../../packages/shared/domain';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import {
   buildProviderAdapters,
   registerProviderAdapters,
   requireEnabledProvidersBuilt,
+  requireNoTestDataProvider,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
@@ -86,6 +87,24 @@ describe('provider adapters, built as the task starts (#3383)', () => {
         throw new Error('no adapter for this code');
       }),
     ).toThrow('no adapter for this code');
+  });
+
+  describe('no test data where it is not allowed (#3282)', () => {
+    const testData = (overrides: Partial<ProviderSettings> = {}) => poolmasterTestProvider({ id: '00000000-0000-4000-8000-00000000dd01', code: ProviderCode.TEST_DATA, name: 'Test data', ...overrides });
+    const startIn = (environment: string, row: ProviderSettings | null) => () => requireNoTestDataProvider(row, { POOLMASTER_ENVIRONMENT: environment });
+
+    it.each(['staging', 'prod'])('refuses to start in %s while a test data provider row exists, switched on or off', (environment) => {
+      expect(startIn(environment, testData())).toThrow('A test data provider row exists in an environment that allows no test data.');
+      expect(startIn(environment, testData({ isEnabled: false }))).toThrow('A test data provider row exists in an environment that allows no test data.');
+    });
+
+    it.each(['staging', 'prod'])('starts in %s with no test data provider row', (environment) => {
+      expect(startIn(environment, null)).not.toThrow();
+    });
+
+    it.each(['development', 'test', 'ci', 'qa'])('starts in %s with a test data provider row', (environment) => {
+      expect(startIn(environment, testData())).not.toThrow();
+    });
   });
 
   describe('an injected provider factory', () => {

@@ -13,7 +13,7 @@ import type { ProviderDocumentRepository } from '@poolmaster/shared/db';
 import type { SportDataProvider } from './provider-interface';
 import type { ProviderRegistry } from './provider-registry';
 import { BalldontlieAdapter, StoredDocumentProvider } from '../adapters';
-import { isDeployedEnvironment, readAppEnv } from '../../../core/config';
+import { allowsTestData, isDeployedEnvironment, readAppEnv } from '../../../core/config';
 import { readBackgroundJobMaxTasks } from '../../background-jobs/background-job-runner';
 import type { ProviderRateLimitObserver } from './provider-call-policy';
 
@@ -90,6 +90,24 @@ export function registerProviderAdapters(
       'Registered a sport data provider\'s adapter.',
     );
   }
+}
+
+/**
+ * No test data where it is not allowed (#3282): a task refuses to start in an environment that
+ * allows none while a test data provider row exists, switched on or off. The row's one writer
+ * (`createTestDataProvider`) refuses there, so a row can only have arrived another way, such as a
+ * restore from another environment, and the task says so instead of serving it. Checked as the
+ * task starts only: a row that appears later never takes a running task down, and loads for it are
+ * refused (403 `TEST_DATA_NOT_ALLOWED`). It reads the provider row alone: test slots, events and
+ * participants are not looked at.
+ */
+export function requireNoTestDataProvider(testDataProvider: ProviderSettings | null, env: NodeJS.ProcessEnv = process.env, logger?: FastifyBaseLogger): void {
+  if (testDataProvider === null) return;
+  const environment = readAppEnv(env);
+  if (allowsTestData(environment)) return;
+  const message = 'A test data provider row exists in an environment that allows no test data.';
+  logger?.error({ action: 'ingestion.providers.testDataNotAllowed', environment }, message);
+  throw new Error(message);
 }
 
 /**

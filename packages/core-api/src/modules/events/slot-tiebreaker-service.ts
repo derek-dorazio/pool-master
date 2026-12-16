@@ -13,7 +13,9 @@
  *   write's job), so a schedule change moves it, until the chosen Game starts; from then on it is
  *   fixed.
  * - **A root admin can choose another** of the slot's Games until the chosen one starts. Who chose
- *   it and when are kept on the slot and logged; the rule leaves an admin's choice alone.
+ *   it and when are kept on the slot and logged; the rule leaves an admin's choice alone, also one
+ *   made after a run read the slot: the rule's write lands only while the slot holds what it read
+ *   (#3401), and only a write that lands is logged, raised, counted or followed up.
  * - **A cancelled or moved game** is replaced by the rule's choice whoever chose it, started or
  *   not, and raises a TIEBREAKER_GAME_REPLACED finding. Guesses are kept on the entries, so they
  *   carry over to the new game, and reopen until it starts.
@@ -25,7 +27,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
+import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import {
   MatchStatus,
   ProviderSyncFindingKind,
@@ -99,9 +101,7 @@ export class SlotTiebreakerService {
   async refresh(sportEventIds: readonly string[]): Promise<SlotTiebreakerRefresh> {
     const now = this.now();
     const slots = await this.deps.slots.findBySportEvents(sportEventIds);
-    const writes: Array<SlotTiebreakerWrite & { sportEventId: string }> = [];
-    const changes: Array<SlotTiebreakerGameChange & { sportEventId: string }> = [];
-    const replaced: SlotTiebreakerState[] = [];
+    const writes: RuleWrite[] = [];
     for (const slot of slots) {
       const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
       const lost = current !== null && (current.moved || current.status === MatchStatus.CANCELLED);
@@ -109,17 +109,28 @@ export class SlotTiebreakerService {
       // A polled week chooses among its ranked games, once its poll is in (#2165).
       const next = chooseSlotTiebreakerGame(slotTiebreakerCandidates(slot.pollStatus, slot.games, now));
       if (!lost && (next?.id ?? null) === slot.tiebreakerGameId) continue;
-      writes.push({ sportEventId: slot.sportEventId, sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: next?.id ?? null, chosen: null });
-      if (slot.tiebreakerGameId !== null && next !== null) changes.push({ sportEventId: slot.sportEventId, ...gameChange(slot, next) });
-      if (lost) replaced.push(slot);
+      writes.push({
+        sportEventId: slot.sportEventId,
+        sportEventSlotId: slot.sportEventSlotId,
+        seasonSlotId: slot.seasonSlotId,
+        tiebreakerGameId: next?.id ?? null,
+        chosen: null,
+        // Written only while the slot still holds what was read here (#3401).
+        read: { tiebreakerGameId: slot.tiebreakerGameId, chosenAt: slot.chosen?.at ?? null },
+        change: slot.tiebreakerGameId !== null && next !== null ? gameChange(slot, next) : null,
+        replaced: lost ? slot : null,
+      });
+    }
+    const written = await this.save(writes);
+    for (const write of written) {
       this.deps.logger?.info(
-        { action: 'events.slotTiebreaker.chosenByRule', data: { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId, from: slot.tiebreakerGameId, to: next?.id ?? null, replaced: lost } },
+        { action: 'events.slotTiebreaker.chosenByRule', data: { sportEventId: write.sportEventId, seasonSlotId: write.seasonSlotId, from: write.read.tiebreakerGameId, to: write.tiebreakerGameId, replaced: write.replaced !== null } },
         'Chose a slot\'s tiebreaker game by the rule',
       );
     }
-    await this.save(writes, changes);
+    const replaced = written.flatMap((write) => (write.replaced === null ? [] : [write.replaced]));
     await this.deps.findings.raise(replaced.map((slot) => replacedFinding(slot)));
-    return { changedCount: writes.length, replacedCount: replaced.length };
+    return { changedCount: written.length, replacedCount: replaced.length };
   }
 
   /**
@@ -152,8 +163,8 @@ export class SlotTiebreakerService {
       throw new SportEventError('The tiebreaker game has started.', 'TIEBREAKER_GAME_STARTED', 409);
     }
     const chosen = { at: now, byUserId: actorUserId };
-    const changes = slot.tiebreakerGameId !== null && slot.tiebreakerGameId !== game.id ? [gameChange(slot, game)] : [];
-    await this.save([{ sportEventId, sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: game.id, chosen }], changes.map((change) => ({ sportEventId, ...change })));
+    const change = slot.tiebreakerGameId !== null && slot.tiebreakerGameId !== game.id ? gameChange(slot, game) : null;
+    await this.save([{ sportEventId, sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: game.id, chosen, change }]);
     this.deps.logger?.info(
       { action: 'events.slotTiebreaker.chosenByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.tiebreakerGameId, to: game.id } },
       'A root admin chose a slot\'s tiebreaker game',
@@ -162,28 +173,46 @@ export class SlotTiebreakerService {
   }
 
   /**
-   * Writes the slots' new games in one write, with the jobs a change to each event's results
-   * carries, and, for `changes`, the jobs that tell the guessers of each event's replaced games.
+   * Writes the slots' new games in one write, a rule's only where its slot still holds what the
+   * rule read, with the jobs a change to each written event's results carries, and, for each
+   * written `change`, the jobs that tell the guessers of the event's replaced games. Answers the
+   * writes made.
    */
-  private async save(
-    writes: ReadonlyArray<SlotTiebreakerWrite & { sportEventId: string }>,
-    changes: ReadonlyArray<SlotTiebreakerGameChange & { sportEventId: string }>,
-  ): Promise<void> {
-    if (writes.length === 0) return;
-    const changedEvents = [...new Set(writes.map((write) => write.sportEventId))];
-    const replacedEvents = [...new Set(changes.map((change) => change.sportEventId))];
-    const followUps = await this.deps.domainEvents.collectAll([
-      ...changedEvents.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })),
-      ...replacedEvents.map((sportEventId) => ({
-        type: DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED,
-        sportEventId,
-        slots: changes.filter((change) => change.sportEventId === sportEventId).map(({ sportEventId: _event, ...change }) => change),
-      })),
-    ]);
-    await this.deps.slots.saveTiebreakerGames(writes.map(({ sportEventId: _event, ...write }) => write), followUps.jobs);
-    followUps.queued();
+  private async save<W extends SlotTiebreakerWrite & Followed>(writes: readonly W[]): Promise<W[]> {
+    if (writes.length === 0) return [];
+    let queued = (): void => undefined;
+    const written = await this.deps.slots.saveTiebreakerGames(writes, async (made) => {
+      const changes = made.flatMap((write) => (write.change === null ? [] : [{ sportEventId: write.sportEventId, ...write.change }]));
+      const changedEvents = [...new Set(made.map((write) => write.sportEventId))];
+      const replacedEvents = [...new Set(changes.map((change) => change.sportEventId))];
+      const followUps = await this.deps.domainEvents.collectAll([
+        ...changedEvents.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })),
+        ...replacedEvents.map((sportEventId) => ({
+          type: DomainEventType.SLOT_TIEBREAKER_GAMES_CHANGED,
+          sportEventId,
+          slots: changes.filter((change) => change.sportEventId === sportEventId).map(({ sportEventId: _event, ...change }) => change),
+        })),
+      ]);
+      queued = () => followUps.queued();
+      return followUps.jobs;
+    });
+    queued();
+    return written;
   }
 }
+
+/** What a slot's write carries for its follow-ups: its event, and the game it replaces for the entries that guessed it, if any. */
+interface Followed {
+  sportEventId: string;
+  change: SlotTiebreakerGameChange | null;
+}
+
+/** A write of the rule's choice, with what the run logs and raises for it once written. */
+type RuleWrite = SlotTiebreakerRuleWrite & Followed & {
+  seasonSlotId: string;
+  /** The slot as read, when its game was cancelled or moved: a TIEBREAKER_GAME_REPLACED finding once written. */
+  replaced: SlotTiebreakerState | null;
+};
 
 /** The slot's game replaced by `game`. */
 function gameChange(slot: SlotTiebreakerState, game: SlotTiebreakerGame): SlotTiebreakerGameChange {

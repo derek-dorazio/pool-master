@@ -12,6 +12,7 @@ import {
   LegacyManageContestsRedirect,
   LegacyFindingsRedirect,
   LegacyManageSyncRedirect,
+  LegacyRunEventSyncRedirect,
   LegacyUpcomingStartsRedirect,
 } from './legacy-redirects';
 
@@ -151,6 +152,7 @@ describe('Links to the old sync run history page and its tools (#1887)', () => {
         <Routes>
           <Route element={<LegacyManageSyncRedirect />} path="/manage/sync/*" />
           <Route element={<FullLocationProbe />} path="/manage/activity" />
+          <Route element={<LegacyRunEventSyncRedirect />} path="/manage/providers/run-event-sync" />
           <Route element={<FullLocationProbe />} path="/manage/providers/*" />
         </Routes>
       </MemoryRouter>,
@@ -163,10 +165,10 @@ describe('Links to the old sync run history page and its tools (#1887)', () => {
     expect(screen.getByTestId('full-location')).toHaveTextContent(/^\/manage\/activity$/);
   });
 
-  it('sends Run event sync to its page under Providers', () => {
+  it('sends the removed Run event sync page to Providers, from either of its old addresses', () => {
     renderSyncLinkAt('/manage/sync/run-event-sync');
 
-    expect(screen.getByTestId('full-location')).toHaveTextContent(/^\/manage\/providers\/run-event-sync$/);
+    expect(screen.getByTestId('full-location')).toHaveTextContent(/^\/manage\/providers$/);
   });
 
   it('sends an old Map competitor link under Providers, where its unmapped participants path then opens Findings', () => {

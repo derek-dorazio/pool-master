@@ -29,6 +29,7 @@ import {
   SportEventReleaseAtKind,
   SportEventReleaseMode,
   SportEventStatus,
+  SportLeagueSyncAction,
   SportLeagueSyncMode,
   type SportEventOverview,
   type SportLeagueEventOverview,
@@ -38,7 +39,10 @@ import {
   type SportLeaguePosition,
   type SportLeagueStructure,
   type SportLeagueSync,
+  type SportLeagueSyncProvider,
+  type SportLeagueSyncs,
 } from '@poolmaster/shared/domain';
+import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
 
 
@@ -61,10 +65,13 @@ export class SportLeaguePageService {
   }
 
   /** Null when the league does not exist. */
-  async listSyncs(sportLeagueId: string): Promise<SportLeagueSync[] | null> {
+  async listSyncs(sportLeagueId: string): Promise<SportLeagueSyncs | null> {
     const facts = await this.deps.reader.readSyncFacts(sportLeagueId);
     if (facts === null) return null;
-    return buildSportLeagueSyncs(facts.league, facts.latestRuns, { webhookProviderIds: this.deps.webhookProviderIds(), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores });
+    return {
+      provider: facts.league.syncProvider,
+      syncs: buildSportLeagueSyncs(facts.league, facts.latestRuns, { webhookProviderIds: this.deps.webhookProviderIds(), syncsRoster: facts.syncsRoster, readsBoxScores: facts.readsBoxScores, rowsOf: SyncRowsOf.LEAGUE }),
+    };
   }
 
   /** Null when the league does not exist. */
@@ -141,9 +148,10 @@ export class SportLeaguePageService {
 export function buildSportLeagueSyncs(
   league: SportLeaguePageLeague,
   latestRuns: readonly SportLeaguePageRun[],
-  context: { webhookProviderIds: readonly string[]; syncsRoster: boolean; readsBoxScores: boolean },
+  context: { webhookProviderIds: readonly string[]; syncsRoster: boolean; readsBoxScores: boolean; rowsOf: SyncRowsOf },
 ): SportLeagueSync[] {
   const providerId = league.syncProviderId;
+  const provider = providerId === null ? null : league.syncProvider;
   return Object.values(ProviderSyncKind)
     .filter((kind) => kind !== ProviderSyncKind.ROSTER || context.syncsRoster)
     .filter((kind) => kind !== ProviderSyncKind.BOX_SCORES || context.readsBoxScores)
@@ -156,19 +164,47 @@ export function buildSportLeagueSyncs(
         runCount: run === null ? 0 : 1,
         failedRunCount: run?.status === ProviderSyncRunStatus.FAILED ? 1 : 0,
       });
-      const mode = kind === ProviderSyncKind.SCORES && providerId !== null && context.webhookProviderIds.includes(providerId)
-        ? SportLeagueSyncMode.WEBHOOK
-        : SportLeagueSyncMode.SCHEDULE;
+      const mode = syncModeOf(kind, provider, providerId !== null && context.webhookProviderIds.includes(providerId));
+      const offReason = syncOffReasonOf({ isActive: league.isActive, providerId });
+      const action = offReason !== null || provider === null ? null : syncActionOf(kind, provider, context.rowsOf);
       return {
         kind,
         health,
         mode,
-        offReason: syncOffReasonOf({ isActive: league.isActive, providerId }),
+        offReason,
+        providerName: provider?.name ?? null,
+        action,
+        // A document that covers one event is read by that event, which only an event's row names.
+        offersLastLoadedDocument: action === SportLeagueSyncAction.LOAD_DOCUMENT && (context.rowsOf === SyncRowsOf.EVENT || !documentCoversOneEvent(kind)),
+        expectedGapMinutes: provider?.loadExpectations.find((expectation) => expectation.syncKind === kind)?.expectedGapMinutes ?? null,
         lastRun: run === null
           ? null
           : { id: run.id, status: run.status, createdAt: run.createdAt, startedAt: run.startedAt, outcomeCode: run.outcomeCode, errorMessage: run.errorMessage, changedCount: run.changedCount },
       };
     });
+}
+
+/** Whose Syncs rows are being built: the league's, or one event's. */
+const SyncRowsOf = { LEAGUE: 'LEAGUE', EVENT: 'EVENT' } as const;
+type SyncRowsOf = (typeof SyncRowsOf)[keyof typeof SyncRowsOf];
+
+/**
+ * What runs a sync next: a load alone for a provider whose syncs start on load (#3282), the
+ * webhook for the live scores of a provider whose webhooks are on, and the schedule otherwise.
+ */
+function syncModeOf(kind: ProviderSyncKind, provider: SportLeagueSyncProvider | null, webhooksOn: boolean): SportLeagueSyncMode {
+  if (provider?.startsOnLoad === true) return SportLeagueSyncMode.ON_LOAD;
+  return kind === ProviderSyncKind.SCORES && webhooksOn ? SportLeagueSyncMode.WEBHOOK : SportLeagueSyncMode.SCHEDULE;
+}
+
+/**
+ * The one action a sync's row offers (#3282): a load of a document where its provider's syncs
+ * start on load; otherwise Sync now, on the league's event list row (the only league sync a root
+ * admin starts by hand) and on each of an event's rows.
+ */
+function syncActionOf(kind: ProviderSyncKind, provider: SportLeagueSyncProvider, rowsOf: SyncRowsOf): SportLeagueSyncAction | null {
+  if (provider.startsOnLoad) return SportLeagueSyncAction.LOAD_DOCUMENT;
+  return rowsOf === SyncRowsOf.EVENT || kind === ProviderSyncKind.EVENTS ? SportLeagueSyncAction.SYNC_NOW : null;
 }
 
 /** Every event of the league, by start then id, with its release, field, issues and last sync. */
@@ -239,9 +275,9 @@ export function buildSportEventOverview(
   const { league, event, latestRuns } = facts;
   const synced = !event.isTestData;
   // An event no provider syncs reads as a league no provider syncs: every row OFF, nothing scheduled.
-  const syncLeague = synced ? league : { ...league, syncProviderId: null };
+  const syncLeague = synced ? league : { ...league, syncProviderId: null, syncProvider: null };
   const eventRuns = latestRuns.filter((run) => EVENT_SYNC_KINDS.includes(run.kind));
-  const syncs = buildSportLeagueSyncs(syncLeague, eventRuns, { ...context, syncsRoster: false, readsBoxScores: false }).filter((sync) => EVENT_SYNC_KINDS.includes(sync.kind));
+  const syncs = buildSportLeagueSyncs(syncLeague, eventRuns, { ...context, syncsRoster: false, readsBoxScores: false, rowsOf: SyncRowsOf.EVENT }).filter((sync) => EVENT_SYNC_KINDS.includes(sync.kind));
   const failedRuns = eventRuns.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
   const check = event.lastReleaseCheck;
   const held = event.status === SportEventStatus.DRAFT && check?.outcome === AutoReleaseCheckOutcome.HELD

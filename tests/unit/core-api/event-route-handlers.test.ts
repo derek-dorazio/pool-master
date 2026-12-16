@@ -106,7 +106,7 @@ const PLAYER_ROW: SportEventPlayerFieldRow = {
 
 const EVENT_OVERVIEW: SportEventOverview = {
   syncHealth: 'OK',
-  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
+  syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null }],
   issues: [],
   releaseMode: 'AUTO',
   releaseAt: AT,
@@ -140,7 +140,6 @@ function fakes() {
     sportEvents: {
       listReleasedEvents: fn([summary]),
       listEventsForAdmin: fn([summary]),
-      listSyncableEvents: fn([adminSummary]),
       requireReleasedSummary: fn(summary),
       requireAdminSummaryWithReleaseChecks: fn(adminSummary),
       requireAdminSummary: fn(adminSummary),
@@ -247,15 +246,6 @@ describe('event reads: drafts and admin counts are a root admin\'s', () => {
 
     expect(services.sportEvents.listEventsForAdmin).toHaveBeenCalledWith({ sportLeagueId: 'pga' });
     expect(services.sportEvents.listReleasedEvents).not.toHaveBeenCalled();
-    expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
-  });
-
-  it('lists the Season\'s events the service says can run the chosen sync, as the page asked', async () => {
-    const { services, handlers } = fakes();
-
-    const reply = await callHandler(handlers.listSyncableEvents, stubRequest({ query: { sportLeagueSeasonId: 'season-2026', kind: 'SCORES' }, authUser: admin }));
-
-    expect(services.sportEvents.listSyncableEvents).toHaveBeenCalledWith('season-2026', 'SCORES');
     expect(reply.body).toMatchObject({ events: [{ id: EVENT_ID }] });
   });
 
@@ -387,7 +377,7 @@ describe('the event overview', () => {
     expect(read.body).toEqual({
       overview: {
         syncHealth: 'OK',
-        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, lastRun: null }],
+        syncs: [{ kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, offersLastLoadedDocument: false, lastRun: null }],
         issues: [],
         releaseMode: 'AUTO',
         releaseAt: ISO,

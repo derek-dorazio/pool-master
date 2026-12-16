@@ -40,18 +40,33 @@ function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState
   };
 }
 
-function setup(slots: SlotTiebreakerState[]) {
-  const saved: { writes: readonly SlotTiebreakerWrite[]; jobs: readonly BackgroundJobRequest[] }[] = [];
+/** A write as the slot store keeps it: the slot, its game, and the admin's choice, if one. */
+type SavedWrite = Pick<SlotTiebreakerWrite, 'sportEventSlotId' | 'tiebreakerGameId' | 'chosen'>;
+
+/**
+ * The service over an in-memory slot store. A slot in `changedSinceRead` stands for one a root
+ * admin or another run wrote after the rule read it: as in Postgres, the rule's write to it does
+ * not land (#3401). Each save records the writes made (without what the rule read, kept in `reads`)
+ * and the jobs that follow them.
+ */
+function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[] = []) {
+  const saved: { writes: readonly SavedWrite[]; jobs: readonly BackgroundJobRequest[] }[] = [];
+  const reads: Array<{ sportEventSlotId: string; read: unknown }> = [];
   const repository: SlotTiebreakerRepository = {
     findBySportEvents: jest.fn(async (sportEventIds: readonly string[]) => slots.filter((slot) => sportEventIds.includes(slot.sportEventId))),
-    saveTiebreakerGames: jest.fn(async (writes, jobs) => {
-      saved.push({ writes, jobs });
+    saveTiebreakerGames: jest.fn(async (writes, followUps) => {
+      const written = writes.filter((write) => write.chosen !== null || !changedSinceRead.includes(write.sportEventSlotId));
+      for (const write of writes) if ('read' in write) reads.push({ sportEventSlotId: write.sportEventSlotId, read: write.read });
+      if (written.length > 0) {
+        saved.push({ writes: written.map(({ sportEventSlotId, tiebreakerGameId, chosen }) => ({ sportEventSlotId, tiebreakerGameId, chosen })), jobs: await followUps(written) });
+      }
+      return written;
     }),
   };
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
   const service = new SlotTiebreakerService({ slots: repository, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() });
-  return { service, saved, raise, notice };
+  return { service, saved, reads, raise, notice };
 }
 
 describe('SlotTiebreakerService.refresh', () => {
@@ -109,6 +124,42 @@ describe('SlotTiebreakerService.refresh', () => {
 
     expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 1 });
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: null, chosen: null }]);
+  });
+
+  it('hands each rule write the slot\'s game and admin choice as it read them, so the write lands only while the slot still holds them', async () => {
+    const { service, reads } = setup([slot(), slot({ sportEventSlotId: 'moved', tiebreakerGameId: 'g-2', chosen: { at: PAST, byUserId: 'admin-1' }, games: [game('g-1', EARLY), game('g-2', LATE, { moved: true })] })]);
+
+    await service.refresh([EVENT_ID]);
+
+    expect(reads).toEqual([
+      { sportEventSlotId: 'event-slot-1', read: { tiebreakerGameId: null, chosenAt: null } },
+      { sportEventSlotId: 'moved', read: { tiebreakerGameId: 'g-2', chosenAt: PAST } },
+    ]);
+  });
+
+  it('counts, raises, tells and rebuilds for no slot whose rule write did not land because a root admin chose its game after the read', async () => {
+    const { service, saved, raise, notice } = setup([
+      slot({ tiebreakerGameId: 'g-2', games: [game('g-1', EARLY), game('g-2', LATE, { status: MatchStatus.CANCELLED })] }),
+    ], ['event-slot-1']);
+
+    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 0, replacedCount: 0 });
+
+    expect(saved).toEqual([]);
+    expect(raise).toHaveBeenCalledWith([]);
+    expect(notice.tiebreakerGamesChangedJobs).not.toHaveBeenCalled();
+  });
+
+  it('follows up only the slots written when one of an event\'s rule writes did not land: the event\'s rebuild, and a change told for the written slot alone', async () => {
+    const { service, saved, notice } = setup([
+      slot({ tiebreakerGameId: 'g-1' }),
+      slot({ sportEventSlotId: 'taken', seasonSlotId: 'season-slot-2', tiebreakerGameId: 'g-1' }),
+    ], ['taken']);
+
+    expect(await service.refresh([EVENT_ID])).toEqual({ changedCount: 1, replacedCount: 0 });
+
+    expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
+    expect(notice.tiebreakerGamesChangedJobs).toHaveBeenCalledWith(EVENT_ID, [{ seasonSlotId: 'season-slot-1', tiebreakerGameId: 'g-2', gameStartsAt: LATE }]);
+    expect(saved[0]?.jobs.map((job) => job.type)).toEqual([BackgroundJobType.REBUILD_LEADERBOARDS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS, BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]);
   });
 });
 

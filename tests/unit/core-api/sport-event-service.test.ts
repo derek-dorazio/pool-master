@@ -6,7 +6,7 @@ import { SlotStatusService } from '../../../packages/core-api/src/modules/events
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderSyncKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportEvent, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications';
@@ -1579,21 +1579,6 @@ describe('SportEventService — read, update, delete', () => {
 
     expect(forMember.map(({ event }) => event.id)).toEqual([released.id]);
     expect(forRootAdmin.map(({ event }) => event.id).sort()).toEqual([released.id, draft.id].sort());
-  });
-
-  it('lists a Season\'s events that can run the chosen sync now, and leaves out unsynced events and those the sync kind rules out', async () => {
-    const { store, service } = setup();
-    // A draft's field syncs but it takes no scores yet; an event in play takes both.
-    const draft = store.addEvent({ status: SportEventStatus.DRAFT, syncProviderId: 'balldontlie' });
-    const inPlay = store.addEvent({ status: SportEventStatus.IN_PROGRESS, syncProviderId: 'balldontlie' });
-    store.addEvent({ status: SportEventStatus.SCHEDULED });
-    store.addEvent({ status: SportEventStatus.SCHEDULED, syncProviderId: 'balldontlie', sportLeagueSeasonId: 'another-season' });
-
-    const field = await service.listSyncableEvents(IN_MEMORY_SEASON_ID, ProviderSyncKind.FIELD);
-    const scores = await service.listSyncableEvents(IN_MEMORY_SEASON_ID, ProviderSyncKind.SCORES);
-
-    expect(field.map(({ event }) => event.id).sort()).toEqual([draft.id, inPlay.id].sort());
-    expect(scores.map(({ event }) => event.id)).toEqual([inPlay.id]);
   });
 
   it('lists one sport league\'s events in every status', async () => {
