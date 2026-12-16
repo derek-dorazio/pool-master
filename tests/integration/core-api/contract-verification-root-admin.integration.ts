@@ -135,6 +135,8 @@ import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/in
 import { buildTestFastify } from '../../support/test-fastify';
 import { createSlottedEvent, type EventSlotDates } from '../../support/slotted-events';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
+import { testJobStarts } from '../../support/in-memory-background-jobs';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -355,6 +357,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   });
 
   app.setErrorHandler(globalErrorHandler);
+  // As the app registers it: a job a root admin route queues records ADMIN and the admin (#3152).
+  await app.register(requestJobStart, { starts: testJobStarts });
   await app.register(authGuard);
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
