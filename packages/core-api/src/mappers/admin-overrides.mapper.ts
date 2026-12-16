@@ -1,7 +1,7 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
 import { AdminOverrideFact, formatPersonName, ProviderSyncFindingAction, type AdminOverrideStoredValue } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@poolmaster/shared/dto';
-import type { AdminOverrideActionResult, AdminOverrideConsequence, AdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResult, AdminOverrideConsequence, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
@@ -60,6 +60,30 @@ export function toAdminOverrideResponse({ override, value, consequences }: Admin
       closedValue: toNullableValueDto(override.fact, override.id, override.closedValue),
       actions: consequences.map((consequence) => toConsequenceDto(override.fact, override.id, consequence)),
     },
+  };
+}
+
+export function toStandingAdminOverridesResponse(standing: readonly StandingAdminOverrideView[]): StandingAdminOverridesResponse {
+  return {
+    standingOverrides: standing.map(({ override, value }) => ({
+      id: override.id,
+      fact: override.fact,
+      kind: override.kind,
+      status: override.status,
+      sportLeague: override.sportLeague,
+      sportEvent: { id: override.sportEventId, name: override.sportEventName.name, weekName: override.sportEventName.weekName },
+      gameId: override.gameId,
+      sideNumber: override.sideNumber,
+      note: override.note,
+      enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
+      enteredAt: override.enteredAt.toISOString(),
+      value: toNullableValueDto(override.fact, override.id, value),
+      heldFeedValue: toNullableValueDto(override.fact, override.id, override.heldFeedValue),
+      heldFeedValueAt: override.heldFeedValueAt?.toISOString() ?? null,
+      keptAgainstFeedValue: toNullableValueDto(override.fact, override.id, override.keptAgainstFeedValue),
+      lastSyncRunId: override.lastSyncRunId,
+      openFindingId: override.openFindingId,
+    })),
   };
 }
 

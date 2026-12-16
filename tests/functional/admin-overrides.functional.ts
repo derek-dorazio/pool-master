@@ -5,6 +5,7 @@ import {
   enterGameKickoff,
   getAdminOverride,
   keepAdminOverride,
+  listStandingAdminOverrides,
   listUpcomingStarts,
   putBackAdminOverrideValue,
   removeAdminOverride,
@@ -111,5 +112,33 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     expectFunctionalError(forbidden, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
     for (const refusal of refusals) expectFunctionalError(refusal, { status: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
     expectFunctionalError(unknown, { status: 404, code: 'ADMIN_OVERRIDE_NOT_FOUND' });
+  });
+
+  it('lists a filled kickoff among the standing overrides with its league, event and value while it stands, drops it once removed, and refuses a member with 403', async () => {
+    const admin = await buildRegisteredUser({ displayName: 'Override Root Admin' });
+    await promoteToRootAdmin(admin);
+    const member = await buildRegisteredUser({ displayName: 'Override Member' });
+    const { eventId, gameId, kickoff } = await gameWithNoKickoff();
+    await enterGameKickoff({ client: admin.client, path: { eventId, gameId }, body: { kickoff: kickoff.toISOString(), note: 'The league published it.' } });
+
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find((row) => row.gameId === gameId);
+    await removeAdminOverride({ client: admin.client, path: { overrideId: standing?.id ?? '' } });
+    const after = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.filter((row) => row.gameId === gameId);
+    const forbidden = await listStandingAdminOverrides({ throwOnError: false, client: member.client });
+
+    expect(standing).toMatchObject({
+      fact: AdminOverrideFact.GAME_KICKOFF,
+      kind: AdminOverrideKind.FILL,
+      status: AdminOverrideStatus.OPEN,
+      sportLeague: { sport: Sport.FOOTBALL },
+      sportEvent: { id: eventId, name: 'Override Week' },
+      sideNumber: null,
+      note: 'The league published it.',
+      value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: kickoff.toISOString(), precision: StartPrecision.DATE_TIME },
+      lastSyncRunId: null,
+      openFindingId: null,
+    });
+    expect(after).toEqual([]);
+    expectFunctionalError(forbidden, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
   });
 });

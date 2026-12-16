@@ -4414,6 +4414,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin-overrides/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List standing root admin overrides
+         * @description Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry first: what a root admin holds by hand. Each names its league and event, what its fact holds now, what the feed last said against it, the latest sync run that raised a finding about it and its open finding. getAdminOverride reads one with the actions it offers. Read in a fixed number of queries, however many overrides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["listStandingAdminOverrides"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin-overrides/{overrideId}": {
         parameters: {
             query?: never;
@@ -39176,6 +39196,355 @@ export interface components {
                 })[];
             };
         };
+        /** @description One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent. */
+        StandingAdminOverrideDto: {
+            /**
+             * Format: uuid
+             * @description The override: getAdminOverride reads it with each action it offers now.
+             */
+            id: string;
+            /**
+             * @description Which fact it overrides.
+             * @enum {string}
+             */
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+            /**
+             * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+             * @enum {string}
+             */
+            kind: "FILL" | "CORRECTION";
+            /**
+             * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.
+             * @enum {string}
+             */
+            status: "OPEN" | "KEPT_OVER_FEED";
+            /** @description The sport league of its event. */
+            sportLeague: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                sportUrlSegment: string;
+            };
+            /** @description The event its Game is in: where its value is seen and changed. */
+            sportEvent: {
+                /** Format: uuid */
+                id: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+            };
+            /**
+             * Format: uuid
+             * @description The Game it is about, or whose side it is about.
+             */
+            gameId: string;
+            /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
+            sideNumber: number | null;
+            /** @description Why the root admin entered it. */
+            note: string;
+            /** @description The root admin who entered it; null when that account was deleted. */
+            enteredBy: {
+                /** Format: uuid */
+                id: string;
+                /** @description Their name, for display. */
+                displayName: string;
+            } | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            enteredAt: string;
+            /** @description What the fact holds now: the admin's value, which stands over the feed's; null for none. */
+            value: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+            heldFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /**
+             * Format: date-time
+             * @description When the feed first sent the value now held out; null with heldFeedValue.
+             */
+            heldFeedValueAt: string | null;
+            /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+            keptAgainstFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null);
+            /**
+             * Format: uuid
+             * @description The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
+             */
+            lastSyncRunId: string | null;
+            /**
+             * Format: uuid
+             * @description Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.
+             */
+            openFindingId: string | null;
+        };
+        /** @description What a root admin holds by hand. */
+        StandingAdminOverridesResponse: {
+            /** @description Every standing override in every league, oldest entry first. */
+            standingOverrides: {
+                /**
+                 * Format: uuid
+                 * @description The override: getAdminOverride reads it with each action it offers now.
+                 */
+                id: string;
+                /**
+                 * @description Which fact it overrides.
+                 * @enum {string}
+                 */
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                /**
+                 * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+                 * @enum {string}
+                 */
+                kind: "FILL" | "CORRECTION";
+                /**
+                 * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.
+                 * @enum {string}
+                 */
+                status: "OPEN" | "KEPT_OVER_FEED";
+                /** @description The sport league of its event. */
+                sportLeague: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                    /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                    sportUrlSegment: string;
+                };
+                /** @description The event its Game is in: where its value is seen and changed. */
+                sportEvent: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
+                /**
+                 * Format: uuid
+                 * @description The Game it is about, or whose side it is about.
+                 */
+                gameId: string;
+                /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
+                sideNumber: number | null;
+                /** @description Why the root admin entered it. */
+                note: string;
+                /** @description The root admin who entered it; null when that account was deleted. */
+                enteredBy: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description Their name, for display. */
+                    displayName: string;
+                } | null;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                enteredAt: string;
+                /** @description What the fact holds now: the admin's value, which stands over the feed's; null for none. */
+                value: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+                heldFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /**
+                 * Format: date-time
+                 * @description When the feed first sent the value now held out; null with heldFeedValue.
+                 */
+                heldFeedValueAt: string | null;
+                /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+                keptAgainstFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null);
+                /**
+                 * Format: uuid
+                 * @description The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
+                 */
+                lastSyncRunId: string | null;
+                /**
+                 * Format: uuid
+                 * @description Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.
+                 */
+                openFindingId: string | null;
+            }[];
+        };
         /** @description A root admin's reason for keeping a correction over the feed, or for putting a replaced value back. */
         AdminOverrideNoteRequest: {
             /** @description Why: kept with the override. */
@@ -56608,6 +56977,53 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listStandingAdminOverrides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What a root admin holds by hand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StandingAdminOverridesResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
