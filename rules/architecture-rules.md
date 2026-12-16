@@ -1009,8 +1009,7 @@ those differences were decisions — they are what happens when "who is asking" 
   so invalidation after a mutation names the same key the read used
   (`react-ui-rules.md` §4 *Generated Query Options*). The failure it prevents is a page that
   mutates successfully and then shows stale data because two call sites spelled a key
-  differently. `lib/query-keys.ts`, the hand-written factory, holds the keys of the feature
-  folders not yet moved and is deleted when the last one has.
+  differently. There is no hand-written key.
 - **TanStack Query is the state store, deliberately, and there is no second copy of server
   state.** The server response *is* the state; a mirror of it is a shadow. See
   `react-ui-rules.md` §4 *TanStack Query Rules* and §5 *State, Effect, Form*.

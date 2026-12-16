@@ -164,9 +164,6 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
 - A read is the generated query options of its API operation (`listCupsOptions(...)`
   through `@/lib/api`): the query function and the key are generated together from the API
   contract, so no read writes either by hand. See *Generated Query Options* below.
-- In a feature folder not yet moved to generated options, query functions call the
-  generated SDK functions and keys come from the shared query-key factory, never inline
-  array literals in pages or hooks.
 - Handle invalidation intentionally after mutations.
 - Components must handle:
   - loading
@@ -211,26 +208,17 @@ that folder: the contract package's build leaves it out, it has its own entry
   pattern and gets an architecture review first (`workflow-rules.md` §2).
 - **Mutations stay hand-written in hook files**, on `useInvalidatingMutation`, because they
   carry the invalidation. The generator writes no mutation options.
-- **A feature folder is one style at any commit.** Moving a folder moves every read in it,
-  deletes its entries from `lib/query-keys.ts`, and moves every write elsewhere that named
-  one of those entries to `readsOf` in the same pull request: a read cached under an old
-  key and a generated key at once is two keys for one fact. `lib/query-keys.ts` and the
-  `poolmaster/no-inline-query-keys` rule are deleted when the last folder has moved.
+- When a mutation succeeds, name the reads it makes stale with `readsOf` (or a named list)
+  in `invalidates`, update the cache from the answer, or navigate away from stale state.
+- Prefer narrow invalidation keyed by entity identity. Broad invalidation is
+  acceptable only when the mutation truthfully affects the whole feature
+  collection.
+- **One key per read.** A read cached under a hand-written key and a generated key at once
+  is two keys for one fact, so there is no hand-written key: no query-key factory and no
+  key array.
 
-### Query-Key Factory Discipline
+### Generated Types, Not Copies
 
-These apply to a feature folder not yet moved to generated options. Add no new entry to the
-factory for a folder that has moved.
-
-- Define feature query keys in `clients/poolmaster/src/lib/query-keys.ts` or a
-  feature-owned factory exported through that module.
-- Query keys must encode the domain identity they depend on (`leagueId`,
-  `contestId`, `entryId`, etc.) and should not rely on display labels or route
-  copy.
-- New `useQuery`, `useInfiniteQuery`, and mutation invalidation call sites must
-  consume the query-key factory.
-- Do not add inline `queryKey: ['literal', ...]` arrays in feature code.
-  The `poolmaster/no-inline-query-keys` ESLint rule enforces this.
 - Do not define page-local API-shaped type aliases or interfaces with the same
   names as generated `hey-api` types. The `poolmaster/no-parallel-api-types`
   ESLint rule enforces this.
@@ -239,12 +227,6 @@ factory for a folder that has moved.
   or have the API add a field. `poolmaster/no-dto-shaped-local-types` enforces
   this (`rules/domain-model-conventions-rules.md` §17 *The web app holds no
   domain values*).
-- When a mutation succeeds, list the affected query keys explicitly in
-  `invalidateQueries`, update the cache from the authoritative mutation
-  response, or navigate away from stale state.
-- Prefer narrow invalidation keyed by entity identity. Broad invalidation is
-  acceptable only when the mutation truthfully affects the whole feature
-  collection.
 
 ### Query Defaults Must Be Intentional
 
