@@ -79,7 +79,8 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
         skipDuplicates: true,
         include: { startedBy: { select: STARTED_BY_SELECT } },
       });
-      if (written.length > 0) return toBackgroundJob(written[0], written[0].startedBy);
+      const [row] = written;
+      if (row !== undefined) return toBackgroundJob(row, row.startedBy);
       const waiting = request.dedupeKey === undefined
         ? null
         // poolmaster-allow-query-in-loop: at most two tries, as above

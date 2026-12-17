@@ -1,6 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    // A list read by index is `T | undefined` (#3153): the read says what it relies on.
+    "noUncheckedIndexedAccess": true,
     "rootDir": "src",
     "outDir": "dist"
   },

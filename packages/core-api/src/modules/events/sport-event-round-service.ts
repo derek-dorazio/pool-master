@@ -10,7 +10,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRoundCreate, SportEventRoundRepository, SportEventRoundSchedule } from '@poolmaster/shared/db';
-import { NO_ROUND_RESULTS, roundProgressOf, type RoundProgress, type SportEventRound } from '@poolmaster/shared/domain';
+import { NO_ROUND_RESULTS, roundProgressOf, type RoundProgress, type SportEventRound, soleItem } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -104,8 +104,9 @@ export function roundsInSlots(
   slots: ReadonlyArray<{ id: string; startsAt: Date | null; endsAt: Date | null }>,
 ): Array<Omit<SportEventRoundCreate, 'sportEventId'>> {
   if (slots.length === 0) throw new Error('An event is created on at least one Season slot.');
-  // poolmaster-allow-position: an event of one slot plays every round in it
-  if (slots.length === 1) return schedule.map((round) => ({ ...round, seasonSlotId: slots[0].id }));
+  // An event of one slot plays every round in it.
+  const onlySlot = soleItem(slots);
+  if (onlySlot !== undefined) return schedule.map((round) => ({ ...round, seasonSlotId: onlySlot.id }));
   const start = schedule.length === 0 ? null : new Date(Math.min(...schedule.map((round) => round.scheduledDate.getTime())));
   return slots.map((slot, index) => ({
     roundNumber: index + 1,

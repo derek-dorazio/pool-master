@@ -967,13 +967,20 @@ by where it sits in an array or by counting.
 - **The rule:** never pick a domain item by its position when the model gives it a meaning,
   such as a slot kind (`FINAL`), a round or game number, a phase, a covered slot or the
   contest's event. Position is fine only when the order **is** the meaning: iterating, the
-  first item after sorting by a declared field (the earliest by `startsAt`), the one row a
-  nested create wrote, or destructuring a parsed value. Such a read carries
-  `// poolmaster-allow-position: <the order it relies on>` on the line before.
+  ends of a list by a declared order (the earliest by `startsAt`, a covered slot's
+  `playOrder`), the one row a read promised, or destructuring a parsed value. Such a read goes
+  through a named pick that checks what it relies on (`packages/shared/domain/list-picks.ts`,
+  #3153): `firstAndLastBy` for the ends by an order, `onlyOne` / `soleItem` for the one item,
+  `atMostOne` for a `take: 1` read, `itemAt` for an index worked out from the list itself. A
+  read the database can answer (one row by a unique key, an order in the query) is fixed in
+  the query instead. No comment excuses a pick.
+- **Typed (#3153):** shared, the contract and core-api compile with
+  `noUncheckedIndexedAccess`, so `list[i]` is `T | undefined` and every index read handles the
+  missing item. The tests program and the web app are not on it yet.
 - **Enforced (#2115):** `poolmaster/no-positional-pick` reports `[n]` with a literal index,
   `.at(n)` and `[x.length - 1]` on a list named `rounds`, `slots`, `phases`, `events`,
   `games`, `matches`, `sides`, `seasons`, `regions` or `fieldRows` in production source.
-  No list lets a file keep one.
+  No list or marker lets a file keep one.
   It cannot see `indexOf(...) + 1`, a counter, or a list under another name; review still
   owns those.
 

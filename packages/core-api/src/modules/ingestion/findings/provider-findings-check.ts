@@ -80,6 +80,7 @@ import {
   type ProviderSyncKind,
   providerRowOf,
   type ProviderRowRef,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../../background-jobs/background-job-outcome';
@@ -148,7 +149,8 @@ export class ProviderFindingsCheck {
     const now = this.now();
     const [config, leagues] = await Promise.all([this.options.schedule.getConfig(), this.leaguesOf(payload)]);
     if (leagues.length === 0) return DISCARD_BACKGROUND_JOB;
-    const checks = [...groupBy(leagues, (league) => league.providerRowId)].flatMap(([, providerLeagues]) => this.checksOf(providerRowOf(providerLeagues[0]), providerLeagues, config, now));
+    // A group holds at least one league, and every league in it names the same provider row.
+    const checks = [...groupBy(leagues, (league) => league.providerRowId)].flatMap(([, providerLeagues]) => this.checksOf(providerRowOf(itemAt(providerLeagues, 0, 'league of the provider')), providerLeagues, config, now));
     const outcomes = await Promise.allSettled(checks.map(({ check }) => check()));
     const counts: CheckCounts = { opened: 0, resolved: 0 };
     const failures: unknown[] = [];
@@ -159,7 +161,8 @@ export class ProviderFindingsCheck {
         return;
       }
       failures.push(outcome.reason);
-      this.options.logger?.error({ action: checks[index].action, data: { providerRowId: checks[index].provider.id }, err: outcome.reason }, checks[index].message);
+      const { action, provider, message } = itemAt(checks, index, 'findings check');
+      this.options.logger?.error({ action, data: { providerRowId: provider.id }, err: outcome.reason }, message);
     });
     if (failures.length > 0) {
       throw new PermanentBackgroundJobError(`${failures.length} of the provider's findings checks failed`, { cause: failures[0] });

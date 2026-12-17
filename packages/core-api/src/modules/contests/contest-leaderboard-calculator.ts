@@ -25,6 +25,7 @@ import {
   type ScoreDirection,
   type ScoringFamily,
   type SportStat,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import type {
   ContestEntryStandingRow,
@@ -378,7 +379,7 @@ export function rankContestTotals<Entry extends Pick<ContestLeaderboardEntryInpu
     || left.entryId.localeCompare(right.entryId),
   );
   const ranks = rankSortedStandings(sorted.map((total) => ({ score: total.score, tieOrder: total.tieOrder })));
-  return sorted.map(({ tieOrder: _tieOrder, ...total }, index) => ({ ...total, ...ranks[index] }));
+  return sorted.map(({ tieOrder: _tieOrder, ...total }, index) => ({ ...total, ...itemAt(ranks, index, 'rank') }));
 }
 
 /**

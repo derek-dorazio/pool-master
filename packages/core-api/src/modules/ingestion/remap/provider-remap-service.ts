@@ -1,7 +1,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ProviderDefinitionMappingCounts, ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { AdminOverrideFact, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, providerRowOf, syncMappingsOf, syncProviderOf, ProviderSyncKind, type RemapKickoffAgreement, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise, type SportLeague, type SportLeagueProviderMapping, soleItem } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { JobRequests } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -328,8 +328,8 @@ export class ProviderRemapService {
       && theirs.teamExternalId === player.teamExternalIdAtTarget
       && statedIds.get(theirs.externalId)?.get(from.providerCode) === player.currentExternalId);
     const single = ours.players.flatMap((player) => {
-      const candidates = candidatesOf(player);
-      return candidates.length === 1 ? [{ player, theirs: candidates[0] }] : [];
+      const theirs = soleItem(candidatesOf(player));
+      return theirs === undefined ? [] : [{ player, theirs }];
     });
     const claims = new Map<string, number>();
     for (const pair of single) claims.set(pair.theirs.externalId, (claims.get(pair.theirs.externalId) ?? 0) + 1);

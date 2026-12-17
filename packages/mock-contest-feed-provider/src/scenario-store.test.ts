@@ -63,8 +63,8 @@ test('explicit mock event states control golf event detail and live scores, thro
   const liveScores = store.getLiveScores(scenarioId, eventId, 2, 'live');
   assert.equal(liveScores.contestants.length, 80);
   assert.equal(liveScores.contestants[0]?.rounds.length, 1);
-  assert.equal(liveScores.contestants[0]?.rounds[0]?.status, 'IN_PROGRESS');
-  assert.ok(typeof liveScores.contestants[0]?.rounds[0]?.strokes === 'number');
+  assert.equal(liveScores.contestants[0].rounds[0]?.status, 'IN_PROGRESS');
+  assert.ok(typeof liveScores.contestants[0].rounds[0].strokes === 'number');
 
   const completedDetail = store.getEventResponse(scenarioId, eventId, 'completed');
   assert.equal(completedDetail.event.status, 'completed');
@@ -86,14 +86,14 @@ test('pool-master-eux.7: golf mock live-state tokens emit provider-owned multi-r
   const r1InProgress = store.getLiveScores(scenarioId, eventId, undefined, 'golf-r1-in-progress');
   assert.equal(r1InProgress.contestants.length, 80);
   assert.equal(r1InProgress.contestants[0]?.rounds.length, 1);
-  assert.equal(r1InProgress.contestants[0]?.rounds[0]?.status, 'IN_PROGRESS');
-  assert.ok((r1InProgress.contestants[0]?.rounds[0]?.thru ?? 18) < 18);
-  assert.equal(r1InProgress.contestants[0]?.rounds[0]?.completedAt, undefined);
+  assert.equal(r1InProgress.contestants[0].rounds[0]?.status, 'IN_PROGRESS');
+  assert.ok((r1InProgress.contestants[0].rounds[0].thru ?? 18) < 18);
+  assert.equal(r1InProgress.contestants[0].rounds[0].completedAt, undefined);
 
   const r1Complete = store.getLiveScores(scenarioId, eventId, undefined, 'golf-r1-complete');
   assert.equal(r1Complete.contestants[0]?.rounds[0]?.status, 'COMPLETED');
-  assert.equal(r1Complete.contestants[0]?.rounds[0]?.thru, 18);
-  assert.ok(typeof r1Complete.contestants[0]?.rounds[0]?.completedAt === 'string');
+  assert.equal(r1Complete.contestants[0].rounds[0].thru, 18);
+  assert.ok(typeof r1Complete.contestants[0].rounds[0].completedAt === 'string');
 
   const r2Complete = store.getLiveScores(scenarioId, eventId, undefined, 'golf-r2-complete');
   assert.ok(r2Complete.contestants.some((contestant) =>
@@ -160,6 +160,7 @@ test('golf playoffs are never a round 5: every golf state stops at round 4 with 
 
   for (const token of ['golf-playoff', 'golf-completed'] as const) {
     const [leader, runnerUp] = store.getLiveScores(scenarioId, eventId, undefined, token).contestants;
+    assert.ok(leader && runnerUp, `${token}: has a leader and a runner-up`);
     assert.equal(leader.rounds.length, 4);
     assert.equal(runnerUp.rounds.length, 4);
     assert.equal(total(runnerUp), total(leader), `${token}: the top two are tied after 72 holes`);
@@ -178,8 +179,8 @@ test('pool-master-eux.7: legacy mock event states are aliases into the live /sco
 
   const live = store.getLiveScores(scenarioId, eventId, undefined, 'live');
   assert.equal(live.contestants[0]?.rounds[0]?.status, 'IN_PROGRESS');
-  assert.equal('score' in (live.contestants[0] ?? {}), false);
-  assert.equal('strokes' in (live.contestants[0] ?? {}), false);
+  assert.equal('score' in live.contestants[0], false);
+  assert.equal('strokes' in live.contestants[0], false);
 
   const completed = store.getLiveScores(scenarioId, eventId, undefined, 'completed');
   assert.equal(store.getEventResponse(scenarioId, eventId, 'completed').event.status, 'completed');
@@ -219,11 +220,13 @@ test('pool-master-eux.7: direct /scores requests expose every golf live-state wi
       }
 
       assert.equal(payload.contestants.length, 80);
-      assert.equal(Array.isArray(payload.contestants[0].rounds), true);
-      assert.equal('score' in payload.contestants[0], false);
-      assert.equal('strokes' in payload.contestants[0], false);
-      assert.equal(typeof payload.contestants[0].rounds[0].strokes, 'number');
-      assert.equal(typeof payload.contestants[0].rounds[0].scoreToPar, 'number');
+      const [first] = payload.contestants;
+      assert.ok(first, `${token}: has a first contestant`);
+      assert.equal(Array.isArray(first.rounds), true);
+      assert.equal('score' in first, false);
+      assert.equal('strokes' in first, false);
+      assert.equal(typeof first.rounds[0]?.strokes, 'number');
+      assert.equal(typeof first.rounds[0]?.scoreToPar, 'number');
     }
   } finally {
     await app.close();
@@ -383,8 +386,8 @@ test('pool-master-33l.8.8: routes expose detail, field, and mock event-state sco
     assert.equal(liveScoresJson.feedKind, 'results');
     assert.equal(liveScoresJson.contestants.length, 80);
     assert.equal(liveScoresJson.contestants[0]?.rounds.length, 1);
-    assert.equal(liveScoresJson.contestants[0]?.rounds[0]?.status, 'IN_PROGRESS');
-    assert.ok(typeof liveScoresJson.contestants[0]?.rounds[0]?.strokes === 'number');
+    assert.equal(liveScoresJson.contestants[0].rounds[0]?.status, 'IN_PROGRESS');
+    assert.ok(typeof liveScoresJson.contestants[0].rounds[0].strokes === 'number');
   } finally {
     await app.close();
     if (previousScenarioDir === undefined) {

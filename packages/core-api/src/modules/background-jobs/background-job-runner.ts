@@ -403,8 +403,9 @@ export class BackgroundJobRunner {
         }, 'Background job was turned away for now; it will run again then, and the try does not count');
         return;
       }
-      if (job.attempts <= BACKGROUND_JOB_RETRY_DELAYS_MS.length && !(err instanceof PermanentBackgroundJobError)) {
-        const retryInMs = BACKGROUND_JOB_RETRY_DELAYS_MS[job.attempts - 1];
+      // The delay before the next try, none once every retry is spent.
+      const retryInMs = BACKGROUND_JOB_RETRY_DELAYS_MS[job.attempts - 1];
+      if (retryInMs !== undefined && !(err instanceof PermanentBackgroundJobError)) {
         if (!await this.options.unitOfWork.run(() => this.options.jobs.markRetry(job, { runAt: new Date(this.now().getTime() + retryInMs), error, errorType }))) {
           this.lostClaim(job);
           return;

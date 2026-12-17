@@ -13,7 +13,7 @@
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderGameTeams, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -54,8 +54,8 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
       const teams = teamFeedIdsOf(game, path);
       return teams === null ? [] : [{
         place: game.week === undefined ? null : seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week),
-        startsAt: new Date(times[index]),
-        endsAt: new Date(times[index]),
+        startsAt: new Date(itemAt(times, index, 'game start')),
+        endsAt: new Date(itemAt(times, index, 'game start')),
         teams: [teams.homeExternalId, teams.awayExternalId],
         gameIds: [providerGameIdOf(game, path)],
       }];

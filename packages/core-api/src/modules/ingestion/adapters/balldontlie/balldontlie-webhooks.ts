@@ -73,15 +73,16 @@ export function readBalldontlieNotification(body: BalldontlieWebhookNotification
   const code = notificationType.slice(0, separator);
   const league = leagues.find((candidate) => candidate.code === code);
   const gameEvent = notificationType.slice(separator + 1);
-  if (league === undefined || !GAME_EVENTS_BY_SET[league.webhookEventSet].includes(gameEvent) || !body.game) {
+  // Every set's game events have a phase in GAME_EVENT_PHASES.
+  const phase = GAME_EVENT_PHASES[gameEvent];
+  if (league === undefined || !GAME_EVENTS_BY_SET[league.webhookEventSet].includes(gameEvent) || phase === undefined || !body.game) {
     return null;
   }
   return {
     providerCode: ProviderCode.BALLDONTLIE,
     sport: league.sport,
     notificationType,
-    // Every set's game events have a phase in GAME_EVENT_PHASES.
-    phase: GAME_EVENT_PHASES[gameEvent],
+    phase,
     subject: 'GAME',
     gameId: String(body.game.id),
     providerLeagueCode: league.code,

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
+import { onlyOne } from '@poolmaster/shared/domain';
 import { RequiredEnvMissingError } from './config';
 
 /**
@@ -56,14 +57,15 @@ export class PostgresJobLock implements JobLock {
     // session lock, and one release would no longer free it. pg_locks splits a bigint key into
     // classid (high 32 bits) and objid (low 32 bits); CASE fixes the order, which OR would not.
     // A Postgres advisory lock, which Prisma has no API for: one of the few raw statements (`repository-client.ts`).
-    const [row] = await this.connection().$queryRaw<Array<{ held: boolean }>>`
+    const rows = await this.connection().$queryRaw<Array<{ held: boolean }>>`
       SELECT CASE WHEN EXISTS (
           SELECT 1 FROM pg_locks
           WHERE locktype = 'advisory' AND objsubid = 1 AND granted AND pid = pg_backend_pid()
             AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${key}, 0)
         ) THEN true
         ELSE pg_try_advisory_lock(hashtextextended(${key}, 0)) END AS held`;
-    const held = row.held;
+    // A SELECT with no FROM answers exactly one row.
+    const { held } = onlyOne(rows, 'advisory lock read');
     if (held && !this.held.has(key)) {
       this.held.add(key);
       this.logger?.info({ key }, 'This task took a background job lock and now runs the job');

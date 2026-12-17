@@ -34,7 +34,7 @@ import type {
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { ProviderSyncKind, gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -136,8 +136,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     });
     return competitions.flatMap((competition) => {
       const providerSeasonId = competition.season.providerMappings.at(0)?.providerSeasonId;
-      // poolmaster-allow-position: the read's one slot, of the competition's lowest calendar week
-      const weekOne = competition.slots.at(0);
+      // The read's one slot (`take: 1`), of the competition's lowest calendar week.
+      const weekOne = atMostOne(competition.slots, 'week-one slot');
       return providerSeasonId === undefined || weekOne === undefined ? [] : [{
         sportLeagueSeasonCompetitionId: competition.id,
         sportLeagueSeasonId: competition.sportLeagueSeasonId,

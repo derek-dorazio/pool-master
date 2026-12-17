@@ -65,6 +65,7 @@ import {
   hasSportEventStarted,
   contestSetChoice,
   EmailSubjectKind,
+  soleItem,
   PickWindowScope,
 } from '@poolmaster/shared/domain';
 import {
@@ -424,9 +425,8 @@ export class EntryReminders {
     return told.map((user): Recipient => {
       const own = drafts.get(user.id) ?? [];
       if (own.length === 0) return { user, standing: { kind: EntryReminderKind.NOT_ENTERED } };
-      // `own` holds at least one draft here.
-      const [onlyDraft] = own;
-      const only = own.length === 1 ? progress.get(onlyDraft.id) : undefined;
+      const onlyDraft = soleItem(own);
+      const only = onlyDraft === undefined ? undefined : progress.get(onlyDraft.id);
       return {
         user,
         standing: { kind: EntryReminderKind.DRAFT, drafts: own.length, ...(only !== undefined && { progress: only }) },

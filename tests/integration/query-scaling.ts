@@ -9,7 +9,7 @@
  * `npm run rules:check:query-scaling` fails a list route that has none.
  */
 import type { paths } from '@poolmaster/contract/sdk';
-import { deliverQueuedIntegrationEmail } from './helpers';
+import { deliverQueuedIntegrationEmail, holdingBackgroundJobs } from './helpers';
 import { recordStatements, statementShape, type RecordedStatement } from './statement-log';
 
 /** The API paths that answer a GET. */
@@ -42,7 +42,9 @@ export async function measureQueryScaling<Fixture, Result>(scalingCase: QuerySca
     const fixture = await scalingCase.seed(rows);
     // An email the seed queued is sent in the background, and its statements would land in one run's count.
     await deliverQueuedIntegrationEmail();
-    const { result, statements } = await recordStatements(() => scalingCase.call(fixture));
+    // A job the read queues (a stale board's rebuild) wakes the runner once its write commits; held,
+    // the runner's claim stays out of the count, which is the read's own statements alone.
+    const { result, statements } = await holdingBackgroundJobs(() => recordStatements(() => scalingCase.call(fixture)));
     return { shown: scalingCase.rowsShown(result), statements };
   };
   const small = await run(SMALL_SEED);
@@ -135,7 +137,7 @@ export const FIXED_LIST_MIN_ROWS = 2;
  */
 export async function expectFixedQueries<Result>(fixedCase: FixedQueriesCase<Result>): Promise<void> {
   await deliverQueuedIntegrationEmail();
-  const { result, statements } = await recordStatements(() => fixedCase.call());
+  const { result, statements } = await holdingBackgroundJobs(() => recordStatements(() => fixedCase.call()));
   const shown = fixedCase.rowsShown(result);
   if (shown < FIXED_LIST_MIN_ROWS) {
     throw new Error(

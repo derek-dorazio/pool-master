@@ -1,4 +1,5 @@
 import { compareByEnumOrder, PlayInOutcome, SlotKind, SlotKindOrder, SlotPairing } from '@poolmaster/contract';
+import { itemAt, onlyOne } from './list-picks';
 
 /**
  * A postseason's bracket from its seats (#2182): one generic rule over the competition's ordered
@@ -208,9 +209,9 @@ function thirdPlaceLinksOf(slots: readonly BracketSlot[], matches: readonly Brac
   const semiSlotIds = new Set(slots.filter((slot) => SENDS_LOSERS_ON[slot.slotKind]).map((slot) => slot.slotId));
   const semis = matches.filter((match) => semiSlotIds.has(match.slotId)).sort((left, right) => left.matchNumber - right.matchNumber);
   const thirds = matches.filter((match) => thirdSlotIds.has(match.slotId));
-  const [third] = thirds;
   const fits = thirdSlotIds.size === 1 && thirds.length === 1 && semis.map((semi) => semi.matchNumber).join() === SIDES.join();
-  if (!fits) return { problem: { kind: BracketShapeProblemKind.THIRD_PLACE_SHAPE, slotId: [...thirdSlotIds].sort()[0], matchNumber: null } };
+  if (!fits) return { problem: { kind: BracketShapeProblemKind.THIRD_PLACE_SHAPE, slotId: itemAt([...thirdSlotIds].sort(), 0, 'third-place slot'), matchNumber: null } };
+  const third = onlyOne(thirds, 'third-place match');
   return { links: semis.map((semi) => ({ from: { slotId: semi.slotId, matchNumber: semi.matchNumber }, to: { slotId: third.slotId, matchNumber: third.matchNumber, sideNumber: semi.matchNumber } })) };
 }
 
@@ -355,7 +356,7 @@ function seatOn(slot: BracketSlot, round: MutableMatch[], seats: readonly Bracke
     const side = round.find((match) => match.matchNumber === start.matchNumber)?.sides.find((each) => each.sideNumber === start.sideNumber);
     if (side === undefined || side.seat !== null) return { kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: slot.slotId, matchNumber: start.matchNumber };
     side.seat = seat;
-    if (seat.seedGroupId !== null) round[start.matchNumber - 1].seedGroupIds.add(seat.seedGroupId);
+    if (seat.seedGroupId !== null) itemAt(round, start.matchNumber - 1, 'match').seedGroupIds.add(seat.seedGroupId);
   }
   return null;
 }
@@ -387,14 +388,14 @@ function linkFrom(previous: { slot: BracketSlot; matches: MutableMatch[] }, slot
     for (const [index, match] of round.entries()) {
       const open = match.sides.filter((side) => side.seat === null);
       if (open.length !== 1) return { kind: BracketShapeProblemKind.SAME_COUNT_NOT_ONE_UNSEEDED, slotId: slot.slotId, matchNumber: match.matchNumber };
-      feed(previous.matches[index], match, open[0].sideNumber);
+      feed(itemAt(previous.matches, index, 'match'), match, onlyOne(open, 'unseeded side').sideNumber);
     }
     return null;
   }
   if (previous.matches.length === 2 * round.length) {
     for (const [index, match] of round.entries()) {
-      feed(previous.matches[2 * index], match, SIDES[0]);
-      feed(previous.matches[2 * index + 1], match, SIDES[1]);
+      feed(itemAt(previous.matches, 2 * index, 'match'), match, SIDES[0]);
+      feed(itemAt(previous.matches, 2 * index + 1, 'match'), match, SIDES[1]);
     }
     return null;
   }

@@ -2,7 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
-    "outDir": "dist"
+    "outDir": "dist",
+    // A list read by index may be missing, as in the other backend packages (#3153).
+    "noUncheckedIndexedAccess": true
   },
   "include": ["src/**/*"],
   "references": [{ "path": "../shared" }]

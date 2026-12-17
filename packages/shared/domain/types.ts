@@ -366,6 +366,8 @@ export interface ContestCoveredSlot {
   /** The competition the slot is in, such as REGULAR or CFP, and its name when it has one. */
   competitionCode: string;
   competitionName: string | null;
+  /** Its place in the contest's play order, 0 first: the order the adapter reads the slots in (`inPlayOrder`). */
+  playOrder: number;
 }
 
 /**

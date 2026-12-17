@@ -28,6 +28,8 @@ import {
   emailDay,
   emailSlotSet,
   type EmailSlotSet,
+  itemAt,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
@@ -261,10 +263,10 @@ export class CommissionerNoticesDue {
       if (sets.length === 0) return new Map();
       if (leagueId === null) {
         const told = await this.deps.email.leaguesToldAbout(templateKey, sets.map((set) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, seasonSlotIds: set.seasonSlotIds })));
-        return new Map(sets.map((set, index) => [set.key, told[index]]));
+        return new Map(sets.map((set, index) => [set.key, itemAt(told, index, 'leagues told')]));
       }
       const told = await this.deps.email.toldAbout(templateKey, sets.map((set) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: set.seasonSlotIds })));
-      return new Map(sets.map((set, index) => [set.key, new Set(told[index] ? [leagueId] : [])]));
+      return new Map(sets.map((set, index) => [set.key, new Set(itemAt(told, index, 'told answer') ? [leagueId] : [])]));
     };
     const [toldComingUp, toldReady] = await Promise.all([leaguesTold('EVENT_COMING_UP', comingUp), leaguesTold('EVENT_READY_FOR_CONTESTS', ready)]);
     const leagues = (await this.activeLeagues(run))
@@ -311,8 +313,7 @@ export class CommissionerNoticesDue {
   private async digestToldTo(run: DueRun, monday: string): Promise<ReadonlySet<string>> {
     const { leagueId } = run;
     if (leagueId === null) {
-      const [told] = await this.deps.email.leaguesToldAbout('EVENT_WEEKLY_DIGEST', [{ kind: EmailSubjectKind.LEAGUE_DAY, day: emailDay(monday) }]);
-      return told;
+      return onlyOne(await this.deps.email.leaguesToldAbout('EVENT_WEEKLY_DIGEST', [{ kind: EmailSubjectKind.LEAGUE_DAY, day: emailDay(monday) }]), 'leagues told');
     }
     const [told] = await this.deps.email.toldAbout('EVENT_WEEKLY_DIGEST', [{ kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay(monday) }]);
     return new Set(told ? [leagueId] : []);

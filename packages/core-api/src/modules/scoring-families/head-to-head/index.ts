@@ -6,7 +6,7 @@
  * result service beside this file), or a provider's final for a match linked to its game (#1496),
  * written through that same service: it takes GAME live scores.
  */
-import { BoardLayout, ScoringDefinition, ScoringFamily } from '@poolmaster/shared/domain';
+import { BoardLayout, ScoringDefinition, ScoringFamily, itemAt } from '@poolmaster/shared/domain';
 import type { ScoringFamilyModule } from '../scoring-family-module';
 import { createGameScoreWriterDeps } from '../../events/wiring';
 import { writeGameScores } from './game-score-writer';
@@ -22,7 +22,7 @@ export const headToHeadScoringFamily: ScoringFamilyModule = {
     const ownSettings = scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS ? scoring.settings : null;
     const scores = scoreKnockoutField(field, ownSettings ?? { pointsPerWin: 0, roundMultiplier: 1, upsetBonusPerSeed: 0 }, coverage);
     return field.map((row, index) => {
-      const { score, record } = scores[index];
+      const { score, record } = itemAt(scores, index, 'knockout score');
       return {
         sportEventParticipantId: row.entry.id,
         name: row.participant.name,

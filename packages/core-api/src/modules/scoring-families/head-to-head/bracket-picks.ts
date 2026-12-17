@@ -48,6 +48,8 @@ import {
   rankSortedStandings,
   tiebreakerDistance,
   openingRoundNumber,
+  itemAt,
+  soleItem,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
@@ -513,7 +515,7 @@ export function scoreBracketPicks(
 export function bracketFinal(bracket: readonly SportEventRoundMatch[]): SportEventRoundMatch | null {
   const finalRounds = finalRoundsOfMatches(bracket);
   const finals = bracket.filter((match) => finalRounds.has(match.roundNumber));
-  return finals.length === 1 ? finals[0] : null;
+  return soleItem(finals) ?? null;
 }
 
 /**
@@ -558,5 +560,5 @@ export function rankPredictionStandings<Standing extends PredictionStandingInput
     .map((standing) => ({ standing, distance: tiebreakerDistance(standing.tiebreakerValue, tiebreakerActual) }))
     .sort((left, right) => right.standing.points - left.standing.points || compareTieOrders(left.distance, right.distance));
   const ranks = rankSortedStandings(sorted.map(({ standing, distance }) => ({ score: standing.points, tieOrder: distance })));
-  return sorted.map(({ standing }, index) => ({ ...standing, ...ranks[index] }));
+  return sorted.map(({ standing }, index) => ({ ...standing, ...itemAt(ranks, index, 'rank') }));
 }
