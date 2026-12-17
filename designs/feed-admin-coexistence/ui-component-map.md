@@ -11,7 +11,7 @@ Derek, 2026-12-16 02:15Z (decisions log #3260): the real build uses the existing
 | Any grid with sort, filter or search (Findings, Overrides, Starting soon, Sports, Events, Field, Rounds and results) | `DataGrid` with its column filters; state in the address as today |
 | A small table inside a dialog or card | `SimpleTable` |
 | Filter and view choices above a grid, zoom choices | `FilterPicker`, `ViewFilter`, `ChoiceChips` |
-| Every badge: Feed, Worked out, Admin (Fill, Correction, Kept), severity, flags, counts | `StatusBadge` |
+| Every badge: Feed, Calculated, Admin (Fill, Correction, Kept), severity, flags, counts | `StatusBadge` |
 | Setup checks list | `CheckList` |
 | Syncs card on a league and on an event | the existing `league-syncs-card.tsx` and `event-syncs-card.tsx` |
 | Load a document screen | the existing `root-admin-load-document-page.tsx` and its sections; steps by `StepStrip` or `NumberedSteps`; problems and results by `Notice` |
@@ -27,11 +27,8 @@ Derek, 2026-12-16 02:15Z (decisions log #3260): the real build uses the existing
 | The slot line on Rounds and results (status, settled, moves) | one `SectionCard` per slot with its status chip and actions, holding that slot's `DataGrid`. If `DataGrid` gains group headers later that is a catalog change, reviewed as one |
 | Orange outlines, "Step n" labels, captions in the mocks | annotation only; not built |
 
-## New paradigms, for Derek to decide
+## New paradigms
 
-| # | Element | Why it is new | Where |
-|---|---|---|---|
-| 1 | A dated track: phase bands, slot blocks and event bars laid on a calendar | No existing piece draws things on dates (`StageTrack` shows stages, not dates) | Season timeline, option A (`mockups/season-timeline.html`) |
-| 2 | A side bracket marking the rows one event covers | Small new drawing on a `DataGrid` | Season timeline, option B |
+None. Derek chose the dated list for the Season tab on 12-17 (#3260, ticket #3409). Its one new drawing is a cell style on the existing `DataGrid`: the mark down the side of the rows one event covers. It is added to the catalog with a gallery story; it is not a new component.
 
 Everything else in the mocks maps to a piece above.

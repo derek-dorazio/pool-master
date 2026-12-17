@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mock: admin override control and open flags</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,700;0,800;0,900;1,800;1,900&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Mock only: root admin, desktop. One section per piece: the control in each state, the two dialogs, the open flags list. */
+:root{
+  --bg:#f5f5f2; --card:#ffffff; --fg:#0b1e3f; --text:#1f2329; --muted:#5b5e66; --line:#e2e2dc; --hover:#f0f0ec; --row-alt:#f9f9f6;
+  --label:#3d64a8; --link:#3d64a8; --gold:#f5b800;
+  --feed-bg:#eef1f6; --feed-fg:#44546f;
+  --fill-bg:#e6f0fb; --fill-fg:#1f5fae;
+  --corr-bg:#efe8fb; --corr-fg:#5a3aa6;
+  --kept-bg:#e8f3ec; --kept-fg:#2f6b47;
+  --flag-bg:#fff6dc; --flag-line:#e6c25a; --flag-fg:#6b4f00;
+  --danger:#a8322a;
+  --shadow:0 10px 28px rgba(5,18,42,.18);
+  --display:"Archivo",ui-sans-serif,system-ui,sans-serif; --body:"Inter",ui-sans-serif,system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#121316; --card:#1a1c20; --fg:#ececec; --text:#ececec; --muted:#9a9ca3; --line:#2c2f35; --hover:#23262b; --row-alt:#1e2025;
+  --label:#8ea3c4; --link:#7fa3e0; --gold:#dcb455;
+  --feed-bg:#262a31; --feed-fg:#aab4c4;
+  --fill-bg:#1c2a3d; --fill-fg:#8fbaf0;
+  --corr-bg:#2a2340; --corr-fg:#b9a2ee;
+  --kept-bg:#1d2c23; --kept-fg:#86c79f;
+  --flag-bg:#2f2a1c; --flag-line:#8a7232; --flag-fg:#e6c672;
+  --danger:#e58a82;
+  --shadow:0 10px 28px rgba(0,0,0,.5); color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px;display:grid;gap:36px}
+h1{font-family:var(--display);font-weight:900;font-size:26px;margin:0;color:var(--fg)}
+h2{font-family:var(--display);font-weight:900;font-size:19px;margin:0;color:var(--fg)}
+.eyebrow{font-family:var(--display);font-weight:700;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--label)}
+p{margin:0;max-width:86ch;color:var(--muted)}
+.block{display:grid;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.card-h{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.card-t{font-family:var(--display);font-weight:900;font-style:italic;text-transform:uppercase;font-size:14px;color:var(--fg)}
+.card-s{color:var(--muted);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-family:var(--display);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--label);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tbody tr:nth-child(even){background:var(--row-alt)}
+td.state{width:230px;color:var(--muted);font-size:13px}
+td.state b{display:block;color:var(--fg);font-family:var(--display);font-size:13px}
+td.fact{width:150px;font-weight:600;color:var(--fg)}
+.sub{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+/* the control */
+.ov{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.val{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.badge{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.b-feed{background:var(--feed-bg);color:var(--feed-fg)}
+.b-fill{background:var(--fill-bg);color:var(--fill-fg)}
+.b-corr{background:var(--corr-bg);color:var(--corr-fg)}
+.b-kept{background:var(--kept-bg);color:var(--kept-fg)}
+.b-calc{background:var(--hover);color:var(--muted);border:1px solid var(--line)}
+.b-flag{background:var(--flag-bg);color:var(--flag-fg);border:1px solid var(--flag-line)}
+.ic{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;border:1.5px solid var(--muted);color:var(--muted);font-size:11px;font-weight:700;font-family:Georgia,serif;font-style:italic;flex:none}
+.who{font-size:12px;color:var(--muted)}
+.feedsays{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;background:var(--flag-bg);border:1px solid var(--flag-line);color:var(--flag-fg);font-size:12px;font-weight:600}
+.feedsays s{opacity:.7;font-weight:500}
+.acts{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);font:600 12px var(--body);white-space:nowrap}
+.btn.pri{background:var(--fg);color:var(--card);border-color:var(--fg)}
+.btn.dan{color:var(--danger)}
+.none{font-size:12px;color:var(--muted);margin-left:auto}
+/* dialogs, drawn open side by side */
+.dlgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:18px;display:grid;gap:12px;align-content:start}
+.dlg h3{margin:0;font-family:var(--display);font-weight:900;font-size:16px;color:var(--fg)}
+.fld{display:grid;gap:4px}
+.fld label{font-size:12px;font-weight:600;color:var(--fg)}
+.inp{border:1px solid var(--line);border-radius:6px;padding:7px 10px;background:var(--card);color:var(--fg);font:500 13px var(--body);min-height:34px}
+.inp.area{min-height:58px;color:var(--text)}
+.inp.err{border-color:var(--danger)}
+.hint{font-size:12px;color:var(--muted)}
+.errmsg{font-size:12px;color:var(--danger);font-weight:600}
+.conseq{background:var(--flag-bg);border:1px solid var(--flag-line);color:var(--flag-fg);border-radius:8px;padding:10px 12px;font-size:13px;font-weight:500}
+.now{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.now dt{color:var(--muted)} .now dd{margin:0;font-weight:600;color:var(--fg)}
+.dlg-f{display:flex;gap:8px;justify-content:flex-end}
+.from{font-size:11px;color:var(--muted);font-style:italic}
+/* flags list */
+.chips{display:flex;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.chip{display:inline-flex;align-items:center;height:26px;padding:0 11px;border-radius:999px;border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted);background:var(--card)}
+.chip.on{background:var(--fg);color:var(--card);border-color:var(--fg)}
+.count{margin-left:auto;font-size:12px;color:var(--muted)}
+.two{display:grid;gap:2px}
+.two .a{font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums}
+.two .f{font-size:12px;color:var(--flag-fg);font-weight:600}
+.hfilter{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--fg);color:var(--card);font-size:10px;letter-spacing:0;text-transform:none}
+.grp{font-family:var(--display);font-weight:700;font-size:12px;color:var(--fg);padding:10px 16px 4px}
+.rep{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-bottom:1px solid var(--line)}
+.rep div{padding:12px 16px;border-right:1px solid var(--line)}
+.rep div:last-child{border-right:none}
+.rep b{display:block;font-family:var(--display);font-size:20px;color:var(--fg)}
+.rep span{font-size:12px;color:var(--muted)}
+.rep .loud b{color:var(--danger)}
+.pad{padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--text)}
+.note b{font-family:var(--display);color:var(--fg);display:block;margin-bottom:4px}
+
+.screen{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden}
+.bar{background:#0b1e3f;color:#fff;padding:9px 16px;font:700 12px var(--display);letter-spacing:.08em;display:flex;gap:10px}
+.bar em{color:var(--gold);font-style:normal}
+.menu{display:flex;gap:20px;padding:12px 18px 0;border-bottom:1px solid var(--line);font-weight:600;color:var(--muted);font-size:13px}
+.menu span{padding-bottom:10px}
+.menu .on{color:var(--fg);border-bottom:2px solid var(--label)}
+.pg{padding:16px 18px 20px;display:grid;gap:14px}
+.crumb{font-size:12px;color:var(--muted)} .crumb b{color:var(--gold)}
+.ttl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ttl h3{margin:0;font:900 22px var(--display);color:var(--fg)}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);font-weight:600;color:var(--muted);font-size:13px}
+.tabs span{padding-bottom:8px}.tabs .on{color:var(--fg);border-bottom:2px solid var(--label)}
+.step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--fg);color:var(--card);font:700 12px var(--display);margin-right:8px}
+.ok{color:#2e7d4f;font-weight:700}.bad{color:var(--danger);font-weight:700}
+.cap{font-size:12px;color:var(--muted);font-style:italic}
+.tasks td,.tasks th{font-size:13px;vertical-align:top}
+.path b{color:var(--fg)}
+
+.pend{display:inline-flex;align-items:center;height:20px;padding:0 8px;border-radius:4px;font-size:11px;font-weight:700;background:#fde7e4;color:#8a2a20;border:1px dashed #c8695e;margin-left:8px;vertical-align:middle}
+@media (prefers-color-scheme:dark){.pend{background:#3a1f1c;color:#f0a79e;border-color:#8a4a42}}
+.sev-e{background:var(--danger);color:#fff}.sev-w{background:var(--flag-bg);color:var(--flag-fg);border:1px solid var(--flag-line)}.sev-i{background:var(--hover);color:var(--muted);border:1px solid var(--line)}
+.fbar{display:flex;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center;font-size:12px;color:var(--muted)}
+.sel{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-weight:600;font-size:12px}
+.slot{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--hover);border-bottom:1px solid var(--line);font-size:13px}
+.slot b{font-family:var(--display);color:var(--fg)}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.steps4{grid-template-columns:repeat(2,minmax(0,1fr))}
+.vrow{display:grid;grid-template-columns:110px 1fr auto;gap:8px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.vrow:last-of-type{border-bottom:none}.vrow dt{color:var(--muted)}
+.okmsg{background:#e3f3e8;border:1px solid #a9d3b6;color:#1f5a36;border-radius:8px;padding:10px 12px;font-size:13px;font-weight:500}
+.errbox{background:#fde7e4;border:1px solid #e3a9a2;color:#8a2a20;border-radius:8px;padding:10px 12px;font-size:13px}
+@media (prefers-color-scheme:dark){.okmsg{background:#1d3326;border-color:#35684a;color:#a8dcbc}.errbox{background:#3a1f1c;border-color:#8a4a42;color:#f0a79e}}
+
+.tl{position:relative;padding:6px 14px 14px}
+.tl-row{display:grid;grid-template-columns:156px 1fr;align-items:center;min-height:38px;border-top:1px solid var(--line)}
+.tl-row.axis{border-top:none;min-height:24px}.tl-row.ph{background:var(--hover);min-height:30px}
+.tl-name{font-size:12.5px;padding-right:10px;line-height:1.2}.tl-name span{display:block;font-size:10.5px;color:var(--muted);font-weight:500}
+.tl-track{position:relative;height:30px}.tl-row.ph .tl-track{height:14px}.tl-row.axis .tl-track{height:18px}
+.tick{position:absolute;top:0;font-size:10.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;border-left:1px solid var(--line);padding-left:4px;height:18px}
+.tb{position:absolute;top:2px;bottom:2px;border-radius:5px;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden;box-sizing:border-box;padding:0 3px}
+.tb.phase{background:var(--label);opacity:.55;top:3px;bottom:3px;border-radius:7px}
+.tb.slot.done{background:#cfd6df;color:#39424e}.tb.slot.live{background:var(--label);color:#fff}.tb.slot.sched{background:var(--card);border:1.5px solid var(--label);color:var(--fg)}.tb.slot.canc{background:var(--card);border:1.5px dashed var(--muted);color:var(--muted);text-decoration:line-through}
+.tb.slot.sel{outline:3px solid #e8590c;outline-offset:1px;z-index:2}
+.tb.ev{border-radius:999px;font-weight:600;font-size:11px}.tb.ev.done{background:#e6e9ee;color:#4a5361}.tb.ev.live{background:#1f5a36;color:#fff}.tb.ev.sched{background:var(--card);border:1.5px solid #1f5a36;color:var(--fg)}.tb.ev.canc{background:var(--card);border:1.5px dashed var(--muted);color:var(--muted);text-decoration:line-through}
+.tl-row.evrow{min-height:44px}.tl-row.evrow .tl-track{height:28px}
+.fl{font-style:normal;display:inline-flex;align-items:center;justify-content:center;min-width:16px;height:16px;border-radius:8px;background:var(--flag-bg);border:1px solid var(--flag-line);color:var(--flag-fg);font-size:10px;font-weight:800;margin-left:5px;padding:0 3px;text-decoration:none}
+.today{position:absolute;top:6px;bottom:8px;width:0;border-left:2px solid #e8590c;z-index:3}.today span{position:absolute;top:-4px;left:4px;font-size:10px;font-weight:800;color:#e8590c;text-transform:uppercase}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:11.5px}.lg .tb{position:static;width:18px;height:12px;display:inline-block;padding:0}
+.tl-panel{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:16px;margin-top:14px}
+.agenda td{vertical-align:middle}.aw{white-space:nowrap;color:var(--muted);font-weight:600}.phz td{background:var(--hover);font-size:12.5px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px}.dot.done{background:#cfd6df}.dot.live{background:var(--label)}.dot.sched{border:1.5px solid var(--label);box-sizing:border-box}
+.aspan{border-left:4px solid #1f5a36;padding-left:12px!important}.aspan.top{border-top-left-radius:8px}.aspan.bot{border-bottom-left-radius:8px}
+@media (prefers-color-scheme:dark){.tb.slot.done{background:#3a424d;color:#c9d1dc}.tb.ev.done{background:#2c323a;color:#aab3c0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="block"><div class="eyebrow">Mock · root admin · desktop · not built · approved layout</div><h1>The Season tab: a dated list of phases, slots and the events that cover them</h1><p>The layout Derek chose on 12-17 (ticket #3409), drawn from the model as it is: a Season has phases, a phase has competitions, a competition has slots on real dates, a slot has Matches and Games, and an event covers one slot or several. One layout for every league. The full NFL Season in this layout is in <code>season-tab-nfl.html</code>.</p></div>
+<div class="block">
+    <h2><span class="step">1</span>The dated list, with each event drawn beside the slots it covers</h2>
+    <p></p>
+<div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="">Findings <span class="hfilter">10</span></span><span class="on">Sports</span><span class="">Customers</span><span class="">Settings ▾</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Football / <b>NFL</b></div><div class="ttl"><h3>NFL</h3><span class="badge b-kept">On</span><span class="sel" style="margin-left:8px">Season 2026 ▾</span></div><div class="tabs"><span class="">Events</span><span class="">Participants</span><span class="on">Season</span><span class="">Definitions</span><span class="">Contest templates</span><span class="">Activity</span></div><p class="cap">The Season as a dated list. Phases are headings, slots are rows in date order, and an event is a bracket down the side of the rows it covers. Closer to today's tables, reads well for a 33-tournament season, but shows less of the calendar: gaps, overlaps and parallel competitions do not stand out.</p><div class="card"><div class="card-h"><span class="card-t">Season 2026</span><span class="card-s">Sep 10, 2026 to Feb 14, 2027</span><span style="margin-left:auto;display:flex;gap:8px"><span class="btn ">Add next Season</span></span></div><div class="scroll"><table class="agenda"><thead><tr><th>When</th><th>Slot</th><th>Event</th><th>Issues</th><th></th></tr></thead><tbody>
+<tr class="phz"><td colspan="5"><b>Regular season</b> · phase · completed · 18 slots <u>show</u></td></tr>
+<tr class="phz"><td colspan="5"><b>Postseason</b> · phase · in progress · NFL Playoffs</td></tr>
+<tr><td class="aw">Jan 9 to 11</td><td><span class="dot done"></span><b>Wild Card</b><span class="sub">Completed</span></td><td class="aspan top"><b>NFL Playoffs</b><span class="sub">Released · 14 contests · one event across these four slots</span></td><td></td><td></td></tr>
+<tr><td class="aw">Jan 16 to 17</td><td><span class="dot live"></span><b>Divisional</b><span class="sub">In progress</span></td><td class="aspan mid"></td><td><span class="badge b-flag">2</span></td><td><div class="acts"><span class="btn ">Complete…</span><span class="btn ">⤢</span></div></td></tr>
+<tr><td class="aw">Jan 24</td><td><span class="dot sched"></span><b>Conference</b><span class="sub">Scheduled</span></td><td class="aspan mid"></td><td></td><td><div class="acts"><span class="btn ">⤢</span></div></td></tr>
+<tr><td class="aw">Feb 7</td><td><span class="dot sched"></span><b>Super Bowl</b><span class="sub">Scheduled</span></td><td class="aspan bot"></td><td></td><td><div class="acts"><span class="btn ">⤢</span></div></td></tr>
+</tbody></table></div></div></div></div>
+  </div>
+
+<div class="block"><div class="card"><div class="card-h"><span class="card-t">Built from the existing pieces</span><span class="card-s">Every part is a piece the app already has; the event mark is a cell style</span></div><div class="scroll"><table class=""><thead><tr><th>On the picture</th><th>Existing piece</th></tr></thead><tbody><tr><td>Page top, breadcrumb, status chip, tabs</td><td><code>ManagePageHeader</code> (the root admin <code>PageHeader</code>) with <code>PageTabs</code></td></tr><tr><td>The Season card and the slot panel</td><td><code>SectionCard</code>, one file per section</td></tr><tr><td>The slot panel's Matches and Games</td><td><code>DataGrid</code>, the same section as the event's Rounds and results</td></tr><tr><td>Season choice</td><td>The existing Season picker</td></tr><tr><td>Status colours, flags and counts</td><td><code>StatusBadge</code></td></tr><tr><td>Complete, Cancel slot, Change window</td><td><code>Button</code> with <code>ConfirmDialog</code> and the consequence sentence from the API</td></tr><tr><td>The list</td><td><code>DataGrid</code>; a row opens in place with <code>ExpandableRow</code></td></tr><tr><td>The mark down the side of the rows one event covers</td><td>A cell style on this grid: the one new drawing, added to the catalog. No new component</td></tr></tbody></table></div></div></div>
+<div class="block"><div class="card"><div class="card-h"><span class="card-t">What the API must send</span><span class="card-s">One read per Season, and the web lays out nothing it was not told</span></div><div class="scroll"><table class=""><thead><tr><th>Needed on the picture</th><th>Today</th></tr></thead><tbody><tr><td>Phases, their competitions, and each slot with dates, status and the moves an admin may make</td><td><b>Exists.</b> <code>listSportLeagueSeasons</code> sends all of it, in a fixed number of queries</td></tr><tr><td>Which event covers each slot, with the event's name, status and release state</td><td><b>Missing on that read.</b> Events carry their slots on the events read; the Season read needs the event per slot </td></tr><tr><td>Open findings count per slot and per event</td><td><b>Missing.</b> Comes from the one Findings count read (#3303), grouped by slot</td></tr><tr><td>A slot's Matches and Games for the panel</td><td><b>Exists</b> for an event's Rounds and results; the panel is that same block</td></tr><tr><td>A phase's own start and end</td><td><b>To confirm.</b> If a phase has no dates of its own, the API sends them as the span of its slots; the web does not work it out</td></tr></tbody></table></div></div></div>
+</div>
+</body>
+</html>

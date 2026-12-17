@@ -182,7 +182,7 @@ td.fact{width:150px;font-weight:600;color:var(--fg)}
 <div class="vrow"><dt>Runs</dt><dd>On load, and on "Load a document"</dd><dd></dd></div>
 <div class="vrow"><dt>Expected</dt><dd>Every <span class="sel">30</span> minutes while a slot is in play</dd><dd><span class="btn ">Save</span></dd></div>
 <div class="vrow"><dt>Last runs</dt><dd>Fri 11:15 AM · 74 results · <u>View run</u><br>Fri 10:41 AM · 61 results · <u>View run</u></dd><dd></dd></div>
-<div class="vrow"><dt>Current data</dt><dd>What the product holds now, as a document to edit and load back</dd><dd><span class="btn ">Download as a document</span></dd></div></dl>
+<div class="vrow"><dt>Last loaded document</dt><dd>The document as it was last loaded, to edit and load back. Corrections and fills made since that load are not in it. (Slice 5a-1. "Download as a document" for current data arrives with slice 3, #3283.)</dd><dd><span class="btn ">Download the last loaded document</span></dd></div></dl>
 <div class="dlg-f"><span class="btn ">Close</span><span class="btn pri">Load a document</span></div></div>
 <div class="dlg"><h3>Change the Scores provider?</h3>
 <dl class="now"><dt>From</dt><dd>Poolmaster documents</dd><dt>To</dt><dd>BALLDONTLIE</dd></dl>
@@ -229,8 +229,8 @@ td.fact{width:150px;font-weight:600;color:var(--fg)}
 <div class="screen"><div class="bar"><em>ROOT ADMIN</em> Manage</div><div class="menu"><span class="on">Sports</span><span class="">Findings <span class="hfilter">10</span></span><span class="">Activity</span><span class="">Notifications</span><span class="">Providers</span><span class="">Customers</span><span class="">Plans</span><span class="">Pricing</span></div><div class="pg"><div class="crumb"><b>Sports</b> / Golf / <b>LPGA Tour</b> / Chevron Championship</div><div class="ttl"><h3>Chevron Championship</h3><span class="badge b-kept">In progress</span><span class="badge b-flag">Syncs: 1 overdue</span><span class="badge b-feed">Released · Release checks</span></div><div class="tabs"><span class="on">Field</span><span class="">Rounds and results</span><span class="">Contests</span><span class="">Activity</span></div><div class="card"><div class="card-h"><span class="card-t">Syncs</span><span class="card-s">This event · the same rows as the league's, scoped to the event</span></div><div class="scroll"><table class=""><tbody><tr><td><b>Field</b></td><td>Poolmaster documents</td><td>OK</td><td>Tue 6:40 PM · 120 rows, 1 held</td><td><div class="acts"><span class="btn ">Load a document</span></div></td><td><span class="btn ">⤢</span></td></tr><tr><td><b>Scores</b></td><td>Poolmaster documents</td><td><span class="badge b-flag">Load overdue</span></td><td>Fri 11:15 AM</td><td><div class="acts"><span class="btn ">Load a document</span></div></td><td><span class="btn ">⤢</span></td></tr></tbody></table></div></div><div class="card"><div class="card-h"><span class="card-t">Field</span><span class="card-s">120 golfers · tiers and prices worked out from world rank · badge only where a value is not plainly from the feed</span><span style="margin-left:auto;display:flex;gap:8px"><span class="card-s">Tier and price the field: not offered by the API once an event is released</span></span></div><div class="scroll"><table class=""><thead><tr><th>Golfer</th><th>Issues</th><th>Status</th><th>World rank</th><th>Odds</th><th>Tier</th><th>Price</th><th></th></tr></thead><tbody><tr><td><b>Nelly Korda</b></td><td></td><td>Active</td><td>1</td><td>+450</td><td>Tier 1 <span class="badge b-corr">Admin</span></td><td>$11,800</td><td><span class="btn ">⤢</span></td></tr><tr><td><b>Jeeno Thitikul</b></td><td></td><td>Active</td><td>2</td><td>+600</td><td>Tier 1</td><td>$11,200</td><td><span class="btn ">⤢</span></td></tr><tr><td><b>Lydia Ko</b></td><td><span class="badge b-flag">Feed disagrees</span></td><td>Active <span class="badge b-corr">Admin</span></td><td>3</td><td>+800</td><td>Tier 1</td><td>$10,900</td><td><span class="btn ">⤢</span></td></tr><tr><td><b>Hannah Green</b></td><td></td><td>Active</td><td>6 <span class="badge b-fill">Admin</span></td><td>+1400</td><td>Tier 2</td><td>$9,700</td><td><span class="btn ">⤢</span></td></tr><tr><td><b>Lilia Vu</b></td><td></td><td>Withdrawn</td><td>9</td><td></td><td></td><td></td><td><span class="btn ">⤢</span></td></tr><tr><td><span class="card-s">115 more rows</span></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody></table></div></div><div class="dlgs steps4"><div class="dlg"><h3>Nelly Korda · Chevron Championship</h3><dl>
 <div class="vrow"><dt>Status</dt><dd>Active <span class="badge b-feed">Feed</span></dd><dd><span class="btn ">Edit</span></dd></div>
 <div class="vrow"><dt>World rank</dt><dd>1 <span class="badge b-feed">Feed</span></dd><dd><span class="btn ">Edit</span></dd></div>
-<div class="vrow"><dt>Tier</dt><dd>Tier 1 <span class="badge b-corr">Admin · Correction</span><span class="sub">Worked out: Tier 2 · Derek · Mar 3 · "Returning from injury"</span></dd><dd><span class="btn ">Edit</span><span class="btn dan">Remove</span></dd></div>
-<div class="vrow"><dt>Price</dt><dd>$11,800 <span class="badge b-calc">Worked out</span></dd><dd><span class="btn ">Edit</span></dd></div></dl>
+<div class="vrow"><dt>Tier</dt><dd>Tier 1 <span class="badge b-corr">Admin · Correction</span><span class="sub">Calculated: Tier 2 · Derek · Mar 3 · "Returning from injury"</span></dd><dd><span class="btn ">Edit</span><span class="btn dan">Remove</span></dd></div>
+<div class="vrow"><dt>Price</dt><dd>$11,800 <span class="badge b-calc">Calculated</span></dd><dd><span class="btn ">Edit</span></dd></div></dl>
 <div class="dlg-f"><span class="btn ">Close</span></div></div><div class="note"><b>Per-value buttons</b>Each value has its own actions on its own line, so a button never leaves you asking which value it acts on. A hand-placed tier holds for this golfer only; the other 119 keep following the data.</div></div></div></div>
   </div>
 
@@ -280,7 +280,7 @@ td.fact{width:150px;font-weight:600;color:var(--fg)}
 
   <div class="block">
     <h2><span class="step">11</span>Reference: the control beside a value, in every state</h2>
-    <p>Not a page. Source words everywhere: Feed, Worked out, Admin with its kind (Fill or Correction), plus a Kept over feed badge when an admin has ruled.</p>
+    <p>Not a page. Source words everywhere: Feed, Calculated, Admin with its kind (Fill or Correction), plus a Kept over feed badge when an admin has ruled.</p>
 
 <div class="card scroll">
       <table>
@@ -322,9 +322,9 @@ td.fact{width:150px;font-weight:600;color:var(--fg)}
             <td><div class="ov"><span class="val">Tier 1</span><span class="badge b-corr">Admin · Correction</span><span class="ic">i</span><span class="who">Derek · Mar 3 · "Returning from injury"</span><span class="acts"><span class="btn">Edit</span><span class="btn dan">Remove</span></span></div></td>
           </tr>
           <tr>
-            <td class="state"><b>Worked out</b>The system worked it out from fed data. No override.</td>
+            <td class="state"><b>Calculated</b>The system worked it out from fed data. No override.</td>
             <td class="fact">Tier<span class="sub">Lydia Ko</span></td>
-            <td><div class="ov"><span class="val">Tier 2</span><span class="badge b-calc">Worked out</span><span class="acts"><span class="btn">Edit</span></span></div></td>
+            <td><div class="ov"><span class="val">Tier 2</span><span class="badge b-calc">Calculated</span><span class="acts"><span class="btn">Edit</span></span></div></td>
           </tr>
           <tr>
             <td class="state"><b>Not editable, year closed</b>The value belongs to a closed championship year. The API sends the reason.</td>
