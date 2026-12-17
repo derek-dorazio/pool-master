@@ -6,7 +6,8 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport } from '@poolmaster/shared/domain';
+import { JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import type { SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { PrismaParticipantProviderMappingRepository } from '../../../packages/core-api/src/adapters/prisma-participant-provider-mapping-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { PrismaSportLeagueRosterRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-roster-repository';
@@ -64,6 +65,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     checkRunOutcome: jest.fn(async () => undefined),
   };
+  const syncRuns = inMemorySyncRuns();
   const sync = new LeagueRosterSync({
     now: () => new Date(),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -71,10 +73,10 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     rosterSource: { listSeasonRoster: async () => roster() },
     rosters: new PrismaSportLeagueRosterRepository(prisma, rowLocksOver(prisma)),
     findings,
-    runLedger: new ProviderSyncRunLedger(inMemorySyncRuns(), () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
+    runLedger: new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
     domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
   });
-  return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), findings };
+  return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), findings, syncRuns };
 }
 
 const rowsOf = async (sportLeagueSeasonId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({
@@ -124,7 +126,7 @@ describe('the roster sync', () => {
     const held = await run(league.id);
 
     expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Backup Quarterback']);
-    expect(held.result).toMatchObject({ playersCreated: 1, heldForMapping: 1 });
+    expect(held.result).toMatchObject({ heldForMapping: 1, written: { created: 2 } });
 
     await getPrisma().providerSyncFinding.updateMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
     await run(league.id);
@@ -167,6 +169,33 @@ describe('the roster sync', () => {
     expect(rows[0].lastSeenAt).toEqual(wentz.lastSeenAt);
     expect(rows[1].lastSeenAt.getTime()).toBeGreaterThanOrEqual(wentz.lastSeenAt.getTime());
     await expect(getPrisma().participant.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(2);
+  });
+
+  it('records on its run a change row for each player created, renamed or left unmatched, and none for a player seen unchanged', async () => {
+    const { league } = await rosteredLeague();
+    let roster: ProviderRosterPlayer[] = [{ externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }];
+    const { run, syncRuns } = rosterSync(() => roster);
+    const changeRowsOfLastRun = () => {
+      const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { writeDiagnostics: SyncWriteDiagnostics };
+      return details.writeDiagnostics.rows.map(({ entityType, disposition, externalId, before, after }) => ({ entityType, disposition, externalId, before, after }));
+    };
+
+    await run(league.id);
+    expect(changeRowsOfLastRun()).toEqual([
+      expect.objectContaining({ entityType: SyncWriteSubject.PARTICIPANT, disposition: SyncWriteDisposition.CREATED, externalId: '33' }),
+      expect.objectContaining({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.CREATED, externalId: '33' }),
+    ]);
+
+    roster = [
+      { externalId: '33', name: 'Patrick Mahomes II', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
+      { externalId: '90', name: 'Pat Nobody', teamExternalId: '99', teamName: 'Nowhere', positionCode: 'QB' },
+    ];
+    const second = await run(league.id);
+    expect(changeRowsOfLastRun()).toEqual([
+      { entityType: SyncWriteSubject.PARTICIPANT, disposition: SyncWriteDisposition.UPDATED, externalId: '33', before: { name: 'Patrick Mahomes' }, after: { name: 'Patrick Mahomes II' } },
+      { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.NOT_MATCHED, externalId: '90', before: undefined, after: undefined },
+    ]);
+    expect(second.changedCount).toBe(1);
   });
 
   it('leaves off a player whose team id is mapped to a player rather than a team, and raises an unmapped participant finding for it', async () => {

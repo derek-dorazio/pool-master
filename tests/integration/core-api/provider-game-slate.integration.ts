@@ -2,7 +2,7 @@ import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -302,6 +302,33 @@ describe('Provider game slate (#1728)', () => {
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
       [2, field.Packers, field.Vikings, new Date(KICKOFF.getTime() + 7 * HOUR).toISOString()],
     ]);
+  });
+
+  it('records a change row for each Game it creates, moves or sees unchanged, with the kickoff it was given and the one it held before a move', async () => {
+    const { event, externalId, game } = await syncedWeek();
+    const { providerGames } = integrationSportEventServices();
+    const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    const rowsOf = (written: Awaited<ReturnType<typeof sync>>) => written.writeDiagnostics.rows.map(({ entityType, disposition, externalId: gameExternalId, before, after }) => ({
+      entityType, disposition, externalId: gameExternalId, before: before?.['scheduledDate'], after: after?.['scheduledDate'],
+    }));
+
+    const loaded = await sync([game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 3)]);
+    expect(rowsOf(loaded)).toEqual(expect.arrayContaining([
+      { entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, disposition: SyncWriteDisposition.CREATED, externalId: 'g1', before: undefined, after: KICKOFF.toISOString() },
+      { entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, disposition: SyncWriteDisposition.CREATED, externalId: 'g2', before: undefined, after: new Date(KICKOFF.getTime() + 3 * HOUR).toISOString() },
+    ]));
+    expect(loaded.writeDiagnostics.summary).toMatchObject({ created: 2, updated: 0, deleted: 0 });
+
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    const moved = await sync([game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 7)]);
+    expect(rowsOf(moved)).toEqual(expect.arrayContaining([
+      { entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, disposition: SyncWriteDisposition.UNCHANGED, externalId: 'g1', before: undefined, after: undefined },
+      {
+        entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, disposition: SyncWriteDisposition.UPDATED, externalId: 'g2',
+        before: new Date(KICKOFF.getTime() + 3 * HOUR).toISOString(), after: new Date(KICKOFF.getTime() + 7 * HOUR).toISOString(),
+      },
+    ]));
+    expect(moved.writeDiagnostics.summary).toMatchObject({ created: 0, updated: 1, unchanged: 1 });
   });
 
   describe('a root admin\'s kickoff on a synced Game (#3281)', () => {
