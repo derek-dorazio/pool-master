@@ -230,7 +230,16 @@ export class PrismaContestRepository implements ContestRepository {
     return new Map(grouped.map((row) => [row.leagueId, row._count._all]));
   }
 
-  async findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]> {
+  async findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]> {
+    const rows = await this.prisma.contest.findMany({
+      where: currentOfLeagueWhere(leagueId, now),
+      orderBy: { createdAt: 'desc' },
+      include: CONTEST_INCLUDE,
+    });
+    return rows.map(mapToContest);
+  }
+
+  async findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]> {
     const rows = await this.prisma.contest.findMany({
       where: currentOfLeagueWhere(leagueId, now),
       orderBy: { createdAt: 'desc' },
@@ -836,8 +845,8 @@ function currentOfLeagueWhere(leagueId: string, now: Date): Prisma.ContestWhereI
  */
 function runningVerdict(running: ContestsRunningOnSlots<ContestWithPreset>, confirmedSameFormatContestIds: readonly string[]): ContestAlreadyRunning | ContestSameFormatRunning | null {
   if (running.samePreset) return { status: 'alreadyRunning', contest: running.samePreset };
-  const unconfirmed = unconfirmedOtherPresets(running, confirmedSameFormatContestIds);
-  return unconfirmed.length > 0 ? { status: 'sameFormatRunning', contests: unconfirmed } : null;
+  const [first, ...rest] = unconfirmedOtherPresets(running, confirmedSameFormatContestIds);
+  return first === undefined ? null : { status: 'sameFormatRunning', contests: [first, ...rest] };
 }
 
 /**

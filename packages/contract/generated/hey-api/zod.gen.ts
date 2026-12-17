@@ -12922,6 +12922,14 @@ export const zContestOfferingTeamDto = z.object({
 });
 
 /**
+ * A league's contest of an offering's format from another preset, on the same slots (#3468).
+ */
+export const zSameFormatRunningContestDto = z.object({
+    contestId: z.uuid(),
+    templateId: z.uuid()
+});
+
+/**
  * An event the offerings are made on, as its card reads it.
  */
 export const zContestOfferingEventDto = z.object({
@@ -12958,7 +12966,11 @@ export const zContestOfferingDto = z.object({
         participantId: z.uuid(),
         name: z.string()
     })),
-    existingContestId: z.uuid().nullable()
+    existingContestId: z.uuid().nullable(),
+    sameFormatRunning: z.array(z.object({
+        contestId: z.uuid(),
+        templateId: z.uuid()
+    }))
 });
 
 /**
@@ -12991,7 +13003,11 @@ export const zContestOfferingListResponse = z.object({
             participantId: z.uuid(),
             name: z.string()
         })),
-        existingContestId: z.uuid().nullable()
+        existingContestId: z.uuid().nullable(),
+        sameFormatRunning: z.array(z.object({
+            contestId: z.uuid(),
+            templateId: z.uuid()
+        }))
     })),
     events: z.array(z.object({
         sportEventId: z.uuid(),
@@ -13024,7 +13040,11 @@ export const zGetContestOfferingAtSlotQuery = z.object({
  * The league's contest already on a template's offering on one Season slot (#2693).
  */
 export const zContestOfferingAtSlotResponse = z.object({
-    existingContestId: z.uuid().nullable()
+    existingContestId: z.uuid().nullable(),
+    sameFormatRunning: z.array(z.object({
+        contestId: z.uuid(),
+        templateId: z.uuid()
+    }))
 });
 
 /**
@@ -15334,7 +15354,8 @@ export const zCreateContestRequest = z.object({
         })
     ]).optional(),
     startingSlotId: z.uuid().optional(),
-    sportEventRoundMatchGameId: z.uuid().optional()
+    sportEventRoundMatchGameId: z.uuid().optional(),
+    confirmedSameFormatContestIds: z.array(z.uuid()).optional()
 });
 
 /**
@@ -15378,7 +15399,8 @@ export const zContestSportEventDto = z.object({
  */
 export const zSetContestCoverageRequest = z.object({
     sportEventIds: z.array(z.uuid()).min(1),
-    startingSlotId: z.uuid().optional()
+    startingSlotId: z.uuid().optional(),
+    confirmedSameFormatContestIds: z.array(z.uuid()).optional()
 });
 
 /**

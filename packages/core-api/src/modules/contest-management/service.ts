@@ -409,7 +409,7 @@ export class ContestManagementService {
   async listOfferings(leagueId: string): Promise<{ offerings: LeagueContestOffering[]; events: OfferingEvent[] }> {
     const [{ offerings, events, templates }, contests] = await Promise.all([
       this.offeringsReader.read({}),
-      this.contestRepo.findCurrentByLeague(leagueId, this.now()),
+      this.contestRepo.findCurrentWithPresetByLeague(leagueId, this.now()),
     ]);
     const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
     this.logger.debug({ leagueId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
@@ -435,7 +435,7 @@ export class ContestManagementService {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
       return { offering: null, ...NOTHING_RUNNING };
     }
-    const running = offeringRunning(await this.contestRepo.findCurrentByLeague(input.leagueId, this.now()), offering);
+    const running = offeringRunning(await this.contestRepo.findCurrentWithPresetByLeague(input.leagueId, this.now()), offering);
     this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length }, 'contest management offering at slot read');
     return { offering, ...running };
   }
@@ -1635,8 +1635,7 @@ function alreadyRunningError(existing: Pick<Contest, 'name' | 'contestType'>): C
  * commissioner has not confirmed (#3468, Derek 12-16): a second preset is allowed, each contest
  * being more for the league, but only once they have been warned.
  */
-function sameFormatRunningError(running: readonly Pick<Contest, 'name' | 'contestType'>[]): ContestManagementError {
-  const [first] = running;
+function sameFormatRunningError([first]: readonly [Pick<Contest, 'name' | 'contestType'>, ...Pick<Contest, 'name' | 'contestType'>[]]): ContestManagementError {
   return new ContestManagementError(
     `This league already runs "${first.name}", a ${formatContestTypeName(first.contestType)} contest with another setup on the same games. Confirm to run this one beside it.`,
     CONTEST_SAME_FORMAT_RUNNING,

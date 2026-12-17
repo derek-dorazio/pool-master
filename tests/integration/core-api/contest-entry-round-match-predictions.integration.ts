@@ -29,7 +29,7 @@ import {
 } from '../helpers';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { coverageOfEvents, createContestRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { coverageOfEvents, createContestRow, entrySlotOfEventInFixture, withFixtureConfiguration } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -861,6 +861,8 @@ describe('PrismaContestRepository.replaceCoveredSlots with game picks', () => {
     const week1 = await createWeek('Week 1', AT);
     const week2 = await createWeek('Week 2', LATER);
     const { contest, entry } = await createPickEmEntry([week1.event.id, week2.event.id]);
+    // Change event reads the contest's preset (#3468), which production writes with every contest.
+    await withFixtureConfiguration(getAppPrisma(), contest);
     for (const week of [week1, week2]) {
       await writePicks(repos().predictions, {
         contestEntryId: entry.id, sportEventId: week.event.id, clearedMatchIds: [], slotStatus: null, at: AT,

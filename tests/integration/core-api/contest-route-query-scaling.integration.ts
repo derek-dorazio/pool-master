@@ -25,6 +25,7 @@ import {
   ContestExpansionResponseSchema,
   ContestFinishedYearsResponseSchema,
   ContestLeaderboardResponseSchema,
+  ContestOfferingAtSlotResponseSchema,
   ContestOfferingListResponseSchema,
   ContestManagementResponseSchema,
   ContestResponseSchema,
@@ -74,8 +75,13 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 beforeEach(() => cleanupTestData());
-// The template rows hold their sports league, which the cleanup would otherwise empty.
-afterEach(() => getPrisma().contestConfigTemplate.deleteMany({ where: { templateKey: { startsWith: SCALING_TEMPLATE_KEY } } }));
+// The template rows hold their sports league, which the cleanup would otherwise empty; a contest
+// made from one (#3468) lets go of it first.
+afterEach(async () => {
+  const scaling = { templateKey: { startsWith: SCALING_TEMPLATE_KEY } };
+  await getPrisma().contestConfiguration.deleteMany({ where: { template: scaling } });
+  await getPrisma().contestConfigTemplate.deleteMany({ where: scaling });
+});
 
 /**
  * An ACTIVE golf roster contest over `events` majors a week apart, each team of the league in it
@@ -404,7 +410,39 @@ async function seedOfferings({ templates, events }: { templates: number; events:
     });
   }
   const { commissioner, league } = await seedLeagueWithTeams(0);
-  return { sportLeagueId, slotDefinitionIds: definitionIds, commissioner, league };
+  return { sportLeagueId, slotDefinitionIds: definitionIds, eventIds, commissioner, league };
+}
+
+/**
+ * Two templates of one format on one event's slot (`seedOfferings`), and `contests` of the
+ * league's current contests made from the second on that slot: what an offering of the first
+ * warns of (#3468).
+ */
+async function seedOtherPresetsRunning(contests: number) {
+  const prisma = getPrisma();
+  const seeded = await seedOfferings({ templates: 2, events: 1 });
+  const [target, other] = await prisma.contestConfigTemplate.findMany({
+    where: { sportLeagueId: seeded.sportLeagueId, templateKey: { startsWith: SCALING_TEMPLATE_KEY } },
+    orderBy: { sortOrder: 'asc' },
+    select: { id: true, scoringConfigurationId: true },
+  });
+  const eventId = expectDefined(seeded.eventIds[0]);
+  for (let index = 0; index < contests; index += 1) {
+    const contest = await prisma.contest.create({
+      data: { leagueId: seeded.league.id, name: `Other Preset ${String(index)}`, status: ContestStatus.OPEN, contestType: ContestType.TIERED, ...(await contestOnEvents(prisma, [eventId])) },
+      select: { id: true, seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+    });
+    await prisma.contestConfiguration.create({
+      data: {
+        contestId: contest.id,
+        templateId: expectDefined(other).id,
+        scoringConfigurationId: await newScoringConfigurationId(prisma),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+      },
+    });
+  }
+  const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+  return { ...seeded, templateId: expectDefined(target).id, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
 }
 
 type PredictionType = typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR;
@@ -829,6 +867,15 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       },
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingListResponseSchema).offerings.length,
+    });
+  });
+
+  it("GET a template's offering on a slot: the same statements for 2 of the league's contests of another preset on it as for 20 (#3468)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/offerings/at-slot',
+      seed: (contests) => seedOtherPresetsRunning(contests),
+      call: ({ league, commissioner, templateId, seasonSlotId }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings/at-slot?templateId=${templateId}&seasonSlotId=${seasonSlotId}`, commissioner),
+      rowsShown: (response) => okBody(response, ContestOfferingAtSlotResponseSchema).sameFormatRunning.length,
     });
   });
 

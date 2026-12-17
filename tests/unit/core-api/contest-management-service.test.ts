@@ -43,6 +43,7 @@ import {
   CONTEST_BRACKET_SINGLE_EVENT,
   CONTEST_EVENTS_LOCKED,
   CONTEST_ALREADY_RUNNING,
+  CONTEST_SAME_FORMAT_RUNNING,
   CONTEST_BUDGET_UNFILLABLE,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_ENTRY_LIMIT_FIXED,
@@ -2876,6 +2877,26 @@ describe('ContestManagementService — a contest of several events', () => {
       expect(configurationRepo.editSettings).not.toHaveBeenCalled();
     });
 
+    it('passes the confirmed contests of other presets to the move, and refuses with 409 CONTEST_SAME_FORMAT_RUNNING naming one it has not confirmed', async () => {
+      const { service, contestRepo, configurationRepo } = build({
+        reader: multiEventReader([
+          { id: MASTERS, startDate: '2026-05-01T12:00:00.000Z' },
+          { id: PGA, startDate: '2026-05-14T12:00:00.000Z' },
+        ]),
+        salaryCaps: { [MASTERS]: 100, [PGA]: 200 },
+        contest: { status: ContestStatus.DRAFT, contestType: ContestType.BUDGET_PICK },
+        storedConfigJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
+      });
+      const moving = await contestRepo.findById('contest-1');
+      if (moving === null) throw new Error('the contest under test is read');
+      jest.mocked(contestRepo.replaceCoveredSlots).mockResolvedValue({ status: 'sameFormatRunning', contests: [{ ...moving, id: 'contest-3', name: 'Majors Best Four' }] });
+
+      await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA], confirmedSameFormatContestIds: ['contest-2'] }))
+        .rejects.toMatchObject({ code: CONTEST_SAME_FORMAT_RUNNING, statusCode: 409, message: expect.stringContaining('"Majors Best Four"') as unknown });
+      expect(contestRepo.replaceCoveredSlots).toHaveBeenCalledWith('contest-1', 'league-1', expect.any(Array), [ContestStatus.DRAFT], expect.any(Date), ['contest-2']);
+      expect(configurationRepo.editSettings).not.toHaveBeenCalled();
+    });
+
     it('refuses moving a squares contest, whose game was chosen with its event, with 409 CONTEST_EVENTS_LOCKED, changing nothing', async () => {
       const { service, contestRepo } = build({
         contest: { status: ContestStatus.DRAFT, contestType: ContestType.SQUARES, squaresGame: squaresGameOf('game-1') },
@@ -3730,7 +3751,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const create = jest.spyOn(contests, 'create');
 
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST)).resolves.toEqual(expect.any(String));
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything(), expect.any(Date));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything(), expect.any(Date), []);
     expect(configurationWrites).toHaveBeenCalledTimes(1);
     expect(closedYear.isClosed).not.toHaveBeenCalled();
   });
@@ -3750,6 +3771,25 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))
       .rejects.toMatchObject({ code: CONTEST_ALREADY_RUNNING, statusCode: 409, message: expect.stringContaining('"Masters Pool"') as unknown });
     expect(cupsAsked).toEqual([]);
+  });
+
+  it('refuses with 409 CONTEST_SAME_FORMAT_RUNNING naming the league\'s contest of another preset on the same slots that the commissioner has not confirmed, writing no cup', async () => {
+    const { service, contests, cupsAsked } = serviceForFullFreeLeague();
+    jest.mocked(contests.create).mockResolvedValue({ status: 'sameFormatRunning', contests: [buildContest({ id: 'contest-other', name: 'Masters Best Four', contestType: ContestType.TIERED })] });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))
+      .rejects.toMatchObject({ code: CONTEST_SAME_FORMAT_RUNNING, statusCode: 409, message: expect.stringContaining('"Masters Best Four"') as unknown });
+    expect(cupsAsked).toEqual([]);
+  });
+
+  it('passes the contests of other presets the commissioner confirmed to the create, and none when the request confirms none', async () => {
+    const { service, contests } = serviceForFullFreeLeague();
+    jest.mocked(contests.create).mockResolvedValue({ status: 'alreadyRunning', contest: buildContest({ id: 'contest-running', contestType: ContestType.TIERED }) });
+
+    await service.createContest({ leagueId: 'league-1' }, { ...MASTERS_CONTEST, confirmedSameFormatContestIds: ['contest-other'] }).catch(() => undefined);
+    await service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST).catch(() => undefined);
+
+    expect(jest.mocked(contests.create).mock.calls.map((call) => call[3])).toEqual([['contest-other'], []]);
   });
 
   it('asks the repository for no sports league check when the league\'s plan has no yearly limit', async () => {

@@ -885,7 +885,15 @@ export interface ContestRepository {
    *
    * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft leaves the current list then.
    */
-  findCurrentByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]>;
+  findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]>;
+  /**
+   * The league's current contests as `findCurrentByLeague` reads them, each with the preset it was
+   * made from (its configuration's template, #3468): what an offering's duplicate check compares
+   * (`contestsRunningOnSlots`), as create and Change event compare under the league's lock.
+   *
+   * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
+   */
+  findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]>;
   /** The league's COMPLETED contests of one championship year, however late they went final, latest finish first (#1161, #2021). */
   findFinishedByLeague(leagueId: string, championshipYear: number): Promise<Contest[]>;
   /** Each championship year the league has a COMPLETED contest in, newest first (#1161, #2021). */
@@ -1133,7 +1141,7 @@ export interface ContestAlreadyRunning {
  */
 export interface ContestSameFormatRunning {
   status: 'sameFormatRunning';
-  contests: Contest[];
+  contests: [Contest, ...Contest[]];
 }
 
 export type ContestCreateResult =
