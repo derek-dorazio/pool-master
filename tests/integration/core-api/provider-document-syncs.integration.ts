@@ -2,7 +2,7 @@ import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
 import { PrismaProviderSettingsRepository } from '../../../packages/core-api/src/adapters/prisma-provider-settings-repository';
@@ -11,7 +11,7 @@ import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/ad
 import { buildProviderAdapters } from '../../../packages/core-api/src/modules/ingestion/core/provider-wiring';
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { expectDefined } from '../../support/expect-defined';
-import { expectConstantQueries } from '../query-scaling';
+import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
@@ -462,8 +462,84 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
       { kind: 'FIELD', mode: 'ON_LOAD', action: 'LOAD_DOCUMENT', expectedGapMinutes: null, named: true },
       { kind: 'SCORES', mode: 'ON_LOAD', action: 'LOAD_DOCUMENT', expectedGapMinutes: 15, named: true },
     ]);
-    // Only a Season kind's last document can be fetched from a league's row: an event kind's needs its event.
-    expect(syncs.map((sync) => [sync.kind, sync.offersLastLoadedDocument])).toEqual([['EVENTS', true], ['FIELD', false], ['SCORES', false]]);
+    // Only a Season kind's document can be fetched from a league's row: an event kind's needs its event. Nothing loaded yet, so a sample.
+    expect(syncs.map((sync) => [sync.kind, sync.documentDownloads])).toEqual([['EVENTS', ['SAMPLE']], ['FIELD', []], ['SCORES', []]]);
+  });
+
+  it('GET a sample: a fixed number of statements, the example\'s rows being fixed by its schema (#3283)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+
+    await expectFixedQueries({
+      route: 'GET /api/v1/ingestion/provider-documents/sample',
+      fixedBy: 'the example document of the kind, which the provider document schema holds',
+      call: () => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/provider-documents/sample', headers: withoutJsonBodyHeaders(admin.headers), query: { sportLeagueId: league.sportLeagueId, kind: 'ROSTER' } }),
+      rowsShown: (response) => {
+        const document = ProviderDocumentSchema.parse(response.json());
+        return document.kind === ProviderSyncKind.ROSTER ? document.players.length : 0;
+      },
+      // The league with its sync providers (5), and its Seasons with their provider ids (2).
+      statements: 7,
+    });
+  });
+
+  it('offer the last loaded document on a Syncs row once a document is loaded for its scope, where they offered a sample before (#3283)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const externalId = `open-${randomUUID().slice(0, 8)}`;
+    await syncSlotsFor(getPrisma(), { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const read = (url: string) => getApp().inject({ method: 'GET', url, headers: withoutJsonBodyHeaders(admin.headers) });
+    const downloadsOf = (syncs: readonly { kind: string; documentDownloads: readonly string[] }[]) => syncs.map((sync) => [sync.kind, sync.documentDownloads]);
+
+    await load(tournamentDocuments(providerLeague.code, externalId, externalId).events, admin.headers);
+    const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+
+    const leagueRows = SportLeagueSyncListResponseSchema.parse((await read(`/api/v1/sport-leagues/${league.sportLeagueId}/syncs`)).json()).syncs;
+    const eventRows = SportEventOverviewResponseSchema.parse((await read(`/api/v1/events/${event.id}/overview`)).json()).overview.syncs;
+
+    expect(downloadsOf(leagueRows)).toEqual([['EVENTS', ['LAST_LOADED']], ['FIELD', []], ['SCORES', []]]);
+    expect(downloadsOf(eventRows)).toEqual([['FIELD', ['SAMPLE']], ['SCORES', ['SAMPLE']]]);
+  });
+
+  it('answer a sample of each kind with the scope\'s header, which a load refuses unchanged and takes once edited (#3283)', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const providerLeague = await documentLeague(admin.headers);
+    const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+    const externalId = `open-${randomUUID().slice(0, 8)}`;
+    await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const sample = async (query: Record<string, string>) => {
+      const res = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/provider-documents/sample', headers: withoutJsonBodyHeaders(admin.headers), query });
+      return { status: res.statusCode, body: res.json<unknown>() };
+    };
+
+    const events = await sample({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS' });
+    expect(events.status).toBe(200);
+    expect(ProviderDocumentSchema.parse(events.body)).toMatchObject({ kind: 'EVENTS', providerCode: 'POOLMASTER', providerLeagueCode: providerLeague.code, providerSeasonId: SEASON_ID });
+    const refused = await post('/api/v1/ingestion/provider-documents', events.body, admin.headers);
+    expect([refused.statusCode, zErrorEnvelope.parse(refused.json()).error.code]).toEqual([422, 'PROVIDER_DOCUMENT_IS_THE_SAMPLE']);
+    expect(await prisma.providerDocument.count({ where: { providerLeagueId: providerLeague.id } })).toBe(0);
+
+    const sampled = ProviderDocumentSchema.encode(ProviderDocumentSchema.parse(events.body));
+    if (sampled.kind !== 'EVENTS') throw new Error('The EVENTS sample is an EVENTS document');
+    await load({ ...sampled, events: tournamentDocuments(providerLeague.code, externalId, externalId).events.events }, admin.headers);
+
+    const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    const field = await sample({ sportLeagueId: league.sportLeagueId, kind: 'FIELD', sportEventId: event.id });
+    expect(field.status).toBe(200);
+    expect(ProviderDocumentSchema.parse(field.body)).toMatchObject({ kind: 'FIELD', providerLeagueCode: providerLeague.code, eventReadId: externalId });
+
+    const seasonAsked = await sample({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS', sportLeagueSeasonId: league.sportLeagueSeasonId });
+    expect(seasonAsked.status).toBe(200);
+    await prisma.sportLeagueSeasonProviderMapping.deleteMany({ where: { sportLeagueSeasonId: league.sportLeagueSeasonId } });
+    const noId = await sample({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS' });
+    expect([noId.status, zErrorEnvelope.parse(noId.body).error.code]).toEqual([422, 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED']);
+
+    const member = await createTestUser();
+    const asMember = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/provider-documents/sample', headers: withoutJsonBodyHeaders(member.headers), query: { sportLeagueId: league.sportLeagueId, kind: 'EVENTS' } });
+    expect(asMember.statusCode).toBe(403);
   });
 
   it('refuse a document that is not in its kind\'s shape with 400 and where each problem is, as details the load screen lists', async () => {

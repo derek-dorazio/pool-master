@@ -267,7 +267,7 @@ describe('sport league handlers', () => {
     id: 'sl1', sport: Sport.GOLF, isActive: true, syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
-  const page = new SportLeaguePageService({ now: () => new Date(),
+  const page = new SportLeaguePageService({ documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),
     reader: {
       readSyncFacts: (sportLeagueId) => known(sportLeagueId, { league: pageLeague, latestRuns: [], syncsRoster: false, readsBoxScores: false }),
       readEventPageFacts: () => Promise.resolve(null),

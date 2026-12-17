@@ -179,6 +179,7 @@ import { ContestConfigTemplateService } from '../modules/contest-config-template
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
 import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
+import { SampleProviderDocumentReader } from '../modules/ingestion/sample-provider-document';
 import { ProviderIdentityMappingService } from '../modules/ingestion/provider-identity-mapping-service';
 import { rebuildLeaderboardsJobHandler } from '../modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
@@ -235,6 +236,7 @@ import {
   buildAdminSlotStatusService,
   buildSportEventTierService,
   buildSportLeaguePageService,
+  buildProviderDocumentScopes,
   buildSquaresService,
 } from './services';
 import type { BackgroundJobHandlers } from '../modules/background-jobs';
@@ -1125,6 +1127,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     sportLeagues: adapters.sportLeagues,
   });
+  const providerDocumentScopes = buildProviderDocumentScopes(adapters);
   app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService,
@@ -1135,7 +1138,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     activity,
     providerSettings: buildProviderSettingsService(adapters, { webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
     providerDocuments: buildProviderDocumentService(adapters, { jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
-    newestProviderDocuments: new NewestProviderDocumentReader({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments }),
+    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: adapters.providerDocuments }),
+    sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings, jobs: backgroundJobs });
   app.register(adminOverridesModule, {

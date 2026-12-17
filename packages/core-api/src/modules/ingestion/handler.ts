@@ -34,6 +34,7 @@ import {
 } from '../../mappers';
 
 import type { NewestProviderDocumentReader } from './newest-provider-document';
+import type { SampleProviderDocumentReader } from './sample-provider-document';
 
 /** The ingestion route handlers; each calls its service. */
 export function createIngestionHandlers(
@@ -41,6 +42,7 @@ export function createIngestionHandlers(
   providerSettings: ProviderSettingsService,
   providerDocuments: Pick<ProviderDocumentService, 'load'>,
   newestProviderDocuments: Pick<NewestProviderDocumentReader, 'read'>,
+  sampleProviderDocuments: Pick<SampleProviderDocumentReader, 'read'>,
 ) {
   return {
     listProviders,
@@ -50,6 +52,7 @@ export function createIngestionHandlers(
     createTestDataProvider,
     loadProviderDocument,
     getNewestProviderDocument,
+    getSampleProviderDocument,
     getSyncRun,
     submitEventSync,
   };
@@ -104,6 +107,12 @@ export function createIngestionHandlers(
   async function getNewestProviderDocument(request: FastifyRequest<{ Querystring: NewestProviderDocumentQuery }>, reply: FastifyReply) {
     const { sportLeagueId, kind, sportEventId, sportLeagueSeasonId } = request.query;
     const response: ProviderDocumentWire = await newestProviderDocuments.read({ sportLeagueId, kind, sportEventId: sportEventId ?? null, sportLeagueSeasonId: sportLeagueSeasonId ?? null });
+    return reply.send(response);
+  }
+
+  async function getSampleProviderDocument(request: FastifyRequest<{ Querystring: NewestProviderDocumentQuery }>, reply: FastifyReply) {
+    const { sportLeagueId, kind, sportEventId, sportLeagueSeasonId } = request.query;
+    const response: ProviderDocumentWire = await sampleProviderDocuments.read({ sportLeagueId, kind, sportEventId: sportEventId ?? null, sportLeagueSeasonId: sportLeagueSeasonId ?? null });
     return reply.send(response);
   }
 

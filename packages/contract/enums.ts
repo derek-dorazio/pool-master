@@ -2156,6 +2156,24 @@ export const SportLeagueSyncActionOrder = explicitOrder<SportLeagueSyncAction>({
 });
 
 /**
+ * A download of a provider document a sync's row offers (#3283), decided by the API from the
+ * row's scope: the last document loaded for it once one is, and a sample of its kind until then.
+ * The web shows the downloads it is sent.
+ */
+export const ProviderDocumentDownload = {
+  /** The newest document loaded for the row's scope (`getNewestProviderDocument`). */
+  LAST_LOADED: 'LAST_LOADED',
+  /** An example document of the row's kind with its header filled from the scope (`getSampleProviderDocument`). */
+  SAMPLE: 'SAMPLE',
+} as const;
+export type ProviderDocumentDownload = (typeof ProviderDocumentDownload)[keyof typeof ProviderDocumentDownload];
+/** The order the values are declared in. */
+export const ProviderDocumentDownloadOrder = explicitOrder<ProviderDocumentDownload>({
+  [ProviderDocumentDownload.LAST_LOADED]: 0,
+  [ProviderDocumentDownload.SAMPLE]: 1,
+});
+
+/**
  * Where a change of the provider some of a sport league's sync kinds read stands (#3288), as the
  * API works it out for the change's preview and refuses the change by: ready to take, a re-map
  * onto the new provider league still running, or held back by what blocks it.

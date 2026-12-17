@@ -128,6 +128,8 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
+import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
+import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
 import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -368,17 +370,19 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportEvents: new PrismaSportEventRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
   });
+  const providerDocumentScopes = new ProviderDocumentScopes({
+    sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
+    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    sportEvents: new PrismaSportEventRepository(prisma),
+    documents: new PrismaProviderDocumentRepository(prisma),
+  });
   await app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService,
     providerRegistry: registry,
     providerDocuments: providerRows.documentService,
-    newestProviderDocuments: new NewestProviderDocumentReader({
-      sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-      seasons: new PrismaSportLeagueSeasonRepository(prisma),
-      sportEvents: new PrismaSportEventRepository(prisma),
-      documents: new PrismaProviderDocumentRepository(prisma),
-    }),
+    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: new PrismaProviderDocumentRepository(prisma) }),
+    sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
     leagueEventsSync,
     jobs: backgroundJobs.queue,
     providerRemap: new ProviderRemapService({
