@@ -1,6 +1,6 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../support/balldontlie-provider-rows';
 import { randomUUID } from 'node:crypto';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, ProviderCode } from '@poolmaster/shared/domain';
 import {
   deleteUser,
   setUserStatus,
@@ -324,7 +324,7 @@ describe('SDK Functional: Root Admin', () => {
           changedCount: 2,
           detailsJson: {
             jobPayload: {
-              jobType: 'EVENT_PARTICIPANTS_SYNC', providerId: 'balldontlie', sport: 'GOLF',
+              jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: 'GOLF',
               status: 'COMPLETED', recordsProcessed: 2, errors: 0, errorLog: [],
             },
           },

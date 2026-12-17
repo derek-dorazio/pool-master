@@ -7,7 +7,7 @@ import { createContestRow, fixtureTemplateId } from '../../support/contest-rows'
 import { templateRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { expectDefined } from '../../support/expect-defined';
-import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
+import { SYNCED_PROVIDER_CODE } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat } from '../play-in-playoff';
 import { moveEventStart } from '../../support/clock-passes';
 import { dateSyncedSlot } from '../../support/test-slots';
@@ -33,7 +33,7 @@ async function seatPickBracket() {
   const fixture = await playInPlayoff();
   const { seats, providerGames } = integrationSportEventServices();
   await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
-  await providerGames.syncGames({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] });
+  await providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] });
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const owner = await createTestUser({ displayName: `Seat Picker ${suffix}` });

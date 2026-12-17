@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, ProviderSyncFindingAction, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, ProviderSyncFindingAction, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
@@ -51,7 +51,7 @@ async function gameWithNoKickoff() {
   });
   createdSportLeagueIds.push(league.id);
   await syncLeagueTo(database, league.id, 'nfl');
-  const event = await linkedProviderEvent(database, { providerId: 'balldontlie', externalId: `override-${randomUUID()}`, name: 'Override Week', startDate: startsAt, sportLeagueId: league.id });
+  const event = await linkedProviderEvent(database, { providerCode: ProviderCode.BALLDONTLIE, externalId: `override-${randomUUID()}`, name: 'Override Week', startDate: startsAt, sportLeagueId: league.id });
   const slot = await database.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
   await dateSyncedSlot(database, slot.sportLeagueSeasonCompetitionSlotId, { startsAt, endsAt: new Date(startsAt.getTime() + 4 * HOUR) });
   const round = await database.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });

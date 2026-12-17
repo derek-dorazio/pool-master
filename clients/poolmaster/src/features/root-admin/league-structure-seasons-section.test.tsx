@@ -35,7 +35,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
 
 const CURRENT = season('s2026', 2026, {
   isCurrent: true,
-  providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nfl', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
+  providerMappings: [{ id: 'm1', providerId: '6f1e9a52-0000-4000-8000-000000000001', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nfl', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
   phases: [{ id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', competitions: [competition('REGULAR', [slot('synced'), slot('test', { isTestData: true, label: 'QA A' })], { status: 'IN_PROGRESS' })] }],
 });
 const EARLIER = season('s2025', 2025);

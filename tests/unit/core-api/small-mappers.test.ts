@@ -459,7 +459,7 @@ describe('sport catalog mappers', () => {
       syncKind,
       mapping: {
         id: mapping.id, providerLeagueId: mapping.providerLeagueId, providerLeagueCode: 'nfl', providerLeagueName: 'NFL',
-        providerCode: mapping.providerCode, providerName: 'BALLDONTLIE', providerId: mapping.providerId,
+        providerCode: mapping.providerCode, providerName: 'BALLDONTLIE',
       },
     })));
     expect(mapSportLeagueToDto({ ...base, syncProviders: [] }).syncProviders).toEqual([]);

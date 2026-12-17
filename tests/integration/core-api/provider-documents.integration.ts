@@ -2,7 +2,7 @@ import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
-  LeaguePhase, ProviderCode, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
+  LeaguePhase, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { ProviderCreatedResponseSchema, ProviderLeagueResponseSchema, ProviderListResponseSchema, SportLeagueResponseSchema, type ProviderDocumentLoadResponse, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
@@ -28,7 +28,7 @@ import {
 // queues are held here; what they write is `tests/functional/provider-documents.functional.ts`.
 
 const SEASON_ID = '2026';
-const POOLMASTER_SOURCE = providerSourceIdOf(ProviderCode.POOLMASTER);
+const POOLMASTER_SOURCE = ProviderCode.POOLMASTER;
 
 const sportLeagueIds: string[] = [];
 const providerLeagueIds: string[] = [];
@@ -97,7 +97,7 @@ async function mappedLeague(providerLeague: { id: string; code: string }, select
 async function event(league: { sportLeagueId: string; sportLeagueSeasonId: string }, name: string, externalId?: string) {
   return createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     ...league,
-    ...(externalId !== undefined && { providerRef: { providerId: POOLMASTER_SOURCE, externalId } }),
+    ...(externalId !== undefined && { providerRef: { providerCode: POOLMASTER_SOURCE, externalId } }),
     name,
     startDate: new Date('2026-07-16T00:00:00.000Z'),
     status: SportEventStatus.DRAFT,
@@ -180,7 +180,7 @@ describe('a provider league another task added (#3366)', () => {
     // The Provider row id stays on the server (#3380).
     expect(res.body).not.toContain('providerRowId');
     expect(SportLeagueResponseSchema.parse(res.json()).sportLeague.syncProviders.find((row) => row.syncKind === ProviderSyncKind.EVENTS)?.mapping).toMatchObject({
-      providerLeagueId: added.id, providerLeagueCode: code, providerLeagueName: `Documents ${code}`, providerCode: ProviderCode.POOLMASTER, providerId: POOLMASTER_SOURCE,
+      providerLeagueId: added.id, providerLeagueCode: code, providerLeagueName: `Documents ${code}`, providerCode: ProviderCode.POOLMASTER,
     });
   });
 });

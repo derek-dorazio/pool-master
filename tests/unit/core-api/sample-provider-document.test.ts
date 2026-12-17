@@ -18,7 +18,7 @@ const MAPPING = {
 const SCHEDULED = { ...MAPPING, id: 'mapping-feed', providerLeagueId: 'pl-feed', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerSyncStart: ProviderSyncStart.SCHEDULED, providerId: 'balldontlie' };
 const LEAGUE = buildSportLeague({ id: 'league-tour', name: 'Harbor Tour', currentSeasonId: 'season-2026', syncProviders: syncedBy(MAPPING) });
 const EVENT = buildSportEvent({
-  id: 'event-open', sportLeagueId: LEAGUE.id, syncProviderId: 'poolmaster',
+  id: 'event-open', sportLeagueId: LEAGUE.id, syncProviderCode: ProviderCode.POOLMASTER,
   providerMappings: [{ providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', externalId: 'open-2026' }],
 });
 const SEASONS = [
@@ -81,7 +81,7 @@ describe('SampleProviderDocumentReader.read', () => {
   });
 
   it('refuses 422 PROVIDER_DOCUMENT_SCOPE_NOT_NAMED for a Season or an event the provider has no id for yet', async () => {
-    const unnamed = buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderId: 'poolmaster', providerMappings: [] });
+    const unnamed = buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderCode: ProviderCode.POOLMASTER, providerMappings: [] });
 
     await expect(sampleOf(asked({ sportLeagueSeasonId: 'season-2027' }))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' });
     await expect(sampleOf(asked({ kind: ProviderSyncKind.FIELD, sportEventId: unnamed.id }), { event: unnamed })).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' });

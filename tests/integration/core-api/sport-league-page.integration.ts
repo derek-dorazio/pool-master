@@ -15,8 +15,7 @@ import {
   SportEventReleaseMode,
   SportEventStatus,
   SportLeagueSyncHealth,
-  Sport,
-} from '@poolmaster/shared/domain';
+  Sport, ProviderCode } from '@poolmaster/shared/domain';
 import {
   SportLeagueEventOverviewListResponseSchema,
   SportLeagueParticipantOverviewListResponseSchema,
@@ -68,7 +67,7 @@ async function event(sportLeagueId: string, input: { startDate: Date; status?: '
     data: { sportLeagueId: sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026), name: `Event ${randomUUID().slice(0, 8)}`, ...input },
   });
   // Kept under BALLDONTLIE's id for it, as a sync leaves it (#2004).
-  await mapEventToProvider(prisma, created.id, { providerId: 'balldontlie', externalId: `page-${created.id}` });
+  await mapEventToProvider(prisma, created.id, { providerCode: ProviderCode.BALLDONTLIE, externalId: `page-${created.id}` });
   // On a slot the sync keeps, starting with it: a draft's planned release counts from its next slot (#2049).
   await linkTestSlot(prisma, created, false);
   return created;

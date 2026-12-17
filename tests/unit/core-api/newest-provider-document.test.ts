@@ -14,11 +14,11 @@ import { syncedBy } from '../../support/selected-mapping';
 const LOADED_AT = new Date('2027-03-01T12:00:00.000Z');
 const MAPPING = {
   id: 'mapping-tour', providerLeagueId: 'pl-tour', providerLeagueCode: 'tour', providerLeagueName: 'Harbor Tour',
-  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.ON_LOAD, providerLeagueStatCorrectionHours: 72, providerId: 'poolmaster',
+  providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', providerRowId: 'provider-pm', providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.ON_LOAD, providerLeagueStatCorrectionHours: 72,
 };
 const LEAGUE = buildSportLeague({ id: 'league-tour', name: 'Harbor Tour', currentSeasonId: 'season-2026', syncProviders: syncedBy(MAPPING)});
 const OWN_EVENT = buildSportEvent({
-  id: 'event-open', sportLeagueId: LEAGUE.id, syncProviderId: 'poolmaster',
+  id: 'event-open', sportLeagueId: LEAGUE.id, syncProviderCode: ProviderCode.POOLMASTER,
   providerMappings: [{ providerCode: ProviderCode.POOLMASTER, providerName: 'PoolMaster', externalId: 'open-2026' }],
 });
 const SEASONS = [
@@ -74,12 +74,12 @@ describe('NewestProviderDocumentReader.read', () => {
 
     await expect(reader.read(asked({ kind: ProviderSyncKind.FIELD, sportEventId: OWN_EVENT.id }))).resolves.toEqual(wire);
 
-    expect(deps.sportEvents.findFeedScope).toHaveBeenCalledWith(OWN_EVENT.id, 'poolmaster', ProviderSyncKind.FIELD);
+    expect(deps.sportEvents.findFeedScope).toHaveBeenCalledWith(OWN_EVENT.id, ProviderCode.POOLMASTER, ProviderSyncKind.FIELD);
     expect(deps.documents.findNewest).toHaveBeenCalledWith(['pl-tour'], { syncKind: ProviderSyncKind.FIELD, eventReadId: 'open-2026' });
   });
 
   it('reads an event the provider has no id for under its Season\'s provider id, the id its syncs ask with', async () => {
-    const slate = buildSportEvent({ id: 'event-week', sportLeagueId: LEAGUE.id, syncProviderId: 'poolmaster', providerMappings: [] });
+    const slate = buildSportEvent({ id: 'event-week', sportLeagueId: LEAGUE.id, syncProviderCode: ProviderCode.POOLMASTER, providerMappings: [] });
     const { deps, reader } = readerOver({ event: slate, feedScope: { providerSeasonId: DOCUMENT_SEASON_ID }, newest: stored(fieldDocumentWire()) });
 
     await reader.read(asked({ kind: ProviderSyncKind.FIELD, sportEventId: slate.id }));
@@ -119,8 +119,8 @@ describe('NewestProviderDocumentReader.read', () => {
 
   it('answers 404 PROVIDER_DOCUMENT_NOT_LOADED without reading documents for a Season or an event its provider has no id for, and for an event no provider syncs', async () => {
     const season = readerOver();
-    const slate = readerOver({ event: buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderId: 'poolmaster', providerMappings: [] }) });
-    const unsynced = readerOver({ event: buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderId: undefined, providerMappings: [] }) });
+    const slate = readerOver({ event: buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderCode: ProviderCode.POOLMASTER, providerMappings: [] }) });
+    const unsynced = readerOver({ event: buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderCode: undefined, providerMappings: [] }) });
     const eventQuery = asked({ kind: ProviderSyncKind.FIELD, sportEventId: 'event-any' });
 
     await expect(season.reader.read(asked({ sportLeagueSeasonId: 'season-2027' }))).rejects.toMatchObject({ code: 'PROVIDER_DOCUMENT_NOT_LOADED' });

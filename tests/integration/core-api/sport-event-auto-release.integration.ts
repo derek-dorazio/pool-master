@@ -9,7 +9,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AutoReleaseCheckOutcome, BackgroundJobType, CompetitionFormat, ContestType, MatchFormat, ParticipantType, ReleaseCheckKey, SlotPairing, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, BackgroundJobType, CompetitionFormat, ContestType, MatchFormat, ParticipantType, ReleaseCheckKey, SlotPairing, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { SportEventAutoReleaseScheduler } from '../../../packages/core-api/src/modules/events/sport-event-auto-release-scheduler';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -101,7 +101,7 @@ async function draftIn(league: League, daysAhead: number, { ready, testEvent = f
   const startDate = new Date(Date.now() + daysAhead * DAY_MS);
   const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
     sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026), name: `Auto Release Open ${randomUUID().slice(0, 8)}`, startDate,
-    status: SportEventStatus.DRAFT, autoLifecycleEnabled: true, providerRef: { providerId: 'balldontlie', externalId: `auto-${randomUUID()}` },
+    status: SportEventStatus.DRAFT, autoLifecycleEnabled: true, providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: `auto-${randomUUID()}` },
   });
   const seasonSlotId = await linkTestSlot(prisma, event, testEvent);
   const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });

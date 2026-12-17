@@ -13,6 +13,7 @@ import {
   ProviderSyncKind,
   type ProviderSettings,
   type SportEvent,
+  type ProviderRowRef,
 } from '@poolmaster/shared/domain';
 import { ProviderDocumentSchema, providerDocumentExampleOf, type ProviderDocumentWire } from '@poolmaster/shared/dto';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
@@ -65,7 +66,7 @@ const POOLMASTER: ProviderSettings = {
 
 /** An event its provider syncs, in a status that takes both event syncs. */
 function syncedEvent(overrides: Partial<SportEvent> = {}): SportEvent {
-  return buildSportEvent({ id: randomUUID(), status: SportEventStatus.IN_PROGRESS, syncProviderId: 'poolmaster', ...overrides });
+  return buildSportEvent({ id: randomUUID(), status: SportEventStatus.IN_PROGRESS, syncProviderCode: ProviderCode.POOLMASTER, ...overrides });
 }
 
 /** A Game of the event, named `providerGameId` by the provider league. */
@@ -105,7 +106,7 @@ function setup({
     findGameTargets: jest.fn((_providerLeagueId: string, _kind: ProviderSyncKind, ids: readonly string[]) => Promise.resolve(games.filter((game) => ids.includes(game.providerGameId)))),
     findNewest: jest.fn(),
   };
-  const resolveLoadOverdueOfLoad = jest.fn((_providerId: string, _load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }) => Promise.resolve(0));
+  const resolveLoadOverdueOfLoad = jest.fn((_provider: ProviderRowRef, _load: { sportLeagueIds: readonly string[]; syncKind: ProviderSyncKind }) => Promise.resolve(0));
   const service = calledVia(new ProviderDocumentService({
     providers: { findByCode, findLeagueByCode },
     documents,
@@ -247,7 +248,7 @@ describe('ProviderDocumentService.load', () => {
 
     await load(eventsDocumentWire());
 
-    expect(resolveLoadOverdueOfLoad.mock.calls).toEqual([[POOLMASTER.id, { sportLeagueIds: [sportLeagueId], syncKind: 'EVENTS' }]]);
+    expect(resolveLoadOverdueOfLoad.mock.calls).toEqual([[expect.objectContaining({ id: POOLMASTER.id, code: ProviderCode.POOLMASTER }), { sportLeagueIds: [sportLeagueId], syncKind: 'EVENTS' }]]);
   });
 
   it('resolves an event document\'s kind for the league of every event read by its id, whether or not the event takes a sync now', async () => {
@@ -257,7 +258,7 @@ describe('ProviderDocumentService.load', () => {
 
     await load(fieldDocumentWire());
 
-    expect(resolveLoadOverdueOfLoad.mock.calls).toEqual([[POOLMASTER.id, { sportLeagueIds: [...new Set([playing.sportLeagueId, cancelled.sportLeagueId])], syncKind: 'FIELD' }]]);
+    expect(resolveLoadOverdueOfLoad.mock.calls).toEqual([[expect.objectContaining({ id: POOLMASTER.id, code: ProviderCode.POOLMASTER }), { sportLeagueIds: [...new Set([playing.sportLeagueId, cancelled.sportLeagueId])], syncKind: 'FIELD' }]]);
   });
 
   describe('a test data document (#3282)', () => {

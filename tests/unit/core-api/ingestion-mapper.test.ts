@@ -17,6 +17,7 @@ function buildRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   return {
     id: 'run-1',
     providerId: 'provider-row-1',
+    providerCode: ProviderCode.TEST_DATA,
     providerName: 'Mock contest feed',
     sport: Sport.GOLF,
     eventId: 'event-1',
@@ -93,7 +94,7 @@ describe('toProviderManualSyncSubmissionResponse', () => {
 describe('the provider, unmapped participant and provider event mappers', () => {
   const AT = new Date('2026-04-09T12:00:00.000Z');
   const provider: Parameters<typeof toProviderSummaryDto>[0] = {
-    providerId: 'p1',
+    providerCode: ProviderCode.BALLDONTLIE,
     providerName: 'Feed',
     status: 'HEALTHY',
     errorRate: 0,

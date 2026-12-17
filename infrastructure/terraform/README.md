@@ -116,7 +116,9 @@ pooled connection from its first query to its commit: a write route for its whol
 30 seconds), and a job for up to 120 seconds. A job's lease renewal takes a second connection
 while that one is held. At today's traffic 10 per task leaves room; if write routes or jobs start
 waiting on `pool_timeout`, look at long units of work first (`rules/architecture-rules.md` §5
-*What shares a transaction*), then at the pool size.
+*What shares a transaction*), then at the pool size. A write route whose unit of work gets no
+connection within its 10 second wait answers 503 `BUSY_TRY_AGAIN` (#3071), and a job's attempt is
+tried again, so a busy pool shows as those answers rather than as hung requests.
 
 `pool_timeout` is how long a query waits for a free connection before Prisma fails it with
 P2024. A query that hits it is a sign of a fan-out to fix, not a timeout to raise.

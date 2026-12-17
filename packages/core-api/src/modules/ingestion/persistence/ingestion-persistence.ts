@@ -13,13 +13,11 @@ import {
   CompetitionFieldSource,
   ParticipantStatus,
   type ProviderCode,
+  type ProviderRowRef,
   ParticipantType,
   SportEventStatus,
   areEventSeedsLocked,
   type MatchFormat,
-  providerSourceIdOf,
-  providerCodeOfSourceId,
-  requireProviderCodeOfSourceId,
   SportEventParticipantStatus,
   ProviderSyncFindingKind,
 } from '@poolmaster/shared/domain';
@@ -90,7 +88,7 @@ export class IngestionPersistence {
    */
   async persistSeasonTeams(
     teams: readonly ProviderParticipant[],
-    scope: { sportLeagueSeasonId: string; providerId: string; providerRowId: string; playing: ReadonlySet<string> },
+    scope: { sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; playing: ReadonlySet<string> },
   ): Promise<{ created: number }> {
     if (teams.length === 0) return { created: 0 };
     const season = await this.ports.sportLeagueSeasons.findLeagueOfSeason(scope.sportLeagueSeasonId);
@@ -100,14 +98,14 @@ export class IngestionPersistence {
     const written = await writeSeasonTeams(this.ports.bracketSeats, {
       sportLeagueId: sportLeague.id,
       sportLeagueSeasonId: scope.sportLeagueSeasonId,
-      providerSourceId: scope.providerId,
+      providerCode: scope.providerCode,
       playing: scope.playing,
       teams: teams.flatMap((participant) => {
         const participantId = participantIdByKey.get(providerKey(participant));
         return participantId === undefined ? [] : [{ participantId, participant }];
       }),
     });
-    await this.settleSeasonTeamFindings(scope.providerRowId, sportLeague.id, written);
+    await this.settleSeasonTeamFindings({ id: scope.providerRowId, code: scope.providerCode }, sportLeague.id, written);
     return { created: written.created };
   }
 
@@ -120,14 +118,14 @@ export class IngestionPersistence {
    * Raises the codes a Season team write could not place, and settles the open CONFERENCE_UNMAPPED
    * and DIVISION_UNMAPPED findings about codes it did place: a code placed now is mapped (#2621).
    */
-  private async settleSeasonTeamFindings(providerRowId: string, sportLeagueId: string, written: SeasonTeamWrite): Promise<void> {
-    if (written.findings.length > 0) await this.findings?.raiseOfProvider(providerRowId, written.findings);
+  private async settleSeasonTeamFindings(provider: ProviderRowRef, sportLeagueId: string, written: SeasonTeamWrite): Promise<void> {
+    if (written.findings.length > 0) await this.findings?.raiseOfProvider(provider, written.findings);
     const placed = [
       { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, codes: written.placedCodes.conference },
       { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, codes: written.placedCodes.division },
     ];
     for (const { kind, codes } of placed) {
-      if (codes.length > 0) await this.findings?.resolveValuesWithoutEventOfProvider(providerRowId, { kind, sportLeagueId, providerValues: codes });
+      if (codes.length > 0) await this.findings?.resolveValuesWithoutEventOfProvider(provider, { kind, sportLeagueId, providerValues: codes });
     }
   }
 
@@ -150,7 +148,7 @@ export class IngestionPersistence {
       count: participants.length,
       sportLeagueId: league.id,
       participants: participants.slice(0, 10).map((participant) => ({
-        providerId: participant.providerId,
+        providerCode: participant.providerCode,
         externalId: participant.externalId,
         sport: participant.sport,
         name: participant.name,
@@ -185,19 +183,19 @@ export class IngestionPersistence {
 
     if (unmapped.length > 0) {
       // Each new participant's mapping is keyed to its Provider row (#2040), read once here.
-      const providerIds = await this.ports.providerSettings.findIdsByCodes(unmapped.map((participant) => requireProviderCodeOfSourceId(participant.providerId)));
+      const providerIds = await this.ports.providerSettings.findIdsByCodes(unmapped.map((participant) => participant.providerCode));
       // Each participant's id is chosen here, so its mapping names it without leaning on the
       // order the insert returns rows in (rules/domain-model-conventions-rules.md §17).
-      const withIds = unmapped.map((participant) => ({ participant, participantId: randomUUID(), providerRowId: requireProviderId(providerIds, participant.providerId) }));
+      const withIds = unmapped.map((participant) => ({ participant, participantId: randomUUID(), providerRowId: requireProviderId(providerIds, participant.providerCode) }));
       // The new mappings' follow-ups (#2069), one event per Provider, written with them.
-      const externalIdsByProvider = new Map<string, string[]>();
-      for (const { participant, providerRowId } of withIds) {
-        externalIdsByProvider.set(providerRowId, [...(externalIdsByProvider.get(providerRowId) ?? []), participant.externalId]);
+      const externalIdsByProvider = new Map<ProviderCode, string[]>();
+      for (const { participant } of withIds) {
+        externalIdsByProvider.set(participant.providerCode, [...(externalIdsByProvider.get(participant.providerCode) ?? []), participant.externalId]);
       }
-      const followUps = await Promise.all([...externalIdsByProvider].map(([providerRowId, externalIds]) => this.domainEvents.collect({
+      const followUps = await Promise.all([...externalIdsByProvider].map(([code, externalIds]) => this.domainEvents.collect({
         type: DomainEventType.PARTICIPANT_PROVIDER_MAPPED,
         sportLeagueId: league.id,
-        providerId: providerRowId,
+        provider: { id: requireProviderId(providerIds, code), code },
         externalIds,
       })));
       await this.ports.participants.addFedParticipants({
@@ -218,16 +216,15 @@ export class IngestionPersistence {
   /**
    * The sport league's provider mappings of these participants, of the league's participant type,
    * with their participant, in one query. Each mapping is keyed to its Provider row (#2040), read here by the code of the adapter
-   * that named the participant, and comes back under that adapter's id, as the feed names it.
+   * that named the participant, and comes back under that provider's code.
    */
-  private async findMappings(participants: readonly ProviderParticipant[], league: LeagueOfEvent): Promise<Array<FedParticipantMapping & { providerId: string }>> {
+  private async findMappings(participants: readonly ProviderParticipant[], league: LeagueOfEvent): Promise<Array<FedParticipantMapping & { providerCode: ProviderCode }>> {
     const externalIdsByCode = new Map<ProviderCode, string[]>();
     for (const participant of participants) {
-      const code = requireProviderCodeOfSourceId(participant.providerId);
-      externalIdsByCode.set(code, [...(externalIdsByCode.get(code) ?? []), participant.externalId]);
+      externalIdsByCode.set(participant.providerCode, [...(externalIdsByCode.get(participant.providerCode) ?? []), participant.externalId]);
     }
     const rows = await this.ports.participantProviderMappings.findFedMappings(league, externalIdsByCode);
-    return rows.map((mapping) => ({ ...mapping, providerId: providerSourceIdOf(mapping.providerCode) }));
+    return rows.map((mapping) => ({ ...mapping, providerCode: mapping.providerCode }));
   }
 
   /**
@@ -241,7 +238,7 @@ export class IngestionPersistence {
     sportEventParticipantsPersisted: number;
   }> & { games?: SportEventDetail['games'] }> {
     this.logger?.debug({
-      providerId: detail.providerId,
+      providerCode: detail.providerCode,
       externalId: detail.externalId,
       sport: detail.sport,
       name: detail.name,
@@ -249,11 +246,7 @@ export class IngestionPersistence {
     }, 'Persisting event detail from ingestion');
     // The event the sync is about (#2182), never every event the provider's id reaches (one per
     // competition its games reach, #2154: each has a sync of its own), with its league through its Season.
-    const providerCode = providerCodeOfSourceId(detail.providerId);
-    if (providerCode === undefined) {
-      this.logger?.warn({ providerId: detail.providerId, sportEventId: scope.sportEventId }, 'Event detail is from no known provider, so its field is not written');
-    }
-    const persistedEvent = providerCode === undefined ? null : await this.ports.sportEvents.findFieldSyncTarget(scope.sportEventId, providerCode);
+    const persistedEvent = await this.ports.sportEvents.findFieldSyncTarget(scope.sportEventId, detail.providerCode);
     const detailRows: SyncWriteDetailRow[] = [];
 
     if (persistedEvent === null) {
@@ -277,7 +270,7 @@ export class IngestionPersistence {
       const seasonTeams = await writeSeasonTeams(this.ports.bracketSeats, {
         sportLeagueId: sportLeague.id,
         sportLeagueSeasonId: persistedEvent.sportLeagueSeasonId,
-        providerSourceId: detail.providerId,
+        providerCode: detail.providerCode,
         // A game listed before its teams are known (#3252) names no team.
         playing: seasonTeamIdsOfGames((detail.games ?? []).flatMap((game) => (game.teams === null ? [] : [{ teams: [game.teams.homeExternalId, game.teams.awayExternalId] }]))),
         teams: detail.participants.flatMap((participant) => {
@@ -285,7 +278,7 @@ export class IngestionPersistence {
           return participantId === undefined ? [] : [{ participantId, participant }];
         }),
       });
-      await this.settleSeasonTeamFindings(scope.providerRowId, sportLeague.id, seasonTeams);
+      await this.settleSeasonTeamFindings({ id: scope.providerRowId, code: detail.providerCode }, sportLeague.id, seasonTeams);
     }
     const seedsLocked = seedsLockedOn(persistedEvent);
     // What follows the field (#1952): its tiers and prices, in a job written with the field, so a
@@ -295,7 +288,7 @@ export class IngestionPersistence {
     const followUps = await this.domainEvents.collect({
       type: DomainEventType.SPORT_EVENT_FIELD_SYNCED,
       sportEvent: { id: persistedEvent.id, status: persistedEvent.status },
-      providerRowId: scope.providerRowId,
+      provider: { id: scope.providerRowId, code: detail.providerCode },
     });
 
     // A draft's field is its placed games' teams alone (#2221): a team whose game left its slots
@@ -327,7 +320,7 @@ export class IngestionPersistence {
           kind: ProviderSyncFindingKind.FIELD_TEAM_WITHOUT_GAME,
           sportLeagueId: sportLeague.id,
           sportEventId: persistedEvent.id,
-          providerRowId: scope.providerRowId,
+          provider: { id: scope.providerRowId, code: detail.providerCode },
           found: written.unlistedTeams,
         });
       }
@@ -338,7 +331,7 @@ export class IngestionPersistence {
     followUps.queued();
 
     this.logger?.info({
-      providerId: detail.providerId,
+      providerCode: detail.providerCode,
       externalId: detail.externalId,
       sport: detail.sport,
       eventsPersisted,
@@ -383,7 +376,7 @@ export class IngestionPersistence {
     // A field that withdraws or reports the teams the feed no longer lists reads the whole field in
     // the same one read; one that reports them reads each team's name and feed id with it.
     const rows: FedFieldRow[] = unlistedTeams === UnlistedTeams.REPORT
-      ? await this.ports.sportEventParticipants.findTeamRowsWithFeedIds(sportEventId, requireProviderCodeOfSourceId(detail.providerId))
+      ? await this.ports.sportEventParticipants.findTeamRowsWithFeedIds(sportEventId, detail.providerCode)
       : unlistedTeams === UnlistedTeams.WITHDRAW
         ? await this.ports.sportEventParticipants.findTeamRows(sportEventId)
         : await this.ports.sportEventParticipants.findRowsOfParticipants(sportEventId, [...mapped.keys()]);
@@ -456,10 +449,10 @@ export class IngestionPersistence {
 
     for (const plan of plans) {
       detailRows.push({
-        id: `sport-event-participant:${detail.providerId}:${detail.externalId}:${plan.participant.externalId}`,
+        id: `sport-event-participant:${detail.providerCode}:${detail.externalId}:${plan.participant.externalId}`,
         entityType: 'SportEventParticipant',
         disposition: plan.disposition,
-        providerId: plan.participant.providerId,
+        providerCode: plan.participant.providerCode,
         externalId: detail.externalId,
         participantExternalId: plan.participant.externalId,
         internalId: plan.existing?.id ?? createdIdByParticipantId.get(plan.participantId),
@@ -481,7 +474,7 @@ const UnlistedTeams = { KEEP: 'KEEP', WITHDRAW: 'WITHDRAW', REPORT: 'REPORT' } a
 type UnlistedTeams = (typeof UnlistedTeams)[keyof typeof UnlistedTeams];
 
 /** What a field write reads of a provider's event detail: whose field it is, and its participants. */
-type FieldFeed = Pick<SportEventDetail, 'providerId' | 'externalId' | 'participants'>;
+type FieldFeed = Pick<SportEventDetail, 'providerCode' | 'externalId' | 'participants'>;
 
 /**
  * What one event of a provider event takes from its feed (#1715, #2154):
@@ -523,16 +516,16 @@ interface LeagueOfEvent {
   participantType: ParticipantType;
 }
 
-/** The Provider row id of the adapter whose feed carries `sourceId`, from the rows read by code. */
-function requireProviderId(idsByCode: ReadonlyMap<ProviderCode, string>, sourceId: string): string {
-  const id = idsByCode.get(requireProviderCodeOfSourceId(sourceId));
-  if (id === undefined) throw new Error(`Provider ${sourceId} has no Provider row, so its participants cannot be mapped.`);
+/** The Provider row id of the provider `providerCode`, from the rows read by code. */
+function requireProviderId(idsByCode: ReadonlyMap<ProviderCode, string>, providerCode: ProviderCode): string {
+  const id = idsByCode.get(providerCode);
+  if (id === undefined) throw new Error(`Provider ${providerCode} has no Provider row, so its participants cannot be mapped.`);
   return id;
 }
 
 /** A participant's provider identity. */
-function providerKey(identity: { providerId: string; externalId: string }): string {
-  return `${identity.providerId}:${identity.externalId}`;
+function providerKey(identity: { providerCode: ProviderCode; externalId: string }): string {
+  return `${identity.providerCode}:${identity.externalId}`;
 }
 
 /** The participant columns a provider's participant sets. */

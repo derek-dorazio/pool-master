@@ -2,7 +2,7 @@
  * The root admin's Sports page (#1847): one row per sport league with what is healthy, what needs
  * attention and when it plays. Read whole, never paged.
  */
-import type { AutoReleaseCheckOutcome, EventNameFields, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, Sport, SportLeagueIssueTargetType, SportLeagueIssueType, SportLeagueSyncHealth } from '@poolmaster/contract';
+import type { AutoReleaseCheckOutcome, EventNameFields, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, Sport, SportLeagueIssueTargetType, SportLeagueIssueType, SportLeagueSyncHealth } from '@poolmaster/contract';
 
 /**
  * A sport event's latest automatic release check (#1847): when the release job judged it, whether
@@ -63,7 +63,7 @@ export interface SportLeagueOverview {
   sportDisplayOrder: number;
   name: string;
   /** The provider that syncs its events. Null when none does. */
-  providerId: string | null;
+  providerCode: ProviderCode | null;
   /** That provider's name (#1999). Null when none does. */
   providerName: string | null;
   isActive: boolean;

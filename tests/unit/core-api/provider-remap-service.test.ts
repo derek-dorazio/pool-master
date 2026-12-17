@@ -10,24 +10,24 @@ import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 
 /** A mapping to a provider league of this code and id, under the Provider row and feed id named. */
-function remapMapping(id: string, league: { id: string; code: string }, provider: { id: string; sourceId: string; name: string; namesOurKeys?: boolean }): RemapProviderMapping {
+function remapMapping(id: string, league: { id: string; code: string }, provider: { id: string; providerCode: ProviderCode; name: string; namesOurKeys?: boolean }): RemapProviderMapping {
   const providerLeague = balldontlieLeague(league.code, { id: league.id, name: 'NFL', sport: Sport.FOOTBALL });
   return {
     ...feedMappingOf({ provider: { ...providerLeague.provider, id: provider.id, name: provider.name, namesOurKeys: provider.namesOurKeys ?? false }, league: providerLeague.league }, id),
-    providerId: provider.sourceId,
+    providerCode: provider.providerCode,
     sportLeagueId: 'nfl',
     sportLeague: { name: 'NFL', sport: Sport.FOOTBALL, timeZone: 'America/New_York' },
   };
 }
 
-const CURRENT = remapMapping('mapping-old', { id: 'pl-old', code: 'nfl' }, { id: 'provider-old', sourceId: 'old-feed', name: 'Old Feed' });
-const NEXT = remapMapping('mapping-new', { id: 'pl-new', code: 'NFL' }, { id: 'provider-new', sourceId: 'new-feed', name: 'New Feed' });
+const CURRENT = remapMapping('mapping-old', { id: 'pl-old', code: 'nfl' }, { id: 'provider-old', providerCode: ProviderCode.BALLDONTLIE, name: 'Old Feed' });
+const NEXT = remapMapping('mapping-new', { id: 'pl-new', code: 'NFL' }, { id: 'provider-new', providerCode: ProviderCode.TEST_DATA, name: 'New Feed' });
 
 /** Another provider league of the current provider: its game, event and player ids are the same ones. */
-const SAME_PROVIDER = remapMapping('mapping-same', { id: 'pl-other', code: 'nfl-alt' }, { id: 'provider-old', sourceId: 'old-feed', name: 'Old Feed' });
+const SAME_PROVIDER = remapMapping('mapping-same', { id: 'pl-other', code: 'nfl-alt' }, { id: 'provider-old', providerCode: ProviderCode.BALLDONTLIE, name: 'Old Feed' });
 
 /** A provider league of a provider that names our own keys: its ids are ours, so a re-map onto it matches nothing (#3288). */
-const OUR_KEYS = remapMapping('mapping-keys', { id: 'pl-keys', code: 'NFL-DOCS' }, { id: 'provider-keys', sourceId: 'keys-feed', name: 'Documents', namesOurKeys: true });
+const OUR_KEYS = remapMapping('mapping-keys', { id: 'pl-keys', code: 'NFL-DOCS' }, { id: 'provider-keys', providerCode: ProviderCode.POOLMASTER, name: 'Documents', namesOurKeys: true });
 
 const IDENTITY_ADDED = { slots: 2, positions: 0, conferences: 0, divisions: 0, seedGroups: 0, events: 0, participants: 30, games: 12, seasons: 1 };
 
@@ -79,7 +79,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
     },
     findings: {
       raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
-      resolveOfLeagueOfProviderNotSeenSince: (providerRowId, input) => { resolved.push({ providerRowId, ...input }); return Promise.resolve(0); },
+      resolveOfLeagueOfProviderNotSeenSince: (provider, input) => { resolved.push({ providerRowId: provider.id, ...input }); return Promise.resolve(0); },
     },
     // The switch's own refusal for a provider league that does not exist; any other is mapped when it is not yet.
     providerLeagues: {
@@ -155,7 +155,7 @@ describe('ProviderRemapService.run', () => {
 
     const result = await service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: OUR_KEYS.id, fromSportLeagueProviderMappingId: CURRENT.id });
 
-    expect(identityWrites).toEqual([{ sportLeagueId: 'nfl', sportLeagueProviderMappingId: OUR_KEYS.id, providerRowId: 'provider-keys' }]);
+    expect(identityWrites).toEqual([{ sportLeagueId: 'nfl', sportLeagueProviderMappingId: OUR_KEYS.id, providerRowId: 'provider-keys', providerCode: ProviderCode.POOLMASTER }]);
     expect(result.changedCount).toBe(45);
     expect(result.result).toEqual({ missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0, kickoffOverrides: [], identityMappingsAdded: IDENTITY_ADDED });
     expect(raised).toEqual([]);

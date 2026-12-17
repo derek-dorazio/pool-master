@@ -1,7 +1,7 @@
 import { viaSweep } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, ProviderCode, providerSourceIdOf, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, ProviderCode, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ProviderDocumentSchema, ProviderLeagueResponseSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type ProviderDocumentWire, type ProviderIdentityMappingsResponse } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
@@ -186,12 +186,11 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
       if (parsed.kind !== document.kind) throw new Error(`Read a ${parsed.kind} document for a ${document.kind} one.`);
       return parsed as Extract<typeof parsed, { kind: Kind }>;
     };
-    const vendorId = providerSourceIdOf(ProviderCode.BALLDONTLIE);
-    const stamp = { providerId: vendorId, sport: Sport.GOLF };
+    const vendorId = ProviderCode.BALLDONTLIE;
+    const stamp = { providerCode: vendorId, sport: Sport.GOLF };
     const detail = read(documents.field).event;
     getProviderRegistry().register(fakeSportDataProvider({
-      providerId: vendorId,
-      providerCode: ProviderCode.BALLDONTLIE,
+      providerCode: vendorId,
       getUpcomingEvents: () => Promise.resolve(read(documents.events).events.map((event) => ({ ...event, ...stamp, providerLeagueCode: VENDOR_LEAGUE_CODE }))),
       getEventDetails: () => Promise.resolve({ ...detail, ...stamp, providerLeagueCode: VENDOR_LEAGUE_CODE, participants: detail.participants.map((participant) => ({ ...participant, ...stamp })) }),
       getLiveScores: () => Promise.resolve(read(documents.scores).scores),
@@ -633,7 +632,7 @@ describe('the preview of a provider switch (#3288)', () => {
       seed: async (overrides) => {
         const [from, to] = [await documentLeague(admin.headers), await documentLeague(admin.headers)];
         const { sportLeagueId } = await syncedLeague(from.code, ProviderCode.POOLMASTER);
-        const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `switch-${randomUUID()}`, name: 'Switch Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId });
+        const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `switch-${randomUUID()}`, name: 'Switch Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId });
         const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
         const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
         for (let matchNumber = 1; matchNumber <= overrides; matchNumber += 1) {
@@ -664,7 +663,7 @@ describe('a league whose syncs read different providers (#3288)', () => {
     // Scores from loaded documents, the rest from the vendor: what a per-sync choice leaves.
     await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
     // Made by the vendor's sync while its scores read documents, the event has its id there already: its own id (#3288 slice c).
-    const event = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `split-${randomUUID().slice(0, 8)}`, name: 'Split Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId, asTheSyncMakesIt: true });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `split-${randomUUID().slice(0, 8)}`, name: 'Split Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId, asTheSyncMakesIt: true });
 
     const syncNow = await post(`/api/v1/ingestion/events/${event.id}/sync`, { kinds: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }, admin.headers);
     const remap = await post(`/api/v1/ingestion/sport-leagues/${sportLeagueId}/provider-remap`, { syncProviderLeagueId: documents.id }, admin.headers);
@@ -683,10 +682,10 @@ describe('an event of a league one of whose syncs reads a provider naming our ke
     const { sportLeagueId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     const events = new PrismaSportEventRepository(getAppPrisma());
     const startDate = new Date(Date.now() + 10 * DAY);
-    const before = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `before-${randomUUID().slice(0, 8)}`, name: 'Spring Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
+    const before = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `before-${randomUUID().slice(0, 8)}`, name: 'Spring Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
     // Scores from loaded documents, the rest from the vendor, as the switch writes it once ready.
     await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
-    const after = await linkedProviderEvent(prisma, { providerId: 'balldontlie', externalId: `after-${randomUUID().slice(0, 8)}`, name: 'Summer Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
+    const after = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `after-${randomUUID().slice(0, 8)}`, name: 'Summer Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
     for (const event of [before, after]) await moveEventStatus(events, event.id, SportEventStatus.SCHEDULED);
     const scoresOf = (event: { id: string }) => ({ ...tournamentDocuments(documents.code, event.id, event.id).scores, eventReadId: event.id });
     const idsAtDocuments = async (sportEventId: string) => (await prisma.sportEventProviderMapping.findMany({ where: { sportEventId, provider: { code: ProviderCode.POOLMASTER } }, select: { externalId: true } })).map((row) => row.externalId);
@@ -714,16 +713,15 @@ describe('a field league whose scores are loaded as documents while its events a
     const documents = await documentLeague(admin.headers);
     const externalId = `split-${randomUUID().slice(0, 8)}`;
     const tournament = tournamentDocuments(documents.code, externalId, externalId);
-    const vendorId = providerSourceIdOf(ProviderCode.BALLDONTLIE);
-    const stamp = { providerId: vendorId, sport: Sport.GOLF, providerLeagueCode: VENDOR_LEAGUE_CODE };
+    const vendorId = ProviderCode.BALLDONTLIE;
+    const stamp = { providerCode: vendorId, sport: Sport.GOLF, providerLeagueCode: VENDOR_LEAGUE_CODE };
     const detail = ProviderDocumentSchema.parse(tournament.field);
     if (detail.kind !== 'FIELD') throw new Error('Read the tournament\'s field');
-    const golfers = detail.event.participants.map((participant) => ({ ...participant, providerId: vendorId, sport: Sport.GOLF }));
+    const golfers = detail.event.participants.map((participant) => ({ ...participant, providerCode: vendorId, sport: Sport.GOLF }));
     // The vendor's field: the four golfers, and a fifth the vendor adds after the switch.
     let field = golfers.slice(0, 4);
     getProviderRegistry().register(fakeSportDataProvider({
-      providerId: vendorId,
-      providerCode: ProviderCode.BALLDONTLIE,
+      providerCode: vendorId,
       getUpcomingEvents: () => Promise.resolve([{ ...detail.event, ...stamp }]),
       getEventDetails: () => Promise.resolve({ ...detail.event, ...stamp, participants: field }),
     }));

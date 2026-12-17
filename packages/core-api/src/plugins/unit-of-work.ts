@@ -1,7 +1,7 @@
 import fp from 'fastify-plugin';
 import type { FastifyInstance, RouteHandlerMethod } from 'fastify';
 import type { PrismaClient } from '@prisma/client';
-import { ROUTE_UNIT_OF_WORK, unitOfWork } from '../core/unit-of-work';
+import { ServerBusyError, unitOfWork, type UnitOfWorkLimits } from '../core/unit-of-work';
 
 /** Methods that only read: their handlers run with no unit of work, so a write in one throws. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -28,9 +28,11 @@ class AnsweredRefusal extends Error {
   }
 }
 
-/** The client each write route's unit of work opens its transaction on: the app's one, from index.ts. */
+/** The client each write route's unit of work opens its transaction on, and its limits: the app's, from index.ts. */
 export interface UnitOfWorkRoutesOptions {
   prisma: PrismaClient;
+  /** `ROUTE_UNIT_OF_WORK` in the app; a test of the limits passes short ones. */
+  limits: UnitOfWorkLimits;
 }
 
 /**
@@ -71,8 +73,10 @@ async function unitOfWorkPlugin(fastify: FastifyInstance, opts: UnitOfWorkRoutes
           const answered = await answer();
           if (reply.statusCode >= 400) throw new AnsweredRefusal(answered);
           return answered;
-        }, ROUTE_UNIT_OF_WORK);
+        }, opts.limits);
       } catch (error) {
+        // A unit that could not get its lock or connection in time: the client tries again shortly (#3071).
+        if (error instanceof ServerBusyError) void reply.header('Retry-After', String(error.retryAfterSeconds));
         if (!(error instanceof AnsweredRefusal)) throw error;
         returned = error.returned;
       } finally {

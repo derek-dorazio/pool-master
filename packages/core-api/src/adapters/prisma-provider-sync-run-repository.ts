@@ -10,7 +10,7 @@ import type {
   ProviderSyncRunRepository,
   ProviderSyncRunUpdate,
 } from '@poolmaster/shared/db';
-import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
+import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 import { toJsonValue } from './prisma-json-value';
@@ -172,13 +172,13 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
 
 /** What a run reads with its row (#2040): its Provider's name, and its event's id at the provider. */
 const RUN_RELATIONS = {
-  provider: { select: { name: true } },
+  provider: { select: { name: true, code: true } },
   sportEvent: { select: { providerMappings: { select: { providerId: true, externalId: true } } } },
   sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT },
 } as const;
 
 type RunRow = Omit<ProviderSyncRunRow, 'detailsJson'> & {
-  provider: { name: string };
+  provider: { name: string; code: ProviderCode };
   sportEvent: { providerMappings: Array<{ providerId: string; externalId: string }> } | null;
   sportLeague: SportLeagueSportRow | null;
 };
@@ -187,6 +187,7 @@ function toProviderSyncRun(row: RunRow): ProviderSyncRun {
   return {
     id: row.id,
     providerId: row.providerId,
+    providerCode: row.provider.code,
     providerName: row.provider.name,
     sport: row.sportLeague?.sport.sport ?? null,
     eventId: row.sportEvent?.providerMappings.find((mapping) => mapping.providerId === row.providerId)?.externalId ?? null,

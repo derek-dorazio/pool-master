@@ -45,7 +45,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Roster Twice ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
     const mappingId = await syncLeagueTo(prisma, league.id, 'nfl');
     const [seasonId] = await syncSeasonsTo(prisma, league.id, mappingId, [2026]);
-    const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+    const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true } });
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: league.id, code: 'QB', displayOrder: 1, isFieldEligible: true } });
     await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mappingId, providerCode: 'QB' } });
     const chiefs = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Kansas City Chiefs', participantType: ParticipantType.TEAM } });
@@ -93,7 +93,7 @@ describe('RESOLVE_MAPPED_PARTICIPANT_FINDINGS job', () => {
   it('[run-twice] a second run resolves nothing more, leaves the finding of an id not mapped open, and keeps no row of its try', async () => {
     const prisma = getPrisma();
     const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Mapped Twice ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
-    const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+    const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, code: true } });
     const findings = integrationSyncFindings(getAppPrisma());
     await findings.raise(['33', '99'].map((providerValue) => ({
       kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT,
@@ -105,7 +105,7 @@ describe('RESOLVE_MAPPED_PARTICIPANT_FINDINGS job', () => {
       providerValueName: null,
     })));
     const handler = resolveMappedParticipantFindingsJobHandler(findings);
-    const payload = { sportLeagueId: league.id, providerId: provider.id, externalIds: ['33'] };
+    const payload = { sportLeagueId: league.id, provider, externalIds: ['33'] };
 
     await expect(handler(payload)).resolves.toEqual({ changedCount: 1 });
 

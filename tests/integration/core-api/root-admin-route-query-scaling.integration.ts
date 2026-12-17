@@ -15,7 +15,6 @@ import {
   JobTrigger,
   MATCH_INITIAL_STATUS,
   ProviderCode,
-  providerSourceIdOf,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -75,7 +74,7 @@ import { DAY, get, okBody } from '../list-route-seeds';
 import { failedJob } from '../../support/failed-jobs';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -92,7 +91,7 @@ class ScalingProvider implements SportDataProvider {
   participants: ProviderParticipant[] = [];
   events: SportEvent[] = [];
 
-  constructor(readonly providerId: string, readonly providerName: string, readonly providerCode: ProviderCode) {}
+  constructor(readonly providerCode: ProviderCode, readonly providerName: string) {}
 
   hasReaderFor(): boolean {
     return true;
@@ -112,9 +111,9 @@ class ScalingProvider implements SportDataProvider {
 }
 
 // BALLDONTLIE's id, so the leagues synced from its seeded Provider row read as this provider's (#1997).
-const provider = new ScalingProvider(SYNCED_PROVIDER_ID, 'BALLDONTLIE', ProviderCode.BALLDONTLIE);
+const provider = new ScalingProvider(SYNCED_PROVIDER_CODE, 'BALLDONTLIE');
 /** A second provider, so the provider list shows two and a read per provider would show. */
-const tennisProvider = new ScalingProvider('scaling-tennis-provider', 'Scaling Tennis Provider', 'SCALING_FEED' as ProviderCode);
+const tennisProvider = new ScalingProvider('SCALING_FEED' as ProviderCode, 'Scaling Tennis Provider');
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -248,7 +247,7 @@ async function seedRateLimitedJobs() {
   // An event's job is its league's sync provider's, whether or not the event holds its own id there
   // (a Season slate's event holds none, #2338): both events' jobs are BALLDONTLIE's. The tennis
   // provider syncs no league, so it counts none.
-  await mapEventToProvider(prisma, events[0].id, { providerId: provider.providerId, externalId: `limited-${suffix}` });
+  await mapEventToProvider(prisma, events[0].id, { providerCode: provider.providerCode, externalId: `limited-${suffix}` });
   // The league's sync ran into the provider's rate limit and failed for good, as the job runner leaves it.
   await failedJob(getAppPrisma(), { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { of: 'ALL_SEASONS', sportLeagueId: sportLeague.id }, sportLeagueId: sportLeague.id, start: { trigger: JobTrigger.SYSTEM } }, JobErrorType.RATE_LIMITED);
   await prisma.backgroundJob.createMany({
@@ -914,7 +913,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       call: () => get('/api/v1/ingestion/providers', rootAdmin),
       rowsShown: (response) => {
         const { providers } = okBody(response, ProviderListResponseSchema);
-        expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [providerSourceIdOf(ProviderCode.POOLMASTER), 0]]);
+        expect(providers.map((summary) => [summary.providerCode, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerCode, 3], [ProviderCode.POOLMASTER, 0]]);
         return providers.length;
       },
       // The events' links read each event's provider ids, its slots and whether each is a test slot,

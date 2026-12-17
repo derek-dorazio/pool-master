@@ -1354,10 +1354,12 @@ export const enUS = {
     BRACKET_SEAT_FED_BY_PLAY_IN: 'That seat takes its play-in game\'s winner, so it can\'t hold a team of its own.',
     BRACKET_SEATS_SET_IN_FUTURE: 'The bracket cannot have been announced in the future.',
     BRACKET_SEED_GROUP_UNKNOWN: 'That region or conference is not one of this competition\'s.',
+    BUSY_TRY_AGAIN: 'We\'re busy saving something else here. Try again in a moment.',
     CHAMPIONSHIP_PROFILE_NOT_FOUND: 'That choice of which contests count is not one we offer.',
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand and cannot be re-settled.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
+    CONTEST_ALREADY_RUNNING: 'This league already runs a contest of this format on these games. To run another, set it up in a second league.',
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
@@ -1712,6 +1714,9 @@ export const enUS = {
    * context to extractErrorMessage. Placeholders take the sport's words from the screen.
    */
   errorContext: {
+    CONTEST_ALREADY_RUNNING: {
+      contestEvents: 'This league already runs a contest of this format on that event. Pick another event, or set the second one up in another league.',
+    },
     CONTEST_BRACKET_SINGLE_EVENT: {
       contestSetup: 'A bracket contest covers one tournament, so it can’t take another event.',
     },

@@ -25,7 +25,7 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 /** The provider the tour is synced from, under whose ids its imported events are kept (#2004). */
-const PROVIDER_ID = 'balldontlie';
+const PROVIDER_ID = ProviderCode.BALLDONTLIE;
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
@@ -90,7 +90,7 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
       const slate = providerSlate(size, year);
       await slotsFor(tour, sportLeagueSeasonId, slate);
       const { result: { created, skipped }, statements } = await recordStatements(() => sportEvents.importProviderSeason({
-        sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate,
+        sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate,
       }));
       expect([created.length, skipped.length]).toEqual([size, 0]);
       counts.push(statementCounts(statements));
@@ -116,7 +116,7 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
       const sportLeagueSeasonId = await fixtureSeasonId(getPrisma(), tour.id, year);
       const slate = providerSlate(size, year);
       await slotsFor(tour, sportLeagueSeasonId, slate);
-      const season = { sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId };
+      const season = { sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId };
       await sportEvents.importProviderSeason({ ...season, providerEvents: slate });
       // The provider moves every tournament a day later.
       const later = (at: Date) => new Date(at.getTime() + DAY);
@@ -155,7 +155,7 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
       }
       await tournamentsEventEach(tour.id);
       const { result: { created, unplacedNames }, statements } = await recordStatements(() => sportEvents.importProviderSeason({
-        sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate,
+        sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate,
       }));
       expect([created.length, unplacedNames.length]).toEqual([size, 0]);
       expect(created.every((summary) => summary.slots.length === 1)).toBe(true);
@@ -174,7 +174,7 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
     const sportLeagueSeasonId = await fixtureSeasonId(getPrisma(), tour.id, 2087);
     await slotsFor(tour, sportLeagueSeasonId, slate);
 
-    const { created } = await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate });
+    const { created } = await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: slate });
 
     expect(created.map(({ event }) => [event.name, event.providerMappings, event.status, event.roundCount])).toEqual(
       slate.map((providerEvent) => [providerEvent.name, [{ providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: providerEvent.externalId }], 'DRAFT', 4]),
@@ -194,10 +194,10 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
     const { sportEvents } = integrationSportEventServices();
     const sportLeagueSeasonId = await fixtureSeasonId(getPrisma(), tour.id, 2087);
     await slotsFor(tour, sportLeagueSeasonId, [expectDefined(linked), expectDefined(fresh)]);
-    await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: [expectDefined(linked)] });
+    await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: [expectDefined(linked)] });
     await sportEvents.createEvent({ seasonSlotIds: [await testSlotId(getPrisma(), tour.id, expectDefined(fresh).startDate)], name: expectDefined(fresh).name });
 
-    const result = await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerId: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: [expectDefined(linked), expectDefined(fresh)] });
+    const result = await sportEvents.importProviderSeason({ sportLeagueId: tour.id, sportLeagueSeasonId, providerCode: PROVIDER_ID, sportLeagueProviderMappingId: tour.sportLeagueProviderMappingId, providerEvents: [expectDefined(linked), expectDefined(fresh)] });
 
     expect(result.created.map(({ event }) => event.providerMappings.map((mapping) => mapping.externalId))).toEqual([[expectDefined(fresh).externalId]]);
     expect(result.skipped).toEqual([{ externalId: expectDefined(linked).externalId, name: expectDefined(linked).name, reason: 'ALREADY_LINKED' }]);

@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ACTIVITY_ATTENTION, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, BACKGROUND_JOB_KINDS, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
+import { ACTIVITY_ATTENTION, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ProviderCode, BACKGROUND_JOB_KINDS, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 
@@ -22,7 +22,7 @@ function build(jobs: BackgroundJob[] = []) {
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
   ]);
   const findEvents = jest.fn((ids: readonly string[]) => Promise.resolve(
-    [{ id: 'event-1', name: 'The Sentry', weekName: null, sportLeagueId: 'league-2', providerId: 'p' }].filter((event) => ids.includes(event.id)),
+    [{ id: 'event-1', name: 'The Sentry', weekName: null, sportLeagueId: 'league-2', providerCode: ProviderCode.BALLDONTLIE }].filter((event) => ids.includes(event.id)),
   ));
   const findLeagues = jest.fn((ids: readonly string[]) => Promise.resolve(
     [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],

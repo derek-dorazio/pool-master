@@ -1,13 +1,13 @@
 import type { PrismaClient } from '@prisma/client';
 import { ensureChampionshipYears } from './championship-years';
-import { ProviderCode, ProviderSyncKind, providerSourceIdOf } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { makeSeasonCurrent } from './current-season';
 
 /**
  * The provider id a league synced by `syncLeagueTo` reads as its sync provider, and its events
- * carry: BALLDONTLIE's adapter id, the only provider with a row (#1997).
+ * carry: BALLDONTLIE, the only provider with a row (#1997).
  */
-export const SYNCED_PROVIDER_ID = providerSourceIdOf(ProviderCode.BALLDONTLIE);
+export const SYNCED_PROVIDER_CODE = ProviderCode.BALLDONTLIE;
 
 /**
  * Turns a test sport league's event sync on (#1997): maps it to a provider league by its code (one

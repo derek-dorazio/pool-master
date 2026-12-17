@@ -12,7 +12,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, PrismaSlotKind, PrismaSlotPairing, SportEvent } from '@prisma/client';
 import { ensureChampionshipYears } from './championship-years';
-import { requireProviderCodeOfSourceId, Sport, type PeriodUnit } from '@poolmaster/shared/domain';
+import { type ProviderCode, Sport, type PeriodUnit } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 import { sportLeagueRowDefaults } from './league-profiles';
 import { sportPlay } from './sport-play';
@@ -273,11 +273,11 @@ export const FIXTURE_EDITION_EVENTS: Prisma.SportEventWhereInput = {
 };
 
 /**
- * The events the provider with this adapter id knows by `externalId` (#2004): through their
+ * The events the provider with this code knows by `externalId` (#2004): through their
  * provider mappings, since an event holds no provider id of its own.
  */
-export function providerEventWhere(providerId: string, externalId: string | Prisma.StringFilter): Prisma.SportEventWhereInput {
-  return { providerMappings: { some: { provider: { code: requireProviderCodeOfSourceId(providerId) }, externalId } } };
+export function providerEventWhere(providerCode: ProviderCode, externalId: string | Prisma.StringFilter): Prisma.SportEventWhereInput {
+  return { providerMappings: { some: { provider: { code: providerCode }, externalId } } };
 }
 
 /**
@@ -287,11 +287,11 @@ export function providerEventWhere(providerId: string, externalId: string | Pris
  */
 export async function feedScopeOf(
   prisma: Pick<PrismaClient, 'sportEvent' | 'provider'>,
-  detail: { providerId: string; externalId: string },
+  detail: { providerCode: ProviderCode; externalId: string },
 ): Promise<{ sportEventId: string; providerRowId: string }> {
   const [event, provider] = await Promise.all([
-    prisma.sportEvent.findFirst({ where: providerEventWhere(detail.providerId, detail.externalId), select: { id: true } }),
-    prisma.provider.findUniqueOrThrow({ where: { code: requireProviderCodeOfSourceId(detail.providerId) }, select: { id: true } }),
+    prisma.sportEvent.findFirst({ where: providerEventWhere(detail.providerCode, detail.externalId), select: { id: true } }),
+    prisma.provider.findUniqueOrThrow({ where: { code: detail.providerCode }, select: { id: true } }),
   ]);
   return { sportEventId: event?.id ?? randomUUID(), providerRowId: provider.id };
 }
@@ -305,7 +305,7 @@ export async function feedScopeOf(
 export async function mapEventToProvider(
   prisma: Pick<PrismaClient, 'sportEvent' | 'providerLeague' | 'sportLeagueProviderMapping' | 'sportEventProviderMapping'>,
   sportEventId: string,
-  ref: { providerId: string; externalId: string },
+  ref: { providerCode: ProviderCode; externalId: string },
   providerLeagueCode = 'pga',
 ): Promise<void> {
   const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({
@@ -313,7 +313,7 @@ export async function mapEventToProvider(
     select: { sportLeagueId: true },
   });
   const providerLeague = await prisma.providerLeague.findFirstOrThrow({
-    where: { code: providerLeagueCode, provider: { code: requireProviderCodeOfSourceId(ref.providerId) } },
+    where: { code: providerLeagueCode, provider: { code: ref.providerCode } },
     select: { id: true, providerId: true },
   });
   const leagueMapping = await prisma.sportLeagueProviderMapping.upsert({
@@ -337,7 +337,7 @@ export async function mapEventToProvider(
 export async function linkedProviderEvent(
   prisma: PrismaClient,
   input: {
-    providerId: string;
+    providerCode: ProviderCode;
     externalId: string;
     name: string;
     startDate: Date;
@@ -358,7 +358,7 @@ export async function linkedProviderEvent(
   const seasonSlotId = await seasonSlotOfDefinition(prisma, edition, await keyedSlotDefinitionId(prisma, edition.sportLeagueId, key), {
     isTestData: false, label: key, dates: { startsAt: input.startDate, endsAt: null },
   });
-  const providerRef = { providerId: input.providerId, externalId: input.externalId };
+  const providerRef = { providerCode: input.providerCode, externalId: input.externalId };
   const event = await createEventOnSlots(prisma, { ...edition, name: input.name, seasonSlotIds: [seasonSlotId], rounds: LINKED_EVENT_ROUNDS, ...(input.asTheSyncMakesIt === true && { providerRef }) });
   if (input.asTheSyncMakesIt !== true) await mapEventToProvider(prisma, event.id, providerRef);
   return event;

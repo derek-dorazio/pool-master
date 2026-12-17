@@ -24,7 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { providerRowOf, type ProviderCode, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
@@ -49,7 +49,7 @@ export class LiveScoreValidationError extends Error {
 export interface LiveScorePublisherDeps {
   /** What the event's scoring family writes through (#3004); the publisher reads its event through `sportEvents`. */
   ports: LiveScoreWritePorts;
-  providerId: string;
+  providerCode: ProviderCode;
   /** The Provider row the event's feed scope joined (#3406): what its findings are raised against. */
   providerRowId: string;
   /** What follows the changes a family's writer makes (#1946): the app's one map. */
@@ -134,7 +134,7 @@ export async function publishLiveScoreUpdate(
     deps.logger?.error(
       {
         action: 'liveScore.publish.validationFailed',
-        data: { providerId: deps.providerId, issues: parsed.error.issues },
+        data: { providerCode: deps.providerCode, issues: parsed.error.issues },
       },
       'Rejected LiveScoreResult that failed schema validation',
     );
@@ -151,7 +151,7 @@ export async function publishLiveScoreUpdate(
     deps.logger?.warn(
       {
         action: 'liveScore.publish.unknownSportEvent',
-        data: { providerId: deps.providerId, sportEventId: scope.sportEventId, category: validated.category },
+        data: { providerCode: deps.providerCode, sportEventId: scope.sportEventId, category: validated.category },
       },
       'Skipping live-score persistence — the event the sync is about is gone',
     );
@@ -173,7 +173,7 @@ export async function publishLiveScoreUpdate(
     deps.logger?.warn(
       {
         action: 'liveScore.publish.eventNotInProgress',
-        data: { providerId: deps.providerId, sportEventId: sportEvent.id, status: sportEvent.status },
+        data: { providerCode: deps.providerCode, sportEventId: sportEvent.id, status: sportEvent.status },
       },
       'Skipping live-score persistence — the event takes no scores now',
     );
@@ -200,7 +200,7 @@ export async function publishLiveScoreUpdate(
       {
         action: 'liveScore.publish.categoryNotAccepted',
         data: {
-          providerId: deps.providerId,
+          providerCode: deps.providerCode,
           sportEventId: sportEvent.id,
           sport: sportEvent.sport,
           category: validated.category,
@@ -228,10 +228,10 @@ export async function publishLiveScoreUpdate(
     // unit (#3005), so there the scores stay and the retry writes them again unchanged.
     await deps.findings.raiseUnmappedParticipants({
       sportLeagueId: sportEvent.sportLeagueId,
-      providerRowId: deps.providerRowId,
+      provider: providerRowOf(deps),
       participants: (written.unmappedExternalIds ?? []).map((externalId) => ({ externalId, name: null })),
     });
-    await deps.findings.raiseOfProvider(deps.providerRowId, (written.gameFindings ?? []).map((finding) => ({
+    await deps.findings.raiseOfProvider(providerRowOf(deps), (written.gameFindings ?? []).map((finding) => ({
       ...finding,
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: sportEvent.sportLeagueId,
@@ -240,14 +240,14 @@ export async function publishLiveScoreUpdate(
     })));
     const resolved = written.resolvedGameFindings ?? [];
     for (const kind of new Set(resolved.map((finding) => finding.kind))) {
-      await deps.findings.resolveOfEventValuesOfProvider(deps.providerRowId, {
+      await deps.findings.resolveOfEventValuesOfProvider(providerRowOf(deps), {
         kind,
         sportLeagueId: sportEvent.sportLeagueId,
         sportEventId: sportEvent.id,
         providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
       });
     }
-    await deps.findings.raiseOverrideFlags(deps.providerRowId, {
+    await deps.findings.raiseOverrideFlags(providerRowOf(deps), {
       sportLeagueId: sportEvent.sportLeagueId,
       sportEventId: sportEvent.id,
       flags: written.overrideFlags ?? [],

@@ -2,7 +2,7 @@ import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '..
 import { legacyMatch } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind, ProviderCode } from '@poolmaster/shared/domain';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -448,7 +448,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     const sportLeague = store.addSportLeague(sport.id);
     const event = store.addSlottedEvent({
       sportLeagueId: sportLeague.id, sport: Sport.BASKETBALL, status: SportEventStatus.DRAFT,
-      providerRef: { providerId: 'balldontlie', externalId: 'nba-playoffs' }, syncProviderId: 'balldontlie',
+      providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: 'nba-playoffs' }, syncProviderCode: ProviderCode.BALLDONTLIE,
     });
     const service = calledVia(new SportEventParticipantService({
       now: () => new Date(),

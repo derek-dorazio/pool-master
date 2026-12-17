@@ -107,6 +107,14 @@ college football and golf files 1 to 2 each. A new league or row
 aims for 5 to 10 minutes. A row file that nears 15 minutes of its own
 work splits into two files.
 
+## Unit durations
+
+The harness reads the server's own log lines (at `info`, whatever `SEASON_LOG_LEVEL` shows) and,
+when a run stops, prints two tables (`unit-durations.ts`, #3071): the longest unit of work per job
+type, and how many units ended in a lock timeout, as a lock read (`BUSY_TRY_AGAIN`) or as a model
+call (a 500). It is a report, not a gate: a job type over 60 seconds gets a ticket to split it by
+fan-out, and a model call in the second table gets a `RowLocks` read at the start of its unit.
+
 ## Coverage
 
 `coverage.season.ts` reads every contest type the feed leagues' setups offer, through the API from

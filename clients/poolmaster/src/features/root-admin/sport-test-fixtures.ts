@@ -254,7 +254,7 @@ export function providerSettingsFixture(overrides: Partial<ProviderSettingsDto> 
 /** BALLDONTLIE on the provider list, running, with its row. */
 export function providerSummaryFixture(overrides: Partial<ProviderSummaryDto> = {}): ProviderSummaryDto {
   return {
-    providerId: 'balldontlie',
+    providerCode: 'BALLDONTLIE',
     providerName: 'BALLDONTLIE',
     status: 'HEALTHY',
     errorRate: 0.004,
@@ -283,7 +283,6 @@ export function providerMappingFixture(overrides: Partial<SportLeagueProviderMap
     providerLeagueName: 'PGA TOUR',
     providerCode: 'BALLDONTLIE',
     providerName: 'BALLDONTLIE',
-    providerId: 'balldontlie',
     ...overrides,
   };
 }

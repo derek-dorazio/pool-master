@@ -10,18 +10,17 @@
  * holds a provider's id and no job parses one. The Provider row it reads is the job's own column (#2040).
  */
 
-import type { FastifyBaseLogger } from 'fastify';
-import type { Clock } from '../../core/clock';
-import type { ProviderSyncRunRepository, SportEventRepository } from '@poolmaster/shared/db';
-import {
+import { type ProviderCode,
   eventFeedRef,
   feedEventIdOf,
   JobTrigger,
   ProviderSyncKind,
   ProviderSyncRunStatus,
   type BackgroundJobOutcome,
-  type Sport,
-} from '@poolmaster/shared/domain';
+  type Sport } from '@poolmaster/shared/domain';
+import type { FastifyBaseLogger } from 'fastify';
+import type { Clock } from '../../core/clock';
+import type { ProviderSyncRunRepository, SportEventRepository } from '@poolmaster/shared/db';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { jobDeferredUntilOf } from '../background-jobs/job-error-type';
@@ -71,10 +70,10 @@ export class EventSyncJobs {
     const feedRef = eventFeedRef(event, kind);
     if (feedRef === undefined) throw new PermanentBackgroundJobError(`Sport event ${event.id}'s ${kind} is synced by no provider any more`);
     // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
-    const feedScope = await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId, kind);
+    const feedScope = await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerCode, kind);
     const eventId = feedEventIdOf(feedRef, feedScope);
     if (eventId === null) throw new PermanentBackgroundJobError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by`);
-    const scope = { sport: event.sport, providerId: feedRef.providerId, eventId };
+    const scope = { sport: event.sport, providerCode: feedRef.providerCode, eventId };
     const feed = async () => this.deps.feeds.runEventSync({ ...scope, sportEventId: event.id, scope: feedScope, kinds: [kind] });
 
     if (payload.of === EventSyncOf.SUBMITTED_RUN) {
@@ -95,7 +94,7 @@ export class EventSyncJobs {
     const normalizedRequest = this.normalized(context.trigger, { ...scope, kind });
     const syncRun = deferred ?? (await this.deps.syncRunLedger.createSubmissions({
       normalizedRequest,
-      providerId: feedRef.providerId,
+      providerCode: feedRef.providerCode,
       submittedAt: this.now(),
       trigger: context.trigger,
       backgroundJobId: context.jobId,
@@ -118,7 +117,7 @@ export class EventSyncJobs {
     syncRunId: string,
     feed: () => Promise<IngestionJobRecord[]>,
     context: Pick<BackgroundJobContext, 'jobId' | 'attempt'>,
-    scope: Record<string, string>,
+    scope: Record<string, unknown>,
   ): Promise<BackgroundJobOutcome> {
     const syncRun = (await this.deps.syncRuns.findManyByIds([syncRunId])).at(0);
     if (syncRun?.status === ProviderSyncRunStatus.IN_PROGRESS && context.attempt > 1) {
@@ -143,12 +142,12 @@ export class EventSyncJobs {
   }
 
   /** The sync request a scheduled or webhook job records: the schedule's or the webhook's, by its trigger. */
-  private normalized(trigger: JobTrigger, scope: { sport: Sport; providerId: string; eventId: string; kind: EventSyncKind }): NormalizedSyncRequest {
+  private normalized(trigger: JobTrigger, scope: { sport: Sport; providerCode: ProviderCode; eventId: string; kind: EventSyncKind }): NormalizedSyncRequest {
     const webhook = trigger === JobTrigger.WEBHOOK;
     return this.syncOrchestrator.normalizeRequest({
       source: webhook ? 'WEBHOOK' : 'SCHEDULED',
       actor: { type: 'SYSTEM', name: webhook ? 'webhook' : 'scheduler' },
-      scope: { type: 'EVENT', sport: scope.sport, providerId: scope.providerId, eventId: scope.eventId, kinds: [scope.kind] },
+      scope: { type: 'EVENT', sport: scope.sport, providerCode: scope.providerCode, eventId: scope.eventId, kinds: [scope.kind] },
     });
   }
 }

@@ -22,8 +22,7 @@ import {
   StartPrecision,
   StartWatchAction,
   StartWatchHorizon,
-  StartWatchState,
-} from '@poolmaster/shared/domain';
+  StartWatchState, ProviderCode } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
@@ -74,7 +73,7 @@ async function syncedLeague({ active = true }: { active?: boolean } = {}): Promi
 async function eventStarting(sportLeagueId: string, startsAt: Date | null) {
   const prisma = getPrisma();
   const event = await linkedProviderEvent(prisma, {
-    providerId: 'balldontlie', externalId: `starts-${randomUUID()}`, name: 'Starts Open', startDate: startsAt ?? at(-30 * 24 * HOUR), sportLeagueId,
+    providerCode: ProviderCode.BALLDONTLIE, externalId: `starts-${randomUUID()}`, name: 'Starts Open', startDate: startsAt ?? at(-30 * 24 * HOUR), sportLeagueId,
   });
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
   if (startsAt === null) {

@@ -42,11 +42,6 @@ export interface SportLeagueProviderMapping {
    * window a sync of this mapping keeps reading a final Game's box score or an event's scores in.
    */
   providerLeagueStatCorrectionHours: number;
-  /**
-   * The provider's adapter id, as its feed's events and participants name it, read through
-   * `providerSourceIdOf`.
-   */
-  providerId: string;
 }
 
 /**

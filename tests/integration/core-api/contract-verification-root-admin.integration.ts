@@ -123,7 +123,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { RecordingCdnInvalidator } from '../../support/recording-cdn-invalidator';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
-import { SYNCED_PROVIDER_ID, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
@@ -165,9 +165,8 @@ function emptyLiveScorePersistenceResult() {
 }
 
 class OperationalContractProvider implements SportDataProvider {
-  providerId = 'balldontlie';
+  providerCode: ProviderCode = ProviderCode.BALLDONTLIE;
   providerName = 'Contract Provider';
-  readonly providerCode = ProviderCode.BALLDONTLIE;
 
   hasReaderFor(): boolean {
     return true;
@@ -178,7 +177,7 @@ class OperationalContractProvider implements SportDataProvider {
       {
         externalId: 'event-1',
         idKind: ProviderEventIdKind.EVENT,
-        providerId: this.providerId,
+        providerCode: this.providerCode,
         sport: 'GOLF',
         name: 'Contract Masters',
         venue: 'Contract National',
@@ -199,7 +198,7 @@ class OperationalContractProvider implements SportDataProvider {
     return {
       externalId: 'event-1',
       idKind: ProviderEventIdKind.EVENT,
-      providerId: this.providerId,
+      providerCode: this.providerCode,
       sport: 'GOLF',
       name: 'Contract Masters',
       venue: 'Contract National',
@@ -211,7 +210,7 @@ class OperationalContractProvider implements SportDataProvider {
       participants: [
         {
           externalId: 'golfer-1',
-          providerId: this.providerId,
+          providerCode: this.providerCode,
           sport: 'GOLF',
           name: 'Avery Hart',
           firstName: 'Avery',
@@ -221,7 +220,7 @@ class OperationalContractProvider implements SportDataProvider {
         },
         {
           externalId: 'golfer-2',
-          providerId: this.providerId,
+          providerCode: this.providerCode,
           sport: 'GOLF',
           name: 'Brooke Vale',
           firstName: 'Brooke',
@@ -239,7 +238,7 @@ class OperationalContractProvider implements SportDataProvider {
 }
 
 class EmptyDiagnosticsProvider extends OperationalContractProvider implements ProviderPayloadDiagnostics {
-  override providerId = 'balldontlie';
+  override providerCode = ProviderCode.BALLDONTLIE;
   override providerName = 'Empty Diagnostics Provider';
   private payloads: ProviderPayloadCapture[] = [];
 
@@ -280,7 +279,7 @@ class EmptyDiagnosticsProvider extends OperationalContractProvider implements Pr
 class TourSlateContractProvider extends OperationalContractProvider {
   constructor(private readonly tour: string) {
     super();
-    this.providerId = SYNCED_PROVIDER_ID;
+    this.providerCode = SYNCED_PROVIDER_CODE;
   }
 
   override async getUpcomingEvents(): Promise<SportEvent[]> {
@@ -288,7 +287,7 @@ class TourSlateContractProvider extends OperationalContractProvider {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
-      return { externalId, idKind: ProviderEventIdKind.EVENT, providerId: this.providerId, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }], providerLeagueCode };
+      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }], providerLeagueCode };
     };
     return [
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
@@ -314,7 +313,7 @@ async function syncedEvent(
   const tour = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: sport.id, name: `Contract Sync Tour ${randomUUID()}` } });
   await syncLeagueTo(prisma, tour.id, 'pga');
   const event = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma, { sportLeagueId: tour.id })), name: `Contract Sync ${externalId}`, status, slots: [slot] });
-  await mapEventToProvider(prisma, event.id, { providerId: 'balldontlie', externalId });
+  await mapEventToProvider(prisma, event.id, { providerCode: ProviderCode.BALLDONTLIE, externalId });
   return event;
 }
 
@@ -566,7 +565,7 @@ describe('Contract verification (root admin)', () => {
           changedCount: 1,
           detailsJson: {
             jobPayload: {
-              jobType: 'EVENT_PARTICIPANTS_SYNC', providerId: 'balldontlie', sport: 'GOLF',
+              jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: 'GOLF',
               status: 'COMPLETED', recordsProcessed: 42, errors: 0, errorLog: [],
             },
             writeDiagnostics: {
@@ -860,7 +859,7 @@ describe('Contract verification (root admin)', () => {
     });
 
     const contractEvent = await createSlottedEvent(getPrisma(), { ...(await freshEventEdition(getPrisma())), name: 'Contract Masters', venue: 'Contract National', location: 'Augusta, GA', status: 'SCHEDULED', slots: [{ startsAt: new Date('2026-04-10T15:00:00.000Z'), endsAt: new Date('2026-04-14T21:00:00.000Z') }] });
-    await mapEventToProvider(getPrisma(), contractEvent.id, { providerId: 'balldontlie', externalId: 'event-1' });
+    await mapEventToProvider(getPrisma(), contractEvent.id, { providerCode: ProviderCode.BALLDONTLIE, externalId: 'event-1' });
 
     await getPrisma().providerSyncRun.upsert({
       where: {
@@ -910,8 +909,8 @@ describe('Contract verification (root admin)', () => {
       expect(providersRes.statusCode).toBe(200);
       expect(ProviderListResponseSchema.safeParse(providersRes.json()).success).toBe(true);
       // BALLDONTLIE's row lists too, not running here (#1997): the registered provider is found by its id.
-      expect(providersRes.json<ProviderListResponse>().providers.find((summary) => summary.providerId === 'balldontlie')).toMatchObject({
-        providerId: 'balldontlie',
+      expect(providersRes.json<ProviderListResponse>().providers.find((summary) => summary.providerCode === ProviderCode.BALLDONTLIE)).toMatchObject({
+        providerCode: ProviderCode.BALLDONTLIE,
         status: 'HEALTHY',
         // Its events are those of the leagues it syncs (#2614), and no league here selects it.
         activeEventCount: 0,

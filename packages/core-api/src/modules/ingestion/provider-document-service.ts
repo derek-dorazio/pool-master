@@ -174,7 +174,7 @@ export class ProviderDocumentService {
       loadedAt: this.deps.now(),
     }, jobs);
     // The load a league was overdue for has come.
-    const overdueResolved = await this.deps.findings.resolveLoadOverdueOfLoad(provider.id, { sportLeagueIds, syncKind: document.kind });
+    const overdueResolved = await this.deps.findings.resolveLoadOverdueOfLoad(provider, { sportLeagueIds, syncKind: document.kind });
     this.deps.jobs.queued();
     this.deps.logger?.info(
       { action: 'ingestion.providerDocument.loaded', providerCode: provider.code, providerLeagueCode: league.code, kind: document.kind, providerDocumentId: stored.id, syncsQueued: jobs.length, overdueResolved, gamesNotHeld },

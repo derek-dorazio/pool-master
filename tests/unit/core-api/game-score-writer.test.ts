@@ -93,7 +93,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     .filter((id) => !unmappedTeams.includes(id))
     .map((externalId): ParticipantProviderMapping => ({
       id: `map-${externalId}`, participantId: externalId.replace('bdl-', 'p-'), sportLeagueId: 'league-nfl', participantType: ParticipantType.TEAM,
-      providerId: 'balldontlie', providerName: providerCode, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW,
+      providerId: 'provider-bdl', providerName: providerCode, externalId, mappedAt: NOW, createdAt: NOW, updatedAt: NOW,
     })));
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();
@@ -108,7 +108,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     applySync,
   };
   const deps: GameScoreWriterDeps = {
-    providerId: 'balldontlie',
+    providerCode: ProviderCode.BALLDONTLIE,
     matches: { findBySportEvent: jest.fn(async () => matches), applyStatuses: async (statuses: readonly MatchStatusWrite[], jobs: readonly BackgroundJobRequest[] = []) => { statusJobs.push([...jobs]); await applyStatuses(statuses); } },
     games,
     eventParticipants: { findByIds },
@@ -139,7 +139,7 @@ describe('writeGameScores', () => {
     expect(result).toMatchObject({ updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0 });
     expect(result.writeDiagnostics.summary).toMatchObject({ total: 1, updated: 1 });
     expect(result.writeDiagnostics.rows[0]).toMatchObject({
-      entityType: 'SportEventRoundMatch', disposition: 'UPDATED', providerId: 'balldontlie', externalId: 'g1', internalId: 'm1', name: 'Round 1 match 1',
+      entityType: 'SportEventRoundMatch', disposition: 'UPDATED', providerCode: ProviderCode.BALLDONTLIE, externalId: 'g1', internalId: 'm1', name: 'Round 1 match 1',
       // Side 1 is the away team (Buffalo), side 2 the home team (Kansas City).
       before: { winnerSideNumber: null, sides: [{ sideNumber: 1, score: null, shootoutScore: null }, { sideNumber: 2, score: null, shootoutScore: null }] },
       after: { winnerSideNumber: 2, sides: [{ sideNumber: 1, score: 24, shootoutScore: null, homeAway: HomeAway.AWAY }, { sideNumber: 2, score: 27, shootoutScore: null, homeAway: HomeAway.HOME }] },

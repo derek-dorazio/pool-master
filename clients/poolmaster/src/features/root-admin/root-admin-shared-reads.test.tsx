@@ -48,10 +48,10 @@ describe('useProvidersQuery', () => {
   beforeEach(() => listProvidersMock.mockReset());
 
   it('reads the provider list', async () => {
-    listProvidersMock.mockResolvedValue({ data: { providers: [{ providerId: 'mock' }] } });
+    listProvidersMock.mockResolvedValue({ data: { providers: [{ providerCode: 'TEST_DATA' }] } });
     const { result } = renderHook(() => useProvidersQuery(), { wrapper: wrapperFor(newClient()) });
 
-    await waitFor(() => expect(result.current.data).toEqual([{ providerId: 'mock' }]));
+    await waitFor(() => expect(result.current.data).toEqual([{ providerCode: 'TEST_DATA' }]));
   });
 
   it('reads nothing while the page says it does not need the providers', () => {

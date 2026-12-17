@@ -136,7 +136,7 @@ export class ProviderDocumentScopes {
       throw new ProviderDocumentReadError(`Sport event ${sportEventId} was not found in ${league.name}.`, 'SPORT_EVENT_NOT_FOUND');
     }
     const feedRef = eventFeedRef(event, syncKind);
-    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerId, syncKind));
+    const eventReadId = feedRef === undefined ? null : feedEventIdOf(feedRef, await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerCode, syncKind));
     return eventReadId === null ? null : { syncKind, eventReadId };
   }
 

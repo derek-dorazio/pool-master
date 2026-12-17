@@ -5,6 +5,7 @@
  * the server is stopped, and `moveSeasonToNow`.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import readline from 'node:readline';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { PrismaClient } from '@prisma/client';
 import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
 import { z } from 'zod';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
+import { LOG_LEVELS, unitDurations } from './unit-durations';
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const CORE_API = path.join(ROOT, 'packages', 'core-api');
@@ -87,7 +89,8 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
     // Jobs a sweep queues from the test process wake no runner: the poll finds them.
     BACKGROUND_JOB_POLL_MS: '500',
     OPENAPI_EXPORT: 'false',
-    LOG_LEVEL: process.env['SEASON_LOG_LEVEL'] ?? 'warn',
+    // Info, so the unit durations are read (#3071); only lines at `SEASON_LOG_LEVEL` are shown.
+    LOG_LEVEL: 'info',
     APP_BASE_URL: 'http://app.season.test',
     EMAIL_PROVIDER: 'smtp',
     SMTP_HOST: '127.0.0.1',
@@ -102,7 +105,16 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
   };
   delete env['BALLDONTLIE_API_KEY'];
   if (options.apiKey !== undefined) env['BALLDONTLIE_API_KEY'] = options.apiKey;
-  const child: ChildProcess = spawn(process.execPath, ['-r', 'ts-node/register/transpile-only', path.join(__dirname, 'server.ts')], { cwd: ROOT, env, stdio: 'inherit' });
+  const child: ChildProcess = spawn(process.execPath, ['-r', 'ts-node/register/transpile-only', path.join(__dirname, 'server.ts')], { cwd: ROOT, env, stdio: ['inherit', 'pipe', 'inherit'] });
+  const shownFrom = LOG_LEVELS.get(process.env['SEASON_LOG_LEVEL'] ?? 'warn') ?? 40;
+  if (child.stdout) {
+    readline.createInterface({ input: child.stdout }).on('line', (line) => {
+      unitDurations.record(line);
+      // The app writes its level by name ("level":"INFO").
+      const level = /^\{"level":"(\w+)"/.exec(line)?.[1];
+      if (level === undefined || (LOG_LEVELS.get(level.toLowerCase()) ?? 0) >= shownFrom) process.stdout.write(`${line}\n`);
+    });
+  }
   const exited = new Promise<number | null>((resolve) => child.once('exit', resolve));
 
   const started = Date.now();

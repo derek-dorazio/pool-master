@@ -24,7 +24,7 @@ import type {
   User,
 } from '@poolmaster/shared/domain/types';
 import type { CupContest, EventSyncedLeague, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
-import type { ContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
+import type { LeagueContestOffering } from '../../packages/core-api/src/modules/contest-management/offerings';
 import type { SportEventTierGroup } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
   BracketLeaderboardResponse,
@@ -126,7 +126,6 @@ export function buildProviderMapping(overrides: Partial<SportLeagueProviderMappi
     providerSyncStart: ProviderSyncStart.SCHEDULED,
     providerHasPlayerStats: true,
     providerLeagueStatCorrectionHours: 72,
-    providerId: 'balldontlie',
     ...overrides,
   };
 }
@@ -308,14 +307,14 @@ export function buildPayoutConfig(overrides: Partial<PayoutConfig> = {}): Payout
 /**
  * A sport event as the event reads return it: a scheduled golf event on its Season, with the
  * sport's play and one slot unless the test gives its own. Derived fields (`roundCount`,
- * `slotDefinitions`) take what a fresh synced event reads with. An event given a `syncProviderId`
+ * `slotDefinitions`) take what a fresh synced event reads with. An event given a `syncProviderCode`
  * and no `kindSyncProviders` reads every sync kind from that provider, as a league whose syncs all
  * read one provider does (#3288).
  */
 export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
   const sport = overrides.sport ?? Sport.GOLF;
   return {
-    kindSyncProviders: eventSyncedBy(overrides.syncProviderId),
+    kindSyncProviders: eventSyncedBy(overrides.syncProviderCode),
     id: nextId(),
     providerMappings: [],
     sport,
@@ -338,8 +337,8 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
 }
 
 /** An event's provider of every sync kind (#3288): one provider for them all, or none. */
-export function eventSyncedBy(providerId: string | undefined): SportEvent['kindSyncProviders'] {
-  return providerId === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerId }));
+export function eventSyncedBy(providerCode: ProviderCode | undefined): SportEvent['kindSyncProviders'] {
+  return providerCode === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerCode }));
 }
 
 /** A sport row: its URL segment and display order are the sport's own, as its reference row has them. */
@@ -496,7 +495,8 @@ export function buildCupContest(overrides: Partial<CupContest> = {}): CupContest
 export function buildProviderSyncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
   return {
     id: nextId(),
-    providerId: 'balldontlie',
+    providerId: 'provider-bdl',
+    providerCode: ProviderCode.BALLDONTLIE,
     providerName: 'BALLDONTLIE',
     sport: null,
     eventId: null,
@@ -657,7 +657,8 @@ export function buildSportEventTierGroup(overrides: Partial<SportEventTierGroup>
  * A tiered template's offering on one golf slot as the contest pickers list it: open, no teams,
  * scored by its template's default.
  */
-export function buildContestOffering(overrides: Partial<ContestOffering> = {}): ContestOffering {
+/** An offering as one league sees it, running no contest of it unless overridden (#3460). */
+export function buildContestOffering(overrides: Partial<LeagueContestOffering> = {}): LeagueContestOffering {
   return {
     templateId: 'template-1',
     contestType: ContestType.TIERED,
@@ -673,6 +674,7 @@ export function buildContestOffering(overrides: Partial<ContestOffering> = {}): 
     opening: ContestOpening.OPEN,
     openingReason: null,
     teams: [],
+    existingContestId: null,
     ...overrides,
   };
 }

@@ -1,7 +1,4 @@
-import type { Clock } from '../../../core/clock';
-import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunUpdate } from '@poolmaster/shared/db';
-import {
+import { type ProviderCode,
   IngestionJobStatus,
   type ProviderSyncRunOutcome,
   ProviderSyncFindingKind,
@@ -10,13 +7,14 @@ import {
   type JobTrigger,
   type BackgroundJobRequest,
   type ProviderSyncRun,
-  requireProviderCodeOfSourceId,
   SYNC_RUN_COMPLETE,
   SYNC_RUN_DEFER,
   SYNC_RUN_FAIL,
   SYNC_RUN_PROGRESS,
-  SYNC_RUN_START,
-} from '@poolmaster/shared/domain';
+  SYNC_RUN_START } from '@poolmaster/shared/domain';
+import type { Clock } from '../../../core/clock';
+import type { FastifyBaseLogger } from 'fastify';
+import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunUpdate } from '@poolmaster/shared/db';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
 import { syncChangedRows, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
@@ -315,7 +313,7 @@ export class ProviderSyncRunLedger {
         kind,
         sportLeagueId: syncRun.sportLeagueId,
         sportEventId: syncRun.sportEventId,
-        providerId: syncRun.providerId,
+        provider: { id: syncRun.providerId, code: syncRun.providerCode },
         found,
       });
     } catch (error) {
@@ -426,7 +424,7 @@ function toJsonSafeErrorPayload(error: unknown): Record<string, unknown> {
 function toSerializableJob(job: IngestionJobRecord): Record<string, unknown> {
   return {
     jobType: job.jobType,
-    providerId: job.providerId,
+    providerCode: job.providerCode,
     sport: job.sport,
     eventExternalId: job.eventExternalId,
     status: job.status,
@@ -455,7 +453,7 @@ const EVENT_CHECK_OF_SYNC_KIND: Readonly<Partial<Record<ProviderSyncKind, { kind
 
 interface SubmissionInput {
   normalizedRequest: NormalizedSyncRequest;
-  providerId: string;
+  providerCode: ProviderCode;
   submittedAt: Date;
   /** What started the runs (#1861): the job's trigger when a job runs them, else the request's or the schedule's. */
   trigger: JobTrigger;
@@ -471,7 +469,7 @@ function submissionRuns(input: SubmissionInput): ProviderSyncRunCreate[] {
   const { sport, kinds } = input.normalizedRequest.scope;
   return kinds.map((kind) => {
     return {
-      providerCode: requireProviderCodeOfSourceId(input.providerId),
+      providerCode: input.providerCode,
       sport,
       kind,
       trigger: input.trigger,

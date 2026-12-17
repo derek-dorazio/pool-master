@@ -141,6 +141,15 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('ParticipantProviderMappingRepository.findProvider', () => {
+      it('answers the Provider row of the id named with its code, and none for an id no row has', async () => {
+        const w = world();
+        const row = TEST_PROVIDER_ROWS.POOLMASTER;
+        expect(await w.mappings.findProvider(row.id)).toEqual({ id: row.id, code: ProviderCode.POOLMASTER });
+        expect(await w.mappings.findProvider(randomUUID())).toBeNull();
+      });
+    });
+
     describe('ParticipantProviderMappingRepository.bind', () => {
       it('moves a feed id already bound in the league to the participant now named, keeping the one mapping row', async () => {
         const w = world();
@@ -438,9 +447,9 @@ describeRepositoryContract<SportEventsWorld>(
         const mine = [...due, ...notDue];
         const found = (await w.events.findAutoReleaseCandidates(NOW, at(7))).filter((candidate) => mine.includes(candidate.id));
         expect(found.map((candidate) => candidate.id)).toEqual([...due].sort(byText));
-        expect(found.map(({ syncProviderId, autoReleaseDaysBeforeStart }) => ({ syncProviderId, autoReleaseDaysBeforeStart }))).toEqual([
-          { syncProviderId: SOURCE, autoReleaseDaysBeforeStart: 7 },
-          { syncProviderId: SOURCE, autoReleaseDaysBeforeStart: 7 },
+        expect(found.map(({ syncProviderCode, autoReleaseDaysBeforeStart }) => ({ syncProviderCode, autoReleaseDaysBeforeStart }))).toEqual([
+          { syncProviderCode: SOURCE, autoReleaseDaysBeforeStart: 7 },
+          { syncProviderCode: SOURCE, autoReleaseDaysBeforeStart: 7 },
         ]);
       });
     });

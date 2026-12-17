@@ -126,7 +126,7 @@ async function cleanupTickData(): Promise<void> {
 async function linkedEventStarting(league: SyncedLeagueRef, startsAt: Date, endsAt: Date | null = null) {
   const prisma = getPrisma();
   const event = await linkedProviderEvent(prisma, {
-    providerId: 'balldontlie', externalId: `tick-${randomUUID()}`, name: 'Tick Open', startDate: startsAt, sportLeagueId: league.sportLeagueId,
+    providerCode: ProviderCode.BALLDONTLIE, externalId: `tick-${randomUUID()}`, name: 'Tick Open', startDate: startsAt, sportLeagueId: league.sportLeagueId,
   });
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
   // The sync dates both ends from the slot's kickoffs: with no end given, it ends at its one kickoff.
@@ -490,7 +490,7 @@ describe('one sync tick', () => {
     await lastScoresRun(notified);
     const polledLive = await lastScoresRun(polled);
 
-    await tick(new Map([['balldontlie', { pollIntervalMs: 10 * MINUTE, roundPollIntervalMs: 10 * MINUTE }]])).tick();
+    await tick(new Map([[ProviderCode.BALLDONTLIE, { pollIntervalMs: 10 * MINUTE, roundPollIntervalMs: 10 * MINUTE }]])).tick();
 
     const queuedScores = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_SCORES, status: 'QUEUED' }, select: { sportEventId: true } });
     expect(queuedScores).toEqual([{ sportEventId: polledLive.id }]);

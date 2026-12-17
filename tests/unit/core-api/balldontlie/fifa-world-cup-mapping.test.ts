@@ -3,7 +3,7 @@
  * endpoint table, its edition as one event, its games with their codes, its scores, and its group
  * standings as seeds. Its bracket is its Season seats', never the feed's.
  */
-import { ProviderEventIdKind, ProviderGameState, Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderGameState, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { fifaMatchListSchema, fifaTeamListSchema, WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
 import {
@@ -45,7 +45,7 @@ describe('World Cup teams', () => {
     const [argentina] = fifaTeamListSchema.parse(readBalldontlieFixture('fifa', 'teams.json')).data;
     expect(toWorldCupTeamParticipant(Sport.SOCCER, argentina, '/fifa/worldcup/v1/teams')).toEqual({
       externalId: '9',
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.SOCCER,
       name: 'Argentina',
       abbreviation: 'ARG',
@@ -101,7 +101,7 @@ describe('a World Cup match\'s code (10h.3a)', () => {
 describe('a World Cup edition as one event (10h.3a)', () => {
   it('makes an edition one event under its season id, read by its slots\' codes, with each coded stage\'s first and last kick-off', () => {
     const [event] = toWorldCupSeasonEvents(Sport.SOCCER, 2026, fullKnockout2026, null);
-    expect(event).toMatchObject({ externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, providerId: 'balldontlie', sport: Sport.SOCCER });
+    expect(event).toMatchObject({ externalId: '2026', idKind: ProviderEventIdKind.SEASON_SLATE, providerCode: ProviderCode.BALLDONTLIE, sport: Sport.SOCCER });
     expect(event).not.toHaveProperty('name');
     expect(event.providerSlots.map((slot) => slot.place)).toEqual([post(2), post(3), post(4), post(5), post(6), post(7)]);
     expect(event.startDate).toEqual(new Date(byVendorNumber(73).datetime ?? ''));

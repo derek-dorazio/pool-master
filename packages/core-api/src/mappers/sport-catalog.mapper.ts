@@ -73,8 +73,8 @@ export function mapSportContestTypesToDto(offer: SportContestTypes): SportLeague
 
 /** A sport league's provider mapping as the web reads it: its Provider row id stays on the server. */
 function toSportLeagueProviderMappingDto(mapping: SportLeagueProviderMapping): SportLeagueProviderMappingDto {
-  const { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName, providerId } = mapping;
-  return { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName, providerId };
+  const { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName } = mapping;
+  return { id, providerLeagueId, providerLeagueCode, providerLeagueName, providerCode, providerName };
 }
 
 export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagueDto {
@@ -118,7 +118,7 @@ export function mapSportLeagueOverviewToDto(overview: SportLeagueOverview): Spor
     sportUrlSegment: overview.sportUrlSegment,
     sportDisplayOrder: overview.sportDisplayOrder,
     name: overview.name,
-    providerId: overview.providerId,
+    providerCode: overview.providerCode,
     providerName: overview.providerName,
     isActive: overview.isActive,
     syncHealth: overview.syncHealth,

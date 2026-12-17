@@ -6,7 +6,7 @@
  * of what it records.
  */
 
-import { JobTrigger, Sport, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { JobTrigger, Sport, type ProviderSyncRun, ProviderCode } from '@poolmaster/shared/domain';
 import type { ProviderSyncRunRepository } from '@poolmaster/shared/db';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
@@ -25,6 +25,7 @@ function createLedgerStore() {
       const row: ProviderSyncRun = {
         ...rest,
         providerId: TEST_PROVIDER_ROWS[providerCode].id,
+        providerCode,
         providerName: TEST_PROVIDER_ROWS[providerCode].name,
         sport: null,
         eventId: null,
@@ -88,7 +89,7 @@ function createEventRequest(input: {
     scope: {
       type: 'EVENT',
       sport: Sport.GOLF,
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       eventId: 'event-1',
       kinds: [input.kind],
     },
@@ -107,7 +108,7 @@ function createJob(input: {
 }): IngestionJobRecord {
   return {
     jobType: input.jobType,
-    providerId: 'balldontlie',
+    providerCode: ProviderCode.BALLDONTLIE,
     sport: Sport.GOLF,
     eventExternalId: input.eventId,
     status: input.status ?? 'COMPLETED',
@@ -145,7 +146,7 @@ async function runAndReadPayload(input: {
   const { ledger, rowFor, detailsFor } = createLedgerStore();
   const syncRuns = await ledger.createSubmissions({
     normalizedRequest: input.normalizedRequest,
-    providerId: 'balldontlie',
+    providerCode: ProviderCode.BALLDONTLIE,
     submittedAt: new Date('2026-05-30T12:00:00.000Z'),
     trigger: JobTrigger.SCHEDULE,
     sportEventId: 'sport-event-1',

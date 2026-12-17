@@ -1,3 +1,4 @@
+import { ProviderCode } from '@poolmaster/shared/domain';
 import { z } from 'zod';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -39,7 +40,7 @@ describe('NFL events', () => {
   it('makes a week from its first game to its last, under the id it was asked by, stating no round count: its slot is its round', () => {
     expect(weekEvent(week12)).toMatchObject({
       externalId: 'week-12-event',
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       startDate: new Date('2026-11-26T17:30:00.000Z'),
       endDate: new Date('2026-12-01T01:15:00.000Z'),
@@ -83,7 +84,7 @@ describe('NFL teams', () => {
     const [team] = toNflFieldParticipants(Sport.FOOTBALL, [weekFinal]);
     expect(team).toEqual({
       externalId: '25',
-      providerId: 'balldontlie',
+      providerCode: ProviderCode.BALLDONTLIE,
       sport: Sport.FOOTBALL,
       name: 'Detroit Lions',
       abbreviation: 'DET',

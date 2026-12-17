@@ -242,7 +242,7 @@ function valueAt(row: unknown, path: string): unknown {
 /** Prints each distinct combination of the fields across every page of one endpoint, with its row count. */
 async function printDistinct(apiKey: string, path: string, query: string | undefined, fields: readonly string[]): Promise<void> {
   const client = new BalldontlieCalls({
-    providerId: 'balldontlie-contract-check',
+    providerCode: ProviderCode.BALLDONTLIE,
     apiKey,
     payloads: new ProviderPayloadRecorder('balldontlie.contractCheck', systemClock),
     now: systemClock,
