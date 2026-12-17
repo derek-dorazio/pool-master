@@ -48,6 +48,7 @@ export type {
   ContestCreateResult,
   ContestYearFull,
   ContestAlreadyRunning,
+  ContestSameFormatRunning,
   CoveredSlotsReplaceResult,
   ContestYearLimits,
   DeletedDraftContest,

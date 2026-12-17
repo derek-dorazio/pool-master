@@ -110,6 +110,7 @@ export function toContestOfferingDto(offering: LeagueContestOffering): ContestOf
     opening: offering.opening,
     teams: offering.teams.map((team) => ({ ...team })),
     existingContestId: offering.existingContestId,
+    sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
   };
 }
 

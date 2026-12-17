@@ -16,7 +16,7 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import { offeringAtSlot, type ContestOffering, type LeagueContestOffering, type OfferingEvent } from './offerings';
+import { offeringAtSlot, type ContestOffering, type LeagueContestOffering, type OfferingEvent, type OfferingRunning } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
@@ -25,6 +25,7 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ContestManagementDetailDto, ContestManagementSportEventDto, ContestConfigurationRequest, UpdateContestConfigurationRequest, CreateContestRequest, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import {
   CONTEST_ALREADY_RUNNING,
+  CONTEST_SAME_FORMAT_RUNNING,
   CONTEST_BUDGET_SALARY_CAP_MISMATCH,
   CONTEST_BRACKET_SINGLE_EVENT,
   CONTEST_CLUTCH_CARD_SINGLE_EVENT,
@@ -77,6 +78,7 @@ import type {
   SquaresGameChoice,
   ContestTiebreaker,
   ContestRulesInput,
+  ContestWithPreset,
 } from '@poolmaster/shared/domain';
 import {
   contestRulesLimits,
@@ -115,7 +117,7 @@ import {
   picksByTier,
   contestTierCounts,
   isPicksByTierRules,
-  alreadyRunningContest,
+  contestsRunningOnSlots,
   formatContestTypeName,
   itemAt,
 } from '@poolmaster/shared/domain';
@@ -401,41 +403,41 @@ export class ContestManagementService {
    * sport league, with the slots of its league's current Season a contest of it would cover
    * (`offeringsOf`) and the teams seated in them, and each of their events' next slot to start
    * (`offeringEventsOf`), read by `ContestOfferingsReader` in five reads however many templates,
-   * slots and events. Each offering names the league's contest already running it
-   * (`alreadyRunningContest`, #3460), from one more read of the league's unfinished contests.
+   * slots and events. Each offering names what the league already runs on its slots
+   * (`offeringRunning`, #3460, #3468), from one more read of the league's current contests.
    */
   async listOfferings(leagueId: string): Promise<{ offerings: LeagueContestOffering[]; events: OfferingEvent[] }> {
     const [{ offerings, events, templates }, contests] = await Promise.all([
       this.offeringsReader.read({}),
-      this.contestRepo.findCurrentByLeague(leagueId, this.now()),
+      this.contestRepo.findCurrentWithPresetByLeague(leagueId, this.now()),
     ]);
-    const leagueOfferings = offerings.map((offering) => ({ ...offering, existingContestId: alreadyRunningContest(contests, offering)?.id ?? null }));
-    this.logger.debug({ leagueId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length }, 'contest management offerings listed');
+    const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
+    this.logger.debug({ leagueId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
     return { offerings: leagueOfferings, events };
   }
 
   /**
    * A template's offering on one Season slot for a league (#2693), as an event page's offer names
-   * it (`offeringAtSlot`), with the league's contest already running it (`alreadyRunningContest`,
-   * #3460: its contest type on exactly its slots, the rule Create contest refuses a second by). A contest on
+   * it (`offeringAtSlot`), with what the league already runs on its slots (`offeringRunning`,
+   * #3460, #3468: its contest type on exactly its slots, by preset, the rule Create contest checks by). A contest on
    * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
    * Seven reads: the template, the five of the offerings, and the league's current contests.
    */
-  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; existingContestId: string | null }> {
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findById(input.templateId);
     if (template === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
-      return { offering: null, existingContestId: null };
+      return { offering: null, ...NOTHING_RUNNING };
     }
     const { offerings } = await this.offeringsReader.read({ sportLeagueId: template.sportLeagueId });
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
-      return { offering: null, existingContestId: null };
+      return { offering: null, ...NOTHING_RUNNING };
     }
-    const existing = alreadyRunningContest(await this.contestRepo.findCurrentByLeague(input.leagueId, this.now()), offering);
-    this.logger.debug({ ...input, existingContestId: existing?.id ?? null }, 'contest management offering at slot read');
-    return { offering, existingContestId: existing?.id ?? null };
+    const running = offeringRunning(await this.contestRepo.findCurrentWithPresetByLeague(input.leagueId, this.now()), offering);
+    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length }, 'contest management offering at slot read');
+    return { offering, ...running };
   }
 
   /**
@@ -567,10 +569,14 @@ export class ContestManagementService {
         scoring,
         tiebreaker: template.tiebreaker,
       },
-    }, limits, this.now());
+    }, limits, this.now(), input.confirmedSameFormatContestIds ?? []);
     if (created.status === 'alreadyRunning') {
       this.logger.warn({ leagueId: context.leagueId, contestType, templateId: template.id, existingContestId: created.contest.id }, 'contest management create contest refused: the league already runs it');
       throw alreadyRunningError(created.contest);
+    }
+    if (created.status === 'sameFormatRunning') {
+      this.logger.warn({ leagueId: context.leagueId, contestType, templateId: template.id, unconfirmedContestIds: created.contests.map((running) => running.id) }, 'contest management create contest refused: another preset runs there, not confirmed');
+      throw sameFormatRunningError(created.contests);
     }
     if (created.status === 'sportsLeagueLimitReached') {
       this.logger.warn({ leagueId: context.leagueId, championshipYear, sportLeagueId: sportEvent.sportLeagueId, used: created.sportLeagueCount, cap: limits.sportLeaguesPerYear }, 'contest management create contest refused past the plan\'s sports leagues a year');
@@ -896,15 +902,20 @@ export class ContestManagementService {
     // The write checks Set up again under the contest row lock, which opening's guarded status
     // write waits on, so a contest opened since it was read keeps its coverage. A contest in Set up has no
     // reminders to move: opening it sets them (#1170).
-    const replaced = await this.contestRepo.replaceCoveredSlots(contestId, contest.leagueId, seasonSlotIds, [ContestStatus.DRAFT], this.now());
+    const replaced = await this.contestRepo.replaceCoveredSlots(contestId, contest.leagueId, seasonSlotIds, [ContestStatus.DRAFT], this.now(), input.confirmedSameFormatContestIds ?? []);
     if (replaced.status === 'notInStatus') {
       this.logger.warn({ contestId }, 'contest management set coverage refused: the contest opened meanwhile');
       throw coverageLockedError();
     }
-    // A league runs one contest per format on the same slots (#3460), whether made there or moved there.
+    // A league runs one contest per format and preset on the same slots (#3460, #3468), and a second
+    // preset only once confirmed, whether made there or moved there.
     if (replaced.status === 'alreadyRunning') {
       this.logger.warn({ contestId, existingContestId: replaced.contest.id }, 'contest management set coverage refused: the league already runs a contest on those slots');
       throw alreadyRunningError(replaced.contest);
+    }
+    if (replaced.status === 'sameFormatRunning') {
+      this.logger.warn({ contestId, unconfirmedContestIds: replaced.contests.map((running) => running.id) }, 'contest management set coverage refused: another preset runs there, not confirmed');
+      throw sameFormatRunningError(replaced.contests);
     }
     this.logger.info({
       contestId,
@@ -1607,16 +1618,45 @@ export class ContestManagementService {
 }
 
 /**
- * The league already runs a contest of this type on exactly these slots (#3460, Derek 12-16): a
- * second is refused, so two for one event are never set up by accident. Another one is run in
- * another league, with its own members.
+ * The league already runs a contest of this type and preset on exactly these slots (#3460, #3468,
+ * Derek 12-16): a second is refused, so two for one event are never set up by accident. Another
+ * one is run in another league, with its own members.
  */
 function alreadyRunningError(existing: Pick<Contest, 'name' | 'contestType'>): ContestManagementError {
   return new ContestManagementError(
-    `This league already runs "${existing.name}", a ${formatContestTypeName(existing.contestType)} contest on the same games. A league runs one contest of each format on them; to run another, set it up in a second league.`,
+    `This league already runs "${existing.name}", a ${formatContestTypeName(existing.contestType)} contest with this setup on the same games. To run another, set it up in a second league.`,
     CONTEST_ALREADY_RUNNING,
     409,
   );
+}
+
+/**
+ * The league runs contests of this type from other presets on exactly these slots that the
+ * commissioner has not confirmed (#3468, Derek 12-16): a second preset is allowed, each contest
+ * being more for the league, but only once they have been warned.
+ */
+function sameFormatRunningError([first]: readonly [Pick<Contest, 'name' | 'contestType'>, ...Pick<Contest, 'name' | 'contestType'>[]]): ContestManagementError {
+  return new ContestManagementError(
+    `This league already runs "${first.name}", a ${formatContestTypeName(first.contestType)} contest with another setup on the same games. Confirm to run this one beside it.`,
+    CONTEST_SAME_FORMAT_RUNNING,
+    409,
+  );
+}
+
+/** Nothing running on an offering's slots. */
+const NOTHING_RUNNING: OfferingRunning = { existingContestId: null, sameFormatRunning: [] };
+
+/**
+ * What a league's current contests run on an offering's slots (#3460, #3468): its contest of the
+ * offering's preset, and its contests of the format from other presets. The rule create and Change
+ * event check by (`contestsRunningOnSlots`), so what the offering says is what the action does.
+ */
+function offeringRunning(contests: readonly ContestWithPreset[], offering: ContestOffering): OfferingRunning {
+  const running = contestsRunningOnSlots(contests, offering);
+  return {
+    existingContestId: running.samePreset?.id ?? null,
+    sameFormatRunning: running.otherPresets.map((contest) => ({ contestId: contest.id, templateId: contest.templateId })),
+  };
 }
 
 /** A season without room for the contest's sports league (#947); `outcome` says what is refused. */

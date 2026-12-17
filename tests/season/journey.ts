@@ -302,11 +302,11 @@ export async function entrySlotOf(client: Client, contestId: string): Promise<st
  * it: a squares contest on `squaresGameId`, and one starting at a later Season slot than the
  * events' first at `startingSlotId`.
  */
-export async function contestFromSetup(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventIds: string[], name: string, { squaresGameId, startingSlotId }: { squaresGameId?: string; startingSlotId?: string } = {}) {
+export async function contestFromSetup(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventIds: string[], name: string, { squaresGameId, startingSlotId, confirmedSameFormatContestIds }: { squaresGameId?: string; startingSlotId?: string; confirmedSameFormatContestIds?: string[] } = {}) {
   const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId } }), 'List the contest setups');
   const template = templates.find((each) => each.templateKey === templateKey);
   if (!template) throw new Error(`The league offers no setup ${templateKey}`);
-  const { contest } = await must(createContest({ client: commissioner, path: { id: leagueId }, body: { name, sportEventIds, contestType: template.contestType, templateId: template.id, ...(squaresGameId === undefined ? {} : { sportEventRoundMatchGameId: squaresGameId }), ...(startingSlotId === undefined ? {} : { startingSlotId }) } }), `Create ${name}`);
+  const { contest } = await must(createContest({ client: commissioner, path: { id: leagueId }, body: { name, sportEventIds, contestType: template.contestType, templateId: template.id, ...(squaresGameId === undefined ? {} : { sportEventRoundMatchGameId: squaresGameId }), ...(startingSlotId === undefined ? {} : { startingSlotId }), ...(confirmedSameFormatContestIds === undefined ? {} : { confirmedSameFormatContestIds }) } }), `Create ${name}`);
   const opened = await must(openContest({ client: commissioner, path: { id: leagueId, contestId: contest.id } }), `Open ${name}`);
   return opened.contest;
 }

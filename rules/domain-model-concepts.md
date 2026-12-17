@@ -349,13 +349,18 @@ contest, How to Play and the Contest types page all read which formats a league 
 from it (a sport's offer is the union of its leagues' active setups); nothing in the web app or
 a sport registry lists them.
 
-**A league runs one contest per format on the same slots** (#3460). A second contest of the same
-contest type covering exactly the same Season slots (for squares, on the same Game) is refused,
-409 `CONTEST_ALREADY_RUNNING`, at create and at Change event; a commissioner who wants two runs the
-second in another league, with its own members. The one rule is `alreadyRunningContest`, over the
-league's current contests: an offering names the contest it finds (`existingContestId`), which
-Create contest marks "Already running" and links to. A different week, a later starting slot or a
-whole playoff against one round are different slots, so none is a duplicate.
+**A league runs one contest per format and preset on the same slots** (#3460, #3468). A second
+contest of the same contest type made from the same preset (its configuration's template) covering
+exactly the same Season slots (for squares, on the same Game) is refused, 409
+`CONTEST_ALREADY_RUNNING`, at create and at Change event; a commissioner who wants that runs it in
+another league. One of the same contest type from another preset (confidence pick'em beside
+straight up, a doubling bracket beside a 1-point one) is allowed once the commissioner confirms it,
+having been warned: each contest is more for the league (Derek, 12-16). Unconfirmed, 409
+`CONTEST_SAME_FORMAT_RUNNING`. The one rule is `contestsRunningOnSlots`, over the league's current
+contests: an offering names the contest of its preset (`existingContestId`, "Already running",
+linked) and those of other presets (`sameFormatRunning`, the warning), and create and Change event
+take those ids back as `confirmedSameFormatContestIds`. A different week, a later starting slot or
+a whole playoff against one round are different slots, so none is a duplicate.
 
 - **Notices go per set of covered slots**, not per event: one "ready for contests" email per
   league per slot set, listing every format whose offering covers exactly that set and can

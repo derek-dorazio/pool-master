@@ -154,7 +154,7 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
         },
         409: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_ALREADY_RUNNING — the league already runs another contest of the same contest type on exactly the new slots (#3460), checked under the league\'s row lock. CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill.',
+          description: 'CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_ALREADY_RUNNING — the league already runs another contest of the same contest type and preset on exactly the new slots (#3460, #3468), checked under the league\'s row lock. CONTEST_SAME_FORMAT_RUNNING — one of the same contest type from another preset runs on them and confirmedSameFormatContestIds does not name it (#3468). CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill.',
         },
         422: {
           ...schemaRef('ErrorEnvelope'),

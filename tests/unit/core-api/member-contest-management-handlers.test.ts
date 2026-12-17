@@ -212,20 +212,21 @@ describe('contest management handlers', () => {
     expect(reply.body).toMatchObject({ events: [{ sportEventId: 'pga-e' }, { sportEventId: 'nfl-e' }], sports: [Sport.GOLF, Sport.FOOTBALL] });
   });
 
-  it('answers with only the league\'s contest already on a template\'s offering on a slot, and null when there is none', async () => {
+  it('answers with only what the league already runs on a template\'s offering on a slot, and nothing when it runs none', async () => {
     const offeringAtSlot = mockFn<ContestManagementService['offeringAtSlot']>(() => Promise.resolve({
       offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
       existingContestId: 'c1',
+      sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }],
     }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { offeringAtSlot }), noFavorites);
 
     const reply = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-1' } }));
 
     expect(offeringAtSlot).toHaveBeenCalledWith({ leagueId: 'league-1', templateId: 't1', seasonSlotId: 'slot-1' });
-    expect(reply.body).toEqual({ existingContestId: 'c1' });
+    expect(reply.body).toEqual({ existingContestId: 'c1', sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }] });
 
-    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null });
+    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null, sameFormatRunning: [] });
     const none = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-9' } }));
-    expect(none.body).toEqual({ existingContestId: null });
+    expect(none.body).toEqual({ existingContestId: null, sameFormatRunning: [] });
   });
 });

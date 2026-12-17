@@ -1,24 +1,40 @@
 /**
- * A league runs one contest per format on the same slots (#3460, Derek 12-16): a second contest of
- * the same contest type covering exactly the same Season slots, and for a contest built on one Game
- * the same Game, is refused; a commissioner who wants two runs the second in another league. The
- * one rule for "the league already has this contest" (#2693): Create contest refuses by it under
- * the league's row lock, an offering names the contest it finds, and an event page's Start shows
- * View for it. A contest covers exactly its slots, whatever event they sit in, so a whole-playoff
- * contest is not one on the Super Bowl, and pick'em's week 2 is not its week 1.
+ * A league runs one contest per format and preset on the same slots (#3460, #3468, Derek 12-16).
+ * Two contests are on the same slots when they cover exactly the same Season slots and, for a
+ * contest built on one Game (squares), the same Game. On the same slots, a second contest of the
+ * same contest type made from the same preset (its configuration's template) is refused; one of
+ * the same contest type from another preset is allowed once the commissioner confirms it,
+ * having been told which contests of the format already run there. A commissioner who wants a
+ * true second runs it in another league. The one rule for "the league already runs this"
+ * (#2693): Create contest and Change event check it under the league's row lock, an offering
+ * names what it finds, and an event page's Start shows View for the same preset. A contest
+ * covers exactly its slots, whatever event they sit in, so a whole-playoff contest is not one on
+ * the Super Bowl, and pick'em's week 2 is not its week 1.
  */
 import type { ContestType } from '@poolmaster/contract';
 import type { Contest } from './types';
 
-/** The contest a league would make, or an offering it could make: its type, slots and Game. */
+/** A contest with the preset it was made from: its configuration's template, written once. */
+export type ContestWithPreset = Contest & { templateId: string };
+
+/** The contest a league would make, or an offering it could make: its type, preset, slots and Game. */
 export interface ContestLikeTarget {
   contestType: ContestType;
+  templateId: string;
   seasonSlotIds: readonly string[];
   /**
    * The Game a contest built on one Game is made on (squares). Absent for an offering, which
-   * names no Game, and then a contest on any Game of the slots is the one running.
+   * names no Game, and then a contest on any Game of the slots is one running there.
    */
   sportEventRoundMatchGameId?: string;
+}
+
+/** What a league runs on a target's slots of its format (`contestsRunningOnSlots`). */
+export interface ContestsRunningOnSlots<C> {
+  /** The contest of the same preset: a second is refused. Null when none is. */
+  samePreset: C | null;
+  /** The contests of the same format from other presets, oldest first: a second needs confirming. */
+  otherPresets: C[];
 }
 
 /** Whether two lists hold the same slots, whatever their order. */
@@ -28,15 +44,28 @@ function sameSlots(left: readonly string[], right: readonly string[]): boolean {
 }
 
 /**
- * The first of `contests` that is `target` already running: the same contest type on exactly the
- * same Season slots, on the same Game when the target names one. Null when none is. The caller
- * passes the league's unfinished contests, leaving out a contest that is the target itself.
+ * The contests of `contests` of the target's contest type on exactly its Season slots (on the
+ * same Game when the target names one), split by whether they are its preset. The caller passes
+ * the league's current contests, leaving out a contest that is the target itself.
  */
-export function alreadyRunningContest<C extends Pick<Contest, 'contestType' | 'coveredSeasonSlotIds' | 'squaresGame'>>(
+export function contestsRunningOnSlots<C extends Pick<ContestWithPreset, 'contestType' | 'templateId' | 'coveredSeasonSlotIds' | 'squaresGame'>>(
   contests: readonly C[],
   target: ContestLikeTarget,
-): C | null {
-  return contests.find((contest) => contest.contestType === target.contestType
+): ContestsRunningOnSlots<C> {
+  const onSlots = contests.filter((contest) => contest.contestType === target.contestType
     && sameSlots(contest.coveredSeasonSlotIds, target.seasonSlotIds)
-    && (target.sportEventRoundMatchGameId === undefined || contest.squaresGame?.sportEventRoundMatchGameId === target.sportEventRoundMatchGameId)) ?? null;
+    && (target.sportEventRoundMatchGameId === undefined || contest.squaresGame?.sportEventRoundMatchGameId === target.sportEventRoundMatchGameId));
+  return {
+    samePreset: onSlots.find((contest) => contest.templateId === target.templateId) ?? null,
+    otherPresets: onSlots.filter((contest) => contest.templateId !== target.templateId),
+  };
+}
+
+/**
+ * The contests of other presets running on the slots that the commissioner has not confirmed
+ * (`confirmedContestIds`, the ids the warning named): while any is left, the contest is not made.
+ */
+export function unconfirmedOtherPresets<C extends { id: string }>(running: ContestsRunningOnSlots<C>, confirmedContestIds: readonly string[]): C[] {
+  const confirmed = new Set(confirmedContestIds);
+  return running.otherPresets.filter((contest) => !confirmed.has(contest.id));
 }

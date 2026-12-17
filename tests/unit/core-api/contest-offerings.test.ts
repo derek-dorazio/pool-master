@@ -334,12 +334,14 @@ describe('an offering on the wire', () => {
     teams: [{ participantId: 'team-kc', name: 'Chiefs' }],
     existingContestId: 'contest-running',
   } as const;
+  const sameFormatRunning = [{ contestId: 'contest-other-preset', templateId: 'template-2' }];
 
-  it('sends its dates as ISO strings, the league\'s contest running it, and every other fact as offeringsOf computed it, but not why it is not open yet, which only the commissioner notice reads', () => {
-    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams] });
+  it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as offeringsOf computed it, but not why it is not open yet, which only the commissioner notice reads', () => {
+    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams], sameFormatRunning });
     expect(dto).not.toHaveProperty('openingReason');
     expect(dto).toEqual({
       ...offering,
+      sameFormatRunning,
       openingReason: undefined,
       startsAt: '2026-12-06T18:00:00.000Z',
       endsAt: '2026-12-14T04:00:00.000Z',
@@ -347,7 +349,7 @@ describe('an offering on the wire', () => {
   });
 
   it('sends null dates while its slots have no games yet', () => {
-    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams], startsAt: null, endsAt: null });
+    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], teams: [...offering.teams], sameFormatRunning: [], startsAt: null, endsAt: null });
     expect([dto.startsAt, dto.endsAt]).toEqual([null, null]);
   });
 });

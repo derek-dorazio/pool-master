@@ -35,6 +35,7 @@ import type {
   ContestReach,
   SlotFinishReach,
   ProviderRowRef,
+  ContestWithPreset,
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -885,6 +886,14 @@ export interface ContestRepository {
    * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft leaves the current list then.
    */
   findCurrentByLeague(leagueId: string, now: Date): Promise<Contest[]>;
+  /**
+   * The league's current contests as `findCurrentByLeague` reads them, each with the preset it was
+   * made from (its configuration's template, #3468): what an offering's duplicate check compares
+   * (`contestsRunningOnSlots`), as create and Change event compare under the league's lock.
+   *
+   * Due: a draft stops counting as current once its covered slot's lock time passes, as in `findCurrentByLeague`.
+   */
+  findCurrentWithPresetByLeague(leagueId: string, now: Date): Promise<ContestWithPreset[]>;
   /** The league's COMPLETED contests of one championship year, however late they went final, latest finish first (#1161, #2021). */
   findFinishedByLeague(leagueId: string, championshipYear: number): Promise<Contest[]>;
   /** Each championship year the league has a COMPLETED contest in, newest first (#1161, #2021). */
@@ -1004,13 +1013,16 @@ export interface ContestRepository {
   recordDrawReceiptsFailed(contestIds: readonly string[]): Promise<void>;
   /**
    * Creates the contest unless the league's plan has no room for its sports league in its season
-   * (#947), or the league already runs it (#3460): under the league's row lock, the championship
+   * (#947), or the league already runs it (#3460, #3468): under the league's row lock, the championship
    * year's sports leagues are counted as `findSportLeagueIdsByYear` does, and the league's current
-   * contests as `findCurrentByLeague` reads them as of `now` are matched by `alreadyRunningContest`,
+   * contests as `findCurrentByLeague` reads them as of `now` are matched by `contestsRunningOnSlots`,
    * so two contests racing for the last sports league, or for the same slots, cannot both be made.
-   * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft stops counting as running then, as in `findCurrentByLeague`.
+   * A contest of the same preset there answers `alreadyRunning`; one of another preset that is not
+   * in `confirmedSameFormatContestIds` answers `sameFormatRunning`.
+   * Due: a draft stops counting as running once its covered slot's lock time passes, which no
+   * status records, as in `findCurrentByLeague`.
    */
-  create(contest: ContestCreate, limits: ContestYearLimits, now: Date): Promise<ContestCreateResult>;
+  create(contest: ContestCreate, limits: ContestYearLimits, now: Date, confirmedSameFormatContestIds: readonly string[]): Promise<ContestCreateResult>;
   /**
    * Sets the Season slots the contest covers to `seasonSlotIds` (#2014), resolved again as at
    * creation, but only while the contest is in one of the `whileIn` statuses. In one transaction
@@ -1019,12 +1031,15 @@ export interface ContestRepository {
    * and loses its status row and its picks (roster and game picks) on every event it no longer
    * covers. `leagueId` is the contest's league, whose row lock is taken first, as create takes it
    * (an id of another league's contest is refused, changing nothing), so the new slots are matched
-   * against the league's other current contests (`alreadyRunningContest`, #3460, as of `now`) with
-   * none made or moved meanwhile. Answers `replaced`; `notInStatus`, changing nothing, for a contest
-   * that had moved out of `whileIn`; or `alreadyRunning` with the league's other contest on them.
-   * Due: a draft's covered slot lock passes: the lock is a time no status holds, and the draft stops counting as running then, as in `findCurrentByLeague`.
+   * against the league's other current contests (`contestsRunningOnSlots`, #3460, #3468, as of `now`)
+   * with none made or moved meanwhile. Answers `replaced`; `notInStatus`, changing nothing, for a
+   * contest that had moved out of `whileIn`; `alreadyRunning` with the league's contest of the same
+   * preset on them; or `sameFormatRunning` with its contests of other presets there that are not in
+   * `confirmedSameFormatContestIds`.
+   * Due: a draft stops counting as running once its covered slot's lock time passes, which no
+   * status records, as in `findCurrentByLeague`.
    */
-  replaceCoveredSlots(id: string, leagueId: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][], now: Date): Promise<CoveredSlotsReplaceResult>;
+  replaceCoveredSlots(id: string, leagueId: string, seasonSlotIds: readonly string[], whileIn: readonly Contest['status'][], now: Date, confirmedSameFormatContestIds: readonly string[]): Promise<CoveredSlotsReplaceResult>;
   /**
    * The one write of a contest's status (#3160): moves every one of `ids` still in one of the
    * move's `from` statuses to its `to` (with its start or end time), in one guarded write (#1199).
@@ -1111,22 +1126,36 @@ export interface ContestYearFull {
   sportLeagueCount: number;
 }
 
-/** The league's unfinished contest a new or moved contest would duplicate (#3460): same type, same slots. */
+/**
+ * The league's current contest a new or moved contest would duplicate (#3460, #3468): the same
+ * contest type and preset on the same slots (`contestsRunningOnSlots`).
+ */
 export interface ContestAlreadyRunning {
   status: 'alreadyRunning';
   contest: Contest;
 }
 
+/**
+ * The league's current contests of the same contest type from other presets on the same slots
+ * that the commissioner has not confirmed (#3468, `unconfirmedOtherPresets`), oldest first.
+ */
+export interface ContestSameFormatRunning {
+  status: 'sameFormatRunning';
+  contests: [Contest, ...Contest[]];
+}
+
 export type ContestCreateResult =
   | { status: 'created'; contest: Contest }
   | ContestYearFull
-  | ContestAlreadyRunning;
+  | ContestAlreadyRunning
+  | ContestSameFormatRunning;
 
-/** What `replaceCoveredSlots` did: changed the coverage, or refused for the contest's status or a duplicate. */
+/** What `replaceCoveredSlots` did: changed the coverage, or refused for the contest's status, a duplicate or an unconfirmed second preset. */
 export type CoveredSlotsReplaceResult =
   | { status: 'replaced' }
   | { status: 'notInStatus' }
-  | ContestAlreadyRunning;
+  | ContestAlreadyRunning
+  | ContestSameFormatRunning;
 
 /** A draft contest the nightly cleanup deleted (#1195), with its league for the run's log line. */
 export interface DeletedDraftContest {
