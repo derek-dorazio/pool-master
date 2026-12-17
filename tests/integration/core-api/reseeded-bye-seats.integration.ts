@@ -163,7 +163,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     const { providerGames, bracket } = integrationSportEventServices();
 
     await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 13 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 13 });
 
     const groups = await getPrisma().sportEventRoundMatch.findMany({
       where: { sportEventId: event.id },

@@ -230,10 +230,10 @@ export interface BracketSeatRepository {
   findConferenceCodesAt(sportLeagueId: string, providerCode: ProviderCode): Promise<ConferenceCodes[]>;
   /**
    * Gives each of these teams its Season row unless it has one (#2336): a team's row, once
-   * written, stands, here as against a concurrent writer. Answers how many rows this write added.
-   * A fixed number of statements however many teams.
+   * written, stands, here as against a concurrent writer. Answers the rows this write added, by
+   * their teams' participant ids. A fixed number of statements however many teams.
    */
-  addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<number>;
+  addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<string[]>;
   /** Whether the Season has any team row yet (#2907). */
   hasSeasonTeams(sportLeagueSeasonId: string): Promise<boolean>;
   /**

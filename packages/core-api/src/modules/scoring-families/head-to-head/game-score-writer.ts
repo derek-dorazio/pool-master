@@ -68,7 +68,9 @@ import { type ProviderCode,
   AdminOverrideFact,
   AdminOverrideKind,
   type AdminOverrideSyncEffect,
-  type GamePeriodScore, soleItem } from '@poolmaster/shared/domain';
+  type GamePeriodScore,
+  soleItem,
+  SyncWriteSubject } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
@@ -258,7 +260,7 @@ export async function writeGameScores(
       continue;
     }
     const before = { winnerSideNumber: winningSide(match)?.sideNumber ?? null, sides: storedResultSides(match, result) };
-    const row = { id: match.id, entityType: 'SportEventRoundMatch', providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
+    const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
     if (holdsResult(match, result)) {
       rows.push({ ...row, disposition: 'UNCHANGED' });
       continue;
@@ -302,7 +304,7 @@ export async function writeGameScores(
     if (statusChanges) live.push({ id: match.id, status });
     // The live score is the Game's, written with the sync's Games above.
     rows.push({
-      id: match.id, entityType: 'SportEventRoundMatch', providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
+      id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }),
       before: { status: match.status }, after: { status: status ?? match.status }, disposition: statusChanges || gameScored ? 'UPDATED' : 'UNCHANGED',
     });
   }
@@ -436,7 +438,7 @@ async function gamePeriods(
       if (override !== null && outcome.flag !== null) plan.overrideFlags.push({ overrideId: override.id, flag: outcome.flag });
       if (override !== null && incoming !== null) {
         plan.overrideRows.push({
-          id: override.id, entityType: 'AdminOverride', providerCode: deps.providerCode, externalId: each.feed.providerGameId, internalId: each.gameId,
+          id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode: deps.providerCode, externalId: each.feed.providerGameId, internalId: each.gameId,
           before: { periodScores: PERIOD_SCORES.toStored(stored) }, after: { periodScores: PERIOD_SCORES.toStored(incoming) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
         });
       }

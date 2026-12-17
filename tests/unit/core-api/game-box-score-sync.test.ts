@@ -89,7 +89,7 @@ describe('GameBoxScoreSync', () => {
 
     const result = await sync.syncGames('league-nfl', 'event-1', ['game-1', 'game-unmapped']);
 
-    expect(result).toEqual({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 1, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+    expect(result).toMatchObject({ planHasStats: true, gamesRead: 1, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0, writeDiagnostics: { summary: { total: 1, unchanged: 0, created: 1, updated: 0, deleted: 0 } } });
     expect(asked).toEqual([['7001']]);
     expect(rows().map((row) => `${row.participantId}:${row.sportEventRoundMatchSideId}:${row.stat}=${String(row.value)}`)).toEqual(['mahomes:side-1:PASSING_YARDS=291']);
     expect(resolved).toEqual([ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]);

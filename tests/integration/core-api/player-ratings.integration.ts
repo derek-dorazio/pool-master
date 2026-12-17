@@ -46,6 +46,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
 import { eventsReadBy } from '../../support/event-read-id';
+import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 /** BALLDONTLIE's `hasPlayerStats` as its migration left it: the box score sync reads the plan with the league. */
 let providerHadPlayerStats = false;
@@ -402,7 +403,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
         asked.push([...gameIds]);
         const week = fixture.weeks.findIndex((candidate) => candidate.games.some((game) => gameIds.includes(game.id))) + 1;
         await fixture.boxScore(week, () => 6);
-        return { planHasStats: true, gamesRead: gameIds.length, gamesChanged: gameIds.length, rowsWritten: fixture.players.length, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 };
+        return { planHasStats: true, gamesRead: gameIds.length, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0, writeDiagnostics: emptySyncWriteDiagnostics() };
       },
     },
     jobs,

@@ -18,7 +18,7 @@ import { syncProviderOf, ProviderSyncKind, eventFeedRef, feedEventIdOf, Provider
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import { GamePlayerStatWriter, type GamePlayerStatWriteCounts, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
+import { GamePlayerStatWriter, type GamePlayerStatWrite, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
 
 export interface GameBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
@@ -33,10 +33,10 @@ export interface GameBoxScoreSyncOptions {
   now: Clock;
 }
 
-/** What a box score read did: nothing, for a plan without stats, or the writer's counts. */
+/** What a box score read did: nothing, for a plan without stats, or the writer's counts and rows. */
 export type GameBoxScoreSyncResult =
   | { planHasStats: false }
-  | ({ planHasStats: true } & GamePlayerStatWriteCounts);
+  | ({ planHasStats: true } & GamePlayerStatWrite);
 
 class GameBoxScoreSyncError extends Error {
   constructor(message: string) {
@@ -85,8 +85,8 @@ export class GameBoxScoreSync {
       throw error;
     }
     await this.options.findings.resolveOfLeagueOfProvider(providerRowOf(mapping), { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
-    const counts = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerRowId: mapping.providerRowId, games, lines, readStartedAt });
-    return { planHasStats: true, ...counts };
+    const written = await this.writer.write({ sportLeagueId, providerCode: mapping.providerCode, providerRowId: mapping.providerRowId, games, lines, readStartedAt });
+    return { planHasStats: true, ...written };
   }
 
   /** The id the event's reads are asked with at its league's provider; an event nothing reads there fails the sync. */

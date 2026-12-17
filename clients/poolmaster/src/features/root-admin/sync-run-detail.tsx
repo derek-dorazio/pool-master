@@ -9,6 +9,8 @@ import {
   type StatusBadgeProps,
 } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import type { SyncWriteSubject } from '@poolmaster/contract';
 import { syncRunOutcomeText } from './sync-run-outcome-text';
 import { extractErrorMessage } from '@/lib/errors';
 import {
@@ -31,13 +33,16 @@ const DISPOSITION_TONES = {
   HELD: 'neutral',
   ENTRY_AGREED: 'neutral',
   ENTRY_REPLACED: 'warning',
+  // A field row withdrawn is a write; a provider row nothing of ours holds is worth a look (#3283).
+  WITHDRAWN: 'warning',
+  NOT_MATCHED: 'warning',
 } as const satisfies Record<WriteDisposition, StatusBadgeProps['tone']>;
 
 /** One row a sync wrote (or left alone), with the JSON behind it. */
 export type SyncRunEvidenceRow = {
   id: string;
   disposition: WriteDisposition;
-  entityType: string;
+  entityType: SyncWriteSubject;
   identifier: string;
   name: string;
   providerCode: string;
@@ -110,11 +115,11 @@ export function SyncRunDetail({
               {evidenceRows.map((row) => (
                 <ExpandableRow
                   key={row.id}
-                  label={`JSON for ${row.disposition} ${row.entityType} ${row.name}`}
+                  label={`JSON for ${enumLabel('SyncWriteDisposition', row.disposition)} ${enumLabel('SyncWriteSubject', row.entityType)} ${row.name}`}
                   summary={(
                     <span className="flex flex-wrap items-center gap-2">
-                      <StatusBadge tone={DISPOSITION_TONES[row.disposition]}>{row.disposition}</StatusBadge>
-                      <Text variant="strong">{row.entityType}</Text>
+                      <StatusBadge tone={DISPOSITION_TONES[row.disposition]}>{enumLabel('SyncWriteDisposition', row.disposition)}</StatusBadge>
+                      <Text variant="strong">{enumLabel('SyncWriteSubject', row.entityType)}</Text>
                       <Text>{row.name}</Text>
                       <Text variant="meta">{row.identifier}</Text>
                     </span>

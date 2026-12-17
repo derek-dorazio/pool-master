@@ -1805,7 +1805,7 @@ describe('Contract verification (root admin)', () => {
       const jobs = all.filter((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       expect(jobs).toHaveLength(1);
       const [job] = jobs;
-      expect(job).toMatchObject({ id: queued.id, status: 'SUCCEEDED', result: { sportLeagueSeasonIds: [seasonId], created: 2, updated: 0, skipped: 0 } });
+      expect(job).toMatchObject({ id: queued.id, status: 'SUCCEEDED', result: { sportLeagueSeasonIds: [seasonId], skipped: 0, written: { created: 2, updated: 0, deleted: 0 } } });
       expect(job.syncRunIds).toHaveLength(1);
       // #1861: the admin who asked, what the job changed, and how long its try took.
       expect(queued).toMatchObject({ trigger: 'ADMIN', startedBy: { id: rootAdmin.user.id, displayName: rootAdmin.user.displayName }, startedAt: null, durationSeconds: null });

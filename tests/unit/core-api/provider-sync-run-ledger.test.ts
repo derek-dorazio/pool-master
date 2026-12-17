@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
-import { BackgroundJobType, JobTrigger, ProviderCode, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobTrigger, ProviderCode, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
@@ -274,7 +275,7 @@ describe('ProviderSyncRunLedger', () => {
   it('stores no write rows, only the summary, when a sync changed nothing', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['update']>(async () => true);
     const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: providerSyncRunUpdate, findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn() }, () => new Date());
-    const unchangedRow = { id: 'row-1', entityType: 'SportEventParticipant', disposition: 'UNCHANGED' as const };
+    const unchangedRow = { id: 'row-1', entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, disposition: SyncWriteDisposition.UNCHANGED };
     const job = createJob({
       writeDiagnostics: {
         summary: { total: 2, unchanged: 2, created: 0, updated: 0, deleted: 0 },
@@ -609,7 +610,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
     await ledger.failInterruptedRunsOfJob('job-1');
     findings.checkRunOutcome.mockClear();
 
-    await ledger.completeRun(run, new Date('2026-12-05T12:00:00.000Z'), { outcomeCode: null, errorMessage: null, stats: { updated: 2 }, changedCount: 2, errorCount: 0 });
+    await ledger.completeRun(run, new Date('2026-12-05T12:00:00.000Z'), { outcomeCode: null, stats: {}, writeDiagnostics: emptySyncWriteDiagnostics() });
 
     expect(syncRuns.rows.find((row) => row.id === run.id)).toMatchObject({ status: 'FAILED', outcomeCode: 'INTERRUPTED' });
     expect(findings.checkRunOutcome).not.toHaveBeenCalled();

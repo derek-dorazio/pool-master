@@ -10,7 +10,7 @@ import { ownEventName } from '../../support/provider-own-event';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Prisma } from '@prisma/client';
-import { LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportEventParticipantStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { LeaguePhase, ParticipantType, ProviderCode, ProviderSyncFindingKind, Sport, SportEventParticipantStatus, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { writeSeasonTeams } from '../../../packages/core-api/src/modules/ingestion/persistence/season-teams';
@@ -42,6 +42,9 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 beforeEach(() => cleanupTestData());
+
+/** As many Season team change rows, each a team the write added to the Season (#3283). */
+const createdRows = (count: number) => Array.from({ length: count }, () => expect.objectContaining({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM, disposition: SyncWriteDisposition.CREATED }));
 
 const NFL_LEAGUE_ID = 'f91f2566-1978-4171-a706-ae417c4d601a';
 const NBA_LEAGUE_ID = '09f45f12-11be-43ac-bfa6-70a53f6e0169';
@@ -225,7 +228,7 @@ describe('the Season\'s team write', () => {
       { participantId: second, participant: feedTeam('2', 'NFC', 'EAST') },
     ]);
 
-    expect(written).toEqual({ created: 2, findings: [], placedCodes: { conference: ['AFC', 'NFC'], division: ['NORTH', 'EAST'] } });
+    expect(written).toEqual({ rows: createdRows(2), findings: [], placedCodes: { conference: ['AFC', 'NFC'], division: ['NORTH', 'EAST'] } });
     await expect(rowsOf(seasonId)).resolves.toEqual([
       { participantId: first, conferenceId: afc.id, divisionId: afc.divisions['NORTH'] },
       { participantId: second, conferenceId: nfc.id, divisionId: nfc.divisions['EAST'] },
@@ -247,7 +250,7 @@ describe('the Season\'s team write', () => {
       playing: new Set(['1']),
     });
 
-    expect(written).toEqual({ created: 1, findings: [], placedCodes: { conference: ['AFC'], division: ['EAST'] } });
+    expect(written).toEqual({ rows: createdRows(1), findings: [], placedCodes: { conference: ['AFC'], division: ['EAST'] } });
     await expect(rowsOf(seasonId)).resolves.toEqual([{ participantId: first, conferenceId: afc.id, divisionId: afc.divisions['EAST'] }]);
   });
 
@@ -286,7 +289,7 @@ describe('the Season\'s team write', () => {
       { participantId: third, participant: feedTeam('3') },
     ]);
 
-    expect(written).toEqual({ created: 0, findings: [], placedCodes: { conference: ['NFC'], division: ['EAST'] } });
+    expect(written).toEqual({ rows: createdRows(0), findings: [], placedCodes: { conference: ['NFC'], division: ['EAST'] } });
     await expect(rowsOf(seasonId)).resolves.toEqual([
       { participantId: first, conferenceId: afc.id, divisionId: afc.divisions['EAST'] },
       { participantId: second, conferenceId: afc.id, divisionId: afc.divisions['NORTH'] },
@@ -296,7 +299,7 @@ describe('the Season\'s team write', () => {
   it('writes nothing and raises nothing for a league with conferences whose provider mapping codes none of them yet', async () => {
     const { sportLeagueId, seasonId, participantIds: [first] } = await conferenceLeague(1, { codes: false });
 
-    await expect(write(sportLeagueId, seasonId, [{ participantId: first, participant: feedTeam('1', 'AFC', 'EAST') }])).resolves.toEqual({ created: 0, findings: [], placedCodes: { conference: [], division: [] } });
+    await expect(write(sportLeagueId, seasonId, [{ participantId: first, participant: feedTeam('1', 'AFC', 'EAST') }])).resolves.toEqual({ rows: createdRows(0), findings: [], placedCodes: { conference: [], division: [] } });
     await expect(rowsOf(seasonId)).resolves.toEqual([]);
   });
 
@@ -308,7 +311,7 @@ describe('the Season\'s team write', () => {
       { participantId: second, participant: feedTeam('2', 'EAST') },
     ]);
 
-    expect(written).toEqual({ created: 2, findings: [], placedCodes: { conference: [], division: [] } });
+    expect(written).toEqual({ rows: createdRows(2), findings: [], placedCodes: { conference: [], division: [] } });
     await expect(rowsOf(seasonId)).resolves.toEqual([
       { participantId: first, conferenceId: null, divisionId: null },
       { participantId: second, conferenceId: null, divisionId: null },
@@ -564,7 +567,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
     await expect(persistence(findings).persistSeasonTeams(
       [feedTeam('1', 'AFC', 'EAST'), feedTeam('2', 'NFC', 'EAST'), feedTeam('3', 'UFL')],
       { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING },
-    )).resolves.toEqual({ created: 2 });
+    )).resolves.toMatchObject({ summary: { created: 2 }, rows: createdRows(2) });
 
     expect(await prisma.sportEvent.count({ where: { sportLeagueId } })).toBe(0);
     const added = await prisma.participant.findFirstOrThrow({ where: { sportLeagueId, name: 'Team 2' }, select: { id: true, participantType: true } });
@@ -578,7 +581,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
 
   it('gives every club of a Premier League-style league its Season row with no conference, in the same statements for 2 clubs as for 20', async () => {
     const { seasonId, participantIds } = await clubLeague(2);
-    await expect(persistence().persistSeasonTeams([feedTeam('1'), feedTeam('2')], { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toEqual({ created: 2 });
+    await expect(persistence().persistSeasonTeams([feedTeam('1'), feedTeam('2')], { sportLeagueSeasonId: seasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toMatchObject({ summary: { created: 2 }, rows: createdRows(2) });
     await expect(rowsOf(seasonId)).resolves.toEqual(participantIds.map((participantId) => ({ participantId, conferenceId: null, divisionId: null })));
 
     await expectSameStatementCount({
@@ -597,7 +600,7 @@ describe('the events sync writes the league\'s teams as its Season\'s team list,
     const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
     if (currentSeasonId === null) throw new Error('the test league has no current Season');
 
-    await expect(persistence().persistSeasonTeams([feedTeam('9', 'AFC')], { sportLeagueSeasonId: currentSeasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toEqual({ created: 0 });
+    await expect(persistence().persistSeasonTeams([feedTeam('9', 'AFC')], { sportLeagueSeasonId: currentSeasonId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: EVERY_TEAM_PLAYING })).resolves.toMatchObject({ summary: { created: 0 }, rows: createdRows(0) });
 
     expect(await prisma.participant.count({ where: { sportLeagueId: league.id } })).toBe(0);
     expect(await rowsOf(currentSeasonId)).toEqual([]);

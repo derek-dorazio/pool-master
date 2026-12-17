@@ -249,7 +249,7 @@ describe('EventFeedSync', () => {
           }),
         }),
       );
-      expect(job.writeDiagnostics?.rows).toHaveLength(2);
+      expect(job.writeDiagnostics.rows).toHaveLength(2);
     });
 
     it('returns a COMPLETED job with no errors when the provider call succeeds', async () => {
@@ -449,7 +449,7 @@ describe('EventFeedSync', () => {
         writeUpdated: 0,
         writeDeleted: 0,
       });
-      expect(job.writeDiagnostics?.rows).toHaveLength(2);
+      expect(job.writeDiagnostics.rows).toHaveLength(2);
     });
 
     it('succeeds with empty results', async () => {

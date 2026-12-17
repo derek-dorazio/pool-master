@@ -12,7 +12,7 @@ import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderRegistry } from './provider-registry';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
-import { syncWriteStats } from './sync-write-diagnostics';
+import { emptySyncWriteDiagnostics, syncWriteStats } from './sync-write-diagnostics';
 import type { EventSyncKind } from './sync-orchestrator';
 import type {
   ProviderPayloadCapture,
@@ -49,7 +49,8 @@ export interface IngestionJobRecord {
   providerPayload?: IngestionJobProviderPayload;
   stats?: Record<string, number>;
   warnings?: IngestionJobWarning[];
-  writeDiagnostics?: SyncWriteDiagnostics;
+  /** What the run wrote, row by row (#3283); a failed run wrote nothing it can vouch for, and holds none. */
+  writeDiagnostics: SyncWriteDiagnostics;
 }
 
 /** A problem a feed run found; one whose code is a finding kind is raised as that finding by the ledger. */
@@ -274,6 +275,7 @@ export class EventFeedSync {
       recordsProcessed: 0,
       errors: 0,
       errorLog: [],
+      writeDiagnostics: emptySyncWriteDiagnostics(),
     };
 
     const payloadCaptureSession = createProviderPayloadCaptureSession(provider);
@@ -345,6 +347,7 @@ function createFailedJob(
     errors: 1,
     errorLog: [{ error, at }],
     warnings: [],
+    writeDiagnostics: emptySyncWriteDiagnostics(),
   };
 }
 

@@ -28,7 +28,9 @@ import { type ProviderCode,
   type GameSideStatus as GameSideStatusValue,
   type SportEvent,
   SportEventParticipantStatus,
-  sessionRounds, itemAt } from '@poolmaster/shared/domain';
+  sessionRounds,
+  itemAt,
+  SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
@@ -380,7 +382,7 @@ export class RaceResultService {
       for (const side of sides) {
         rows.push({
           id: `race-result:${side.sportEventParticipantId}:${String(roundNumber)}`,
-          entityType: 'SportEventRoundMatchGameSideResult',
+          entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_SIDE_RESULT,
           disposition: unchanged ? 'UNCHANGED' : before.has(side.sportEventParticipantId) ? 'UPDATED' : 'CREATED',
           after: { status: side.status, position: side.position },
         });

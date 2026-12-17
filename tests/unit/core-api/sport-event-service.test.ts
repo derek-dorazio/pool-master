@@ -1097,7 +1097,12 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [moved] });
 
-    expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'], membersToldRecently: false }]);
+    // Each change carries the details as they were and as written, the events sync's change row (#3283).
+    expect(changes).toEqual([{
+      sportEventId: eventId, externalId: 'pga-2026-a', name: 'Admin Renamed Open', changed: ['name', 'venue', 'startDate', 'endDate'], membersToldRecently: false,
+      before: { name: 'Admin Renamed Open', venue: 'A Links', startDate: listed.startDate, endDate: listedEnd },
+      after: { name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate },
+    }]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate }));
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(eventId, { kind: 'RESCHEDULED' });
   });
@@ -1111,7 +1116,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [moved] });
 
-    expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['startDate', 'endDate'], membersToldRecently: true }]);
+    expect(changes).toEqual([expect.objectContaining({ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['startDate', 'endDate'], membersToldRecently: true })]);
     expect(toldRecently).toHaveBeenCalledTimes(1);
     expect(toldRecently).toHaveBeenCalledWith([eventId]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ startDate: moved.startDate, endDate: moved.endDate }));
@@ -1126,7 +1131,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     const kept = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [listed] });
 
-    expect(kept).toEqual({ changes: [], settledStartEventIds: [eventId] });
+    expect(kept).toEqual({ changes: [], unchanged: [{ sportEventId: eventId, externalId: 'pga-2026-a', name: 'Alpha Open' }], settledStartEventIds: [eventId] });
     expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
     expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
     // The job answers the change email's job (#3152); the runner writes it with the outcome.
@@ -1302,7 +1307,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       providerEvents: [{ ...listed, name: 'Alpha Renamed' }, { ...second, name: 'Bravo Renamed' }],
     });
 
-    expect(changes).toEqual([{ sportEventId: kept, externalId: 'pga-2026-b', changed: ['name'], membersToldRecently: false }]);
+    expect(changes).toEqual([{ sportEventId: kept, externalId: 'pga-2026-b', name: 'Bravo Classic', changed: ['name'], before: { name: 'Bravo Classic' }, after: { name: 'Bravo Renamed' }, membersToldRecently: false }]);
     expect((await sportEvents.findById(kept))?.name).toBe('Bravo Renamed');
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ sportEventId: failing, externalId: 'pga-2026-a', error: 'round shift refused' }),

@@ -74,7 +74,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     });
 
     const first = await viaJobHandler(() => sync.run({ sportLeagueId: league.id }, jobContext()));
-    expect(first.result).toMatchObject({ playersCreated: 2 });
+    expect(first.result).toMatchObject({ written: { created: 4, updated: 0 } });
     await expect(getPrisma().sportLeagueSeasonParticipantTeam.count({ where: { sportLeagueSeasonId: seasonId } })).resolves.toBe(2);
     await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, sportLeagueId: league.id } })).resolves.toBe(1);
 
@@ -85,7 +85,7 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
         participant_provider_mappings: LAST_LISTED,
       },
     });
-    expect(second.result).toMatchObject({ playersCreated: 0 });
+    expect(second.result).toMatchObject({ written: { created: 0, updated: 0 } });
   });
 });
 

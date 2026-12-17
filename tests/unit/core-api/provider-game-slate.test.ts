@@ -160,7 +160,7 @@ describe('ProviderGameSlateService', () => {
     const { service, event, field, matchesNow } = setup();
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
 
     expect(await matchesNow()).toEqual([
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
@@ -175,7 +175,7 @@ describe('ProviderGameSlateService', () => {
     const unplaced = (id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame => ({ ...game(id, home, away, hoursAfterKickoff), slotPlace: undefined });
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [unplaced('g1', 'Bears', 'Lions', 0), unplaced('g2', 'Packers', 'Vikings', 7 * 24)] }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
   });
@@ -188,7 +188,7 @@ describe('ProviderGameSlateService', () => {
     const playoffSeries = { ...game('g2', 'Packers', 'Vikings', 48), slotPlace: post() };
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [regularGame, playoffSeries] }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
   });
@@ -224,7 +224,7 @@ describe('ProviderGameSlateService', () => {
     const idsBefore = (await store.matchRepo().findBySportEvent(event.id)).map((match) => match.id);
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [...WEEK].reverse() }))
-      .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+      .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
     expect((await store.matchRepo().findBySportEvent(event.id)).map((match) => match.id)).toEqual(idsBefore);
   });
 
@@ -241,7 +241,7 @@ describe('ProviderGameSlateService', () => {
     });
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-      .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+      .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
   });
 
   describe('a series\' later games', () => {
@@ -333,7 +333,7 @@ describe('ProviderGameSlateService', () => {
 
     // The Packers game's kickoff firms up an hour earlier, so it now sorts first.
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', -1)] }))
-      .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
+      .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
 
     expect(store.matchRows.map((match) => match.id)).toEqual(idsBefore);
     expect(store.matchRows.map((match) => homeAwayOf(match).homeSpread)).toEqual([-3.5, 6.5]);
@@ -351,7 +351,7 @@ describe('ProviderGameSlateService', () => {
 
     // The Packers game is dropped, so the week is rebuilt, and the Bears game is now at the Lions.
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Lions', 'Bears', 0)] }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
 
     expect(await matchesNow()).toEqual([[1, field.Lions, field.Bears, KICKOFF.toISOString()]]);
     // The Bears are still favoured by 3.5, now on the road: the Lions at home get +3.5.
@@ -374,7 +374,7 @@ describe('ProviderGameSlateService', () => {
     store.matchRows = store.matchRows.map((match) => (withHomeAway(match, { homeSpread: match.matchNumber === 1 ? -3.5 : null })));
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Lions', 'Bears', 0), WEEK[0]] }))
-      .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
+      .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
 
     // The Bears stay on side 2 and the Lions on side 1 (#2046): the Lions now play Game 1 at home.
     expect(await matchesNow()).toEqual([
@@ -391,7 +391,7 @@ describe('ProviderGameSlateService', () => {
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Lions', 'Bears', 1), WEEK[0]] }))
-      .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
+      .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
 
     expect((await matchesNow())[0]).toEqual([1, field.Bears, field.Lions, new Date(KICKOFF.getTime() + HOUR).toISOString()]);
     expect(gameOneHomeAway(store, 1)).toEqual([[1, HomeAway.HOME], [2, HomeAway.AWAY]]);
@@ -419,7 +419,7 @@ describe('ProviderGameSlateService', () => {
 
     const flexed = [game('g1', 'Bears', 'Lions', 5), game('g2', 'Packers', 'Vikings', 8), game('g9', 'Bears', 'Vikings', 9)];
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: flexed }))
-      .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
+      .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
 
     expect(await matchesNow()).toEqual([
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
@@ -437,7 +437,7 @@ describe('ProviderGameSlateService', () => {
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-      .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+      .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
     expect(logger.warn).toHaveBeenCalledWith(
@@ -484,7 +484,7 @@ describe('ProviderGameSlateService', () => {
 
     const rescheduled = [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 26)];
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: rescheduled }))
-      .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
+      .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
 
     expect(await matchesNow()).toContainEqual([2, field.Packers, field.Vikings, new Date(KICKOFF.getTime() + 26 * HOUR).toISOString()]);
     expect(store.matchRows.find((match) => match.matchNumber === 2)?.status).toBe(MatchStatus.POSTPONED);
@@ -496,14 +496,14 @@ describe('ProviderGameSlateService', () => {
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-      .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+      .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
   });
 
   it('leaves the games unloaded, and says which teams, while a team is not in the field yet', async () => {
     const { service, event, logger, matchesNow } = setup();
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [...WEEK, game('g5', 'Bears', 'Saints', 6)] }))
-      .resolves.toEqual({ outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' });
+      .resolves.toMatchObject({ outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' });
 
     expect(await matchesNow()).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ missingTeams: ['team-Saints'] }), expect.any(String));
@@ -518,7 +518,7 @@ describe('ProviderGameSlateService', () => {
     const { service, event, matchesNow } = setup('status' in options || 'synced' in options ? options : {});
     const sportEventId = 'sportEventId' in options ? options.sportEventId : event.id;
 
-    await expect(service.syncGames({ sportEventId, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK })).resolves.toEqual({ outcome: 'SKIPPED', reason });
+    await expect(service.syncGames({ sportEventId, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK })).resolves.toMatchObject({ outcome: 'SKIPPED', reason });
     expect(await matchesNow()).toEqual([]);
   });
 
@@ -527,7 +527,7 @@ describe('ProviderGameSlateService', () => {
     event.slotDefinitions = sportEventSlots(Sport.GOLF);
 
     await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-      .resolves.toEqual({ outcome: 'SKIPPED', reason: 'PLAYS_NO_GAMES' });
+      .resolves.toMatchObject({ outcome: 'SKIPPED', reason: 'PLAYS_NO_GAMES' });
   });
 
   describe('a slate a domain rule refuses (#3061)', () => {
@@ -536,7 +536,7 @@ describe('ProviderGameSlateService', () => {
       jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new SportEventError('The bracket cannot be loaded: a team plays itself.', 'BRACKET_INVALID', 422));
 
       await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-        .resolves.toEqual({ outcome: 'REFUSED', sportEventId: event.id, code: 'BRACKET_INVALID', message: 'The bracket cannot be loaded: a team plays itself.' });
+        .resolves.toMatchObject({ outcome: 'REFUSED', sportEventId: event.id, code: 'BRACKET_INVALID', message: 'The bracket cannot be loaded: a team plays itself.' });
       expect(checked).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: true }]);
     });
 
@@ -544,7 +544,7 @@ describe('ProviderGameSlateService', () => {
       const { service, event, checked } = setup();
 
       await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
-        .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
+        .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
       expect(checked).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: false }]);
     });
 
@@ -751,7 +751,7 @@ describe('ProviderGameSlateService', () => {
     it('loads a seated draft playoff\'s whole bracket from its seats, first round to final, with its links and no seed group, only the final at a neutral site as its slot says', async () => {
       const { sync, sides, rowOf, store, event } = playoffSetup();
 
-      await expect(sync(WILD_CARD)).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
+      await expect(sync(WILD_CARD)).resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
 
       expect(sides()).toEqual([
         [1, 1, rowOf(2), rowOf(7)], [1, 2, rowOf(3), rowOf(6)], [1, 3, rowOf(4), rowOf(5)],
@@ -814,7 +814,7 @@ describe('ProviderGameSlateService', () => {
       const idsBefore = store.matchRows.map((match) => match.id);
 
       await expect(sync([playoffGame('w1', 1, 2, 7, 2), WILD_CARD[1], WILD_CARD[2]] as ProviderScheduledGame[]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
+        .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
       expect(store.matchRows.map((match) => match.id)).toEqual(idsBefore);
     });
 
@@ -824,7 +824,7 @@ describe('ProviderGameSlateService', () => {
       seatBracket(SEATED.map((match) => (isAtPlace(match, { roundNumber: 1, matchNumber: 2 }) ? slot(2, 1, 3, 5, { scheduledDate: KICKOFF })
         : isAtPlace(match, { roundNumber: 1, matchNumber: 3 }) ? slot(3, 1, 4, 6, { scheduledDate: KICKOFF }) : match)));
 
-      await expect(sync([])).resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
+      await expect(sync([])).resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 6 });
       expect(sides().slice(1, 3)).toEqual([[1, 2, rowOf(3), rowOf(5)], [1, 3, rowOf(4), rowOf(6)]]);
     });
 
@@ -837,7 +837,7 @@ describe('ProviderGameSlateService', () => {
       // The 1 seed hosts the worst seed left (the 6), and the 2 hosts the 4.
       const divisional = [playoffGame('d1', 2, 1, 6, 168), playoffGame('d2', 2, 2, 4, 170)];
       await expect(sync([...WILD_CARD, ...divisional]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
+        .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
 
       expect(sides().slice(3, 5)).toEqual([[2, 1, rowOf(1), rowOf(6)], [2, 2, rowOf(2), rowOf(4)]]);
       const kickoffs = store.matchRows
@@ -864,7 +864,7 @@ describe('ProviderGameSlateService', () => {
       // teams), and sent a game under a code no slot maps; the codes alone say where each is.
       const divisional = [coded(playoffGame('d1', 1, 1, 6, 168), post(2)), coded(playoffGame('d2', 1, 2, 4, 170), post(2))];
       await expect(sync([...WILD_CARD.map((game) => coded(game, post(1))), ...divisional, coded(playoffGame('x1', 1, 3, 5, 200), post(4))]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
+        .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
 
       expect(sides().slice(3, 5)).toEqual([[2, 1, rowOf(1), rowOf(6)], [2, 2, rowOf(2), rowOf(4)]]);
       expect(sides().filter(([roundNumber]) => roundNumber === 1)).toHaveLength(3);
@@ -884,7 +884,7 @@ describe('ProviderGameSlateService', () => {
       const before = sides();
 
       await expect(sync([...WILD_CARD, coded(playoffGame('d1', 1, 1, 6, 168), post(2)), coded(playoffGame('d2', 1, 2, 4, 170), post(2))]))
-        .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+        .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
 
       expect(sides()).toEqual(before);
     });
@@ -896,7 +896,7 @@ describe('ProviderGameSlateService', () => {
       playWildCard();
 
       await expect(sync([...WILD_CARD, playoffGame('d1', 2, 1, 4, 168), playoffGame('d2', 2, 2, 6, 170)]))
-        .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+        .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
 
       expect(sides().slice(3, 5)).toEqual([[2, 1, expect.any(String), null], [2, 2, null, null]]);
       expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ sportEventId: event.id, roundNumber: 2 }), expect.stringContaining('pairs the teams differently'));
@@ -909,7 +909,7 @@ describe('ProviderGameSlateService', () => {
       const propose = jest.spyOn(bracket, 'proposeRoundMatchups');
 
       await expect(sync([...WILD_CARD, playoffGame('d1', 2, 1, 6, 168), playoffGame('d2', 2, 2, 4, 170)]))
-        .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+        .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
       expect(propose).not.toHaveBeenCalled();
       expect(sides()[4]).toEqual([2, 2, null, null]);
     });
@@ -1020,7 +1020,7 @@ describe('ProviderGameSlateService', () => {
       const groupIds = store.matchRows.map((match) => match.id).sort();
 
       await expect(sync([...GROUP_STAGE, ...ROUND_OF_32]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 4, matchNumber: 1 }, { roundNumber: 4, matchNumber: 2 }] });
+        .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 4, matchNumber: 1 }, { roundNumber: 4, matchNumber: 2 }] });
 
       expect(store.matchRows.filter((match) => match.roundNumber < 4).map((match) => match.id).sort()).toEqual(groupIds);
       expect(rows().filter(([roundNumber]) => roundNumber === 4)).toEqual([[4, 1, field.Argentina, field.Japan], [4, 2, field.France, field.Brazil]]);
@@ -1095,10 +1095,10 @@ describe('ProviderGameSlateService', () => {
       const second = groupMatch('m7', 'Argentina', 'Brazil', 99);
 
       await expect(sync([...GROUP_STAGE.slice(0, 5), late, second]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 2 }, { roundNumber: 3, matchNumber: 3 }] });
+        .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 2 }, { roundNumber: 3, matchNumber: 3 }] });
 
       expect(rows().filter(([roundNumber]) => roundNumber === 3)).toEqual([[3, 1, field.Argentina, field.Japan], [3, 2, field.Brazil, field.France], [3, 3, field.Argentina, field.Brazil]]);
-      await expect(sync([...GROUP_STAGE.slice(0, 5), late, second])).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+      await expect(sync([...GROUP_STAGE.slice(0, 5), late, second])).resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
     });
 
     it('moves the kickoff of the match in a game\'s own round when its two teams meet twice, a group game and a knockout rematch', async () => {
@@ -1110,7 +1110,7 @@ describe('ProviderGameSlateService', () => {
       const moved = GROUP_STAGE.map((game) => (game.games[0].providerGameId === 'm5' ? groupMatch('m5', 'Argentina', 'Japan', 99) : game));
 
       await expect(sync([...moved, ...ROUND_OF_32]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 1 }] });
+        .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 3, matchNumber: 1 }] });
 
       const kickoffOf = (roundNumber: number) => expectDefined(store.matchRows.find((match) => isAtPlace(match, { roundNumber, matchNumber: 1 }))).scheduledDate;
       expect([kickoffOf(3), kickoffOf(4)]).toEqual([new Date(KICKOFF.getTime() + 99 * HOUR), new Date(KICKOFF.getTime() + 150 * HOUR)]);
@@ -1136,7 +1136,7 @@ describe('ProviderGameSlateService', () => {
       const context = weekSetup();
       const { field } = context;
 
-      await expect(syncOf(context)(BUSY_WEEK)).resolves.toEqual({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 3 });
+      await expect(syncOf(context)(BUSY_WEEK)).resolves.toMatchObject({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 3 });
 
       expect(await context.matchesNow()).toEqual([
         [1, field.Bears, field.Lions, KICKOFF.toISOString()],
@@ -1151,7 +1151,7 @@ describe('ProviderGameSlateService', () => {
       await syncOf(context)(BUSY_WEEK);
       const ids = context.store.matchRows.map((match) => match.id).sort();
 
-      await expect(syncOf(context)(BUSY_WEEK)).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: context.event.id });
+      await expect(syncOf(context)(BUSY_WEEK)).resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: context.event.id });
 
       expect(context.store.matchRows.map((match) => match.id).sort()).toEqual(ids);
     });
@@ -1162,7 +1162,7 @@ describe('ProviderGameSlateService', () => {
       await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
 
       await expect(syncOf(context)([BUSY_WEEK[0], BUSY_WEEK[1], weekGame('w3', 'Lions', 'Bears', 50)]))
-        .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: context.event.id, matches: [{ roundNumber: 1, matchNumber: 3 }] });
+        .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: context.event.id, matches: [{ roundNumber: 1, matchNumber: 3 }] });
 
       expect((await context.matchesNow()).map(([matchNumber, , , kickoff]) => [matchNumber, kickoff])).toEqual([
         [1, KICKOFF.toISOString()],
@@ -1175,7 +1175,7 @@ describe('ProviderGameSlateService', () => {
       const context = weekSetup();
       await syncOf(context)([BUSY_WEEK[0]]);
 
-      await expect(syncOf(context)([BUSY_WEEK[0], BUSY_WEEK[2]])).resolves.toEqual({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 2 });
+      await expect(syncOf(context)([BUSY_WEEK[0], BUSY_WEEK[2]])).resolves.toMatchObject({ outcome: 'LOADED', sportEventId: context.event.id, matchCount: 2 });
 
       expect(await gameOneIds(context)).toEqual([[1, 'w1'], [2, 'w3']]);
     });
@@ -1191,7 +1191,7 @@ describe('ProviderGameSlateService', () => {
       await viaAdmin()(() => context.bracket.loadBracket(context.event.id, [meeting(1), meeting(2)]));
       await moveEventStatus(context.store.sportEventRepo(), context.event.id, SportEventStatus.SCHEDULED);
 
-      await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: context.event.id });
+      await expect(syncOf(context)([weekGame('w1', 'Bears', 'Lions', 5)])).resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: context.event.id });
 
       expect((await context.matchesNow()).map(([, , , kickoff]) => kickoff)).toEqual([KICKOFF.toISOString(), KICKOFF.toISOString()]);
       expect(await gameOneIds(context)).toEqual([[1, null], [2, null]]);

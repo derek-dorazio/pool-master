@@ -374,8 +374,8 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
     return (await this.prisma.sportLeagueSeasonTeam.findFirst({ where: { sportLeagueSeasonId }, select: { id: true } })) !== null;
   }
 
-  async addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<number> {
-    if (rows.length === 0) return 0;
+  async addSeasonTeams(target: { sportLeagueId: string; sportLeagueSeasonId: string }, rows: readonly SeasonTeamRow[]): Promise<string[]> {
+    if (rows.length === 0) return [];
     const { sportLeagueId, sportLeagueSeasonId } = target;
     const existing = new Set((await this.prisma.sportLeagueSeasonTeam.findMany({
       where: { sportLeagueSeasonId, participantId: { in: rows.map((row) => row.participantId) } },
@@ -389,7 +389,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         skipDuplicates: true,
       });
     }
-    return created.length;
+    return created.map((row) => row.participantId);
   }
 
   async setSeasonSeedGroupNames(target: { sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, names: readonly SeasonSeedGroupName[]): Promise<void> {

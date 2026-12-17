@@ -20976,7 +20976,20 @@
                         },
                         "entityType": {
                           "type": "string",
-                          "description": "Normalized PoolMaster entity type represented by this row."
+                          "enum": [
+                            "SportEvent",
+                            "SportLeagueSeasonTeam",
+                            "Participant",
+                            "SportLeagueSeasonParticipantTeam",
+                            "SportEventParticipant",
+                            "SportEventParticipantStanding",
+                            "SportEventRoundMatch",
+                            "SportEventRoundMatchGame",
+                            "SportEventRoundMatchGameSideResult",
+                            "SportEventRoundMatchGamePlayerStat",
+                            "AdminOverride"
+                          ],
+                          "description": "The kind of row this change row is about, named by its model."
                         },
                         "disposition": {
                           "type": "string",
@@ -20985,6 +20998,8 @@
                             "CREATED",
                             "UPDATED",
                             "DELETED",
+                            "WITHDRAWN",
+                            "NOT_MATCHED",
                             "HELD",
                             "ENTRY_REPLACED",
                             "ENTRY_AGREED"

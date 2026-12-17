@@ -35,6 +35,8 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
+  SyncWriteDisposition,
+  SyncWriteSubject,
   type BackgroundJobOutcome,
   type ProviderCode,
   type ProviderSyncRun,
@@ -47,6 +49,7 @@ import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
+import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, syncChangedRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 
 /** The provider's refusals a retry cannot fix, as the events sync has them. */
@@ -65,16 +68,15 @@ export interface LeagueRosterSyncOptions {
   now: Clock;
 }
 
-/** What one roster sync wrote, as its run's stats and the job's result keep them. */
+/**
+ * What one roster sync read and left out, as its run's stats and the job's result keep them; what
+ * it wrote is its rows (`RosterSyncWrite`).
+ */
 export interface RosterSyncCounts {
   /** Players the feed listed. */
   listed: number;
   /** Players on the roster: a row of theirs written or seen. */
   rostered: number;
-  /** New participants for players named for the first time. */
-  playersCreated: number;
-  /** Roster rows created, or pointed at a new team or position. */
-  rowsChanged: number;
   /** Players left off: no eligible position of the league, or no team. */
   notEligible: number;
   /** Players left off: the feed lists them on several teams and states none as theirs now (#2777). */
@@ -115,14 +117,14 @@ export class LeagueRosterSync {
 
     // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
     if (current === undefined || current.providerSeasonId === null) {
-      await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, emptyCounts());
+      await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, { counts: emptyCounts(), writeDiagnostics: emptySyncWriteDiagnostics() });
       return { changedCount: 0, result: { syncRunId: run.id, ...emptyCounts() } };
     }
 
-    let counts: RosterSyncCounts;
+    let written: RosterSyncWrite;
     try {
       const roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
-      counts = await this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster);
+      written = await this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id }, roster);
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
       this.options.logger?.error({
@@ -135,19 +137,24 @@ export class LeagueRosterSync {
       throw error;
     }
 
-    await this.complete(run, startedAt, null, counts);
+    await this.complete(run, startedAt, null, written);
+    const { counts, writeDiagnostics } = written;
     this.options.logger?.info({
       action: 'ingestion.rosterSync.completed',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, sportLeagueSeasonId: current.id, syncRunId: run.id, ...counts },
+      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, sportLeagueSeasonId: current.id, syncRunId: run.id, ...counts, written: writeDiagnostics.summary },
     }, 'A sport league\'s roster sync finished');
-    return { changedCount: counts.rowsChanged + counts.playersCreated, result: { syncRunId: run.id, sportLeagueSeasonId: current.id, ...counts } };
+    return { changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, sportLeagueSeasonId: current.id, ...counts, written: writeDiagnostics.summary } };
   }
 
-  /** The roster's players on the Season's rows, in a fixed few reads and one write. */
+  /**
+   * The roster's players on the Season's rows, in a fixed few reads and one write, with a change row
+   * for each player read (#3283): their participant created or renamed, their roster row created,
+   * moved or seen unchanged, or NOT_MATCHED where nothing of ours holds the player or their team.
+   */
   private async writeRoster(
     league: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
     roster: readonly ProviderRosterPlayer[],
-  ): Promise<RosterSyncCounts> {
+  ): Promise<RosterSyncWrite> {
     const provider = { id: league.providerRowId, code: league.providerCode };
     // A provider naming the same player twice is taken at its last word.
     const players = [...new Map(roster.map((player) => [player.externalId, player])).values()];
@@ -187,6 +194,10 @@ export class LeagueRosterSync {
     const newRows: RosterRowWrite[] = [];
     const movedRows: RosterRowWrite[] = [];
     const seenPlayerIds: string[] = [];
+    const rows: SyncWriteDetailRow[] = [];
+    const providerRow = (player: ProviderRosterPlayer) => ({ providerCode: league.providerCode, externalId: player.externalId, name: player.name });
+    // A player whose team, or who, nothing of ours holds: the provider's row, left out.
+    const notMatched = (player: ProviderRosterPlayer) => rows.push({ id: `roster-player:${player.externalId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.NOT_MATCHED, ...providerRow(player) });
     for (const { player, teamExternalId, sportLeaguePositionId } of placed) {
       // The roster writes no team and no Season team row (#2337): a team id no team is mapped from
       // is unmapped, and a mapped team the Season does not list is raised on that team (#2422).
@@ -196,6 +207,7 @@ export class LeagueRosterSync {
         if (mappedTeamId === undefined) {
           unmappedTeams.set(teamExternalId, player.teamName);
           teamUnmapped += 1;
+          notMatched(player);
         } else {
           teamsNotInSeason.add(mappedTeamId);
           teamNotInSeason += 1;
@@ -205,16 +217,29 @@ export class LeagueRosterSync {
       const known = ids.playerByExternalId.get(player.externalId);
       if (known === undefined && held.has(player.externalId)) {
         heldForMapping += 1;
+        notMatched(player);
         continue;
       }
       const participantId = known?.participantId ?? randomUUID();
-      if (known === undefined) newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
+      const participantRow = { id: `participant:${participantId}`, entityType: SyncWriteSubject.PARTICIPANT, internalId: participantId, ...providerRow(player) };
+      if (known === undefined) {
+        newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
+        rows.push({ ...participantRow, disposition: SyncWriteDisposition.CREATED, after: { name: player.name } });
       // poolmaster-allow-name-match: a rename check of the player found by their feed id, not a lookup
-      else if (known.name !== player.name) renamedPlayers.push({ participantId, name: player.name });
+      } else if (known.name !== player.name) {
+        renamedPlayers.push({ participantId, name: player.name });
+        rows.push({ ...participantRow, disposition: SyncWriteDisposition.UPDATED, before: { name: known.name }, after: { name: player.name } });
+      }
       const row = ids.rowByPlayerId.get(participantId);
-      if (row === undefined) newRows.push({ participantId, seasonTeamId, sportLeaguePositionId });
-      else if (row.seasonTeamId !== seasonTeamId || row.sportLeaguePositionId !== sportLeaguePositionId) {
+      const rosterRow = { id: `season-roster-row:${participantId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, internalId: participantId, ...providerRow(player), after: { seasonTeamId, sportLeaguePositionId } };
+      if (row === undefined) {
+        newRows.push({ participantId, seasonTeamId, sportLeaguePositionId });
+        rows.push({ ...rosterRow, disposition: SyncWriteDisposition.CREATED });
+      } else if (row.seasonTeamId !== seasonTeamId || row.sportLeaguePositionId !== sportLeaguePositionId) {
         movedRows.push({ participantId, seasonTeamId, sportLeaguePositionId });
+        rows.push({ ...rosterRow, disposition: SyncWriteDisposition.UPDATED, before: { seasonTeamId: row.seasonTeamId, sportLeaguePositionId: row.sportLeaguePositionId } });
+      } else {
+        rows.push({ ...rosterRow, disposition: SyncWriteDisposition.UNCHANGED });
       }
       seenPlayerIds.push(participantId);
     }
@@ -278,29 +303,30 @@ export class LeagueRosterSync {
       exceptProviderValues: teamsUnstated.map((player) => player.externalId),
     });
     return {
-      listed: players.length,
-      rostered: seenPlayerIds.length,
-      playersCreated: newPlayers.length,
-      rowsChanged: newRows.length + movedRows.length,
-      notEligible: players.length - placed.length - teamsUnstated.length,
-      teamsUnstated: teamsUnstated.length,
-      teamUnmapped,
-      teamNotInSeason,
-      heldForMapping,
+      counts: {
+        listed: players.length,
+        rostered: seenPlayerIds.length,
+        notEligible: players.length - placed.length - teamsUnstated.length,
+        teamsUnstated: teamsUnstated.length,
+        teamUnmapped,
+        teamNotInSeason,
+        heldForMapping,
+      },
+      writeDiagnostics: summarizeSyncWriteRows(rows),
     };
   }
 
-  private async complete(run: ProviderSyncRun, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, counts: RosterSyncCounts): Promise<void> {
-    await this.options.runLedger.completeRun(run, startedAt, {
-      outcomeCode,
-      errorMessage: null,
-      stats: { ...counts },
-      changedCount: counts.rowsChanged + counts.playersCreated,
-      errorCount: 0,
-    });
+  private async complete(run: ProviderSyncRun, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, written: RosterSyncWrite): Promise<void> {
+    await this.options.runLedger.completeRun(run, startedAt, { outcomeCode, stats: { ...written.counts }, writeDiagnostics: written.writeDiagnostics });
   }
 }
 
+/** What one roster sync did: its counts, and a change row for each player it read (#3283). */
+interface RosterSyncWrite {
+  counts: RosterSyncCounts;
+  writeDiagnostics: SyncWriteDiagnostics;
+}
+
 function emptyCounts(): RosterSyncCounts {
-  return { listed: 0, rostered: 0, playersCreated: 0, rowsChanged: 0, notEligible: 0, teamsUnstated: 0, teamUnmapped: 0, teamNotInSeason: 0, heldForMapping: 0 };
+  return { listed: 0, rostered: 0, notEligible: 0, teamsUnstated: 0, teamUnmapped: 0, teamNotInSeason: 0, heldForMapping: 0 };
 }

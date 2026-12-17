@@ -8,9 +8,10 @@
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { RatingWindowGame } from '@poolmaster/shared/db';
-import { BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, type BackgroundJobRequest, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, SyncWriteDisposition, SyncWriteSubject, type BackgroundJobRequest, type SportLeague, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
+import { summarizeSyncWriteRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { RatingBoxScoreBackfill } from '../../../packages/core-api/src/modules/player-ratings/rating-box-score-backfill';
 import { testJobQueue } from '../../support/domain-events';
@@ -26,7 +27,11 @@ const MAPPING: SportLeagueProviderMapping = {
   id: 'mapping-1', providerLeagueId: 'provider-league-1', providerLeagueCode: 'nfl', providerLeagueName: 'NFL', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', providerRowId: PROVIDER_ROW, providerIsEnabled: true, providerHasPlayerStats: false, providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 72,
 };
 const game = (id: string, sportEventId: string): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, sides: [] });
-const read = (rowsWritten: number): GameBoxScoreSyncResult => ({ planHasStats: true, gamesRead: 1, gamesChanged: rowsWritten === 0 ? 0 : 1, rowsWritten, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+/** A box score read that rewrote this many Games' stat rows: its change rows (#3283). */
+const read = (gamesWritten: number): GameBoxScoreSyncResult => ({
+  planHasStats: true, gamesRead: gamesWritten, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0,
+  writeDiagnostics: summarizeSyncWriteRows(Array.from({ length: gamesWritten }, (_, index) => ({ id: `game-${String(index)}`, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.UPDATED }))),
+});
 
 /** A backfill over a league with these missing Games, newest first, and what its box score reads answer. */
 function backfill(input: {
@@ -55,7 +60,7 @@ function backfill(input: {
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: INTERVAL_MINUTES }, OFFSEASON: { intervalMinutes: INTERVAL_MINUTES * 4 } } }, seasonLeadDays: input.seasonLeadDays ?? 0 }) },
     jobHistory: { hasDueProviderSync: async (at) => { dueAsked.push(at); return input.syncDue === true; } },
-    boxScores: { syncGames: async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(5); } },
+    boxScores: { syncGames: async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(2); } },
     jobs: queue,
     now: () => NOW,
   }), viaJobHandler);
@@ -70,8 +75,8 @@ describe('RatingBoxScoreBackfill.run', () => {
     const run = backfill({ missing: [game('g4', 'event-2'), game('g3', 'event-2'), game('g2', 'event-1')] });
 
     await expect(run.service.run({ sportLeagueId: 'league-1', askedGameIds: [] }, run.context)).resolves.toEqual({
-      changedCount: 5,
-      result: { sportEventId: 'event-2', gamesAsked: 2, rowsWritten: 5, continued: true },
+      changedCount: 2,
+      result: { sportEventId: 'event-2', gamesAsked: 2, gamesWritten: 2, continued: true },
     });
     expect(run.asked).toEqual([{ sportLeagueId: 'league-1', gameIds: ['g4', 'g3'] }]);
     expect(run.queued).toEqual([expect.objectContaining({

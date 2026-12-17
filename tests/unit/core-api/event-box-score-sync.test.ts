@@ -1,4 +1,4 @@
-import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague, ProviderCode } from '../../../packages/shared/domain';
+import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '../../../packages/shared/domain';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
@@ -7,6 +7,11 @@ import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/in
 import type { ProviderSyncRunRepository } from '../../../packages/shared/db';
 import { buildProviderMapping, buildSportLeague, buildProviderSyncRun } from '../../factories';
 import { syncedBy } from '../../support/selected-mapping';
+import { summarizeSyncWriteRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+
+/** A read that rewrote one Game's stat rows (#3283). */
+const ONE_GAME_WRITTEN = summarizeSyncWriteRows([{ id: 'game-player-stats:game-1', entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.UPDATED, internalId: 'game-1', before: { statRows: 1 }, after: { statRows: 2 } }]);
+const NO_REFUSALS = { playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 };
 
 /**
  * An event's box score job (#2026): it reads the due Games' box scores through the league's box
@@ -62,7 +67,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
     boxScores: {
       syncGames: (_sportLeagueId, _sportEventId, gameIds) => {
         asked.push(gameIds);
-        return options.result?.() ?? Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+        return options.result?.() ?? Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN });
       },
     },
     runLedger,
@@ -100,10 +105,11 @@ describe('EventBoxScoreSync', () => {
       id: 'run-1', status: ProviderSyncRunStatus.COMPLETED, changedCount: 1, errorCount: 0,
       outcomeCode: null,
       errorMessage: null,
-      stats: { gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 },
+      stats: { gamesRead: 1, ...NO_REFUSALS, writeRows: 1, writeUnchanged: 0, writeCreated: 0, writeUpdated: 1, writeDeleted: 0 },
+      details: { writeDiagnostics: ONE_GAME_WRITTEN },
     })]);
     expect(checked).toEqual([ProviderSyncRunStatus.COMPLETED]);
-    expect(outcome).toEqual({ changedCount: 1, result: { syncRunId: 'run-1', gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 } });
+    expect(outcome).toEqual({ changedCount: 1, result: { syncRunId: 'run-1', gamesRead: 1, ...NO_REFUSALS, written: ONE_GAME_WRITTEN.summary } });
   });
 
   it('completes the run having read nothing when the provider\'s plan has no player stats', async () => {
@@ -129,7 +135,7 @@ describe('EventBoxScoreSync', () => {
     const { run, created, updates, checked } = harness({
       result: () => (refusals-- > 0
         ? Promise.reject(new ProviderRateLimitedError(ProviderCode.BALLDONTLIE, new Date(NOW.getTime() + 60_000), 'its circuit is open'))
-        : Promise.resolve({ planHasStats: true, gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 })),
+        : Promise.resolve({ planHasStats: true as const, gamesRead: 1, ...NO_REFUSALS, writeDiagnostics: ONE_GAME_WRITTEN })),
     });
 
     await expect(run()).rejects.toBeInstanceOf(ProviderRateLimitedError);

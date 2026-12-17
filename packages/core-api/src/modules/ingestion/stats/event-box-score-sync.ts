@@ -19,6 +19,7 @@ import { PermanentBackgroundJobError, type BackgroundJobContext } from '../../ba
 import type { ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
 import type { GameBoxScoreSync, GameBoxScoreSyncResult } from './game-box-score-sync';
 import type { GamePlayerStatWriteCounts } from './game-player-stat-writer';
+import { emptySyncWriteDiagnostics, syncChangedRows } from '../core/sync-write-diagnostics';
 import type { SyncEventBoxScoresJobPayload } from './event-box-score-sync-job';
 
 export interface EventBoxScoreSyncOptions {
@@ -56,18 +57,12 @@ export class EventBoxScoreSync {
       throw error;
     }
     if (!result.planHasStats) {
-      await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: ProviderSyncRunOutcomeCode.NO_PLAYER_STATS, errorMessage: null, stats: {}, changedCount: 0, errorCount: 0 });
+      await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: ProviderSyncRunOutcomeCode.NO_PLAYER_STATS, stats: {}, writeDiagnostics: emptySyncWriteDiagnostics() });
       return { changedCount: 0, result: { syncRunId: run.id, planHasStats: false } };
     }
-    const { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement } = result;
-    const counts: GamePlayerStatWriteCounts = { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement };
-    await this.options.runLedger.completeRun(run, startedAt, {
-      outcomeCode: null,
-      errorMessage: null,
-      stats: { ...counts },
-      changedCount: counts.gamesChanged,
-      errorCount: 0,
-    });
-    return { changedCount: counts.gamesChanged, result: { syncRunId: run.id, ...counts } };
+    const { gamesRead, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement, writeDiagnostics } = result;
+    const counts: GamePlayerStatWriteCounts = { gamesRead, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement };
+    await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: null, stats: { ...counts }, writeDiagnostics });
+    return { changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, ...counts, written: writeDiagnostics.summary } };
   }
 }

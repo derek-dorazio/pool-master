@@ -38,7 +38,7 @@ function build({ games = [GAME], inLeague = [HOME, AWAY, OTHER_TEAM, QB], change
     writer: {
       writeTestGame: async (input) => {
         writes.push(input);
-        return { changedGameIds: changed, rowsWritten: changed.length === 0 ? 0 : 3, notInGame: [], changedAfterSettlement: [] };
+        return { changedGameIds: changed, rowCounts: new Map(changed.map((gameId) => [gameId, { before: 0, after: 3 }])), rowsWritten: changed.length === 0 ? 0 : 3, notInGame: [], changedAfterSettlement: [] };
       },
     },
   });

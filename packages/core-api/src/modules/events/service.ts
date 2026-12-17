@@ -318,7 +318,12 @@ export interface CoveredEventUnlisted {
 export interface ProviderEventDetailsChange {
   sportEventId: string;
   externalId: string;
+  /** The event's name before the write; null for an event the model names (#2314). */
+  name: string | null;
   changed: ReadonlyArray<keyof Pick<SportEventUpdate, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'>>;
+  /** The changed details as they were, and as written (#3283): the sync's change row. */
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
   /** The start moved again within the gap after members were told of an earlier move: no email went (#1735). */
   membersToldRecently: boolean;
 }
@@ -326,6 +331,8 @@ export interface ProviderEventDetailsChange {
 /** What a sync's keeping of its events current wrote, and which events' held-back starts may have settled (#1735, #3150). */
 export interface ProviderEventsKeptCurrent {
   changes: ProviderEventDetailsChange[];
+  /** The linked events the feed listed whose details it left as they were (#3283). */
+  unchanged: Array<{ sportEventId: string; externalId: string; name: string | null }>;
   settledStartEventIds: string[];
 }
 
@@ -943,16 +950,26 @@ export class SportEventService {
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
       const updates = providerDetailUpdates(event, slotDates === null ? providerEvent : { ...providerEvent, ...slotDates }, input.eventNames?.get(event.id));
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
-      return [{ event, externalId, changed, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
+      // The details as they were, read before the write (#3283).
+      const before = Object.fromEntries(changed.map((field) => [field, event[field]]));
+      return [{ event, externalId, changed, before, name: event.name, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
     });
     const pending = listed.filter(({ changed }) => changed.length > 0);
     const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
     const changes: ProviderEventDetailsChange[] = [];
-    for (const { event, externalId, changed, update } of pending) {
+    for (const { event, externalId, changed, before, name, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
         await this.deps.unitOfWork.run(() => this.applyEventUpdate(event.id, update, { membersToldRecently }));
-        changes.push({ sportEventId: event.id, externalId, changed, membersToldRecently });
+        changes.push({
+          sportEventId: event.id,
+          externalId,
+          name,
+          changed,
+          before,
+          after: update,
+          membersToldRecently,
+        });
       } catch (error) {
         // One event's update a domain rule refuses is rolled back alone and must not hold back the
         // rest; the next sweep tries it again. Any other failure fails the sync (#3069).
@@ -973,7 +990,8 @@ export class SportEventService {
     const settledStartEventIds = await this.settledStartEventIds(listed
       .filter(({ event, changed }) => !changed.includes('startDate') && PROVIDER_DETAILS_BY_STATUS[event.status].includes('startDate'))
       .map(({ event }) => event));
-    return { changes, settledStartEventIds };
+    const unchanged = listed.filter(({ changed }) => changed.length === 0).map(({ event, externalId }) => ({ sportEventId: event.id, externalId, name: event.name }));
+    return { changes, unchanged, settledStartEventIds };
   }
 
   /**

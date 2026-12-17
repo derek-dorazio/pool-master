@@ -2,7 +2,7 @@ import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/mod
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, ProviderSyncKind, Sport, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -270,6 +270,35 @@ describe('Synced event creation', () => {
       ['Renamed Open', '2027-06-17T12:00:00.000Z', '2027-06-17T12:00:00.000Z'],
       [completed.name, completed.startDate.toISOString(), completed.startDate.toISOString()],
     ]);
+  });
+
+  it('records on each run a change row for each event it created and for the details it moved or renamed, with what they were before, and none for an event it left as it was (#3283)', async () => {
+    const synced = await golfLeague();
+    const feed = { shiftDays: 0, name: undefined as string | undefined };
+    const { scheduler } = buildScheduler(feed);
+    const prisma = getPrisma();
+    const lastRunRows = async () => {
+      const run = await prisma.providerSyncRun.findFirstOrThrow({ where: { sportLeagueId: synced.id, kind: ProviderSyncKind.EVENTS }, orderBy: { startedAt: 'desc' }, select: { detailsJson: true, changedCount: true } });
+      const details = run.detailsJson as { writeDiagnostics: { rows: Array<{ entityType: string; disposition: string; internalId?: string; before?: Record<string, unknown>; after?: Record<string, unknown> }> } };
+      return { changedCount: run.changedCount, rows: details.writeDiagnostics.rows.filter((row) => row.entityType === SyncWriteSubject.SPORT_EVENT) };
+    };
+
+    await scheduler.runSweep();
+    const [released, later] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
+    const created = await lastRunRows();
+    expect(created.rows.map(({ disposition, internalId }) => [disposition, internalId])).toEqual(expect.arrayContaining([
+      [SyncWriteDisposition.CREATED, released.id],
+      [SyncWriteDisposition.CREATED, later.id],
+    ]));
+
+    await scheduler.runSweep();
+    expect((await lastRunRows()).rows).toEqual([]);
+
+    await prisma.sportEvent.update({ where: { id: released.id }, data: { status: 'SCHEDULED' } });
+    feed.name = 'Renamed Open';
+    await scheduler.runSweep();
+    const renamed = (await lastRunRows()).rows.find((row) => row.internalId === released.id);
+    expect(renamed).toMatchObject({ disposition: SyncWriteDisposition.UPDATED, before: { name: released.name }, after: { name: 'Renamed Open' } });
   });
 
   it('keeps a held event\'s dates and rounds fed from its slots while its status stays where the hold left it (#1735)', async () => {

@@ -58,7 +58,7 @@ describe('play-in links (10h.2f.2)', () => {
     await asRootAdminRequest(() => seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[4]), toSeat(2, fixture.seedSeat[3])], 'root-admin'));
 
     await expect(providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: fixture.event.id, matchCount: 5 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: fixture.event.id, matchCount: 5 });
 
     const [a, b, c, d] = fixture.playInTeams.map((each) => each.rowId);
     expect(await bracketOf(fixture.event.id)).toEqual([
@@ -81,7 +81,7 @@ describe('play-in links (10h.2f.2)', () => {
     ], 'root-admin'));
 
     await expect(providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: [] }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId: fixture.event.id, matchCount: 6 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: fixture.event.id, matchCount: 6 });
 
     const [a, b, c, d] = fixture.playInTeams.map((each) => each.rowId);
     expect(await bracketOf(fixture.event.id)).toEqual([

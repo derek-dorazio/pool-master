@@ -32,6 +32,8 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   seasonsToSync,
   playsOutsideSeason,
   ProviderSyncRunOutcomeCode,
+  SyncWriteDisposition,
+  SyncWriteSubject,
   type BackgroundJobRequest,
   type ProviderSyncRunOutcome,
   type SportLeague,
@@ -53,6 +55,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { eventSyncJob, EventSyncOf } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderSyncRunLedger } from '../ingestion/persistence/provider-sync-run-ledger';
+import { summarizeSyncWriteRows, syncChangedRows, syncWriteStats, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
 import { seasonTeamIdsOfGames } from '../ingestion/persistence/season-teams';
@@ -102,9 +105,9 @@ export interface LeagueEventsSyncOptions {
 interface SeasonSync {
   sportLeagueSeasonId: string;
   seasonName: string;
-  created: ProviderSeasonImport['created'];
   skipped: ProviderSeasonImport['skipped'];
-  updated: ProviderEventsKeptCurrent['changes'];
+  /** What the Season's sync wrote, a change row for each event and Season team it read (#3283). */
+  rows: SyncWriteDetailRow[];
   /** The events whose held-back start the feed left where it was (#1735): each is told in a job of its own (#3150). */
   settledStartEventIds: ProviderEventsKeptCurrent['settledStartEventIds'];
 }
@@ -210,7 +213,7 @@ export class LeagueEventsSync {
       if (syncsOnSchedule(selected.providerSyncStart)) ratingWeekJobs.push(...this.ratingWeekJobs(ratingWeeks));
     } catch (error) {
       await this.options.runLedger.failRun(run, startedAt, error, {
-        stats: countsOf(synced),
+        stats: { ...countsOf(synced), ...syncWriteStats(writtenOf(synced)) },
         details: { seasons: synced.map(seasonDetails) },
         ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }),
       });
@@ -240,18 +243,17 @@ export class LeagueEventsSync {
       await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
+    const writeDiagnostics = writtenOf(synced);
     await this.options.runLedger.completeRun(run, startedAt, {
       // No Season mapped to the provider from the current one on: it read nothing (#2095).
       outcomeCode: seasons.length === 0 ? ProviderSyncRunOutcomeCode.NOTHING_MAPPED : null,
-      errorMessage: null,
       stats: counts,
-      changedCount: counts.created + counts.updated,
-      errorCount: 0,
+      writeDiagnostics,
       details: { seasons: synced.map(seasonDetails) },
     });
     this.options.logger?.info({
       action: 'events.leagueSync.completed',
-      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerCode, syncRunId: run.id, trigger: context.trigger, seasons: seasons.map((season) => season.id), ...counts },
+      data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerCode, syncRunId: run.id, trigger: context.trigger, seasons: seasons.map((season) => season.id), ...counts, written: writeDiagnostics.summary },
     }, 'A sport league\'s events sync finished');
     // The run's own work spread into jobs, written with its outcome (#3152): each rating window week's
     // next sync, and each event whose held-back start settled, told in a job of its own (#3150). The
@@ -259,8 +261,8 @@ export class LeagueEventsSync {
     const settledStartJobs = synced.flatMap((season) => season.settledStartEventIds)
       .map((sportEventId) => tellSettledEventStartJob(this.options.jobs, sportEventId));
     return new QueuesJobs([...ratingWeekJobs, ...settledStartJobs], () => ({
-      changedCount: counts.created + counts.updated,
-      result: { syncRunId: run.id, sportLeagueSeasonIds: seasons.map((season) => season.id), ...counts },
+      changedCount: syncChangedRows(writeDiagnostics),
+      result: { syncRunId: run.id, sportLeagueSeasonIds: seasons.map((season) => season.id), ...counts, written: writeDiagnostics.summary },
     }));
   }
 
@@ -349,7 +351,7 @@ export class LeagueEventsSync {
       ...slate.map((event) => ({ teams: event.teams ?? [] })),
       ...weekPlays.map((play) => ({ teams: play.teams ?? [] })),
     ]);
-    await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
+    const seasonTeams = await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
@@ -404,7 +406,7 @@ export class LeagueEventsSync {
     await this.checkFormatsScored(sportLeagueId, providerRow, providerEvents, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerRow, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerRow, season, imported.slotsWithoutConferenceTeams);
-    const { changes: updated, settledStartEventIds } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerCode, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    const { changes: updated, unchanged, settledStartEventIds } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerCode, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
     // A start the feed moved again so soon after members were told that it sent no email (#1735):
     // the root admin sees the feed keep moving it. A full run that moves it no more resolves it.
     const flapping = updated.filter((change) => change.membersToldRecently);
@@ -417,7 +419,28 @@ export class LeagueEventsSync {
       providerValueName: null,
     })));
     await this.checkCoveredEventsListed(sportLeagueId, providerRow, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated, settledStartEventIds };
+    const rows = [
+      ...seasonTeams.rows,
+      ...createdEventRows(providerCode, imported.created),
+      ...updated.map((change): SyncWriteDetailRow => ({
+        ...eventRow(providerCode, change.sportEventId, change.name),
+        externalId: change.externalId,
+        disposition: SyncWriteDisposition.UPDATED,
+        before: change.before,
+        after: change.after,
+      })),
+      ...unchanged.map((event): SyncWriteDetailRow => ({ ...eventRow(providerCode, event.sportEventId, event.name), externalId: event.externalId, disposition: SyncWriteDisposition.UNCHANGED })),
+      // A place no slot mapping includes: the provider's games there are left out, as SLOT_VALUE_UNMAPPED says (#2005).
+      ...imported.unmatched.map(({ place, eventName }): SyncWriteDetailRow => ({
+        id: `slot-place:${season.id}:${JSON.stringify(place)}`,
+        entityType: SyncWriteSubject.SPORT_EVENT,
+        disposition: SyncWriteDisposition.NOT_MATCHED,
+        providerCode,
+        ...(eventName !== null && { name: eventName }),
+        after: { place },
+      })),
+    ];
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows, settledStartEventIds };
   }
 
   /**
@@ -523,7 +546,7 @@ export class LeagueEventsSync {
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, ...provider, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
     });
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated: [], settledStartEventIds: [] };
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: createdEventRows(provider.providerCode, imported.created), settledStartEventIds: [] };
   }
 
   /**
@@ -779,10 +802,24 @@ export class LeagueEventsSync {
 }
 
 /** What a sync changed; `alreadyStarted` counts the skipped provider events whose start had passed (#1821). */
-function countsOf(seasons: readonly SeasonSync[]): { created: number; updated: number; skipped: number; alreadyStarted: number } {
+/** What a run's Seasons wrote, together (#3283). */
+function writtenOf(seasons: readonly SeasonSync[]): SyncWriteDiagnostics {
+  return summarizeSyncWriteRows(seasons.flatMap((season) => season.rows));
+}
+
+/** An event's change row, its disposition and values aside. */
+function eventRow(providerCode: ProviderCode, sportEventId: string, name: string | null) {
+  return { id: `sport-event:${sportEventId}`, entityType: SyncWriteSubject.SPORT_EVENT, providerCode, internalId: sportEventId, ...(name !== null && { name }) };
+}
+
+/** The events an import created, as change rows. */
+function createdEventRows(providerCode: ProviderCode, created: ProviderSeasonImport['created']): SyncWriteDetailRow[] {
+  return created.map(({ event }) => ({ ...eventRow(providerCode, event.id, event.name), disposition: SyncWriteDisposition.CREATED }));
+}
+
+/** What a run's Seasons left out, and why: its counts that are not row changes. */
+function countsOf(seasons: readonly SeasonSync[]): { skipped: number; alreadyStarted: number } {
   return {
-    created: seasons.reduce((sum, season) => sum + season.created.length, 0),
-    updated: seasons.reduce((sum, season) => sum + season.updated.length, 0),
     skipped: seasons.reduce((sum, season) => sum + season.skipped.length, 0),
     alreadyStarted: seasons.reduce((sum, season) => sum + season.skipped.filter((row) => row.reason === 'ALREADY_STARTED').length, 0),
   };
@@ -793,19 +830,17 @@ function progressOutcome(seasons: readonly SeasonSync[], seasonCount: number): P
   return {
     outcomeCode: null,
     errorMessage: null,
-    stats: { ...countsOf(seasons), seasonsDone: seasons.length, seasonCount },
+    stats: { ...countsOf(seasons), ...syncWriteStats(writtenOf(seasons)), seasonsDone: seasons.length, seasonCount },
     changedCount: null,
     errorCount: 0,
   };
 }
 
-/** One Season's changes, each event linked by id, as the run's details keep them. */
+/** One Season's events left alone, as the run's details keep them; what it wrote is the run's change rows (#3283). */
 function seasonDetails(season: SeasonSync): Record<string, unknown> {
   return {
     sportLeagueSeasonId: season.sportLeagueSeasonId,
     season: season.seasonName,
-    created: season.created.map(({ event }) => ({ sportEventId: event.id, name: event.name })),
-    updated: season.updated.map((change) => ({ sportEventId: change.sportEventId, externalId: change.externalId, changed: change.changed })),
     skipped: season.skipped,
   };
 }
