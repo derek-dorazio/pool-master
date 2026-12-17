@@ -138,11 +138,12 @@ The code is moving to §4 in five approved moves (Derek 2026-12-14), and row F h
 principle he set the same day, whose removal tickets follow. Until a move lands, the code
 it replaces still exists. **New code follows this page now**: it adds no new use of anything in
 the right-hand column, and a slice of the move deletes that column when it lands.
+Move B, the backend boundary (#3004, #3154), has landed: its row is gone, and the
+dependency-direction block in `eslint.config.js` holds it (§4).
 
 | Move | Lands | Until then, add no new |
 |---|---|---|
 | A. The full-season suite is the stability gate | Suite green and required on PRs that touch the API; a browser contest-setup journey per contest type | Scan, lint rule, check script, marker scheme, baseline, review lens or PR template, until moves B to E land. The one exception is the dependency-direction rule moves B and D add, which replaces custom scans |
-| B. Backend boundary (#3004, #3154) | One composition root; the Prisma client typed without raw queries for adapters | `getAppPrisma()` call or `new Prisma…Repository(...)` in a route file; Prisma call in a service (raw SQL outside the lock code no longer compiles, #3154) |
 | C. Route access (#3161) | `access` on every route, one enforcer | Per-route auth hook, public path list entry, authorization opt-out |
 | E. One owner per state; services get no queue (#3152, #3160) | A transition table and one `move` method per status; computed columns written by their owner's method only; job fan-out and re-queue as return values | Write of a status or computed column outside its owner; queue call from a service (the types refuse it: services get `JobRequests` at most, #3152) |
 | F. One way in (owner 2026-12-14) | Every script, skill and workflow that enters or changes business data calls the API; no database connection outside the API except the three kinds §4 *The API is the only way in* lists | Script, skill step or workflow that opens a database connection to write business data (today: the test-user workflow's `bootstrap-users.mjs`, #3293; the suites' database set-up, #3291); second parser, validator or writer for data a route or the feed's writer already takes (today: the unused mock feed provider package, #3292; the test data loader's own engine and the test-only route branches, #3290; the paste-upload routes, #3283; and root-admin value routes with their own write code for a fed column, which epic #3280 folds into each fact's one writer: #3281, #3284, #3285, #3286, #3287) |

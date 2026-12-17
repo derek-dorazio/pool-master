@@ -65,7 +65,7 @@ async function suppressed(email: string): Promise<boolean> {
 
 async function appWithRoutes(register: (app: FastifyInstance) => void): Promise<FastifyInstance> {
   const app = buildTestFastify();
-  await app.register(unitOfWorkRoutes, { prisma: refusing, limits: ROUTE_UNIT_OF_WORK });
+  await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(refusing, ROUTE_UNIT_OF_WORK) });
   register(app);
   await app.ready();
   return app;
