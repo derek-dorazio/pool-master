@@ -40,6 +40,8 @@ export function itemAt<T>(items: readonly T[], index: number, what: string): T {
 /**
  * The first and last items by `compare`, whatever order the list is in; undefined when empty. A
  * run read by its ends (first to last week) names them by the items' own order, not the list's.
+ * Items that compare equal keep the one seen first, at both ends: give `compare` a key that is
+ * unique (a play order) when the choice between ties matters.
  */
 export function firstAndLastBy<T>(items: readonly T[], compare: (left: T, right: T) => number): { first: T; last: T } | undefined {
   let ends: { first: T; last: T } | undefined;
