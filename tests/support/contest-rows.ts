@@ -8,6 +8,8 @@ import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition'
 import { seasonCompetitionFor } from './competitions';
 import { linkTestSlot } from './test-slots';
 import { adaptersOver } from './adapters-over';
+import { testRules } from './rules-configuration';
+import { TEST_SCORING } from './scoring-fixtures';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -296,4 +298,18 @@ export async function writeFixtureConfiguration(
   const written = await adaptersOver(prisma).contestConfigurations.findByContest(configuration.contestId);
   if (written === null) throw new Error(`seed: configuration of contest ${configuration.contestId} not read back`);
   return written;
+}
+
+/**
+ * Gives a fixture contest row (`createContestRow`, made with none) the configuration production
+ * writes with every contest: its Season league's template of its type, that type's test rules and
+ * the test scoring. For a test of a write that reads the contest's preset, as Change event does (#3468).
+ */
+export async function withFixtureConfiguration(prisma: PrismaClient, contest: Pick<Contest, 'id' | 'contestType'>): Promise<ContestConfiguration> {
+  return writeFixtureConfiguration(prisma, {
+    contestId: contest.id,
+    templateId: await contestTemplateId(prisma, contest.id),
+    rules: testRules(contest.contestType),
+    scoring: TEST_SCORING,
+  });
 }

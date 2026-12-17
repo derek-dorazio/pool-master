@@ -15,12 +15,14 @@ export type PlanCapLimits = Readonly<Record<LeaguePlan, number | null>>;
  * every number.
  */
 export function findFallingPlanLimit(limits: PlanCapLimits): LeaguePlan | null {
-  for (let index = 1; index < LEAGUE_PLANS.length; index += 1) {
-    const lower = limits[LEAGUE_PLANS[index - 1]];
-    const higher = limits[LEAGUE_PLANS[index]];
-    if (lower === null ? higher !== null : higher !== null && higher < lower) {
-      return LEAGUE_PLANS[index];
+  let lowerPlan: LeaguePlan | undefined;
+  for (const plan of LEAGUE_PLANS) {
+    if (lowerPlan !== undefined) {
+      const lower = limits[lowerPlan];
+      const higher = limits[plan];
+      if (lower === null ? higher !== null : higher !== null && higher < lower) return plan;
     }
+    lowerPlan = plan;
   }
   return null;
 }

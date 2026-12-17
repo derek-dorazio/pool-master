@@ -163,7 +163,10 @@ export const FinishPositionPointsSettingsSchema = z.object({
       { error: 'The places must be 1, 2, 3 and so on, each once, in order.' },
     )
     .refine(
-      (places) => places.every((row, index) => index === 0 || row.points <= places[index - 1].points),
+      (places) => places.every((row, index) => {
+        const better = places[index - 1];
+        return better === undefined || row.points <= better.points;
+      }),
       { error: 'A better finishing place cannot score fewer points than a worse one.' },
     )
     .describe(`What each finishing place scores, place 1 first and each place once, at most ${CONTEST_SCORING_BOUNDS.finishPlaces.max} places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.`),

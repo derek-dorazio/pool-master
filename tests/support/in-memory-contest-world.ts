@@ -506,6 +506,11 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
           && contest.status !== ContestStatus.COMPLETED
           && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst),
+      findCurrentWithPresetByLeague: async (leagueId, now) =>
+        [...this.contests.values()].filter((contest) => contest.leagueId === leagueId
+          && contest.status !== ContestStatus.COMPLETED
+          && !(contest.status === ContestStatus.DRAFT && this.canNeverOpen(contest, now))).sort(newestFirst)
+          .map((contest) => ({ ...contest, templateId: this.presetOf(contest.id) })),
       findFinishedByLeague: unexercised('ContestRepository.findFinishedByLeague'),
       findFinishedYearsByLeague: unexercised('ContestRepository.findFinishedYearsByLeague'),
       findOpenByLeague: unexercised('ContestRepository.findOpenByLeague'),
@@ -571,6 +576,13 @@ export class InMemoryContestWorld {
         return abandoned.map((contest) => ({ id: contest.id, leagueId: contest.leagueId }));
       },
     };
+  }
+
+  /** The preset a contest was made from: its configuration's template, as the adapter reads it with the contest. */
+  private presetOf(contestId: string): string {
+    const configuration = [...this.configurations.values()].find((row) => row.contestId === contestId);
+    if (!configuration) throw new Error(`Contest ${contestId} has no configuration.`);
+    return configuration.templateId;
   }
 
   configurationRepo(): ContestConfigurationRepository {

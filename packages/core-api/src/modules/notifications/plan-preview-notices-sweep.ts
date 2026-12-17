@@ -8,7 +8,7 @@
  */
 
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, type BackgroundJobRequest, itemAt } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
@@ -57,7 +57,7 @@ export class PlanPreviewNoticesSweep implements DueNotifications {
     if (due.length === 0) return [];
     const told = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', due.map(({ league, days }) => ({ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: days })));
     return due
-      .filter(({ league }, index) => !told[index].has(league.id))
+      .filter(({ league }, index) => !itemAt(told, index, 'leagues told').has(league.id))
       .map(({ league }) => planPreviewEndingJob(this.deps.jobs, league.id));
   }
 

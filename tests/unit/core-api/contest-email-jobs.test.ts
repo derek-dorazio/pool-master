@@ -54,7 +54,10 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     id, contestId: 'contest-1', squadId, squadName, entryNumber: 1, name, slots: [], createdAt: at, updatedAt: at,
   });
   const standings = [standing('entry-2', 2, 1), standing('entry-1', 1, 3)];
-  const messages = { findLastToldStartOfContest: jest.fn(async (): Promise<Date | undefined> => options.toldStart) };
+  const messages = {
+    findLastToldStartOfContest: jest.fn(async (): Promise<Date | undefined> => options.toldStart),
+    findLastToldLockOfContest: jest.fn(async (): Promise<{ locksAt: Date; toldAt: Date } | undefined> => undefined),
+  };
   const jobs = calledVia(new ContestEmailJobs({
     contests: { findById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
@@ -71,6 +74,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     matches: { findBySportEvent: jest.fn(async () => []) },
     slots: { findBySportEvents: jest.fn(async () => options.slots ?? []) },
     messages,
+    readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
     notices,
     logger,
     now: () => NOW,

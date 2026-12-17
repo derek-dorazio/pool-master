@@ -212,6 +212,15 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
         skipDuplicates: true,
         select: WRITTEN,
       }));
+    case EmailSubjectKind.CONTEST_LOCK_MOVED:
+      return ids(await db.emailSubjectContestLockMoved.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_LOCK_MOVED, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, sportEventId: s.sportEventId, backgroundJobId: s.backgroundJobId, locksAt: s.locksAt };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
     case EmailSubjectKind.CONTEST_EVENT_START:
       return ids(await db.emailSubjectContestEventStart.createManyAndReturn({
         data: rows.map((row) => {
@@ -440,6 +449,14 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
         }) },
         select: { ...FOUND, contestId: true, sportEventId: true, backgroundJobId: true, startsAt: true },
       })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, backgroundJobId: row.backgroundJobId, startsAt: row.startsAt } }));
+    case EmailSubjectKind.CONTEST_LOCK_MOVED:
+      return (await db.emailSubjectContestLockMoved.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_LOCK_MOVED, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, sportEventId: s.sportEventId, backgroundJobId: s.backgroundJobId, locksAt: s.locksAt };
+        }) },
+        select: { ...FOUND, contestId: true, sportEventId: true, backgroundJobId: true, locksAt: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, backgroundJobId: row.backgroundJobId, locksAt: row.locksAt } }));
     case EmailSubjectKind.CONTEST_EVENT_START:
       return (await db.emailSubjectContestEventStart.findMany({
         where: { OR: keys.map((key) => {
@@ -680,6 +697,15 @@ export async function findSubjectsTold(
         distinct: ['contestId', 'sportEventId', 'backgroundJobId', 'startsAt'],
         select: { contestId: true, sportEventId: true, backgroundJobId: true, startsAt: true },
       })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, backgroundJobId: row.backgroundJobId, startsAt: row.startsAt }));
+    case EmailSubjectKind.CONTEST_LOCK_MOVED:
+      return (await db.emailSubjectContestLockMoved.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_LOCK_MOVED, about);
+          return { contestId: s.contestId, sportEventId: s.sportEventId, backgroundJobId: s.backgroundJobId, locksAt: s.locksAt };
+        }) },
+        distinct: ['contestId', 'sportEventId', 'backgroundJobId', 'locksAt'],
+        select: { contestId: true, sportEventId: true, backgroundJobId: true, locksAt: true },
+      })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, backgroundJobId: row.backgroundJobId, locksAt: row.locksAt }));
     case EmailSubjectKind.CONTEST_EVENT_START:
       return (await db.emailSubjectContestEventStart.findMany({
         where: { templateKey, OR: abouts.map((about) => {

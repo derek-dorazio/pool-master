@@ -332,7 +332,7 @@ describe('Contest management integration', () => {
     expect(reopenRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_NOT_DRAFT');
   });
 
-  it('lists seeded templates, creates a contest from a selected template, names it on the offering, and refuses a second of its format on the same event with 409 CONTEST_ALREADY_RUNNING', async () => {
+  it('lists seeded templates, creates a contest from a selected template, names it on the offering, refuses a second of its preset on the same event with 409 CONTEST_ALREADY_RUNNING, and makes one of another preset only once it is confirmed', async () => {
     // pool-master-9y6: default tiered templates require a contest-ready field.
     await addContestReadyGolfField(80);
 
@@ -394,6 +394,19 @@ describe('Contest management integration', () => {
     expect(secondRes.statusCode).toBe(409);
     expect(secondRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_ALREADY_RUNNING', message: expect.stringContaining('"Masters Template Contest"') as unknown });
     expect(await getPrisma().contest.count({ where: { leagueId, name: 'Masters Template Contest Again' } })).toBe(0);
+
+    // Another preset of the format on the same event (#3468): its offering warns of the first, a
+    // create is refused until it confirms it, then made.
+    const otherPreset = expectDefined(templates.find((template) => template.contestType === ContestType.TIERED && template.id !== defaultTemplate.id));
+    const warning = expectDefined(ContestOfferingListResponseSchema.parse(offeringsRes.json()).offerings
+      .find((offering) => offering.templateId === otherPreset.id && offering.sportEventId === sportEventId));
+    expect([warning.existingContestId, warning.sameFormatRunning]).toEqual([null, [{ contestId: createdContest.id, templateId: defaultTemplate.id }]]);
+    const otherPayload = { name: 'Masters All Count', sportEventIds: [sportEventId], contestType: 'TIERED', templateId: otherPreset.id };
+    const unconfirmedRes = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.contests(leagueId), headers: ownerHeaders, payload: otherPayload });
+    expect(unconfirmedRes.statusCode).toBe(409);
+    expect(unconfirmedRes.json<ErrorEnvelope>().error).toMatchObject({ code: 'CONTEST_SAME_FORMAT_RUNNING', message: expect.stringContaining('"Masters Template Contest"') as unknown });
+    const confirmedRes = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.contests(leagueId), headers: ownerHeaders, payload: { ...otherPayload, confirmedSameFormatContestIds: [createdContest.id] } });
+    expect(confirmedRes.statusCode).toBe(201);
   });
 
   it('rejects unsupported legacy contest-management payloads', async () => {
@@ -725,7 +738,7 @@ describe('Contest management integration', () => {
           scoring: TEST_SCORING,
           tiebreaker: null,
         },
-      }, { sportLeaguesPerYear: null }, new Date())).rejects.toThrow();
+      }, { sportLeaguesPerYear: null }, new Date(), [])).rejects.toThrow();
 
       await expect(prisma.contest.count({ where: { leagueId } })).resolves.toBe(contestCount);
     });

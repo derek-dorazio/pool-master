@@ -78,6 +78,7 @@ import {
   isPlayedByLosers,
   sidesSetAt,
   playsKnockoutRounds,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
@@ -285,8 +286,8 @@ export function bracketStandings(matches: readonly SportEventRoundMatch[], asOf:
   const ranks = rankSortedScores(reach.map((row) => row.reach));
   return reach.map(({ sportEventParticipantId, team }, index) => ({
     sportEventParticipantId,
-    position: ranks[index].position,
-    displayPosition: ranks[index].displayPosition,
+    position: itemAt(ranks, index, 'rank').position,
+    displayPosition: itemAt(ranks, index, 'rank').displayPosition,
     status: team.lostInRound !== null
       ? ParticipantStandingStatus.ELIMINATED
       : team.champion ? ParticipantStandingStatus.COMPLETE : ParticipantStandingStatus.ACTIVE,

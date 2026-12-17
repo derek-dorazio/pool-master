@@ -13,7 +13,7 @@ import { createEventFieldReader } from '../events/wiring';
 import type { EventFieldCache } from '../events/event-field-cache';
 import { CommissionerNotices, type CommissionerNoticeDeps } from './commissioner-notices';
 import { ContestExpandedNotices } from './contest-expanded-notices';
-import { ContestEmailJobs } from './contest-email-jobs';
+import { ContestEmailJobs, type ContestEmailJobDeps } from './contest-email-jobs';
 import { ContestNotices, type ContestNoticeDeps } from './contest-notices';
 import { DraftEventNotices, type DraftEventNoticeDeps } from './draft-event-notices';
 import { EntryReceipts } from './entry-receipts';
@@ -135,6 +135,8 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
 export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'emailMessages' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger: FastifyBaseLogger;
+  /** EMAIL_CONFIG as it stands, for the reschedule notice gap a moved lock waits out (#3440). */
+  readEmailConfig: ContestEmailJobDeps['readEmailConfig'];
 }): ContestEmailJobs {
   return new ContestEmailJobs({ now: systemClock,
     contests: ports.contests,

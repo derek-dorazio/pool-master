@@ -115,7 +115,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const before = await atSlot(tiered.startingSlotId);
     expect(before.response.status).toBe(200);
     const beforeBody = expectMatchesSchema(ContestOfferingAtSlotResponseSchema, before.data);
-    expect(beforeBody).toEqual({ existingContestId: null });
+    expect(beforeBody).toEqual({ existingContestId: null, sameFormatRunning: [] });
     const made = await createContest({
       throwOnError: false,
       client: c,

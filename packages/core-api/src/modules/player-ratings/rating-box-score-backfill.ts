@@ -110,9 +110,10 @@ export class RatingBoxScoreBackfill {
 
     const asked = new Set(payload.askedGameIds);
     const remaining = (await this.deps.ratings.findMissingWindowGames(sportLeague.id)).filter((game) => !asked.has(game.sportEventRoundMatchGameId));
-    if (remaining.length === 0) return { result: nothing };
+    const [first] = remaining;
+    if (first === undefined) return { result: nothing };
 
-    const sportEventId = remaining[0].sportEventId;
+    const sportEventId = first.sportEventId;
     const gameIds = remaining.filter((game) => game.sportEventId === sportEventId).map((game) => game.sportEventRoundMatchGameId);
     const read = await this.deps.boxScores.syncGames(sportLeague.id, sportEventId, gameIds);
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s rating box score backfill`);

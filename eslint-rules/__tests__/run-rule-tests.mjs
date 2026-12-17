@@ -1447,9 +1447,9 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     'const last = values.at(-1);',
     // A variable index is a lookup by number, not a fixed place.
     'const round = rounds[roundIndex];',
-    // Sorted by a declared field, then first, says the order it relies on.
-    'events.sort(byStartsAt);\n// poolmaster-allow-position: sorted by startsAt, the earliest event\nconst first = events.at(0);',
-    '// poolmaster-allow-position: the one Season this nested create writes\nconst id = created.seasons[0]?.id;',
+    // A named pick that checks what it relies on (#3153).
+    'const ends = firstAndLastBy(events, byStartsAt);',
+    "const season = onlyOne(created.seasons, 'created Season');",
   ],
   invalid: [
     { code: 'const final = rounds.at(-1);', errors: [{ messageId: 'positionalPick' }] },
@@ -1458,10 +1458,8 @@ ruleTester.run('no-positional-pick', noPositionalPick, {
     { code: 'const final = league.rounds[league.rounds.length - 1];', errors: [{ messageId: 'positionalPick' }] },
     { code: 'const region = finalRound?.regions?.[0];', errors: [{ messageId: 'positionalPick' }] },
     { code: 'const away = match.sides[1];', errors: [{ messageId: 'positionalPick' }] },
-    { code: '// poolmaster-allow-position\nconst final = rounds.at(-1);', errors: [{ messageId: 'missingReason' }] },
-    { code: '// poolmaster-allow-position: nothing here\nconst x = 1;', errors: [{ messageId: 'unusedAllow' }] },
-    // A marker excuses one pick: a second list in the same statement still needs its own reason.
-    { code: '// poolmaster-allow-position: sorted ascending, the last round is the final\nconst pair = [rounds.at(-1), games[0]];', errors: [{ messageId: 'positionalPick' }] },
+    // No comment excuses a pick: there is no marker (#3153).
+    { code: '// poolmaster-allow-position: sorted ascending, the last round is the final\nconst final = rounds.at(-1);', errors: [{ messageId: 'positionalPick' }] },
   ],
 });
 

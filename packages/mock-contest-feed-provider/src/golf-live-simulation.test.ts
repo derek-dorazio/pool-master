@@ -81,10 +81,10 @@ test('live simulation advances holes and scores between two polls in the same ro
   const later = simulateAt(14);
 
   assert.ok(later.length >= early.size);
-  const advanced = later.filter((contestant) => (contestant.rounds[0].thru ?? 0) > (early.get(contestant.contestantId)?.thru ?? 0));
+  const advanced = later.filter((contestant) => (contestant.rounds[0]?.thru ?? 0) > (early.get(contestant.contestantId)?.thru ?? 0));
   assert.ok(advanced.length > field.length / 2, 'most of the field plays more holes between the two polls');
   assert.ok(
-    later.some((contestant) => contestant.rounds[0].scoreToPar !== early.get(contestant.contestantId)?.scoreToPar),
+    later.some((contestant) => contestant.rounds[0]?.scoreToPar !== early.get(contestant.contestantId)?.scoreToPar),
     'some to-par values change between the two polls',
   );
 });
@@ -107,7 +107,7 @@ test('live simulation never reports a round 5 or a hole past 18, and finishes wi
 
 test('live simulation cuts everyone outside the top 65 and ties after round 2', () => {
   const afterCut = simulateAt(40);
-  const madeCut = afterCut.filter((contestant) => contestant.rounds.length >= 2 && contestant.rounds[1].status === 'COMPLETED');
+  const madeCut = afterCut.filter((contestant) => contestant.rounds[1]?.status === 'COMPLETED');
   const missedCut = afterCut.filter((contestant) => contestant.rounds[1]?.status === 'MISSED_CUT');
 
   assert.ok(madeCut.length >= 65, `${madeCut.length} made the cut`);
@@ -121,7 +121,7 @@ test('live simulation lets better-ranked golfers score better on average', () =>
   const firstRound = simulateAt(20);
   const average = (from: number, to: number) => {
     const group = firstRound.filter((contestant) => (contestant.seed ?? 0) >= from && (contestant.seed ?? 0) <= to);
-    return group.reduce((sum, contestant) => sum + contestant.rounds[0].scoreToPar, 0) / group.length;
+    return group.reduce((sum, contestant) => sum + (contestant.rounds[0]?.scoreToPar ?? Number.NaN), 0) / group.length;
   };
 
   assert.ok(average(1, 30) < average(91, 120));

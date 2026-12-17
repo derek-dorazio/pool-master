@@ -583,6 +583,10 @@ export const enUS = {
       SYNC_NOW: 'Sync now',
       LOAD_DOCUMENT: 'Load a document',
     },
+    ProviderDocumentDownload: {
+      LAST_LOADED: 'Download the last loaded document',
+      SAMPLE: 'Download a sample',
+    },
     SyncProviderChangeState: {
       READY: 'Ready to change',
       CHECKING: 'Checking: re-mapping onto the new provider is running',
@@ -1105,6 +1109,7 @@ export const enUS = {
       RESCHEDULED: 'Rescheduled',
       CANCELLED: 'Cancelled',
       TIEBREAKER_GAME_CHANGED: 'Tiebreaker game changed',
+      LOCK_MOVED: 'Entry deadline moved',
     },
     EmailSubjectKind: {
       NONE: 'Nothing in particular',
@@ -1134,6 +1139,7 @@ export const enUS = {
       LEAGUE_PLAN_RENEWAL: 'League plan renewal',
       EVENT_COUNTDOWN: 'Event countdown',
       SLOT_RESETTLE: 'Slot Re-settle',
+      CONTEST_LOCK_MOVED: 'Contest entry deadline',
     },
     EmailSkipReason: {
       EMAIL_DISABLED: 'Email off',
@@ -1379,7 +1385,7 @@ export const enUS = {
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand and cannot be re-settled.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
-    CONTEST_ALREADY_RUNNING: 'This league already runs a contest of this format on these games. To run another, set it up in a second league.',
+    CONTEST_ALREADY_RUNNING: 'This league already runs this contest on these games. To run another, set it up in a second league.',
     CONTEST_BRACKET_SINGLE_EVENT: 'A bracket contest covers exactly one event.',
     CONTEST_BUDGET_FIELD_OUT_OF_RANGE: 'A budget setting is out of range.',
     CONTEST_CLUTCH_CARD_SINGLE_EVENT: 'A Clutch Card covers exactly one event.',
@@ -1441,6 +1447,7 @@ export const enUS = {
     CONTEST_NOT_FOUND: 'Contest not found.',
     CONTEST_NOT_RANDOM_DRAW: 'This contest isn’t a sweepstakes, so there is no draw to run.',
     CONTEST_RULES_CONTEST_TYPE_MISMATCH: 'These rules do not match the contest\'s pick type.',
+    CONTEST_SAME_FORMAT_RUNNING: 'This league already runs a contest of this format on these games with another setup. Confirm to run both.',
     CONTEST_SCORING_DEFINITION_NOT_ALLOWED: 'That scoring is not offered for this contest.',
     CONTEST_TIEBREAKER_NOT_TAKEN: 'This contest has no tiebreaker to guess.',
     CONTEST_TIEBREAKER_OUT_OF_RANGE: 'That tiebreaker guess is outside the range this contest takes.',
@@ -1578,9 +1585,11 @@ export const enUS = {
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROVIDER_LEAGUE_DISABLED: 'This provider league is switched off. Enable it on the Providers page first.',
     PROVIDER_DOCUMENT_EVENT_REQUIRED: 'A document of this kind covers one event, and none was named.',
+    PROVIDER_DOCUMENT_IS_THE_SAMPLE: 'This is the sample document unchanged. Put the league\'s own data in it before loading it.',
     PROVIDER_DOCUMENT_NOT_LOADED: 'Nothing has been loaded for this yet.',
     PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 'Nothing takes this sync now, so the document was not loaded.',
     PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 'Nothing synced from this provider league has the id the document names.',
+    PROVIDER_DOCUMENT_SCOPE_NOT_NAMED: 'The provider has no id for this Season or event yet, so no document can name it. Give it its provider id first.',
     PROVIDER_DOCUMENT_SHAPE_VERSION: 'The document is written in a shape version that is not the current one.',
     PROVIDER_DOCUMENT_UNREADABLE: 'The last loaded document no longer reads in the current shape. Load it again in the current shape.',
     PROVIDER_LEAGUES_NOT_ADDABLE: 'This provider\'s leagues are the ones its feed reads, so none can be added.',
@@ -1733,7 +1742,7 @@ export const enUS = {
    */
   errorContext: {
     CONTEST_ALREADY_RUNNING: {
-      contestEvents: 'This league already runs a contest of this format on that event. Pick another event, or set the second one up in another league.',
+      contestEvents: 'This league already runs this contest on that event. Pick another event, or set the second one up in another league.',
     },
     CONTEST_BRACKET_SINGLE_EVENT: {
       contestSetup: 'A bracket contest covers one tournament, so it can’t take another event.',
@@ -4831,7 +4840,12 @@ export const enUS = {
       movedSubject: 'New date: {{event}}',
       movedTitle: 'Event moved',
       moved: '{{event}} has been rescheduled to {{when}}.',
-      picksStayOpen: 'Picks for {{contest}} stay open until the new start.',
+      deadlineSubject: 'New entry deadline: {{contest}}',
+      slotDeadlineSubject: 'New {{slot}} deadline: {{contest}}',
+      deadlineTitle: 'Entries close at a new time',
+      entriesNowClose: 'Entries for {{contest}} now close {{when}}.',
+      slotEntriesNowClose: '{{slot}} entries for {{contest}} now close {{when}}.',
+      enterUntilThen: 'You can enter or change an entry until then.',
       cancelledSubject: 'Cancelled: {{event}}',
       cancelledTitle: 'Event cancelled',
       cancelled: '{{event}} has been cancelled. It counts for nothing in {{contest}}.',

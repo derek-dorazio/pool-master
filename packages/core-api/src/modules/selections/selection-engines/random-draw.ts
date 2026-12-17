@@ -9,7 +9,7 @@
  */
 
 import { createHash } from 'node:crypto';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, itemAt } from '@poolmaster/shared/domain';
 import {
   completenessIssues,
   SelectionOutcomeKind,
@@ -91,7 +91,7 @@ export function dealRandomDraw(input: {
     entryId,
     sportEventParticipantIds: Array.from(
       { length: picksPerEntry },
-      (_, round) => fieldOrder[round * entryOrder.length + entryIndex],
+      (_, round) => itemAt(fieldOrder, round * entryOrder.length + entryIndex, 'field participant'),
     ),
   }));
 
@@ -107,7 +107,7 @@ export function seededShuffle(items: string[], key: string): string[] {
   const random = seededIntegers(key);
   for (let index = items.length - 1; index > 0; index -= 1) {
     const swapIndex = random(index + 1);
-    [items[index], items[swapIndex]] = [items[swapIndex], items[index]];
+    [items[index], items[swapIndex]] = [itemAt(items, swapIndex, 'item'), itemAt(items, index, 'item')];
   }
   return items;
 }

@@ -135,10 +135,12 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
   ): Promise<LeagueMembership | null> {
     const rows = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () =>
       this.prisma.leagueMembership.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { ...riders, status: move.to } })));
-    if (rows.length === 0) return null;
+    // One row at most: the update names the membership by its id.
+    const [row] = rows;
+    if (row === undefined) return null;
     // A role change or a leave/removal: this task stops granting the old access at once (#1438).
-    this.cache.forget(rows[0].leagueId, rows[0].userId);
-    return mapToMembership(rows[0]);
+    this.cache.forget(row.leagueId, row.userId);
+    return mapToMembership(row);
   }
 
   private async written(write: () => Promise<PrismaLeagueMembership>): Promise<LeagueMembership> {

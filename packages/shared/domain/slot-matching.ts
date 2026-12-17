@@ -202,9 +202,9 @@ export function placePlaysByBracket(
     const slotIds = (play.place !== null && !isRoundlessPostseason(play.place)) || teams === undefined
       ? new Set<string>()
       : new Set(holders.flatMap((holder) => (holds(holder, teams) && placeOf.has(holder.seasonSlotId) ? [holder.seasonSlotId] : [])));
-    const [slotId] = slotIds;
-    const place = placeOf.get(slotId);
-    if (slotIds.size !== 1 || place === undefined) left.push(play);
+    const [slotId, ...otherSlotIds] = slotIds;
+    const place = slotId === undefined ? undefined : placeOf.get(slotId);
+    if (slotId === undefined || otherSlotIds.length > 0 || place === undefined) left.push(play);
     else bySlot.set(slotId, { place, games: [...(bySlot.get(slotId)?.games ?? []), play] });
   }
   const coded = [...bySlot.values()].map(({ place, games }) => {
@@ -520,9 +520,9 @@ export function placeSlotsByName(
   return events.map(({ name, play }): SlotNamePlacement => {
     const normalizedName = normalizeSlotName(name);
     const definitions = [...(definitionsByPattern.get(normalizedName) ?? [])];
-    if (definitions.length === 0) return { outcome: 'UNMATCHED', normalizedName, name };
-    const [slotDefinitionId] = definitions;
-    if (definitions.length > 1 || claimed.has(slotDefinitionId)) return { outcome: 'AMBIGUOUS', normalizedName, name };
+    const [slotDefinitionId, ...otherDefinitions] = definitions;
+    if (slotDefinitionId === undefined) return { outcome: 'UNMATCHED', normalizedName, name };
+    if (otherDefinitions.length > 0 || claimed.has(slotDefinitionId)) return { outcome: 'AMBIGUOUS', normalizedName, name };
     claimed.add(slotDefinitionId);
     const slot = slotByDefinition.get(slotDefinitionId);
     return slot === undefined

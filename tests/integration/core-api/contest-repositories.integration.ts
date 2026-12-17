@@ -53,7 +53,7 @@ import { contestStartedEmailsJob, createCommissionerNotices, createContestEmailJ
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { fakeLogger } from '../../support/fake-logger';
 import { contestEntryRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/entry-reminders-job-handler';
-import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, withFixtureConfiguration, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
@@ -795,10 +795,12 @@ describe('ContestRepository', () => {
     const { league, squads, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
     const contest = await createContest(league.id, event.id, 'Growing', ContestStatus.OPEN, ContestType.PICK_EM);
+    // Change event reads the contest's preset (#3468), which production writes with every contest.
+    await withFixtureConfiguration(getAppPrisma(), contest);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Grower');
     await submitEntryEvent(entry.id, event.id, new Date('2026-06-01T12:00:00.000Z'));
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [later.event.id, event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date())).resolves.toEqual({ status: 'replaced' });
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(getPrisma(), [later.event.id, event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date(), [])).resolves.toEqual({ status: 'replaced' });
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([event.id, later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
@@ -814,6 +816,9 @@ describe('ContestRepository', () => {
     const later = await createLaterEvent(suffix);
     const contest = await createContest(league.id, [event.id, later.event.id], 'Shrinking', ContestStatus.OPEN, ContestType.PICK_EM);
     const neighbour = await createContest(league.id, [event.id, later.event.id], 'Neighbour', ContestStatus.OPEN, ContestType.PICK_EM);
+    // Change event reads each contest's preset (#3468), which production writes with every contest.
+    await withFixtureConfiguration(getAppPrisma(), contest);
+    await withFixtureConfiguration(getAppPrisma(), neighbour);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Shrinker');
     const neighbourEntry = await createEntry(neighbour.id, squads[0].id, 1, 'Neighbour');
     await prisma.contestEntryPick.createMany({
@@ -826,7 +831,7 @@ describe('ContestRepository', () => {
     });
     const neighbourBefore = await byEvent(expectDefined(await repos().entries.findByIdWithSquad(neighbourEntry.id)));
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date())).resolves.toEqual({ status: 'replaced' });
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.OPEN], new Date(), [])).resolves.toEqual({ status: 'replaced' });
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([later.event.id]);
     const reread = expectDefined(await repos().entries.findByIdWithSquad(entry.id));
@@ -843,10 +848,11 @@ describe('ContestRepository', () => {
     const { league, squads, event, field, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
     const contest = await createContest(league.id, event.id, 'Opened meanwhile', ContestStatus.OPEN);
+    await withFixtureConfiguration(getAppPrisma(), contest);
     const entry = await createEntry(contest.id, squads[0].id, 1, 'Early bird');
     await prisma.contestEntryPick.create({ data: { entryId: entry.id, sportEventParticipantId: field[0].id } });
 
-    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.DRAFT], new Date()))
+    await expect(repos().contests.replaceCoveredSlots(contest.id, contest.leagueId, (await coverageOfEvents(prisma, [later.event.id])).seasonSlotIds, [ContestStatus.DRAFT], new Date(), []))
       .resolves.toEqual({ status: 'notInStatus' });
 
     expect((await repos().contests.findById(contest.id))?.sportEventIds).toEqual([event.id]);
@@ -921,7 +927,7 @@ describe('ContestRepository.findSportLeagueIdsByYear (#947)', () => {
   });
 });
 
-describe('ContestRepository.create and replaceCoveredSlots: one contest per format on the same slots (#3460)', () => {
+describe('ContestRepository.create and replaceCoveredSlots: one contest per format and preset on the same slots (#3460, #3468)', () => {
   const noLimit = { sportLeaguesPerYear: null } as const;
   // Before the fixture events lock, so every draft here can still open and counts as current.
   const beforeEvents = new Date('2026-05-01T00:00:00.000Z');
@@ -929,21 +935,21 @@ describe('ContestRepository.create and replaceCoveredSlots: one contest per form
   it('refuses a second contest of the same type on the same slots with alreadyRunning naming the first, storing nothing, and makes one in another league', async () => {
     const { league, event } = await createLeagueAndEvent();
     const other = await createLeagueAndEvent();
-    const first = await repos().contests.create(await draftOn(league.id, event.id, 'First'), noLimit, beforeEvents);
+    const first = await repos().contests.create(await draftOn(league.id, event.id, 'First'), noLimit, beforeEvents, []);
     if (first.status !== 'created') throw new Error('the first contest is made');
 
-    const second = await repos().contests.create(await draftOn(league.id, event.id, 'Second'), noLimit, beforeEvents);
+    const second = await repos().contests.create(await draftOn(league.id, event.id, 'Second'), noLimit, beforeEvents, []);
 
     expect(second).toMatchObject({ status: 'alreadyRunning', contest: { id: first.contest.id, name: 'First' } });
     expect(await getPrisma().contest.count({ where: { leagueId: league.id, name: 'Second' } })).toBe(0);
-    expect((await repos().contests.create(await draftOn(other.league.id, event.id, 'Elsewhere'), noLimit, beforeEvents)).status).toBe('created');
+    expect((await repos().contests.create(await draftOn(other.league.id, event.id, 'Elsewhere'), noLimit, beforeEvents, [])).status).toBe('created');
   });
 
   it('lets only one of two contests racing for the same slots in, the other refused alreadyRunning', async () => {
     const { league, event } = await createLeagueAndEvent();
     const [one, two] = [await draftOn(league.id, event.id, 'Racer One'), await draftOn(league.id, event.id, 'Racer Two')];
 
-    const results = await Promise.all([repos().contests.create(one, noLimit, beforeEvents), repos().contests.create(two, noLimit, beforeEvents)]);
+    const results = await Promise.all([repos().contests.create(one, noLimit, beforeEvents, []), repos().contests.create(two, noLimit, beforeEvents, [])]);
 
     expect(results.map((result) => result.status).sort()).toEqual(['alreadyRunning', 'created']);
     expect(await getPrisma().contest.count({ where: { leagueId: league.id } })).toBe(1);
@@ -952,18 +958,69 @@ describe('ContestRepository.create and replaceCoveredSlots: one contest per form
   it('refuses moving a draft onto the slots of the league\'s other contest of its type with alreadyRunning, keeping its own slots, and moves it onto free ones', async () => {
     const { league, event, suffix } = await createLeagueAndEvent();
     const later = await createLaterEvent(suffix);
-    const running = await repos().contests.create(await draftOn(league.id, later.event.id, 'Running Later'), noLimit, beforeEvents);
-    const moving = await repos().contests.create(await draftOn(league.id, event.id, 'Moving'), noLimit, beforeEvents);
+    const running = await repos().contests.create(await draftOn(league.id, later.event.id, 'Running Later'), noLimit, beforeEvents, []);
+    const moving = await repos().contests.create(await draftOn(league.id, event.id, 'Moving'), noLimit, beforeEvents, []);
     if (running.status !== 'created' || moving.status !== 'created') throw new Error('both contests are made');
     const laterSlots = (await coverageOfEvents(getPrisma(), [later.event.id])).seasonSlotIds;
 
-    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents))
+    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents, []))
       .resolves.toMatchObject({ status: 'alreadyRunning', contest: { id: running.contest.id } });
     expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([event.id]);
 
     // Its own slots are not another contest's: it may be moved onto the slots it already has.
-    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, moving.contest.coveredSeasonSlotIds, [ContestStatus.DRAFT], beforeEvents))
+    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, moving.contest.coveredSeasonSlotIds, [ContestStatus.DRAFT], beforeEvents, []))
       .resolves.toEqual({ status: 'replaced' });
+  });
+
+  /** The same draft made from another seeded preset of its contest type (#3468). */
+  async function otherPreset(draft: ContestCreate): Promise<ContestCreate> {
+    const other = await getPrisma().contestConfigTemplate.findFirstOrThrow({
+      where: { contestType: draft.contestType, id: { not: draft.configuration.templateId } },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    return { ...draft, configuration: { ...draft.configuration, templateId: other.id } };
+  }
+
+  it('refuses a second preset of the same type on the same slots with sameFormatRunning naming the first until it is confirmed, then makes it (#3468)', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const first = await repos().contests.create(await draftOn(league.id, event.id, 'Best Four'), noLimit, beforeEvents, []);
+    if (first.status !== 'created') throw new Error('the first contest is made');
+    const second = await otherPreset(await draftOn(league.id, event.id, 'All Count'));
+
+    expect(await repos().contests.create(second, noLimit, beforeEvents, [])).toMatchObject({ status: 'sameFormatRunning', contests: [{ id: first.contest.id, name: 'Best Four' }] });
+    expect(await getPrisma().contest.count({ where: { leagueId: league.id, name: 'All Count' } })).toBe(0);
+
+    const confirmed = await repos().contests.create(second, noLimit, beforeEvents, [first.contest.id]);
+    expect(confirmed.status).toBe('created');
+    // Each preset is now running there: a third contest of either preset is refused outright.
+    expect((await repos().contests.create(await otherPreset(await draftOn(league.id, event.id, 'All Count Again')), noLimit, beforeEvents, [first.contest.id])).status).toBe('alreadyRunning');
+  });
+
+  it('refuses moving a draft onto the slots of the league\'s contest of another preset of its type until it is confirmed (#3468)', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const later = await createLaterEvent(suffix);
+    const running = await repos().contests.create(await draftOn(league.id, later.event.id, 'Running Later'), noLimit, beforeEvents, []);
+    const moving = await repos().contests.create(await otherPreset(await draftOn(league.id, event.id, 'Moving')), noLimit, beforeEvents, []);
+    if (running.status !== 'created' || moving.status !== 'created') throw new Error('both contests are made');
+    const laterSlots = (await coverageOfEvents(getPrisma(), [later.event.id])).seasonSlotIds;
+
+    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents, []))
+      .resolves.toMatchObject({ status: 'sameFormatRunning', contests: [{ id: running.contest.id }] });
+    expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([event.id]);
+
+    await expect(repos().contests.replaceCoveredSlots(moving.contest.id, league.id, laterSlots, [ContestStatus.DRAFT], beforeEvents, [running.contest.id]))
+      .resolves.toEqual({ status: 'replaced' });
+    expect((await repos().contests.findById(moving.contest.id))?.sportEventIds).toEqual([later.event.id]);
+  });
+
+  it('reads each current contest of the league with the preset it was made from', async () => {
+    const { league, event } = await createLeagueAndEvent();
+    const draft = await draftOn(league.id, event.id, 'Preset Read');
+    const made = await repos().contests.create(draft, noLimit, beforeEvents, []);
+    if (made.status !== 'created') throw new Error('the contest is made');
+
+    expect((await repos().contests.findCurrentWithPresetByLeague(league.id, beforeEvents)).map((contest) => [contest.id, contest.templateId])).toEqual([[made.contest.id, draft.configuration.templateId]]);
   });
 });
 
@@ -973,19 +1030,19 @@ describe('ContestRepository sports leagues a year (#947)', () => {
     const second = await createSecondTourEvent(event.sportLeagueId, suffix);
     const fixtureLimit = { sportLeaguesPerYear: 1, sportLeagueId: second.fixtureTourId };
     try {
-      const first = await repos().contests.create(await draftOn(league.id, event.id, 'First'), fixtureLimit, new Date());
+      const first = await repos().contests.create(await draftOn(league.id, event.id, 'First'), fixtureLimit, new Date(), []);
       expect(first.status).toBe('created');
 
       const refused = await repos().contests.create(
         await draftOn(league.id, second.event.id, 'Over the cap'),
-        { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId }, new Date(),
+        { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId }, new Date(), [],
       );
       expect(refused).toEqual({ status: 'sportsLeagueLimitReached', sportLeaguesPerYear: 1, sportLeagueCount: 1 });
       expect(await getPrisma().contest.count({ where: { leagueId: league.id, name: 'Over the cap' } })).toBe(0);
 
       // The sports league the season already uses still takes contests: another of its events.
       const later = await createLaterEvent(suffix);
-      expect((await repos().contests.create(await draftOn(league.id, later.event.id, 'Second'), fixtureLimit, new Date())).status).toBe('created');
+      expect((await repos().contests.create(await draftOn(league.id, later.event.id, 'Second'), fixtureLimit, new Date(), [])).status).toBe('created');
     } finally {
       await second.remove();
     }
@@ -997,8 +1054,8 @@ describe('ContestRepository sports leagues a year (#947)', () => {
     try {
       const [one, two] = [await draftOn(league.id, event.id, 'Racer One'), await draftOn(league.id, second.event.id, 'Racer Two')];
       const results = await Promise.all([
-        repos().contests.create(one, { sportLeaguesPerYear: 1, sportLeagueId: second.fixtureTourId }, new Date()),
-        repos().contests.create(two, { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId }, new Date()),
+        repos().contests.create(one, { sportLeaguesPerYear: 1, sportLeagueId: second.fixtureTourId }, new Date(), []),
+        repos().contests.create(two, { sportLeaguesPerYear: 1, sportLeagueId: second.secondTourId }, new Date(), []),
       ]);
 
       expect(results.map((result) => result.status).sort()).toEqual(['created', 'sportsLeagueLimitReached']);
@@ -2344,7 +2401,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
     const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
-    const emailJobs = createContestEmailJobs(integrationAdapters(), {
+    const emailJobs = createContestEmailJobs(integrationAdapters(), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
       notices: createContestNotices(integrationAdapters(), { tiers: integrationTiers(),
         email: emailServiceOver({ providerName: 'smtp', send }),
         appBaseUrl: 'https://app.example.test',
@@ -2441,7 +2498,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
     });
-    const emailJobs = createContestEmailJobs(integrationAdapters(), { notices, logger: fakeLogger() });
+    const emailJobs = createContestEmailJobs(integrationAdapters(), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger: fakeLogger() });
     const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
       contestSettlement: calledVia(createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }), viaJobHandler),

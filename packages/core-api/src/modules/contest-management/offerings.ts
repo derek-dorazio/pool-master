@@ -19,6 +19,8 @@ import {
   slotToLockNext,
   NOT_OVER_SEASON_SLOT_STATUSES,
   isLocked,
+  firstAndLastBy,
+  compareSeasonSlots,
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
@@ -66,13 +68,24 @@ export interface ContestOffering {
   teams: SeasonSlotTeam[];
 }
 
-/**
- * An offering as one league sees it: with the league's unfinished contest already running it
- * (`alreadyRunningContest`, #3460), which a second contest of it would duplicate; null when none is.
- */
-export interface LeagueContestOffering extends ContestOffering {
-  existingContestId: string | null;
+/** A league's contest of an offering's format from another preset, on the same slots (#3468). */
+export interface SameFormatRunningContest {
+  contestId: string;
+  templateId: string;
 }
+
+/**
+ * What a league runs on an offering's slots (`contestsRunningOnSlots`, #3460, #3468): its contest
+ * of the same preset, which a second would duplicate (null when none is), and its contests of the
+ * same format from other presets, which a second must be confirmed beside.
+ */
+export interface OfferingRunning {
+  existingContestId: string | null;
+  sameFormatRunning: SameFormatRunningContest[];
+}
+
+/** An offering as one league sees it: with what the league already runs on its slots. */
+export interface LeagueContestOffering extends ContestOffering, OfferingRunning {}
 
 /** An event an offering is made on, as its card reads it (#2020). */
 export interface OfferingEvent {
@@ -92,10 +105,10 @@ function canStartAt(coverageMode: TemplateCoverageMode, slot: SportLeagueSeasonS
 
 /** What the covered slots are called together: one slot's name, a run of weeks, or first to last. */
 function offeringLabel(slots: readonly SportLeagueSeasonSlot[]): string {
-  // poolmaster-allow-position: the covered slots in play order; the first and last name the run
-  const first = slots[0];
-  // poolmaster-allow-position: the covered slots in play order; the first and last name the run
-  const last = slots[slots.length - 1];
+  // The run's ends by the slots' own play order.
+  const ends = firstAndLastBy(slots, compareSeasonSlots);
+  if (ends === undefined) throw new Error('An offering covers at least one slot.');
+  const { first, last } = ends;
   if (slots.length === 1) return testSlotName(first);
   if (slots.every((slot) => slot.slotKind === SlotKind.WEEK && slot.weekNumber !== null && slot.name === null && slot.label === null)) {
     return displayString('word.weekRange', { first: first.weekNumber ?? 0, last: last.weekNumber ?? 0 });

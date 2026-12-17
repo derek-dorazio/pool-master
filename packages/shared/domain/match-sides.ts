@@ -113,8 +113,8 @@ export function matchHomeAwayOf(match: Pick<SportEventRoundMatch, 'games'>, side
  */
 export function gameWinnerSideNumber(game: Pick<SportEventRoundMatchGame, 'status' | 'sideResults'>): number | null {
   if (game.status !== MatchStatus.COMPLETED) return null;
-  if (game.sideResults.length !== 2) return null;
-  const [first, second] = [...game.sideResults].sort((a, b) => a.sideNumber - b.sideNumber);
+  const [first, second, ...more] = [...game.sideResults].sort((a, b) => a.sideNumber - b.sideNumber);
+  if (first === undefined || second === undefined || more.length > 0) return null;
   if (first.score === null || second.score === null) return null;
   if (first.score !== second.score) return first.score > second.score ? first.sideNumber : second.sideNumber;
   const firstKicks = shootoutScoreOf(game, first.sideNumber);

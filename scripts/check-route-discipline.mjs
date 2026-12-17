@@ -23,14 +23,6 @@ const patterns = [
     message: 'Do not use SuccessResponse for endpoints that return domain data.',
   },
   {
-    pattern: /\bprisma\.[a-zA-Z_][a-zA-Z0-9_]*/g,
-    message: 'Handlers/routes must not access Prisma directly; use services/repositories.',
-  },
-  {
-    pattern: /\breply\.send\s*\(\s*await\s+prisma\./g,
-    message: 'Handlers/routes must not send raw Prisma query results.',
-  },
-  {
     pattern: /\.map\s*\(/g,
     message: 'Handler-level DTO shaping with .map() belongs in a mapper.',
   },

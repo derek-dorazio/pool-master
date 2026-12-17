@@ -59,10 +59,10 @@ export class SeasonAdminService {
   /** 404 SPORT_LEAGUE_NOT_FOUND. With fewer than two Seasons there is no gap, so nothing is proposed. */
   async propose(sportLeagueId: string): Promise<NextSeasonProposal> {
     const facts = await this.requireFacts(sportLeagueId);
-    if (facts.seasons.length === 0) return { previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null };
     // Latest first, by start: the order is the meaning.
     const [latest, before] = facts.seasons;
-    const gap = facts.seasons.length < 2 ? 0 : latest.championshipYear - before.championshipYear;
+    if (latest === undefined) return { previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null };
+    const gap = before === undefined ? 0 : latest.championshipYear - before.championshipYear;
     return {
       previousName: latest.name,
       previousProviderSeasonId: latest.providerSeasonId,
@@ -93,7 +93,7 @@ export class SeasonAdminService {
     // A Season is added at the end only: the championship year and the start order Seasons alike,
     // so no later Season's slots or contests are ever re-ordered under it.
     const [latest] = facts.seasons;
-    if (facts.seasons.length > 0 && (input.championshipYear <= latest.championshipYear || input.startsAt.getTime() <= latest.startsAt.getTime())) {
+    if (latest !== undefined && (input.championshipYear <= latest.championshipYear || input.startsAt.getTime() <= latest.startsAt.getTime())) {
       throw new SportCatalogError(
         `The next Season must come after ${latest.name}: a later championship year than ${latest.championshipYear} and a later start.`,
         'SEASON_NOT_AFTER_LATEST',
@@ -102,7 +102,7 @@ export class SeasonAdminService {
     }
     // Nor may it start before the latest has ended: two Seasons under way at once would leave the
     // league's current Season (and so the team list its events sync reads) to the earlier of them.
-    if (facts.seasons.length > 0 && input.startsAt.getTime() <= latest.endsAt.getTime()) {
+    if (latest !== undefined && input.startsAt.getTime() <= latest.endsAt.getTime()) {
       throw new SportCatalogError(
         `The next Season must start after ${latest.name} ends on ${latest.endsAt.toISOString()}.`,
         'SEASON_OVERLAPS',

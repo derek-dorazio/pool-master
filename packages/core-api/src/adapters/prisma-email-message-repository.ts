@@ -26,6 +26,7 @@ import {
   type EmailSkipReason,
   type EmailSubject,
   emailRecipientKey,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import {
   findEmailsBySubject,
@@ -79,10 +80,10 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
 
   async record(input: EmailMessageRecord): Promise<EmailMessageRecordResult> {
     // The write answers the whole row, so the email recorded is not read again (#2418).
-    const [recorded] = await this.prisma.$transaction((tx) => recordIn(tx, [input], {
+    const recorded = onlyOne(await this.prisma.$transaction((tx) => recordIn(tx, [input], {
       write: (data) => tx.emailMessage.createManyAndReturn({ data }),
       read: (ids) => tx.emailMessage.findMany({ where: { id: { in: ids } } }),
-    }));
+    })), 'recorded email');
     return { message: toEmailMessage(recorded.row), created: recorded.created };
   }
 
@@ -242,6 +243,15 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     return latest?.startsAt;
   }
 
+  async findLastToldLockOfContest(query: { contestId: string; sportEventId: string; exceptBackgroundJobId: string }): Promise<{ locksAt: Date; toldAt: Date } | undefined> {
+    const latest = await this.prisma.emailSubjectContestLockMoved.findFirst({
+      where: { contestId: query.contestId, sportEventId: query.sportEventId, backgroundJobId: { not: query.exceptBackgroundJobId } },
+      orderBy: { createdAt: 'desc' },
+      select: { locksAt: true, createdAt: true },
+    });
+    return latest === null ? undefined : { locksAt: latest.locksAt, toldAt: latest.createdAt };
+  }
+
   async findTold(query: { templateKey: EmailTemplateKey; abouts: readonly EmailSubject[] }): Promise<boolean[]> {
     const told = new Set((await this.subjectsTold(query.templateKey, query.abouts)).map(aboutKey));
     return query.abouts.map((about) => told.has(aboutKey(about)));
@@ -372,17 +382,19 @@ async function recordIn<Row extends StateRow>(
   inputs: readonly EmailMessageRecord[],
   rows: RecordRows<Row>,
 ): Promise<(EmailMessageRecordState & { row: Row })[]> {
-  const ids = inputs.map(() => randomUUID());
+  // Each email with the id it is written under.
+  const keyed = inputs.map((input) => ({ input, id: randomUUID() }));
+  const ids = keyed.map(({ id }) => id);
   // One write answering the rows it wrote.
-  const written = await rows.write(inputs.map((input, index) => toCreateData(input, ids[index])));
+  const written = await rows.write(keyed.map(({ input, id }) => toCreateData(input, id)));
   const writtenIds = new Set(written.map((row) => row.id));
 
   // Each typed subject in its table, one statement a kind: a repeat writes no subject, so its row goes again.
   const typed = new Map<TypedEmailSubjectKind, EmailSubjectWrite[]>();
-  inputs.forEach((input, index) => {
-    if (input.about.kind === EmailSubjectKind.NONE || !writtenIds.has(ids[index])) return;
-    typed.set(input.about.kind, [...typed.get(input.about.kind) ?? [], subjectWrite(input, ids[index])]);
-  });
+  for (const { input, id } of keyed) {
+    if (input.about.kind === EmailSubjectKind.NONE || !writtenIds.has(id)) continue;
+    typed.set(input.about.kind, [...typed.get(input.about.kind) ?? [], subjectWrite(input, id)]);
+  }
   const repeats = new Map<TypedEmailSubjectKind, EmailSubjectWrite[]>();
   for (const [kind, rows] of typed) {
     const subjectWritten = await writeEmailSubjects(db, kind, rows);

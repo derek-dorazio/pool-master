@@ -29,6 +29,7 @@ import { type ProviderCode,
   type SportEvent,
   SportEventParticipantStatus,
   sessionRounds,
+  itemAt,
   SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
@@ -174,7 +175,7 @@ export class RaceResultService {
     }
 
     const rows = input.rows.map((row, index): RaceResultPreviewRow => {
-      const { resolution, participant } = resolved[index];
+      const { resolution, participant } = itemAt(resolved, index, 'resolved row');
       const after: RaceResultValues = {
         resultStatus: row.resultStatus,
         finishPosition: row.finishPosition,

@@ -32,6 +32,7 @@ import {
   tellLeagueContestStartedHandler,
   tellLeaguesEventCancelledHandler,
   tellLeaguesEventRescheduledHandler,
+  tellContestsLockMovedHandler,
   tellTiebreakerGameChangedHandler,
 } from '../notifications/contest-email-job-requests';
 import {
@@ -101,7 +102,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   // settle date, by the hourly year check (#2666), never on an event.
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [settleFinishedSlotContestsHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
   // Locks set or moved: contests go live and are reminded by them (#3078).
-  [DomainEventType.CONTEST_LOCKS_MOVED]: [timeMovedLocksGoLiveHandler, recheckRemindersOnLocksMovedHandler],
+  [DomainEventType.CONTEST_LOCKS_MOVED]: [timeMovedLocksGoLiveHandler, recheckRemindersOnLocksMovedHandler, tellContestsLockMovedHandler],
   // A Game's new box score rescores its players' composites (#2027).
   // Scores of a completed slot's Games, and a player field built, rate the league's players again
   // (#2028); scores a running contest reads rebuild its event's boards (#2681).

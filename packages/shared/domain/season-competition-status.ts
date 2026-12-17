@@ -82,12 +82,12 @@ export type SeasonChampion =
   | { kind: 'UNDETERMINED'; seasonSlotIds: readonly string[] };
 
 export function seasonChampionOf(finalSlots: readonly FinalSlot[]): SeasonChampion {
-  if (finalSlots.length === 0) return { kind: 'NONE' };
-  const [only] = finalSlots;
-  if (finalSlots.length > 1 || only.matches.length !== 1) return { kind: 'UNDETERMINED', seasonSlotIds: finalSlots.map((slot) => slot.seasonSlotId) };
-  // poolmaster-allow-position: the FINAL's one Match, its count checked just above
-  const winners = only.matches[0].sides.filter((side) => side.outcome === MatchSideOutcome.WON);
-  const participantId = winners.length === 1 ? winners[0].participantId : null;
+  const [only, ...otherSlots] = finalSlots;
+  if (only === undefined) return { kind: 'NONE' };
+  const [match, ...otherMatches] = only.matches;
+  if (otherSlots.length > 0 || match === undefined || otherMatches.length > 0) return { kind: 'UNDETERMINED', seasonSlotIds: finalSlots.map((slot) => slot.seasonSlotId) };
+  const [winner, ...otherWinners] = match.sides.filter((side) => side.outcome === MatchSideOutcome.WON);
+  const participantId = winner !== undefined && otherWinners.length === 0 ? winner.participantId : null;
   return participantId === null
     ? { kind: 'UNDETERMINED', seasonSlotIds: [only.seasonSlotId] }
     : { kind: 'CHAMPION', participantId, seasonSlotId: only.seasonSlotId };

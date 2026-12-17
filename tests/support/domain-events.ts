@@ -14,7 +14,7 @@ export function testJobQueue(): BackgroundJobQueue {
 }
 
 /** Nobody told of a postponed or moved event. */
-export const NOBODY_TOLD: DomainEventHandlerContext['sportEventChanged'] = { sportEventChangedJobs: async () => [], tiebreakerGamesChangedJobs: async () => [] };
+export const NOBODY_TOLD: DomainEventHandlerContext['sportEventChanged'] = { sportEventChangedJobs: async () => [], tiebreakerGamesChangedJobs: async () => [], lockMovedJobs: async () => [] };
 
 export function testDomainEvents(deps: Partial<DomainEventsDeps> = {}): DomainEvents {
   return new DomainEvents({

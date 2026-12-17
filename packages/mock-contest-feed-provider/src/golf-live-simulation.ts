@@ -175,7 +175,9 @@ function playRound(input: {
       golfer.strength,
       drawUnit(`${eventSeed}:${golfer.contestant.contestantId}:round:${round}:hole:${hole}`),
     );
-    strokes += holePars[hole - 1] + delta;
+    const par = holePars[hole - 1];
+    if (par === undefined) throw new Error(`Hole ${hole} is past the round's ${holesPerRound} holes.`);
+    strokes += par + delta;
     scoreToPar += delta;
   }
 
@@ -200,11 +202,15 @@ function applyCut(golfers: readonly SimulatedGolfer[]): void {
     return;
   }
 
-  const cutLine = totalToPar(contenders[cutSize - 1]);
+  // More contenders than the cut keeps, so the golfer at the cut line is there.
+  const atCutLine = contenders[cutSize - 1];
+  if (atCutLine === undefined) return;
+  const cutLine = totalToPar(atCutLine);
   for (const golfer of contenders) {
-    if (totalToPar(golfer) > cutLine) {
-      const index = golfer.rounds.length - 1;
-      golfer.rounds[index] = { ...golfer.rounds[index], status: 'MISSED_CUT' };
+    const index = golfer.rounds.length - 1;
+    const round = golfer.rounds[index];
+    if (round !== undefined && totalToPar(golfer) > cutLine) {
+      golfer.rounds[index] = { ...round, status: 'MISSED_CUT' };
       golfer.active = false;
     }
   }

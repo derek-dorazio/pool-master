@@ -17,7 +17,7 @@
  * only while no side of its round names it, so a set round never counts it twice.
  */
 
-import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
+import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores, itemAt } from '@poolmaster/shared/domain';
 
 /** Both sides of one match of a reseeded round, as the admin sets them: the host on side 2. */
 export interface RoundMatchup {
@@ -250,7 +250,7 @@ function crossGroupProblem(matchup: RoundMatchup, teams: ReadonlyMap<string, Ent
 /** Teams paired best seed with worst, then second best with second worst. */
 function pairsBySeed(teams: readonly EnteringTeam[]): (readonly [EnteringTeam, EnteringTeam])[] {
   const sorted = [...teams].sort(bySeed);
-  return sorted.slice(0, Math.floor(sorted.length / 2)).map((team, index) => [team, sorted[sorted.length - 1 - index]] as const);
+  return sorted.slice(0, Math.floor(sorted.length / 2)).map((team, index) => [team, itemAt(sorted, sorted.length - 1 - index, 'team')] as const);
 }
 
 /**
@@ -271,7 +271,7 @@ function pairsByOwnGroup(teams: readonly EnteringTeam[], groupOrder: readonly (s
       continue;
     }
     pairs.push(...pairsBySeed(members));
-    if (members.length % 2 === 1) champions.push(members[Math.floor(members.length / 2)]);
+    if (members.length % 2 === 1) champions.push(itemAt(members, Math.floor(members.length / 2), 'team'));
   }
   return [...pairs, ...pairsBySeed(champions)];
 }
@@ -375,8 +375,9 @@ export function proposeRoundMatchups(
     const pairs = group.seedGroupId === null ? pairsByOwnGroup(regionTeams, groupOrder) : pairsBySeed(regionTeams);
     for (const pair of pairs) {
       const holders = pair.filter((team) => team.fixedAt !== null);
-      if (holders.length === 2 && holders[0].fixedAt?.matchNumber !== holders[1].fixedAt?.matchNumber) {
-        problems.push(`${where}: the teams in matches ${holders[0].fixedAt?.matchNumber} and ${holders[1].fixedAt?.matchNumber} would meet, but each already holds its place`);
+      const [firstHolder, secondHolder] = holders;
+      if (firstHolder !== undefined && secondHolder !== undefined && firstHolder.fixedAt?.matchNumber !== secondHolder.fixedAt?.matchNumber) {
+        problems.push(`${where}: the teams in matches ${firstHolder.fixedAt?.matchNumber} and ${secondHolder.fixedAt?.matchNumber} would meet, but each already holds its place`);
         continue;
       }
       const holder = holders.at(0);
@@ -387,8 +388,8 @@ export function proposeRoundMatchups(
       }
       const [better, worse] = pair;
       const other = holder === better ? worse : better;
-      const [host, visitor] = holder === undefined ? [better, worse]
-        : holder.fixedAt?.sideNumber === VISITOR_SIDE ? [other, holder] : [holder, other];
+      const [host, visitor] = holder === undefined ? [better, worse] as const
+        : holder.fixedAt?.sideNumber === VISITOR_SIDE ? [other, holder] as const : [holder, other] as const;
       placed.set(matchNumber, { host: host.sportEventParticipantId, visitor: visitor.sportEventParticipantId });
     }
   }

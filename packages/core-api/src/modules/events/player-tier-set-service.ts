@@ -41,6 +41,7 @@ import {
   type PlatformTierProfile,
   type SportEvent,
   type SportEventTierSlot,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import { SOURCE_BY_BASIS } from './sport-event-tier-service';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
@@ -174,7 +175,8 @@ export class PlayerTierSetService {
       profile.sources,
     );
     if (order === null) return null;
-    const [firstSource] = profile.sources;
+    // The profile's sources in priority order: the first orders the field.
+    const firstSource = itemAt(profile.sources, 0, 'tier profile source');
     const { tierIndexes } = placeByLayout(profile, tierCountOf(profile), order.ordered.map((entry) => fieldOrderValue(entry, firstSource)));
     const source = SOURCE_BY_BASIS[order.decision.basis];
     return order.ordered.map((entry, index) => {

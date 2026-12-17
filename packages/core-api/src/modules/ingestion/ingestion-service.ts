@@ -21,7 +21,7 @@ import { type ProviderCode,
   type ProviderSyncRun,
   type ProviderSyncRunWithDetails,
   type ProviderSettings,
-  providerHealthOfRuns } from '@poolmaster/shared/domain';
+  providerHealthOfRuns, itemAt } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -310,7 +310,7 @@ export class IngestionService {
     // event. Its feed scope, with its provider's row as it is now (#3383): a provider switched off
     // is not running. Every asked kind reads that provider, so the first kind's scope stands for
     // them all here; each queued job reads its own kind's scope again when it runs.
-    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, kinds[0]);
+    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) {
       this.logger?.error({ sport: event.sport, providerCode: feedRef.providerCode, sportEventId }, 'Manual event sync was requested without a configured provider');

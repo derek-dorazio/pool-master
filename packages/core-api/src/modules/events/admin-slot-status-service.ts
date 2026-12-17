@@ -27,6 +27,7 @@ import {
   type AdminSlotStatusTarget,
   type SlotStatusMoveConsequence,
   type SportEvent,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
@@ -120,7 +121,7 @@ export class AdminSlotStatusService {
     }
     // Counted once the guarded write holds the slot's row, in the request's unit of work: the
     // contests it answers are those its follow-ups, written with the move, then reach.
-    const [consequence] = await this.consequencesOf(eventSlot, [target]);
+    const consequence = onlyOne(await this.consequencesOf(eventSlot, [target]), 'slot status consequence');
     followUps.queued();
     this.deps.logger?.info(
       { action: 'events.slotStatus.setByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.status, to: toStatus } },

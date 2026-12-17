@@ -49,8 +49,6 @@ import {
   SQUARES_GRID_SIZE,
   ContestType,
   contestEntrySlotStatus,
-  entryOnlySlotOf,
-  entrySlotScope,
   getTieredRosterSize,
   picksSlotBySlot,
   type Contest,
@@ -59,7 +57,6 @@ import {
   survivorLivesOf,
   standingPicks,
   type ContestRoundCoverage,
-  contestRoundCoverage,
   type ContestRules,
   type League,
   type SportEvent,
@@ -68,13 +65,14 @@ import {
   hasSportEventStarted,
   contestSetChoice,
   EmailSubjectKind,
+  soleItem,
+  PickWindowScope,
 } from '@poolmaster/shared/domain';
 import {
-  ContestCutoffKind,
-  PickWindowScope,
   areContestEntriesOpen,
   contestCutoff,
-  cutoffTiming,
+  contestPickWindows,
+  pickWindowsReadMatches,
   slotPickWindow,
   type ContestCutoff,
 } from '../contests/entry-window';
@@ -264,30 +262,14 @@ export class EntryReminders {
     const configuration = await deps.configurations.findByContest(contest.id);
     const rules = configuration?.rules;
     const cutoff = contestCutoff(rules, contest);
-    // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
-    // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per event.
     const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
-    const scopes = picksSlotBySlot(contest)
-      ? contest.coveredSlots.flatMap((slot) => {
-        const scope = entrySlotScope(contest, slot.contestSeasonSlotId);
-        const sportEvent = scope === null ? undefined : eventsById.get(scope.sportEventId);
-        return scope === null || sportEvent === undefined ? [] : [{
-          sportEvent,
-          entrySlotId: slot.contestSeasonSlotId,
-          contestSeasonSlotId: slot.contestSeasonSlotId,
-          coverage: scope.coverage,
-          cutoff: contestCutoff(rules, { ...contest, coveredSlots: scope.coveredSlots }),
-        }];
-      })
-      : contestEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), contestSeasonSlotId: null, coverage: contestRoundCoverage(contest), cutoff }));
-    // A slot's window opens once its matchups are known (`slotPickWindow`), read from its games.
-    const games: SportEventRoundMatch[] = cutoff.kind !== ContestCutoffKind.GAME_START && !picksSlotBySlot(contest)
-      ? []
-      : await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id));
-    const windows = scopes.map((scope) => ({
-      ...scope,
-      window: cutoffTiming(scope.cutoff, scope.sportEvent, games.filter((game) => game.sportEventId === scope.sportEvent.id)),
-    }));
+    // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
+    // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
+    // event. A slot's window opens once its matchups are known (`slotPickWindow`), read from its games.
+    const games: SportEventRoundMatch[] = pickWindowsReadMatches(contest, rules)
+      ? await deps.matches.findBySportEvents(contestEvents.map((sportEvent) => sportEvent.id))
+      : [];
+    const windows = contestPickWindows(contest, rules, contestEvents, games);
     const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
     // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
     const open = windows.flatMap(({ window, ...scope }) => (
@@ -443,9 +425,8 @@ export class EntryReminders {
     return told.map((user): Recipient => {
       const own = drafts.get(user.id) ?? [];
       if (own.length === 0) return { user, standing: { kind: EntryReminderKind.NOT_ENTERED } };
-      // `own` holds at least one draft here.
-      const [onlyDraft] = own;
-      const only = own.length === 1 ? progress.get(onlyDraft.id) : undefined;
+      const onlyDraft = soleItem(own);
+      const only = onlyDraft === undefined ? undefined : progress.get(onlyDraft.id);
       return {
         user,
         standing: { kind: EntryReminderKind.DRAFT, drafts: own.length, ...(only !== undefined && { progress: only }) },

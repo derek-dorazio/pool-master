@@ -4174,6 +4174,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ingestion/provider-documents/sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a sample provider document
+         * @description Answers a sample document for one of a sport league's syncs (#3283), to start from where nothing has been loaded for it yet: the kind's example document in its current shape version (the example `ProviderDocument` publishes for the kind), with its header filled from the scope asked for (the provider code and provider league code the kind syncs from, and the provider's id for the Season, or the id the event is read by). Its body is example values only, named as examples; loading it unchanged is refused with 422 PROVIDER_DOCUMENT_IS_THE_SAMPLE. Asked with the same query, and the scope resolved the same way, as `getNewestProviderDocument`. 404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league's. 422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event's kind asked with no event; PROVIDER_TAKES_NO_DOCUMENTS where the kind's provider's syncs do not start on a load; PROVIDER_DOCUMENT_SCOPE_NOT_NAMED where the Season or event has no id at the provider yet. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["getSampleProviderDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ingestion/sync-runs/{syncRunId}": {
         parameters: {
             query?: never;
@@ -12852,8 +12872,8 @@ export interface components {
             action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
             /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
             expectedGapMinutes: number | null;
-            /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
-            offersLastLoadedDocument: boolean;
+            /** @description The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent. */
+            documentDownloads: ("LAST_LOADED" | "SAMPLE")[];
             /** @description Its latest run; null before any. */
             lastRun: {
                 /**
@@ -12944,8 +12964,8 @@ export interface components {
                 action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
                 /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
                 expectedGapMinutes: number | null;
-                /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
-                offersLastLoadedDocument: boolean;
+                /** @description The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent. */
+                documentDownloads: ("LAST_LOADED" | "SAMPLE")[];
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -13368,8 +13388,8 @@ export interface components {
                 action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
                 /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
                 expectedGapMinutes: number | null;
-                /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
-                offersLastLoadedDocument: boolean;
+                /** @description The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent. */
+                documentDownloads: ("LAST_LOADED" | "SAMPLE")[];
                 /** @description Its latest run; null before any. */
                 lastRun: {
                     /**
@@ -13569,8 +13589,8 @@ export interface components {
                     action: "SYNC_NOW" | "LOAD_DOCUMENT" | null;
                     /** @description How long its provider league may go between loads of this kind while one of the league's events is in play, in minutes (`loadExpectations` on the provider league); null where none is set. Past it, a PROVIDER_LOAD_OVERDUE finding opens. */
                     expectedGapMinutes: number | null;
-                    /** @description Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load. */
-                    offersLastLoadedDocument: boolean;
+                    /** @description The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent. */
+                    documentDownloads: ("LAST_LOADED" | "SAMPLE")[];
                     /** @description Its latest run; null before any. */
                     lastRun: {
                         /**
@@ -19488,6 +19508,19 @@ export interface components {
             /** @description Its name. */
             name: string;
         };
+        /** @description A league's contest of an offering's format from another preset, on the same slots (#3468). */
+        SameFormatRunningContestDto: {
+            /**
+             * Format: uuid
+             * @description The league's contest (ContestDto.id).
+             */
+            contestId: string;
+            /**
+             * Format: uuid
+             * @description The preset it was made from (ContestConfigTemplateDto.id), whose name the warning shows.
+             */
+            templateId: string;
+        };
         /** @description An event the offerings are made on, as its card reads it. */
         ContestOfferingEventDto: {
             /**
@@ -19563,9 +19596,22 @@ export interface components {
             }[];
             /**
              * Format: uuid
-             * @description The league's unfinished contest (ContestDto.id) already running the offering (#3460): the same contest type covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the format "Already running" and links here. Null when the league runs none.
+             * @description The league's current contest (ContestDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.
              */
             existingContestId: string | null;
+            /** @description The league's current contests of the offering's contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none. */
+            sameFormatRunning: {
+                /**
+                 * Format: uuid
+                 * @description The league's contest (ContestDto.id).
+                 */
+                contestId: string;
+                /**
+                 * Format: uuid
+                 * @description The preset it was made from (ContestConfigTemplateDto.id), whose name the warning shows.
+                 */
+                templateId: string;
+            }[];
         };
         /** @description What a commissioner can make a contest of (#2020). */
         ContestOfferingListResponse: {
@@ -19634,9 +19680,22 @@ export interface components {
                 }[];
                 /**
                  * Format: uuid
-                 * @description The league's unfinished contest (ContestDto.id) already running the offering (#3460): the same contest type covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the format "Already running" and links here. Null when the league runs none.
+                 * @description The league's current contest (ContestDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.
                  */
                 existingContestId: string | null;
+                /** @description The league's current contests of the offering's contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none. */
+                sameFormatRunning: {
+                    /**
+                     * Format: uuid
+                     * @description The league's contest (ContestDto.id).
+                     */
+                    contestId: string;
+                    /**
+                     * Format: uuid
+                     * @description The preset it was made from (ContestConfigTemplateDto.id), whose name the warning shows.
+                     */
+                    templateId: string;
+                }[];
             }[];
             /** @description Each event the offerings are made on, once, with its next slot still to start: the league's favorite sport leagues' events first (#2722), then the rest, each group in the offerings' order. Create contest lists events in this order. */
             events: {
@@ -19668,9 +19727,22 @@ export interface components {
         ContestOfferingAtSlotResponse: {
             /**
              * Format: uuid
-             * @description The league's unfinished contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460): the same contest type covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+             * @description The league's current contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460, #3468): the same contest type and preset covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
              */
             existingContestId: string | null;
+            /** @description The league's current contests of the offering's contest type from other presets on its slots, as ContestOfferingDto.sameFormatRunning gives them (#3468): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now. */
+            sameFormatRunning: {
+                /**
+                 * Format: uuid
+                 * @description The league's contest (ContestDto.id).
+                 */
+                contestId: string;
+                /**
+                 * Format: uuid
+                 * @description The preset it was made from (ContestConfigTemplateDto.id), whose name the warning shows.
+                 */
+                templateId: string;
+            }[];
         };
         /** @description One inherited event tier and its participant assignments. */
         EffectiveTierDto: {
@@ -23080,6 +23152,8 @@ export interface components {
              * @description A squares contest's Game (#711, #2050): one of the event's squares Game choices (GET /sport-events/{eventId}/squares-games), a Game of a slot that takes squares not yet kicked off. Required for SQUARES (422 CONTEST_SQUARES_GAME_REQUIRED) and refused for every other contest type; 422 CONTEST_SQUARES_GAME_INVALID for any other Game.
              */
             sportEventRoundMatchGameId?: string;
+            /** @description The league's contests of the same contest type from other presets on the same slots that the commissioner has been warned of and confirms running beside (#3468): the offering's sameFormatRunning contest ids. Refused with 409 CONTEST_SAME_FORMAT_RUNNING while one running there is not in it, so a contest set up meanwhile is never confirmed unseen. Left out, none. */
+            confirmedSameFormatContestIds?: string[];
         };
         /** @description Request payload for updating a contest entry while the contest is still joinable. */
         UpdateContestEntryRequest: {
@@ -23141,6 +23215,8 @@ export interface components {
              * @description The Season slot the contest starts at, as at create. Left out, the events' first slot the template lists.
              */
             startingSlotId?: string;
+            /** @description The league's contests of the same contest type from other presets on the same slots that the commissioner has been warned of and confirms running beside (#3468): the offering's sameFormatRunning contest ids. Refused with 409 CONTEST_SAME_FORMAT_RUNNING while one running there is not in it, so a contest set up meanwhile is never confirmed unseen. Left out, none. */
+            confirmedSameFormatContestIds?: string[];
         };
         /** @description One Season slot a contest covers (#2014): what a screen names it by, its status, the event that plays it and, on the one-contest read, its pick window (#2016). */
         ContestCoveredSlotDto: {
@@ -45412,7 +45488,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league's contests of the new contest's season already use its plan's sports leagues a year, and this event is in another sports league (#947). CONTEST_ALREADY_RUNNING — the league already runs a contest of the same contest type on exactly the slots this one would cover (a squares contest, on the same Game), checked under the league's row lock (#3460): a league runs one contest per format on them, and a second is run in another league. The league's offering names it (ContestOfferingDto.existingContestId). Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event's golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap. */
+            /** @description PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league's contests of the new contest's season already use its plan's sports leagues a year, and this event is in another sports league (#947). CONTEST_ALREADY_RUNNING — the league already runs a contest of the same contest type and preset (template) on exactly the slots this one would cover (a squares contest, on the same Game), checked under the league's row lock (#3460, #3468): a league runs one contest per format and preset on them, and a second is run in another league. The league's offering names it (ContestOfferingDto.existingContestId). CONTEST_SAME_FORMAT_RUNNING — the league runs a contest of the same contest type from another preset on those slots that confirmedSameFormatContestIds does not name (#3468): the offering's sameFormatRunning lists them for the warning. Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event's golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -46077,7 +46153,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_ALREADY_RUNNING — the league already runs another contest of the same contest type on exactly the new slots (#3460), checked under the league's row lock. CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill. */
+            /** @description CONTEST_EVENTS_LOCKED — the contest is no longer in Set up (checked again under the contest row lock), or it is a squares contest, whose event came with its game. CONTEST_ALREADY_RUNNING — the league already runs another contest of the same contest type and preset on exactly the new slots (#3460, #3468), checked under the league's row lock. CONTEST_SAME_FORMAT_RUNNING — one of the same contest type from another preset runs on them and confirmedSameFormatContestIds does not name it (#3468). CONTEST_BUDGET_SALARY_CAP_MISMATCH, CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the new events cannot fill. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -56102,6 +56178,80 @@ export interface operations {
         };
     };
     getNewestProviderDocument: {
+        parameters: {
+            query: {
+                /** @description The sport league whose sync the document was loaded for. */
+                sportLeagueId: string;
+                /** @description The sync kind. */
+                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @description The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER). */
+                sportEventId?: string;
+                /** @description The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind. */
+                sportLeagueSeasonId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderDocument"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getSampleProviderDocument: {
         parameters: {
             query: {
                 /** @description The sport league whose sync the document was loaded for. */

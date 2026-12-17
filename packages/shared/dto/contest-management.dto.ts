@@ -177,11 +177,18 @@ export const CONTEST_COVERAGE_SLOT_NOT_COVERABLE = 'CONTEST_COVERAGE_SLOT_NOT_CO
 export const CONTEST_EVENTS_LOCKED = 'CONTEST_EVENTS_LOCKED';
 
 /**
- * Error code for a contest the league already runs (#3460): another of the same contest type on
- * exactly the same Season slots (a squares contest, on the same Game). A league runs one contest per
- * format on them; a second is run in another league.
+ * Error code for a contest the league already runs (#3460, #3468): another of the same contest type
+ * and preset on exactly the same Season slots (a squares contest, on the same Game). A league runs
+ * one contest per format and preset on them; a true second is run in another league.
  */
 export const CONTEST_ALREADY_RUNNING = 'CONTEST_ALREADY_RUNNING';
+
+/**
+ * Error code for a contest of the same contest type from another preset on the same slots that the
+ * commissioner has not confirmed (#3468): the offering's sameFormatRunning names them, and the
+ * request's confirmedSameFormatContestIds confirms them.
+ */
+export const CONTEST_SAME_FORMAT_RUNNING = 'CONTEST_SAME_FORMAT_RUNNING';
 
 /** Error code for a random-draw contest given more than one event: the draw deals one field (#713). */
 export const CONTEST_DRAW_SINGLE_EVENT = 'CONTEST_DRAW_SINGLE_EVENT';
@@ -460,6 +467,11 @@ const ContestOfferingEventDtoSchema = z.object({
   nextSlotName: z.string().nullable().describe('The name of its next slot still to start ("Divisional round"); null when none is ahead.'),
 }).describe('An event the offerings are made on, as its card reads it.');
 
+const SameFormatRunningContestDtoSchema = z.object({
+  contestId: z.uuid().describe('The league\'s contest (ContestDto.id).'),
+  templateId: z.uuid().describe('The preset it was made from (ContestConfigTemplateDto.id), whose name the warning shows.'),
+}).describe('A league\'s contest of an offering\'s format from another preset, on the same slots (#3468).');
+
 const ContestOfferingDtoSchema = z.object({
   templateId: z.uuid().describe('The template (ContestConfigTemplateDto) a contest of the offering is made from.'),
   contestType: z.enum(ContestType).describe('How an entry in a contest of the offering picks: the template\'s.'),
@@ -474,7 +486,8 @@ const ContestOfferingDtoSchema = z.object({
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
   opening: z.enum([ContestOpening.OPEN, ContestOpening.NOT_YET]).describe('OPEN: a contest of the offering can be created now. NOT_YET: its event is not released or its field is not loaded. An offering that can no longer open is left out.'),
   teams: z.array(ContestOfferingTeamDtoSchema).describe('The teams seated in its covered slots\' games, each once, in play order: empty until a game has a team, and for an event of individuals such as a golf round.'),
-  existingContestId: z.uuid().nullable().describe('The league\'s unfinished contest (ContestDto.id) already running the offering (#3460): the same contest type covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the format "Already running" and links here. Null when the league runs none.'),
+  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) already running the offering (#3460, #3468): the same contest type and preset (template) covering exactly its Season slots, a squares contest on any Game of them. A league runs one contest per format and preset on the same slots, so createContest refuses a second (409 CONTEST_ALREADY_RUNNING, squares only on the same Game); Create contest marks the preset "Already running" and links here. Null when the league runs none.'),
+  sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
 }).describe('A template plus the Season slots a contest made from it would cover now (#2020). Computed on each read, never stored.');
 export type ContestOfferingDto = z.infer<typeof ContestOfferingDtoSchema>;
 
@@ -492,12 +505,14 @@ const GetContestOfferingAtSlotQuerySchema = z.object({
 export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtSlotQuerySchema>;
 
 export const ContestOfferingAtSlotResponseSchema = z.object({
-  existingContestId: z.uuid().nullable().describe('The league\'s unfinished contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460): the same contest type covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
+  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460, #3468): the same contest type and preset covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
+  sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on its slots, as ContestOfferingDto.sameFormatRunning gives them (#3468): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now.'),
 }).describe('The league\'s contest already on a template\'s offering on one Season slot (#2693).');
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
 registerSchema('UpdateContestConfigurationRequest', UpdateContestConfigurationRequestSchema);
 registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
+registerSchema('SameFormatRunningContestDto', SameFormatRunningContestDtoSchema);
 registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
 registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);

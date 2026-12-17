@@ -69,6 +69,7 @@ import { type ProviderCode,
   AdminOverrideKind,
   type AdminOverrideSyncEffect,
   type GamePeriodScore,
+  soleItem,
   SyncWriteSubject } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
@@ -538,14 +539,14 @@ function placeUnmappedGames(
       const gameNumber = feed.gameNumber ?? 1;
       const candidates = matchesOfTeams.filter((match) => fits(feed, match));
       const targets = candidates.filter((match) => gameNumber <= match.slot.seriesGames);
-      const [onlyCandidate] = candidates;
-      if (candidates.length === 1 && targets.length === 0 && onlyCandidate.slot.seriesGames > 1) {
+      const onlyCandidate = soleItem(candidates);
+      if (onlyCandidate !== undefined && targets.length === 0 && onlyCandidate.slot.seriesGames > 1) {
         placement.overLength.set(onlyCandidate.id, [...(placement.overLength.get(onlyCandidate.id) ?? []), feed]);
         continue;
       }
-      const [onlyTarget] = targets;
-      const claimants = targets.length !== 1 ? [] : fitting.filter((other) => (other.gameNumber ?? 1) === gameNumber && fits(other, onlyTarget));
-      if (targets.length !== 1 || claimants.length !== 1) {
+      const match = soleItem(targets);
+      const claimants = match === undefined ? [] : fitting.filter((other) => (other.gameNumber ?? 1) === gameNumber && fits(other, match));
+      if (match === undefined || claimants.length !== 1) {
         if (targets.length > 1 || claimants.length > 1) {
           placement.ambiguous.push(feed);
           // Where games link by time, two fitting games are an admin's to settle (10h.2d): never by order.
@@ -553,7 +554,6 @@ function placeUnmappedGames(
         }
         continue;
       }
-      const [match] = targets;
       const stored = storedByPlace.get(gamePlaceKey(match.id, gameNumber));
       // The Game's own id is still in the feed: two provider games for one Game.
       if (stored?.externalId != null && batchIds.has(stored.externalId)) {

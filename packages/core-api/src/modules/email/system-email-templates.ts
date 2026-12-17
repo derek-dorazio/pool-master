@@ -1,7 +1,7 @@
 import type { CupTrophy, EmailTemplateKey, Medals, SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { ContestEventChangeKind, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, PickWindowScope, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars, onlyOne, soleItem } from '@poolmaster/shared/domain';
 
 export type SystemEmailTemplateKey = EmailTemplateKey;
 
@@ -444,7 +444,6 @@ export type ContestEventChange =
     kind: typeof ContestEventChangeKind.RESCHEDULED;
     /** The start the event moved to; the start it left is not told (#3039). */
     newStart: Date;
-    picksOpen: boolean;
   }
   | {
     /** Only for a contest with other events: one it was the only event of ends, and F2 says so. */
@@ -456,6 +455,14 @@ export type ContestEventChange =
     slotName: string;
     /** When the new tiebreaker game starts: the guess can be changed until then. Null while it has no start. */
     gameStartsAt: Date | null;
+  }
+  | {
+    /** When the contest's entries close on the event moved before it passed (#3440). */
+    kind: typeof ContestEventChangeKind.LOCK_MOVED;
+    /** The new closing time: the pick window's lock (#3078). */
+    entriesCloseAt: Date;
+    /** The contest's one window on the event, or one week's, named as the contest names it ("Week 5"). */
+    window: { scope: typeof PickWindowScope.CONTEST } | { scope: typeof PickWindowScope.SLOT; contestSeasonSlotId: string; slotName: string };
   };
 
 export interface ContestEventChangedEmailData {
@@ -1310,16 +1317,15 @@ function renderLeagueMemberJoinedEmail(
   const { language } = context;
   const members = displayString('email.leagueMemberJoined.members', { count: data.memberCount }, language);
   // An email sent at once is about the one join that sent it.
-  const single = data.timing === MemberJoinedTiming.AT_ONCE;
-  const first = data.joined[0];
-  const subject = single
-    ? displayString('email.leagueMemberJoined.subjectOne', { name: first.name, league: data.leagueName }, language)
+  const single = data.timing === MemberJoinedTiming.AT_ONCE ? onlyOne(data.joined, 'member who joined') : undefined;
+  const subject = single !== undefined
+    ? displayString('email.leagueMemberJoined.subjectOne', { name: single.name, league: data.leagueName }, language)
     : displayString('email.leagueMemberJoined.subjectMore', { count: data.joined.length, league: data.leagueName }, language);
-  const intro = !single
+  const intro = single === undefined
     ? displayString('email.leagueMemberJoined.joinedYesterday', { count: data.joined.length, league: data.leagueName }, language)
-    : first.squadName === null
-      ? displayString('email.leagueMemberJoined.joined', { name: first.name, league: data.leagueName }, language)
-      : displayString('email.leagueMemberJoined.joinedAs', { name: first.name, league: data.leagueName, team: first.squadName }, language);
+    : single.squadName === null
+      ? displayString('email.leagueMemberJoined.joined', { name: single.name, league: data.leagueName }, language)
+      : displayString('email.leagueMemberJoined.joinedAs', { name: single.name, league: data.leagueName, team: single.squadName }, language);
   const total = displayString('email.leagueMemberJoined.total', { members }, language);
   const membersAndOwners = displayString('email.leagueMemberJoined.membersAndOwners', undefined, language);
   return buildMessage(context, {
@@ -1552,17 +1558,19 @@ function entryReceiptContent(receipt: EntryReceipt, dates: EmailReaderStyle): {
           : displayString('email.contestEntryCompleted.changeBracketUntil', { day: formatDay(receipt.changeUntil, dates) }, language),
         kind: 'submitted',
       };
-    case EntryReceiptKind.SURVIVOR:
+    case EntryReceiptKind.SURVIVOR: {
+      const onlyPick = soleItem(receipt.picks);
       return {
         sections: [{
           title: displayString('email.contestEntryCompleted.survivorPicks', { event: receipt.eventName, count: receipt.picks.length }, language),
           rows: receipt.picks.map((pick): [string, string] => [pick.team, displayString('email.contestEntryCompleted.survivorGame', { matchup: pick.matchup, day: formatDay(pick.kickoff, dates) }, language)]),
         }],
-        changeLine: receipt.picks.length === 1
-          ? displayString('email.contestEntryCompleted.changePickUntil', { day: formatDay(receipt.picks[0].kickoff, dates) }, language)
+        changeLine: onlyPick !== undefined
+          ? displayString('email.contestEntryCompleted.changePickUntil', { day: formatDay(onlyPick.kickoff, dates) }, language)
           : displayString('email.contestEntryCompleted.changeEachPick', undefined, language),
         kind: 'submitted',
       };
+    }
     case EntryReceiptKind.QUICK_PICK:
       return {
         sections: [{
@@ -2242,9 +2250,29 @@ function contestEventChangeWording(data: ContestEventChangedEmailData, dates: Em
         title: displayString('email.contestEventChanged.movedTitle', undefined, language),
         sentences: [
           displayString('email.contestEventChanged.moved', { event, when: formatInstant(change.newStart, dates) }, language),
-          ...(change.picksOpen ? [displayString('email.contestEventChanged.picksStayOpen', { contest }, language)] : []),
         ],
       };
+    case ContestEventChangeKind.LOCK_MOVED: {
+      const when = formatInstant(change.entriesCloseAt, dates);
+      const { window } = change;
+      return window.scope === PickWindowScope.SLOT
+        ? {
+          subject: displayString('email.contestEventChanged.slotDeadlineSubject', { slot: window.slotName, contest }, language),
+          title: displayString('email.contestEventChanged.deadlineTitle', undefined, language),
+          sentences: [
+            displayString('email.contestEventChanged.slotEntriesNowClose', { slot: window.slotName, contest, when }, language),
+            displayString('email.contestEventChanged.enterUntilThen', undefined, language),
+          ],
+        }
+        : {
+          subject: displayString('email.contestEventChanged.deadlineSubject', { contest }, language),
+          title: displayString('email.contestEventChanged.deadlineTitle', undefined, language),
+          sentences: [
+            displayString('email.contestEventChanged.entriesNowClose', { contest, when }, language),
+            displayString('email.contestEventChanged.enterUntilThen', undefined, language),
+          ],
+        };
+    }
     case ContestEventChangeKind.CANCELLED:
       return {
         subject: displayString('email.contestEventChanged.cancelledSubject', { event }, language),
@@ -2265,6 +2293,19 @@ function contestEventChangeWording(data: ContestEventChangedEmailData, dates: Em
   }
 }
 
+/** The event strip's day line of an event change email: the start a move moved to, the event's start for a moved lock, none for the rest. */
+function eventChangeStripLine(data: ContestEventChangedEmailData, context: EmailRenderContext): string | null {
+  switch (data.change.kind) {
+    case ContestEventChangeKind.RESCHEDULED:
+      return formatDay(data.change.newStart, context);
+    case ContestEventChangeKind.LOCK_MOVED:
+      return formatDay(data.event.startsAt, context);
+    case ContestEventChangeKind.CANCELLED:
+    case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
+      return null;
+  }
+}
+
 function renderContestEventChangedEmail(
   data: ContestEventChangedEmailData,
   context: EmailRenderContext,
@@ -2278,10 +2319,10 @@ function renderContestEventChangedEmail(
     preheader: sentences[0] ?? subject,
     title,
     leagueName: data.leagueName,
-    // Only a move has a start worth showing: a cancelled event never will.
+    // A move, and a moved lock, show the event's day: a cancelled event never will.
     eventStrip: {
       event: data.event,
-      line: data.change.kind === ContestEventChangeKind.RESCHEDULED ? formatDay(data.change.newStart, context) : null,
+      line: eventChangeStripLine(data, context),
     },
     notAffiliatedWith: [data.event.sportLeagueName],
     bodyBlocks: [

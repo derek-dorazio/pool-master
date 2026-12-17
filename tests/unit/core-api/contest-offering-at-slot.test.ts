@@ -1,11 +1,13 @@
 /**
- * A template's offering on one Season slot, and the league's contest already on it: what an
- * event page's Start shows, View for that contest or Set up. A contest is "on" an offering when it
- * covers exactly the offering's slots, never because it shares the offering's event.
+ * A template's offering on one Season slot, and what the league already runs on it: what an
+ * event page's Start shows, View for its contest of that preset or Set up, warning of another
+ * preset's. A contest is "on" an offering when it covers exactly the offering's slots, never
+ * because it shares the offering's event.
  */
 import { expect } from '@jest/globals';
 import {
-  alreadyRunningContest,
+  contestsRunningOnSlots,
+  unconfirmedOtherPresets,
   ContestStatus,
   ContestType,
   LeaguePhase,
@@ -20,7 +22,7 @@ import {
   SlotPairing,
   SportEventStatus,
   TemplateCoverageMode,
-  type Contest,
+  type ContestWithPreset,
   type ContestConfigTemplate,
   type ContestTemplateSlot,
 } from '@poolmaster/shared/domain';
@@ -129,9 +131,17 @@ function offerings(templates: ContestConfigTemplate[]) {
   return offeringsOf(templates, SLOTS, new Map([[PLAYOFFS, PLAYOFF_EVENT]]), new Map(), NOW);
 }
 
-function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[]): Contest {
-  return buildContest({ id, leagueId: 'league-1', contestType, coveredSeasonSlotIds, sportEventIds: [PLAYOFFS], status: ContestStatus.OPEN });
+function contest(id: string, contestType: ContestType, coveredSeasonSlotIds: string[], templateId = 'template-a'): ContestWithPreset {
+  return { ...buildContest({ id, leagueId: 'league-1', contestType, coveredSeasonSlotIds, sportEventIds: [PLAYOFFS], status: ContestStatus.OPEN }), templateId };
 }
+
+/** The ids of what the rule finds: the same preset's contest, and the other presets'. */
+function found(contests: ContestWithPreset[], target: Parameters<typeof contestsRunningOnSlots>[1]) {
+  const running = contestsRunningOnSlots(contests, target);
+  return { samePreset: running.samePreset?.id ?? null, otherPresets: running.otherPresets.map((each) => each.id) };
+}
+
+const NOTHING = { samePreset: null, otherPresets: [] };
 
 describe('offeringAtSlot', () => {
   it('takes the template\'s offering starting on the slot, not another of the same template', () => {
@@ -155,38 +165,59 @@ describe('offeringAtSlot', () => {
   });
 });
 
-describe('alreadyRunningContest', () => {
+describe('contestsRunningOnSlots', () => {
   it('does not take a whole-playoff contest for the Super Bowl\'s, though both are on the playoffs event', () => {
     const wholePlayoff = contest('contest-whole', ContestType.CLUTCH_CARD, ['slot-wild-card', 'slot-championship', 'slot-super-bowl']);
 
-    expect(alreadyRunningContest([wholePlayoff], { contestType: ContestType.CLUTCH_CARD, seasonSlotIds: ['slot-super-bowl'] })).toBeNull();
+    expect(found([wholePlayoff], { contestType: ContestType.CLUTCH_CARD, templateId: 'template-a', seasonSlotIds: ['slot-super-bowl'] })).toEqual(NOTHING);
   });
 
-  it('takes a contest of the same type on exactly the slots, in any order, and not one of another type', () => {
+  it('takes a contest of the same type and preset on exactly the slots, in any order, and not one of another type', () => {
     const pickEm = contest('contest-pick-em', ContestType.PICK_EM, ['slot-super-bowl', 'slot-championship']);
     const card = contest('contest-card', ContestType.CLUTCH_CARD, ['slot-super-bowl', 'slot-championship']);
 
-    expect(alreadyRunningContest([pickEm, card], { contestType: ContestType.CLUTCH_CARD, seasonSlotIds: ['slot-championship', 'slot-super-bowl'] })?.id).toBe('contest-card');
+    expect(found([pickEm, card], { contestType: ContestType.CLUTCH_CARD, templateId: 'template-a', seasonSlotIds: ['slot-championship', 'slot-super-bowl'] })).toEqual({ samePreset: 'contest-card', otherPresets: [] });
+  });
+
+  it('puts a contest of the same type from another preset on the slots apart from the same preset\'s, as one to warn of rather than refuse', () => {
+    const straightUp = contest('contest-straight-up', ContestType.PICK_EM, ['slot-super-bowl'], 'template-straight-up');
+    const confidence = contest('contest-confidence', ContestType.PICK_EM, ['slot-super-bowl'], 'template-confidence');
+
+    expect(found([straightUp, confidence], { contestType: ContestType.PICK_EM, templateId: 'template-confidence', seasonSlotIds: ['slot-super-bowl'] })).toEqual({ samePreset: 'contest-confidence', otherPresets: ['contest-straight-up'] });
+    expect(found([straightUp], { contestType: ContestType.PICK_EM, templateId: 'template-escalating', seasonSlotIds: ['slot-super-bowl'] })).toEqual({ samePreset: null, otherPresets: ['contest-straight-up'] });
   });
 
   it('does not take a contest on fewer or more slots than the target, so a later starting week is another contest', () => {
     const fromWeekOne = contest('contest-week-1', ContestType.SURVIVOR, ['slot-wild-card', 'slot-championship', 'slot-super-bowl']);
 
-    expect(alreadyRunningContest([fromWeekOne], { contestType: ContestType.SURVIVOR, seasonSlotIds: ['slot-championship', 'slot-super-bowl'] })).toBeNull();
-    expect(alreadyRunningContest([fromWeekOne], { contestType: ContestType.SURVIVOR, seasonSlotIds: ['slot-wild-card', 'slot-championship', 'slot-super-bowl', 'slot-pro-bowl'] })).toBeNull();
+    expect(found([fromWeekOne], { contestType: ContestType.SURVIVOR, templateId: 'template-a', seasonSlotIds: ['slot-championship', 'slot-super-bowl'] })).toEqual(NOTHING);
+    expect(found([fromWeekOne], { contestType: ContestType.SURVIVOR, templateId: 'template-b', seasonSlotIds: ['slot-wild-card', 'slot-championship', 'slot-super-bowl', 'slot-pro-bowl'] })).toEqual(NOTHING);
   });
 
   it('takes a squares contest only on the same Game when the target names one, and on any Game of the slots when it names none, as an offering does', () => {
-    const onGameOne = buildContest({ ...contest('contest-squares', ContestType.SQUARES, ['slot-super-bowl']), squaresGame: { sportEventRoundMatchGameId: 'game-1' } });
+    const onGameOne = { ...contest('contest-squares', ContestType.SQUARES, ['slot-super-bowl']), squaresGame: { sportEventRoundMatchGameId: 'game-1' } };
 
-    expect(alreadyRunningContest([onGameOne], { contestType: ContestType.SQUARES, seasonSlotIds: ['slot-super-bowl'], sportEventRoundMatchGameId: 'game-1' })?.id).toBe('contest-squares');
-    expect(alreadyRunningContest([onGameOne], { contestType: ContestType.SQUARES, seasonSlotIds: ['slot-super-bowl'], sportEventRoundMatchGameId: 'game-2' })).toBeNull();
-    expect(alreadyRunningContest([onGameOne], { contestType: ContestType.SQUARES, seasonSlotIds: ['slot-super-bowl'] })?.id).toBe('contest-squares');
+    expect(found([onGameOne], { contestType: ContestType.SQUARES, templateId: 'template-a', seasonSlotIds: ['slot-super-bowl'], sportEventRoundMatchGameId: 'game-1' }).samePreset).toBe('contest-squares');
+    expect(found([onGameOne], { contestType: ContestType.SQUARES, templateId: 'template-a', seasonSlotIds: ['slot-super-bowl'], sportEventRoundMatchGameId: 'game-2' })).toEqual(NOTHING);
+    expect(found([onGameOne], { contestType: ContestType.SQUARES, templateId: 'template-a', seasonSlotIds: ['slot-super-bowl'] }).samePreset).toBe('contest-squares');
+  });
+});
+
+describe('unconfirmedOtherPresets', () => {
+  it('leaves only the other presets\' contests the commissioner has not confirmed, so a contest set up after the warning still stops the create', () => {
+    const running = contestsRunningOnSlots([
+      contest('contest-straight-up', ContestType.PICK_EM, ['slot-super-bowl'], 'template-straight-up'),
+      contest('contest-escalating', ContestType.PICK_EM, ['slot-super-bowl'], 'template-escalating'),
+    ], { contestType: ContestType.PICK_EM, templateId: 'template-confidence', seasonSlotIds: ['slot-super-bowl'] });
+
+    expect(unconfirmedOtherPresets(running, []).map((each) => each.id)).toEqual(['contest-straight-up', 'contest-escalating']);
+    expect(unconfirmedOtherPresets(running, ['contest-straight-up']).map((each) => each.id)).toEqual(['contest-escalating']);
+    expect(unconfirmedOtherPresets(running, ['contest-straight-up', 'contest-escalating'])).toEqual([]);
   });
 });
 
 describe('ContestManagementService.offeringAtSlot', () => {
-  function service(leagueContests: Contest[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD]) {
+  function service(leagueContests: ContestWithPreset[], templates: ContestConfigTemplate[] = [WHOLE_PLAYOFF, SUPER_BOWL_CARD]) {
     // The event store behind the reader holds nothing: the two reads offerings make answer the playoffs.
     const store = new InMemorySportEvents();
     const reader = createContestSportEventReader({
@@ -200,7 +231,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
       seats: { ...NO_BRACKET_SEATS.seats, findForEvent: async () => null },
     });
     const deps = {
-      contests: fakeContestRepo({ findCurrentByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) }),
+      contests: fakeContestRepo({ findCurrentWithPresetByLeague: jest.fn(async (_leagueId: string, _now: Date) => leagueContests) }),
       configTemplates: fakeContestConfigTemplateRepo({
         findById: jest.fn(async (id: string) => templates.find((each) => each.id === id) ?? null),
         findActiveOfLeague: jest.fn(async (_sportLeagueId: string) => templates),
@@ -239,22 +270,30 @@ describe('ContestManagementService.offeringAtSlot', () => {
     expect(read.offering?.seasonSlotIds).toEqual(['slot-super-bowl']);
     expect(read.existingContestId).toBeNull();
     expect(deps.configTemplates.findActiveOfLeague).toHaveBeenCalledWith(NFL);
-    expect(deps.contests.findCurrentByLeague).toHaveBeenCalledWith('league-1', NOW);
+    expect(deps.contests.findCurrentWithPresetByLeague).toHaveBeenCalledWith('league-1', NOW);
   });
 
-  it('names the league\'s contest on exactly the offering\'s slots', async () => {
-    const { service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'])]);
+  it('names the league\'s contest of the offering\'s preset on exactly its slots, and none to warn of', async () => {
+    const { service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], SUPER_BOWL_CARD.id)]);
 
     const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' });
 
-    expect(read.existingContestId).toBe('contest-sb');
+    expect([read.existingContestId, read.sameFormatRunning]).toEqual(['contest-sb', []]);
+  });
+
+  it('names a contest of the same format from another preset on the slots as one to warn of, not as the contest running the offering', async () => {
+    const { service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], 'template-other-card')]);
+
+    const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-super-bowl' });
+
+    expect([read.existingContestId, read.sameFormatRunning]).toEqual([null, [{ contestId: 'contest-sb', templateId: 'template-other-card' }]]);
   });
 
   it('answers no offering and no contest for a template it cannot find or one with no offering on the slot, reading no contests', async () => {
     const { deps, service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'])]);
 
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null });
-    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null });
-    expect(deps.contests.findCurrentByLeague).not.toHaveBeenCalled();
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: 'template-gone', seasonSlotId: 'slot-super-bowl' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [] });
+    expect(await management.offeringAtSlot({ leagueId: 'league-1', templateId: SUPER_BOWL_CARD.id, seasonSlotId: 'slot-wild-card' })).toEqual({ offering: null, existingContestId: null, sameFormatRunning: [] });
+    expect(deps.contests.findCurrentWithPresetByLeague).not.toHaveBeenCalled();
   });
 });

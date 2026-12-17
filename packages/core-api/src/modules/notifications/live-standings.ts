@@ -772,9 +772,9 @@ export class LiveStandings {
 export function leaderCount(entries: ReadonlyArray<{ position: number | null }>): number {
   const last = entries.at(STANDINGS_LEADERS - 1);
   if (last?.position == null) return Math.min(STANDINGS_LEADERS, entries.length);
-  let count = STANDINGS_LEADERS;
-  while (count < entries.length && entries[count].position === last.position) count += 1;
-  return count;
+  // The entries after the 10th that are tied with it, up to the first that is not.
+  const untied = entries.slice(STANDINGS_LEADERS).findIndex((entry) => entry.position !== last.position);
+  return untied === -1 ? entries.length : STANDINGS_LEADERS + untied;
 }
 
 function toLine(
