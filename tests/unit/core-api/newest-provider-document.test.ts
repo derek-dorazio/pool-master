@@ -5,7 +5,8 @@
  */
 import { expect } from '@jest/globals';
 import { ProviderCode, ProviderSyncKind, ProviderSyncStart } from '@poolmaster/shared/domain';
-import { NewestProviderDocumentReader, type NewestProviderDocumentQuery } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
+import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
+import { ProviderDocumentScopes, type ProviderDocumentQuery } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { buildSportEvent, buildSportLeague } from '../../factories';
 import { DOCUMENT_SEASON_ID, eventsDocumentWire, fieldDocumentWire } from '../../support/provider-documents';
 import { syncedBy } from '../../support/selected-mapping';
@@ -40,10 +41,11 @@ function readerOver(overrides: { league?: unknown; event?: unknown; feedScope?: 
     },
     documents: { findNewest: jest.fn().mockResolvedValue(overrides.newest === undefined ? null : overrides.newest) },
   };
-  return { deps, reader: new NewestProviderDocumentReader(deps) };
+  const scopes = new ProviderDocumentScopes({ ...deps, documents: { findLoadedScopes: jest.fn() } });
+  return { deps, reader: new NewestProviderDocumentReader({ scopes, documents: deps.documents }) };
 }
 
-function asked(overrides: Partial<NewestProviderDocumentQuery> = {}): NewestProviderDocumentQuery {
+function asked(overrides: Partial<ProviderDocumentQuery> = {}): ProviderDocumentQuery {
   return { sportLeagueId: LEAGUE.id, kind: ProviderSyncKind.EVENTS, sportEventId: null, sportLeagueSeasonId: null, ...overrides };
 }
 

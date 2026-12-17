@@ -83,7 +83,7 @@ current one for `EVENTS` and `ROSTER`). The usual routine is to download it, edi
 again.
 
 The download is shown only where the API says it can be fetched from that row
-(`offersLastLoadedDocument` on the Syncs row). A league's row offers it for `EVENTS` and `ROSTER`,
+(`LAST_LOADED` in `documentDownloads` on the Syncs row). A league's row offers it for `EVENTS` and `ROSTER`,
 whose documents cover a Season. A `FIELD`, `SCORES` or `BOX_SCORES` document covers one event, so
 its download is on that event's page: open the event, and its Syncs row's **Load a document**
 leads to the load screen with the download. The league's row for those kinds still opens the load
@@ -92,15 +92,31 @@ screen, with no download.
 It is the document as it was loaded, not the data as it stands: **an admin's corrections and fills
 made since that load are not in it.** Loading it again unchanged changes nothing. Where nothing
 has been loaded for the sync yet, the download is refused (404 `PROVIDER_DOCUMENT_NOT_LOADED`):
-start from an example below. A stored document in an older shape version is refused with 422
+start from a sample instead. A stored document in an older shape version is refused with 422
 `PROVIDER_DOCUMENT_UNREADABLE`.
+
+## Starting from a sample
+
+Where nothing has been loaded for a sync yet, its row offers a sample instead (`SAMPLE` in
+`documentDownloads`): `GET /api/v1/ingestion/provider-documents/sample`
+(`getSampleProviderDocument`), asked with the same query as the last loaded document. It answers
+the kind's example document below in the current shape version, with its header filled from the
+scope asked for: the provider code and provider league code the kind syncs from, and the
+provider's id for the Season, or the id the event is read by. Replace the example values with the
+league's own and load it. A sample loaded back with its body unchanged is refused (422
+`PROVIDER_DOCUMENT_IS_THE_SAMPLE`); anything edited loads as any document. The sample is refused
+where the kind's provider syncs on the schedule (422 `PROVIDER_TAKES_NO_DOCUMENTS`) and where the
+Season or event has no id at the provider yet (422 `PROVIDER_DOCUMENT_SCOPE_NOT_NAMED`: give it
+its provider id first).
 
 ## Example documents
 
-One document of each kind, for a provider league with the code `tour`. Each is checked against its
-kind's schema by a test that reads this page, so an example here always loads as written once its
-`providerLeagueCode`, ids and dates are the league's own. A slot is named by its definition's key
-(`the-open` here), a position by its code.
+One document of each kind, with example values throughout (`example-league`, "Example
+Participant One"). They are the same examples the API publishes on each kind's schema and serves
+as the sample download (below): a test compares this page with them. An example loads once its
+header names the league's own provider league and Season or event, and its body the league's own
+data; loaded with its body unchanged it is refused (422 `PROVIDER_DOCUMENT_IS_THE_SAMPLE`). A slot
+is named by its definition's key (`example-slot` here), a position by its code.
 
 ### EVENTS
 
@@ -111,24 +127,23 @@ A Season's events. Load this one first: it makes the events the other kinds are 
   "kind": "EVENTS",
   "shapeVersion": 1,
   "providerCode": "POOLMASTER",
-  "providerLeagueCode": "tour",
-  "providerSeasonId": "2026",
+  "providerLeagueCode": "example-league",
+  "providerSeasonId": "example-season",
   "events": [
     {
       "idKind": "EVENT",
-      "externalId": "open-2026",
-      "name": "The Open",
-      "startDate": "2026-07-16T06:00:00.000Z",
-      "endDate": "2026-07-19T20:00:00.000Z",
-      "rounds": 4,
+      "externalId": "example-event-1",
+      "name": "Example Event One",
+      "startDate": "2027-03-04T17:00:00.000Z",
+      "endDate": "2027-03-07T23:00:00.000Z",
       "providerSlots": [
         {
           "place": {
             "matchType": "PROVIDER_CODE",
-            "code": "the-open"
+            "code": "example-slot"
           },
-          "startsAt": "2026-07-16T06:00:00.000Z",
-          "endsAt": "2026-07-19T20:00:00.000Z"
+          "startsAt": "2027-03-04T17:00:00.000Z",
+          "endsAt": "2027-03-07T23:00:00.000Z"
         }
       ]
     }
@@ -145,39 +160,32 @@ One event's field, named by the id the event's reads are asked with (`eventReadI
   "kind": "FIELD",
   "shapeVersion": 1,
   "providerCode": "POOLMASTER",
-  "providerLeagueCode": "tour",
-  "eventReadId": "open-2026",
+  "providerLeagueCode": "example-league",
+  "eventReadId": "example-event-1",
   "event": {
     "idKind": "EVENT",
-    "externalId": "open-2026",
-    "name": "The Open",
-    "startDate": "2026-07-16T06:00:00.000Z",
-    "endDate": "2026-07-19T20:00:00.000Z",
-    "rounds": 4,
+    "externalId": "example-event-1",
+    "name": "Example Event One",
+    "startDate": "2027-03-04T17:00:00.000Z",
+    "endDate": "2027-03-07T23:00:00.000Z",
     "providerSlots": [
       {
         "place": {
           "matchType": "PROVIDER_CODE",
-          "code": "the-open"
+          "code": "example-slot"
         },
-        "startsAt": "2026-07-16T06:00:00.000Z",
-        "endsAt": "2026-07-19T20:00:00.000Z"
+        "startsAt": "2027-03-04T17:00:00.000Z",
+        "endsAt": "2027-03-07T23:00:00.000Z"
       }
     ],
     "participants": [
       {
-        "externalId": "g-1",
-        "name": "Ada Stone",
-        "firstName": "Ada",
-        "lastName": "Stone",
-        "ranking": 1
+        "externalId": "example-participant-1",
+        "name": "Example Participant One"
       },
       {
-        "externalId": "g-2",
-        "name": "Bea Lake",
-        "firstName": "Bea",
-        "lastName": "Lake",
-        "ranking": 2
+        "externalId": "example-participant-2",
+        "name": "Example Participant Two"
       }
     ]
   }
@@ -193,14 +201,14 @@ One event's scores as they stand. Each load states every round so far; the event
   "kind": "SCORES",
   "shapeVersion": 1,
   "providerCode": "POOLMASTER",
-  "providerLeagueCode": "tour",
-  "eventReadId": "open-2026",
+  "providerLeagueCode": "example-league",
+  "eventReadId": "example-event-1",
   "scores": {
     "category": "GOLF",
-    "externalEventId": "open-2026",
+    "externalEventId": "example-event-1",
     "rounds": [
       {
-        "participantExternalId": "g-1",
+        "participantExternalId": "example-participant-1",
         "round": 1,
         "strokes": 70,
         "scoreToPar": -2,
@@ -208,7 +216,7 @@ One event's scores as they stand. Each load states every round so far; the event
         "status": "FINISHED"
       },
       {
-        "participantExternalId": "g-2",
+        "participantExternalId": "example-participant-2",
         "round": 1,
         "strokes": 72,
         "scoreToPar": 0,
@@ -229,15 +237,22 @@ A Season's players, for a league whose contests pick players of teams.
   "kind": "ROSTER",
   "shapeVersion": 1,
   "providerCode": "POOLMASTER",
-  "providerLeagueCode": "tour",
-  "providerSeasonId": "2026",
+  "providerLeagueCode": "example-league",
+  "providerSeasonId": "example-season",
   "players": [
     {
-      "externalId": "p-1",
-      "name": "Cy Reed",
-      "teamExternalId": "t-1",
-      "teamName": "Harbor",
-      "positionCode": "G"
+      "externalId": "example-player-1",
+      "name": "Example Player One",
+      "teamExternalId": "example-team-1",
+      "teamName": "Example Team One",
+      "positionCode": "example-position"
+    },
+    {
+      "externalId": "example-player-2",
+      "name": "Example Player Two",
+      "teamExternalId": "example-team-1",
+      "teamName": "Example Team One",
+      "positionCode": "example-position"
     }
   ]
 }
@@ -252,18 +267,18 @@ The player stat lines of an event's games, each naming its game.
   "kind": "BOX_SCORES",
   "shapeVersion": 1,
   "providerCode": "POOLMASTER",
-  "providerLeagueCode": "tour",
-  "eventReadId": "2026",
+  "providerLeagueCode": "example-league",
+  "eventReadId": "example-event-1",
   "lines": [
     {
-      "providerGameId": "game-1",
-      "playerExternalId": "p-1",
-      "playerName": "Cy Reed",
-      "teamExternalId": "t-1",
+      "providerGameId": "example-game-1",
+      "playerExternalId": "example-player-1",
+      "playerName": "Example Player One",
+      "teamExternalId": "example-team-1",
       "stats": [
         {
-          "stat": "PASSING_YARDS",
-          "value": 212
+          "stat": "POINTS",
+          "value": 21
         }
       ]
     }

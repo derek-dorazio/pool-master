@@ -25,6 +25,7 @@ import { SeasonSlotWindowService, type SeasonSlotWindowServiceDeps } from '../mo
 import { EventSyncJobs, type EventSyncJobsDependencies } from '../modules/ingestion/event-sync-jobs';
 import { ProviderSyncRunLedger } from '../modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderDocumentService } from '../modules/ingestion/provider-document-service';
+import { ProviderDocumentScopes } from '../modules/ingestion/provider-document-scope';
 import { ProviderSettingsService, type ProviderSettingsServiceDeps } from '../modules/ingestion/provider-settings-service';
 import { BackgroundJobQueue } from '../modules/background-jobs';
 import { SportEventTierService, type SportEventTierServiceDeps } from '../modules/events/sport-event-tier-service';
@@ -219,8 +220,13 @@ export function buildDrawReceipts(adapters: Adapters, deps: Omit<DrawReceiptsDep
   return new DrawReceipts({ ...deps, contests: adapters.contests });
 }
 
-export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<SportLeaguePageServiceDeps, 'reader'>): SportLeaguePageService {
-  return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages });
+export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<SportLeaguePageServiceDeps, 'reader' | 'documentDownloads'>): SportLeaguePageService {
+  return new SportLeaguePageService({ ...deps, reader: adapters.sportLeaguePages, documentDownloads: buildProviderDocumentScopes(adapters) });
+}
+
+/** Which provider document a sync asks for (#3283): the scope every download and the Syncs rows' offer of them resolve. */
+export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumentScopes {
+  return new ProviderDocumentScopes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments });
 }
 
 export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'seasons' | 'findings'>): SeasonSlotGamesService {

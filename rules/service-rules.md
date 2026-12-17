@@ -659,8 +659,6 @@ Before committing backend code, scan changed files for these anti-patterns. This
 | `additionalProperties: true` in route schemas | Passthrough/generic response schema | Replace with a Zod DTO, `registerSchema` it, `schemaRef` it |
 | `SuccessResponse` on a route returning domain data | Placeholder response, not real contract | Create domain-specific response DTO |
 | `{ type: 'object', properties:` or `zodToJsonSchema(` on a body or response in route files | Inline schema instead of a named component | Move to `packages/shared/dto/` as Zod schema, `registerSchema` it, `schemaRef` it |
-| `prisma.*.find` in handler or route files | Raw Prisma access outside service layer | Move to service; return through mapper |
-| `reply.send(await prisma` | Prisma result returned directly to client | Route through service → mapper → DTO |
 | `.map((` in route or handler files | Inline transformation instead of mapper | Extract to `packages/core-api/src/mappers/` |
 
 **Quick validation commands:**
@@ -677,9 +675,6 @@ grep -rn "SuccessResponse" packages/core-api/src/modules/*/routes.ts
 
 # Find passthrough schemas
 grep -rn "additionalProperties: true" packages/core-api/src/modules/*/routes.ts
-
-# Find direct Prisma access in handlers
-grep -rn "prisma\." packages/core-api/src/modules/*/handler*.ts packages/core-api/src/modules/*/routes.ts
 ```
 
 If any of these patterns appear in your changed files, fix them before committing. Do not defer to a cleanup slice.

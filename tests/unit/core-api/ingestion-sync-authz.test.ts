@@ -62,6 +62,7 @@ async function buildIngestionSyncApp() {
     providerRegistry: stubInstance(ProviderRegistry, {}),
     providerDocuments: { load: jest.fn() },
     newestProviderDocuments: { read: jest.fn() },
+    sampleProviderDocuments: { read: jest.fn() },
     leagueEventsSync: { syncNowJob: jest.fn() },
     providerRemap: { remapJob: jest.fn() },
     jobs: { enqueueRequestReturning: jest.fn() },

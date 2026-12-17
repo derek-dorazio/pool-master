@@ -559,6 +559,10 @@ export const enUS = {
       SYNC_NOW: 'Sync now',
       LOAD_DOCUMENT: 'Load a document',
     },
+    ProviderDocumentDownload: {
+      LAST_LOADED: 'Download the last loaded document',
+      SAMPLE: 'Download a sample',
+    },
     SyncProviderChangeState: {
       READY: 'Ready to change',
       CHECKING: 'Checking: re-mapping onto the new provider is running',
@@ -1556,9 +1560,11 @@ export const enUS = {
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROVIDER_LEAGUE_DISABLED: 'This provider league is switched off. Enable it on the Providers page first.',
     PROVIDER_DOCUMENT_EVENT_REQUIRED: 'A document of this kind covers one event, and none was named.',
+    PROVIDER_DOCUMENT_IS_THE_SAMPLE: 'This is the sample document unchanged. Put the league\'s own data in it before loading it.',
     PROVIDER_DOCUMENT_NOT_LOADED: 'Nothing has been loaded for this yet.',
     PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 'Nothing takes this sync now, so the document was not loaded.',
     PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 'Nothing synced from this provider league has the id the document names.',
+    PROVIDER_DOCUMENT_SCOPE_NOT_NAMED: 'The provider has no id for this Season or event yet, so no document can name it. Give it its provider id first.',
     PROVIDER_DOCUMENT_SHAPE_VERSION: 'The document is written in a shape version that is not the current one.',
     PROVIDER_DOCUMENT_UNREADABLE: 'The last loaded document no longer reads in the current shape. Load it again in the current shape.',
     PROVIDER_LEAGUES_NOT_ADDABLE: 'This provider\'s leagues are the ones its feed reads, so none can be added.',

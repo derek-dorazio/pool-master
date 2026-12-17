@@ -53,6 +53,12 @@ export interface ProviderDocumentGameTarget extends ProviderDocumentEventTarget 
   providerGameId: string;
 }
 
+/** A document scope at one provider league. */
+export interface ProviderDocumentScopeAt {
+  providerLeagueId: string;
+  scope: ProviderDocumentScope;
+}
+
 /** When a provider league's newest document of a sync kind was loaded. */
 export interface ProviderDocumentLoadTime {
   providerLeagueId: string;
@@ -78,6 +84,11 @@ export interface ProviderDocumentRepository {
    * One grouped read.
    */
   findNewestLoadTimes(providerLeagueIds: readonly string[]): Promise<ProviderDocumentLoadTime[]>;
+  /**
+   * Which of these scopes have a document loaded (#3283), each at its provider league: what a
+   * Syncs row's offer of a download is decided by. One read, however many scopes; none asked, none read.
+   */
+  findLoadedScopes(scopes: readonly ProviderDocumentScopeAt[]): Promise<ProviderDocumentScopeAt[]>;
   /**
    * The Seasons the provider league names `providerSeasonId`, of leagues whose sync of `kind`
    * reads a mapping to it (#3288): what a Season-scoped document's load syncs. Empty when no syncing league has
