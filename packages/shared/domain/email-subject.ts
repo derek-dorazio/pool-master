@@ -41,7 +41,12 @@ export type EmailSubject =
   | { kind: typeof EmailSubjectKind.LEAGUE_MEMBERSHIP; leagueMembershipId: string; joinedAt: Date }
   | { kind: typeof EmailSubjectKind.LEAGUE_PLAN_RENEWAL; leagueId: string; renewsAt: Date; reminderDays: number }
   | { kind: typeof EmailSubjectKind.EVENT_COUNTDOWN; sportEventId: string; startsAt: Date; daysLeft: number }
-  | { kind: typeof EmailSubjectKind.SLOT_RESETTLE; seasonSlotId: string; requestedAt: Date };
+  | { kind: typeof EmailSubjectKind.SLOT_RESETTLE; seasonSlotId: string; requestedAt: Date }
+  /**
+   * A move of when a contest's entries close on one of its events, told by one job (#3440): the
+   * job's id keys it, as a moved event's does, and the lock is the one it told.
+   */
+  | { kind: typeof EmailSubjectKind.CONTEST_LOCK_MOVED; contestId: string; sportEventId: string; backgroundJobId: string; locksAt: Date };
 
 /** A league-scoped subject without its league: what a sweep asks "which leagues were told?" about. */
 export type EmailLeagueSubjectQuery = EmailSubject extends infer Subject

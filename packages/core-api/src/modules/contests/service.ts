@@ -95,6 +95,7 @@ import {
   scoreRankOf,
   contestHasEntryRoom,
   squadHasEntryRoom,
+  PickWindowScope,
 } from '@poolmaster/shared/domain';
 import { type ApiErrorCode } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDto, type ContestEntryPlaceDto, type ContestLeaderboardResponse, type OpenContestUsageDto, type PickEmLeaderboardResponse, type SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
@@ -164,7 +165,6 @@ import {
   type ContestCutoff,
   type EventTiming,
   isContestPickingOver,
-  PickWindowScope,
   slotPickWindow,
   type SlotPickWindow,
 } from './entry-window';

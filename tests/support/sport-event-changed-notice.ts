@@ -12,10 +12,11 @@ export function eventChangedJob(sportEventId: string, kind: string): BackgroundJ
   };
 }
 
-/** An event-changed notice that answers one `eventChangedJob` per change it is asked about, and one per slot whose tiebreaker game was replaced. */
+/** An event-changed notice that answers one `eventChangedJob` per change it is asked about, one per slot whose tiebreaker game was replaced, and one per moved lock event. */
 export function recordingSportEventChangedNotice() {
   return {
     sportEventChangedJobs: mockFn<SportEventChangedNotice['sportEventChangedJobs']>(async (sportEventId, change) => [eventChangedJob(sportEventId, change.kind)]),
     tiebreakerGamesChangedJobs: mockFn<SportEventChangedNotice['tiebreakerGamesChangedJobs']>(async (sportEventId, slots) => slots.map((slot) => eventChangedJob(sportEventId, `tiebreaker-${slot.seasonSlotId}`))),
+    lockMovedJobs: mockFn<SportEventChangedNotice['lockMovedJobs']>(async (moved) => [eventChangedJob(moved.sportEventId, 'lock-moved')]),
   };
 }

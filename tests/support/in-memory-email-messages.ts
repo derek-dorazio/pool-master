@@ -210,6 +210,15 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
         .sort((left, right) => left.row.createdAt.getTime() - right.row.createdAt.getTime());
       return Promise.resolve(told.at(-1)?.about.startsAt);
     },
+    findLastToldLockOfContest({ contestId, sportEventId, exceptBackgroundJobId }) {
+      const told = rows.flatMap((row) => {
+        const about = abouts.get(row.id);
+        return about?.kind === EmailSubjectKind.CONTEST_LOCK_MOVED && about.contestId === contestId && about.sportEventId === sportEventId && about.backgroundJobId !== exceptBackgroundJobId
+          ? [{ row, about }]
+          : [];
+      }).sort((left, right) => left.row.createdAt.getTime() - right.row.createdAt.getTime()).at(-1);
+      return Promise.resolve(told === undefined ? undefined : { locksAt: told.about.locksAt, toldAt: told.row.createdAt });
+    },
     findTold({ templateKey, abouts: asked }) {
       const told = new Set(rows.flatMap((row) => {
         const about = abouts.get(row.id);

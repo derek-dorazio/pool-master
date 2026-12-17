@@ -320,7 +320,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   const contestNotices = createContestNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, tiers });
   // A contest going live or completing queues its league's email as a job (#1387).
-  const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log });
+  const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboard rebuild job.
   const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache, leaderboardRebuildJobs: backgroundJobs });
   // What follows each change (#1946): built once, with every dependency its handlers need.
