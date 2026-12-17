@@ -274,6 +274,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const { prisma, now, eventFieldCache, leagueMembershipCache } = edges;
   // Every sweep and job runs its writes in one unit of work (#3005).
   const jobUnitOfWork = new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
+  // And every write route's handler runs in one (#3005).
+  const routeUnitOfWork = new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK);
 
   // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
@@ -294,7 +296,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
     ports: adapters,
-    unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK),
+    unitOfWork: routeUnitOfWork,
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,
     env: edges.env,
@@ -687,7 +689,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
   logUnitOfWorkFailuresTo(app.log);
-  app.register(unitOfWorkRoutes, { prisma, limits: ROUTE_UNIT_OF_WORK });
+  app.register(unitOfWorkRoutes, { unitOfWork: routeUnitOfWork });
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
