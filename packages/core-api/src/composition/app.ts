@@ -179,6 +179,7 @@ import { ContestConfigTemplateService } from '../modules/contest-config-template
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
 import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
+import { SampleProviderDocumentReader } from '../modules/ingestion/sample-provider-document';
 import { ProviderIdentityMappingService } from '../modules/ingestion/provider-identity-mapping-service';
 import { rebuildLeaderboardsJobHandler } from '../modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
@@ -235,6 +236,7 @@ import {
   buildAdminSlotStatusService,
   buildSportEventTierService,
   buildSportLeaguePageService,
+  buildProviderDocumentScopes,
   buildSquaresService,
 } from './services';
 import type { BackgroundJobHandlers } from '../modules/background-jobs';
@@ -274,6 +276,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const { prisma, now, eventFieldCache, leagueMembershipCache } = edges;
   // Every sweep and job runs its writes in one unit of work (#3005).
   const jobUnitOfWork = new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
+  // And every write route's handler runs in one (#3005).
+  const routeUnitOfWork = new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK);
 
   // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
@@ -294,7 +298,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
     ports: adapters,
-    unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK),
+    unitOfWork: routeUnitOfWork,
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,
     env: edges.env,
@@ -316,7 +320,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   const contestNotices = createContestNotices(adapters, { email, jobs: backgroundJobs, appBaseUrl, logger: app.log, tiers });
   // A contest going live or completing queues its league's email as a job (#1387).
-  const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log });
+  const contestEmailJobs = createContestEmailJobs(adapters, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboard rebuild job.
   const contestService = createContestService(adapters, app.log, { planEntitlements, tiers, email, appBaseUrl, fieldCache: eventFieldCache, leaderboardRebuildJobs: backgroundJobs });
   // What follows each change (#1946): built once, with every dependency its handlers need.
@@ -687,7 +691,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(swaggerPlugin);
   // Before every route, so each write route's handler runs in one unit of work (#3005).
   logUnitOfWorkFailuresTo(app.log);
-  app.register(unitOfWorkRoutes, { prisma, limits: ROUTE_UNIT_OF_WORK });
+  app.register(unitOfWorkRoutes, { unitOfWork: routeUnitOfWork });
   // Before every route, so each id in a route path is a UUID checked before the route runs (#2863).
   app.register(idPathParametersPlugin);
   // The shared DTO components, once on the root: each route module's own registration then adds
@@ -1123,6 +1127,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportEvents: adapters.sportEvents,
     sportLeagues: adapters.sportLeagues,
   });
+  const providerDocumentScopes = buildProviderDocumentScopes(adapters);
   app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
     ingestionService,
@@ -1133,7 +1138,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     activity,
     providerSettings: buildProviderSettingsService(adapters, { webhooks: providerWebhooks, allowsTestData: testDataAllowed, logger: app.log }),
     providerDocuments: buildProviderDocumentService(adapters, { jobs: backgroundJobs, findings: syncFindings, allowsTestData: testDataAllowed, now, logger: app.log }),
-    newestProviderDocuments: new NewestProviderDocumentReader({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments }),
+    newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: adapters.providerDocuments }),
+    sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
   });
   app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings, jobs: backgroundJobs });
   app.register(adminOverridesModule, {

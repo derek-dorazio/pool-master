@@ -81,6 +81,12 @@ function move(world: Named, sportEventId: string, startsAt: Date, backgroundJobI
   return queued(world, { templateKey: 'CONTEST_EVENT_CHANGED', about, contestId: world.contestId });
 }
 
+/** A lock move of `sportEventId` to `locksAt` told by the job `backgroundJobId` (#3440), by default a job of its own. */
+function lockMove(world: Named, sportEventId: string, locksAt: Date, backgroundJobId: string = randomUUID()): EmailMessageRecord {
+  const about: EmailSubject = { kind: EmailSubjectKind.CONTEST_LOCK_MOVED, contestId: world.contestId, sportEventId, backgroundJobId, locksAt };
+  return queued(world, { templateKey: 'CONTEST_EVENT_CHANGED', about, contestId: world.contestId });
+}
+
 /** Records an email and answers its id. */
 async function recorded(messages: EmailMessageRepository, input: EmailMessageRecord): Promise<string> {
   return (await messages.record(input)).message.id;
@@ -359,6 +365,23 @@ describeRepositoryContract<OutboxWorld>(
         expect(await w.messages.findLastToldStartOfContest({ ...asked, exceptBackgroundJobId: first })).toEqual(minutesAfterDue(120));
         expect(await w.messages.findLastToldStartOfContest({ contestId: randomUUID(), sportEventId: w.sportEventId, exceptBackgroundJobId: first })).toBeUndefined();
         expect(await w.messages.findLastToldStartOfContest({ ...asked, sportEventId: w.otherSportEventId, exceptBackgroundJobId: first })).toBeUndefined();
+      });
+    });
+
+    describe('EmailMessageRepository.findLastToldLockOfContest', () => {
+      it('answers the lock the contest was last told its entries close at, and when, by any job but the one asked; nothing for a contest never told or a start move (#3440)', async () => {
+        const w = world();
+        const [first, second] = [randomUUID(), randomUUID()];
+        await recorded(w.messages, lockMove(w, w.sportEventId, minutesAfterDue(60), first));
+        await recorded(w.messages, lockMove(w, w.sportEventId, minutesAfterDue(120), second));
+        await recorded(w.messages, move(w, w.otherSportEventId, minutesAfterDue(180)));
+        const asked = { contestId: w.contestId, sportEventId: w.sportEventId };
+        const latest = await w.messages.findLastToldLockOfContest({ ...asked, exceptBackgroundJobId: randomUUID() });
+        expect(latest?.locksAt).toEqual(minutesAfterDue(120));
+        expect(latest?.toldAt).toBeInstanceOf(Date);
+        expect((await w.messages.findLastToldLockOfContest({ ...asked, exceptBackgroundJobId: second }))?.locksAt).toEqual(minutesAfterDue(60));
+        expect(await w.messages.findLastToldLockOfContest({ contestId: randomUUID(), sportEventId: w.sportEventId, exceptBackgroundJobId: first })).toBeUndefined();
+        expect(await w.messages.findLastToldLockOfContest({ ...asked, sportEventId: w.otherSportEventId, exceptBackgroundJobId: first })).toBeUndefined();
       });
     });
 

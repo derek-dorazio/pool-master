@@ -63,10 +63,19 @@ describe('LockTimeService.refreshEventLocks', () => {
       now: BEFORE_ALL,
       jobs: [MOVED_JOB],
     }]);
-    expect(said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5' }]);
+    // First locks: each names no lock it replaced, so no contest is told a deadline moved (#3440).
+    expect(said).toEqual([{
+      type: DomainEventType.CONTEST_LOCKS_MOVED,
+      sportEventId: 'event-week-5',
+      slotLocks: [{ seasonSlotId: 'week-5', locksAt: at('2027-10-08T00:10:00Z'), previousLocksAt: null }],
+      gameLocks: [
+        { gameId: 'game-thu', locksAt: at('2027-10-08T00:10:00Z'), previousLocksAt: null },
+        { gameId: 'game-sun', locksAt: at('2027-10-10T16:55:00Z'), previousLocksAt: null },
+      ],
+    }]);
   });
 
-  it('says CONTEST_LOCKS_MOVED when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {
+  it('says CONTEST_LOCKS_MOVED, naming each lock written beside the one it replaced, when the feed moves a kickoff later before the lock, and says nothing when no lock moves', async () => {
     const moved = serviceOver([slot({
       lock: timed('2027-10-08T00:10:00Z'),
       games: [game({ kickoff: kick('2027-10-09T00:15:00Z'), lock: timed('2027-10-08T00:10:00Z') })],
@@ -76,7 +85,12 @@ describe('LockTimeService.refreshEventLocks', () => {
     await moved.service.refreshEventLocks(['event-week-5']);
     await still.service.refreshEventLocks(['event-week-5']);
 
-    expect(moved.said).toEqual([{ type: DomainEventType.CONTEST_LOCKS_MOVED, sportEventId: 'event-week-5' }]);
+    expect(moved.said).toEqual([{
+      type: DomainEventType.CONTEST_LOCKS_MOVED,
+      sportEventId: 'event-week-5',
+      slotLocks: [{ seasonSlotId: 'week-5', locksAt: at('2027-10-09T00:10:00Z'), previousLocksAt: at('2027-10-08T00:10:00Z') }],
+      gameLocks: [{ gameId: 'game-thu', locksAt: at('2027-10-09T00:10:00Z'), previousLocksAt: at('2027-10-08T00:10:00Z') }],
+    }]);
     expect(still.said).toEqual([]);
   });
 

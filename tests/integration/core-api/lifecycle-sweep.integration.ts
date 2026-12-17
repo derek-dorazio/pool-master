@@ -131,7 +131,7 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger, wakesSender });
   const jobs = integrationBackgroundJobs(prisma);
   const contestNotices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl, logger });
-  const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { notices: contestNotices, logger });
+  const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices: contestNotices, logger });
   // Each contest's entry reminder check is a job the reminder sweep queues (#2848).
   const entryReminders = createEntryReminders(integrationAdapters(prisma), { tiers: integrationTiers(), email, readConfig, appBaseUrl, logger });
   const commissionerNotices = createCommissionerNotices(integrationAdapters(prisma), { offerings: integrationOfferings(), email, jobs: jobs.queue, readConfig, appBaseUrl, logger, eventPages: integrationEventPages(prisma) });

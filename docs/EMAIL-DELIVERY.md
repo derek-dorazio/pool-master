@@ -673,10 +673,11 @@ contest on the event (not a draft one) tells its league's active commissioners a
 members owning an entry submitted for any of its events, one email per contest. The change
 only decides which contests are told and writes one `CONTEST_EVENT_CHANGED_EMAILS` background
 job per contest, in one insert (#1458); each job builds its contest's emails seconds later,
-outside the request, so an event on hundreds of contests costs the admin's click two queries. When the
-event's picks are still open (the contest takes picks, isn't drawn, and the event hasn't reached
-its start), a moved event's email says they stay open until the new start. A moved event's email
-gives only the start it is rescheduled to, never the one it left (#3039). A cancelled event counts for nothing; a contest it leaves with no
+outside the request, so an event on hundreds of contests costs the admin's click two queries. A
+contest that still takes picks on the event (any of its pick windows there is open when the job
+runs) gets no "Event moved" email: its new closing time is told by the lock-moved email below, so
+its members get one email, not two. A moved event's email
+gives only the start it is rescheduled to, never the one it left (#3039), and never says when picks close. A cancelled event counts for nothing; a contest it leaves with no
 event to play (its only one, or the last not already cancelled) is not told, since it ends with
 no scores and its final results email says why. Which
 contests a cancellation tells is decided before the event's contests settle. Its
@@ -695,6 +696,26 @@ replaced by another, by the rule or a root admin, each open or live contest cove
 a job, and it emails only the owners of the entries with a tiebreaker guess on that slot ("New
 tiebreaker game: Week 14"), saying the guess stays and can be changed until the new game starts.
 Its subject names the slot and its new game, so a later replacement is told again.
+
+The same email tells a contest that its entries close at a new time (kind `LOCK_MOVED`, #3440).
+Entries close at the contest's lock (#3078), and a lock follows its start until it passes. When the
+lock-time job moves a lock that already had a value (`CONTEST_LOCKS_MOVED`, which names each lock
+written beside the one it replaced), each open or live contest on the event gets one job per pick
+window whose closing time moved and is still ahead: the contest's one window, or for a contest
+picked week by week, that week's ("New Week 5 deadline: Office Pick'em"). A lock set for the first
+time, a later slot's move that leaves a contest's earliest lock alone, a Game's lock that is no
+squares grid's Game, and a start that moves while a root admin's lock holds tell no one. The job
+carries ids only and reads the window's lock when it runs. While the contest takes entries every
+active member of the league hears it, as the entry reminders count them; after that, its
+commissioners and the members with a submitted entry. Its subject is the lock it told and the job
+that told it. It sends nothing when the window is gone, has no lock or one already passed, the
+contest is no longer open or live, the event is over or cancelled, or the lock is the one its
+members were last told by another job. A lock moved again within `rescheduleNoticeGapHours` (24 h)
+of the last lock-moved email to that contest and event waits until the gap ends (`RunAgainLater`)
+and then tells the lock as it stands, once. Known behaviour: a lock moved and moved back before
+anything was told sends one email at the original time (no lock history is kept); a contest picked
+week by week with two open weeks on one event shares one gap, so the second week's email waits for
+it; and a start the feed keeps moving is still raised to the root admin as `EVENT_START_FLAPPING`.
 
 Event postponed, picks are open again (`CONTEST_REOPENED`, #1808, #1910) has no case left: since
 #3078 a contest's lock is frozen once it passes, so nothing takes a live contest back to `OPEN`,

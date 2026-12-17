@@ -79,8 +79,9 @@ export const DomainEventType = {
   /**
    * The lock-time job moved the lock of some of an event's Season slots or Games (#3078): set first,
    * or moved earlier or later while it was still ahead. Said by `LockTimeService`, the one writer of
-   * locks, in the same write. Contests' deadlines are their locks, so their go-live and entry
-   * reminders are worked out again from it.
+   * locks, in the same write, naming each lock written beside the one it replaced. Contests'
+   * deadlines are their locks, so their go-live and entry reminders are worked out again from it,
+   * and a lock that moved from one it had tells the contests whose closing time it moved (#3440).
    */
   CONTEST_LOCKS_MOVED: 'CONTEST_LOCKS_MOVED',
   /**
@@ -273,6 +274,13 @@ export interface SeasonSlotStatusChanged {
 export interface ContestLocksMoved {
   type: typeof DomainEventType.CONTEST_LOCKS_MOVED;
   sportEventId: string;
+  /**
+   * Each slot lock written, with the one it replaced (#3440): null for a slot's first lock. The
+   * lock-moved notice tells a contest only when a lock it had moved, not when one was first set.
+   */
+  slotLocks: ReadonlyArray<{ seasonSlotId: string; locksAt: Date; previousLocksAt: Date | null }>;
+  /** Each Game lock written, with the one it replaced: null for a Game's first lock. */
+  gameLocks: ReadonlyArray<{ gameId: string; locksAt: Date; previousLocksAt: Date | null }>;
 }
 
 /** Games whose player scores were written (#2028). */

@@ -65,5 +65,15 @@ export function stringTransformsAjvPlugin(ajv: Ajv): Ajv {
   return ajv;
 }
 
+/**
+ * OpenAPI 3.0's `example` is documentation, not validation: a provider document's kind publishes
+ * one (#3283, `provider-document.dto.ts`). Ajv in strict mode refuses a keyword it does not know,
+ * so it is taught `example` as an annotation that checks nothing.
+ */
+function openApiExampleAjvPlugin(ajv: Ajv): Ajv {
+  ajv.addKeyword({ keyword: 'example' });
+  return ajv;
+}
+
 /** The `ajv` option for `Fastify({ ajv })`, so every app validates requests the same way. */
-export const FASTIFY_AJV_OPTIONS: FastifyServerOptions['ajv'] = { plugins: [stringTransformsAjvPlugin] };
+export const FASTIFY_AJV_OPTIONS: FastifyServerOptions['ajv'] = { plugins: [stringTransformsAjvPlugin, openApiExampleAjvPlugin] };

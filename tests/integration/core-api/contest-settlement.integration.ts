@@ -63,7 +63,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     const told: Array<{ contestId: string; final: ContestFinalStandings }> = [];
     const jobs = integrationBackgroundJobs();
     const service = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents({ queue: jobs.queue }), ...integrationSettlementWiring() }), viaJobHandler);
-    const emailJobs = createContestEmailJobs(integrationAdapters(), {
+    const emailJobs = createContestEmailJobs(integrationAdapters(), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
       notices: {
         contestStarted: () => Promise.reject(new Error('No contest started email expected')),
         contestEventChanged: () => Promise.reject(new Error('No event changed email expected')),
