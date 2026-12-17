@@ -22,7 +22,6 @@ import {
   emailDay,
   formatPersonName,
   ContestEntryStatus,
-  ContestType,
   EmailMessageStatus,
   LeagueRole,
   PARTICIPANT_SCORING_DEFINITIONS,
@@ -73,7 +72,7 @@ import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps, LeagueMemberDeps {
-  /** A contest's rules, and several contests' in one read: a moved lock reads the squares grids' on the event (#3440). */
+  /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
   configurations: Pick<ContestConfigurationRepository, 'findByContest' | 'findByContests'>;
   contests: Pick<ContestRepository, 'findById' | 'findBySportEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -349,8 +348,8 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
   }
 
   /**
-   * The lock-moved email's jobs (#3440): one read of the event's open and live contests, and of
-   * the squares grids' rules, however many. Each contest's pick windows on the event are worked out
+   * The lock-moved email's jobs (#3440): one read of the event's open and live contests, and one of
+   * their rules, however many. Each contest's pick windows on the event are worked out
    * twice from the same rows, once at the locks the write replaced and once at the locks it wrote, so
    * the answer is the same whether the contest read sees the write or not. A window is told when it
    * had a closing time, it moved, and the new one is still ahead. A lock set for the first time, a
@@ -365,10 +364,8 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     ]);
     const sportEvent = sportEvents.at(0);
     if (contests.length === 0 || sportEvent === undefined) return [];
-    const squares = contests.filter((contest) => contest.contestType === ContestType.SQUARES);
-    const rulesOf = new Map(squares.length === 0
-      ? []
-      : (await this.deps.configurations.findByContests(squares.map((contest) => contest.id))).map((configuration) => [configuration.contestId, configuration.rules] as const));
+    // Every contest's rules, in one read: `contestCutoff` decides from them where each window closes.
+    const rulesOf = new Map((await this.deps.configurations.findByContests(contests.map((contest) => contest.id))).map((configuration) => [configuration.contestId, configuration.rules] as const));
     const now = this.deps.now();
     const slotLocks = new Map(moved.slotLocks.map((lock) => [lock.seasonSlotId, lock]));
     const atLocks = (contest: Contest, which: 'previousLocksAt' | 'locksAt') => contestPickWindows(
