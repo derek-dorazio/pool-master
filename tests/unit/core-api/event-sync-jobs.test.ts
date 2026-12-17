@@ -47,6 +47,7 @@ import { buildSportEvent } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 const EVENT_ID = '0b6f3d2a-4c1e-4a8b-9d27-5e3f1c8a6b40';
 
@@ -66,7 +67,7 @@ function linkedEvent(overrides: Partial<SportEvent> = {}): SportEvent {
 const COMPLETED_FEED: IngestionJobRecord = {
   jobType: 'EVENT_LIVE_SCORES_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'golf-open-2026',
   status: 'COMPLETED', startedAt: new Date('2026-05-30T12:00:00.000Z'), completedAt: new Date('2026-05-30T12:00:01.000Z'),
-  recordsProcessed: 0, errors: 0, errorLog: [], warnings: [],
+  recordsProcessed: 0, errors: 0, errorLog: [], warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
 };
 
 /** The jobs, the Sync now that submits them, and the runner, as the app wires them. */

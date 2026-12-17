@@ -263,7 +263,7 @@ describe('the events sync\'s rating-window events', () => {
     const { providerGames } = integrationSportEventServices(getAppPrisma());
 
     await expect(providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slate }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId, matchCount: 2 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId, matchCount: 2 });
 
     const loaded = await getPrisma().sportEventRoundMatchGame.findMany({
       where: { sportEventId },
@@ -295,10 +295,10 @@ describe('the events sync\'s rating-window events', () => {
     const { providerGames } = integrationSportEventServices(getAppPrisma());
 
     await expect(providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) }))
-      .resolves.toEqual({ outcome: 'LOADED', sportEventId, matchCount: 3 });
+      .resolves.toMatchObject({ outcome: 'LOADED', sportEventId, matchCount: 3 });
     // Synced again, the week is as the feed lists it: nothing reloads, nothing is added.
     await expect(providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) }))
-      .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId });
+      .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId });
 
     expect(await getPrisma().sportEventRoundMatch.count({ where: { sportEventId } })).toBe(3);
     expect(Object.fromEntries(await gamesByProviderId(sportEventId))).toEqual({
@@ -321,7 +321,7 @@ describe('the events sync\'s rating-window events', () => {
 
     const playedIds = (await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId }, select: { id: true } })).map((game) => game.id).sort();
 
-    await expect(sync([first, second, third])).resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId, matches: [{ roundNumber: 1, matchNumber: 3 }] });
+    await expect(sync([first, second, third])).resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId, matches: [{ roundNumber: 1, matchNumber: 3 }] });
 
     expect(Object.fromEntries(await gamesByProviderId(sportEventId))).toEqual({
       801: { status: 'COMPLETED', scores: { 11: 101, 12: 99 } },

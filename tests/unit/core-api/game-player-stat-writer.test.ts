@@ -1,5 +1,9 @@
 import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '../../../packages/shared/db';
-import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
+import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportStat, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncFindingRaise } from '../../../packages/shared/domain';
+import { syncChangedRows, type SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+
+/** The Games a write created or rewrote the stat rows of: its changed rows (#3283). */
+const written = (counts: { writeDiagnostics: SyncWriteDiagnostics }) => syncChangedRows(counts.writeDiagnostics);
 import { GamePlayerStatWriter } from '../../../packages/core-api/src/modules/ingestion/stats/game-player-stat-writer';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { ScoreGamesInput } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
@@ -174,7 +178,12 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write(week, box);
 
-    expect(counts).toEqual({ gamesRead: 2, gamesChanged: 2, rowsWritten: 4, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+    expect(counts).toMatchObject({ gamesRead: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 });
+    // One change row per Game whose stat rows it wrote (#3283).
+    expect(counts.writeDiagnostics.rows.map((row) => [row.entityType, row.internalId, row.externalId, row.disposition, row.after])).toEqual([
+      [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, 'game-1', '7001', SyncWriteDisposition.CREATED, { statRows: 3 }],
+      [SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, 'game-2', '7002', SyncWriteDisposition.CREATED, { statRows: 1 }],
+    ]);
     expect(stats.rows.map((row) => `${row.sportEventRoundMatchGameId}:${row.participantId}:${row.stat}=${String(row.value)}`)).toEqual([
       'game-1:mahomes:PASSING_TOUCHDOWNS=3', 'game-1:mahomes:PASSING_YARDS=291', 'game-1:allen:RUSHING_TOUCHDOWNS=1', 'game-2:lamar:RUSHING_YARDS=120',
     ]);
@@ -210,7 +219,7 @@ describe('GamePlayerStatWriter', () => {
     expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:']);
 
     const corrected = await write(week, [box[0], box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
-    expect(corrected).toMatchObject({ gamesChanged: 1, rowsWritten: 1 });
+    expect(written(corrected)).toBe(1);
     expect(stats.rows.find((row) => row.participantId === 'lamar')?.value).toBe(121);
   });
 
@@ -237,7 +246,8 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write([week[0]], [line('7001', '8', [{ stat: SportStat.RUSHING_YARDS, value: 80 }]), line('7001', '99', [{ stat: SportStat.RECEPTIONS, value: 1 }])]);
 
-    expect(counts).toMatchObject({ playersNotInGame: 2, rowsWritten: 0 });
+    expect(counts).toMatchObject({ playersNotInGame: 2 });
+    expect(written(counts)).toBe(0);
     expect(stats.rows).toEqual([]);
     expect(raised.map((finding) => finding.providerValue)).toEqual(['8', '99']);
   });
@@ -264,7 +274,8 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write([week[0]], [box[0], line('7001', '8', [{ stat: SportStat.RUSHING_YARDS, value: 80 }], 'Lamar Jackson'), line('7001', '8', [{ stat: SportStat.RUSHING_TOUCHDOWNS, value: 1 }], 'Lamar Jackson')]);
 
-    expect(counts).toMatchObject({ playersNotInGame: 1, rowsWritten: 2 });
+    expect(counts).toMatchObject({ playersNotInGame: 1 });
+    expect(written(counts)).toBe(1);
     expect(stats.rows.map((row) => row.participantId)).toEqual(['mahomes', 'mahomes']);
     expect(raised).toEqual([{
       kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
@@ -303,12 +314,17 @@ describe('GamePlayerStatWriter', () => {
     expect(closed).toEqual([{ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, sportLeagueId: 'league-nfl', sportEventId: 'event-week-12', providerValues: ['33', '17', '8'] }]);
   });
 
-  it('raises an unmapped participant for a feed id no player is mapped from, once', async () => {
+  it('raises an unmapped participant for a feed id no player is mapped from, once, with one NOT_MATCHED change row naming the feed\'s player (#3283)', async () => {
     const { unmapped, write } = harness();
 
     const counts = await write([week[0]], [line('7001', '404', [{ stat: SportStat.RECEPTIONS, value: 2 }], 'New Guy'), line('7001', '404', [], 'New Guy')]);
 
-    expect(counts).toMatchObject({ playersUnmapped: 1, rowsWritten: 0 });
+    expect(counts).toMatchObject({ playersUnmapped: 1 });
+    expect(written(counts)).toBe(0);
+    expect(counts.writeDiagnostics.rows.filter((row) => row.disposition === SyncWriteDisposition.NOT_MATCHED)).toEqual([{
+      id: 'box-score-player:404', entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.NOT_MATCHED,
+      providerCode: ProviderCode.BALLDONTLIE, participantExternalId: '404', name: 'New Guy',
+    }]);
     expect(unmapped).toEqual([{ externalId: '404', name: 'New Guy' }]);
   });
 
@@ -329,7 +345,8 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write(settled, [line('7001', '33', [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 4 }, { stat: SportStat.PASSING_YARDS, value: 291 }]), box[1], line('7002', '8', [{ stat: SportStat.RUSHING_YARDS, value: 121 }])]);
 
-    expect(counts).toMatchObject({ gamesChanged: 2, gamesChangedAfterSettlement: 1 });
+    expect(counts).toMatchObject({ gamesChangedAfterSettlement: 1 });
+    expect(written(counts)).toBe(2);
     expect(stats.rows.find((row) => row.participantId === 'mahomes' && row.stat === SportStat.PASSING_TOUCHDOWNS)?.value).toBe(4);
     expect(raised).toEqual([{
       kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT,
@@ -350,7 +367,8 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write(settled, [box[0]]);
 
-    expect(counts).toMatchObject({ gamesChanged: 0, gamesChangedAfterSettlement: 0 });
+    expect(counts).toMatchObject({ gamesChangedAfterSettlement: 0 });
+    expect(written(counts)).toBe(0);
     expect(raised).toEqual([]);
   });
 
@@ -370,7 +388,8 @@ describe('GamePlayerStatWriter', () => {
     // The correction arrives after the trade: the line now names the Jets, who are not in the Game.
     const counts = await write([week[0]], [box[0], line('7001', '17', [{ stat: SportStat.RUSHING_TOUCHDOWNS, value: 2 }, { stat: SportStat.RUSHING_YARDS, value: 55 }], null, '20')]);
 
-    expect(counts).toMatchObject({ gamesChanged: 1, playersNotInGame: 0 });
+    expect(counts).toMatchObject({ playersNotInGame: 0 });
+    expect(written(counts)).toBe(1);
     expect(raised).toEqual([]);
     expect(stats.rows.filter((row) => row.participantId === 'allen').map((row) => `${row.stat}=${String(row.value)}@${row.sportEventRoundMatchSideId}`)).toEqual([
       'RUSHING_TOUCHDOWNS=2@side-2-game-1', 'RUSHING_YARDS=55@side-2-game-1',
@@ -385,7 +404,8 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write([week[0]], [line('7001', '33', [{ stat: SportStat.PASSING_YARDS, value: 300 }]), line('7001', '17', [{ stat: SportStat.RUSHING_TOUCHDOWNS, value: 9 }])]);
 
-    expect(counts).toMatchObject({ playersUnmapped: 1, gamesChanged: 1 });
+    expect(counts).toMatchObject({ playersUnmapped: 1 });
+    expect(written(counts)).toBe(1);
     expect(stats.rows.map((row) => `${row.participantId}:${row.stat}=${String(row.value)}`).sort()).toEqual(['allen:RUSHING_TOUCHDOWNS=1', 'mahomes:PASSING_YARDS=300']);
   });
 
@@ -432,7 +452,8 @@ describe('GamePlayerStatWriter', () => {
 
     const counts = await write([headToHeadGame('game-1', null)], box);
 
-    expect(counts).toMatchObject({ gamesRead: 0, gamesChanged: 0 });
+    expect(counts).toMatchObject({ gamesRead: 0 });
+    expect(written(counts)).toBe(0);
     expect(stats.calls).toEqual(['findStatPlayers', 'findStatTeams', 'findGameStats', 'replaceGameStats:']);
   });
 });

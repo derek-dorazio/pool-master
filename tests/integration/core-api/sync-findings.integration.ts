@@ -57,6 +57,7 @@ import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-ev
 import { rowLocksOver } from '../../support/lock-code';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -963,7 +964,7 @@ describe('the failed sync finding (#2092)', () => {
     });
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'failing-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {},
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },
@@ -1048,7 +1049,7 @@ describe('the failed sync finding (#2092)', () => {
 
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {},
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     await ledger.executeFeedRun(await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
 

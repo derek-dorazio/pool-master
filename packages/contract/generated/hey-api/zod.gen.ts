@@ -7266,12 +7266,26 @@ export const zProviderSyncRunDetailDto = z.object({
             }),
             rows: z.array(z.object({
                 id: z.string(),
-                entityType: z.string(),
+                entityType: z.enum([
+                    'SportEvent',
+                    'SportLeagueSeasonTeam',
+                    'Participant',
+                    'SportLeagueSeasonParticipantTeam',
+                    'SportEventParticipant',
+                    'SportEventParticipantStanding',
+                    'SportEventRoundMatch',
+                    'SportEventRoundMatchGame',
+                    'SportEventRoundMatchGameSideResult',
+                    'SportEventRoundMatchGamePlayerStat',
+                    'AdminOverride'
+                ]),
                 disposition: z.enum([
                     'UNCHANGED',
                     'CREATED',
                     'UPDATED',
                     'DELETED',
+                    'WITHDRAWN',
+                    'NOT_MATCHED',
                     'HELD',
                     'ENTRY_REPLACED',
                     'ENTRY_AGREED'

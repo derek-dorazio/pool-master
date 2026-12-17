@@ -11705,13 +11705,16 @@ export interface components {
                     rows: {
                         /** @description Stable row id for this normalized write diagnostic row. */
                         id: string;
-                        /** @description Normalized PoolMaster entity type represented by this row. */
-                        entityType: string;
+                        /**
+                         * @description The kind of row this change row is about, named by its model.
+                         * @enum {string}
+                         */
+                        entityType: "SportEvent" | "SportLeagueSeasonTeam" | "Participant" | "SportLeagueSeasonParticipantTeam" | "SportEventParticipant" | "SportEventParticipantStanding" | "SportEventRoundMatch" | "SportEventRoundMatchGame" | "SportEventRoundMatchGameSideResult" | "SportEventRoundMatchGamePlayerStat" | "AdminOverride";
                         /**
                          * @description Write effect for the normalized row.
                          * @enum {string}
                          */
-                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED";
+                        disposition: "UNCHANGED" | "CREATED" | "UPDATED" | "DELETED" | "WITHDRAWN" | "NOT_MATCHED" | "HELD" | "ENTRY_REPLACED" | "ENTRY_AGREED";
                         /**
                          * @description Provider associated with this row, when applicable.
                          * @enum {string}

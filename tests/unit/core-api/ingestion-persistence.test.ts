@@ -5,7 +5,8 @@ import { testDomainEvents } from '../../support/domain-events';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderCode, Sport, SportEventParticipantStatus, ProviderEventIdKind, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type {
   ProviderParticipant,
@@ -708,12 +709,15 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
   const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0) }) =>
     calledVia(new IngestionPersistence(portsOver(prisma), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
 
-  it('writes each team as the league\'s participant and gives it its Season row in its conference, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
+  it('writes each team as the league\'s participant and gives it its Season row in its conference, with a CREATED change row for that row, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');
     const findings = { checkEventParticipantsOfProvider: jest.fn(), raiseOfProvider: jest.fn(async (_provider: ProviderRowRef, _rows: readonly unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (_provider: ProviderRowRef, _input: unknown) => 0) };
 
     await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) }))
-      .resolves.toEqual({ created: 1 });
+      .resolves.toMatchObject({
+        summary: { total: 1, unchanged: 0, created: 1, updated: 0, deleted: 0 },
+        rows: [{ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM, disposition: SyncWriteDisposition.CREATED, participantExternalId: '1', name: 'Team 1', after: { conferenceId: 'conf-afc', divisionId: null } }],
+      });
 
     const created = prisma.participant.createMany.mock.calls.flatMap(([{ data }]) => z.array(z.object({ name: z.string(), sportLeagueId: z.string(), participantType: z.string() })).parse(data));
     expect(created.map((row) => [row.name, row.sportLeagueId, row.participantType])).toEqual([['Team 1', 'league-1', 'TEAM'], ['Team 2', 'league-1', 'TEAM']]);
@@ -726,11 +730,11 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
 
   it('reads and writes nothing for no teams, and writes nothing for a league whose participants are not teams or a Season that is gone', async () => {
     const none = seasonPrisma('TEAM');
-    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+    await expect(persistence(none).persistSeasonTeams([], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual(emptySyncWriteDiagnostics());
     expect(none.sportLeagueSeason.findUnique).not.toHaveBeenCalled();
 
     for (const prisma of [seasonPrisma('INDIVIDUAL'), seasonPrisma(null)]) {
-      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual({ created: 0 });
+      await expect(persistence(prisma).persistSeasonTeams([team('1', 'AFC')], { sportLeagueSeasonId: 'season-1', providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, playing: new Set(['1', '2']) })).resolves.toEqual(emptySyncWriteDiagnostics());
       expect(prisma.participant.createMany).not.toHaveBeenCalled();
       expect(prisma.sportLeagueSeasonTeam.createMany).not.toHaveBeenCalled();
     }

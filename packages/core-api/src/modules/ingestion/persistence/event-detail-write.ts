@@ -9,6 +9,7 @@ import type { ProviderGameSlateService } from '../../events/provider-game-slate'
 import type { EventDetailPersisted, EventFeedScope } from '../core/event-feed-sync';
 import type { SportEventDetail } from '../core/provider-interface';
 import type { IngestionPersistence } from './ingestion-persistence';
+import { mergeSyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 
 export interface EventDetailWriteDeps {
   /** The field sync's unit of work: the field and its games are one. */
@@ -25,15 +26,15 @@ export class EventDetailWrite {
    * *The sync owns events*, #1728), in one unit of work. A slate a domain rule refuses is the
    * event's GAMES_NOT_SYNCED finding, written with the field (`ProviderGameSlateService.syncGames`);
    * any other failure throws, so neither is written and the sync's run fails, for the next sync to
-   * write both. The field's tiers and prices follow in the VALUE_SYNCED_FIELD job written with it.
+   * write both. The run's change rows are the field's and the games'. The field's tiers and prices follow in the VALUE_SYNCED_FIELD job written with it.
    */
   async write(detail: SportEventDetail, scope: EventFeedScope): Promise<EventDetailPersisted & { value: { eventsPersisted: number; participantsPersisted: number; sportEventParticipantsPersisted: number } }> {
     return this.deps.unitOfWork.run(async () => {
       const { games, ...persisted } = await this.deps.persistence.persistEventDetailWithDiagnostics(detail, scope);
-      if (games !== undefined) {
-        await this.deps.providerGames.syncGames({ sportEventId: scope.sportEventId, providerCode: detail.providerCode, providerRowId: scope.providerRowId, externalId: detail.externalId, games });
-      }
-      return persisted;
+      if (games === undefined) return persisted;
+      const slate = await this.deps.providerGames.syncGames({ sportEventId: scope.sportEventId, providerCode: detail.providerCode, providerRowId: scope.providerRowId, externalId: detail.externalId, games });
+      // The run's rows are the field's and its games' (#3283).
+      return { ...persisted, writeDiagnostics: mergeSyncWriteDiagnostics([persisted.writeDiagnostics, slate.writeDiagnostics]) };
     });
   }
 }

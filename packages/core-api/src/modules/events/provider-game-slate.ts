@@ -50,6 +50,8 @@ import {
   sidesSetAt,
   providerRowOf,
   soleItem,
+  SyncWriteDisposition,
+  SyncWriteSubject,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import { SportEventError } from './errors';
@@ -58,6 +60,7 @@ import type { ProviderGameTeams, ProviderScheduledGame } from '../ingestion/core
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
+import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
 import type { Clock } from '../../core/clock';
 import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
 import type { BracketSeatService, SeatedBracket } from './bracket-seat-service';
@@ -114,6 +117,9 @@ interface KickoffOverrides {
   standingOf(gameId: string | undefined): StandingAdminOverride | null;
   effects: AdminOverrideSyncEffect[];
   flags: AdminOverrideFlagRaise[];
+  /** The change row of each override a fed kickoff met (#3283), as the score sync's period scores have them. */
+  rows: SyncWriteDetailRow[];
+  providerCode: ProviderCode;
 }
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
@@ -130,6 +136,12 @@ function writesFedKickoff(kickoffs: KickoffOverrides, gameId: string | undefined
   const outcome = decideAutoWrite(KICKOFF, standing, stored, fed);
   if (outcome.effect !== null) kickoffs.effects.push(outcome.effect);
   if (standing !== null && outcome.flag !== null) kickoffs.flags.push({ overrideId: standing.id, flag: outcome.flag });
+  if (standing !== null && gameId !== undefined) {
+    kickoffs.rows.push({
+      id: standing.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode: kickoffs.providerCode, internalId: gameId,
+      before: { kickoff: stored === null ? null : KICKOFF.toStored(stored) }, after: { kickoff: KICKOFF.toStored(fed) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+    });
+  }
   if (outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE) return true;
   return outcome.decision === AutoWriteDecision.WRITE && (stored === null || !KICKOFF.equal(stored, fed));
 }
@@ -144,6 +156,14 @@ interface Slate {
    * matches yet among these is written from the feed's games (`openFeedRounds`).
    */
   feedPlacedRounds: ReadonlySet<number>;
+}
+
+/**
+ * What one slate sync wrote (#3283): a change row for each of the event's Games it added, moved or
+ * removed, and for each kickoff override its fed kickoffs met. A refused or skipped slate wrote none.
+ */
+export interface ProviderGameSlateWrite {
+  writeDiagnostics: SyncWriteDiagnostics;
 }
 
 /** What one slate sync did to the event's games, and why when it did nothing. */
@@ -253,9 +273,9 @@ export class ProviderGameSlateService {
    * event's GAMES_NOT_SYNCED finding, raised with them and resolved by the next sync whose slate
    * is not refused. Any other failure throws, so the whole sync rolls back and runs again.
    */
-  async syncGames(input: ProviderGameSlateInput): Promise<ProviderGameSlateOutcome> {
+  async syncGames(input: ProviderGameSlateInput): Promise<ProviderGameSlateOutcome & ProviderGameSlateWrite> {
     const event = await this.deps.sportEvents.findById(input.sportEventId);
-    const outcome = await this.slateOf(event, input);
+    const { outcome, rows } = await this.slateOf(event, input);
     if (event !== null) {
       await this.deps.findings.checkEvent({
         kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED,
@@ -266,13 +286,13 @@ export class ProviderGameSlateService {
       });
     }
     this.deps.logger?.info({ providerCode: input.providerCode, externalId: input.externalId, slate: outcome }, 'Synced event games from provider');
-    return outcome;
+    return { ...outcome, writeDiagnostics: summarizeSyncWriteRows(rows) };
   }
 
-  private async slateOf(event: SportEvent | null, input: ProviderGameSlateInput): Promise<ProviderGameSlateOutcome> {
+  private async slateOf(event: SportEvent | null, input: ProviderGameSlateInput): Promise<{ outcome: ProviderGameSlateOutcome; rows: SyncWriteDetailRow[] }> {
     const skipped = skipReason(event);
     if (skipped !== null || event === null) {
-      return { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' };
+      return { outcome: { outcome: 'SKIPPED', reason: skipped ?? 'NO_EVENT' }, rows: [] };
     }
 
     const [rounds, seatsFed] = await Promise.all([this.eventRounds(event.id, input), this.deps.seats.isSeatsFed(event.id)]);
@@ -283,10 +303,11 @@ export class ProviderGameSlateService {
     // A seats-fed event's feed lists the league's other games too: only its field's teams' are read.
     const fieldRowOf = await this.fieldRows(event, { ...input, games: paired }, seatsFed);
     if (fieldRowOf === null) {
-      return { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' };
+      return { outcome: { outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' }, rows: [] };
     }
     const ownInput: PairedSlateInput = { ...input, games: fieldRowOf.onField };
-    const kickoffs = await this.kickoffOverrides(event.id);
+    const gamesBefore = await this.deps.games.findBySportEvent(event.id, input.providerCode);
+    const kickoffs = await this.kickoffOverrides(gamesBefore.map((each) => each.game.id), input.providerCode);
     const eventRounds: EventRounds = { ...rounds, seatsFed };
     // A draft's seats are read, and the field and the empty-seat finding follow them, before the
     // slate's unit: they stand whatever the load does, as a bracket the seats cannot load yet is
@@ -302,18 +323,18 @@ export class ProviderGameSlateService {
         await this.recordKickoffOverrides(event, input, kickoffs);
         return { outcome: synced, changed: kicksOff ? [{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }] : [] };
       }));
-      return outcome;
+      const gamesAfter = await this.deps.games.findBySportEvent(event.id, input.providerCode);
+      return { outcome, rows: [...gameChangeRows(input.providerCode, gamesBefore, gamesAfter), ...kickoffs.rows] };
     } catch (error) {
       if (!(error instanceof SportEventError)) throw error;
-      return { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message };
+      return { outcome: { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message }, rows: [] };
     }
   }
 
-  /** The standing kickoff overrides of the event's Games: one read of its Games, one of their overrides. */
-  private async kickoffOverrides(sportEventId: string): Promise<KickoffOverrides> {
-    const gameIds = (await this.deps.matches.findBySportEvent(sportEventId)).flatMap((match) => match.games.map((game) => game.id));
-    const standing = await this.deps.overrides.standingOverridesForGames(gameIds, [AdminOverrideFact.GAME_KICKOFF]);
-    return { standingOf: (gameId) => standing.find((override) => override.gameId === gameId) ?? null, effects: [], flags: [] };
+  /** The standing kickoff overrides of the event's Games, read once. */
+  private async kickoffOverrides(gameIds: readonly string[], providerCode: ProviderCode): Promise<KickoffOverrides> {
+    const standing = await this.deps.overrides.standingOverridesForGames([...gameIds], [AdminOverrideFact.GAME_KICKOFF]);
+    return { standingOf: (gameId) => standing.find((override) => override.gameId === gameId) ?? null, effects: [], flags: [], rows: [], providerCode };
   }
 
   /**
@@ -746,6 +767,47 @@ export class ProviderGameSlateService {
     this.deps.logger?.info({ sportEventId: event.id, matches: updated }, 'Kept a synced event\'s matches current with its provider\'s games');
     return { outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: updated.sort(compareMatchPlaces) };
   }
+}
+
+/** A Game as its change row compares it: where it is, the provider's id for it, its kickoff and who plays at home. */
+function gameSnapshot({ game, externalId }: ProviderMappedGame): Record<string, unknown> {
+  return {
+    sportEventRoundMatchId: game.sportEventRoundMatchId,
+    gameNumber: game.gameNumber,
+    externalId,
+    scheduledDate: game.scheduledDate?.toISOString() ?? null,
+    scheduledDatePrecision: game.scheduledDatePrecision,
+    homeAway: game.sideResults.map((side) => ({ sideNumber: side.sideNumber, homeAway: side.homeAway })),
+  };
+}
+
+/**
+ * The slate's change rows (#3283): the event's Games before its writes and after, by id. A Game
+ * only after is created, only before deleted (a draft's pairings replaced), and in both updated
+ * where it moved, took a provider id or a kickoff, or unchanged.
+ */
+function gameChangeRows(providerCode: ProviderCode, before: readonly ProviderMappedGame[], after: readonly ProviderMappedGame[]): SyncWriteDetailRow[] {
+  const beforeById = new Map(before.map((each) => [each.game.id, each]));
+  const afterIds = new Set(after.map((each) => each.game.id));
+  const row = (each: ProviderMappedGame) => ({
+    id: `sport-event-round-match-game:${each.game.id}`,
+    entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME,
+    providerCode,
+    ...(each.externalId !== null && { externalId: each.externalId }),
+    internalId: each.game.id,
+  });
+  return [
+    ...after.map((each): SyncWriteDetailRow => {
+      const was = beforeById.get(each.game.id);
+      const now = gameSnapshot(each);
+      if (was === undefined) return { ...row(each), disposition: SyncWriteDisposition.CREATED, after: now };
+      const then = gameSnapshot(was);
+      return JSON.stringify(then) === JSON.stringify(now)
+        ? { ...row(each), disposition: SyncWriteDisposition.UNCHANGED }
+        : { ...row(each), disposition: SyncWriteDisposition.UPDATED, before: then, after: now };
+    }),
+    ...before.filter((each) => !afterIds.has(each.game.id)).map((each): SyncWriteDetailRow => ({ ...row(each), disposition: SyncWriteDisposition.DELETED, before: gameSnapshot(each) })),
+  ];
 }
 
 /** Whether the event's stored matches are all in a round of games (#3265): a round played in a slot that plays no knockout round. */

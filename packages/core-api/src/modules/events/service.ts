@@ -950,21 +950,23 @@ export class SportEventService {
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
       const updates = providerDetailUpdates(event, slotDates === null ? providerEvent : { ...providerEvent, ...slotDates }, input.eventNames?.get(event.id));
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
-      return [{ event, externalId, changed, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
+      // The details as they were, read before the write (#3283).
+      const before = Object.fromEntries(changed.map((field) => [field, event[field]]));
+      return [{ event, externalId, changed, before, name: event.name, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
     });
     const pending = listed.filter(({ changed }) => changed.length > 0);
     const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
     const changes: ProviderEventDetailsChange[] = [];
-    for (const { event, externalId, changed, update } of pending) {
+    for (const { event, externalId, changed, before, name, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
         await this.deps.unitOfWork.run(() => this.applyEventUpdate(event.id, update, { membersToldRecently }));
         changes.push({
           sportEventId: event.id,
           externalId,
-          name: event.name,
+          name,
           changed,
-          before: Object.fromEntries(changed.map((field) => [field, event[field]])),
+          before,
           after: update,
           membersToldRecently,
         });

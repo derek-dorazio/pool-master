@@ -21,7 +21,10 @@ import {
   ProviderEventIdKind,
   ProviderSeasonType,
   type ProviderDateSpan,
+  SyncWriteDisposition,
+  SyncWriteSubject,
 } from '@poolmaster/shared/domain';
+import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -135,7 +138,7 @@ function build(options: {
     listRegularSeasonGames: jest.fn(async (_sportLeagueId: string, _providerSeasonId: string, _span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> => options.regularSeasonGames ?? []),
   };
   const seasonTeams = {
-    persistSeasonTeams: jest.fn(async (_teams: readonly ProviderParticipant[], _scope: { sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; playing: ReadonlySet<string> }) => ({ created: 0, moved: 0 })),
+    persistSeasonTeams: jest.fn(async (_teams: readonly ProviderParticipant[], _scope: { sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; playing: ReadonlySet<string> }) => emptySyncWriteDiagnostics()),
     hasSeasonTeams: jest.fn(async (_sportLeagueSeasonId: string) => options.hasSeasonTeams ?? false),
   };
   const sportEvents = {
@@ -152,7 +155,7 @@ function build(options: {
         unplacedNames: [],
         eventNames: new Map(), slateEvents: new Map(), changedAfterCompleted: [], unscoredFormats: [], unnamedSlots: [],
       })),
-    keepProviderEventsCurrent: options.keepProviderEventsCurrent ?? jest.fn(async (): Promise<ProviderEventsKeptCurrent> => ({ changes: [], settledStartEventIds: [] })),
+    keepProviderEventsCurrent: options.keepProviderEventsCurrent ?? jest.fn(async (): Promise<ProviderEventsKeptCurrent> => ({ changes: [], unchanged: [], settledStartEventIds: [] })),
     findCoveredEventsUnlisted: jest.fn(async (_input: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly unknown[] }): Promise<CoveredEventUnlisted[]> => options.coveredUnlisted ?? []),
   };
   const sportLeagues = {
@@ -462,7 +465,7 @@ describe('LeagueEventsSync', () => {
         teams,
         listSeasonEvents: jest.fn(async (_sportLeagueId: string, providerSeasonId: string) => { order.push(`slate ${providerSeasonId}`); return [{ ...providerEvent(`game-${providerSeasonId}`), teams: ['14'] }]; }),
       });
-      seasonTeams.persistSeasonTeams.mockImplementation(async (_teams, scope) => { order.push(`teams ${scope.sportLeagueSeasonId}`); return { created: 0, moved: 0 }; });
+      seasonTeams.persistSeasonTeams.mockImplementation(async (_teams, scope) => { order.push(`teams ${scope.sportLeagueSeasonId}`); return emptySyncWriteDiagnostics(); });
 
       await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: nba.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
@@ -764,8 +767,8 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons);
       const [first, second, third] = [randomUUID(), randomUUID(), randomUUID()];
       const keepProviderEventsCurrent = jest.fn()
-        .mockResolvedValueOnce({ changes: [], settledStartEventIds: [first, second] })
-        .mockResolvedValue({ changes: [], settledStartEventIds: [third] });
+        .mockResolvedValueOnce({ changes: [], unchanged: [], settledStartEventIds: [first, second] })
+        .mockResolvedValue({ changes: [], unchanged: [], settledStartEventIds: [third] });
       const { sync } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
       const answer = await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
@@ -779,7 +782,7 @@ describe('LeagueEventsSync', () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons, {}, seasonsOf({ next: { providerSeasonId: null } }));
       const [first, second] = [randomUUID(), randomUUID()];
-      const keepProviderEventsCurrent = jest.fn(async (): Promise<ProviderEventsKeptCurrent> => ({ changes: [], settledStartEventIds: [first, second] }));
+      const keepProviderEventsCurrent = jest.fn(async (): Promise<ProviderEventsKeptCurrent> => ({ changes: [], unchanged: [], settledStartEventIds: [first, second] }));
       const { sync, runner, jobs, syncRuns, queueScheduled } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
       await queueScheduled();
       const [job] = jobs.rows;
@@ -802,8 +805,8 @@ describe('LeagueEventsSync', () => {
         .mockResolvedValueOnce({ changes: [
           { sportEventId: flappingId, externalId: 'flapping', changed: ['startDate'], membersToldRecently: true },
           { sportEventId: randomUUID(), externalId: 'moved-once', changed: ['startDate'], membersToldRecently: false },
-        ], settledStartEventIds: [] })
-        .mockResolvedValue({ changes: [], settledStartEventIds: [] });
+        ], unchanged: [], settledStartEventIds: [] })
+        .mockResolvedValue({ changes: [], unchanged: [], settledStartEventIds: [] });
       const { sync, findings } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
       await sync.run({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
@@ -1119,8 +1122,8 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons, {}, own);
       const movedId = randomUUID();
       const keepProviderEventsCurrent = jest.fn()
-        .mockResolvedValueOnce({ changes: [{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'], membersToldRecently: false }], settledStartEventIds: [] })
-        .mockResolvedValue({ changes: [], settledStartEventIds: [] });
+        .mockResolvedValueOnce({ changes: [{ sportEventId: movedId, externalId: 'moved', name: 'Moved Open', changed: ['startDate'], before: { startDate: 'then' }, after: { startDate: 'now' }, membersToldRecently: false }], unchanged: [], settledStartEventIds: [] })
+        .mockResolvedValue({ changes: [], unchanged: [], settledStartEventIds: [] });
       const { runner, jobs, syncRuns, queueScheduled } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
       await queueScheduled();
@@ -1142,19 +1145,23 @@ describe('LeagueEventsSync', () => {
         completedAt: NOW,
         outcomeCode: null,
         errorMessage: null,
-        stats: { created: 2, updated: 1, skipped: 2, alreadyStarted: 0 },
+        stats: { skipped: 2, alreadyStarted: 0, writeRows: 3, writeUnchanged: 0, writeCreated: 2, writeUpdated: 1, writeDeleted: 0 },
         changedCount: 3,
         errorCount: 0,
       });
-      const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { seasons: Array<{ sportLeagueSeasonId: string; season: string; created: unknown[]; updated: unknown[] }> };
-      expect(details.seasons.map((season) => [season.sportLeagueSeasonId, season.season, season.created.length, season.updated])).toEqual([
-        [own.current.id, '2026', 1, [{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'] }]],
-        [own.next.id, '2027', 1, []],
+      // Each event it wrote is a change row (#3283); the Seasons' details keep only what was left alone.
+      const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { seasons: Array<{ sportLeagueSeasonId: string; season: string; skipped: unknown[] }>; writeDiagnostics: { rows: Array<{ disposition: string; entityType: string; name?: string; before?: unknown; after?: unknown }> } };
+      expect(details.seasons.map((season) => [season.sportLeagueSeasonId, season.season, season.skipped.length])).toEqual([[own.current.id, '2026', 1], [own.next.id, '2027', 1]]);
+      expect(details.writeDiagnostics.rows.map(({ disposition, entityType, name }) => [disposition, entityType, name])).toEqual([
+        [SyncWriteDisposition.CREATED, SyncWriteSubject.SPORT_EVENT, `Open ${own.current.id}`],
+        [SyncWriteDisposition.UPDATED, SyncWriteSubject.SPORT_EVENT, 'Moved Open'],
+        [SyncWriteDisposition.CREATED, SyncWriteSubject.SPORT_EVENT, `Open ${own.next.id}`],
       ]);
+      expect(details.writeDiagnostics.rows[1]).toMatchObject({ internalId: movedId, externalId: 'moved', before: { startDate: 'then' }, after: { startDate: 'now' } });
       expect(job).toMatchObject({
         status: BackgroundJobStatus.SUCCEEDED,
         changedCount: 3,
-        result: { syncRunId: run.id, sportLeagueSeasonIds: [own.current.id, own.next.id], created: 2, updated: 1, skipped: 2, alreadyStarted: 0 },
+        result: { syncRunId: run.id, sportLeagueSeasonIds: [own.current.id, own.next.id], skipped: 2, alreadyStarted: 0, written: { total: 3, unchanged: 0, created: 2, updated: 1, deleted: 0 } },
       });
     });
 
@@ -1277,7 +1284,7 @@ describe('LeagueEventsSync', () => {
       await runner.drain();
 
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: 'vendor unavailable' });
-      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, errorMessage: 'vendor unavailable', stats: { created: 1, updated: 0, skipped: 1, alreadyStarted: 0 }, changedCount: null, errorCount: 1 });
+      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, errorMessage: 'vendor unavailable', stats: { skipped: 1, alreadyStarted: 0, writeRows: 1, writeCreated: 1 }, changedCount: null, errorCount: 1 });
       // The failed run opens its SYNC_FAILED finding (#2092).
       expect(findings.checkRunOutcome).toHaveBeenCalledWith(expect.objectContaining({ id: syncRuns.rows[0]?.id }), ProviderSyncRunStatus.FAILED);
       expect(findings.checkRunOutcome).not.toHaveBeenCalledWith(expect.anything(), ProviderSyncRunStatus.COMPLETED);

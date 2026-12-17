@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { JobTrigger, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, type ProviderRowRef, type SportLeague } from '@poolmaster/shared/domain';
+import { JobTrigger, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef, type SportLeague } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -152,8 +152,8 @@ describe('LeagueRosterSync', () => {
     expect(listSeasonRoster).toHaveBeenCalledWith(league.id, '2026');
   });
 
-  it('writes a row naming each player\'s team and eligible position, and a new participant for a player named for the first time', async () => {
-    const { run, writes, seasons, collect, league } = build({ roster: [player('33', { name: 'Patrick Mahomes' })] });
+  it('writes a row naming each player\'s team and eligible position, and a new participant for a player named for the first time, each a CREATED change row of the run (#3283)', async () => {
+    const { run, writes, seasons, collect, league, syncRuns } = build({ roster: [player('33', { name: 'Patrick Mahomes' })] });
 
     const outcome = await run();
 
@@ -166,11 +166,17 @@ describe('LeagueRosterSync', () => {
     expect(write.seenPlayerIds).toEqual([write.newPlayers[0].participantId]);
     expect(write.seenAt).toEqual(NOW);
     expect(collect).toHaveBeenCalledWith(expect.objectContaining({ externalIds: ['33'], provider: providerRowOfLeague(league) }));
-    expect(outcome.result).toMatchObject({ listed: 1, rostered: 1, playersCreated: 1, rowsChanged: 1 });
+    expect(outcome).toMatchObject({ changedCount: 2, result: { listed: 1, rostered: 1, written: { total: 2, created: 2 } } });
+    const participantId = write.newPlayers[0].participantId;
+    const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: unknown[] } };
+    expect(details.writeDiagnostics.rows).toEqual([
+      { id: `participant:${participantId}`, entityType: SyncWriteSubject.PARTICIPANT, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { name: 'Patrick Mahomes' } },
+      { id: `season-roster-row:${participantId}`, entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_PARTICIPANT_TEAM, disposition: SyncWriteDisposition.CREATED, internalId: participantId, providerCode: ProviderCode.BALLDONTLIE, externalId: '33', name: 'Patrick Mahomes', after: { seasonTeamId: KC, sportLeaguePositionId: QB } },
+    ]);
   });
 
-  it('makes no participant for a new player a provider switch\'s re-map left for a root admin to map, while a known one held the same way is still rostered', async () => {
-    const { run, writes, findings, league } = build({
+  it('makes no participant for a new player a provider switch\'s re-map left for a root admin to map, a NOT_MATCHED change row, while a known one held the same way is still rostered', async () => {
+    const { run, writes, findings, league, syncRuns } = build({
       roster: [player('33'), player('34'), player('12')],
       ids: { playerByExternalId: new Map([['12', { participantId: 'known-12', name: 'Player 12' }]]) },
       heldForMapping: ['33', '12'],
@@ -181,7 +187,9 @@ describe('LeagueRosterSync', () => {
     expect(findings.playersHeldForMapping).toHaveBeenCalledWith({ sportLeagueId: league.id, provider: providerRowOfLeague(league), providerValues: ['33', '34'] });
     expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['34']);
     expect(writes[0].seenPlayerIds).toContain('known-12');
-    expect(outcome.result).toMatchObject({ listed: 3, rostered: 2, playersCreated: 1, heldForMapping: 1 });
+    expect(outcome.result).toMatchObject({ listed: 3, rostered: 2, heldForMapping: 1, written: { created: 3 } });
+    const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { writeDiagnostics: { rows: Array<{ disposition: string; externalId?: string }> } };
+    expect(details.writeDiagnostics.rows.filter((row) => row.disposition === SyncWriteDisposition.NOT_MATCHED).map((row) => row.externalId)).toEqual(['33']);
   });
 
   it('leaves off a player whose position is not eligible for a field, not one of the league\'s, or not sent, and counts them', async () => {

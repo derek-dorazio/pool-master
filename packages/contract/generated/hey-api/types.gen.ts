@@ -9504,13 +9504,13 @@ export type ProviderSyncRunDetailDto = {
                  */
                 id: string;
                 /**
-                 * Normalized PoolMaster entity type represented by this row.
+                 * The kind of row this change row is about, named by its model.
                  */
-                entityType: string;
+                entityType: 'SportEvent' | 'SportLeagueSeasonTeam' | 'Participant' | 'SportLeagueSeasonParticipantTeam' | 'SportEventParticipant' | 'SportEventParticipantStanding' | 'SportEventRoundMatch' | 'SportEventRoundMatchGame' | 'SportEventRoundMatchGameSideResult' | 'SportEventRoundMatchGamePlayerStat' | 'AdminOverride';
                 /**
                  * Write effect for the normalized row.
                  */
-                disposition: 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
+                disposition: 'UNCHANGED' | 'CREATED' | 'UPDATED' | 'DELETED' | 'WITHDRAWN' | 'NOT_MATCHED' | 'HELD' | 'ENTRY_REPLACED' | 'ENTRY_AGREED';
                 /**
                  * Provider associated with this row, when applicable.
                  */
