@@ -3,7 +3,7 @@
  * provider's answer for it, and the rows of ours a document's load syncs.
  */
 import type { Prisma } from '@prisma/client';
-import type { ProviderDocumentEventTarget, ProviderDocumentGameTarget, ProviderDocumentLoadTime, ProviderDocumentRepository, ProviderDocumentScope, ProviderDocumentSeasonTarget, ProviderDocumentWrite, StoredProviderDocument } from '@poolmaster/shared/db';
+import type { ProviderDocumentEventTarget, ProviderDocumentGameTarget, ProviderDocumentLoadTime, ProviderDocumentRepository, ProviderDocumentScope, ProviderDocumentScopeAt, ProviderDocumentSeasonTarget, ProviderDocumentWrite, StoredProviderDocument } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, ProviderSyncKind } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -15,6 +15,10 @@ function scopeColumns(scope: ProviderDocumentScope): { syncKind: ProviderDocumen
   return 'providerSeasonId' in scope
     ? { syncKind: scope.syncKind, providerSeasonId: scope.providerSeasonId, eventReadId: null }
     : { syncKind: scope.syncKind, providerSeasonId: null, eventReadId: scope.eventReadId };
+}
+
+function sameColumns(left: ReturnType<typeof scopeColumns>, right: ReturnType<typeof scopeColumns>): boolean {
+  return left.syncKind === right.syncKind && left.providerSeasonId === right.providerSeasonId && left.eventReadId === right.eventReadId;
 }
 
 /** A mapping to the provider league that its league's sync of `kind` reads (#3288). */
@@ -64,6 +68,18 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
       orderBy: [{ providerLeagueId: 'asc' }, { syncKind: 'asc' }],
     });
     return rows.flatMap(({ providerLeagueId, syncKind, _max }) => (_max.loadedAt === null ? [] : [{ providerLeagueId, syncKind, loadedAt: _max.loadedAt }]));
+  }
+
+  async findLoadedScopes(scopes: readonly ProviderDocumentScopeAt[]): Promise<ProviderDocumentScopeAt[]> {
+    if (scopes.length === 0) return [];
+    const rows = await this.prisma.providerDocument.findMany({
+      where: { OR: scopes.map((entry) => ({ providerLeagueId: entry.providerLeagueId, ...scopeColumns(entry.scope) })) },
+      distinct: ['providerLeagueId', 'syncKind', 'providerSeasonId', 'eventReadId'],
+      select: { providerLeagueId: true, syncKind: true, providerSeasonId: true, eventReadId: true },
+      orderBy: [{ providerLeagueId: 'asc' }, { syncKind: 'asc' }],
+    });
+    // Each row is one of the scopes asked for: its kind's id column is the one set (the table's CHECK).
+    return scopes.filter((entry) => rows.some((row) => row.providerLeagueId === entry.providerLeagueId && sameColumns(row, scopeColumns(entry.scope))));
   }
 
   async findSeasonTargets(providerLeagueId: string, kind: ProviderSyncKind, providerSeasonId: string): Promise<ProviderDocumentSeasonTarget[]> {

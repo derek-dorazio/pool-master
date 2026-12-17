@@ -87,7 +87,9 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
       where: { id, status: SharedInvitationStatus.PENDING },
       data: { inviteCode: terms.inviteCode, expiresAt: terms.expiresAt },
     });
-    return rows.length > 0 ? mapToInvitation(rows[0]) : null;
+    // One row at most: the update names the row by its id.
+    const [row] = rows;
+    return row === undefined ? null : mapToInvitation(row);
   }
 
   /**
@@ -100,7 +102,9 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
       where: { id, status: { in: [...move.from] } },
       data: { status: move.to },
     });
-    return rows.length > 0 ? mapToInvitation(rows[0]) : null;
+    // One row at most: the update names the row by its id.
+    const [row] = rows;
+    return row === undefined ? null : mapToInvitation(row);
   }
 
   async recordUse(

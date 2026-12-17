@@ -17,7 +17,7 @@ import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader
 import { teamConference } from './team-conference';
 import { listedTeamsOf, statusHasStarted } from './competition-status';
 import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
-import { StartPrecision } from '@poolmaster/shared/domain';
+import { StartPrecision, soleItem } from '@poolmaster/shared/domain';
 
 /** A field the document leaves optional but without which a row cannot be placed or scored. */
 function required<Value>(value: Value | undefined, path: string, row: string, field: string): Value {
@@ -83,13 +83,13 @@ function toNhlRosterRow(player: NhlPlayer, season: number): VendorRosterRow {
   const teams = new Map((player.teams ?? [])
     .filter((team) => team.id !== undefined && team.season === season)
     .map((team) => [team.id, team]));
-  const [only] = teams.values();
+  const only = soleItem([...teams.values()]);
   return {
     id: player.id,
     firstName: player.first_name,
     lastName: player.last_name,
     positionCode: player.position_code,
-    team: teams.size === 1 ? { id: only.id, name: only.full_name } : undefined,
+    team: only === undefined ? undefined : { id: only.id, name: only.full_name },
     ...(teams.size > 1 && { teamsUnstated: true }),
   };
 }

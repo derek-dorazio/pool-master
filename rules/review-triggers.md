@@ -456,7 +456,8 @@ Read every added or changed line for these, and report each one found:
    iterate. The rule and when position is allowed are `domain-model-conventions-rules.md` §17
    *Identify by key, never by position*. `poolmaster/no-positional-pick` catches the literal
    forms on the domain list names; look for the rest (`indexOf`, counters, other names), and
-   check that each `poolmaster-allow-position` reason names an order that really holds.
+   check that each list pick (`firstAndLastBy`, `onlyOne`, `atMostOne`, `itemAt`) states an order
+   or count that really holds, and that a read the database can answer is fixed in the query.
 4. **Per-league or per-sport facts in code** — a constant, `Record`, `Map` or `switch` keyed by
    a league, sport, provider league code or season that holds numbers, names, months, dates
    or seed counts; a date window that finds one league's event; a new per-league mapping

@@ -4,13 +4,14 @@ import {
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
   createProviderLeague,
+  getSampleProviderDocument,
   loadProviderDocument,
   releaseEvent,
   selectSyncProviders,
   type Client,
   writeSportLeagueProviderIdentityMappings,
 } from '@poolmaster/contract/sdk';
-import { ProviderLeagueResponseSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
 import { BackgroundJobStatus, EventGrouping, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma, getFunctionalRunId } from './setup';
@@ -169,6 +170,20 @@ async function sideScores(sportLeagueId: string) {
 }
 
 describe('SDK Functional: a league synced from loaded provider documents', () => {
+  it('downloads a sample EVENTS document naming the league\'s provider league and Season, which a load refuses until its example values are replaced (#3283)', async () => {
+    const admin = await rootAdmin();
+    const providerSeasonId = `season-${RUN}`;
+    const { league, providerLeagueCode } = await leagueSyncedFromDocuments(admin.client, Sport.GOLF, providerSeasonId);
+
+    const sample = await getSampleProviderDocument({ throwOnError: false, client: admin.client, query: { sportLeagueId: league.id, kind: 'EVENTS' } });
+
+    expect(sample.response?.status).toBe(200);
+    const document = expectMatchesSchema(ProviderDocumentSchema, sample.data);
+    expect(document).toMatchObject({ kind: 'EVENTS', providerCode: 'POOLMASTER', providerLeagueCode, providerSeasonId });
+    expectFunctionalError(await loadProviderDocument({ throwOnError: false, client: admin.client, body: ProviderDocumentSchema.encode(document) }), { status: 422, code: 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' });
+    await expect(getFunctionalPrisma().providerDocument.count({ where: { providerLeague: { code: providerLeagueCode } } })).resolves.toBe(0);
+  });
+
   it('makes a league\'s own event from a loaded EVENTS document and its field from a loaded FIELD document, and a load of either again changes nothing', async () => {
     const database = getFunctionalPrisma();
     const admin = await rootAdmin();

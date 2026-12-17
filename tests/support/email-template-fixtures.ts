@@ -191,7 +191,6 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     change: {
       kind: ContestEventChangeKind.RESCHEDULED,
       newStart: new Date('2027-04-15T12:00:00.000Z'),
-      picksOpen: true,
     },
     contestUrl: `${QA_HOST}/league/OFFICE24/contests/contest-1`,
   },

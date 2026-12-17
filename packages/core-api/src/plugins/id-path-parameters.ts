@@ -32,7 +32,7 @@ export function isIdPathParameter(name: string): boolean {
 
 /** The parameter names in a Fastify route path: `/leagues/:id/squads/:squadId` → `id`, `squadId`. */
 function pathParameterNames(url: string): string[] {
-  return [...url.matchAll(/:([A-Za-z_][A-Za-z0-9_]*)/g)].map(([, name]) => name);
+  return [...url.matchAll(/:([A-Za-z_][A-Za-z0-9_]*)/g)].flatMap(([, name]) => (name === undefined ? [] : [name]));
 }
 
 /** The parts of a JSON schema this hook reads; the rest is kept as given. */

@@ -11,6 +11,7 @@
  * Build one per fan-out and let it go with it. It remembers nothing between batches, so a read
  * made after a write sees the write.
  */
+import { itemAt } from '@poolmaster/shared/domain';
 type PendingAsk<Ask, Answer> = { ask: Ask; resolve: (answer: Answer) => void; reject: (error: unknown) => void };
 
 export class BatchedRead<Ask, Answer> {
@@ -38,7 +39,7 @@ export class BatchedRead<Ask, Answer> {
       if (answers.length !== batch.length) {
         throw new Error(`A batched read answered ${String(answers.length)} of ${String(batch.length)} asks.`);
       }
-      batch.forEach(({ resolve }, index) => resolve(answers[index]));
+      batch.forEach(({ resolve }, index) => resolve(itemAt(answers, index, 'batched answer')));
     } catch (error) {
       for (const { reject } of batch) reject(error);
     }

@@ -49,6 +49,7 @@ import {
   type StandingAdminOverride,
   sidesSetAt,
   providerRowOf,
+  soleItem,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import { SportEventError } from './errors';
@@ -868,9 +869,9 @@ function teamlessKickoffsOf(
   }
   return [...claims].flatMap(([roundNumber, games]) => {
     const round = stored.filter((match) => match.roundNumber === roundNumber);
-    const [game] = games;
-    const [only] = round;
-    if (games.length !== 1 || round.length !== 1 || only.sides.some((side) => side.sportEventParticipantId !== null)) return [];
+    const game = soleItem(games);
+    const only = soleItem(round);
+    if (game === undefined || only === undefined || only.sides.some((side) => side.sportEventParticipantId !== null)) return [];
     // A day with no time is a kickoff missing its time (#3063, #3068): it never replaces a timed one.
     if (game.scheduledAt?.precision !== StartPrecision.DATE_TIME && only.scheduledDatePrecision === StartPrecision.DATE_TIME) return [];
     const isNeutralSite = eventRounds.neutralRounds.has(roundNumber);
@@ -1024,9 +1025,9 @@ function storedMatchesOf(
     const candidates = stored.filter((match) => roundPairKey(match) === key && !holdingListedId.has(match.id) && !taken.has(match.id));
     if (candidates.length === 0) continue;
     // One feed game and one stored match of its pair: that is its match; anything more is logged.
-    const [game] = games;
-    const [only] = candidates;
-    if (games.length === 1 && candidates.length === 1) found.set(game, only);
+    const game = soleItem(games);
+    const only = soleItem(candidates);
+    if (game !== undefined && only !== undefined) found.set(game, only);
     else for (const entry of games) ambiguous.add(entry);
   }
   return { matchOf: (entry) => found.get(entry), ambiguous };

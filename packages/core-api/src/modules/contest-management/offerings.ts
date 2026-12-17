@@ -19,6 +19,8 @@ import {
   slotToLockNext,
   NOT_OVER_SEASON_SLOT_STATUSES,
   isLocked,
+  firstAndLastBy,
+  compareSeasonSlots,
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
@@ -103,10 +105,10 @@ function canStartAt(coverageMode: TemplateCoverageMode, slot: SportLeagueSeasonS
 
 /** What the covered slots are called together: one slot's name, a run of weeks, or first to last. */
 function offeringLabel(slots: readonly SportLeagueSeasonSlot[]): string {
-  // poolmaster-allow-position: the covered slots in play order; the first and last name the run
-  const first = slots[0];
-  // poolmaster-allow-position: the covered slots in play order; the first and last name the run
-  const last = slots[slots.length - 1];
+  // The run's ends by the slots' own play order.
+  const ends = firstAndLastBy(slots, compareSeasonSlots);
+  if (ends === undefined) throw new Error('An offering covers at least one slot.');
+  const { first, last } = ends;
   if (slots.length === 1) return testSlotName(first);
   if (slots.every((slot) => slot.slotKind === SlotKind.WEEK && slot.weekNumber !== null && slot.name === null && slot.label === null)) {
     return displayString('word.weekRange', { first: first.weekNumber ?? 0, last: last.weekNumber ?? 0 });

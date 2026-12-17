@@ -24047,9 +24047,16 @@
             "minimum": 1,
             "maximum": 9007199254740991
           },
-          "offersLastLoadedDocument": {
-            "type": "boolean",
-            "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+          "documentDownloads": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "LAST_LOADED",
+                "SAMPLE"
+              ]
+            },
+            "description": "The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent."
           },
           "lastRun": {
             "description": "Its latest run; null before any.",
@@ -24136,7 +24143,7 @@
           "providerName",
           "action",
           "expectedGapMinutes",
-          "offersLastLoadedDocument",
+          "documentDownloads",
           "lastRun"
         ],
         "additionalProperties": false,
@@ -24287,9 +24294,16 @@
                   "minimum": 1,
                   "maximum": 9007199254740991
                 },
-                "offersLastLoadedDocument": {
-                  "type": "boolean",
-                  "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+                "documentDownloads": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "LAST_LOADED",
+                      "SAMPLE"
+                    ]
+                  },
+                  "description": "The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent."
                 },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
@@ -24376,7 +24390,7 @@
                 "providerName",
                 "action",
                 "expectedGapMinutes",
-                "offersLastLoadedDocument",
+                "documentDownloads",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -25494,9 +25508,16 @@
                   "minimum": 1,
                   "maximum": 9007199254740991
                 },
-                "offersLastLoadedDocument": {
-                  "type": "boolean",
-                  "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+                "documentDownloads": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "LAST_LOADED",
+                      "SAMPLE"
+                    ]
+                  },
+                  "description": "The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent."
                 },
                 "lastRun": {
                   "description": "Its latest run; null before any.",
@@ -25583,7 +25604,7 @@
                 "providerName",
                 "action",
                 "expectedGapMinutes",
-                "offersLastLoadedDocument",
+                "documentDownloads",
                 "lastRun"
               ],
               "additionalProperties": false,
@@ -26071,9 +26092,16 @@
                       "minimum": 1,
                       "maximum": 9007199254740991
                     },
-                    "offersLastLoadedDocument": {
-                      "type": "boolean",
-                      "description": "Whether `getNewestProviderDocument` can be asked from this row: its action is LOAD_DOCUMENT and the row names all the document's scope needs. True on a league's row for a kind whose documents cover a Season, and on an event's rows; false on a league's row for a kind whose documents cover one event (no event is named there), and wherever the row offers no load."
+                    "documentDownloads": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "LAST_LOADED",
+                          "SAMPLE"
+                        ]
+                      },
+                      "description": "The document downloads this row offers, decided here (#3283). Where its action is LOAD_DOCUMENT and the row names all the document's scope needs (a league's row for a kind whose documents cover a Season, and an event's rows): LAST_LOADED (`getNewestProviderDocument`) once a document is loaded for that scope, SAMPLE (`getSampleProviderDocument`) until then. Empty on a league's row for a kind whose documents cover one event (no event is named there), for a Season or event with no id at the provider yet, and wherever the row offers no load. The web shows the downloads it is sent."
                     },
                     "lastRun": {
                       "description": "Its latest run; null before any.",
@@ -26160,7 +26188,7 @@
                     "providerName",
                     "action",
                     "expectedGapMinutes",
-                    "offersLastLoadedDocument",
+                    "documentDownloads",
                     "lastRun"
                   ],
                   "additionalProperties": false,
@@ -113963,7 +113991,33 @@
               "providerSeasonId",
               "events"
             ],
-            "description": "A Season's schedule: what the league events sync reads."
+            "description": "A Season's schedule: what the league events sync reads.",
+            "example": {
+              "kind": "EVENTS",
+              "shapeVersion": 1,
+              "providerCode": "POOLMASTER",
+              "providerLeagueCode": "example-league",
+              "providerSeasonId": "example-season",
+              "events": [
+                {
+                  "idKind": "EVENT",
+                  "externalId": "example-event-1",
+                  "name": "Example Event One",
+                  "startDate": "2027-03-04T17:00:00.000Z",
+                  "endDate": "2027-03-07T23:00:00.000Z",
+                  "providerSlots": [
+                    {
+                      "place": {
+                        "matchType": "PROVIDER_CODE",
+                        "code": "example-slot"
+                      },
+                      "startsAt": "2027-03-04T17:00:00.000Z",
+                      "endsAt": "2027-03-07T23:00:00.000Z"
+                    }
+                  ]
+                }
+              ]
+            }
           },
           {
             "type": "object",
@@ -114985,7 +115039,41 @@
               "eventReadId",
               "event"
             ],
-            "description": "One event's field and, where they are listed, its games: what the event field sync reads."
+            "description": "One event's field and, where they are listed, its games: what the event field sync reads.",
+            "example": {
+              "kind": "FIELD",
+              "shapeVersion": 1,
+              "providerCode": "POOLMASTER",
+              "providerLeagueCode": "example-league",
+              "eventReadId": "example-event-1",
+              "event": {
+                "idKind": "EVENT",
+                "externalId": "example-event-1",
+                "name": "Example Event One",
+                "startDate": "2027-03-04T17:00:00.000Z",
+                "endDate": "2027-03-07T23:00:00.000Z",
+                "providerSlots": [
+                  {
+                    "place": {
+                      "matchType": "PROVIDER_CODE",
+                      "code": "example-slot"
+                    },
+                    "startsAt": "2027-03-04T17:00:00.000Z",
+                    "endsAt": "2027-03-07T23:00:00.000Z"
+                  }
+                ],
+                "participants": [
+                  {
+                    "externalId": "example-participant-1",
+                    "name": "Example Participant One"
+                  },
+                  {
+                    "externalId": "example-participant-2",
+                    "name": "Example Participant Two"
+                  }
+                ]
+              }
+            }
           },
           {
             "type": "object",
@@ -115394,7 +115482,36 @@
               "eventReadId",
               "scores"
             ],
-            "description": "One event's scores so far: what the event scores sync reads."
+            "description": "One event's scores so far: what the event scores sync reads.",
+            "example": {
+              "kind": "SCORES",
+              "shapeVersion": 1,
+              "providerCode": "POOLMASTER",
+              "providerLeagueCode": "example-league",
+              "eventReadId": "example-event-1",
+              "scores": {
+                "category": "GOLF",
+                "externalEventId": "example-event-1",
+                "rounds": [
+                  {
+                    "participantExternalId": "example-participant-1",
+                    "round": 1,
+                    "strokes": 70,
+                    "scoreToPar": -2,
+                    "thru": 18,
+                    "status": "FINISHED"
+                  },
+                  {
+                    "participantExternalId": "example-participant-2",
+                    "round": 1,
+                    "strokes": 72,
+                    "scoreToPar": 0,
+                    "thru": 18,
+                    "status": "FINISHED"
+                  }
+                ]
+              }
+            }
           },
           {
             "type": "object",
@@ -115526,7 +115643,30 @@
               "providerSeasonId",
               "players"
             ],
-            "description": "A league's roster for one Season: what the roster sync reads."
+            "description": "A league's roster for one Season: what the roster sync reads.",
+            "example": {
+              "kind": "ROSTER",
+              "shapeVersion": 1,
+              "providerCode": "POOLMASTER",
+              "providerLeagueCode": "example-league",
+              "providerSeasonId": "example-season",
+              "players": [
+                {
+                  "externalId": "example-player-1",
+                  "name": "Example Player One",
+                  "teamExternalId": "example-team-1",
+                  "teamName": "Example Team One",
+                  "positionCode": "example-position"
+                },
+                {
+                  "externalId": "example-player-2",
+                  "name": "Example Player Two",
+                  "teamExternalId": "example-team-1",
+                  "teamName": "Example Team One",
+                  "positionCode": "example-position"
+                }
+              ]
+            }
           },
           {
             "type": "object",
@@ -115659,7 +115799,28 @@
               "eventReadId",
               "lines"
             ],
-            "description": "One event's box scores: what the box score sync reads."
+            "description": "One event's box scores: what the box score sync reads.",
+            "example": {
+              "kind": "BOX_SCORES",
+              "shapeVersion": 1,
+              "providerCode": "POOLMASTER",
+              "providerLeagueCode": "example-league",
+              "eventReadId": "example-event-1",
+              "lines": [
+                {
+                  "providerGameId": "example-game-1",
+                  "playerExternalId": "example-player-1",
+                  "playerName": "Example Player One",
+                  "teamExternalId": "example-team-1",
+                  "stats": [
+                    {
+                      "stat": "POINTS",
+                      "value": 21
+                    }
+                  ]
+                }
+              ]
+            }
           }
         ]
       },
@@ -137579,6 +137740,133 @@
           "Ingestion"
         ],
         "description": "Answers the last document loaded for one of a sport league's syncs (#3282), from the provider league it syncs from, exactly as `loadProviderDocument` takes it: something to edit and load back. It is the document as it was loaded, never the product's current data: a correction or fill an admin made since that load is not in it. Loading it again unchanged changes nothing. A kind whose documents cover one event (FIELD, SCORES, BOX_SCORES) is asked with the event, and answers the document its syncs read, which for a league whose events are found by their Season's slots is the Season's; a kind whose documents cover a Season (EVENTS, ROSTER) answers the one loaded for the Season asked for, the league's current Season when none is. 404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league's; PROVIDER_DOCUMENT_NOT_LOADED when nothing was loaded for it yet. 422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event's kind asked with no event; PROVIDER_DOCUMENT_UNREADABLE for a stored document that no longer reads as its kind's current shape. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "sportLeagueId",
+            "required": true,
+            "description": "The sport league whose sync the document was loaded for."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "EVENTS",
+                "FIELD",
+                "SCORES",
+                "ROSTER",
+                "BOX_SCORES"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "description": "The sync kind."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "sportEventId",
+            "required": false,
+            "description": "The event, for a kind whose documents cover one event (FIELD, SCORES, BOX_SCORES); required for those, and not read for a kind whose documents cover a Season (EVENTS, ROSTER)."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "sportLeagueSeasonId",
+            "required": false,
+            "description": "The Season, for a kind whose documents cover a Season (EVENTS, ROSTER); left out, the league's current Season. Not read for an event's kind."
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "A provider document (#3282): what a provider whose reads return loaded documents answers for one sync kind and scope. Every id is the provider's own. For the POOLMASTER provider, a slot's place, a position and a conference are named by our own keys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderDocument"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ingestion/provider-documents/sample": {
+      "get": {
+        "operationId": "getSampleProviderDocument",
+        "summary": "Get a sample provider document",
+        "tags": [
+          "Ingestion"
+        ],
+        "description": "Answers a sample document for one of a sport league's syncs (#3283), to start from where nothing has been loaded for it yet: the kind's example document in its current shape version (the example `ProviderDocument` publishes for the kind), with its header filled from the scope asked for (the provider code and provider league code the kind syncs from, and the provider's id for the Season, or the id the event is read by). Its body is example values only, named as examples; loading it unchanged is refused with 422 PROVIDER_DOCUMENT_IS_THE_SAMPLE. Asked with the same query, and the scope resolved the same way, as `getNewestProviderDocument`. 404 SPORT_LEAGUE_NOT_FOUND; SPORT_EVENT_NOT_FOUND or SPORT_LEAGUE_SEASON_NOT_FOUND for an event or Season that is not the league's. 422 SPORT_LEAGUE_NOT_SYNCED; PROVIDER_DOCUMENT_EVENT_REQUIRED for an event's kind asked with no event; PROVIDER_TAKES_NO_DOCUMENTS where the kind's provider's syncs do not start on a load; PROVIDER_DOCUMENT_SCOPE_NOT_NAMED where the Season or event has no id at the provider yet. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {

@@ -157,3 +157,11 @@ export type OneEventContestType = {
 export function coversOneEvent(contestType: ContestType): contestType is OneEventContestType {
   return MAX_EVENTS_BY_CONTEST_TYPE[contestType] === 1;
 }
+
+/**
+ * Whose window a slot's picks follow (#2016): `SLOT`, its own, for a contest picked slot by slot
+ * (pick'em and survivor weeks); `CONTEST`, the contest's one window, closing at its first covered
+ * Game, for a contest picked once (a bracket over four rounds, a field contest).
+ */
+export const PickWindowScope = { SLOT: 'SLOT', CONTEST: 'CONTEST' } as const;
+export type PickWindowScope = (typeof PickWindowScope)[keyof typeof PickWindowScope];

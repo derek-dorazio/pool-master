@@ -6,9 +6,9 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, ContestEventChangeKind, ContestStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEventChangeKind, ContestStatus, PickWindowScope, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
-import type { ContestStatusChanged, DomainEventType, SlotTiebreakerGameChange } from '../domain-events/domain-event';
+import type { ContestLocksMoved, ContestStatusChanged, DomainEventType, SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 import type { SportEventChange } from './contest-notices';
 
@@ -40,7 +40,20 @@ export const ContestEventChangedEmailsChangeSchema = z.discriminatedUnion('kind'
     seasonSlotId: z.string().min(1),
     tiebreakerGameId: z.string().min(1),
   }),
+  // When the contest's entries close on the event moved (#3440): which of its pick windows, by id.
+  // The job reads the window's lock when it runs, never a moment carried here.
+  z.object({
+    kind: z.literal(ContestEventChangeKind.LOCK_MOVED),
+    window: z.discriminatedUnion('scope', [
+      // The contest's one window on the event, for a contest picked once.
+      z.object({ scope: z.literal(PickWindowScope.CONTEST) }),
+      // One covered slot's window, for a contest picked slot by slot (18.A0).
+      z.object({ scope: z.literal(PickWindowScope.SLOT), contestSeasonSlotId: z.string().min(1) }),
+    ]),
+  }),
 ]);
+/** Which of a contest's pick windows on an event a lock-moved job tells of (#3440). */
+export type LockMovedWindow = Extract<z.infer<typeof ContestEventChangedEmailsChangeSchema>, { kind: typeof ContestEventChangeKind.LOCK_MOVED }>['window'];
 
 export const ContestEventChangedEmailsJobPayloadSchema = z.object({
   contestId: z.string().min(1),
@@ -100,6 +113,11 @@ function sportEventChangeAbout(sportEventId: string, change: ContestEventChanged
       return `${sportEventId}:${change.kind.toLowerCase()}`;
     case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
       return `${sportEventId}:tiebreaker-${change.seasonSlotId}-${change.tiebreakerGameId}`;
+    // One job waits per window: two moves before it runs send one email, at the lock as it is then.
+    case ContestEventChangeKind.LOCK_MOVED:
+      return change.window.scope === PickWindowScope.SLOT
+        ? `${sportEventId}:lock-slot-${change.window.contestSeasonSlotId}`
+        : `${sportEventId}:lock`;
   }
 }
 
@@ -132,6 +150,22 @@ export function tiebreakerGameChangedEmailsJob(
     seasonSlotId: slot.seasonSlotId,
     tiebreakerGameId: slot.tiebreakerGameId,
   };
+  return jobs.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId, sportEventId, change }, {
+    dedupeKey: `${BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS}:${contestId}:${sportEventChangeAbout(sportEventId, change)}`,
+  });
+}
+
+/**
+ * The lock-moved email's job for one pick window of a contest whose lock on the event moved
+ * (#3440), with the dedupe key above.
+ */
+export function lockMovedEmailsJob(
+  jobs: ContestEmailJobRequests,
+  contestId: string,
+  sportEventId: string,
+  window: LockMovedWindow,
+): BackgroundJobRequest {
+  const change: ContestEventChangedEmailsJobPayload['change'] = { kind: ContestEventChangeKind.LOCK_MOVED, window };
   return jobs.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, { contestId, sportEventId, change }, {
     dedupeKey: `${BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS}:${contestId}:${sportEventChangeAbout(sportEventId, change)}`,
   });
@@ -257,3 +291,20 @@ export const tellCommissionersResultsCorrectedHandler: DomainEventHandler<typeof
     { dedupeKey: `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:${event.resettleJobId}` },
   )],
 };
+
+/**
+ * "Entries now close at a new time" (#3440): when a lock that had a value moves before it passes,
+ * one job per pick window of each open or live contest on the event whose closing time it moved. A
+ * lock set for the first time tells no one: the contest's members were never told one.
+ */
+export const tellContestsLockMovedHandler: DomainEventHandler<typeof DomainEventType.CONTEST_LOCKS_MOVED> = {
+  key: 'tell-contests-lock-moved',
+  queues: [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS],
+  when: (event) => hadLockBefore(event),
+  jobs: (event, { sportEventChanged }) => sportEventChanged.lockMovedJobs(event),
+};
+
+/** Whether any lock the event names moved from one it had, rather than being set first. */
+function hadLockBefore(event: ContestLocksMoved): boolean {
+  return [...event.slotLocks, ...event.gameLocks].some((lock) => lock.previousLocksAt !== null);
+}

@@ -52,6 +52,7 @@ import {
   EmailSubjectKind,
   emailDay,
   emailSlotSet,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
 import {
@@ -223,7 +224,7 @@ export class CommissionerNotices {
       if (sportEvent === undefined) return 0;
       const about = { set, sportEvent, sportLeagueName: sportLeagueNames.get(set.sportLeagueId) ?? '' };
       // A job's run has its one league to tell.
-      const [league] = untold;
+      const league = onlyOne(untold, 'league to tell');
       // One per email sent, not per notice: a league with no active commissioner sends none.
       return templateKey === 'EVENT_COMING_UP'
         ? await this.sendComingUp(about, league, run.commissioners, await run.eventPages())

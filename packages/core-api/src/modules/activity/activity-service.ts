@@ -23,6 +23,7 @@ import {
   type BackgroundJob,
   type BackgroundJobActivityFilter,
   type EventNameFields,
+  onlyOne,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { FINISHED_BACKGROUND_JOBS_KEPT_DAYS } from '../background-jobs/background-job-retention';
@@ -132,8 +133,7 @@ export class ActivityService {
   async retried(jobId: string, requeue: BackgroundJobRequeue): Promise<ActivityJob> {
     if (requeue.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
     if (requeue.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId);
-    const [presented] = await this.present([requeue.job]);
-    return presented;
+    return onlyOne(await this.present([requeue.job]), 'presented job');
   }
 
   /**

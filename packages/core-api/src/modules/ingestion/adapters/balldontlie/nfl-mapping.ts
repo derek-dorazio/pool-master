@@ -10,7 +10,7 @@
  * league and kind of participant, so a bare number never collides with a golfer's.
  */
 
-import { ProviderEventIdKind, type Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -46,7 +46,7 @@ function toNflGamesEvent(sport: Sport, externalId: string, games: readonly NflGa
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const place = gamePlaceOf(NFL_GAMES_ENDPOINT, game);
-      return place === null ? [] : [{ place, start: times[index] }];
+      return place === null ? [] : [{ place, start: itemAt(times, index, 'game start') }];
     })),
     teams: teamsNamedBy(games.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])),
   };

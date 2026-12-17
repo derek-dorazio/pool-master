@@ -2,7 +2,7 @@
  * The root admin's League page (#1865): one sport league's syncs, events and participants, each
  * read whole and never paged.
  */
-import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason } from '@poolmaster/contract';
+import type { EventNameFields, FieldOrderBasis, ParticipantAddedBy, ParticipantType, ProviderCode, ProviderDocumentDownload, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SlotKind, SportEventReleaseAtKind, SportEventReleaseMode, SportEventStatus, SportLeagueSyncAction, SportLeagueSyncHealth, SportLeagueSyncMode, SportLeagueSyncOffReason } from '@poolmaster/contract';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
 import type { ProviderLoadExpectation } from './provider-settings';
 
@@ -36,11 +36,12 @@ export interface SportLeagueSync {
   /** How long its provider league may go between loads of it while an event is in play, in minutes (#3282); null where none is set. */
   expectedGapMinutes: number | null;
   /**
-   * Whether the last document loaded for it can be fetched from this row (#3282): its row offers
-   * a load, and the row names all the document's scope needs (a league's row does for a kind whose
-   * documents cover a Season; a kind whose documents cover one event needs an event's row).
+   * The document downloads this row offers (#3283): where its row offers a load and names all the
+   * document's scope needs (a league's row does for a kind whose documents cover a Season; a kind
+   * whose documents cover one event needs an event's row), the last loaded document once one is
+   * loaded for that scope, and a sample until then. Empty everywhere else.
    */
-  offersLastLoadedDocument: boolean;
+  documentDownloads: readonly ProviderDocumentDownload[];
   lastRun: SportLeagueSyncLastRun | null;
 }
 

@@ -2156,6 +2156,24 @@ export const SportLeagueSyncActionOrder = explicitOrder<SportLeagueSyncAction>({
 });
 
 /**
+ * A download of a provider document a sync's row offers (#3283), decided by the API from the
+ * row's scope: the last document loaded for it once one is, and a sample of its kind until then.
+ * The web shows the downloads it is sent.
+ */
+export const ProviderDocumentDownload = {
+  /** The newest document loaded for the row's scope (`getNewestProviderDocument`). */
+  LAST_LOADED: 'LAST_LOADED',
+  /** An example document of the row's kind with its header filled from the scope (`getSampleProviderDocument`). */
+  SAMPLE: 'SAMPLE',
+} as const;
+export type ProviderDocumentDownload = (typeof ProviderDocumentDownload)[keyof typeof ProviderDocumentDownload];
+/** The order the values are declared in. */
+export const ProviderDocumentDownloadOrder = explicitOrder<ProviderDocumentDownload>({
+  [ProviderDocumentDownload.LAST_LOADED]: 0,
+  [ProviderDocumentDownload.SAMPLE]: 1,
+});
+
+/**
  * Where a change of the provider some of a sport league's sync kinds read stands (#3288), as the
  * API works it out for the change's preview and refuses the change by: ready to take, a re-map
  * onto the new provider league still running, or held back by what blocks it.
@@ -3438,6 +3456,12 @@ export const ContestEventChangeKind = {
    * that guessed it, whose guess stays and reopens until the new game starts.
    */
   TIEBREAKER_GAME_CHANGED: 'TIEBREAKER_GAME_CHANGED',
+  /**
+   * When a contest's entries close moved before it passed (#3440): its lock (#3078), told while one
+   * of the contest's pick windows on the event is still open. "Event moved" (`RESCHEDULED`) then
+   * stays quiet for that contest, so its members get one email, not two.
+   */
+  LOCK_MOVED: 'LOCK_MOVED',
 } as const;
 export type ContestEventChangeKind = (typeof ContestEventChangeKind)[keyof typeof ContestEventChangeKind];
 /** The order the values are declared in. */
@@ -3445,6 +3469,7 @@ export const ContestEventChangeKindOrder = explicitOrder<ContestEventChangeKind>
   [ContestEventChangeKind.RESCHEDULED]: 0,
   [ContestEventChangeKind.CANCELLED]: 1,
   [ContestEventChangeKind.TIEBREAKER_GAME_CHANGED]: 2,
+  [ContestEventChangeKind.LOCK_MOVED]: 3,
 });
 
 /**
@@ -3495,6 +3520,8 @@ export const EmailSubjectKind = {
   EVENT_COUNTDOWN: 'EVENT_COUNTDOWN',
   /** A Season slot and the Re-settle job that told of it (#3060). */
   SLOT_RESETTLE: 'SLOT_RESETTLE',
+  /** A contest, its event, the job that told its new lock and the lock it told (#3440). */
+  CONTEST_LOCK_MOVED: 'CONTEST_LOCK_MOVED',
 } as const;
 export type EmailSubjectKind = (typeof EmailSubjectKind)[keyof typeof EmailSubjectKind];
 /** The order the values are declared in. */
@@ -3526,6 +3553,7 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
   [EmailSubjectKind.LEAGUE_PLAN_RENEWAL]: 24,
   [EmailSubjectKind.EVENT_COUNTDOWN]: 25,
   [EmailSubjectKind.SLOT_RESETTLE]: 26,
+  [EmailSubjectKind.CONTEST_LOCK_MOVED]: 27,
 });
 
 /** Why an address is on the email suppression list. */

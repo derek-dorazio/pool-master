@@ -57,7 +57,7 @@ test('a seeded event\'s field is its own tour\'s ranked players, best-ranked fir
   const chevron = store.getSnapshot('lpga-tour-2026', 'lpga-tour-2026-the-chevron-championship', 'field').contestants;
 
   assert.equal(masters[0]?.name, 'Scottie Scheffler');
-  assert.equal(masters[0]?.seed, 1);
+  assert.equal(masters[0].seed, 1);
   assert.equal(chevron[0]?.name, 'Nelly Korda');
   assert.ok(masters.length >= 150 && chevron.length >= 140);
   assert.ok(masters.every((golfer) => golfer.contestantId.startsWith('pga-tour-')));

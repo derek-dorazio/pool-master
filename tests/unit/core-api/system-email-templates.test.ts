@@ -11,7 +11,8 @@ import {
   type SystemEmailTemplateKey,
 } from '../../../packages/core-api/src/modules/email';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { ContestEventChangeKind, CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind,
+  PickWindowScope, CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
 import { EMAIL_TEMPLATE_FIXTURES } from '../../support/email-template-fixtures';
 
 const UTC = { timeZone: 'UTC' };
@@ -440,6 +441,32 @@ describe('pool-master-98i system email templates', () => {
 
     expect(text).toContain('The Masters has been rescheduled to Apr 15, 2027, 8:00 AM EDT.');
     expect(text).not.toContain('moved from');
+    // When entries close is the lock-moved email's to tell (#3440): a moved event never says picks stay open.
+    expect(text).not.toContain('stay open');
+  });
+
+  it('tells a contest\'s members when its entries now close, with the time and its zone, the event\'s day on the strip and the contest button (#3440)', () => {
+    const message = renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', {
+      ...EMAIL_TEMPLATE_FIXTURES.CONTEST_EVENT_CHANGED,
+      change: { kind: ContestEventChangeKind.LOCK_MOVED, entriesCloseAt: new Date('2027-04-14T04:00:00.000Z'), window: { scope: PickWindowScope.CONTEST } },
+    }, { timeZone: 'America/New_York' });
+
+    expect(message.subject).toBe('New entry deadline: Masters Pick 6');
+    expect(message.text).toContain('Entries close at a new time\nThe Masters (PGA Tour), Thu, Apr 15, 2027\n');
+    expect(message.text).toContain('Entries for Masters Pick 6 now close Apr 14, 2027, 12:00 AM EDT.');
+    expect(message.text).toContain('You can enter or change an entry until then.');
+    expect(message.text).toContain(`View contest: ${EMAIL_TEMPLATE_FIXTURES.CONTEST_EVENT_CHANGED.contestUrl}`);
+  });
+
+  it('names the week whose entries now close for a contest picked week by week (#3440)', () => {
+    const message = renderSystemEmailTemplate('CONTEST_EVENT_CHANGED', {
+      ...EMAIL_TEMPLATE_FIXTURES.CONTEST_EVENT_CHANGED,
+      contestName: 'Office Pick\'em',
+      change: { kind: ContestEventChangeKind.LOCK_MOVED, entriesCloseAt: new Date('2027-10-08T00:10:00.000Z'), window: { scope: PickWindowScope.SLOT, contestSeasonSlotId: 'week-5', slotName: 'Week 5' } },
+    }, UTC);
+
+    expect(message.subject).toBe('New Week 5 deadline: Office Pick\'em');
+    expect(message.text).toContain('Week 5 entries for Office Pick\'em now close Oct 8, 2027, 12:10 AM UTC.');
   });
 
   it('tells a reader with a draft entry that it won\'t count until submitted', () => {

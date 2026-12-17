@@ -78,7 +78,7 @@ async function holdingLock(holder: PrismaClient, lockSql: string, ...values: unk
 async function appWithRoutes(limits: UnitOfWorkLimits, register: (app: FastifyInstance) => void): Promise<FastifyInstance> {
   const app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
-  await app.register(unitOfWorkRoutes, { prisma: refusing, limits });
+  await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(refusing, limits) });
   register(app);
   await app.ready();
   return app;
@@ -161,7 +161,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
     const client = unitOfWorkClient(single, 'refuse');
     const app = buildTestFastify();
     app.setErrorHandler(globalErrorHandler);
-    await app.register(unitOfWorkRoutes, { prisma: client, limits: { ...ROUTE_UNIT_OF_WORK, maxWaitMs: 300 } });
+    await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(client, { ...ROUTE_UNIT_OF_WORK, maxWaitMs: 300 }) });
     app.post('/needs-a-connection', async () => ({ ok: true }));
     await app.ready();
     let release: () => void = () => undefined;

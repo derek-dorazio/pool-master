@@ -4,7 +4,7 @@
  * contest's pages open on.
  */
 import { legacyMatch, squaresGameOf } from '../../support/match-sides';
-import { ContestStatus, MatchFormat, MatchStatus, PickEmMode, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchFormat, MatchStatus, PickEmMode, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, PickWindowScope } from '@poolmaster/shared/domain';
 import {
   ContestCutoffKind,
   PickWindow,
@@ -16,7 +16,6 @@ import {
   contestCutoff,
   cutoffTiming,
   isContestPickingOver,
-  PickWindowScope,
   slotPickWindow,
 } from '../../../packages/core-api/src/modules/contests/entry-window';
 import { weekRoundSlot } from '../../support/round-slots';

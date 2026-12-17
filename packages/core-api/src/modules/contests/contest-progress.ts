@@ -1,4 +1,4 @@
-import { ContestStatus, ContestType, isPredictionContestType, MatchStatus, SeasonSlotStatus, SlotKind } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, isPredictionContestType, MatchStatus, SeasonSlotStatus, SlotKind, soleItem } from '@poolmaster/shared/domain';
 import type { Contest, ContestCoveredSlot, SportEventRoundMatch, SportEventRoundSlot } from '@poolmaster/shared/domain';
 
 /** What a live contest's progress counts: its one slot's games, or its covered slots as weeks, rounds or events. */
@@ -39,10 +39,7 @@ function countedSlots(contest: ProgressContest) {
  */
 export function slotCountedByGames(contest: ProgressContest): Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId'> | null {
   if (contest.status !== ContestStatus.ACTIVE || contest.contestType === ContestType.SQUARES || !isPredictionContestType(contest.contestType)) return null;
-  const counted = countedSlots(contest);
-  if (counted.length !== 1) return null;
-  const [only] = counted;
-  return only;
+  return soleItem(countedSlots(contest)) ?? null;
 }
 
 /**
@@ -61,8 +58,8 @@ export function describeContestProgress(contest: ProgressContest, games: readonl
   if (counted.length > 1) {
     // One competition's slots share a unit; slots that do not have no one word to count them in.
     const units = new Set(counted.map((slot) => SLOT_PROGRESS_UNIT[slot.slotKind]));
-    if (units.size !== 1) return null;
-    const [unit] = units;
+    const unit = soleItem([...units]);
+    if (unit === undefined) return null;
     return { played: counted.filter((slot) => slot.status === SeasonSlotStatus.COMPLETED).length, total: counted.length, unit };
   }
   const slot = slotCountedByGames(contest);

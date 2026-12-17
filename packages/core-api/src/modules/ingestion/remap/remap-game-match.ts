@@ -1,4 +1,4 @@
-import { calendarDayIn } from '@poolmaster/shared/domain';
+import { calendarDayIn, soleItem } from '@poolmaster/shared/domain';
 import type { RemapGame } from '@poolmaster/shared/db';
 import type { ProviderSeasonGame } from '../core/provider-interface';
 
@@ -36,7 +36,8 @@ export function matchRemapGames(ours: readonly RemapGame[], feed: readonly Provi
     const candidates = game.teamExternalIds === null || game.scheduledDate === null
       ? []
       : candidatesByKey.get(keyOf(game.teamExternalIds, calendarDayIn(game.scheduledDate, timeZone))) ?? [];
-    if (candidates.length === 1) single.push({ game, feed: candidates[0] });
+    const feed = soleItem(candidates);
+    if (feed !== undefined) single.push({ game, feed });
     else result.unmatched.push({ game, candidates: candidates.length, shared: false });
   }
   const claims = new Map<string, number>();

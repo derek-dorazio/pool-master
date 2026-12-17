@@ -7,7 +7,7 @@
  * an all-star game's week) is not synced, and the sync raises a finding for it.
  */
 
-import { ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
 import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
 
@@ -41,8 +41,7 @@ export function seasonTypeReads(request: SeasonTypeRequest | undefined, seasonTy
   if (request.list) {
     const spelled = request.spellings.filter(asked);
     if (spelled.length === 0) return [];
-    const [only] = spelled;
-    return [{ query: { [request.param]: spelled.map((spelling) => spelling.value) }, seasonType: spelled.length === 1 ? only.seasonType : null }];
+    return [{ query: { [request.param]: spelled.map((spelling) => spelling.value) }, seasonType: soleItem(spelled)?.seasonType ?? null }];
   }
   return request.spellings.filter(asked).map((spelling) => ({ query: { [request.param]: spelling.value }, seasonType: spelling.seasonType }));
 }

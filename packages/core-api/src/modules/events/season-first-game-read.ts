@@ -80,6 +80,7 @@ export class SeasonFirstGameRead {
       return 'NOT_FOUND';
     }
     const [first] = [...found].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
+    if (first === undefined) throw new Error('A week with games holds at least one game.');
     if (!first.completed) return 'WAITING';
     await this.deps.seasons.recordFirstGame(competition.sportLeagueSeasonCompetitionId, first.startsAt);
     await this.deps.findings.resolveOfSeasonSlot(subject);

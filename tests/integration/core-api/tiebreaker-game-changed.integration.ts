@@ -44,7 +44,7 @@ function app() {
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
     tiebreakers: calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobHandler }),
-    emailJobs: createContestEmailJobs(integrationAdapters(prisma), { notices, logger }),
+    emailJobs: createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger }),
     predictions: integrationPredictionService(prisma, { logger: logger, domainEvents }),
     /** Resolves once every email queued has reached the transport. */
     delivered: () => sender.drain(),

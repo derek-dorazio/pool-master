@@ -65,6 +65,7 @@ import {
   type PlatformTierProfile,
   TierSpread,
   SportEventParticipantStatus,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
@@ -804,7 +805,7 @@ export class SportEventTierService {
     })), sources);
     if (order === null) return 'NO_ORDER';
     const { ordered, decision } = order;
-    return { ordered: ordered.map((row) => row.entry), source: SOURCE_BY_BASIS[decision.basis], basis: decision.basis, firstSource: sources[0] };
+    return { ordered: ordered.map((row) => row.entry), source: SOURCE_BY_BASIS[decision.basis], basis: decision.basis, firstSource: itemAt(sources, 0, 'tier profile source') };
   }
 
   /** The event's sport league's tier profile; every league names one, so a missing one is a broken reference. */
@@ -903,10 +904,10 @@ function tierPlacements(
   const { tierIndexes, spread } = placeByLayout(profile, tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource)), requestedTierSize);
   return {
     placements: ordered.map((entry, index) => {
-      const tierIndex = tierIndexes[index];
+      const tierIndex = itemAt(tierIndexes, index, 'tier placement');
       return {
         sportEventParticipantId: entry.id,
-        sportEventSlotTierId: tierIndex === null ? null : tiers[tierIndex].id,
+        sportEventSlotTierId: tierIndex === null ? null : itemAt(tiers, tierIndex, 'tier').id,
         tierOrderIndex: index + 1,
         source,
       };

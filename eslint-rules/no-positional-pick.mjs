@@ -10,19 +10,16 @@
  * `matches`, `sides`, `seasons`, `regions` or `fieldRows`: an index with a literal (`[0]`),
  * `.at(n)` with a literal, and `[x.length - 1]`. Iterating, mapping and destructuring are not.
  *
- * Position is fine only when the order is the meaning: the first item after sorting by a
- * declared field (the earliest by `startsAt`), or the one row a nested create wrote. Such a read
- * takes `// poolmaster-allow-position: <the order it relies on>` on the line before. A marker
- * excuses one pick, the first in its statement: a second pick there needs its own reason.
+ * Where the order is the meaning, the read says so through a named pick that checks it
+ * (`packages/shared/domain/list-picks.ts`, #3153): the ends by a declared order
+ * (`firstAndLastBy`), the one item (`onlyOne`, `soleItem`), the one row a `take: 1` read holds
+ * (`atMostOne`). There is no marker: no pick is excused.
  *
  * Rule: rules/domain-model-conventions-rules.md §17 *Identify by key, never by position*
  * Why lint: `noUncheckedIndexedAccess` (#3153) makes `list[0]` possibly undefined, but whether a
  * position is being used as identity (which round, which slot) is a meaning the compiler cannot
- * see.
+ * see, and `rounds[0] ?? fallback` satisfies the type.
  */
-import { allowMarkers } from './allow-markers.mjs';
-
-const MARKER = 'poolmaster-allow-position';
 
 const DOMAIN_LISTS = new Set(['rounds', 'slots', 'phases', 'events', 'games', 'matches', 'sides', 'seasons', 'regions', 'fieldRows']);
 
@@ -45,31 +42,17 @@ function isLastIndex(node) {
 
 export default {
   meta: {
-    // The comment word that excuses a finding; scripts/check-allow-markers.mjs reads it here.
-    allowMarker: MARKER,
     type: 'problem',
     docs: { description: 'No domain item picked by array position: read the field the model gives it (slot kind, round or game number, phase).' },
     schema: [],
     messages: {
       positionalPick:
-        '{{pick}} picks a {{list}} item by its position. Read the field the model gives it (a slot kind, a round or game number, a phase, the covered slot) instead (rules/domain-model-conventions-rules.md §17). Where the order is the meaning, add "// poolmaster-allow-position: <the order it relies on>".',
-      missingReason: 'poolmaster-allow-position needs a reason: "// poolmaster-allow-position: <the order it relies on>".',
-      unusedAllow: 'This poolmaster-allow-position marker excuses nothing; delete it.',
+        '{{pick}} picks a {{list}} item by its position. Read the field the model gives it (a slot kind, a round or game number, a phase, the covered slot) instead (rules/domain-model-conventions-rules.md §17). Where the order is the meaning, read through a pick in packages/shared/domain/list-picks.ts that checks it.',
     },
   },
   create(context) {
-    const allow = allowMarkers(context, MARKER);
-    const hits = [];
-
-    // One marker excuses one pick: its reason speaks for that list only.
-    const excusedBy = new Set();
     function hit(node, list) {
-      const marker = allow.covers(node);
-      if (marker && !excusedBy.has(marker)) {
-        excusedBy.add(marker);
-        return;
-      }
-      hits.push({ node, data: { list, pick: context.sourceCode.getText(node) } });
+      context.report({ node, messageId: 'positionalPick', data: { list, pick: context.sourceCode.getText(node) } });
     }
 
     return {
@@ -85,12 +68,6 @@ export default {
         const list = listName(callee.object);
         if (!list || !DOMAIN_LISTS.has(list) || node.arguments.length !== 1 || !isNumberLiteral(node.arguments[0])) return;
         hit(node, list);
-      },
-      'Program:exit'() {
-        allow.reportUnused();
-        for (const { node, data } of hits) {
-          context.report({ node, messageId: 'positionalPick', data });
-        }
       },
     };
   },

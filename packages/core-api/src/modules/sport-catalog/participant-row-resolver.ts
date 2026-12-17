@@ -10,6 +10,7 @@
 
 import type { ParticipantMatchQuery, ParticipantProviderMappingRepository } from '@poolmaster/shared/db';
 import type { Participant } from '@poolmaster/shared/domain';
+import { soleItem } from '@poolmaster/shared/domain';
 
 /** Each candidate's feed ids by participant id: a participant's feed ids are its provider mappings' (#2040). */
 export type FeedIdsByParticipant = ReadonlyMap<string, ReadonlySet<string>>;
@@ -45,8 +46,8 @@ export async function resolveParticipantRow(
     return { resolution: 'UNRESOLVED', participant: null };
   }
   const candidates = await findCandidates(query);
-  if (candidates.length === 1) {
-    const [candidate] = candidates;
+  const candidate = soleItem(candidates);
+  if (candidate !== undefined) {
     return { resolution: 'MATCHED', participant: candidate };
   }
   return { resolution: candidates.length > 1 ? 'AMBIGUOUS' : 'UNRESOLVED', participant: null };

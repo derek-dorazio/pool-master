@@ -2344,7 +2344,7 @@ describe('EventLifecycleService — starting an event\'s contests on the ports (
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
     const jobs = integrationBackgroundJobs();
     const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
-    const emailJobs = createContestEmailJobs(integrationAdapters(), {
+    const emailJobs = createContestEmailJobs(integrationAdapters(), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }),
       notices: createContestNotices(integrationAdapters(), { tiers: integrationTiers(),
         email: emailServiceOver({ providerName: 'smtp', send }),
         appBaseUrl: 'https://app.example.test',
@@ -2441,7 +2441,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
     });
-    const emailJobs = createContestEmailJobs(integrationAdapters(), { notices, logger: fakeLogger() });
+    const emailJobs = createContestEmailJobs(integrationAdapters(), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger: fakeLogger() });
     const lifecycle = createEventLifecycleService(integrationAdapters(), { now: () => new Date(),
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
       contestSettlement: calledVia(createContestSettlementService(integrationAdapters(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }), viaJobHandler),

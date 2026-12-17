@@ -717,8 +717,9 @@ type CoveredSeasonSlotRow = {
   eventSlot: { sportEventId: string } | null;
 };
 
-function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: CoveredSeasonSlotRow): ContestCoveredSlot {
+function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: CoveredSeasonSlotRow, playOrder: number): ContestCoveredSlot {
   return {
+    playOrder,
     contestSeasonSlotId,
     seasonSlotId,
     slotDefinitionId: slot.sportLeagueCompetitionSlotId,
@@ -768,7 +769,8 @@ function mapToContest(row: {
     sportEventIds: [...new Set(seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
     coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),
     coveredSeasonSlotIds: seasonSlots.map((covered) => covered.sportLeagueSeasonCompetitionSlotId),
-    coveredSlots: seasonSlots.map(({ id, sportLeagueSeasonCompetitionSlotId, seasonSlot }) => toCoveredSlot(id, sportLeagueSeasonCompetitionSlotId, seasonSlot)),
+    // `seasonSlots` are in play order (`inPlayOrder`): each slot's place there is its play order.
+    coveredSlots: seasonSlots.map(({ id, sportLeagueSeasonCompetitionSlotId, seasonSlot }, playOrder) => toCoveredSlot(id, sportLeagueSeasonCompetitionSlotId, seasonSlot, playOrder)),
     name: row.name,
     status: row.status,
     contestType: row.contestType,

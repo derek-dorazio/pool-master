@@ -39,6 +39,7 @@ import {
   type LeaguePlan,
   type OptionalEmailCategory,
   type User,
+  itemAt,
 } from '@poolmaster/shared/domain';
 import type { EmailAboutInput, EmailSubjectByTemplate } from './email-subjects';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -255,11 +256,11 @@ export class EmailService {
         : this.options.suppressions.findSuppressedEmails(reachable.map((email) => email.recipient.recipientEmail)),
       category === undefined || userIds.length === 0 ? new Set<string>() : this.options.optOuts.findOptedOutUsers(userIds, category),
     ]);
-    const records = emails.map((email, index) => this.recordOf(templateKey, inputs[index], email, email.skipped
+    const records = emails.map((email, index) => this.recordOf(templateKey, itemAt(inputs, index, 'email input'), email, email.skipped
       ?? (suppressed.has(email.recipient.recipientEmail.toLowerCase()) ? EmailSkipReason.SUPPRESSED : undefined)
       ?? (email.recipient.recipientUserId !== undefined && optedOut.has(email.recipient.recipientUserId) ? EmailSkipReason.OPTED_OUT : undefined)));
     const states = await record(records);
-    states.forEach((state, index) => this.logRecorded(emails[index].refs, state, state.created));
+    states.forEach((state, index) => this.logRecorded(itemAt(emails, index, 'email').refs, state, state.created));
     if (states.some((state) => state.created && state.status === EmailMessageStatus.QUEUED)) this.options.onQueued?.();
     return states;
   }
