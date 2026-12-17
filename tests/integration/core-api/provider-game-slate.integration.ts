@@ -331,6 +331,23 @@ describe('Provider game slate (#1728)', () => {
     expect(moved.writeDiagnostics.summary).toMatchObject({ created: 0, updated: 1, unchanged: 1 });
   });
 
+  it('records the Games a draft\'s reloaded slate replaces as removed, holding what each was, and its new pairings as created, leaving out the game the provider no longer lists', async () => {
+    const { event, externalId, game } = await syncedWeek();
+    const { providerGames } = integrationSportEventServices();
+    const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    await sync([game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 3)]);
+
+    const dropped = await sync([game('g1', 'Bears', 'Lions', 0)]);
+
+    const rows = dropped.writeDiagnostics.rows.map(({ disposition, externalId: gameExternalId, before }) => [disposition, gameExternalId, before?.['scheduledDate']]);
+    expect(rows).toEqual(expect.arrayContaining([
+      [SyncWriteDisposition.CREATED, 'g1', undefined],
+      [SyncWriteDisposition.DELETED, 'g1', KICKOFF.toISOString()],
+      [SyncWriteDisposition.DELETED, 'g2', new Date(KICKOFF.getTime() + 3 * HOUR).toISOString()],
+    ]));
+    expect(dropped.writeDiagnostics.summary).toMatchObject({ created: 1, deleted: 2 });
+  });
+
   describe('a root admin\'s kickoff on a synced Game (#3281)', () => {
     const day = new Date('2026-11-15T00:00:00.000Z');
     const entered = new Date(KICKOFF.getTime() + HOUR);

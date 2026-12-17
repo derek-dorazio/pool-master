@@ -115,7 +115,7 @@ describe('SyncRunDialog', () => {
     ).toBeInTheDocument();
   });
 
-  it('lists each written row and opens its before-after JSON in place', async () => {
+  it('lists each written row by its display labels and opens its before-after JSON in place', async () => {
     const user = userEvent.setup();
     getProviderSyncRunMock.mockResolvedValue(detailResponse({
       writeDiagnostics: {
@@ -151,9 +151,10 @@ describe('SyncRunDialog', () => {
 
     expect(await screen.findByTestId('root-admin-sync-detail-rows')).toBeInTheDocument();
     expect(screen.getByText('Jordan Example')).toBeInTheDocument();
+    expect(screen.getAllByText('Field row')).not.toHaveLength(0);
     expect(screen.getByText('Casey Example')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'JSON for UPDATED SportEventParticipant Jordan Example' }));
+    await user.click(screen.getByRole('button', { name: 'JSON for Updated Field row Jordan Example' }));
 
     expect(screen.getByText(/"oddsToWin": 18/)).toBeInTheDocument();
     expect(screen.getByText(/"oddsToWin": 12/)).toBeInTheDocument();
