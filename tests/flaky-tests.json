@@ -1,13 +1,4 @@
 {
   "$comment": "Known flaky tests: each one a tracked defect with an open ticket and a fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*). An entry changes nothing about how its test runs. Checked by scripts/check-flaky-tests.mjs. The fix's PR removes its entry.",
-  "tests": [
-    {
-      "file": "clients/poolmaster/e2e/contest-setup-journey.e2e.ts",
-      "test": "act 3: a new member joins by the link and enters every contest through its own screen: picks and submits, joins the draw, or claims a box",
-      "ticket": 3229,
-      "firstSeen": "2026-12-14",
-      "fixBy": "2026-12-28",
-      "cause": "Once in about 23 local paired runs (beside screen-matches-api.e2e.ts, PR 3219 before its #3228 fix) a write act 3 waits on did not answer within 20 s: page.waitForResponse timed out; step, call and whether the request was sent not captured (traces were off). 26 paired runs green since the #3228 fix (ffc52f6). CI now keeps a retried test's trace for the next one."
-    }
-  ]
+  "tests": []
 }
