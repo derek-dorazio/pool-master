@@ -352,6 +352,32 @@ describe('AdminOverrideActions', () => {
     expect(calls).toEqual([['resolve', ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-2']]);
   });
 
+  it('offers a replaced Event Field ranking fill only its acknowledgement, refusing putting it back since the ranking is filled, never corrected, and acknowledges it in the admin\'s name (#3286)', async () => {
+    const replaced = record({ fact: AdminOverrideFact.FIELD_ROW_RANKING, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, subjectId: 'field-row-1', where: FIELD_ROW_ONE, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: 7 });
+    const { actions, calls } = setup(replaced, { ranking: 3, openFinding: true });
+
+    const view = await actions.get('override-1');
+    await expect(actions.putBack('override-1', { userId: 'admin-2', note: 'Mine was right.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
+    await actions.acknowledge('override-1', { userId: 'admin-2' });
+
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }]);
+    expect(calls).toEqual([['resolve', ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-2']]);
+  });
+
+  it('keeps an Event Field row\'s status correction over the feed\'s differing status, against exactly the status held (#3286)', async () => {
+    const correction = record({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: 'field-row-1', where: FIELD_ROW_ONE, heldFeedValue: SportEventParticipantStatus.ACTIVE, heldFeedValueAt: AT });
+    const { actions, calls } = setup(correction, { status: SportEventParticipantStatus.WITHDRAWN });
+
+    const view = await actions.get('override-1');
+    await actions.keep('override-1', { userId: 'admin-2', note: 'He withdrew; the feed is late.' });
+
+    expect(view.consequences).toContainEqual({ action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: SportEventParticipantStatus.ACTIVE });
+    expect(calls).toEqual([
+      ['keepOverFeed', 'override-1', SportEventParticipantStatus.ACTIVE, 'He withdrew; the feed is late.'],
+      ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+    ]);
+  });
+
   it('offers nothing on an override closed any other way, and answers 404 ADMIN_OVERRIDE_NOT_FOUND for none', async () => {
     for (const closeReason of [AdminOverrideCloseReason.FEED_AGREED, AdminOverrideCloseReason.RELEASED_BY_ADMIN, AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN]) {
       const { actions } = setup(record({ status: AdminOverrideStatus.CLOSED, closeReason, closedValue: closeReason === AdminOverrideCloseReason.FEED_AGREED ? null : stored(7) }), { periods: quarters(3), openFinding: true });

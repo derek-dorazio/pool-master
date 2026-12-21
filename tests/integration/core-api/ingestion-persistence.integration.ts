@@ -927,6 +927,47 @@ describe('IngestionPersistence', () => {
     });
   });
 
+  describe('a root admin\'s override of a field row\'s odds or status meets the feed (#3286)', () => {
+    /** A golf event synced once with one golfer the feed states no odds for, then the row written and overridden by a root admin. */
+    async function overriddenGolfer(externalId: string, write: { oddsToWin: number } | { status: SportEventParticipantStatus }, fact: AdminOverrideFact, kind: AdminOverrideKind) {
+      const prisma = getPrisma();
+      const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+      const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
+      const golfer = `ingestion-${externalId}-0`;
+      const detail = rankedFieldDetail(externalId, [rankedGolfer(golfer)]);
+      await linkedProviderEvent(prisma, { providerCode: detail.providerCode, externalId, name: ownEventName(detail), startDate: detail.startDate });
+      await persistLinked(persistence, detail);
+      const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: await eventIdOf(externalId) }, select: { id: true } });
+      const admin = (await createTestUser({ isRootAdmin: true })).user;
+      await prisma.sportEventParticipant.update({ where: { id: row.id }, data: write });
+      const override = await new PrismaAdminOverrideRepository(getAppPrisma()).open({
+        subject: { fact, subjectId: row.id }, kind, enteredByUserId: admin.id, enteredAt: new Date('2026-04-20T12:00:00.000Z'), note: 'From the tour\'s own notice.',
+      });
+      const flagged = () => prisma.providerSyncFinding.count({ where: { adminOverrideId: override.id } });
+      return { persistence, detail, golfer, override, flagged };
+    }
+    const overrideOf = (id: string) => getPrisma().adminOverride.findUniqueOrThrow({ where: { id }, select: { status: true, closeReason: true } });
+
+    it('closes an odds fill once the feed states the same odds, stored and read back as a two-place decimal, flagging nothing', async () => {
+      const { persistence, detail, golfer, override, flagged } = await overriddenGolfer('integration-odds-agrees', { oddsToWin: 12.5 }, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideKind.FILL);
+
+      await persistLinked(persistence, { ...detail, participants: [{ ...rankedGolfer(golfer), odds: { eventExternalId: detail.externalId, toWin: 12.5 } }] });
+
+      await expect(overrideOf(override.id)).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED });
+      await expect(flagged()).resolves.toBe(0);
+    });
+
+    it('closes a status correction once the feed states the same status, flagging nothing', async () => {
+      const { persistence, detail, golfer, override, flagged } = await overriddenGolfer('integration-status-agrees', { status: SportEventParticipantStatus.WITHDRAWN }, AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideKind.CORRECTION);
+
+      await persistLinked(persistence, { ...detail, participants: [{ ...rankedGolfer(golfer), status: SportEventParticipantStatus.WITHDRAWN }] });
+
+      await expect(overrideOf(override.id)).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED });
+      await expect(flagged()).resolves.toBe(0);
+    });
+  });
+
   describe('the field sync\'s writes leave another event\'s rows alone', () => {
     /** Two synced one-golfer fields: the write runs on A's, B's is the neighbour. */
     async function twoFields(write: string) {

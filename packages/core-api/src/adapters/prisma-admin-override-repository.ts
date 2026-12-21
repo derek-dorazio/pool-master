@@ -11,6 +11,7 @@ import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, StandingAdminOverrideOfEvent } from '@poolmaster/shared/db';
 import {
+  ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
   adminOverrideSubjectKeyOf,
   AdminOverrideSubject,
@@ -30,6 +31,13 @@ import {
 import { toJsonValue } from './prisma-json-value';
 import { eventNameIn, eventNamesOf } from './event-names';
 
+/** Each subject's key and where it reads its location from: a new subject does not compile without one. */
+const SUBJECT_SELECTS = {
+  [AdminOverrideSubject.GAME]: { game: { select: { sportEventId: true } } },
+  [AdminOverrideSubject.GAME_SIDE]: { sideResult: { select: { sportEventRoundMatchGameId: true, side: { select: { sideNumber: true } }, game: { select: { sportEventId: true } } } } },
+  [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { select: { sportEventId: true } } },
+} as const satisfies { readonly [Subject in AdminOverrideSubject]: Prisma.AdminOverrideSelect };
+
 const STANDING_SELECT = {
   id: true,
   fact: true,
@@ -44,10 +52,10 @@ const STANDING_SELECT = {
   keptAgainstFeedValue: true,
   heldFeedValue: true,
   heldFeedValueAt: true,
-  // Where its value is, by whichever subject key is set: each subject's event, and a side's Game and number.
-  game: { select: { sportEventId: true } },
-  sideResult: { select: { sportEventRoundMatchGameId: true, side: { select: { sideNumber: true } }, game: { select: { sportEventId: true } } } },
-  fieldRow: { select: { sportEventId: true } },
+  // Where its value is, through each subject's key: each subject's event, and a side's Game and number.
+  ...SUBJECT_SELECTS[AdminOverrideSubject.GAME],
+  ...SUBJECT_SELECTS[AdminOverrideSubject.GAME_SIDE],
+  ...SUBJECT_SELECTS[AdminOverrideSubject.FIELD_ROW],
 } as const satisfies Prisma.AdminOverrideSelect;
 
 type StandingRow = Prisma.AdminOverrideGetPayload<{ select: typeof STANDING_SELECT }>;
@@ -145,8 +153,14 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
   async standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]> {
     if (facts.length === 0) return [];
     const ofLeague = { eventSlot: { sportEvent: { sportLeagueId } } } as const satisfies Prisma.SportEventRoundMatchGameWhereInput;
+    // Each subject's way to its league: a new subject does not compile without one.
+    const subjectsOfLeague = {
+      [AdminOverrideSubject.GAME]: { game: ofLeague },
+      [AdminOverrideSubject.GAME_SIDE]: { sideResult: { game: ofLeague } },
+      [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { sportEvent: { sportLeagueId } } },
+    } as const satisfies { readonly [Subject in AdminOverrideSubject]: Prisma.AdminOverrideWhereInput };
     const rows = await this.prisma.adminOverride.findMany({
-      where: { ...STANDING, fact: { in: [...facts] }, OR: [{ game: ofLeague }, { sideResult: { game: ofLeague } }, { fieldRow: { sportEvent: { sportLeagueId } } }] },
+      where: { ...STANDING, fact: { in: [...facts] }, OR: Object.values(subjectsOfLeague) },
       select: STANDING_SELECT,
       orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
     });
@@ -276,27 +290,40 @@ function toRecord(row: RecordRow): AdminOverrideRecord {
   return { ...subjectFieldsOf(row), status: row.status, enteredBy: row.enteredBy, closeReason: row.closeReason, closedValue: row.closedValue };
 }
 
-/** Where an override's value is, from whichever subject key is set: the database holds that exactly one is. */
-function locationOf(row: StandingRow): AdminOverrideLocation {
-  if (row.game !== null && row.sportEventRoundMatchGameId !== null) return { subject: AdminOverrideSubject.GAME, sportEventId: row.game.sportEventId, gameId: row.sportEventRoundMatchGameId };
-  if (row.sideResult !== null) {
-    return { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: row.sideResult.game.sportEventId, gameId: row.sideResult.sportEventRoundMatchGameId, sideNumber: row.sideResult.side.sideNumber };
-  }
-  if (row.fieldRow !== null && row.sportEventParticipantId !== null) {
-    return { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: row.fieldRow.sportEventId, sportEventParticipantId: row.sportEventParticipantId };
-  }
-  throw new Error(`Override ${row.id} names no subject.`);
-}
+/** An override's location of one kind of subject. */
+type LocationOf<Subject extends AdminOverrideSubject> = Extract<AdminOverrideLocation, { subject: Subject }>;
 
+/**
+ * Each subject's key on a row and its location, read through that subject's own key: the table is
+ * exhaustive over the subjects, so a new subject does not compile without one. A row whose fact's
+ * subject key is empty is a broken row (the database pairs each fact with its key), never a skip.
+ */
+const SUBJECT_LOCATIONS: { readonly [Subject in AdminOverrideSubject]: (row: StandingRow) => { subjectId: string; where: LocationOf<Subject> } | null } = {
+  [AdminOverrideSubject.GAME]: (row) => (row.game === null || row.sportEventRoundMatchGameId === null ? null : {
+    subjectId: row.sportEventRoundMatchGameId,
+    where: { subject: AdminOverrideSubject.GAME, sportEventId: row.game.sportEventId, gameId: row.sportEventRoundMatchGameId },
+  }),
+  [AdminOverrideSubject.GAME_SIDE]: (row) => (row.sideResult === null || row.sportEventRoundMatchGameSideResultId === null ? null : {
+    subjectId: row.sportEventRoundMatchGameSideResultId,
+    where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: row.sideResult.game.sportEventId, gameId: row.sideResult.sportEventRoundMatchGameId, sideNumber: row.sideResult.side.sideNumber },
+  }),
+  [AdminOverrideSubject.FIELD_ROW]: (row) => (row.fieldRow === null || row.sportEventParticipantId === null ? null : {
+    subjectId: row.sportEventParticipantId,
+    where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: row.fieldRow.sportEventId, sportEventParticipantId: row.sportEventParticipantId },
+  }),
+};
+
+/** The override's fields as the domain reads them, its subject the one its fact is keyed by. */
 function subjectFieldsOf(row: StandingRow): Omit<StandingAdminOverride, 'status'> {
-  const subjectId = row.sportEventRoundMatchGameId ?? row.sportEventRoundMatchGameSideResultId ?? row.sportEventParticipantId;
-  if (subjectId === null) throw new Error(`Override ${row.id} names no subject.`);
+  const subject = ADMIN_OVERRIDE_FACT_SUBJECTS[row.fact];
+  const located = SUBJECT_LOCATIONS[subject](row);
+  if (located === null) throw new Error(`Override ${row.id} of ${row.fact} has no ${subject} key.`);
   return {
     id: row.id,
     fact: row.fact,
     kind: row.kind,
-    subjectId,
-    where: locationOf(row),
+    subjectId: located.subjectId,
+    where: located.where,
     enteredByUserId: row.enteredByUserId,
     enteredAt: row.enteredAt,
     note: row.note,

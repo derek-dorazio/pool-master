@@ -306,10 +306,10 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     expect(updateEventParticipantsMock).not.toHaveBeenCalled();
   });
 
-  it('asks why before a status move on a synced event, whose feed sets the status, and sends the note with the move', async () => {
-    seed();
+  it('asks why before a status move on an event that is not a test event, even one no feed syncs, and sends the note with the move', async () => {
+    seed({ tournament: { isTestData: false } });
     setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-rory', consequence: null } });
-    renderPage({ isSynced: true });
+    renderPage();
 
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
     await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
@@ -464,7 +464,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
   });
 
   it('offers no Edit on a released synced event, where nothing the dialog corrects is open, but still offers the API\'s status moves', async () => {
-    seed({ tournament: { status: 'IN_PROGRESS' } });
+    seed({ tournament: { status: 'IN_PROGRESS', isTestData: false } });
     renderPage({ isSynced: true });
 
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');

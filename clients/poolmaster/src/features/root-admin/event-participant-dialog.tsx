@@ -78,20 +78,22 @@ export function EventParticipantDialog({
   const preferences = useDisplayPreferences();
   const { entry } = row;
   const [statusTarget, setStatusTarget] = useState<MoveStatus | null>(null);
-  // On an event a feed syncs, a status move is a correction of the feed's and says why (#3286).
+  // On any event but a test event, a status move is a root admin's override and says why (#3286):
+  // the API decides which by the event's test flag, and the dialog reads that same flag.
+  const noteRequired = !event.isTestData;
   const [statusNote, setStatusNote] = useState('');
   const statusNoteText = formText().parse(statusNote);
   const statusMoves = useEventParticipantStatusMovesQuery(event.id, entry.id);
   // Each move's consequence by the status it sets: the confirm shows the one chosen.
   const consequenceOf = new Map((statusMoves.data ?? []).map((each) => [each.toStatus, each]));
   const consequence = statusTarget === null ? undefined : consequenceOf.get(statusTarget);
-  const editable: ParticipantEditable = { tierAndPrice: tierAndPriceEditable, orderValues: !isSynced };
+  const editable: ParticipantEditable = { tierAndPrice: tierAndPriceEditable, orderValues: event.isTestData };
   const current = participantValuesOf(entry, tiers);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
   const invalidates = fieldWriteKeys(event.id);
 
-  // The dialog edits the rank and seed only on an event no feed syncs, which needs no note (#3286).
+  // The dialog edits the rank and seed only on a test event, which needs no note (#3286).
   const patchField = async (patch: EventFieldPatch) => {
     await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch], note: null } });
   };
@@ -108,7 +110,7 @@ export function EventParticipantDialog({
 
   const statusMutation = useInvalidatingMutation({
     mutationFn: async (toStatus: MoveStatus) => {
-      await setEventParticipantStatus({ path: { eventId: event.id, sportEventParticipantId: entry.id }, body: { toStatus, note: isSynced ? statusNoteText : null } });
+      await setEventParticipantStatus({ path: { eventId: event.id, sportEventParticipantId: entry.id }, body: { toStatus, note: noteRequired ? statusNoteText : null } });
     },
     invalidates,
     onSuccess: () => setStatusTarget(null),
@@ -208,7 +210,7 @@ export function EventParticipantDialog({
         confirmTestId={`${testId}-status-confirm`}
         description={<span data-testid={`${testId}-status-consequence`}>{consequenceText(statusMoves, consequence)}</span>}
         error={statusMutation.isError ? extractErrorMessage(statusMutation.error, { fallback: 'The change was rejected.' }) : undefined}
-        isConfirmDisabled={consequence === undefined || statusMoves.isFetching || statusMoves.isError || (isSynced && statusNoteText === '')}
+        isConfirmDisabled={consequence === undefined || statusMoves.isFetching || statusMoves.isError || (noteRequired && statusNoteText === '')}
         isPending={statusMutation.isPending}
         onCancel={() => setStatusTarget(null)}
         onConfirm={() => statusTarget && statusMutation.mutate(statusTarget)}
@@ -217,8 +219,8 @@ export function EventParticipantDialog({
         testId={`${testId}-status-modal`}
         title={statusTarget ? FIELD_ROW_STATUS_WORDS[statusTarget].title(row.name) : ''}
       >
-        {isSynced ? (
-          <FormField help="The feed sets this status, so your change is kept as a correction until the feed agrees or you remove it." label="Why you are changing it">
+        {noteRequired ? (
+          <FormField help="This is not a test event, so your change is kept as a correction until the feed agrees or you remove it." label="Why you are changing it">
             <Textarea data-testid={`${testId}-status-note`} onChange={(change) => setStatusNote(change.target.value)} rows={3} value={statusNote} />
           </FormField>
         ) : null}
