@@ -10,7 +10,7 @@ import type { AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-ove
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
-import { sideFinalScoreOf, sidePeriodScoresOf } from './game-side-line-entry';
+import { sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;

@@ -125,6 +125,14 @@ describe('GameSideLineEntry', () => {
     expect(opened).toEqual([]);
   });
 
+  it('refuses a line of periods alone that the side already holds with 409 ADMIN_OVERRIDE_SAME_AS_FEED, naming the periods', async () => {
+    const { enter, saveSideLine } = entry({ before: { firstPeriod: 3, score: null } });
+
+    await expect(enter({ periodScores: PERIODS })).rejects.toThrow(/already holds that set of period scores/);
+
+    expect(saveSideLine).not.toHaveBeenCalled();
+  });
+
   it('refuses a synced line with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED before saving anything', async () => {
     const { enter, saveSideLine } = entry();
 

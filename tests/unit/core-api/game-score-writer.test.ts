@@ -1,6 +1,6 @@
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SyncWriteSubject, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -875,6 +875,80 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
 
     expect(periodsOf(applySync)).toEqual([['m1-g1', [[HOME_SIDE, []], [AWAY_SIDE, []]]]]);
     expect(result.gameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
+  });
+
+  describe('a side whose final score a root admin entered (#3284)', () => {
+    /** A root admin's correction of one side's final in the first match's Game. */
+    const correctionOf = (sideNumber: number) => standingOverrideOn('m1-g1', {
+      id: `final-side-${String(sideNumber)}`, fact: AdminOverrideFact.GAME_SIDE_SCORE, kind: AdminOverrideKind.CORRECTION, subjectId: `side-result-${String(sideNumber)}`, sideNumber,
+    });
+    const effectsOf = (applySync: ReturnType<typeof writer>['applySync']) => applySync.mock.calls.flatMap(([sync]) => sync.enterableFacts?.overrideEffects ?? []);
+    const heldScore = (score: number) => ({ overrideId: `final-side-${String(HOME_SIDE)}`, effect: 'HOLD', heldFeedValue: { score, shootoutScore: null }, reopens: false });
+
+    it('keeps the admin\'s score of a side in a game in play while the feed\'s differs, writes the other side\'s, holds the feed\'s out and flags it', async () => {
+      const matches = bracket();
+      matches[0] = linked(matches[0], 'g1', { status: MatchStatus.IN_PROGRESS, homeScore: 20, awayScore: 3 });
+      const { deps, applySync } = writer(matches, [], [], [correctionOf(HOME_SIDE)]);
+
+      const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS)]);
+
+      expect(scoresOf(applySync).map(([, , sides]) => sides)).toEqual([[[10, expect.anything()], [20, expect.anything()]]]);
+      expect(effectsOf(applySync)).toEqual([heldScore(14)]);
+      expect(result.overrideFlags).toEqual([{ overrideId: `final-side-${String(HOME_SIDE)}`, flag: AutoWriteFlag.FEED_DISAGREES }]);
+      expect(result.writeDiagnostics.rows.filter((row) => row.entityType === SyncWriteSubject.ADMIN_OVERRIDE)).toEqual([expect.objectContaining({ disposition: 'HELD', before: { sideScore: { score: 20, shootoutScore: null } }, after: { sideScore: { score: 14, shootoutScore: null } } })]);
+    });
+
+    it('replaces a fill of a side\'s score with the feed\'s differing one in a game in play, closing it with the score it held and flagging the replaced fill', async () => {
+      const matches = bracket();
+      matches[0] = linked(matches[0], 'g1', { status: MatchStatus.IN_PROGRESS, homeScore: 20, awayScore: 3 });
+      const fill = standingOverrideOn('m1-g1', { id: 'final-fill', fact: AdminOverrideFact.GAME_SIDE_SCORE, kind: AdminOverrideKind.FILL, subjectId: 'side-result-2', sideNumber: HOME_SIDE });
+      const { deps, applySync } = writer(matches, [], [], [fill]);
+
+      const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS)]);
+
+      expect(scoresOf(applySync).map(([, , sides]) => sides)).toEqual([[[10, expect.anything()], [14, expect.anything()]]]);
+      expect(effectsOf(applySync)).toEqual([{ overrideId: 'final-fill', effect: 'CLOSE', reason: 'FEED_STATED', closedValue: { score: 20, shootoutScore: null } }]);
+      expect(result.overrideFlags).toEqual([{ overrideId: 'final-fill', flag: AutoWriteFlag.FILL_REPLACED }]);
+    });
+
+    it('closes a corrected score as agreed, raising nothing, once the feed sends the admin\'s score; and records nothing again for a held feed score the run repeats', async () => {
+      const agreeing = bracket();
+      agreeing[0] = linked(agreeing[0], 'g1', { status: MatchStatus.IN_PROGRESS, homeScore: 14, awayScore: 10 });
+      const agreed = writer(agreeing, [], [], [correctionOf(HOME_SIDE)]);
+      const repeating = bracket();
+      repeating[0] = linked(repeating[0], 'g1', { status: MatchStatus.IN_PROGRESS, homeScore: 20, awayScore: 10 });
+      const held = standingOverrideOn('m1-g1', { id: `final-side-${String(HOME_SIDE)}`, fact: AdminOverrideFact.GAME_SIDE_SCORE, kind: AdminOverrideKind.CORRECTION, subjectId: 'side-result-2', sideNumber: HOME_SIDE, heldFeedValue: { score: 14, shootoutScore: null }, heldFeedValueAt: NOW });
+      const repeated = writer(repeating, [], [], [held]);
+
+      const [agreedResult, repeatedResult] = [await writeGameScores(agreed.deps, EVENT, [game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS)]), await writeGameScores(repeated.deps, EVENT, [game('g1', 'KC', 'BUF', 14, 10, ProviderGameState.IN_PROGRESS)])];
+
+      expect(effectsOf(agreed.applySync)).toEqual([{ overrideId: `final-side-${String(HOME_SIDE)}`, effect: 'CLOSE', reason: 'FEED_AGREED', closedValue: null }]);
+      expect([agreedResult.overrideFlags, agreedResult.closedOverrideIds]).toEqual([[], [`final-side-${String(HOME_SIDE)}`]]);
+      expect(effectsOf(repeated.applySync)).toEqual([]);
+      expect(repeatedResult.overrideFlags).toEqual([{ overrideId: `final-side-${String(HOME_SIDE)}`, flag: AutoWriteFlag.FEED_DISAGREES }]);
+    });
+
+    it('decides a final on the admin\'s score that stands, and carries the held feed score to the result writer with the result', async () => {
+      const matches = bracket();
+      matches[0] = linked(matches[0], 'g1', { status: MatchStatus.IN_PROGRESS, homeScore: 20, awayScore: 24 });
+      const { deps, recordResult } = writer(matches, [], [], [correctionOf(HOME_SIDE)]);
+
+      await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
+
+      expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 20, awayScore: 24 }), { ...FED, overrideEffects: [heldScore(27)] });
+    });
+
+    it('writes no result for a final whose standing scores the match already holds, but still holds the feed\'s score out on the override', async () => {
+      const matches = bracket();
+      matches[0] = linked(matches[0], 'g1', { status: MatchStatus.COMPLETED, winnerSide: MatchSide.AWAY, homeScore: 20, awayScore: 24 });
+      const { deps, recordResult, applySync } = writer(matches, [], [], [correctionOf(HOME_SIDE)]);
+
+      const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
+
+      expect(recordResult).not.toHaveBeenCalled();
+      expect(effectsOf(applySync)).toEqual([heldScore(27)]);
+      expect(result.overrideFlags).toEqual([{ overrideId: `final-side-${String(HOME_SIDE)}`, flag: AutoWriteFlag.FEED_DISAGREES }]);
+    });
   });
 
   describe('a side whose periods a root admin entered (#3281)', () => {

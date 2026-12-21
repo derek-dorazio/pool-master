@@ -2,9 +2,9 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { testDomainEvents } from '../../support/domain-events';
 import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-facts';
 import { expect, jest } from '@jest/globals';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -1376,7 +1376,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     });
     const [match] = await matches.findBySportEvent(event.id);
     const game = expectDefined(match.games.at(0));
-    return { event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, asked, settlement };
+    return { store, event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, asked, settlement };
   }
 
   it('writes only the side named while the game is played, raising nothing about a settled slot and saying the event\'s results changed', async () => {
@@ -1424,5 +1424,88 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     expect(await decided.service.sidePeriodScoresResettle(await decidedMatch(decided), decided.game.id)).toBe(true);
     expect(decided.asked).toEqual([[decided.event.id, [], [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }]]]);
     expect(await unsettled.service.sidePeriodScoresResettle(await decidedMatch(unsettled), unsettled.game.id)).toBe(false);
+  });
+
+  it('says a side\'s final settles again only once its single game is decided, asking by the game\'s slot, and not while it is played (#3284)', async () => {
+    const played = await weekWithSettledSlots(true);
+    const decided = await weekWithSettledSlots(true);
+    await decided.homeAway.recordResult(decided.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
+    const decidedMatch = expectDefined((await decided.matches.findBySportEvent(decided.event.id)).find((each) => each.id === decided.match.id));
+
+    expect(await played.service.sideFinalResettles(played.match, played.game.id)).toBe(false);
+    expect(played.asked).toEqual([]);
+    expect(await decided.service.sideFinalResettles(decidedMatch, decided.game.id)).toBe(true);
+    expect(decided.asked).toEqual([[decided.event.id, [decided.match.slot.seasonSlotId], [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }]]]);
+  });
+
+  it('says a side\'s final in a series settles again only once that Game is decided, asking by the Game alone (#3284)', async () => {
+    const { event, service, match, game, asked } = await weekWithSettledSlots(true);
+    const series = { ...match, slot: { ...match.slot, seriesGames: 7 } };
+    const decidedGame = { ...series, games: series.games.map((each) => (each.id === game.id ? { ...each, status: MatchStatus.COMPLETED } : each)) };
+
+    expect(await service.sideFinalResettles(series, game.id)).toBe(false);
+    expect(asked).toEqual([]);
+    expect(await service.sideFinalResettles(decidedGame, game.id)).toBe(true);
+    expect(asked).toEqual([[event.id, [], [expect.objectContaining({ id: game.id })]]]);
+  });
+
+  it('refuses periods its Game does not keep with 422 MATCH_PERIOD_INVALID, writing nothing: a shoot-out among them, a period sent twice, a slot with no periods, or a walkover (#3284)', async () => {
+    const { store, event, service, match, game, saveGamePeriodScores } = await weekWithSettledSlots(false);
+    const line = (periodScores: GamePeriodScore[]) => service.saveSideLine(event.id, game.id, 1, { periodScores }, ADMIN_SOURCE);
+    const refused = { code: 'MATCH_PERIOD_INVALID', statusCode: 422 };
+
+    await expect(line([{ kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: 4 }])).rejects.toMatchObject(refused);
+    await expect(line([...QUARTER_ONE, ...QUARTER_ONE])).rejects.toMatchObject(refused);
+    const row = expectDefined(store.matchRows.find((each) => each.id === match.id));
+    row.status = MatchStatus.COMPLETED;
+    row.ending = MatchEnding.WALKOVER;
+    await expect(line(QUARTER_ONE)).rejects.toThrow(/walkover/);
+    row.slot = { ...row.slot, periods: null };
+    await expect(line(QUARTER_ONE)).rejects.toThrow(/keeps no score by period/);
+    expect(saveGamePeriodScores).not.toHaveBeenCalled();
+  });
+
+  it('clears a side\'s final with none through the Game\'s score write, its status kept (#3284)', async () => {
+    const { store, event, game } = await weekWithSettledSlots(false);
+    const written: unknown[] = [];
+    const games: MatchResultServiceDeps['games'] = { applySync: (sync) => { written.push(sync.scores.map((score) => score.sides.map((side) => [side.sideNumber, side.score]))); return Promise.resolve(); } };
+    const clearing = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games, domainEvents: testDomainEvents(), now: () => AS_OF });
+
+    await clearing.saveSideFinal(event.id, game.id, 1, null, ADMIN_SOURCE);
+
+    expect(written).toEqual([[[[1, null], [2, null]]]]);
+  });
+
+  it('raises a decided series Game\'s changed final for its settled slot and decides it again, written as the Game\'s score (#3284)', async () => {
+    const { store, event, service, match, game, raised, settlement } = await weekWithSettledSlots(true);
+    const row = expectDefined(store.matchRows.find((each) => each.id === match.id));
+    row.slot = { ...row.slot, seriesGames: 7 };
+    row.games = row.games.map((each) => (each.id === game.id ? { ...each, status: MatchStatus.COMPLETED } : each));
+
+    await service.saveSideFinal(event.id, game.id, 1, { score: 3, shootoutScore: null }, ADMIN_SOURCE);
+
+    expect(raised).toEqual([[event.id, [], [expect.objectContaining({ id: game.id })]]]);
+    expect(settlement.domainEvents.collected.filter((each) => each.type === DomainEventType.MATCH_GAME_DECIDED)).toHaveLength(1);
+  });
+
+  it('refuses a side\'s line for a Game the event does not hold, or a side its match does not have, with 404 BRACKET_MATCH_NOT_FOUND, writing nothing (#3284)', async () => {
+    const { event, service, game, saveGamePeriodScores } = await weekWithSettledSlots(false);
+
+    await expect(service.saveSideLine(event.id, 'no-such-game', 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(service.saveSideLine(event.id, game.id, 3, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    expect(saveGamePeriodScores).not.toHaveBeenCalled();
+  });
+});
+
+describe('winnerOfSides (#3284)', () => {
+  const side = (sideNumber: number, score: number | null, shootoutScore: number | null = null) => ({ sideNumber, score, shootoutScore });
+
+  it('names the higher score, a level score\'s higher shoot-out, and no one when level with no shoot-out, a score missing or a side missing', () => {
+    expect(winnerOfSides([side(1, 20), side(2, 24)])).toBe(2);
+    expect(winnerOfSides([side(1, 1, 5), side(2, 1, 4)])).toBe(1);
+    expect(winnerOfSides([side(1, 1, 4), side(2, 1, 4)])).toBeNull();
+    expect(winnerOfSides([side(1, 17), side(2, 17)])).toBeNull();
+    expect(winnerOfSides([side(1, null), side(2, 3)])).toBeNull();
+    expect(winnerOfSides([side(1, 3)])).toBeNull();
   });
 });

@@ -95,7 +95,7 @@ import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult } from '../../ingestion/core/score-publisher';
 import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
-import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { holdsResult, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
@@ -539,8 +539,7 @@ function decideSideScores(
   const decided = sides.map((side) => {
     const override = standingOf(AdminOverrideFact.GAME_SIDE_SCORE, gameId, side.sideNumber);
     if (override === null) return side;
-    const storedScore = stored === null ? null : storedGameScoreOf(stored, side.sideNumber);
-    const held = storedScore === null || stored === null ? null : { score: storedScore, shootoutScore: shootoutScoreOf(stored, side.sideNumber) };
+    const held = stored === null ? null : sideFinalScoreOf(stored, side.sideNumber);
     const incoming = side.score === null ? null : { score: side.score, shootoutScore: side.shootoutScore };
     const outcome = decideAutoWrite(SIDE_SCORE, override, held, incoming);
     if (outcome.effect !== null) outcomes.effects.push(outcome.effect);

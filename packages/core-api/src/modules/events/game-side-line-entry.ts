@@ -12,10 +12,10 @@
 import { testDataSourceOf } from './test-data-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { adminOverrideSubjectOf, AdminOverrideFact, PeriodKind, shootoutScoreOf, type FactSource, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { adminOverrideSubjectOf, AdminOverrideFact, type FactSource, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
-import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore } from '../admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import type { MatchResultService, SideLineWrite } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
 
@@ -32,18 +32,6 @@ export interface GameSideLineEntryDeps {
   entries: Pick<AdminOverrideEntries, 'record'>;
   now: Clock;
   logger?: FastifyBaseLogger;
-}
-
-/** A side's periods of play as the Game holds them, its shoot-out not being one; none played is no value. */
-export function sidePeriodScoresOf(game: SportEventRoundMatchGame, sideNumber: number): SidePeriodScore[] | null {
-  const played = (game.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
-  return played.length === 0 ? null : played;
-}
-
-/** A side's final score as the Game holds it, with its shoot-out kicks; none while it has no score. */
-export function sideFinalScoreOf(game: SportEventRoundMatchGame, sideNumber: number): SideFinalScore | null {
-  const score = game.sideResults.find((result) => result.sideNumber === sideNumber)?.score ?? null;
-  return score === null ? null : { score, shootoutScore: shootoutScoreOf(game, sideNumber) };
 }
 
 /** One value of the line the admin's entry decided on: the fact, and what the decision found. */

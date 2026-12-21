@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, gameScoreOf, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, shootoutScoreOf, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -167,4 +167,16 @@ export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' |
   const actions = providerSyncFindingActions(finding);
   if (finding.adminOverride === null || ADMIN_OVERRIDE_FACT_POLICIES[finding.adminOverride.fact].policy === AdminOverridePolicy.CORRECT) return actions;
   return actions.filter((action) => action !== ProviderSyncFindingAction.PUT_VALUE_BACK);
+}
+
+/** A side's periods of play as the Game holds them, its shoot-out not being one; none played is no value. */
+export function sidePeriodScoresOf(game: Pick<SportEventRoundMatchGame, 'sideResults'>, sideNumber: number): SidePeriodScore[] | null {
+  const played = (game.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
+  return played.length === 0 ? null : played;
+}
+
+/** A side's final score as the Game holds it, with its shoot-out kicks; none while it has no score. */
+export function sideFinalScoreOf(game: Pick<SportEventRoundMatchGame, 'sideResults'>, sideNumber: number): SideFinalScore | null {
+  const score = gameScoreOf(game, sideNumber);
+  return score === null ? null : { score, shootoutScore: shootoutScoreOf(game, sideNumber) };
 }
