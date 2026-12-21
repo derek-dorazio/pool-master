@@ -301,9 +301,29 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
     await waitFor(() => expect(setEventParticipantStatusMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'evt-1', sportEventParticipantId: 'sep-rory' },
-      body: { toStatus: 'WITHDRAWN' },
+      body: { toStatus: 'WITHDRAWN', note: null },
     })));
     expect(updateEventParticipantsMock).not.toHaveBeenCalled();
+  });
+
+  it('asks why before a status move on a synced event, whose feed sets the status, and sends the note with the move', async () => {
+    seed();
+    setEventParticipantStatusMock.mockResolvedValue({ data: { sportEventParticipantId: 'sep-rory', consequence: null } });
+    renderPage({ isSynced: true });
+
+    const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
+    await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
+    await userEvent.click(await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
+    await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent('withdrawn'));
+    expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeDisabled();
+    await userEvent.type(screen.getByTestId('root-admin-event-participant-dialog-status-note'), 'He withdrew on the tee.');
+    await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-confirm')).toBeEnabled());
+    await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-confirm'));
+
+    await waitFor(() => expect(setEventParticipantStatusMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { eventId: 'evt-1', sportEventParticipantId: 'sep-rory' },
+      body: { toStatus: 'WITHDRAWN', note: 'He withdrew on the tee.' },
+    })));
   });
 
   it('reads the moves again when the confirm opens, so it says what the move does now', async () => {
@@ -371,7 +391,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
     await waitFor(() => expect(updateEventParticipantsMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'evt-1' },
-      body: { participants: [{ sportEventParticipantId: 'sep-rory', price: 8000, tierKey: 'TIER_2' }] },
+      body: { participants: [{ sportEventParticipantId: 'sep-rory', price: 8000, tierKey: 'TIER_2' }], note: null },
     })));
     expect(updateEventParticipantsMock).toHaveBeenCalledTimes(1);
     expect(replaceEventSlotTierAssignmentsMock).not.toHaveBeenCalled();
@@ -518,7 +538,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
     await waitFor(() => expect(setEventParticipantStatusMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { eventId: 'evt-1', sportEventParticipantId: 'sep-out' },
-      body: { toStatus: 'ACTIVE' },
+      body: { toStatus: 'ACTIVE', note: null },
     })));
   });
 

@@ -22,10 +22,12 @@ import {
   Input,
   LoadingState,
   Select,
+  Textarea,
   useDisplayPreferences,
   type Fact,
 } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
+import { formText } from '@/features/shared/ui/form-text';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { fieldOutLabel } from './event-field-columns';
@@ -76,6 +78,9 @@ export function EventParticipantDialog({
   const preferences = useDisplayPreferences();
   const { entry } = row;
   const [statusTarget, setStatusTarget] = useState<MoveStatus | null>(null);
+  // On an event a feed syncs, a status move is a correction of the feed's and says why (#3286).
+  const [statusNote, setStatusNote] = useState('');
+  const statusNoteText = formText().parse(statusNote);
   const statusMoves = useEventParticipantStatusMovesQuery(event.id, entry.id);
   // Each move's consequence by the status it sets: the confirm shows the one chosen.
   const consequenceOf = new Map((statusMoves.data ?? []).map((each) => [each.toStatus, each]));
@@ -86,8 +91,9 @@ export function EventParticipantDialog({
   const dialog = useDetailEditDialog(form, current, onClose);
   const invalidates = fieldWriteKeys(event.id);
 
+  // The dialog edits the rank and seed only on an event no feed syncs, which needs no note (#3286).
   const patchField = async (patch: EventFieldPatch) => {
-    await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch] } });
+    await updateEventParticipants({ path: { eventId: event.id }, body: { participants: [patch], note: null } });
   };
 
   const saveMutation = useInvalidatingMutation({
@@ -102,7 +108,7 @@ export function EventParticipantDialog({
 
   const statusMutation = useInvalidatingMutation({
     mutationFn: async (toStatus: MoveStatus) => {
-      await setEventParticipantStatus({ path: { eventId: event.id, sportEventParticipantId: entry.id }, body: { toStatus } });
+      await setEventParticipantStatus({ path: { eventId: event.id, sportEventParticipantId: entry.id }, body: { toStatus, note: isSynced ? statusNoteText : null } });
     },
     invalidates,
     onSuccess: () => setStatusTarget(null),
@@ -110,6 +116,7 @@ export function EventParticipantDialog({
   });
   const openStatus = (toStatus: MoveStatus) => {
     statusMutation.reset();
+    setStatusNote('');
     setStatusTarget(toStatus);
     // The confirm says what the move will do as of now, so it reads again each time it opens.
     void statusMoves.refetch();
@@ -201,7 +208,7 @@ export function EventParticipantDialog({
         confirmTestId={`${testId}-status-confirm`}
         description={<span data-testid={`${testId}-status-consequence`}>{consequenceText(statusMoves, consequence)}</span>}
         error={statusMutation.isError ? extractErrorMessage(statusMutation.error, { fallback: 'The change was rejected.' }) : undefined}
-        isConfirmDisabled={consequence === undefined || statusMoves.isFetching || statusMoves.isError}
+        isConfirmDisabled={consequence === undefined || statusMoves.isFetching || statusMoves.isError || (isSynced && statusNoteText === '')}
         isPending={statusMutation.isPending}
         onCancel={() => setStatusTarget(null)}
         onConfirm={() => statusTarget && statusMutation.mutate(statusTarget)}
@@ -209,7 +216,13 @@ export function EventParticipantDialog({
         open={statusTarget !== null}
         testId={`${testId}-status-modal`}
         title={statusTarget ? FIELD_ROW_STATUS_WORDS[statusTarget].title(row.name) : ''}
-      />
+      >
+        {isSynced ? (
+          <FormField help="The feed sets this status, so your change is kept as a correction until the feed agrees or you remove it." label="Why you are changing it">
+            <Textarea data-testid={`${testId}-status-note`} onChange={(change) => setStatusNote(change.target.value)} rows={3} value={statusNote} />
+          </FormField>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }

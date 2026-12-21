@@ -1,6 +1,6 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
-import { AdminOverrideFact, formatPersonName, ProviderSyncFindingAction, type AdminOverrideStoredValue } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideLocation, type AdminOverrideStoredValue, type EventName } from '@poolmaster/shared/domain';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
 import type { AdminOverrideActionResult, AdminOverrideConsequence, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
 
@@ -15,6 +15,14 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
     }
     case AdminOverrideFact.GAME_PERIOD_SCORES:
       return { fact, periods: PERIOD_SCORES.fromStored(stored, overrideId).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })) };
+    case AdminOverrideFact.FIELD_ROW_RANKING:
+      return { fact, ranking: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.FIELD_ROW_SEED:
+      return { fact, seedNumber: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
+      return { fact, oddsToWin: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.FIELD_ROW_STATUS:
+      return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
   }
 }
 
@@ -45,9 +53,7 @@ export function toAdminOverrideResponse({ override, value, consequences }: Admin
       fact: override.fact,
       kind: override.kind,
       status: override.status,
-      sportEventId: override.sportEventId,
-      gameId: override.gameId,
-      sideNumber: override.sideNumber,
+      where: toAdminOverrideWhereDto(override.where),
       note: override.note,
       enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
       enteredAt: override.enteredAt.toISOString(),
@@ -71,9 +77,7 @@ export function toStandingAdminOverridesResponse(standing: readonly StandingAdmi
       kind: override.kind,
       status: override.status,
       sportLeague: override.sportLeague,
-      sportEvent: { id: override.sportEventId, name: override.sportEventName.name, weekName: override.sportEventName.weekName },
-      gameId: override.gameId,
-      sideNumber: override.sideNumber,
+      where: toAdminOverrideNamedWhereDto(override.where, override.sportEventName),
       note: override.note,
       enteredBy: override.enteredBy === null ? null : { id: override.enteredBy.id, displayName: formatPersonName(override.enteredBy) },
       enteredAt: override.enteredAt.toISOString(),
@@ -89,4 +93,23 @@ export function toStandingAdminOverridesResponse(standing: readonly StandingAdmi
 
 export function toAdminOverrideActionResponse(result: AdminOverrideActionResult): AdminOverrideActionResponse {
   return { adminOverrideId: result.adminOverrideId, sportEventId: result.sportEventId, consequence: toConsequenceDto(result.fact, result.adminOverrideId, result.consequence) };
+}
+
+/** Where an override's value is, its event named by id. */
+function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhereDto {
+  switch (where.subject) {
+    case AdminOverrideSubject.GAME: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId };
+    case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId, sideNumber: where.sideNumber };
+    case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId };
+  }
+}
+
+/** Where an override's value is, its event named by id and shown name: what a list of overrides links out by. */
+export function toAdminOverrideNamedWhereDto(where: AdminOverrideLocation, eventName: EventName): AdminOverrideNamedWhereDto {
+  const sportEvent = { id: where.sportEventId, name: eventName.name, weekName: eventName.weekName };
+  switch (where.subject) {
+    case AdminOverrideSubject.GAME: return { subject: where.subject, sportEvent, gameId: where.gameId };
+    case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEvent, gameId: where.gameId, sideNumber: where.sideNumber };
+    case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEvent, sportEventParticipantId: where.sportEventParticipantId };
+  }
 }

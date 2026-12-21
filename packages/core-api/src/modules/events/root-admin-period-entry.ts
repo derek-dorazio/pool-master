@@ -8,10 +8,10 @@
  * side's periods as entered until the feed's whole set for it agrees or the admin removes the
  * override (`decideAutoWrite`). The final score is still the feed's.
  */
-import { testDataSourceOf } from './test-data-source';
+import { handFactSourceOf } from './test-data-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameNumbered, isAtPlace, PeriodKind, type FactSource, type MatchPlace, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, gameNumbered, isAtPlace, PeriodKind, type MatchPlace, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type SidePeriodScore } from '../admin-overrides/fact-policies';
@@ -53,12 +53,8 @@ export class RootAdminPeriodEntry {
    * for no such event. Returns the bracket.
    */
   async record(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput, admin: { userId: string; note: string | null }): Promise<SportEventRoundMatch[]> {
-    const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
-    if (isTest === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    const testData = testDataSourceOf(isTest, admin.userId);
-    if (testData !== null) return this.deps.results.recordPeriodScore(sportEventId, place, periodNumber, input, testData);
-    if (admin.note === null) throw new SportEventError('A period score entered on a synced game needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
-    const source: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: admin.userId, note: admin.note };
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A period score entered on a synced game needs a note saying why.');
+    if (source.kind === 'TEST_DATA') return this.deps.results.recordPeriodScore(sportEventId, place, periodNumber, input, source);
 
     const before = periodsOfSides(await this.deps.matches.findBySportEvent(sportEventId), place);
     const matches = await this.deps.results.recordPeriodScore(sportEventId, place, periodNumber, input, source);

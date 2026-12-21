@@ -17,13 +17,21 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
   [ProviderSyncFindingAction.PUT_VALUE_BACK]: 'Why you are putting it back',
 };
 
-/** A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as their points in order. */
+/** A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as their points in order, a field row's number or status as itself. */
 function AdminOverrideValue({ value }: { value: AdminOverrideValueDto }) {
   switch (value.fact) {
     case AdminOverrideFact.GAME_KICKOFF:
       return <DateDisplay value={value.kickoff} />;
     case AdminOverrideFact.GAME_PERIOD_SCORES:
       return <span>{value.periods.map((period) => String(period.score)).join(' · ')}</span>;
+    case AdminOverrideFact.FIELD_ROW_RANKING:
+      return <span>{String(value.ranking)}</span>;
+    case AdminOverrideFact.FIELD_ROW_SEED:
+      return <span>{String(value.seedNumber)}</span>;
+    case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
+      return <span>{String(value.oddsToWin)}</span>;
+    case AdminOverrideFact.FIELD_ROW_STATUS:
+      return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
     default:
       return assertNever(value);
   }

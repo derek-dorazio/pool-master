@@ -1,5 +1,6 @@
 import { TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { ownEventName } from '../../support/provider-own-event';
+import { FED_FIELD_FACTS } from '../../support/fed-facts';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { testDomainEvents } from '../../support/domain-events';
@@ -10,11 +11,11 @@ import {
   teardownIntegrationTests,
   getPrisma,
   integrationSyncFindings,
-  withBackgroundJobsFailing, integrationAdapters, asWriteRoute, providerRowIdOf } from '../helpers';
+  withBackgroundJobsFailing, integrationAdapters, asWriteRoute, providerRowIdOf, createTestUser } from '../helpers';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import type { SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type StandingAdminOverride, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SportEventParticipantStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { feedScopeOf, keyedSlotDefinitionId, linkedProviderEvent, providerEventWhere, putEventInSlot } from '../../support/event-edition';
 
 /** Persists a detail as its feed job does, for the event the test linked it to. */
@@ -24,6 +25,8 @@ import { expectSameStatementCount } from '../query-scaling';
 import { timed } from '../../support/timed-starts';
 import { eventRows } from '../leaves-others';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
+
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -49,6 +52,10 @@ const rankedEventIds = [
   'integration-window-placed-field',
   'integration-status-kept',
   'integration-status-sent',
+  'integration-fill-agrees',
+  'integration-fill-differs',
+  'integration-fill-scaling-2',
+  'integration-fill-scaling-20',
   ...['field', 'players', 'participants'].flatMap((write) => [`integration-leaves-${write}-a`, `integration-leaves-${write}-b`]),
 ];
 
@@ -540,6 +547,23 @@ describe('IngestionPersistence', () => {
       expect(Object.values(await statuses())).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
     });
 
+    it('keeps a team a root admin\'s status correction holds active when its game leaves the draft\'s slots, holding the feed\'s withdrawal on the correction and flagging it (#3286)', async () => {
+      const prisma = getPrisma();
+      const { event, detail, persistence, statuses } = await bowlsHoldingBoth('integration-stale-corrected');
+      const admin = (await createTestUser({ isRootAdmin: true })).user;
+      const row = await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, participant: { providerMappings: { some: { externalId: TEAMS[2] } } } }, select: { id: true } });
+      const correction = await new PrismaAdminOverrideRepository(getAppPrisma()).open({
+        subject: { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-12-19T12:00:00.000Z'), note: 'The team still plays its bowl.',
+      });
+
+      await persistLinked(persistence, detail);
+
+      expect(await statuses()).toEqual({ [TEAMS[0]]: 'ACTIVE', [TEAMS[1]]: 'ACTIVE', [TEAMS[2]]: 'ACTIVE', [TEAMS[3]]: 'WITHDRAWN' });
+      await expect(prisma.adminOverride.findUniqueOrThrow({ where: { id: correction.id }, select: { status: true, heldFeedValue: true } }))
+        .resolves.toEqual({ status: AdminOverrideStatus.OPEN, heldFeedValue: SportEventParticipantStatus.WITHDRAWN });
+      await expect(prisma.providerSyncFinding.count({ where: { adminOverrideId: correction.id, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN } })).resolves.toBe(1);
+    });
+
     it('withdraws 20 teams in the same statements as 2', async () => {
       await expectSameStatementCount({
         seed: async (teams) => bowlsHoldingBoth(`integration-stale-scaling-${String(teams)}`, teams / 2),
@@ -841,6 +865,68 @@ describe('IngestionPersistence', () => {
     expect(statementsOn(statements, StatementVerb.INSERT, 'participants')).toHaveLength(1);
   });
 
+  describe('a root admin\'s fill of a field row\'s ranking meets the feed (#3286)', () => {
+    /** A golf event synced once with `count` golfers the feed ranks none of, each ranked 7 by a root admin's fill. */
+    async function filledField(externalId: string, count = 1) {
+      const prisma = getPrisma();
+      const provider = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+      const findings = integrationSyncFindings(getAppPrisma(), providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]));
+      const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
+      const golfers = Array.from({ length: count }, (_, index) => `ingestion-${externalId}-${String(index)}`);
+      const unranked = rankedFieldDetail(externalId, golfers.map((golfer) => rankedGolfer(golfer)));
+      await linkedProviderEvent(prisma, { providerCode: unranked.providerCode, externalId, name: ownEventName(unranked), startDate: unranked.startDate });
+      await persistLinked(persistence, unranked);
+      const sportEventId = await eventIdOf(externalId);
+      const admin = (await createTestUser({ isRootAdmin: true })).user;
+      const rows = await prisma.sportEventParticipant.findMany({ where: { sportEventId }, select: { id: true } });
+      const fills: StandingAdminOverride[] = [];
+      for (const row of rows) {
+        await prisma.sportEventParticipant.update({ where: { id: row.id }, data: { ranking: 7 } });
+        fills.push(await new PrismaAdminOverrideRepository(getAppPrisma()).open({
+          subject: { fact: AdminOverrideFact.FIELD_ROW_RANKING, subjectId: row.id }, kind: AdminOverrideKind.FILL, enteredByUserId: admin.id, enteredAt: new Date('2026-04-20T12:00:00.000Z'), note: 'From the tour\'s own list.',
+        }));
+      }
+      const ranked = (ranking: number) => rankedFieldDetail(externalId, golfers.map((golfer) => rankedGolfer(golfer, ranking)));
+      const replacedFindings = () => prisma.providerSyncFinding.count({ where: { adminOverrideId: { in: fills.map((fill) => fill.id) }, kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED } });
+      return { persistence, sportEventId, fills, unranked, ranked, replacedFindings };
+    }
+    const overrideOf = (id: string) => getPrisma().adminOverride.findUniqueOrThrow({ where: { id }, select: { status: true, closeReason: true, closedValue: true } });
+
+    it('closes the fill once the feed states the same ranking, writing nothing new and flagging nothing', async () => {
+      const { persistence, sportEventId, fills, ranked, replacedFindings } = await filledField('integration-fill-agrees');
+
+      await persistLinked(persistence, ranked(7));
+
+      await expect(getPrisma().sportEventParticipant.findMany({ where: { sportEventId }, select: { ranking: true } })).resolves.toEqual([{ ranking: 7 }]);
+      await expect(overrideOf(fills[0].id)).resolves.toMatchObject({ status: AdminOverrideStatus.CLOSED });
+      await expect(replacedFindings()).resolves.toBe(0);
+    });
+
+    it('gives the fill way to a different ranking the feed states, closing it with the admin\'s value and raising ADMIN_FILL_REPLACED', async () => {
+      const { persistence, sportEventId, fills, ranked, replacedFindings } = await filledField('integration-fill-differs');
+
+      await persistLinked(persistence, ranked(3));
+
+      await expect(getPrisma().sportEventParticipant.findMany({ where: { sportEventId }, select: { ranking: true } })).resolves.toEqual([{ ranking: 3 }]);
+      await expect(overrideOf(fills[0].id)).resolves.toEqual({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: 7 });
+      await expect(replacedFindings()).resolves.toBe(1);
+    });
+
+    // The standing overrides are read once for the whole field. Closing a fill the feed reached is one
+    // statement per override, like each changed row's value (waits on #2834, #2835), so the pin is a
+    // refresh that reaches no fill.
+    it('reads the standing overrides of 20 filled rows in the same statements as 2 when the feed still ranks none, keeping every fill', async () => {
+      await expectSameStatementCount({
+        seed: async (golfers) => filledField(`integration-fill-scaling-${String(golfers)}`, golfers),
+        call: async ({ persistence, unranked, fills }) => {
+          await persistLinked(persistence, unranked);
+          return getPrisma().adminOverride.count({ where: { id: { in: fills.map((fill) => fill.id) }, status: AdminOverrideStatus.OPEN } });
+        },
+        rowsShown: (open) => open,
+      });
+    });
+  });
+
   describe('the field sync\'s writes leave another event\'s rows alone', () => {
     /** Two synced one-golfer fields: the write runs on A's, B's is the neighbour. */
     async function twoFields(write: string) {
@@ -860,8 +946,9 @@ describe('IngestionPersistence', () => {
 
         await asWriteRoute(() => integrationAdapters().sportEventParticipants.writeFedField({
           sportEventId: rowA.sportEventId,
+          enterableFacts: FED_FIELD_FACTS,
           created: [],
-          updated: [{ id: rowA.id, values: { ranking: 1, oddsToWin: 5, seedNumber: null } }],
+          updated: [{ id: rowA.id, values: { ranking: 1, oddsToWin: 5 } }],
           withdrawn: [rowA.id],
         }, []));
 

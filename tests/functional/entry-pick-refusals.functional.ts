@@ -221,7 +221,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     const contestId = await openedContest(commissioner, leagueId, tieredOn(races.second, 'Withdrawn'));
     const entry = expectDefined((await enterContest({ client: carol.client, path: { contestId } })).data).entry;
     const withdrawn = expectDefined((await driverRowsOf(races.second)).at(-1));
-    const saved = await setEventParticipantStatus({ throwOnError: false, client: a, path: { eventId: races.second, sportEventParticipantId: withdrawn }, body: { toStatus: 'WITHDRAWN' } });
+    const saved = await setEventParticipantStatus({ throwOnError: false, client: a, path: { eventId: races.second, sportEventParticipantId: withdrawn }, body: { toStatus: 'WITHDRAWN', note: null } });
     expect(saved.response?.status).toBe(200);
 
     expectFunctionalError(await selectContestPick({ throwOnError: false, client: carol.client, path: { contestId, entryId: entry.id, sportEventParticipantId: withdrawn } }), { status: 400, code: 'PARTICIPANT_UNAVAILABLE' });

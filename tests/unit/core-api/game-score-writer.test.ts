@@ -1,6 +1,6 @@
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -9,7 +9,7 @@ import { bracketMatches } from '../../support/bracket-fixtures';
 import { bracketRoundSlots } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
-import { standingOverrideOn } from '../../support/standing-overrides';
+import { OVERRIDE_EVENT_ID, standingOverrideOn } from '../../support/standing-overrides';
 import { fakeLogger } from '../../support/fake-logger';
 import { testDomainEvents } from '../../support/domain-events';
 import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
@@ -97,7 +97,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     })));
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();
-  const standingOverridesForGames = jest.fn(async (gameIds: readonly string[], facts: readonly AdminOverrideFact[]) => standing.filter((override) => gameIds.includes(override.gameId) && facts.includes(override.fact)));
+  const standingOverridesForGames = jest.fn(async (gameIds: readonly string[], facts: readonly AdminOverrideFact[]) => standing.filter((override) => override.where.subject !== AdminOverrideSubject.FIELD_ROW && gameIds.includes(override.where.gameId) && facts.includes(override.fact)));
   const raiseIfSettled = jest.fn(async (_sportEventId: string, _seasonSlotIds: Iterable<string>) => undefined);
   const applyStatuses = jest.fn<Promise<void>, [readonly MatchStatusWrite[]]>().mockResolvedValue();
   /** The jobs each status write carried, beside the statuses `applyStatuses` records. */
@@ -878,7 +878,7 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
   describe('a side whose periods a root admin entered (#3281)', () => {
     /** A root admin's override of one side's periods of the first match's Game. */
     const overrideOf = (sideNumber: number, kind: AdminOverrideKind, overrides: Partial<StandingAdminOverride> = {}) => standingOverrideOn('m1-g1', {
-      id: `override-side-${String(sideNumber)}`, fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind, subjectId: `side-result-${String(sideNumber)}`, sideNumber, ...overrides,
+      id: `override-side-${String(sideNumber)}`, fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind, subjectId: `side-result-${String(sideNumber)}`, where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: OVERRIDE_EVENT_ID, gameId: 'm1-g1', sideNumber }, ...overrides,
     });
     const effectsOf = (applySync: ReturnType<typeof writer>['applySync']) => applySync.mock.calls.flatMap(([sync]) => sync.enterableFacts?.overrideEffects ?? []);
     const storedPeriods = (points: readonly number[]) => points.map((score, index) => ({ kind: 'REGULAR', periodNumber: index + 1, score }));

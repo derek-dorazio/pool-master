@@ -770,7 +770,7 @@ class Loader {
       ...patch,
     }));
     if (participants.length > 0) {
-      await must(updateEventParticipants({ client, path, body: { participants } }), `Set the field of ${event.name}`);
+      await must(updateEventParticipants({ client, path, body: { note: null, participants } }), `Set the field of ${event.name}`);
     }
     // A row's status has its own route (#3300), as a root admin's Withdraw and Return take it.
     const statuses = [
@@ -778,7 +778,7 @@ class Loader {
       ...[...plan.withdrawn, ...picked.filter((row) => row.status === 'ACTIVE')].map((row) => ({ row, toStatus: SportEventParticipantStatus.WITHDRAWN })),
     ];
     for (const { row, toStatus } of statuses) {
-      await must(setEventParticipantStatus({ client, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus } }), `Set ${row.participant.name} ${toStatus} in the field of ${event.name}`);
+      await must(setEventParticipantStatus({ client, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus, note: null } }), `Set ${row.participant.name} ${toStatus} in the field of ${event.name}`);
     }
     if (seatSlots.length > 0) await this.seatField(client, eventId, league, event, participantIds, seatSlots);
     return picked.map((row) => row.participant.name);

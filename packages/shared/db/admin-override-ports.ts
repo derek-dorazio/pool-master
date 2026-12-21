@@ -4,16 +4,15 @@ import type {
   AdminOverrideKind,
   AdminOverrideRecord,
   AdminOverrideStoredValue,
-  AdminOverrideSubject,
+  AdminOverrideKey,
   BackgroundJobStarter,
   EventName,
   Sport,
   StandingAdminOverride,
 } from '../domain';
 
-/** A standing override, and the event its Game is in. */
+/** A standing override, and the name of the event its subject is in (its location names the event). */
 export interface StandingAdminOverrideOfEvent extends StandingAdminOverride {
-  sportEventId: string;
   /** The event's shown name (#2314). */
   sportEventName: EventName;
 }
@@ -35,7 +34,7 @@ export interface ListedStandingAdminOverride extends StandingAdminOverrideOfEven
 
 /** A root admin's new entry: it opens standing, and its status is the owner's to write. */
 export interface AdminOverrideEntry {
-  subject: AdminOverrideSubject;
+  subject: AdminOverrideKey;
   kind: AdminOverrideKind;
   enteredByUserId: string;
   enteredAt: Date;
@@ -72,8 +71,13 @@ export interface AdminOverrideRepository {
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /**
-   * The standing overrides of these facts on any Game of a sport league's events, each with the
-   * event its Game is in (#3288): what a change of the provider of the syncs that write those facts
+   * The standing overrides of these facts on these field rows (#3286): one read for a whole field
+   * write, however many rows.
+   */
+  standingOverridesForFieldRows(sportEventParticipantIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
+  /**
+   * The standing overrides of these facts on any row of a sport league's events (a Game, a side of
+   * one, a field row), each with its event's name (#3288): what a change of the provider of the syncs that write those facts
    * reaches. Oldest entry first.
    */
   standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]>;
@@ -83,7 +87,7 @@ export interface AdminOverrideRepository {
    */
   standingOverrides(): Promise<ListedStandingAdminOverride[]>;
   /** The standing override of one fact of one row; null when none stands. */
-  standingOverride(subject: AdminOverrideSubject): Promise<StandingAdminOverride | null>;
+  standingOverride(subject: AdminOverrideKey): Promise<StandingAdminOverride | null>;
   /** One override by its id, standing or closed; null for no such override. */
   find(overrideId: string): Promise<AdminOverrideRecord | null>;
   /** Opens a new override. The database refuses a second standing one for the fact and subject. */

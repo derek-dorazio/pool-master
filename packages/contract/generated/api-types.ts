@@ -2268,7 +2268,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport event's field
-         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row's status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row's status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. On a synced event a ranking, seed or odds entered is a root admin's fill (#3286): an AdminOverride on the row records it, and the feed's first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateEventParticipants"];
         trace?: never;
@@ -2344,7 +2344,7 @@ export interface paths {
         put?: never;
         /**
          * Set a field row's status
-         * @description A root admin moves one row of the event's field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. The rebuild of the event's contests' boards is written with it; on a draft, a team's player rows follow it. A synced event's next field sync writes the feed's status over it (#3286). The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A root admin moves one row of the event's field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. The rebuild of the event's contests' boards is written with it; on a draft, a team's player rows follow it. On a synced event the move is a root admin's correction (#3286): an AdminOverride on the row holds the feed's differing status out until the feed agrees or the override is removed (removeAdminOverride); it needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. 404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event's field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["setEventParticipantStatus"];
         delete?: never;
@@ -11857,6 +11857,2351 @@ export interface components {
             /** @description The syncs that will switch (#3288); omitted, every sync the league runs. They must all read one provider league now: 422 PROVIDER_REMAP_KINDS_DIFFER otherwise. */
             syncKinds?: ("EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES")[];
         };
+        /** @description A value of the fact an override is about, in that fact's own shape. */
+        AdminOverrideValueDto: {
+            /** @enum {string} */
+            fact: "GAME_KICKOFF";
+            /**
+             * Format: date-time
+             * @description The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * @description Whether the kickoff is a time of day or a day only.
+             * @enum {string}
+             */
+            precision: "DATE" | "DATE_TIME";
+        } | {
+            /** @enum {string} */
+            fact: "GAME_PERIOD_SCORES";
+            /** @description The side's points in each period, in the order played. */
+            periods: {
+                /**
+                 * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 * @enum {string}
+                 */
+                kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                /** @description The period's number within its kind. */
+                periodNumber: number;
+                /** @description The side's points in the period. */
+                score: number;
+            }[];
+        } | {
+            /** @enum {string} */
+            fact: "FIELD_ROW_RANKING";
+            /** @description The field row's ranking in its event (1 is best). */
+            ranking: number;
+        } | {
+            /** @enum {string} */
+            fact: "FIELD_ROW_SEED";
+            /** @description The field row's seed in its event. */
+            seedNumber: number;
+        } | {
+            /** @enum {string} */
+            fact: "FIELD_ROW_ODDS_TO_WIN";
+            /** @description The field row's odds to win its event. */
+            oddsToWin: number;
+        } | {
+            /** @enum {string} */
+            fact: "FIELD_ROW_STATUS";
+            /**
+             * @description The field row's status in its event.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+        };
+        /** @description Where the override's value is, by the kind of row it is keyed by. */
+        AdminOverrideWhereDto: {
+            /** @enum {string} */
+            subject: "GAME_SIDE";
+            /**
+             * Format: uuid
+             * @description The event its row is in.
+             */
+            sportEventId: string;
+            /**
+             * Format: uuid
+             * @description The Game whose side it is about.
+             */
+            gameId: string;
+            /** @description Which side of the Game. */
+            sideNumber: number;
+        } | {
+            /** @enum {string} */
+            subject: "GAME";
+            /**
+             * Format: uuid
+             * @description The event its row is in.
+             */
+            sportEventId: string;
+            /**
+             * Format: uuid
+             * @description The Game whose fact it is.
+             */
+            gameId: string;
+        } | {
+            /** @enum {string} */
+            subject: "FIELD_ROW";
+            /**
+             * Format: uuid
+             * @description The event its row is in.
+             */
+            sportEventId: string;
+            /**
+             * Format: uuid
+             * @description The field row (SportEventParticipantDto id) whose fact it is.
+             */
+            sportEventParticipantId: string;
+        };
+        /** @description Where the override's value is, by the kind of row it is keyed by. */
+        AdminOverrideNamedWhereDto: {
+            /** @enum {string} */
+            subject: "GAME_SIDE";
+            /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+            sportEvent: {
+                /**
+                 * Format: uuid
+                 * @description The event (SportEventDto id).
+                 */
+                id: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+            };
+            /**
+             * Format: uuid
+             * @description The Game whose side it is about.
+             */
+            gameId: string;
+            /** @description Which side of the Game. */
+            sideNumber: number;
+        } | {
+            /** @enum {string} */
+            subject: "GAME";
+            /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+            sportEvent: {
+                /**
+                 * Format: uuid
+                 * @description The event (SportEventDto id).
+                 */
+                id: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+            };
+            /**
+             * Format: uuid
+             * @description The Game whose fact it is.
+             */
+            gameId: string;
+        } | {
+            /** @enum {string} */
+            subject: "FIELD_ROW";
+            /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+            sportEvent: {
+                /**
+                 * Format: uuid
+                 * @description The event (SportEventDto id).
+                 */
+                id: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+            };
+            /**
+             * Format: uuid
+             * @description The field row (SportEventParticipantDto id) whose fact it is.
+             */
+            sportEventParticipantId: string;
+        };
+        /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
+        AdminOverrideConsequenceDto: {
+            /** @enum {string} */
+            action: "REMOVE_OVERRIDE";
+            /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+            clearsValue: boolean;
+            /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+            feedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+            resettles: boolean;
+        } | {
+            /** @enum {string} */
+            action: "KEEP_OVERRIDE";
+            /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+            keptAgainst: {
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | {
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            };
+        } | {
+            /** @enum {string} */
+            action: "PUT_VALUE_BACK";
+            /** @description The fill's value, written back as a correction. */
+            valueBecomes: {
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | {
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            };
+            /** @description What the fact holds now, the feed's value; null for none. */
+            replaces: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+            resettles: boolean;
+        } | {
+            /** @enum {string} */
+            action: "ACKNOWLEDGE_REPLACED_FILL";
+        };
+        /** @description One root admin override of a fact the feed also writes. */
+        AdminOverrideDto: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description Which fact it overrides.
+             * @enum {string}
+             */
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            /**
+             * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+             * @enum {string}
+             */
+            kind: "FILL" | "CORRECTION";
+            /**
+             * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
+             * @enum {string}
+             */
+            status: "OPEN" | "KEPT_OVER_FEED" | "CLOSED";
+            /** @description Where the override's value is, by the kind of row it is keyed by. */
+            where: {
+                /** @enum {string} */
+                subject: "GAME_SIDE";
+                /**
+                 * Format: uuid
+                 * @description The event its row is in.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The Game whose side it is about.
+                 */
+                gameId: string;
+                /** @description Which side of the Game. */
+                sideNumber: number;
+            } | {
+                /** @enum {string} */
+                subject: "GAME";
+                /**
+                 * Format: uuid
+                 * @description The event its row is in.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The Game whose fact it is.
+                 */
+                gameId: string;
+            } | {
+                /** @enum {string} */
+                subject: "FIELD_ROW";
+                /**
+                 * Format: uuid
+                 * @description The event its row is in.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The field row (SportEventParticipantDto id) whose fact it is.
+                 */
+                sportEventParticipantId: string;
+            };
+            /** @description Why the root admin entered it. */
+            note: string;
+            /** @description The root admin who entered it; null when that account was deleted. */
+            enteredBy: {
+                /** Format: uuid */
+                id: string;
+                /** @description Their name, for display. */
+                displayName: string;
+            } | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            enteredAt: string;
+            /** @description What the fact holds now; null for none. While the override stands this is the admin's value. */
+            value: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+            heldFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /**
+             * Format: date-time
+             * @description When the feed first sent the value now held out; null with heldFeedValue.
+             */
+            heldFeedValueAt: string | null;
+            /** @description For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise. */
+            periodsDifferingFromFeed: {
+                /**
+                 * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 * @enum {string}
+                 */
+                kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                /** @description The period's number within its kind. */
+                periodNumber: number;
+            }[];
+            /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+            keptAgainstFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /**
+             * @description Why it closed; null while it stands.
+             * @enum {string|null}
+             */
+            closeReason: "FEED_STATED" | "FEED_AGREED" | "RELEASED_BY_ADMIN" | "SUPERSEDED_BY_ADMIN" | null;
+            /** @description What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree. */
+            closedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
+            actions: ({
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+                clearsValue: boolean;
+                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                feedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "KEEP_OVERRIDE";
+                /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+                keptAgainst: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                };
+            } | {
+                /** @enum {string} */
+                action: "PUT_VALUE_BACK";
+                /** @description The fill's value, written back as a correction. */
+                valueBecomes: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                };
+                /** @description What the fact holds now, the feed's value; null for none. */
+                replaces: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "ACKNOWLEDGE_REPLACED_FILL";
+            })[];
+        };
+        /** @description One root admin override. */
+        AdminOverrideResponse: {
+            /** @description One root admin override of a fact the feed also writes. */
+            adminOverride: {
+                /** Format: uuid */
+                id: string;
+                /**
+                 * @description Which fact it overrides.
+                 * @enum {string}
+                 */
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                /**
+                 * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+                 * @enum {string}
+                 */
+                kind: "FILL" | "CORRECTION";
+                /**
+                 * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
+                 * @enum {string}
+                 */
+                status: "OPEN" | "KEPT_OVER_FEED" | "CLOSED";
+                /** @description Where the override's value is, by the kind of row it is keyed by. */
+                where: {
+                    /** @enum {string} */
+                    subject: "GAME_SIDE";
+                    /**
+                     * Format: uuid
+                     * @description The event its row is in.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: uuid
+                     * @description The Game whose side it is about.
+                     */
+                    gameId: string;
+                    /** @description Which side of the Game. */
+                    sideNumber: number;
+                } | {
+                    /** @enum {string} */
+                    subject: "GAME";
+                    /**
+                     * Format: uuid
+                     * @description The event its row is in.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: uuid
+                     * @description The Game whose fact it is.
+                     */
+                    gameId: string;
+                } | {
+                    /** @enum {string} */
+                    subject: "FIELD_ROW";
+                    /**
+                     * Format: uuid
+                     * @description The event its row is in.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: uuid
+                     * @description The field row (SportEventParticipantDto id) whose fact it is.
+                     */
+                    sportEventParticipantId: string;
+                };
+                /** @description Why the root admin entered it. */
+                note: string;
+                /** @description The root admin who entered it; null when that account was deleted. */
+                enteredBy: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description Their name, for display. */
+                    displayName: string;
+                } | null;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                enteredAt: string;
+                /** @description What the fact holds now; null for none. While the override stands this is the admin's value. */
+                value: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+                heldFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /**
+                 * Format: date-time
+                 * @description When the feed first sent the value now held out; null with heldFeedValue.
+                 */
+                heldFeedValueAt: string | null;
+                /** @description For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise. */
+                periodsDifferingFromFeed: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                }[];
+                /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+                keptAgainstFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /**
+                 * @description Why it closed; null while it stands.
+                 * @enum {string|null}
+                 */
+                closeReason: "FEED_STATED" | "FEED_AGREED" | "RELEASED_BY_ADMIN" | "SUPERSEDED_BY_ADMIN" | null;
+                /** @description What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree. */
+                closedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
+                actions: ({
+                    /** @enum {string} */
+                    action: "REMOVE_OVERRIDE";
+                    /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+                    clearsValue: boolean;
+                    /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                    feedValue: ({
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_RANKING";
+                        /** @description The field row's ranking in its event (1 is best). */
+                        ranking: number;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_SEED";
+                        /** @description The field row's seed in its event. */
+                        seedNumber: number;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_ODDS_TO_WIN";
+                        /** @description The field row's odds to win its event. */
+                        oddsToWin: number;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_STATUS";
+                        /**
+                         * @description The field row's status in its event.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    } | null);
+                    /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                    resettles: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "KEEP_OVERRIDE";
+                    /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+                    keptAgainst: {
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_RANKING";
+                        /** @description The field row's ranking in its event (1 is best). */
+                        ranking: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_SEED";
+                        /** @description The field row's seed in its event. */
+                        seedNumber: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_ODDS_TO_WIN";
+                        /** @description The field row's odds to win its event. */
+                        oddsToWin: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_STATUS";
+                        /**
+                         * @description The field row's status in its event.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    };
+                } | {
+                    /** @enum {string} */
+                    action: "PUT_VALUE_BACK";
+                    /** @description The fill's value, written back as a correction. */
+                    valueBecomes: {
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_RANKING";
+                        /** @description The field row's ranking in its event (1 is best). */
+                        ranking: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_SEED";
+                        /** @description The field row's seed in its event. */
+                        seedNumber: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_ODDS_TO_WIN";
+                        /** @description The field row's odds to win its event. */
+                        oddsToWin: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_STATUS";
+                        /**
+                         * @description The field row's status in its event.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    };
+                    /** @description What the fact holds now, the feed's value; null for none. */
+                    replaces: ({
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_RANKING";
+                        /** @description The field row's ranking in its event (1 is best). */
+                        ranking: number;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_SEED";
+                        /** @description The field row's seed in its event. */
+                        seedNumber: number;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_ODDS_TO_WIN";
+                        /** @description The field row's odds to win its event. */
+                        oddsToWin: number;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_STATUS";
+                        /**
+                         * @description The field row's status in its event.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    } | null);
+                    /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                    resettles: boolean;
+                } | {
+                    /** @enum {string} */
+                    action: "ACKNOWLEDGE_REPLACED_FILL";
+                })[];
+            };
+        };
+        /** @description One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent. */
+        StandingAdminOverrideDto: {
+            /**
+             * Format: uuid
+             * @description The override: getAdminOverride reads it with each action it offers now.
+             */
+            id: string;
+            /**
+             * @description Which fact it overrides.
+             * @enum {string}
+             */
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            /**
+             * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+             * @enum {string}
+             */
+            kind: "FILL" | "CORRECTION";
+            /**
+             * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.
+             * @enum {string}
+             */
+            status: "OPEN" | "KEPT_OVER_FEED";
+            /** @description The sport league of its event. */
+            sportLeague: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                /** @enum {string} */
+                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                sportUrlSegment: string;
+            };
+            /** @description Where the override's value is, by the kind of row it is keyed by. */
+            where: {
+                /** @enum {string} */
+                subject: "GAME_SIDE";
+                /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
+                /**
+                 * Format: uuid
+                 * @description The Game whose side it is about.
+                 */
+                gameId: string;
+                /** @description Which side of the Game. */
+                sideNumber: number;
+            } | {
+                /** @enum {string} */
+                subject: "GAME";
+                /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
+                /**
+                 * Format: uuid
+                 * @description The Game whose fact it is.
+                 */
+                gameId: string;
+            } | {
+                /** @enum {string} */
+                subject: "FIELD_ROW";
+                /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
+                /**
+                 * Format: uuid
+                 * @description The field row (SportEventParticipantDto id) whose fact it is.
+                 */
+                sportEventParticipantId: string;
+            };
+            /** @description Why the root admin entered it. */
+            note: string;
+            /** @description The root admin who entered it; null when that account was deleted. */
+            enteredBy: {
+                /** Format: uuid */
+                id: string;
+                /** @description Their name, for display. */
+                displayName: string;
+            } | null;
+            /**
+             * Format: date-time
+             * @description ISO 8601 datetime string.
+             */
+            enteredAt: string;
+            /** @description What the fact holds now: the admin's value, which stands over the feed's; null for none. */
+            value: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+            heldFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /**
+             * Format: date-time
+             * @description When the feed first sent the value now held out; null with heldFeedValue.
+             */
+            heldFeedValueAt: string | null;
+            /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+            keptAgainstFeedValue: ({
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null);
+            /**
+             * Format: uuid
+             * @description The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
+             */
+            lastSyncRunId: string | null;
+            /**
+             * Format: uuid
+             * @description Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.
+             */
+            openFindingId: string | null;
+        };
+        /** @description What a root admin holds by hand. */
+        StandingAdminOverridesResponse: {
+            /** @description Every standing override in every league, oldest entry first. */
+            standingOverrides: {
+                /**
+                 * Format: uuid
+                 * @description The override: getAdminOverride reads it with each action it offers now.
+                 */
+                id: string;
+                /**
+                 * @description Which fact it overrides.
+                 * @enum {string}
+                 */
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                /**
+                 * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
+                 * @enum {string}
+                 */
+                kind: "FILL" | "CORRECTION";
+                /**
+                 * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.
+                 * @enum {string}
+                 */
+                status: "OPEN" | "KEPT_OVER_FEED";
+                /** @description The sport league of its event. */
+                sportLeague: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    /** @enum {string} */
+                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                    /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                    sportUrlSegment: string;
+                };
+                /** @description Where the override's value is, by the kind of row it is keyed by. */
+                where: {
+                    /** @enum {string} */
+                    subject: "GAME_SIDE";
+                    /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                    sportEvent: {
+                        /**
+                         * Format: uuid
+                         * @description The event (SportEventDto id).
+                         */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    };
+                    /**
+                     * Format: uuid
+                     * @description The Game whose side it is about.
+                     */
+                    gameId: string;
+                    /** @description Which side of the Game. */
+                    sideNumber: number;
+                } | {
+                    /** @enum {string} */
+                    subject: "GAME";
+                    /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                    sportEvent: {
+                        /**
+                         * Format: uuid
+                         * @description The event (SportEventDto id).
+                         */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    };
+                    /**
+                     * Format: uuid
+                     * @description The Game whose fact it is.
+                     */
+                    gameId: string;
+                } | {
+                    /** @enum {string} */
+                    subject: "FIELD_ROW";
+                    /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                    sportEvent: {
+                        /**
+                         * Format: uuid
+                         * @description The event (SportEventDto id).
+                         */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    };
+                    /**
+                     * Format: uuid
+                     * @description The field row (SportEventParticipantDto id) whose fact it is.
+                     */
+                    sportEventParticipantId: string;
+                };
+                /** @description Why the root admin entered it. */
+                note: string;
+                /** @description The root admin who entered it; null when that account was deleted. */
+                enteredBy: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description Their name, for display. */
+                    displayName: string;
+                } | null;
+                /**
+                 * Format: date-time
+                 * @description ISO 8601 datetime string.
+                 */
+                enteredAt: string;
+                /** @description What the fact holds now: the admin's value, which stands over the feed's; null for none. */
+                value: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
+                heldFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /**
+                 * Format: date-time
+                 * @description When the feed first sent the value now held out; null with heldFeedValue.
+                 */
+                heldFeedValueAt: string | null;
+                /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
+                keptAgainstFeedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /**
+                 * Format: uuid
+                 * @description The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
+                 */
+                lastSyncRunId: string | null;
+                /**
+                 * Format: uuid
+                 * @description Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.
+                 */
+                openFindingId: string | null;
+            }[];
+        };
+        /** @description A root admin's reason for keeping a correction over the feed, or for putting a replaced value back. */
+        AdminOverrideNoteRequest: {
+            /** @description Why: kept with the override. */
+            note: string;
+        };
+        /** @description What an action on an override did. */
+        AdminOverrideActionResponse: {
+            /**
+             * Format: uuid
+             * @description The override the action was taken on.
+             */
+            adminOverrideId: string;
+            /**
+             * Format: uuid
+             * @description Its event: what a screen reads again.
+             */
+            sportEventId: string;
+            /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
+            consequence: {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
+                clearsValue: boolean;
+                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                feedValue: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "KEEP_OVERRIDE";
+                /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
+                keptAgainst: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                };
+            } | {
+                /** @enum {string} */
+                action: "PUT_VALUE_BACK";
+                /** @description The fill's value, written back as a correction. */
+                valueBecomes: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                };
+                /** @description What the fact holds now, the feed's value; null for none. */
+                replaces: ({
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null);
+                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
+                resettles: boolean;
+            } | {
+                /** @enum {string} */
+                action: "ACKNOWLEDGE_REPLACED_FILL";
+            };
+        };
         /** @description A sport the platform runs contests on. */
         SportDto: {
             /**
@@ -12105,31 +14450,86 @@ export interface components {
              * @description The fact it holds; a sync the change moves writes it.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-            /** @description The event of the Game it is on, with its shown name. */
-            sportEvent: {
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            /** @description Where the override's value is, by the kind of row it is keyed by. */
+            where: {
+                /** @enum {string} */
+                subject: "GAME_SIDE";
+                /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
                 /**
                  * Format: uuid
-                 * @description The event (SportEventDto id).
+                 * @description The Game whose side it is about.
                  */
-                id: string;
-                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
-                name: string | null;
-                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
-                weekName: {
-                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
-                    league: string;
-                    /** @description The week's number in its phase, from 1. */
-                    weekNumber: number;
-                } | null;
+                gameId: string;
+                /** @description Which side of the Game. */
+                sideNumber: number;
+            } | {
+                /** @enum {string} */
+                subject: "GAME";
+                /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
+                /**
+                 * Format: uuid
+                 * @description The Game whose fact it is.
+                 */
+                gameId: string;
+            } | {
+                /** @enum {string} */
+                subject: "FIELD_ROW";
+                /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                sportEvent: {
+                    /**
+                     * Format: uuid
+                     * @description The event (SportEventDto id).
+                     */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                };
+                /**
+                 * Format: uuid
+                 * @description The field row (SportEventParticipantDto id) whose fact it is.
+                 */
+                sportEventParticipantId: string;
             };
-            /**
-             * Format: uuid
-             * @description The Game it is on, or is on a side of.
-             */
-            gameId: string;
-            /** @description The side of the Game it is about; null for the Game itself. */
-            sideNumber: number | null;
             /**
              * @description What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
              * @enum {string}
@@ -12186,7 +14586,7 @@ export interface components {
             }[];
             /** @description Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now. */
             remapOffered: boolean;
-            /** @description The standing admin overrides of facts a switching sync writes, by Game; empty when nothing switches. */
+            /** @description The standing admin overrides of facts a switching sync writes; empty when nothing switches. */
             overrides: {
                 /**
                  * Format: uuid
@@ -12197,31 +14597,86 @@ export interface components {
                  * @description The fact it holds; a sync the change moves writes it.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-                /** @description The event of the Game it is on, with its shown name. */
-                sportEvent: {
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                /** @description Where the override's value is, by the kind of row it is keyed by. */
+                where: {
+                    /** @enum {string} */
+                    subject: "GAME_SIDE";
+                    /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                    sportEvent: {
+                        /**
+                         * Format: uuid
+                         * @description The event (SportEventDto id).
+                         */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    };
                     /**
                      * Format: uuid
-                     * @description The event (SportEventDto id).
+                     * @description The Game whose side it is about.
                      */
-                    id: string;
-                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
-                    name: string | null;
-                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
-                    weekName: {
-                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
-                        league: string;
-                        /** @description The week's number in its phase, from 1. */
-                        weekNumber: number;
-                    } | null;
+                    gameId: string;
+                    /** @description Which side of the Game. */
+                    sideNumber: number;
+                } | {
+                    /** @enum {string} */
+                    subject: "GAME";
+                    /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                    sportEvent: {
+                        /**
+                         * Format: uuid
+                         * @description The event (SportEventDto id).
+                         */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    };
+                    /**
+                     * Format: uuid
+                     * @description The Game whose fact it is.
+                     */
+                    gameId: string;
+                } | {
+                    /** @enum {string} */
+                    subject: "FIELD_ROW";
+                    /** @description The event its row is in, with its shown name: where its value is seen and changed. */
+                    sportEvent: {
+                        /**
+                         * Format: uuid
+                         * @description The event (SportEventDto id).
+                         */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    };
+                    /**
+                     * Format: uuid
+                     * @description The field row (SportEventParticipantDto id) whose fact it is.
+                     */
+                    sportEventParticipantId: string;
                 };
-                /**
-                 * Format: uuid
-                 * @description The Game it is on, or is on a side of.
-                 */
-                gameId: string;
-                /** @description The side of the Game it is about; null for the Game itself. */
-                sideNumber: number | null;
                 /**
                  * @description What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
                  * @enum {string}
@@ -18255,7 +20710,7 @@ export interface components {
         };
         /** @description One save of the field grid. */
         UpdateSportEventParticipantsRequest: {
-            /** @description Field rows to patch, all or none. Omitted fields are left alone; null clears. */
+            /** @description Field rows to patch, all or none. Omitted fields are left alone; null clears (a test event only: on a synced event an entered value is cleared by removing its override). */
             participants: {
                 /** Format: uuid */
                 sportEventParticipantId: string;
@@ -18270,6 +20725,8 @@ export interface components {
                 /** @description Moves the participant last into this tier as a manual tier, in the same save. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for. */
                 tierKey?: string;
             }[];
+            /** @description Why the admin is entering the values. Required on a synced event when the save changes a ranking, seed or odds, each then a fill the feed's first value replaces (#3286); null on a test event, and for a save of prices and tiers only. */
+            note: string | null;
         };
         /** @description A root admin moves one field row's status by hand (#3300). */
         SetFieldRowStatusRequest: {
@@ -18278,6 +20735,8 @@ export interface components {
              * @enum {string}
              */
             toStatus: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            /** @description Why the admin is moving it. Required on a synced event, where the move is a correction that holds the feed's differing status out until it agrees or the override is removed (#3286); null on a test event. */
+            note: string | null;
         };
         /** @description One field row. */
         SportEventParticipantResponse: {
@@ -31344,7 +33803,7 @@ export interface components {
                  * @description Which fact the override is of.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
             } | null;
             /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
             competition: {
@@ -31556,7 +34015,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -31723,7 +34182,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -31994,7 +34453,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -32205,7 +34664,7 @@ export interface components {
                          * @description Which fact the override is of.
                          * @enum {string}
                          */
-                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
                     } | null;
                     /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                     competition: {
@@ -38459,1338 +40918,6 @@ export interface components {
         ActivityJobParams: {
             /** Format: uuid */
             jobId: string;
-        };
-        /** @description A value of the fact an override is about, in that fact's own shape. */
-        AdminOverrideValueDto: {
-            /** @enum {string} */
-            fact: "GAME_KICKOFF";
-            /**
-             * Format: date-time
-             * @description The Game's kickoff.
-             */
-            kickoff: string;
-            /**
-             * @description Whether the kickoff is a time of day or a day only.
-             * @enum {string}
-             */
-            precision: "DATE" | "DATE_TIME";
-        } | {
-            /** @enum {string} */
-            fact: "GAME_PERIOD_SCORES";
-            /** @description The side's points in each period, in the order played. */
-            periods: {
-                /**
-                 * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                 * @enum {string}
-                 */
-                kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                /** @description The period's number within its kind. */
-                periodNumber: number;
-                /** @description The side's points in the period. */
-                score: number;
-            }[];
-        };
-        /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
-        AdminOverrideConsequenceDto: {
-            /** @enum {string} */
-            action: "REMOVE_OVERRIDE";
-            /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-            clearsValue: boolean;
-            /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
-            feedValue: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-            resettles: boolean;
-        } | {
-            /** @enum {string} */
-            action: "KEEP_OVERRIDE";
-            /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
-            keptAgainst: {
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | {
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            };
-        } | {
-            /** @enum {string} */
-            action: "PUT_VALUE_BACK";
-            /** @description The fill's value, written back as a correction. */
-            valueBecomes: {
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | {
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            };
-            /** @description What the fact holds now, the feed's value; null for none. */
-            replaces: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-            resettles: boolean;
-        } | {
-            /** @enum {string} */
-            action: "ACKNOWLEDGE_REPLACED_FILL";
-        };
-        /** @description One root admin override of a fact the feed also writes. */
-        AdminOverrideDto: {
-            /** Format: uuid */
-            id: string;
-            /**
-             * @description Which fact it overrides.
-             * @enum {string}
-             */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-            /**
-             * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
-             * @enum {string}
-             */
-            kind: "FILL" | "CORRECTION";
-            /**
-             * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
-             * @enum {string}
-             */
-            status: "OPEN" | "KEPT_OVER_FEED" | "CLOSED";
-            /**
-             * Format: uuid
-             * @description The event its Game is in.
-             */
-            sportEventId: string;
-            /**
-             * Format: uuid
-             * @description The Game it is about, or whose side it is about.
-             */
-            gameId: string;
-            /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
-            sideNumber: number | null;
-            /** @description Why the root admin entered it. */
-            note: string;
-            /** @description The root admin who entered it; null when that account was deleted. */
-            enteredBy: {
-                /** Format: uuid */
-                id: string;
-                /** @description Their name, for display. */
-                displayName: string;
-            } | null;
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            enteredAt: string;
-            /** @description What the fact holds now; null for none. While the override stands this is the admin's value. */
-            value: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
-            heldFeedValue: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /**
-             * Format: date-time
-             * @description When the feed first sent the value now held out; null with heldFeedValue.
-             */
-            heldFeedValueAt: string | null;
-            /** @description For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise. */
-            periodsDifferingFromFeed: {
-                /**
-                 * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                 * @enum {string}
-                 */
-                kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                /** @description The period's number within its kind. */
-                periodNumber: number;
-            }[];
-            /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
-            keptAgainstFeedValue: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /**
-             * @description Why it closed; null while it stands.
-             * @enum {string|null}
-             */
-            closeReason: "FEED_STATED" | "FEED_AGREED" | "RELEASED_BY_ADMIN" | "SUPERSEDED_BY_ADMIN" | null;
-            /** @description What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree. */
-            closedValue: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
-            actions: ({
-                /** @enum {string} */
-                action: "REMOVE_OVERRIDE";
-                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-                clearsValue: boolean;
-                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
-                feedValue: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-                resettles: boolean;
-            } | {
-                /** @enum {string} */
-                action: "KEEP_OVERRIDE";
-                /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
-                keptAgainst: {
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | {
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                };
-            } | {
-                /** @enum {string} */
-                action: "PUT_VALUE_BACK";
-                /** @description The fill's value, written back as a correction. */
-                valueBecomes: {
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | {
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                };
-                /** @description What the fact holds now, the feed's value; null for none. */
-                replaces: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-                resettles: boolean;
-            } | {
-                /** @enum {string} */
-                action: "ACKNOWLEDGE_REPLACED_FILL";
-            })[];
-        };
-        /** @description One root admin override. */
-        AdminOverrideResponse: {
-            /** @description One root admin override of a fact the feed also writes. */
-            adminOverride: {
-                /** Format: uuid */
-                id: string;
-                /**
-                 * @description Which fact it overrides.
-                 * @enum {string}
-                 */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-                /**
-                 * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
-                 * @enum {string}
-                 */
-                kind: "FILL" | "CORRECTION";
-                /**
-                 * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed's value or a newer entry replaced it, or it was removed.
-                 * @enum {string}
-                 */
-                status: "OPEN" | "KEPT_OVER_FEED" | "CLOSED";
-                /**
-                 * Format: uuid
-                 * @description The event its Game is in.
-                 */
-                sportEventId: string;
-                /**
-                 * Format: uuid
-                 * @description The Game it is about, or whose side it is about.
-                 */
-                gameId: string;
-                /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
-                sideNumber: number | null;
-                /** @description Why the root admin entered it. */
-                note: string;
-                /** @description The root admin who entered it; null when that account was deleted. */
-                enteredBy: {
-                    /** Format: uuid */
-                    id: string;
-                    /** @description Their name, for display. */
-                    displayName: string;
-                } | null;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                enteredAt: string;
-                /** @description What the fact holds now; null for none. While the override stands this is the admin's value. */
-                value: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
-                heldFeedValue: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /**
-                 * Format: date-time
-                 * @description When the feed first sent the value now held out; null with heldFeedValue.
-                 */
-                heldFeedValueAt: string | null;
-                /** @description For a side's period scores with a held feed value: the periods whose points differ between the value now and the feed's, or that only one of them has. Empty otherwise. */
-                periodsDifferingFromFeed: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                }[];
-                /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
-                keptAgainstFeedValue: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /**
-                 * @description Why it closed; null while it stands.
-                 * @enum {string|null}
-                 */
-                closeReason: "FEED_STATED" | "FEED_AGREED" | "RELEASED_BY_ADMIN" | "SUPERSEDED_BY_ADMIN" | null;
-                /** @description What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree. */
-                closedValue: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
-                actions: ({
-                    /** @enum {string} */
-                    action: "REMOVE_OVERRIDE";
-                    /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-                    clearsValue: boolean;
-                    /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
-                    feedValue: ({
-                        /** @enum {string} */
-                        fact: "GAME_KICKOFF";
-                        /**
-                         * Format: date-time
-                         * @description The Game's kickoff.
-                         */
-                        kickoff: string;
-                        /**
-                         * @description Whether the kickoff is a time of day or a day only.
-                         * @enum {string}
-                         */
-                        precision: "DATE" | "DATE_TIME";
-                    } | null) | ({
-                        /** @enum {string} */
-                        fact: "GAME_PERIOD_SCORES";
-                        /** @description The side's points in each period, in the order played. */
-                        periods: {
-                            /**
-                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                             * @enum {string}
-                             */
-                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                            /** @description The period's number within its kind. */
-                            periodNumber: number;
-                            /** @description The side's points in the period. */
-                            score: number;
-                        }[];
-                    } | null);
-                    /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-                    resettles: boolean;
-                } | {
-                    /** @enum {string} */
-                    action: "KEEP_OVERRIDE";
-                    /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
-                    keptAgainst: {
-                        /** @enum {string} */
-                        fact: "GAME_KICKOFF";
-                        /**
-                         * Format: date-time
-                         * @description The Game's kickoff.
-                         */
-                        kickoff: string;
-                        /**
-                         * @description Whether the kickoff is a time of day or a day only.
-                         * @enum {string}
-                         */
-                        precision: "DATE" | "DATE_TIME";
-                    } | {
-                        /** @enum {string} */
-                        fact: "GAME_PERIOD_SCORES";
-                        /** @description The side's points in each period, in the order played. */
-                        periods: {
-                            /**
-                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                             * @enum {string}
-                             */
-                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                            /** @description The period's number within its kind. */
-                            periodNumber: number;
-                            /** @description The side's points in the period. */
-                            score: number;
-                        }[];
-                    };
-                } | {
-                    /** @enum {string} */
-                    action: "PUT_VALUE_BACK";
-                    /** @description The fill's value, written back as a correction. */
-                    valueBecomes: {
-                        /** @enum {string} */
-                        fact: "GAME_KICKOFF";
-                        /**
-                         * Format: date-time
-                         * @description The Game's kickoff.
-                         */
-                        kickoff: string;
-                        /**
-                         * @description Whether the kickoff is a time of day or a day only.
-                         * @enum {string}
-                         */
-                        precision: "DATE" | "DATE_TIME";
-                    } | {
-                        /** @enum {string} */
-                        fact: "GAME_PERIOD_SCORES";
-                        /** @description The side's points in each period, in the order played. */
-                        periods: {
-                            /**
-                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                             * @enum {string}
-                             */
-                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                            /** @description The period's number within its kind. */
-                            periodNumber: number;
-                            /** @description The side's points in the period. */
-                            score: number;
-                        }[];
-                    };
-                    /** @description What the fact holds now, the feed's value; null for none. */
-                    replaces: ({
-                        /** @enum {string} */
-                        fact: "GAME_KICKOFF";
-                        /**
-                         * Format: date-time
-                         * @description The Game's kickoff.
-                         */
-                        kickoff: string;
-                        /**
-                         * @description Whether the kickoff is a time of day or a day only.
-                         * @enum {string}
-                         */
-                        precision: "DATE" | "DATE_TIME";
-                    } | null) | ({
-                        /** @enum {string} */
-                        fact: "GAME_PERIOD_SCORES";
-                        /** @description The side's points in each period, in the order played. */
-                        periods: {
-                            /**
-                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                             * @enum {string}
-                             */
-                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                            /** @description The period's number within its kind. */
-                            periodNumber: number;
-                            /** @description The side's points in the period. */
-                            score: number;
-                        }[];
-                    } | null);
-                    /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-                    resettles: boolean;
-                } | {
-                    /** @enum {string} */
-                    action: "ACKNOWLEDGE_REPLACED_FILL";
-                })[];
-            };
-        };
-        /** @description One standing root admin override: a value held by hand over the feed, or in place of a value it has not sent. */
-        StandingAdminOverrideDto: {
-            /**
-             * Format: uuid
-             * @description The override: getAdminOverride reads it with each action it offers now.
-             */
-            id: string;
-            /**
-             * @description Which fact it overrides.
-             * @enum {string}
-             */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-            /**
-             * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
-             * @enum {string}
-             */
-            kind: "FILL" | "CORRECTION";
-            /**
-             * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.
-             * @enum {string}
-             */
-            status: "OPEN" | "KEPT_OVER_FEED";
-            /** @description The sport league of its event. */
-            sportLeague: {
-                /** Format: uuid */
-                id: string;
-                name: string;
-                /** @enum {string} */
-                sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
-                sportUrlSegment: string;
-            };
-            /** @description The event its Game is in: where its value is seen and changed. */
-            sportEvent: {
-                /** Format: uuid */
-                id: string;
-                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
-                name: string | null;
-                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
-                weekName: {
-                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
-                    league: string;
-                    /** @description The week's number in its phase, from 1. */
-                    weekNumber: number;
-                } | null;
-            };
-            /**
-             * Format: uuid
-             * @description The Game it is about, or whose side it is about.
-             */
-            gameId: string;
-            /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
-            sideNumber: number | null;
-            /** @description Why the root admin entered it. */
-            note: string;
-            /** @description The root admin who entered it; null when that account was deleted. */
-            enteredBy: {
-                /** Format: uuid */
-                id: string;
-                /** @description Their name, for display. */
-                displayName: string;
-            } | null;
-            /**
-             * Format: date-time
-             * @description ISO 8601 datetime string.
-             */
-            enteredAt: string;
-            /** @description What the fact holds now: the admin's value, which stands over the feed's; null for none. */
-            value: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
-            heldFeedValue: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /**
-             * Format: date-time
-             * @description When the feed first sent the value now held out; null with heldFeedValue.
-             */
-            heldFeedValueAt: string | null;
-            /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
-            keptAgainstFeedValue: ({
-                /** @enum {string} */
-                fact: "GAME_KICKOFF";
-                /**
-                 * Format: date-time
-                 * @description The Game's kickoff.
-                 */
-                kickoff: string;
-                /**
-                 * @description Whether the kickoff is a time of day or a day only.
-                 * @enum {string}
-                 */
-                precision: "DATE" | "DATE_TIME";
-            } | null) | ({
-                /** @enum {string} */
-                fact: "GAME_PERIOD_SCORES";
-                /** @description The side's points in each period, in the order played. */
-                periods: {
-                    /**
-                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                     * @enum {string}
-                     */
-                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                    /** @description The period's number within its kind. */
-                    periodNumber: number;
-                    /** @description The side's points in the period. */
-                    score: number;
-                }[];
-            } | null);
-            /**
-             * Format: uuid
-             * @description The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
-             */
-            lastSyncRunId: string | null;
-            /**
-             * Format: uuid
-             * @description Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.
-             */
-            openFindingId: string | null;
-        };
-        /** @description What a root admin holds by hand. */
-        StandingAdminOverridesResponse: {
-            /** @description Every standing override in every league, oldest entry first. */
-            standingOverrides: {
-                /**
-                 * Format: uuid
-                 * @description The override: getAdminOverride reads it with each action it offers now.
-                 */
-                id: string;
-                /**
-                 * @description Which fact it overrides.
-                 * @enum {string}
-                 */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
-                /**
-                 * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
-                 * @enum {string}
-                 */
-                kind: "FILL" | "CORRECTION";
-                /**
-                 * @description OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.
-                 * @enum {string}
-                 */
-                status: "OPEN" | "KEPT_OVER_FEED";
-                /** @description The sport league of its event. */
-                sportLeague: {
-                    /** Format: uuid */
-                    id: string;
-                    name: string;
-                    /** @enum {string} */
-                    sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
-                    /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
-                    sportUrlSegment: string;
-                };
-                /** @description The event its Game is in: where its value is seen and changed. */
-                sportEvent: {
-                    /** Format: uuid */
-                    id: string;
-                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
-                    name: string | null;
-                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
-                    weekName: {
-                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
-                        league: string;
-                        /** @description The week's number in its phase, from 1. */
-                        weekNumber: number;
-                    } | null;
-                };
-                /**
-                 * Format: uuid
-                 * @description The Game it is about, or whose side it is about.
-                 */
-                gameId: string;
-                /** @description Which side of the Game a side's override is about; null for an override of the Game itself. */
-                sideNumber: number | null;
-                /** @description Why the root admin entered it. */
-                note: string;
-                /** @description The root admin who entered it; null when that account was deleted. */
-                enteredBy: {
-                    /** Format: uuid */
-                    id: string;
-                    /** @description Their name, for display. */
-                    displayName: string;
-                } | null;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                enteredAt: string;
-                /** @description What the fact holds now: the admin's value, which stands over the feed's; null for none. */
-                value: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
-                heldFeedValue: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /**
-                 * Format: date-time
-                 * @description When the feed first sent the value now held out; null with heldFeedValue.
-                 */
-                heldFeedValueAt: string | null;
-                /** @description The feed's value a root admin kept this over; null unless it was ever kept. */
-                keptAgainstFeedValue: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /**
-                 * Format: uuid
-                 * @description The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
-                 */
-                lastSyncRunId: string | null;
-                /**
-                 * Format: uuid
-                 * @description Its open finding (FEED_DISAGREES_WITH_OVERRIDE): the flag a root admin closes with removeAdminOverride or keepAdminOverride; null while none is open.
-                 */
-                openFindingId: string | null;
-            }[];
-        };
-        /** @description A root admin's reason for keeping a correction over the feed, or for putting a replaced value back. */
-        AdminOverrideNoteRequest: {
-            /** @description Why: kept with the override. */
-            note: string;
-        };
-        /** @description What an action on an override did. */
-        AdminOverrideActionResponse: {
-            /**
-             * Format: uuid
-             * @description The override the action was taken on.
-             */
-            adminOverrideId: string;
-            /**
-             * Format: uuid
-             * @description Its event: what a screen reads again.
-             */
-            sportEventId: string;
-            /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
-            consequence: {
-                /** @enum {string} */
-                action: "REMOVE_OVERRIDE";
-                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-                clearsValue: boolean;
-                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
-                feedValue: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-                resettles: boolean;
-            } | {
-                /** @enum {string} */
-                action: "KEEP_OVERRIDE";
-                /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
-                keptAgainst: {
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | {
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                };
-            } | {
-                /** @enum {string} */
-                action: "PUT_VALUE_BACK";
-                /** @description The fill's value, written back as a correction. */
-                valueBecomes: {
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | {
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                };
-                /** @description What the fact holds now, the feed's value; null for none. */
-                replaces: ({
-                    /** @enum {string} */
-                    fact: "GAME_KICKOFF";
-                    /**
-                     * Format: date-time
-                     * @description The Game's kickoff.
-                     */
-                    kickoff: string;
-                    /**
-                     * @description Whether the kickoff is a time of day or a day only.
-                     * @enum {string}
-                     */
-                    precision: "DATE" | "DATE_TIME";
-                } | null) | ({
-                    /** @enum {string} */
-                    fact: "GAME_PERIOD_SCORES";
-                    /** @description The side's points in each period, in the order played. */
-                    periods: {
-                        /**
-                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
-                         * @enum {string}
-                         */
-                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
-                        /** @description The period's number within its kind. */
-                        periodNumber: number;
-                        /** @description The side's points in the period. */
-                        score: number;
-                    }[];
-                } | null);
-                /** @description Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told. */
-                resettles: boolean;
-            } | {
-                /** @enum {string} */
-                action: "ACKNOWLEDGE_REPLACED_FILL";
-            };
         };
         /** @description How far ahead Starting soon reads. */
         UpcomingStartsQuery: {
@@ -49230,6 +50357,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

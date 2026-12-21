@@ -28,7 +28,7 @@ const quarters = (...scores: number[]) => ({
 function override(overrides: Partial<Override>): AdminOverrideResponse {
   return {
     adminOverride: {
-      id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: null,
+      id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' },
       note: 'From the league site', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-20T12:00:00.000Z',
       value: KICKOFF, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [],
       keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [],
@@ -81,7 +81,7 @@ describe('AdminOverrideConfirm', () => {
 
   it('says a removed correction stays until the feed is asked, with no feed value named when the feed has sent none', async () => {
     mocks.getAdminOverride.mockResolvedValue({
-      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', sideNumber: 1, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: null, resettles: false }] }),
+      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: null, resettles: false }] }),
     });
     openConfirm('REMOVE_OVERRIDE');
 

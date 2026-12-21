@@ -45,6 +45,7 @@ import {
   StartPrecision,
   type StartWithPrecision,
   AdminOverrideFact,
+  AdminOverrideSubject,
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
   sidesSetAt,
@@ -341,7 +342,7 @@ export class ProviderGameSlateService {
   /** The standing kickoff overrides of the event's Games, read once. */
   private async kickoffOverrides(gameIds: readonly string[], providerCode: ProviderCode): Promise<KickoffOverrides> {
     const standing = await this.deps.overrides.standingOverridesForGames([...gameIds], [AdminOverrideFact.GAME_KICKOFF]);
-    return { standingOf: (gameId) => standing.find((override) => override.gameId === gameId) ?? null, effects: [], flags: [], rows: [], providerCode };
+    return { standingOf: (gameId) => standing.find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId) ?? null, effects: [], flags: [], rows: [], providerCode };
   }
 
   /**

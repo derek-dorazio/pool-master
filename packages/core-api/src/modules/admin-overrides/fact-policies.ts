@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -34,6 +34,14 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_KICKOFF]: StartWithPrecision;
   /** One side's whole set of period scores in one Game. */
   [AdminOverrideFact.GAME_PERIOD_SCORES]: readonly SidePeriodScore[];
+  /** A field row's ranking in its event (1 is best). */
+  [AdminOverrideFact.FIELD_ROW_RANKING]: number;
+  /** A field row's seed in its event. */
+  [AdminOverrideFact.FIELD_ROW_SEED]: number;
+  /** A field row's odds to win its event. */
+  [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: number;
+  /** A field row's status in its event. */
+  [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
 }
 
 /** One fact's policy, codec and equality. */
@@ -96,10 +104,40 @@ const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   fromStored: (stored, overrideId) => canonicalPeriods(readStored(storedPeriodScores, AdminOverrideFact.GAME_PERIOD_SCORES, stored, overrideId)),
 };
 
+/** A whole number as an override stores it; one read back as text (`"3"`) is the number. */
+const storedWholeNumber = z.coerce.number().int();
+
+/** A field row's number fact (#3286): fed by the field sync, a fill when a root admin enters it; any stated value is a full one. */
+function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): AdminOverrideFactPolicy<number> {
+  return {
+    policy: AdminOverridePolicy.FILL,
+    syncKind: ProviderSyncKind.FIELD,
+    isFull: () => true,
+    equal: (a, b) => a === b,
+    toStored: (value) => value,
+    fromStored: (stored, overrideId) => readStored(schema, fact, stored, overrideId),
+  };
+}
+
+/** A field row's status (#3286): fed by the field sync, a correction when a root admin sets it. */
+const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
+  policy: AdminOverridePolicy.CORRECT,
+  syncKind: ProviderSyncKind.FIELD,
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(z.enum(SportEventParticipantStatus), AdminOverrideFact.FIELD_ROW_STATUS, stored, overrideId),
+};
+
 /** The one table: every enterable fact, exhaustively. */
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: periodScores,
+  [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_RANKING, storedWholeNumber),
+  [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_SEED, storedWholeNumber),
+  // Odds are a decimal (two places): the number, never its spelling.
+  [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
+  [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */

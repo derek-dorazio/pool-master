@@ -197,7 +197,7 @@ describe('SDK Functional: Basketball bracket', () => {
       { status: 409, code: 'SPORT_EVENT_BRACKET_LOCKED' },
     );
     expectFunctionalError(
-      await updateEventParticipants({ throwOnError: false, client: a, path: { eventId }, body: { participants: [{ sportEventParticipantId: rowOf('Duke'), seedNumber: 3 }] } }),
+      await updateEventParticipants({ throwOnError: false, client: a, path: { eventId }, body: { note: null, participants: [{ sportEventParticipantId: rowOf('Duke'), seedNumber: 3 }] } }),
       { status: 409, code: 'SPORT_EVENT_SEEDS_LOCKED' },
     );
     expectFunctionalError(

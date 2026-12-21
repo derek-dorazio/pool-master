@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, ProviderSyncFindingAction, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, ProviderSyncFindingAction, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
@@ -121,9 +121,9 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
     const { eventId, gameId, kickoff } = await gameWithNoKickoff();
     await enterGameKickoff({ client: admin.client, path: { eventId, gameId }, body: { kickoff: kickoff.toISOString(), note: 'The league published it.' } });
 
-    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find((row) => row.gameId === gameId);
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
     await removeAdminOverride({ client: admin.client, path: { overrideId: standing?.id ?? '' } });
-    const after = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.filter((row) => row.gameId === gameId);
+    const after = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.filter(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId);
     const forbidden = await listStandingAdminOverrides({ throwOnError: false, client: member.client });
 
     expect(standing).toMatchObject({
@@ -131,8 +131,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
       kind: AdminOverrideKind.FILL,
       status: AdminOverrideStatus.OPEN,
       sportLeague: { sport: Sport.FOOTBALL },
-      sportEvent: { id: eventId, name: 'Override Week' },
-      sideNumber: null,
+      where: { subject: AdminOverrideSubject.GAME, sportEvent: { id: eventId, name: 'Override Week' }, gameId },
       note: 'The league published it.',
       value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: kickoff.toISOString(), precision: StartPrecision.DATE_TIME },
       lastSyncRunId: null,

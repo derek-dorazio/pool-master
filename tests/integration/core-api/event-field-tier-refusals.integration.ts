@@ -87,22 +87,24 @@ async function fieldAndTiers(sportEventId: string) {
 }
 
 describe('a root admin\'s field saves refused (#2683)', () => {
-  it('refuses a seed change on a synced event with 409 SPORT_EVENT_SEEDS_FROM_FEED: its seeds come only from its feed', async () => {
+  it('refuses, on a synced event, a seed its feed states with 409 FIELD_ROW_VALUE_FROM_FEED, a clear of it with 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR and any entry with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, writing nothing (#3286)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId } = await draftGolfEvent(admin, { synced: true });
     const before = await fieldAndTiers(event.id);
+    const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload });
 
-    const refused = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants: [{ sportEventParticipantId: entryId, seedNumber: 2 }] } });
-
-    expect(errorOf(refused)).toEqual([409, 'SPORT_EVENT_SEEDS_FROM_FEED']);
+    expect(errorOf(await patch({ note: 'The league reseeded him.', participants: [{ sportEventParticipantId: entryId, seedNumber: 2 }] }))).toEqual([409, 'FIELD_ROW_VALUE_FROM_FEED']);
+    expect(errorOf(await patch({ note: 'The league dropped his seed.', participants: [{ sportEventParticipantId: entryId, seedNumber: null }] }))).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
+    expect(errorOf(await patch({ note: null, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] }))).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
+    await expect(getPrisma().adminOverride.count({ where: { sportEventParticipantId: entryId } })).resolves.toBe(0);
   });
 
   it('refuses a save naming a row not on the event\'s field with 404 EVENT_PARTICIPANT_NOT_FOUND, and a move into a tier the set lacks with 422 UNKNOWN_TIER_KEY', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId } = await draftGolfEvent(admin);
     const before = await fieldAndTiers(event.id);
-    const patch = (participants: unknown[]) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants } });
+    const patch = (participants: unknown[]) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants, note: null } });
 
     expect(errorOf(await patch([{ sportEventParticipantId: randomUUID(), ranking: 3 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
     expect(errorOf(await patch([{ sportEventParticipantId: entryId, tierKey: 'Z' }]))).toEqual([422, 'UNKNOWN_TIER_KEY']);
@@ -113,7 +115,7 @@ describe('a root admin\'s field saves refused (#2683)', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const { event, entryId } = await draftGolfEvent(admin, { slotted: false });
 
-    const refused = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { participants: [{ sportEventParticipantId: entryId, price: 9000 }] } });
+    const refused = await getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/participants`, headers: admin.headers, payload: { note: null, participants: [{ sportEventParticipantId: entryId, price: 9000 }] } });
 
     expect(errorOf(refused)).toEqual([409, 'SPORT_EVENT_HAS_NO_SLOT']);
   });

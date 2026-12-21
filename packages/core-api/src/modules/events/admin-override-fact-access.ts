@@ -1,12 +1,15 @@
 /**
- * Where each fact a root admin may override lives on a Game, for the override actions (#3281):
- * each fact's value read from the bracket and written through the fact's own owner writer, the
- * one the admin's entry uses. A kickoff through `writeAdminGameKickoff`, a side's period scores
- * through the match results' one-side write. Built once, in the events assembly.
+ * Where each fact a root admin may override lives, for the override actions (#3281, #3286): each
+ * fact's value read from its owner's rows and written through the fact's own owner writer, the one
+ * the admin's entry uses. A kickoff through `writeAdminGameKickoff`, a side's period scores through
+ * the match results' one-side write, a field row's ranking, seed, odds and status through the
+ * field's hand writes. Built once, in the events assembly.
  */
-import type { SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, PeriodKind, ProviderSyncKind, type AdminOverrideRecord, type GamePeriodScore, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import type { AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import type { SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, PeriodKind, ProviderSyncKind, type AdminOverrideRecord, type AdminOverrideSubject, type GamePeriodScore, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import type { AdminOverrideAt, AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import type { SportEventParticipantService } from './sport-event-participant-service';
+import type { FieldRowNumberColumn } from './field-row-facts';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
@@ -14,15 +17,23 @@ import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickof
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresResettle'>;
+  /** A field row's facts are read from its row, many in one read. */
+  fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
+  /** And written through the field's hand writes. */
+  field: Pick<SportEventParticipantService, 'writeNumberValue' | 'writeStatus' | 'requireEvent'>;
 }
 
+/** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
+type GameOverride = AdminOverrideAt<AdminOverrideRecord, typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE>;
+type GameWhere = AdminOverrideAt<AdminOverrideWhere, typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE>;
+
 /** The override's Game in its event's bracket. An override's Game goes only with the override, so a miss is a broken read. */
-async function gameOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, override: AdminOverrideRecord): Promise<{ match: SportEventRoundMatch; game: SportEventRoundMatchGame }> {
-  for (const match of await deps.matches.findBySportEvent(override.sportEventId)) {
-    const game = match.games.find((each) => each.id === override.gameId);
+async function gameOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, { where }: GameOverride): Promise<{ match: SportEventRoundMatch; game: SportEventRoundMatchGame }> {
+  for (const match of await deps.matches.findBySportEvent(where.sportEventId)) {
+    const game = match.games.find((each) => each.id === where.gameId);
     if (game !== undefined) return { match, game };
   }
-  throw new SportEventError(`Sport event ${override.sportEventId} has no Game ${override.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+  throw new SportEventError(`Sport event ${where.sportEventId} has no Game ${where.gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
 }
 
 /**
@@ -30,21 +41,55 @@ async function gameOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overri
  * read. An override's Game goes only with the override, so a miss is a broken row, which fails
  * the read rather than answering for every override it reads.
  */
-async function gamesOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overrides: readonly AdminOverrideWhere[]): Promise<{ override: AdminOverrideWhere; match: SportEventRoundMatch; game: SportEventRoundMatchGame }[]> {
+async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overrides: readonly Where[]): Promise<{ override: Where; match: SportEventRoundMatch; game: SportEventRoundMatchGame }[]> {
   if (overrides.length === 0) return [];
-  const matches = await deps.matches.findBySportEvents([...new Set(overrides.map((override) => override.sportEventId))]);
+  const matches = await deps.matches.findBySportEvents([...new Set(overrides.map(({ where }) => where.sportEventId))]);
   const gameById = new Map(matches.flatMap((match) => match.games.map((game) => [game.id, { match, game }] as const)));
   return overrides.map((override) => {
-    const found = gameById.get(override.gameId);
-    if (found === undefined) throw new Error(`Override ${override.id} names Game ${override.gameId}, which sport event ${override.sportEventId} does not hold.`);
+    const found = gameById.get(override.where.gameId);
+    if (found === undefined) throw new Error(`Override ${override.id} names Game ${override.where.gameId}, which sport event ${override.where.sportEventId} does not hold.`);
     return { override, ...found };
   });
 }
 
-/** The periods of play of the override's side as the Game holds them, its shoot-out not being one; none played is no value. */
-function sidePeriodScoresOf(game: SportEventRoundMatchGame, override: Pick<AdminOverrideRecord, 'sideNumber'>): GamePeriodScore[] | null {
-  const played = (game.sideResults.find((result) => result.sideNumber === override.sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
+/** The periods of play of a side as the Game holds them, its shoot-out not being one; none played is no value. */
+function sidePeriodScoresOf(game: SportEventRoundMatchGame, sideNumber: number): GamePeriodScore[] | null {
+  const played = (game.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
   return played.length === 0 ? null : played;
+}
+
+/** An override of a field row's fact. */
+type FieldRowOverride = AdminOverrideAt<AdminOverrideRecord, typeof AdminOverrideSubject.FIELD_ROW>;
+type FieldRowWhere = AdminOverrideAt<AdminOverrideWhere, typeof AdminOverrideSubject.FIELD_ROW>;
+
+/** The overrides' field rows in one read. An override's row goes only with the override, so a miss is a broken read. */
+async function fieldRowsOf(deps: Pick<AdminOverrideFactAccessDeps, 'fieldRows'>, overrides: readonly FieldRowWhere[]): Promise<{ id: string; row: SportEventParticipant }[]> {
+  if (overrides.length === 0) return [];
+  const rows = new Map((await deps.fieldRows.findByIds(overrides.map(({ where }) => where.sportEventParticipantId))).map((row) => [row.id, row]));
+  return overrides.map(({ id, where }) => {
+    const row = rows.get(where.sportEventParticipantId);
+    if (row === undefined) throw new Error(`Override ${id} names field row ${where.sportEventParticipantId}, which does not exist.`);
+    return { id, row };
+  });
+}
+
+/**
+ * A field row's number fact (#3286): read from the row, written through the field's hand write. A
+ * fill: its removal clears it, and no event sync is queued for it.
+ */
+function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, column: FieldRowNumberColumn): AdminOverrideFactAccess<number, typeof AdminOverrideSubject.FIELD_ROW> {
+  const valueOf = (row: SportEventParticipant): number | null => row[column] ?? null;
+  return {
+    read: async (override) => {
+      const [found] = await fieldRowsOf(deps, [override]);
+      // A field value settles nothing: contests settle on results.
+      return { value: found === undefined ? null : valueOf(found.row), resettles: () => Promise.resolve(false) };
+    },
+    readValues: async (overrides) => new Map((await fieldRowsOf(deps, overrides)).map(({ id, row }) => [id, valueOf(row)] as const)),
+    write: (override: FieldRowOverride, value, source, at) => deps.field.writeNumberValue(override.where.sportEventId, override.where.sportEventParticipantId, column, value, source, at),
+    // A fill is never held against the feed, so its removal waits on no sync.
+    syncKinds: [],
+  };
 }
 
 export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDeps): AdminOverrideFactAccesses {
@@ -58,7 +103,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
       write: async (override, kickoff, source, at) => {
         const { match, game } = await gameOf(deps, override);
-        await writeAdminGameKickoff(deps, { sportEventId: override.sportEventId, match, game }, kickoff, source, at);
+        await writeAdminGameKickoff(deps, { sportEventId: override.where.sportEventId, match, game }, kickoff, source, at);
       },
       // A kickoff comes with its league's game slate, which no event's Sync now runs; it is fill-only, so no removal waits on the feed.
       syncKinds: [],
@@ -66,16 +111,32 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
-        return { value: sidePeriodScoresOf(game, override), resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
+        return { value: sidePeriodScoresOf(game, override.where.sideNumber), resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
       },
-      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override)] as const)),
-      write: async (override, periods, source) => {
-        // The database pairs this fact with a side result (a CHECK), so an override of it with no side is a broken row.
-        if (override.sideNumber === null) throw new Error(`Admin override ${override.id} of a side's period scores names no side of its Game.`);
+      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override.where.sideNumber)] as const)),
+      write: async ({ where }, periods, source) => {
         // The side's periods of play as a whole; its shoot-out is the result's own, and the write keeps it.
-        await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, override.sideNumber, periods ?? [], source);
+        await deps.results.saveSidePeriodScores(where.sportEventId, where.gameId, where.sideNumber, periods ?? [], source);
       },
       syncKinds: [ProviderSyncKind.SCORES],
+    },
+    [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumberAccess(deps, 'ranking'),
+    [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumberAccess(deps, 'seedNumber'),
+    [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumberAccess(deps, 'oddsToWin'),
+    [AdminOverrideFact.FIELD_ROW_STATUS]: {
+      read: async (override) => {
+        const [found] = await fieldRowsOf(deps, [override]);
+        // A status settles nothing again by itself: a withdrawal rebuilds the boards through its own write.
+        return { value: found?.row.status ?? null, resettles: () => Promise.resolve(false) };
+      },
+      readValues: async (overrides) => new Map((await fieldRowsOf(deps, overrides)).map(({ id, row }) => [id, row.status] as const)),
+      write: async ({ id, where }, status, source, at) => {
+        // A row always has a status: a correction's removal waits on the field sync, and nothing clears it.
+        if (status === null) throw new Error(`Admin override ${id} of a field row's status was asked to clear it.`);
+        await deps.field.writeStatus(await deps.field.requireEvent(where.sportEventId), where.sportEventParticipantId, status, source, at);
+      },
+      // A removed correction brings the feed's status back with the event's field sync.
+      syncKinds: [ProviderSyncKind.FIELD],
     },
   };
 }

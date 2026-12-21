@@ -166,7 +166,7 @@ their games are confirmed. A slot whose event was already released kept its game
 ## Traps
 
 - **Never type a seed onto a seated event's field row.** The field grid refuses it
-  (`SPORT_EVENT_SEEDS_FROM_SEATS`, or `SPORT_EVENT_SEEDS_FROM_FEED` on a synced event). A seed is
+  (`SPORT_EVENT_SEEDS_FROM_SEATS`, or `FIELD_ROW_VALUE_FROM_FEED` where the feed states it). A seed is
   a seat, and the team's field row is read with its seat's seed, which seed tiers, prices,
   the upset bonus and the bracket read; `SEATS_FILLED` is a seated event's one seed check.
 - **A load from the provider overwrites the seats it seeds.** A seat the provider seeds nowhere

@@ -5,7 +5,8 @@ import { BackgroundJobType, HomeAway, ProviderCode, JobTrigger, MatchEnding, Mat
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { MatchResultWrite, MatchSideWrite, SportEventRoundMatchWrite } from '@poolmaster/shared/db';
 import { expectDefined } from '../../support/expect-defined';
-import { FED_FACTS, FEED_SOURCE } from '../../support/fed-facts';
+import { createFieldRows } from '../../support/field-row-seeds';
+import { FED_FACTS, FEED_SOURCE, TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { recordStatements, StatementVerb, statementsOn } from '../statement-log';
 import {
   PrismaSportEventRoundMatchGameRepository,
@@ -90,7 +91,7 @@ async function createBracketEvent() {
   const teams = await Promise.all(['Duke', 'Vermont', 'Houston', 'Texas'].map((name) => prisma.participant.create({
     data: { sportLeagueId: sportLeague.id, name, participantType: 'TEAM' },
   })));
-  await field.createMany(event.id, teams.map((team, index) => ({ participantId: team.id, seedNumber: index + 1 })));
+  await createFieldRows(field, event.id, teams.map((team, index) => ({ participantId: team.id, seedNumber: index + 1 })));
   const entries = await field.findBySportEvent(event.id);
   const entryOf = (name: string) => expectDefined(entries.find((entry) => entry.participantId === teams.find((team) => team.name === name)?.id), name);
   return { event, sport, sportLeague, entries, entryOf };
@@ -772,7 +773,7 @@ const JOB_CARRYING_WRITES: ReadonlyArray<[string, JobCarryingWrite]> = [
     return { write: (jobs) => repos().field.createMany(context.event.id, [{ participantId: team.id }], jobs), state: () => fieldRows(context.event.id) };
   }],
   ['a grid save', async (context) => ({
-    write: (jobs) => repos().field.updateMany([{ id: context.entryOf('Duke').id, updates: { ranking: 7 } }], jobs),
+    write: (jobs) => repos().field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: context.entryOf('Duke').id, updates: { ranking: 7 } }] }, jobs),
     state: () => fieldRows(context.event.id),
   })],
   ['a field row removed', async (context) => ({

@@ -207,7 +207,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     const fieldRowOf = (participantId: string) => expectDefined(added.find((e) => e.participantId === participantId)).id;
     const seedRows = players.map((p, index) => ({ sportEventParticipantId: fieldRowOf(p.id), ranking: p.rank, seedNumber: index + 1 }));
     for (const participants of [seedRows.slice(0, 10), seedRows.slice(10)]) {
-      const seeding = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participants } });
+      const seeding = await updateEventParticipants({ throwOnError: false, client: c, path: { eventId }, body: { participants, note: null } });
       expect(seeding.response?.status).toBe(200);
     }
 
@@ -224,13 +224,13 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
       throwOnError: false,
       client: c,
       path: { eventId },
-      body: { participants: [{ sportEventParticipantId: expectDefined(firstOut).id, status: 'WITHDRAWN' }] },
+      body: { note: null, participants: [{ sportEventParticipantId: expectDefined(firstOut).id, status: 'WITHDRAWN' }] },
     });
     expect(gridStatus.response?.status).toBe(400);
     for (const row of [expectDefined(firstOut), expectDefined(secondOut)]) {
       const offered = await listEventParticipantStatusMoves({ client: c, path: { eventId, sportEventParticipantId: row.id } });
       const withdrawal = offered.data.moves.find((move) => move.toStatus === 'WITHDRAWN');
-      const wd = await setEventParticipantStatus({ client: c, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus: 'WITHDRAWN' } });
+      const wd = await setEventParticipantStatus({ client: c, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus: 'WITHDRAWN', note: null } });
       expect(wd.data.consequence).toEqual(withdrawal);
     }
 
@@ -258,7 +258,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     await updateEventParticipants({
       client: c,
       path: { eventId },
-      body: { participants: [{ sportEventParticipantId: expectDefined(field.data).participants[5].id, oddsToWin: 4242 }] },
+      body: { note: null, participants: [{ sportEventParticipantId: expectDefined(field.data).participants[5].id, oddsToWin: 4242 }] },
     });
 
     // --- A ranking or seed past a 32-bit integer is a 400, never a 500 -----------
@@ -269,7 +269,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
         throwOnError: false,
         client: c,
         path: { eventId },
-        body: { participants: [{ sportEventParticipantId: oversizedTarget.id, ranking: oversized }] },
+        body: { note: null, participants: [{ sportEventParticipantId: oversizedTarget.id, ranking: oversized }] },
       }),
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );

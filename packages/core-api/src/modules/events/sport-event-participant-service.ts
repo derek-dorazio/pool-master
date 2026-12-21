@@ -13,13 +13,19 @@
  * `addParticipants` adds anyone to the field (a LIV golfer at a PGA event): a field is never
  * constrained to its sport league's roster.
  *
- * A field's rankings, seeds and withdrawals come from the feed (#2008); a root admin's edit goes
- * through `updateParticipants`, the grid save, so a field edit has one write path.
+ * A field's rankings, seeds, odds and withdrawals come from the feed (#2008); a root admin's edit
+ * goes through `updateParticipants`, the grid save, and a row's status through `setStatus`. On an
+ * event a feed syncs, each is a root admin's override of a fed value (#3286; rules/
+ * domain-model-conventions-rules.md §17 *A fed value and an admin's override*): ranking, seed and
+ * odds are fills where the feed states none, and a status is a correction, each recorded as an
+ * `AdminOverride` on the field row in the same unit of work, with the admin's note.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
+  AdminFieldFactsWrite,
+  AdminOverrideRepository,
   ContestLeaderboardSnapshotRepository,
   ParticipantRepository,
   SportEventParticipantPatch,
@@ -31,9 +37,10 @@ import type {
   SportEventSlotTierRepository,
 } from '@poolmaster/shared/db';
 import {
+  AdminOverrideFact,
   areEventSeedsLocked,
+  type FactSource,
   type FieldRowStatusConsequence,
-  isProviderSyncedEvent,
   SPORT_EVENT_PARTICIPANT_STATUS_MOVES,
   type SportEventParticipantStatus,
   ParticipantStatus,
@@ -53,6 +60,10 @@ import { SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
+import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
+import { FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
+import { handFactSourceOf } from './test-data-source';
 
 // The field row a reader sees lives with the port that reads it (#1163).
 export type { SportEventParticipantView } from '@poolmaster/shared/db';
@@ -74,17 +85,52 @@ export interface FieldEntryUpdate extends Omit<SportEventParticipantPatch, 'stat
   tierKey?: string;
 }
 
-/** The values of `patch` that differ from the field row's, so a value sent unchanged is not written again. */
-function changedValues(entry: SportEventParticipant, patch: Omit<SportEventParticipantPatch, 'status'>): SportEventParticipantPatch {
-  const changed: SportEventParticipantPatch = {};
-  if (patch.ranking !== undefined && patch.ranking !== (entry.ranking ?? null)) changed.ranking = patch.ranking;
-  if (patch.oddsToWin !== undefined && patch.oddsToWin !== (entry.oddsToWin ?? null)) changed.oddsToWin = patch.oddsToWin;
-  if (patch.seedNumber !== undefined && patch.seedNumber !== (entry.seedNumber ?? null)) changed.seedNumber = patch.seedNumber;
-  return changed;
+/** The root admin making a field edit, and why: the note is required on an event a feed syncs (#3286). */
+export interface FieldRowAdmin {
+  userId: string;
+  note: string | null;
 }
+
+/** One value a grid save changes on one row: the fact it is, what the row holds and what was entered. */
+interface FieldValueEntry {
+  rowId: string;
+  column: FieldRowNumberColumn;
+  stored: number | null;
+  entered: number | null;
+}
+
+/** The value of one number column of a field row; none is null. */
+function columnValueOf(entry: SportEventParticipant, column: FieldRowNumberColumn): number | null {
+  return entry[column] ?? null;
+}
+
+/** The values of `patch` that differ from the field row's, so a value sent unchanged is not written again. */
+function changedEntries(entry: SportEventParticipant, patch: Omit<SportEventParticipantPatch, 'status'>): FieldValueEntry[] {
+  return FIELD_ROW_NUMBER_COLUMNS.flatMap((column) => {
+    const entered = patch[column];
+    const stored = columnValueOf(entry, column);
+    return entered === undefined || entered === stored ? [] : [{ rowId: entry.id, column, stored, entered }];
+  });
+}
+
+/** The patch that writes these values on a row. */
+function patchOf(entries: readonly Pick<FieldValueEntry, 'column' | 'entered'>[]): SportEventParticipantPatch {
+  const patch: SportEventParticipantPatch = {};
+  for (const { column, entered } of entries) patch[column] = entered;
+  return patch;
+}
+
+const STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS];
+
+/** Who writes by hand: a root admin with a note on a synced event, or a test event's own write. */
+type HandSource = Exclude<FactSource, { kind: 'FEED' }>;
 
 export interface SportEventParticipantServiceDeps {
   sportEvents: SportEventRepository;
+  /** The standing overrides of the field rows an edit changes, read once per edit (#3286). */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride'>;
+  /** Records the override of each value an edit enters on a synced event, in the edit's unit of work. */
+  entries: Pick<AdminOverrideEntries, 'record'>;
   field: SportEventParticipantRepository;
   participants: ParticipantRepository;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -204,11 +250,16 @@ export class SportEventParticipantService implements EventFieldReads {
    * stay editable after release; a price does not (409
    * SPORT_EVENT_TIERS_LOCKED, #431), and neither does a seed on an event played as a bracket,
    * whose upset bonus reads the seeds as they stood at release (409 SPORT_EVENT_SEEDS_LOCKED,
-   * #698). A synced event's seeds come only from its feed (409 SPORT_EVENT_SEEDS_FROM_FEED,
-   * #2182), and a seated event's only from its Season seats (409 SPORT_EVENT_SEEDS_FROM_SEATS,
-   * 10h.2c.5). A seed sent unchanged is not a change.
+   * #698). A seated event's seeds come only from its Season seats (409 SPORT_EVENT_SEEDS_FROM_SEATS,
+   * 10h.2c.5). A value sent unchanged is not a change.
+   *
+   * On an event a feed syncs, a ranking, seed or odds entered is a fill (#3286): allowed only where
+   * the feed states none (409 FIELD_ROW_VALUE_FROM_FEED otherwise), with the admin's note (422
+   * ADMIN_OVERRIDE_NOTE_REQUIRED without one), and an `AdminOverride` on the row records it; the
+   * feed's first value replaces it. An entered value is cleared by removing its override, not by
+   * saving an empty one (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).
    */
-  async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[]): Promise<SportEventParticipantView[]> {
+  async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[], admin: FieldRowAdmin): Promise<SportEventParticipantView[]> {
     const event = await this.requireEvent(sportEventId);
     const valued = await this.valuedSlot(event, updates);
     const field = await this.deps.field.findBySportEvent(sportEventId);
@@ -216,16 +267,6 @@ export class SportEventParticipantService implements EventFieldReads {
     const reseeded = updates.filter((update) => update.seedNumber !== undefined
       && seedById.has(update.sportEventParticipantId)
       && update.seedNumber !== seedById.get(update.sportEventParticipantId));
-    // A synced event's seeds come only from its feed (#2182); a seed the feed lacks is a bracket
-    // seat, which a root admin sets in the slot dialog. Seeds are never worked out or typed in.
-    if (reseeded.length > 0 && isProviderSyncedEvent(event)) {
-      this.deps.logger?.warn({ sportEventId, reseeded: reseeded.length }, 'Refused a seed change on a synced event: its seeds come from the feed');
-      throw new SportEventError(
-        `Sport event ${sportEventId} takes its seeds from its feed; set a missing seed as a bracket seat.`,
-        'SPORT_EVENT_SEEDS_FROM_FEED',
-        409,
-      );
-    }
     // A seated event's seeds live only on its Season seats (10h.2c.5): a test event seats its teams
     // through the Season seat PUT too.
     if (reseeded.length > 0 && await this.deps.field.isSeated(sportEventId)) {
@@ -259,19 +300,66 @@ export class SportEventParticipantService implements EventFieldReads {
     // Only the values that change are written, so a grid saved with most rows untouched writes
     // little: the adapter writes one statement per distinct new value (#1252).
     const entryById = new Map(field.map((entry) => [entry.id, entry]));
+    const changedOf = new Map(updates.map(({ sportEventParticipantId, price: _price, tierKey: _tierKey, ...patch }) => {
+      const entry = entryById.get(sportEventParticipantId);
+      return [sportEventParticipantId, entry === undefined ? [] : changedEntries(entry, patch)] as const;
+    }));
+    const changed = [...changedOf.values()].flat();
+    // Every value is checked before anything is written: the save stands or falls whole.
+    const source = changed.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
+    const entered = source?.kind === 'ADMIN' ? await this.decideEntries(changed) : [];
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
     const rebuild = await this.rebuild(sportEventId);
-    await this.deps.field.updateMany(updates.map(({ sportEventParticipantId, price, tierKey: _tierKey, ...patch }) => {
-      const entry = entryById.get(sportEventParticipantId);
+    const at = this.deps.now();
+    const valuationOf = (sportEventParticipantId: string, price: number | null | undefined) => {
       const tier = tierMoves.get(sportEventParticipantId);
-      return {
-        id: sportEventParticipantId,
-        updates: entry ? changedValues(entry, patch) : patch,
-        ...(valued !== null && (price !== undefined || tier !== undefined) && { valuation: { slot: valued, price, tier } }),
-      };
-    }), rebuild.jobs);
+      return valued !== null && (price !== undefined || tier !== undefined) ? { valuation: { slot: valued, price, tier } } : {};
+    };
+    if (source === null) {
+      await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId, price) })) }, rebuild.jobs);
+    } else {
+      await this.deps.field.updateMany({
+        enterableFacts: handWriteOf(source, at),
+        entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: patchOf(changedOf.get(sportEventParticipantId) ?? []), ...valuationOf(sportEventParticipantId, price) })),
+      }, rebuild.jobs);
+    }
     rebuild.queued();
+    if (source?.kind === 'ADMIN') {
+      for (const { entry, decision } of entered) await this.deps.entries.record({ fact: FIELD_ROW_NUMBER_FACTS[entry.column], subjectId: entry.rowId }, decision, source, at);
+      this.deps.logger?.info({ sportEventId, entered: entered.length }, 'A root admin filled in field values the feed does not state; the feed\'s first values replace them');
+    }
     return this.listEventParticipants(sportEventId);
+  }
+
+  /**
+   * Who writes a hand edit of the event's field: a test event's own write, or on an event a feed
+   * syncs the root admin with their note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one).
+   */
+  private async handSourceOf(sportEventId: string, admin: FieldRowAdmin): Promise<HandSource> {
+    return handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A field value entered on a synced event needs a note saying why.');
+  }
+
+  /**
+   * Each value of a grid save on a synced event, decided as an admin's entry (#3286): a fill where
+   * the feed states none, or a newer entry on one an admin already holds. The rows' standing
+   * overrides are read once for the save.
+   */
+  private async decideEntries(changed: readonly FieldValueEntry[]): Promise<Array<{ entry: FieldValueEntry & { entered: number }; decision: Extract<AdminEntryDecision, { refused: null }> }>> {
+    const standing = await this.deps.overrides.standingOverridesForFieldRows([...new Set(changed.map((entry) => entry.rowId))], Object.values(FIELD_ROW_NUMBER_FACTS));
+    return changed.map((entry) => {
+      const fact = FIELD_ROW_NUMBER_FACTS[entry.column];
+      const { entered } = entry;
+      if (entered === null) {
+        throw new SportEventError(`Field row ${entry.rowId}'s ${entry.column} is the feed's or an entered value: remove its override to clear it.`, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', 409);
+      }
+      const decision = decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[fact], standing.find((override) => override.fact === fact && override.subjectId === entry.rowId) ?? null, entry.stored, entered);
+      if (decision.refused === AdminEntryRefusal.FEED_STATES_IT) {
+        throw new SportEventError(`Field row ${entry.rowId}'s ${entry.column} comes from its feed.`, 'FIELD_ROW_VALUE_FROM_FEED', 409);
+      }
+      // The save writes only values that change, so an entry is never the value the row holds.
+      if (decision.refused !== null) throw new Error(`Field row ${entry.rowId}'s ${entry.column} was entered unchanged.`);
+      return { entry: { ...entry, entered }, decision };
+    });
   }
 
   /**
@@ -291,19 +379,48 @@ export class SportEventParticipantService implements EventFieldReads {
    * rebuild of the event's boards; a team withdrawn or back takes its players with it on a draft.
    * Answers what the move did, as `statusMoves` offered it, or null when the row already has the
    * status, which writes nothing. Any status may follow any (`SPORT_EVENT_PARTICIPANT_STATUS_MOVES`).
-   * A synced event's next field sync writes the feed's status over it (#3286).
+   * On an event a feed syncs the move is a correction of the fed status (#3286), with the admin's
+   * note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one): an `AdminOverride` on the row holds the
+   * feed's differing status out until the feed agrees or the admin removes it.
    */
-  async setStatus(sportEventId: string, sportEventParticipantId: string, toStatus: SportEventParticipantStatus): Promise<FieldRowStatusConsequence | null> {
+  async setStatus(sportEventId: string, sportEventParticipantId: string, toStatus: SportEventParticipantStatus, admin: FieldRowAdmin): Promise<FieldRowStatusConsequence | null> {
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     if (row.status === toStatus) return null;
     const event = await this.requireEvent(sportEventId);
+    const source = await this.handSourceOf(sportEventId, admin);
+    const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
+    const decision = source.kind === 'ADMIN' ? decideAdminEntry(STATUS, await this.deps.overrides.standingOverride(subject), row.status, toStatus) : null;
+    // A status is always stated, so a move to another one is a correction, or a newer one.
+    if (decision !== null && decision.refused !== null) throw new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as ${decision.refused}.`);
     const consequence = onlyOne(await this.consequencesOf(sportEventId, [toStatus]), 'field row status consequence');
-    const rebuild = await this.rebuild(sportEventId);
-    await this.deps.field.updateMany([{ id: row.id, updates: { status: toStatus } }], rebuild.jobs);
-    rebuild.queued();
-    await this.followRoster(event);
+    const at = this.deps.now();
+    await this.writeStatus(event, row.id, toStatus, source, at);
+    if (decision !== null && source.kind === 'ADMIN') await this.deps.entries.record(subject, decision, source, at);
     this.deps.logger?.info({ action: 'events.fieldRow.statusSet', data: { sportEventId, sportEventParticipantId, fromStatus: row.status, toStatus } }, 'A root admin moved a field row\'s status');
     return consequence;
+  }
+
+  /**
+   * Writes a field row's status by hand through the field rows' one writer, with the rebuild of the
+   * event's boards; a draft's players follow their team. What `setStatus` and an override's actions
+   * write a status with (#3286).
+   */
+  async writeStatus(event: SportEvent, rowId: string, toStatus: SportEventParticipantStatus, source: HandSource, at: Date): Promise<void> {
+    const rebuild = await this.rebuild(event.id);
+    await this.deps.field.updateMany({ enterableFacts: handWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, rebuild.jobs);
+    rebuild.queued();
+    await this.followRoster(event);
+  }
+
+  /**
+   * Writes one number value of a field row by hand, null clearing it, through the grid save's one
+   * writer, with the rebuild of the event's boards: what an override's actions write a ranking,
+   * seed or odds with (#3286; a removed fill clears its value). The override is the caller's.
+   */
+  async writeNumberValue(sportEventId: string, rowId: string, column: FieldRowNumberColumn, value: number | null, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<void> {
+    const rebuild = await this.rebuild(sportEventId);
+    await this.deps.field.updateMany({ enterableFacts: handWriteOf(source, at), entries: [{ id: rowId, updates: patchOf([{ column, entered: value }]) }] }, rebuild.jobs);
+    rebuild.queued();
   }
 
   /**
@@ -317,10 +434,14 @@ export class SportEventParticipantService implements EventFieldReads {
     return toStatuses.map((toStatus) => ({ toStatus, rebuildsBoards, undoable: true }));
   }
 
-  /** The row, on the event's field (404 EVENT_PARTICIPANT_NOT_FOUND otherwise, a missing event included). */
+  /**
+   * The row, on the event's field (404 EVENT_PARTICIPANT_NOT_FOUND otherwise, a missing event
+   * included). A player row (#2025) is not on the field: its status follows its team row and the
+   * roster, so it is no fact a root admin enters (#3286).
+   */
   private async requireFieldRow(sportEventId: string, sportEventParticipantId: string): Promise<SportEventParticipant> {
-    const row = await this.deps.field.findById(sportEventParticipantId);
-    if (row === null || row.sportEventId !== sportEventId) {
+    const row = (await this.deps.field.findBySportEvent(sportEventId)).find((entry) => entry.id === sportEventParticipantId);
+    if (row === undefined) {
       throw new SportEventError(`Not on sport event ${sportEventId}'s field: ${sportEventParticipantId}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
     }
     return row;
@@ -482,11 +603,16 @@ export class SportEventParticipantService implements EventFieldReads {
     );
   }
 
-  private async requireEvent(sportEventId: string): Promise<SportEvent> {
+  async requireEvent(sportEventId: string): Promise<SportEvent> {
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
     }
     return event;
   }
+}
+
+/** A hand write's enterable facts: who writes them and when; a hand write meets no override, so it has no effect on one. */
+function handWriteOf(source: HandSource, at: Date): AdminFieldFactsWrite {
+  return { source, at, overrideEffects: [] };
 }

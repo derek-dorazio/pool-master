@@ -66,6 +66,7 @@ import { type ProviderCode,
   CompetitionFieldSource,
   PeriodKind,
   AdminOverrideFact,
+  AdminOverrideSubject,
   AdminOverrideKind,
   type AdminOverrideSyncEffect,
   type GamePeriodScore,
@@ -412,7 +413,7 @@ async function gamePeriods(
   const standing = candidates.length === 0
     ? []
     : await deps.overrides.standingOverridesForGames(candidates.map((each) => each.placed.gameId), [AdminOverrideFact.GAME_PERIOD_SCORES]);
-  const standingOf = (gameId: string, sideNumber: number) => standing.find((override) => override.gameId === gameId && override.sideNumber === sideNumber) ?? null;
+  const standingOf = (gameId: string, sideNumber: number) => standing.find(({ where }) => where.subject === AdminOverrideSubject.GAME_SIDE && where.gameId === gameId && where.sideNumber === sideNumber) ?? null;
   const plan: GamePeriodsPlan = {
     writes: [],
     decided: [],
