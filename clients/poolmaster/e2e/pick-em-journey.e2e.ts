@@ -174,6 +174,7 @@ test('act 1: the root admin releases two American football weeks, each one game 
         participants: Array<{ id: string; participantId: string }>;
       };
       await postJson(api, headers, `/api/v1/events/${event.id}/participants`, {
+        note: null,
         participants: teams.map((_, seed) => ({
           sportEventParticipantId: added.participants.find((row) => row.participantId === participantIds[seed])?.id,
           seedNumber: seed + 1,
