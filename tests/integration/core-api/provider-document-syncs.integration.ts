@@ -103,8 +103,8 @@ async function documentLeague(headers: Record<string, string>, sport: Sport = Sp
 }
 
 /**
- * What this file's test leagues' current Season holds: every date its tests give, from two hours ago
- * to a tournament ten to thirteen days out. A Season named for one year holds them in late December too.
+ * What this file's test leagues' current Season holds: a day back to a month out, past every date its
+ * tests give (from two hours ago to a tournament ten to thirteen days out). A Season named for one year holds them in late December too.
  */
 function seasonHolds() {
   return { from: new Date(Date.now() - DAY), to: new Date(Date.now() + 30 * DAY) };
