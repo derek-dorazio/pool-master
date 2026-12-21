@@ -47,6 +47,19 @@ const RESETTLE = { seasonSlotId: '55555555-5555-4555-8555-555555555555', resettl
 const DUE = new Date('2027-01-12T12:30:00.000Z');
 
 describe('toAdminOverrideResponse', () => {
+  it('answers a correction of a side\'s final score with its score and shoot-out kicks apart, the feed\'s final held against it, and no periods differing (#3284)', () => {
+    const override = record({ fact: AdminOverrideFact.GAME_SIDE_SCORE, heldFeedValue: { score: 27, shootoutScore: null }, heldFeedValueAt: HELD_AT });
+
+    const response = toAdminOverrideResponse({ override, value: { score: 24, shootoutScore: 4 }, consequences: [], yearClosed: false });
+
+    expect(response.adminOverride).toMatchObject({
+      fact: AdminOverrideFact.GAME_SIDE_SCORE,
+      value: { fact: AdminOverrideFact.GAME_SIDE_SCORE, score: 24, shootoutScore: 4 },
+      heldFeedValue: { fact: AdminOverrideFact.GAME_SIDE_SCORE, score: 27, shootoutScore: null },
+      periodsDifferingFromFeed: [],
+    });
+  });
+
   it('answers a standing correction of a side\'s periods with its value, the feed\'s set held against it, the periods that differ, who entered it, and each action\'s consequence', () => {
     const override = record({ heldFeedValue: quarters(3, 3, 14), heldFeedValueAt: HELD_AT });
 

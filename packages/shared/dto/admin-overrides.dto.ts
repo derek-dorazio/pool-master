@@ -32,6 +32,11 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.GAME_PERIOD_SCORES),
     periods: z.array(AdminOverridePeriodSchema.extend({ score: z.number().int().min(0).describe('The side\'s points in the period.') })).describe('The side\'s points in each period, in the order played.'),
   }).describe('One side\'s whole set of period scores in a Game.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.GAME_SIDE_SCORE),
+    score: z.number().int().min(0).describe('The side\'s final score in the Game.'),
+    shootoutScore: z.number().int().min(0).nullable().describe('The kicks the side scored in the shoot-out that settled a level Game; null where none did.'),
+  }).describe('One side\'s final score in a Game.'),
 ]).describe('A value of the fact an override is about, in that fact\'s own shape.');
 export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 

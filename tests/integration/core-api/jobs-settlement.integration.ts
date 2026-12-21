@@ -26,6 +26,7 @@ import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from 
 import { matchResults, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowLocksOver } from '../../support/lock-code';
+import { FED_FACTS } from '../../support/fed-facts';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -79,7 +80,7 @@ describe('RESETTLE_SLOT_CONTESTS job, a correction after it ran', () => {
     const season = await seasonResettled();
     const correctedAt = new Date();
 
-    await matchResults().recordResult(season.event.id, matchPlaceOf(season.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    await matchResults().recordResult(season.event.id, matchPlaceOf(season.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
     await drainBackgroundJobs();
 
     const queued = await getPrisma().backgroundJob.findMany({

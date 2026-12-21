@@ -1,3 +1,4 @@
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 /**
  * A test event's per-Game write (27.2b): which series Games it takes, what it writes through the
@@ -34,7 +35,7 @@ function harness(match: SportEventRoundMatch) {
     domainEvents: { collect: (event) => { collected.push(event); return Promise.resolve({ jobs: [], queued: () => undefined }); } },
     now: () => DECIDED_AT,
   });
-  const write = (gameNumber: number, body: TestSeriesGameRequest, place = { roundNumber: 1, matchNumber: 1 }) => service.write({ sportEventId: 'event-1', ...place, gameNumber, body });
+  const write = (gameNumber: number, body: TestSeriesGameRequest, place = { roundNumber: 1, matchNumber: 1 }) => service.write({ sportEventId: 'event-1', ...place, gameNumber, body }, TEST_DATA_SOURCE);
   return { write, writes, collected, derivations, writesAtDerive };
 }
 

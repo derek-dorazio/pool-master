@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { MATCH_INITIAL_STATUS, MatchStatus, type StartPrecision } from '@poolmaster/shared/domain';
 import { createGames, createMatches } from '../../packages/core-api/src/adapters/match-status';
 import { adaptersOver } from './adapters-over';
+import { FED_FACTS } from './fed-facts';
 
 // A Game's facts as the feed's score sync writes them (`SportEventRoundMatchGameRepository.applySync`),
 // for a test that reads a Game in a state the sync leaves it in without running the sync itself.
@@ -17,13 +18,16 @@ export interface FeedGame {
 /** No Game created, mapped, moved, rescheduled or scored, and no enterable fact: a write names what it changes. */
 const NOTHING = { providerCode: null, created: [], mapped: [], moved: [], scores: [], rescheduled: [], periods: [], enterableFacts: null } as const;
 
+/** No Game created, mapped, moved or rescheduled, and no periods: a feed's Game status or score write, which names its source (#3284). */
+const NOTHING_BUT_SCORES = { providerCode: null, created: [], mapped: [], moved: [], rescheduled: [], periods: [], enterableFacts: FED_FACTS } as const;
+
 /**
  * Moves a Game to `status` as the score sync does (a declared move of the Match status table), with
  * no side scores; `completedAt` only for a COMPLETED one.
  */
 export async function syncGameStatus(prisma: PrismaClient, game: FeedGame, status: MatchStatus, completedAt: Date | null = null): Promise<void> {
   await adaptersOver(prisma).sportEventRoundMatchGames.applySync({
-    ...NOTHING,
+    ...NOTHING_BUT_SCORES,
     sportEventId: game.sportEventId,
     scores: [{ id: game.id, sportEventRoundMatchId: game.sportEventRoundMatchId, status, sides: [], completedAt }],
   });

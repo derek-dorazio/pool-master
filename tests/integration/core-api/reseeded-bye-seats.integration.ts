@@ -24,6 +24,7 @@ import { sportPlay } from '../../support/sport-play';
 import { recordStatements } from '../statement-log';
 import { testMatchResults } from '../../support/match-rows';
 import { timed } from '../../support/timed-starts';
+import { FED_FACTS } from '../../support/fed-facts';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -148,7 +149,7 @@ async function play(sportEventId: string, roundNumber: number, matchNumber: numb
   const match = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId, sportEventRound: { roundNumber }, matchNumber }, select: { id: true, sides: { select: { sideNumber: true, sportEventParticipantId: true } } } });
   const winner = match.sides.find((side) => side.sportEventParticipantId === winnerRowId)?.sideNumber;
   if (winner === undefined) throw new Error(`fixture: ${winnerRowId} plays no side of round ${String(roundNumber)} match ${String(matchNumber)}`);
-  await testMatchResults(prisma).recordResult(sportEventId, { roundNumber, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
+  await testMatchResults(prisma).recordResult(sportEventId, { roundNumber, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
 }
 
 /** AFC: the 7 upsets the 2, the 3 and the 5 win; NFC: the better seed wins every game. */

@@ -430,6 +430,7 @@ export const enUS = {
     AdminOverrideFact: {
       GAME_KICKOFF: 'Kickoff',
       GAME_PERIOD_SCORES: 'Period scores',
+      GAME_SIDE_SCORE: 'Final score',
     },
     AdminOverrideKind: {
       FILL: 'Fill',
@@ -1487,6 +1488,7 @@ export const enUS = {
     GAME_KICKOFF_FED: 'The feed already sends this game\'s kickoff with its time.',
     GAME_KICKOFF_GAME_NOT_FOUND: 'That game is not in this event.',
     GAME_KICKOFF_TEST_EVENT: 'This is a test event: set its kickoffs in its bracket.',
+    GAME_NOT_UNDER_WAY: 'This game has not been played yet, so it has no score.',
     INTERNAL_ERROR: 'Something went wrong. Please try again.',
     INVALID_CREDENTIALS: 'Invalid username, email, or password.',
     INVALID_CURRENT_PASSWORD: 'Current password is incorrect.',
@@ -1525,7 +1527,6 @@ export const enUS = {
     MATCH_CANCELLED: 'This match was cancelled, so it has no score.',
     MATCH_IN_BRACKET: 'This match is part of a bracket: change its time instead.',
     MATCH_PERIOD_INVALID: 'This game keeps no score for that period.',
-    MATCH_PERIOD_SCORE_INVALID: 'A score can only go up as the game goes on. Check it against the other scores of this game.',
     MATCH_RESULT_INVALID: 'This result cannot be saved. Check the scores.',
     MATCH_SIDES_NOT_SET: 'This match does not have both sides yet.',
     MATCH_SPREAD_LOCKED: 'This match already has picks, so its spread can no longer change.',

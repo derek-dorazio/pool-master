@@ -21,6 +21,7 @@ import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
+import { FED_FACTS } from '../../support/fed-facts';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -40,7 +41,7 @@ async function weekOneCorrected({ automatic = 'setAside' }: { automatic?: 'setAs
   await season.completeWeek(season.week2);
   const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
   const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
-  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
   await drainBackgroundJobs();
   if (automatic === 'setAside') {
     await expect(getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } })).resolves.toEqual({ count: 1 });
@@ -325,7 +326,7 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
   it('queues no second Re-settle for a further correction while the first waits, and a root admin\'s press joins it too', async () => {
     const corrected = await weekOneCorrected({ automatic: 'waiting' });
 
-    await matchResults().recordResult(corrected.event.id, matchPlaceOf(corrected.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    await matchResults().recordResult(corrected.event.id, matchPlaceOf(corrected.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
     await drainBackgroundJobs();
     expect((await corrected.resettle()).statusCode).toBe(200);
 
@@ -349,14 +350,14 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
 
     for (const awayScore of [24, 31]) {
       const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === secondGame.id));
-      await matchResults().recordResult(corrected.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: 20 }] });
+      await matchResults().recordResult(corrected.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
       await drainBackgroundJobs();
     }
     await expect(queuedResettles()).resolves.toBe(1);
 
     // The late game is played, and the slot's games complete it again.
     const late = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === lateId));
-    await matchResults().recordResult(corrected.event.id, matchPlaceOf(late), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 10 }, { sideNumber: HOME_SIDE, score: 13 }] });
+    await matchResults().recordResult(corrected.event.id, matchPlaceOf(late), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 10 }, { sideNumber: HOME_SIDE, score: 13 }] }, FED_FACTS);
     await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
     await drainWithCloseJob();
 

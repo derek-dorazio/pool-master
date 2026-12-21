@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sport } from '@poolmaster/contract';
 import type { AdminOverrideResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { upcomingGame } from './test/upcoming-starts-fixtures';
@@ -35,7 +36,7 @@ function openDialog(kickoffOverrideId: string | null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <EnterKickoffDialog eventId="event-1" game={upcomingGame({ id: 'game-1', kickoffOverrideId })} name="Duke at Houston" onClose={vi.fn()} />
+      <EnterKickoffDialog eventId="event-1" game={upcomingGame({ id: 'game-1', kickoffOverrideId })} name="Duke at Houston" onClose={vi.fn()} sport={Sport.BASKETBALL} />
     </QueryClientProvider>,
   );
 }

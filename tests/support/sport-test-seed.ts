@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import {
   getEventBracket,
   proposeEventRoundMatchups,
-  recordEventMatchPeriodScore,
+  saveGameSideLine,
   recordEventMatchResult,
   setEventRoundMatchups,
   writeTestSeriesGame,
@@ -20,6 +20,7 @@ import {
 import { describeMatchPlace, isAtPlace, MatchStatus, type MatchPlace, matchPlaceOf } from '@poolmaster/shared/domain';
 import {
   parseSportDataFile,
+  sidePeriodLines,
   SportDataContent,
   type SportDataEvent,
   type SportDataFile,
@@ -131,7 +132,7 @@ export async function placeSeedRound(client: Client, eventId: string, played: Sp
  */
 export async function enterSeedRound(client: Client, eventId: string, played: SportDataEvent, roundNumber: number): Promise<void> {
   const round = (played.matches ?? []).filter((candidate) => candidate.roundNumber === roundNumber);
-  const stored = round.some((match) => (match.games ?? []).length > 0) ? expectDefined((await getEventBracket({ client, path: { eventId } })).data, 'the bracket').matches : [];
+  const stored = round.some((match) => (match.games ?? []).length > 0 || (match.periodScores ?? []).length > 0) ? expectDefined((await getEventBracket({ client, path: { eventId } })).data, 'the bracket').matches : [];
   for (const match of round) {
     const result = expectDefined(match.result, `${describeMatchPlace(match)}'s result`);
     // A series' Games go in before its result, as the loader enters them, each moved as far as the
@@ -146,8 +147,10 @@ export async function enterSeedRound(client: Client, eventId: string, played: Sp
         if (written.error !== undefined) throw new Error(`Game ${String(gameNumber)} of ${describeMatchPlace(match)}: ${JSON.stringify(written.error)}`);
       }
     }
-    for (const { periodNumber, sides } of match.periodScores ?? []) {
-      await recordEventMatchPeriodScore({ client, path: { eventId, ...matchPlaceOf(match), periodNumber }, body: { sides, note: null } });
+    // Each side's periods go in as its line of Game 1, as a root admin enters them (#3284).
+    for (const { sideNumber, periodScores } of sidePeriodLines(match)) {
+      const gameOne = expectDefined(stored.find((each) => isAtPlace(match, each))?.games.find((game) => game.gameNumber === 1), `${describeMatchPlace(match)}'s Game 1`);
+      await saveGameSideLine({ client, path: { eventId, gameId: gameOne.id, sideNumber }, body: { periodScores, note: null } });
     }
     await recordEventMatchResult({
       client,
