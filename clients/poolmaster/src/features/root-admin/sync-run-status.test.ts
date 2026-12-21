@@ -17,7 +17,7 @@ describe('formatEventValue', () => {
 
 describe('buildRunEvidenceRows', () => {
   it.each([null, undefined, {}])('has no rows when the run wrote nothing (%j)', (details) => {
-    expect(buildRunEvidenceRows(details as ProviderSyncRunDetails | null | undefined)).toEqual([]);
+    expect(buildRunEvidenceRows(details)).toEqual([]);
   });
 
   it('names each written row by its internal id and keeps its before and after values', () => {
