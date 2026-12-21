@@ -15,15 +15,15 @@ Play page; this page holds no per-league list.
 |---|---|---|---|---|
 | Tiered | Tiered pool, "pick one from each tier", often just "Masters pool" | Golf majors above all; also racing and playoff team pools | RunYourPool, EasyOfficePools, Splash Sports, Buzz Fantasy Golf, Clubpicks | Good |
 | Budget | Salary cap pool | Golf, and daily fantasy in every sport | The same golf hosts; DraftKings and FanDuel own daily fantasy | Weak: "salary cap" is the known term |
-| Sweepstakes | Sweepstake (UK, Ireland), sweep (Australia, New Zealand), blind draw (US) | World Cup, Euros, Grand National, Melbourne Cup, March Madness | Paper kits and one-off draw generators; no site found that also scores it live | Good abroad; in the US the word usually means a prize giveaway |
+| Sweepstakes | Sweepstake (UK, Ireland), sweep (Australia, New Zealand), blind draw (US) | World Cup, Euros, Grand National, Melbourne Cup, March Madness; golf majors in the UK | Paper kits and one-off draw generators; no site found that also scores it live | Good abroad; in the US the word usually means a prize giveaway |
 | Pick'em | Pick'em, confidence pool, against the spread; "predictor" in the UK | NFL and college football weekly, bowl season | ESPN, Yahoo, CBS, RunYourPool, OfficePoolStop, Splash Sports | Good |
 | Bracket | Bracket pool, bracket challenge | March Madness dominates; also NBA, NHL and NFL playoffs, World Cup knockouts | ESPN, the NCAA's own game, CBS, Yahoo, league-run playoff bracket games | Good |
 | Survivor | Survivor (US default), Eliminator (ESPN), knockout, Last Man Standing (UK, Ireland) | NFL, Premier League, March Madness | ESPN, Yahoo, DraftKings, Splash Sports, OfficePoolStop, Circa, the Premier League's Last Fan Standing | Good |
 | Squares | Super Bowl squares, box pool, football squares | The Super Bowl overwhelmingly; some March Madness and title games | Printable sheets and many free online grid makers | Good |
 | Clutch Card | No standard name; it is ours. Nearest cousins are playoff fantasy and hockey playoff "box" pools, where players are picked from groups | NHL playoffs in Canada, NFL playoffs | NFL Playoff Challenge, OfficePools.com | A brand name, so it always needs a one-line explanation |
 
-The competitor names in the Pick'em, Bracket and Clutch Card rows are from general knowledge
-and were not checked that day. The other rows rest on the sources below.
+The competitor names in the Pick'em, Bracket and Clutch Card rows, and golf majors in the
+Sweepstakes row, are from general knowledge and were not checked that day. The other rows rest on the sources below.
 
 ## Random draw (Sweepstakes)
 
@@ -59,6 +59,9 @@ Pick one team to win each week, never the same team twice, and one loss puts the
   money.
 
 ## Naming suggestions, not decided
+
+The copy pass that settles these is issue #3484; whoever settles a name updates or removes
+its line here.
 
 - Keep "Survivor"; mention "Last Man Standing" in soccer copy.
 - Consider "Blind draw" as the US label or subtitle for Sweepstakes, with "Sweepstake" in UK and
