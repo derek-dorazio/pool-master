@@ -238,7 +238,8 @@ async function seedEveryKindDue(monday: Date) {
   const started = await seedFootballWeek({ games: 2, startDate: new Date(monday.getTime() - HOUR), status: SportEventStatus.SCHEDULED });
   // A pick'em season's first week settled 45 minutes ago, past the 30-minute standings buffer, and its second is to come.
   const weekOne = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() - 6 * DAY), status: SportEventStatus.COMPLETED, played: 1 });
-  const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED });
+  // In week one's Season, whichever year each week starts in: a season contest's weeks are one Season's.
+  const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(monday.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED, sportLeagueSeasonId: weekOne.event.sportLeagueSeasonId });
   // Golf, as only the first week of a football season is told of.
   // Each in a tour of its own, with a default setup offered on its slot, which C1 and C2 are about (#2020).
   const ready = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 3, ownSportLeague: true });
@@ -449,7 +450,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const now = new Date();
     const { league, squads } = await seedLeagueWithTeams(2);
     const weekOne = await seedFootballWeek({ games: 1, startDate: new Date(now.getTime() - 3 * DAY), status: SportEventStatus.COMPLETED, played: 1 });
-    const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(now.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED });
+    const weekTwo = await seedFootballWeek({ games: 1, startDate: new Date(now.getTime() + 4 * DAY), status: SportEventStatus.SCHEDULED, sportLeagueSeasonId: weekOne.event.sportLeagueSeasonId });
     const season = await contestOn(league.id, [weekOne.event.id, weekTwo.event.id], ContestStatus.ACTIVE);
     await getPrisma().contestConfiguration.create({
       data: {
