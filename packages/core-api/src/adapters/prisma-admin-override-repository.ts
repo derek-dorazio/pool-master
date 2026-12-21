@@ -175,6 +175,26 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     return row === null ? null : toStanding(row);
   }
 
+  /**
+   * Cases:
+   * - a subject of each fact: its standing override, by the fact's own key column
+   * - leaves-others: a closed override of the subject, and a standing one of another subject, are left out
+   */
+  async standingOverridesOf(subjects: readonly AdminOverrideSubject[]): Promise<StandingAdminOverride[]> {
+    if (subjects.length === 0) return [];
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { ...STANDING, OR: subjects.map((subject) => ({ fact: subject.fact, [ADMIN_OVERRIDE_SUBJECT_KEYS[subject.fact]]: subject.subjectId })) },
+      select: STANDING_SELECT,
+    });
+    return rows.map(toStanding);
+  }
+
+  async findMany(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]> {
+    if (overrideIds.length === 0) return [];
+    const rows = await this.prisma.adminOverride.findMany({ where: { id: { in: [...overrideIds] } }, select: RECORD_SELECT });
+    return rows.map(toRecord);
+  }
+
   async find(overrideId: string): Promise<AdminOverrideRecord | null> {
     const row = await this.prisma.adminOverride.findUnique({ where: { id: overrideId }, select: RECORD_SELECT });
     return row === null ? null : toRecord(row);

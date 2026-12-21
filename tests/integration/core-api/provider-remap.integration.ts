@@ -52,7 +52,7 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, integrationOverrideOffers } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -118,6 +118,7 @@ function findingsService() {
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(prisma),
+    offers: integrationOverrideOffers(prisma),
     providers: providerRowsReading([{ ...provider, leagues: [] }]),
     participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),

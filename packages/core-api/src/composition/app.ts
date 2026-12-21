@@ -234,6 +234,7 @@ import {
   buildSlotResettleService,
   buildSlotStatusService,
   buildAdminSlotStatusService,
+  buildAdminOverrideOffers,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildProviderDocumentScopes,
@@ -1085,6 +1086,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, {
       seasonSchedule,
+      findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
@@ -1148,6 +1150,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       overrides: adapters.adminOverrides,
       facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations })),
       findings: syncFindings,
+      offers: buildAdminOverrideOffers(adapters),
       sync: ingestionService,
       resettles: slotResettles,
       now,

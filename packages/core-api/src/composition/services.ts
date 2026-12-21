@@ -40,6 +40,8 @@ import { SeasonCompetitionStatusService, type SeasonCompetitionStatusServiceDeps
 import { ProviderSyncFindingService, type ProviderSyncFindingServiceDeps } from '../modules/ingestion/findings/provider-sync-finding-service';
 import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/auth/password-reset-service';
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
+import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
+import { createAdminOverrideValueReads } from '../modules/events/admin-override-fact-access';
 
 export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
   return new SportEventTierService({
@@ -152,10 +154,11 @@ export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Om
   });
 }
 
-export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'offers'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
+    offers: buildAdminOverrideOffers(adapters),
     slotNamePatterns: adapters.slotNamePatterns,
   });
 }
@@ -228,6 +231,11 @@ export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<Sport
 /** Which provider document a sync asks for (#3283): the scope every download and the Syncs rows' offer of them resolve. */
 export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumentScopes {
   return new ProviderDocumentScopes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments });
+}
+
+/** Which actions a root admin override offers now (#3349): the one rule the override's read and the Findings rows share. */
+export function buildAdminOverrideOffers(adapters: Adapters): AdminOverrideOffers {
+  return new AdminOverrideOffers({ overrides: adapters.adminOverrides, values: createAdminOverrideValueReads({ matches: adapters.sportEventRoundMatches }) });
 }
 
 export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'seasons' | 'findings'>): SeasonSlotGamesService {

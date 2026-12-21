@@ -16,7 +16,6 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
-  AdminOverrideStatus,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   type AdminOverrideConsequence,
@@ -31,7 +30,8 @@ import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import type { SlotResettleService } from '../events/slot-resettle-service';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
+import { isReplacedFill, type AdminOverrideOffers } from './admin-override-offers';
 
 class AdminOverrideError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -67,6 +67,9 @@ export interface AdminOverrideFactAccess<Value> {
   /** The event syncs that write this fact from the feed: what a removed correction queues. None for a fact no event sync writes: its feed's next run writes it. */
   syncKinds: readonly EventSyncKind[];
 }
+
+/** Every enterable fact's batch value read, exhaustively: what each fact holds now on each override's row, by override id. */
+export type AdminOverrideValueReads = { readonly [Fact in AdminOverrideFact]: AdminOverrideFactAccess<AdminOverrideFactValues[Fact]>['readValues'] };
 
 /** Every enterable fact's value access, exhaustively: a new fact does not compile without one. */
 export type AdminOverrideFactAccesses = { readonly [Fact in AdminOverrideFact]: AdminOverrideFactAccess<AdminOverrideFactValues[Fact]> };
@@ -149,9 +152,11 @@ interface OfferedActions {
 }
 
 export interface AdminOverrideActionsDeps {
-  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverride' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin'>;
+  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin'>;
   facts: { readonly [Fact in AdminOverrideFact]: StoredFactAccess };
   findings: Pick<ProviderSyncFindingService, 'resolveOfOverrideByAdmin' | 'overrideHasOpenFinding'>;
+  /** Which actions the override offers now: the one rule the Findings rows share (#3349). */
+  offers: Pick<AdminOverrideOffers, 'offeredOf'>;
   /** A root admin's Sync now on the override's event: how a removed correction brings the feed's value back. */
   sync: Pick<IngestionService, 'syncSportEvent'>;
   /** The automatic Re-settle a change to a settled result is followed by (#3060): what it reaches, and when the one queued is due. */
@@ -289,37 +294,27 @@ export class AdminOverrideActions {
    */
   private async consequencesOf(override: AdminOverrideRecord, { value, settledSlot }: AdminOverrideFactState<AdminOverrideStoredValue>): Promise<OfferedActions> {
     const fact = this.deps.facts[override.fact];
-    // What a change of the value is followed by, read once for whichever changing action asks.
-    const change = async (): Promise<{ automaticResettle: AutomaticResettle | null; yearClosed: boolean }> => {
-      const slot = await settledSlot();
-      return slot === null ? { automaticResettle: null, yearClosed: false } : this.deps.resettles.automaticResettleOf(slot);
-    };
-    if (override.status !== AdminOverrideStatus.CLOSED) {
-      const isFill = override.kind === AdminOverrideKind.FILL;
-      const { automaticResettle, yearClosed } = await change();
-      const consequences: AdminOverrideConsequence[] = yearClosed ? [] : [{
-        action: ProviderSyncFindingAction.REMOVE_OVERRIDE,
-        clearsValue: isFill,
-        feedValue: isFill ? null : override.heldFeedValue,
-        automaticResettle,
-      }];
-      if (!isFill && override.status === AdminOverrideStatus.OPEN && override.heldFeedValue !== null) {
-        consequences.push({ action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: fact.recoded(override, override.heldFeedValue) });
+    // A replaced fill offers something only while nobody has answered its finding yet.
+    const fillReplacedOpen = isReplacedFill(override) && await this.deps.findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, override.id);
+    const offered = (await this.deps.offers.offeredOf([{ override, value, fillReplacedOpen }])).get(override.id) ?? [];
+    // What a change of the value is followed by, read once for whichever changing action is offered.
+    const slot = offered.some((action) => VALUE_CHANGING_ACTIONS.has(action)) ? await settledSlot() : null;
+    const { automaticResettle, yearClosed } = slot === null ? { automaticResettle: null, yearClosed: false } : await this.deps.resettles.automaticResettleOf(slot);
+    const consequences = offered.flatMap((action): AdminOverrideConsequence[] => {
+      if (yearClosed && VALUE_CHANGING_ACTIONS.has(action)) return [];
+      switch (action) {
+        case ProviderSyncFindingAction.REMOVE_OVERRIDE: {
+          const isFill = override.kind === AdminOverrideKind.FILL;
+          return [{ action, clearsValue: isFill, feedValue: isFill ? null : override.heldFeedValue, automaticResettle }];
+        }
+        case ProviderSyncFindingAction.KEEP_OVERRIDE:
+          return override.heldFeedValue === null ? [] : [{ action, keptAgainst: fact.recoded(override, override.heldFeedValue) }];
+        case ProviderSyncFindingAction.PUT_VALUE_BACK:
+          return override.closedValue === null ? [] : [{ action, valueBecomes: override.closedValue, replaces: value, automaticResettle }];
+        case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
+          return [{ action }];
       }
-      return { consequences, yearClosed };
-    }
-    // A closed override offers something only while it is a fill the feed replaced and nobody has answered that yet.
-    if (override.closeReason !== AdminOverrideCloseReason.FEED_STATED || override.closedValue === null) return { consequences: [], yearClosed: false };
-    if (!await this.deps.findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, override.id)) return { consequences: [], yearClosed: false };
-    const consequences: AdminOverrideConsequence[] = [];
-    let yearClosed = false;
-    const differs = value === null || !fact.equal(override, override.closedValue, value);
-    if (fact.policy === AdminOverridePolicy.CORRECT && differs && await this.deps.overrides.standingOverride(adminOverrideSubjectOf(override)) === null) {
-      const followed = await change();
-      yearClosed = followed.yearClosed;
-      if (!yearClosed) consequences.push({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: override.closedValue, replaces: value, automaticResettle: followed.automaticResettle });
-    }
-    consequences.push({ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL });
+    });
     return { consequences, yearClosed };
   }
 }

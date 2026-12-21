@@ -35,7 +35,7 @@ import { SignInRateLimit } from '../../packages/core-api/src/modules/auth/sign-i
 import { buildAdapters, type Adapters } from '../../packages/core-api/src/composition/adapters';
 import type { ContestEntryPickService } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { composeApp } from '../../packages/core-api/src/composition/app';
-import {
+import { buildAdminOverrideOffers,
   buildAccountServices,
   buildBackgroundJobQueue,
   buildChampionshipService,
@@ -208,6 +208,11 @@ let backgroundJobsHeld = false;
 export const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), () => new Date());
 /** The event field cache every integration service and route reads through, as index.ts builds one for the app. */
 export const integrationEventFieldCache = createEventFieldCache(process.env);
+
+/** Which actions an override offers now (#3349), over the test database: what a hand-built findings service is given. */
+export function integrationOverrideOffers(prisma: PrismaClient = getAppPrisma()) {
+  return buildAdminOverrideOffers(integrationAdapters(prisma));
+}
 
 export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adapters {
   return buildAdapters(prisma, { leagueMembershipCache });
@@ -390,7 +395,7 @@ export function integrationEventsModuleServices(
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
     sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
-    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry) }),
+    seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
 }

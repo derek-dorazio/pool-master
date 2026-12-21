@@ -6,7 +6,6 @@ import {
   PeriodKind,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
-  ProviderSyncFindingStatus,
   ProviderSyncKind,
   StartPrecision,
   SeasonSlotStatus,
@@ -19,7 +18,8 @@ import {
 import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, storedFactAccesses, type AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, syncFindingActionsOf, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
+import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 
 // What a root admin does with an override after entering it (#3281), and the one decision of the
 // entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
@@ -80,7 +80,6 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   const actions = new AdminOverrideActions({
     overrides: {
       find: () => Promise.resolve(override),
-      standingOverride: () => Promise.resolve(state.standingNow === true ? STANDING : null),
       standingOverrides: () => Promise.resolve(state.listed ?? []),
       open: (entry) => { calls.push(['open', entry.kind, entry.note, entry.subject]); return Promise.resolve({ ...STANDING, id: 'override-2', kind: entry.kind, note: entry.note }); },
       keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
@@ -89,6 +88,16 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     facts: storedFactAccesses({
       [AdminOverrideFact.GAME_KICKOFF]: access('kickoff', state.kickoff ?? null, []),
       [AdminOverrideFact.GAME_PERIOD_SCORES]: access('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
+    }),
+    offers: new AdminOverrideOffers({
+      overrides: {
+        findMany: () => Promise.resolve(override === null ? [] : [override]),
+        standingOverridesOf: () => Promise.resolve(state.standingNow === true ? [STANDING] : []),
+      },
+      values: {
+        [AdminOverrideFact.GAME_KICKOFF]: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.kickoff ?? null] as const))),
+        [AdminOverrideFact.GAME_PERIOD_SCORES]: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.periods ?? null] as const))),
+      },
     }),
     findings: {
       resolveOfOverrideByAdmin: (kind, id, userId) => { calls.push(['resolve', kind, id, userId]); return Promise.resolve(1); },
@@ -314,15 +323,5 @@ describe('periodsThatDiffer', () => {
       { kind: PeriodKind.REGULAR, periodNumber: 2 }, { kind: PeriodKind.REGULAR, periodNumber: 4 }, { kind: PeriodKind.OVERTIME, periodNumber: 1 },
     ]);
     expect(periodsThatDiffer(quarters(7, 3), quarters(7, 3))).toEqual([]);
-  });
-});
-
-describe('syncFindingActionsOf', () => {
-  const replacedFill = (fact: AdminOverrideFact) => ({ kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: 'override-1', fact } });
-
-  it('offers putting a replaced fill\'s value back only for a fact an admin may correct, and leaves every other finding\'s actions as its kind gives them', () => {
-    expect(syncFindingActionsOf(replacedFill(AdminOverrideFact.GAME_PERIOD_SCORES))).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
-    expect(syncFindingActionsOf(replacedFill(AdminOverrideFact.GAME_KICKOFF))).toEqual([ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
-    expect(syncFindingActionsOf({ kind: ProviderSyncFindingKind.SEASON_MISSING, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: null })).toEqual([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE]);
   });
 });

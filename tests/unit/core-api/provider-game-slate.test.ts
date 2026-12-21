@@ -11,7 +11,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, SeriesFormat, type ProviderPlace, ProviderCode, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, EventGrouping, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, type SportEventStatus as Status, HomeAway, SeriesFormat, type ProviderPlace, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderGameSlateService, type ProviderGameSlateDeps } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventBracketService, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -135,7 +135,7 @@ function kickoffHolds(entered: readonly string[] = [], mappedGames: () => Promis
       }),
     },
     findings: {
-      raiseOverrideFlags: async (provider: ProviderRowRef, input: { flags: readonly { overrideId: string; flag: string }[] }) => { flagged.push(...input.flags.map((each): [string, string] => [providerIdOf.get(each.overrideId) ?? each.overrideId, `${each.flag} under ${provider.id}`])); },
+      raiseOverrideFlags: async (input: { flags: readonly { overrideId: string; flag: string }[] }) => { flagged.push(...input.flags.map((each): [string, string] => [providerIdOf.get(each.overrideId) ?? each.overrideId, each.flag])); },
       resolveOfClosedOverrides: async (overrideIds: readonly string[]) => { released.push(overrideIds.map((id) => providerIdOf.get(id) ?? id)); return overrideIds.length; },
       checkEvent: async (check: { kind: string; found: boolean }) => { checked.push({ kind: check.kind, found: check.found }); },
     },
@@ -310,7 +310,7 @@ describe('ProviderGameSlateService', () => {
       await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(twoAt, fedAt)] });
       expect((await kickoffs(store, event.id))[1]).toEqual([3, fedAt.toISOString()]);
       expect(released).toEqual([['s3']]);
-      expect(flagged).toEqual([['s3', `FILL_REPLACED under ${PROVIDER_ROW_ID}`]]);
+      expect(flagged).toEqual([['s3', 'FILL_REPLACED']]);
     });
 
     it('writes nothing again when every later Game already holds its game\'s start', async () => {

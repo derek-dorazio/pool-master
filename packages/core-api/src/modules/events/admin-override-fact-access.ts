@@ -6,7 +6,7 @@
  */
 import type { SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { AdminOverrideFact, gameKickoffWithPrecisionOf, PeriodKind, ProviderSyncKind, type AdminOverrideRecord, type GamePeriodScore, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import type { AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import type { AdminOverrideFactAccesses, AdminOverrideValueReads, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
@@ -47,7 +47,20 @@ function sidePeriodScoresOf(game: SportEventRoundMatchGame, override: Pick<Admin
   return played.length === 0 ? null : played;
 }
 
+/**
+ * What each fact holds now on each override's row, by override id (null for none): the brackets of
+ * all their events in one read per fact, however many overrides. The one value read of the fact
+ * accesses and of the Findings page's offered actions (#3349); it needs the bracket alone.
+ */
+export function createAdminOverrideValueReads(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>): AdminOverrideValueReads {
+  return {
+    [AdminOverrideFact.GAME_KICKOFF]: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
+    [AdminOverrideFact.GAME_PERIOD_SCORES]: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override)] as const)),
+  };
+}
+
 export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDeps): AdminOverrideFactAccesses {
+  const values = createAdminOverrideValueReads(deps);
   return {
     [AdminOverrideFact.GAME_KICKOFF]: {
       read: async (override) => {
@@ -55,7 +68,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         // A kickoff settles nothing: contests settle on results.
         return { value: gameKickoffWithPrecisionOf(game, match), settledSlot: () => Promise.resolve(null) };
       },
-      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
+      readValues: values[AdminOverrideFact.GAME_KICKOFF],
       write: async (override, kickoff, source, at) => {
         const { match, game } = await gameOf(deps, override);
         await writeAdminGameKickoff(deps, { sportEventId: override.sportEventId, match, game }, kickoff, source, at);
@@ -68,7 +81,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         const { match, game } = await gameOf(deps, override);
         return { value: sidePeriodScoresOf(game, override), settledSlot: () => deps.results.sidePeriodScoresSettledSlot(match, game.id) };
       },
-      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override)] as const)),
+      readValues: values[AdminOverrideFact.GAME_PERIOD_SCORES],
       write: async (override, periods, source) => {
         // The database pairs this fact with a side result (a CHECK), so an override of it with no side is a broken row.
         if (override.sideNumber === null) throw new Error(`Admin override ${override.id} of a side's period scores names no side of its Game.`);
