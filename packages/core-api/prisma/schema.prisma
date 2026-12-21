@@ -758,6 +758,7 @@ enum PrismaProviderSyncFindingStatus {
 enum PrismaAdminOverrideFact {
   GAME_KICKOFF
   GAME_PERIOD_SCORES
+  GAME_SIDE_SCORE
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -7344,7 +7345,7 @@ model AdminOverride {
   /// The Game whose kickoff this is; set exactly for GAME_KICKOFF.
   /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
   sportEventRoundMatchGameId           String?                         @map("sport_event_round_match_game_id") @db.Uuid
-  /// The Game side whose period scores these are; set exactly for GAME_PERIOD_SCORES.
+  /// The Game side whose period scores or final score this is; set exactly for GAME_PERIOD_SCORES and GAME_SIDE_SCORE.
   /// Source: FK (SportEventRoundMatchGameSideResult). Write: ONCE.
   sportEventRoundMatchGameSideResultId String?                         @map("sport_event_round_match_game_side_result_id") @db.Uuid
   /// Null only once that user's row is deleted.

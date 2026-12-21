@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { FEED_SOURCE } from './fed-facts';
+import { FEED_SOURCE, FED_FACTS } from './fed-facts';
 import type { PrismaClient } from '@prisma/client';
 import type { MatchResultService } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/background-jobs';
@@ -129,7 +129,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     await testMatchResults(prisma, result.completedAt).recordResult(sportEventId, { roundNumber, matchNumber }, {
       winnerSideNumber: result.winnerSideNumber,
       sides: result.scores.map((score, index) => ({ sideNumber: index + 1, score })),
-    });
+    }, FED_FACTS);
   }
   return readMatchRow(prisma, id);
 }
@@ -160,14 +160,14 @@ async function matchPlaceOf(prisma: PrismaClient, id: string) {
 /** Decides the match of `id` through the result writer, `winnerSideNumber` winning 1-0. */
 export async function decideMatch(prisma: PrismaClient, id: string, winnerSideNumber: 1 | 2): Promise<void> {
   const { sportEventId, place } = await matchPlaceOf(prisma, id);
-  await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber, sides: [{ sideNumber: winnerSideNumber, score: 1 }, { sideNumber: winnerSideNumber === 1 ? 2 : 1, score: 0 }] });
+  await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber, sides: [{ sideNumber: winnerSideNumber, score: 1 }, { sideNumber: winnerSideNumber === 1 ? 2 : 1, score: 0 }] }, FED_FACTS);
 }
 
 /** Decides each match of `ids` through the result writer, side 1 winning 1-0. */
 export async function decideMatches(prisma: PrismaClient, ids: readonly string[]): Promise<void> {
   for (const id of ids) {
     const { sportEventId, place } = await matchPlaceOf(prisma, id);
-    await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] });
+    await testMatchResults(prisma).recordResult(sportEventId, place, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] }, FED_FACTS);
   }
 }
 
@@ -192,7 +192,7 @@ export function singleGameResult(match: Pick<SportEventRoundMatch, 'id' | 'games
       sideNumber,
       outcome: winnerSideNumber === null ? MatchSideOutcome.TIED : sideNumber === winnerSideNumber ? MatchSideOutcome.WON : MatchSideOutcome.LOST,
     })),
-    gameOne: { gameId: gameOne.id, scores: scores.map((score, index) => ({ sideNumber: index + 1, score, shootoutScore: null })) },
+    gameOne: { gameId: gameOne.id, scores: scores.map((score, index) => ({ sideNumber: index + 1, score, shootoutScore: null })), enterableFacts: FED_FACTS },
   };
 }
 

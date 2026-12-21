@@ -124,6 +124,8 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
+/** The facts a feed final carries to the result writer when no admin override stands on its Game (#3284). */
+const FED = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: NOW, overrideEffects: [] } as const;
 
 /** The feed's score sync job writes a sync's scores (#3414). */
 const writeGameScores = (...args: Parameters<typeof writeScores>) => viaJobHandler(() => writeScores(...args));
@@ -135,7 +137,7 @@ describe('writeGameScores', () => {
     const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
 
     expect(scoresOf(applySync)).toEqual([]);
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }), FED);
     expect(result).toMatchObject({ updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0 });
     expect(result.writeDiagnostics.summary).toMatchObject({ total: 1, updated: 1 });
     expect(result.writeDiagnostics.rows[0]).toMatchObject({
@@ -160,7 +162,7 @@ describe('writeGameScores', () => {
 
     await writeGameScores(deps, EVENT, [game('g1', 'BUF', 'KC', 24, 27)]);
 
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }), FED);
   });
 
   it('records an away win, and level scores as a tie for the result service to accept or refuse', async () => {
@@ -168,8 +170,8 @@ describe('writeGameScores', () => {
 
     await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 10, 13), game('g2', 'PHI', 'DAL', 20, 20)]);
 
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 10, awayScore: 13 }));
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: null, homeScore: 20, awayScore: 20 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 10, awayScore: 13 }), FED);
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: null, homeScore: 20, awayScore: 20 }), FED);
   });
 
   it('writes nothing for games not under way on matches with no live score, and reads nothing while every game is linked', async () => {
@@ -306,7 +308,7 @@ describe('writeGameScores', () => {
 
     const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
 
-    expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 20 })]]);
+    expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 20 }), FED]]);
     expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ externalId: 'g2', disposition: 'UPDATED' })]);
     expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'liveScore.game.refused' }), expect.any(String));
     // Its Game is out of CANCELLED, which its slot's lock reads: the derivation works its locks out again.
@@ -333,7 +335,7 @@ describe('writeGameScores', () => {
 
     expect(mappedOf(applySync)).toEqual([['m1-g1', 'p-1'], ['m2-g1', 'p-2']]);
     expect(logger.info).toHaveBeenCalledWith({ action: 'liveScore.game.linked', data: { sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 1, gameNumber: 1, providerGameId: 'p-1' } }, expect.any(String));
-    expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 })]]);
+    expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }), FED]]);
     expect(applyStatuses).toHaveBeenCalledWith([{ id: 'm2', status: MatchStatus.IN_PROGRESS }]);
     expect(result).toMatchObject({ updatesPersisted: 2, updatesSkipped: 1 });
   });
@@ -504,9 +506,9 @@ describe('writeGameScores', () => {
       { ...game('g2', 'DAL', 'PHI', 0, 0), homeShootoutScore: 3, awayShootoutScore: 5 },
     ]);
 
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1, homeShootoutScore: 2, awayShootoutScore: 4 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1, homeShootoutScore: 2, awayShootoutScore: 4 }), FED);
     // The provider lists match 2's teams the other way round: its shoot-out turns with its score.
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 0, awayScore: 0, homeShootoutScore: 5, awayShootoutScore: 3 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 0, awayScore: 0, homeShootoutScore: 5, awayShootoutScore: 3 }), FED);
   });
 
   it('reads a shoot-out only for a level game with both of its scores, leaving a level game without one a tie', async () => {
@@ -517,8 +519,8 @@ describe('writeGameScores', () => {
       { ...game('g2', 'PHI', 'DAL', 1, 1), homeShootoutScore: 4, awayShootoutScore: null },
     ]);
 
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 2, awayScore: 1 }));
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: null, homeScore: 1, awayScore: 1 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 2, awayScore: 1 }), FED);
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: null, homeScore: 1, awayScore: 1 }), FED);
   });
 
   it('writes nothing for a match that already holds a shoot-out result, and corrects one whose shoot-out score changed', async () => {
@@ -534,7 +536,7 @@ describe('writeGameScores', () => {
     ]);
 
     expect(recordResult).toHaveBeenCalledTimes(1);
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1, homeShootoutScore: 2, awayShootoutScore: 4 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1, homeShootoutScore: 2, awayShootoutScore: 4 }), FED);
   });
 
   it('writes nothing, and says so, for a match that already holds the final result', async () => {
@@ -556,7 +558,7 @@ describe('writeGameScores', () => {
 
     await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
 
-    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }));
+    expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }), FED);
   });
 
   it('overwrites a recorded result with the provider\'s final when the two disagree, since the feed is the only writer', async () => {
@@ -567,8 +569,8 @@ describe('writeGameScores', () => {
     const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24), game('g2', 'PHI', 'DAL', 31, 17)]);
 
     expect(recordResult.mock.calls).toEqual([
-      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 })],
-      [EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 17 })],
+      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }), FED],
+      [EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 17 }), FED],
     ]);
     expect(result.writeDiagnostics.rows.map((row) => [row.name, row.disposition])).toEqual([['Round 1 match 1', 'UPDATED'], ['Round 1 match 2', 'UPDATED']]);
   });
@@ -618,8 +620,8 @@ describe('writeGameScores', () => {
     const result = await writeGameScores(deps, EVENT, [game('g3', 'KC', 'PHI', 31, 28), game('g1', 'KC', 'BUF', 27, 24)]);
 
     expect(recordResult.mock.calls).toEqual([
-      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 })],
-      [EVENT_ID, { roundNumber: 2, matchNumber: 3 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 28 })],
+      [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 27, awayScore: 24 }), FED],
+      [EVENT_ID, { roundNumber: 2, matchNumber: 3 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 28 }), FED],
     ]);
     expect(logger.warn).not.toHaveBeenCalled();
     expect(result).toMatchObject({ updatesPersisted: 2, updatesSkipped: 0 });
@@ -671,7 +673,7 @@ describe('writeGameScores', () => {
         [MatchStatus.COMPLETED, [[99, HomeAway.HOME], [104, HomeAway.AWAY]]],
         [MatchStatus.COMPLETED, [[102, HomeAway.AWAY], [110, HomeAway.HOME]]],
       ]);
-      expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 1 })]]);
+      expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 1 }), FED]]);
       expect(applyStatuses).toHaveBeenCalledWith([]);
       expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ externalId: 's1,s2,s3,s4,s5', disposition: 'UPDATED' })]);
     });
@@ -747,7 +749,7 @@ describe('writeGameScores', () => {
 
       await writeGameScores(deps, EVENT, [nth(1, game('s1', 'KC', 'BUF', 2, 0)), shootout]);
 
-      expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 2, awayScore: 0 }));
+      expect(recordResult).toHaveBeenCalledWith(EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 2, awayScore: 0 }), FED);
     });
 
     it('leaves alone a series whose feed has more decided games than the series is long, or whose two teams two matches share', async () => {
@@ -797,8 +799,8 @@ describe('writeGameScores', () => {
 
       expect(mappedOf(applySync)).toEqual(expect.arrayContaining([['m1-g1', 'r1'], ['m3-g1', 'f1']]));
       expect(recordResult.mock.calls).toEqual([
-        [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 20, awayScore: 17 })],
-        [EVENT_ID, { roundNumber: 2, matchNumber: 3 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 0, awayScore: 4 })],
+        [EVENT_ID, { roundNumber: 1, matchNumber: 1 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 20, awayScore: 17 }), FED],
+        [EVENT_ID, { roundNumber: 2, matchNumber: 3 }, homeAwayResult({ winnerSide: MatchSide.AWAY, homeScore: 0, awayScore: 4 }), FED],
       ]);
     });
   });
@@ -851,9 +853,9 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(applySync.mock.invocationCallOrder[0]).toBeLessThan(recordResult.mock.invocationCallOrder[0]);
     expect(result.resolvedGameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
     expect(result.gameFindings).toEqual([]);
-    // One read of the standing overrides for the batch's games with periods.
+    // One read of the standing overrides, of both a side's facts, for the batch's games under way or final.
     expect(standingOverridesForGames).toHaveBeenCalledTimes(1);
-    expect(standingOverridesForGames).toHaveBeenCalledWith(['m1-g1'], [AdminOverrideFact.GAME_PERIOD_SCORES]);
+    expect(standingOverridesForGames).toHaveBeenCalledWith(['m1-g1'], [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
   });
 
   it('clears the periods a final game\'s Game held from while it was played, and raises a finding, when the final periods do not add up to its score, so a squares contest on it waits', async () => {

@@ -17,7 +17,7 @@ import {
 import type { ListedStandingAdminOverride } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, storedFactAccesses, type AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, syncFindingActionsOf, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, syncFindingActionsOf, type SideFinalScore, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 
 // What a root admin does with an override after entering it (#3281), and the one decision of the
 // entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
@@ -79,6 +79,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     facts: storedFactAccesses({
       [AdminOverrideFact.GAME_KICKOFF]: access('kickoff', state.kickoff ?? null, []),
       [AdminOverrideFact.GAME_PERIOD_SCORES]: access('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
+      [AdminOverrideFact.GAME_SIDE_SCORE]: access<SideFinalScore>('final', null, [ProviderSyncKind.SCORES]),
     }),
     findings: {
       resolveOfOverrideByAdmin: (kind, id, userId) => { calls.push(['resolve', kind, id, userId]); return Promise.resolve(1); },

@@ -13,7 +13,7 @@ import {
   listEventParticipants,
   listSportLeagues,
   openContest,
-  recordEventMatchPeriodScore,
+  saveGameSideLine,
   recordEventMatchResult,
   loadEventBracket,
   updateEventBracketMatch,
@@ -36,7 +36,8 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma 
 import { expectDefined } from '../support/expect-defined';
 import { EVERY_GAME_PLAYED, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
-import { bracketMatch, matchup, periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
+import { bracketMatch, matchup, resultBody, sideLineBody, withHomeAwayRead } from '../support/match-requests';
+import { MatchSide, sideNumberOfMatchSide } from '../support/match-sides';
 import { tierSetSlotPath } from './tier-set-slot';
 import { deleteRunParticipants } from './season-seats';
 
@@ -161,22 +162,21 @@ describe('SDK Functional: American football', () => {
 
     // Each round numbers its games from 1 (#2161): the Super Bowl is round 4's match 1.
     const superBowlPlace = { roundNumber: 4, matchNumber: 1 };
-    const superBowlQuarter = (periodNumber: number) => ({ eventId: event.id, ...superBowlPlace, periodNumber });
-    // A score below the half's, past the final score, or for the last quarter is refused; a member may not enter one.
-    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(3), body: periodBody({ homeScore: 0, awayScore: 6 }) })).error?.error.code).toBe('MATCH_PERIOD_SCORE_INVALID');
-    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(3), body: periodBody({ homeScore: 14, awayScore: 12 }) })).error?.error.code).toBe('MATCH_PERIOD_SCORE_INVALID');
-    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(4), body: periodBody({ homeScore: 0, awayScore: 12 }) })).error?.error.code).toBe('MATCH_PERIOD_INVALID');
+    // Seattle's line of the Super Bowl (#3284): its own points in each quarter but the last, as loaded.
+    const seattleLine = { eventId: event.id, gameId: superBowlGameId, sideNumber: sideNumberOfMatchSide(MatchSide.AWAY) };
+    // A fifth quarter of regulation is refused; a member may not enter a line.
+    expect((await saveGameSideLine({ throwOnError: false, client: a, path: seattleLine, body: sideLineBody({ periods: [3, 6, 3, 0, 1] }) })).error?.error.code).toBe('MATCH_PERIOD_INVALID');
     const outsider = await buildRegisteredUser({ displayName: 'Scoreboard Stranger' });
-    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: outsider.client, path: superBowlQuarter(1), body: periodBody({ homeScore: 0, awayScore: 3 }) })).response?.status).toBe(403);
-    // Entered again, the half's score reads as before.
-    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(2), body: periodBody({ homeScore: 0, awayScore: 9 }) })).response?.status).toBe(200);
+    expect((await saveGameSideLine({ throwOnError: false, client: outsider.client, path: seattleLine, body: sideLineBody({ periods: [3] }) })).response?.status).toBe(403);
+    // Entered again, the line reads as before.
+    expect((await saveGameSideLine({ throwOnError: false, client: a, path: seattleLine, body: sideLineBody({ periods: [3, 6, 3] }) })).response?.status).toBe(200);
     expect((await superBowlOf()).periodScores).toEqual(asLoaded);
 
     // Results come only from the feed (#2074): the routes that cleared a result or a quarter's score,
     // postponed a game or replaced a withdrawn participant are gone, so even a root admin gets 404.
     const removedRoutes = await Promise.all([
       a.delete({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/result', path: { eventId: event.id, ...superBowlPlace } }),
-      a.delete({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}', path: superBowlQuarter(2) }),
+      a.delete({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}', path: { eventId: event.id, ...superBowlPlace, periodNumber: 2 } }),
       a.post({ throwOnError: false, url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/postpone', path: { eventId: event.id, ...superBowlPlace } }),
       a.put({
         throwOnError: false,
@@ -190,8 +190,8 @@ describe('SDK Functional: American football', () => {
     expect((await superBowlOf()).periodScores).toEqual(asLoaded);
 
     // The kept admin result routes write only on a test event (#2074): the loader scored this one
-    // because it covers a test slot. Cut loose from its test slot, every kept write but a period
-    // score (a root admin's one-off remediation on a synced Game, #2476) is 409
+    // because it covers a test slot. Cut loose from its test slot, every kept write but a side's
+    // line (a root admin's one-off remediation on a synced Game, #2476, #3284) is 409
     // SPORT_EVENT_NOT_TEST_DATA and changes nothing; linked again, the write goes through.
     const db = getFunctionalPrisma();
     // The season already holds the synced slot beside each test one, so the event's slot links are
@@ -227,7 +227,7 @@ describe('SDK Functional: American football', () => {
     expect(refused.map((reply) => [reply.response?.status, reply.error?.error.code])).toEqual(refused.map(() => [409, 'SPORT_EVENT_NOT_TEST_DATA']));
     expect(await superBowlOf()).toMatchObject({ isNeutralSite: superBowl.isNeutralSite, status: superBowl.status, periodScores: asLoaded });
     await moveLinks((link) => link.sportLeagueSeasonCompetitionSlotId);
-    expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: superBowlQuarter(2), body: periodBody({ homeScore: 0, awayScore: 9 }) })).response?.status).toBe(200);
+    expect((await saveGameSideLine({ throwOnError: false, client: a, path: seattleLine, body: sideLineBody({ periods: [3, 6, 3] }) })).response?.status).toBe(200);
 
     // --- A contest from the NFL's default template ----------------------------------------------
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Playoff Commissioner', leagueName: `Gridiron ${RUN}` });

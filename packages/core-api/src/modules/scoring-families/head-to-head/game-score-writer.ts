@@ -68,6 +68,7 @@ import { type ProviderCode,
   AdminOverrideFact,
   AdminOverrideKind,
   type AdminOverrideSyncEffect,
+  type StandingAdminOverride,
   type GamePeriodScore,
   soleItem,
   SyncWriteSubject } from '@poolmaster/shared/domain';
@@ -97,7 +98,7 @@ import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from 
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../admin-overrides/fact-policies';
 import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
-import { holdsResult, storedResultSides, type MatchResultService } from './match-result-service';
+import { holdsResult, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
 import { EventWrite } from '../../events/event-derivations';
 
 export interface GameScoreWriterDeps {
@@ -107,7 +108,7 @@ export interface GameScoreWriterDeps {
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResult'>;
-  /** The standing overrides of the batch's period scores (#3281): read once for the games with periods, each side's decided by `decideAutoWrite`. */
+  /** The standing overrides of the batch's period scores and side scores (#3281, #3284): read once for the games under way or final, each side's values decided by `decideAutoWrite`. */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
@@ -197,14 +198,27 @@ export async function writeGameScores(
   ];
 
   const now = deps.now();
+  // The standing overrides of the side scores and periods the batch reaches (#3281, #3284): one
+  // read for every Game the feed has under way or final, however many. A game not yet started
+  // writes neither value, so it reads no override.
+  const reached = placed.filter(({ feed }) => SCORED_STATES.has(feed.state));
+  const standing = reached.length === 0
+    ? []
+    : await deps.overrides.standingOverridesForGames(reached.map((each) => each.gameId), [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
+  const standingOf: StandingOf = (fact, gameId, sideNumber) => standing.find((override) => override.fact === fact && override.gameId === gameId && override.sideNumber === sideNumber) ?? null;
+  const sideScoreOverrides = emptyOverrideOutcomes();
   const scored = placed.flatMap(({ feed, gameId, match, stored }) => {
-    const score = gameScoreOf(feed, match, sidesOf, teamsOf, stored, now);
+    const score = gameScoreOf(feed, match, sidesOf, teamsOf, stored, now, (sides) => {
+      const decided = decideSideScores(deps.providerCode, standingOf, gameId, feed.providerGameId, stored, sides);
+      addOutcomes(sideScoreOverrides, decided);
+      return decided.sides;
+    });
     if (score === null) return [];
     const { winnerSideNumber, ...write } = score;
     return [{ write: { id: gameId, ...write }, winnerSideNumber }];
   });
   const scores = scored.map((each) => each.write);
-  const periods = await gamePeriods(deps, placed, sidesOf, teamsOf);
+  const periods = gamePeriods(deps, placed, sidesOf, teamsOf, standingOf);
   // A decided Game's periods changing may move a settled squares contest's box (#2019), raised before the write.
   await deps.settledSlots.raiseIfSettled(sportEventId, [], periods.decided.map(({ gameId, match }) => ({ id: gameId, seasonSlotId: match.slot.seasonSlotId })));
   const decidedAt = deps.now();
@@ -222,7 +236,7 @@ export async function writeGameScores(
     ]),
   ]));
   await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, rescheduled: [], scores, periods: periods.writes,
-    enterableFacts: { source: { kind: 'FEED', providerCode }, at: decidedAt, overrideEffects: periods.overrideEffects },
+    enterableFacts: { source: { kind: 'FEED', providerCode }, at: decidedAt, overrideEffects: [...periods.overrideEffects, ...sideScoreOverrides.effects] },
   }, gamesChanged.jobs);
   gamesChanged.queued();
 
@@ -244,6 +258,9 @@ export async function writeGameScores(
   const rewritten = new Map<string, SportEventRoundMatch>();
 
   const rows: SyncWriteDetailRow[] = [];
+  /** What the finals did to the standing overrides of their side scores: each written with its result, or after the loop where no result was written. */
+  const finalOverrides = emptyOverrideOutcomes();
+  const unwrittenFinalEffects: AdminOverrideSyncEffect[] = [];
   let resultsRecorded = false;
   // A Game moved out of CANCELLED, which its slot's lock reads: the feed's final on a cancelled game. A live
   // status never moves a cancelled match (`liveStatusOf`, `seriesLiveStatusOf`).
@@ -251,18 +268,27 @@ export async function writeGameScores(
   for (const final of finals) {
     const { externalId } = final;
     const match = rewritten.get(final.match.id) ?? final.match;
-    const result = final.resultOn(match);
-    if (result === null) {
+    const fed = final.resultOn(match);
+    if (fed === null) {
       deps.logger?.warn(
         { action: 'liveScore.game.teamsDoNotFit', data: { sportEventId, ...matchPlaceOf(match), providerGameId: externalId } },
         'Skipped a final game that cannot score the linked match: its teams are not the match\'s, or it has no score',
       );
       continue;
     }
+    // A single game's final names its Game 1's side scores: each decided against its standing
+    // override (#3284), the winner the one the scores it leaves name. A series' result is its wins.
+    const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
+    const decided = gameOne === null ? null : decideSideScores(deps.providerCode, standingOf, gameOne.id, externalId, gameOne, fed.sides);
+    const result = decided === null ? fed : { winnerSideNumber: winnerOfSides(decided.sides), sides: decided.sides };
     const before = { winnerSideNumber: winningSide(match)?.sideNumber ?? null, sides: storedResultSides(match, result) };
     const row = { id: match.id, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH, providerCode: deps.providerCode, externalId, internalId: match.id, name: describeMatchPlace(match, { sentenceStart: true }), before, after: { ...result } };
     if (holdsResult(match, result)) {
       rows.push({ ...row, disposition: 'UNCHANGED' });
+      if (decided !== null) {
+        addOutcomes(finalOverrides, decided);
+        unwrittenFinalEffects.push(...decided.effects);
+      }
       continue;
     }
     try {
@@ -270,11 +296,12 @@ export async function writeGameScores(
       const bracket = await deps.results.recordResult(sportEventId, matchPlaceOf(match), {
         winnerSideNumber: result.winnerSideNumber,
         sides: result.sides.map(({ sideNumber, score, shootoutScore }) => ({ sideNumber, score, shootoutScore })),
-      });
+      }, { source: { kind: 'FEED', providerCode }, at: deps.now(), overrideEffects: decided?.effects ?? [] });
       for (const each of bracket) rewritten.set(each.id, each);
       resultsRecorded = true;
       if (match.status === MatchStatus.CANCELLED) cancelMoved = true;
       rows.push({ ...row, disposition: 'UPDATED' });
+      if (decided !== null) addOutcomes(finalOverrides, decided);
     } catch (error) {
       if (!(error instanceof SportEventError)) throw error;
       deps.logger?.warn(
@@ -282,6 +309,13 @@ export async function writeGameScores(
         'The match refused a provider\'s final result',
       );
     }
+  }
+
+  // A final whose result the batch did not write still holds a value out on, or closes, its sides' overrides.
+  if (unwrittenFinalEffects.length > 0) {
+    await deps.games.applySync({ sportEventId, providerCode, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
+      enterableFacts: { source: { kind: 'FEED', providerCode }, at: deps.now(), overrideEffects: unwrittenFinalEffects },
+    });
   }
 
   const scoredGameIds = new Set(scores.map((score) => score.id));
@@ -337,11 +371,11 @@ export async function writeGameScores(
       },
     ],
     updatesSkipped: games.length - persisted,
-    writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows]),
+    writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows, ...sideScoreOverrides.rows, ...finalOverrides.rows]),
     gameFindings: [...placement.findings, ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue }))],
     resolvedGameFindings: periods.agree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue })),
-    overrideFlags: periods.overrideFlags,
-    closedOverrideIds: periods.overrideEffects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
+    overrideFlags: [...periods.overrideFlags, ...sideScoreOverrides.flags, ...finalOverrides.flags],
+    closedOverrideIds: [...periods.overrideEffects, ...sideScoreOverrides.effects, ...finalOverrides.effects].flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])),
   };
 }
 
@@ -390,15 +424,15 @@ const PERIOD_SCORES = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD
  * side: a correction stands while the feed's whole set for the side differs (the feed's set is
  * held out on the override, a set that does not fit the Game like any other), and closes when it
  * agrees; a fill is replaced by the feed's set, and left where the feed's final set does not fit
- * the Game, which is less than a full value. The standing overrides are read once, for the games
- * with periods.
+ * the Game, which is less than a full value. The standing overrides are the batch's, read once.
  */
-async function gamePeriods(
-  deps: GameScoreWriterDeps,
+function gamePeriods(
+  deps: Pick<GameScoreWriterDeps, 'providerCode'>,
   placed: readonly PlacedGame[],
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
-): Promise<GamePeriodsPlan> {
+  standingOf: StandingOf,
+): GamePeriodsPlan {
   const candidates = placed.flatMap((each) => {
     const { feed, match, stored } = each;
     const final = feed.state === ProviderGameState.FINAL;
@@ -409,10 +443,6 @@ async function gamePeriods(
     if (!final && (feed.state !== ProviderGameState.IN_PROGRESS || stored?.status === MatchStatus.COMPLETED)) return [];
     return [{ placed: each, sides, periods, final, fits: final && periodsFit(feed, periods, match) }];
   });
-  const standing = candidates.length === 0
-    ? []
-    : await deps.overrides.standingOverridesForGames(candidates.map((each) => each.placed.gameId), [AdminOverrideFact.GAME_PERIOD_SCORES]);
-  const standingOf = (gameId: string, sideNumber: number) => standing.find((override) => override.gameId === gameId && override.sideNumber === sideNumber) ?? null;
   const plan: GamePeriodsPlan = {
     writes: [],
     decided: [],
@@ -429,7 +459,7 @@ async function gamePeriods(
       { sideNumber: sides.away, periodScores: periods.map(({ kind, periodNumber, away }) => ({ kind, periodNumber, score: away })) },
     ];
     const feedWrites = fed.flatMap(({ sideNumber, periodScores }) => {
-      const override = standingOf(each.gameId, sideNumber);
+      const override = standingOf(AdminOverrideFact.GAME_PERIOD_SCORES, each.gameId, sideNumber);
       const stored = (each.stored?.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
       // The feed states none this run when it sends no period, and less than a full value to a fill when its final set does not fit the Game.
       const incoming = periodScores.length === 0 || (unfit && override?.kind === AdminOverrideKind.FILL) ? null : periodScores;
@@ -464,6 +494,67 @@ function holdsPeriods(stored: SportEventRoundMatchGame | null, write: GamePeriod
     const held = stored?.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? [];
     return key(held) === key(periodScores);
   });
+}
+
+/** The standing override of one fact of one side of one Game in the batch, or null. */
+type StandingOf = (fact: AdminOverrideFact, gameId: string, sideNumber: number) => StandingAdminOverride | null;
+
+/** What the batch's writes do to standing overrides: written with the values, flagged and recorded after. */
+interface OverrideOutcomes {
+  effects: AdminOverrideSyncEffect[];
+  flags: AdminOverrideFlagRaise[];
+  rows: SyncWriteDetailRow[];
+}
+
+function emptyOverrideOutcomes(): OverrideOutcomes {
+  return { effects: [], flags: [], rows: [] };
+}
+
+function addOutcomes(into: OverrideOutcomes, from: OverrideOutcomes): void {
+  into.effects.push(...from.effects);
+  into.flags.push(...from.flags);
+  into.rows.push(...from.rows);
+}
+
+/** One side's score in a Game as the write names it, and where the side played. */
+type WrittenSideScore = GameSideScoreWrite & { homeAway: HomeAway };
+
+const SIDE_SCORE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
+
+/**
+ * Each side's score in one Game as the feed's write leaves it (#3284): the feed's, unless a root
+ * admin's correction of the side's final holds it out (`decideAutoWrite`), when the side keeps
+ * the stored score. Where the side played is always the feed's. With what the write does to each
+ * override it reached, the flag the findings list hears, and one change row per such side.
+ */
+function decideSideScores(
+  providerCode: ProviderCode,
+  standingOf: StandingOf,
+  gameId: string,
+  externalId: string,
+  stored: SportEventRoundMatchGame | null,
+  sides: readonly WrittenSideScore[],
+): OverrideOutcomes & { sides: WrittenSideScore[] } {
+  const outcomes = emptyOverrideOutcomes();
+  const decided = sides.map((side) => {
+    const override = standingOf(AdminOverrideFact.GAME_SIDE_SCORE, gameId, side.sideNumber);
+    if (override === null) return side;
+    const storedScore = stored === null ? null : storedGameScoreOf(stored, side.sideNumber);
+    const held = storedScore === null || stored === null ? null : { score: storedScore, shootoutScore: shootoutScoreOf(stored, side.sideNumber) };
+    const incoming = side.score === null ? null : { score: side.score, shootoutScore: side.shootoutScore };
+    const outcome = decideAutoWrite(SIDE_SCORE, override, held, incoming);
+    if (outcome.effect !== null) outcomes.effects.push(outcome.effect);
+    if (outcome.flag !== null) outcomes.flags.push({ overrideId: override.id, flag: outcome.flag });
+    if (incoming !== null) {
+      outcomes.rows.push({
+        id: override.id, entityType: SyncWriteSubject.ADMIN_OVERRIDE, providerCode, externalId, internalId: gameId,
+        before: { sideScore: held === null ? null : SIDE_SCORE.toStored(held) }, after: { sideScore: SIDE_SCORE.toStored(incoming) }, disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+      });
+    }
+    // The admin's score stands: the side keeps what is stored.
+    return outcome.decision === AutoWriteDecision.KEEP_ENTRY && held !== null ? { ...side, score: held.score, shootoutScore: held.shootoutScore } : side;
+  });
+  return { ...outcomes, sides: decided };
 }
 
 /** A match's final result in this batch, read against the match as the batch last wrote it. */
@@ -673,13 +764,6 @@ interface ScoredGameWrite {
   winnerSideNumber: number | null;
 }
 
-/** The side number with the higher score, or on a level score the higher shoot-out; null when level. */
-function winnerOfScores(first: ScoredSide, second: ScoredSide): number | null {
-  if (first.score !== second.score) return first.score > second.score ? first.sideNumber : second.sideNumber;
-  if (first.shootoutScore === null || second.shootoutScore === null || first.shootoutScore === second.shootoutScore) return null;
-  return first.shootoutScore > second.shootoutScore ? first.sideNumber : second.sideNumber;
-}
-
 /** Items by their two teams, in either order; an item with a team not known is left out. */
 function groupByTeams<T>(items: readonly T[], teamsOf: (item: T) => readonly [string | undefined, string | undefined]): Map<string, T[]> {
   const byTeams = new Map<string, T[]>();
@@ -773,7 +857,7 @@ function resultFromGame(
     { ...home, homeAway: matchIsNeutralSite(match) ? HomeAway.NONE : HomeAway.HOME },
     { ...away, homeAway: matchIsNeutralSite(match) ? HomeAway.NONE : HomeAway.AWAY },
   ].sort((left, right) => left.sideNumber - right.sideNumber);
-  return { winnerSideNumber: winnerOfScores(home, away), sides };
+  return { winnerSideNumber: winnerOfSides([home, away]), sides };
 }
 
 const SCORED_STATES: ReadonlySet<ProviderGameState> = new Set([ProviderGameState.FINAL, ProviderGameState.IN_PROGRESS]);
@@ -801,6 +885,8 @@ function gameScoreOf(
   teamsOf: ReadonlyMap<string, string>,
   stored: SportEventRoundMatchGame | null,
   now: Date,
+  /** Each side's score as the write leaves it, against the standing overrides of the sides' finals (#3284). */
+  decideSides: (sides: readonly WrittenSideScore[]) => WrittenSideScore[],
 ): Omit<SportEventRoundMatchGameScoreWrite, 'id'> & Pick<ScoredGameWrite, 'winnerSideNumber'> | null {
   const status = GAME_STATUS_BY_STATE[game.state];
   // A single game's Game 1 is its match: its final score is the result's to write (recordResult),
@@ -810,14 +896,14 @@ function gameScoreOf(
   const score = played ? resultFromGame(game, match, sidesOf, teamsOf) : null;
   if (played && score === null) return null;
   // A game not under way keeps where its sides play, and has no score.
-  const sides = score?.sides ?? match.sides.map(({ sideNumber }) => ({
+  const sides = decideSides(score?.sides ?? match.sides.map(({ sideNumber }) => ({
     sideNumber, score: null, shootoutScore: null, homeAway: stored === null ? defaultHomeAway(match, sideNumber) : homeAwayOf(stored, sideNumber),
-  }));
+  })));
   const unchanged = stored !== null && stored.status === status && sides.every((side) => storedGameScoreOf(stored, side.sideNumber) === side.score
     && shootoutScoreOf(stored, side.sideNumber) === side.shootoutScore && homeAwayOf(stored, side.sideNumber) === side.homeAway);
   if (unchanged) return null;
   const completed = status === MatchStatus.COMPLETED;
-  return { sportEventRoundMatchId: match.id, status, sides, completedAt: completed ? now : null, winnerSideNumber: completed && score !== null ? score.winnerSideNumber : null };
+  return { sportEventRoundMatchId: match.id, status, sides, completedAt: completed ? now : null, winnerSideNumber: completed && score !== null ? winnerOfSides(sides) : null };
 }
 
 /** Where a side plays a new Game of its match before the provider says: as it played Game 1. */

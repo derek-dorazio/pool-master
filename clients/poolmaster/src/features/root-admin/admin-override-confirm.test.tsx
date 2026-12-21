@@ -110,6 +110,17 @@ describe('AdminOverrideConfirm', () => {
     await waitFor(() => expect(mocks.putBackAdminOverrideValue).toHaveBeenCalledWith(expect.objectContaining({ body: { note: 'The league moved it back.' } })));
   });
 
+  it('shows a side\'s final score with its shoot-out kicks apart when a replaced fill is put back over the feed\'s', async () => {
+    const final = (score: number, shootoutScore: number | null) => ({ fact: 'GAME_SIDE_SCORE' as const, score, shootoutScore });
+    const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: final(1, 4), replaces: final(2, null), resettles: false };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'GAME_SIDE_SCORE', sideNumber: 1, value: final(2, null), status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: final(1, 4), actions: [putBack] }) });
+    openConfirm('PUT_VALUE_BACK');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('1 (4 in the shoot-out)');
+    expect(consequence).toHaveTextContent('2');
+  });
+
   it('offers no Yes while the entry cannot be read, and says so', async () => {
     mocks.getAdminOverride.mockRejectedValue(new Error('No such entry.'));
     openConfirm('REMOVE_OVERRIDE');

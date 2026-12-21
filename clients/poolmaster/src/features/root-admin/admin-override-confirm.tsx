@@ -17,13 +17,15 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
   [ProviderSyncFindingAction.PUT_VALUE_BACK]: 'Why you are putting it back',
 };
 
-/** A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as their points in order. */
+/** A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as their points in order, a side's final as its score with its shoot-out kicks. */
 function AdminOverrideValue({ value }: { value: AdminOverrideValueDto }) {
   switch (value.fact) {
     case AdminOverrideFact.GAME_KICKOFF:
       return <DateDisplay value={value.kickoff} />;
     case AdminOverrideFact.GAME_PERIOD_SCORES:
       return <span>{value.periods.map((period) => String(period.score)).join(' · ')}</span>;
+    case AdminOverrideFact.GAME_SIDE_SCORE:
+      return <span>{value.shootoutScore === null ? String(value.score) : `${String(value.score)} (${String(value.shootoutScore)} in the shoot-out)`}</span>;
     default:
       return assertNever(value);
   }

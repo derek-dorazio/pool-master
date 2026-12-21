@@ -40,11 +40,13 @@ import type {
   GameSideScoreWrite,
   MatchResultWrite,
   MatchSideFill,
+  SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import {
   MatchEnding,
+  type EnterableFactsWrite,
   type FactSource,
   describeMatchPlace,
   isAtPlace,
@@ -65,7 +67,6 @@ import {
   periodNoun,
   rankSortedScores,
   eventPlaysMatches,
-  runningPeriodScores,
   sideOfParticipant,
   winnerParticipantId,
   type BackgroundJobRequest,
@@ -73,7 +74,6 @@ import {
   type SportEvent,
   type SportEventRoundMatch,
   type SportEventRoundMatchGame,
-  type SlotPeriods,
   hasPeriodScores,
   isPlayedByLosers,
   sidesSetAt,
@@ -106,12 +106,23 @@ export interface MatchResultInput {
   ending?: MatchEnding;
 }
 
-/** Each side's running score at the end of one period, as the scoreboard shows it, by side number. */
-export type PeriodScoreInput = readonly { sideNumber: number; score: number }[];
+/** A side's final score in a Game and its shoot-out kicks, as a root admin's line sends it (#3284). */
+export interface SideFinalScoreWrite {
+  score: number;
+  shootoutScore: number | null;
+}
+
+/** A root admin's line for one side of one Game (#3284): its periods of play, its final, or both; each left out keeps what is stored. */
+export interface SideLineWrite {
+  periodScores?: readonly GamePeriodScore[];
+  final?: SideFinalScoreWrite;
+}
 
 export interface MatchResultServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'applyResult' | 'saveGamePeriodScores'>;
+  /** A side's final score in a Game that is not a decided single game's result, written as the feed's Game scores are (#3284). */
+  games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
@@ -171,11 +182,6 @@ function outcomesOf(match: SportEventRoundMatch, winnerSideNumber: number | null
 /** Every side PENDING: a match without a result. */
 function pendingOutcomes(match: SportEventRoundMatch): MatchResultWrite['outcomes'] {
   return match.sides.map(({ sideNumber }) => ({ sideNumber, outcome: MatchSideOutcome.PENDING }));
-}
-
-/** Game 1's period scores of play, each side's running totals by period number. */
-function runningRegularPeriods(game: SportEventRoundMatchGame | null): { periodNumber: number; totals: ReadonlyMap<number, number> }[] {
-  return game === null ? [] : runningPeriodScores(game).filter((period) => period.kind === PeriodKind.REGULAR);
 }
 
 /** The match as a result leaves it: its status, its sides' outcomes and its Game 1's scores. */
@@ -305,13 +311,13 @@ export class MatchResultService {
    * `recordResult`, which takes them on a cancelled game too: the provider is the source of truth
    * (domain-model-concepts §4 *Not in the model*), so a final it sends after cancelling the game reverses the cancellation.
    */
-  async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput): Promise<SportEventRoundMatch[]> {
+  async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place);
     if (match.status === MatchStatus.CANCELLED) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused an entered result for a cancelled game');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
-    const after = await this.writeResult(sportEvent, bracket, match, place, input);
+    const after = await this.writeResult(sportEvent, bracket, match, place, input, { source, at: this.deps.now(), overrideEffects: [] });
     await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, statusAt(after, match)));
     return after;
   }
@@ -322,12 +328,13 @@ export class MatchResultService {
    * MATCH_SIDES_NOT_SET while a side still waits for its team; 422 MATCH_RESULT_INVALID for one
    * score without the other, scores the winner did not win by, a tie that does not fit, a
    * shoot-out that does not fit, or an early ending that does not (`describeScoreProblem`); 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for
-   * a new winner once the next match has a result. The feed is its only writer on a synced event (#2074).
+   * a new winner once the next match has a result. The feed's own writer: `facts` carries what its
+   * write does to the standing overrides of a single game's side scores (#3284), written with it.
    * It writes no derived fact: the score publisher derives the event once after the feed's batch (#3111).
    */
-  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput): Promise<SportEventRoundMatch[]> {
+  async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place);
-    return this.writeResult(sportEvent, bracket, match, place, input);
+    return this.writeResult(sportEvent, bracket, match, place, input, facts);
   }
 
   private async loadResultMatch(sportEventId: string, place: MatchPlace): Promise<{ sportEvent: SportEvent; bracket: SportEventRoundMatch[]; match: SportEventRoundMatch }> {
@@ -342,6 +349,7 @@ export class MatchResultService {
     match: SportEventRoundMatch,
     place: MatchPlace,
     input: MatchResultInput,
+    facts: EnterableFactsWrite,
   ): Promise<SportEventRoundMatch[]> {
     const sportEventId = sportEvent.id;
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
@@ -359,7 +367,7 @@ export class MatchResultService {
       // where their slot lets them.
       inBracket: playsKnockoutRounds(match.slot.slotKind) && !formsNoBracket(bracket, linksOn),
       canEndTied: match.slot.canEndTied,
-    }) ?? describeWalkoverPeriods(match, ending) ?? describeFinalBelowPeriods(match, input, match.slot.periods);
+    }) ?? describeWalkoverPeriods(match, ending);
     if (scoreProblem) {
       this.deps.logger?.warn({ sportEventId, ...place, scoreProblem }, 'Refused a match result with invalid scores');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: ${scoreProblem}.`, 'MATCH_RESULT_INVALID', 422);
@@ -383,6 +391,7 @@ export class MatchResultService {
       gameOne: match.slot.seriesGames !== 1 || gameOne === null ? null : {
         gameId: gameOne.id,
         scores: input.sides.map(({ sideNumber, score, shootoutScore }) => ({ sideNumber, score, shootoutScore: shootoutScore ?? null })),
+        enterableFacts: facts,
       },
     };
     // A tie sends nobody on: only a game that forms no bracket can end level.
@@ -443,7 +452,7 @@ export class MatchResultService {
     const gameOne = match.slot.seriesGames === 1 ? gameNumbered(match, 1) : null;
     const result: MatchResultWrite = {
       id: match.id, status: MatchStatus.CANCELLED, ending: MatchEnding.PLAYED, completedAt: null, outcomes: pendingOutcomes(match),
-      gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [] },
+      gameOne: gameOne === null ? null : { gameId: gameOne.id, scores: [], enterableFacts: null },
     };
     // A squares contest on the game ends Final with no scores (#711, #743), in a job written with it.
     const jobs = await this.decided(sportEventId, match.id, gameOne === null ? [] : [gameOne.id], this.deps.now());
@@ -455,61 +464,114 @@ export class MatchResultService {
   }
 
   /**
-   * Enters or corrects the score at the end of one period of a game (#772): the end of the first,
-   * second or third quarter in American football, as the scoreboard shows it. It can go in while
-   * the game is played and be corrected after it. The last period's score is the final result,
-   * entered with `recordResult`. 422 MATCH_PERIOD_INVALID for a sport without periods or a period
-   * that is not one before the last; 404 BRACKET_MATCH_NOT_FOUND; 422 MATCH_SIDES_NOT_SET while a
-   * side waits for its team; 409 MATCH_CANCELLED for a cancelled game; 422 MATCH_PERIOD_SCORE_INVALID
-   * for a score below an earlier period's or above a later one's or the final score.
+   * A root admin's line for one side of one Game (#3284): its periods of play, its final score,
+   * or both, in one unit of work, each left out keeping what is stored. The periods are the
+   * side's points in each period, not running totals; a set replaces the side's periods of play
+   * as a whole, its shoot-out kept. The final goes where the feed's goes: a decided single game's
+   * through its result (`writeResult`, every check the feed's result passes), any other Game's
+   * through the Game's score write. Nothing is worked out from another value: a final that the
+   * periods do not add up to is saved as sent. 404 EVENT_NOT_FOUND; 422 SPORT_EVENT_NOT_BRACKET;
+   * 409 SPORT_EVENT_NOT_RELEASED; 404 BRACKET_MATCH_NOT_FOUND for no such Game or side; 422
+   * MATCH_SIDES_NOT_SET while a side waits for its team; 409 MATCH_CANCELLED for a cancelled game;
+   * 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps none, a walkover, a shoot-out
+   * row, a period of regulation past the slot's count, or a period sent twice; 409
+   * GAME_NOT_UNDER_WAY for a final on a Game not yet played. Returns the bracket.
    */
-  async recordPeriodScore(sportEventId: string, place: MatchPlace, periodNumber: number, input: PeriodScoreInput, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
-    const { match, periods } = await this.requirePeriod(sportEventId, place, periodNumber);
+  async saveSideLine(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
+    await this.requireReleasedBracketEvent(sportEventId);
+    const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
+    const place = matchPlaceOf(match);
+    if (!match.sides.some((side) => side.sideNumber === sideNumber)) {
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} has no side ${String(sideNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    }
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
-      this.deps.logger?.warn({ sportEventId, ...place, periodNumber }, 'Refused a period score for a game whose teams are not both known');
-      throw new SportEventError(
-        `${describeMatchPlace(place, { sentenceStart: true })} does not have both teams yet, so it has no score.`,
-        'MATCH_SIDES_NOT_SET',
-        422,
-      );
+      this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a side\'s line for a game whose teams are not both known');
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} does not have both teams yet, so it has no score.`, 'MATCH_SIDES_NOT_SET', 422);
     }
-    const problem = describePeriodScoreProblem(match, periodNumber, input, periods);
-    if (problem) {
-      this.deps.logger?.warn({ sportEventId, ...place, periodNumber, problem }, 'Refused a period score out of step with the game\'s other scores');
-      throw new SportEventError(
-        `The score at the end of ${periodNoun(periods.unit).one} ${periodNumber} of the ${describeMatchPlace(place)} cannot be saved: ${problem}.`,
-        'MATCH_PERIOD_SCORE_INVALID',
-        422,
-      );
+    if (match.status === MatchStatus.CANCELLED || game.status === MatchStatus.CANCELLED) {
+      this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a side\'s line for a cancelled game');
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
-    const now = this.deps.now();
-    // A quarter entered after the result may be the last one a squares contest waits for: its
-    // settling job is written with the score.
-    const write = periodPointsWrite(match, periodNumber, input);
-    // A period score changed after the Game was decided may move a settled squares contest's box (#2019).
-    if (match.status === MatchStatus.COMPLETED) {
-      await this.deps.settledSlots.raiseIfSettled(sportEventId, [], [{ id: write.gameId, seasonSlotId: match.slot.seasonSlotId }]);
+    if (line.periodScores !== undefined) {
+      const problem = describeSideLinePeriodsProblem(match, line.periodScores);
+      if (problem !== null) {
+        this.deps.logger?.warn({ sportEventId, ...place, problem }, 'Refused a side\'s periods that its game does not keep');
+        throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s periods cannot be saved: ${problem}.`, 'MATCH_PERIOD_INVALID', 422);
+      }
     }
-    // A scored period takes no contest live: a squares contest goes live at its Game's lock (#3078).
-    const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
-      ? decidedEvents(sportEventId, match.id, [write.gameId], now)
-      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
-    await this.deps.matches.saveGamePeriodScores({ ...write, source }, jobs.jobs);
-    // A decided Game's periods count as its deciding again: its slots choose their tiebreaker games again (#3117).
-    if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
-    jobs.queued();
-    this.deps.logger?.info({ sportEventId, ...place, periodNumber }, 'Saved a period score');
+    if (line.final !== undefined && game.status !== MatchStatus.IN_PROGRESS && game.status !== MatchStatus.COMPLETED) {
+      this.deps.logger?.warn({ sportEventId, ...place, gameStatus: game.status }, 'Refused a final score for a Game not yet played');
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} has not been played, so it has no score yet.`, 'GAME_NOT_UNDER_WAY', 409);
+    }
+    // The periods first: a lower final is then read against the periods it comes with.
+    if (line.periodScores !== undefined) await this.saveSidePeriodScores(sportEventId, gameId, sideNumber, line.periodScores, source);
+    if (line.final !== undefined) await this.saveSideFinal(sportEventId, gameId, sideNumber, line.final, source);
     return this.deps.matches.findBySportEvent(sportEventId);
   }
 
   /**
+   * Writes one side's final score in a Game where the feed's goes (#3284): a decided single
+   * game's through its result, with the other side's score as stored and the winner its scores
+   * name, so every check of a result holds; any other played Game's through the Game's own score
+   * write, its status kept. A decided Game's change is raised for its settled slot first and
+   * decides it again, as the feed's does. The caller has checked the Game is played.
+   */
+  async saveSideFinal(sportEventId: string, gameId: string, sideNumber: number, final: SideFinalScoreWrite | null, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<void> {
+    // None clears the side's score: a root admin's removed fill.
+    const written = final ?? { score: null, shootoutScore: null };
+    const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
+    if (match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED) {
+      const sides = match.sides.map((side) => (side.sideNumber === sideNumber
+        ? { sideNumber, score: written.score, shootoutScore: written.shootoutScore }
+        : { sideNumber: side.sideNumber, score: gameScoreOf(game, side.sideNumber), shootoutScore: shootoutScoreOf(game, side.sideNumber) }));
+      await this.enterResult(sportEventId, matchPlaceOf(match), { winnerSideNumber: winnerOfSides(sides), sides, ending: match.ending }, source);
+      return;
+    }
+    const decided = game.status === MatchStatus.COMPLETED;
+    if (decided) await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, gameId));
+    const now = this.deps.now();
+    const jobs = await this.deps.domainEvents.collectAll(decided
+      ? decidedEvents(sportEventId, match.id, [gameId], now)
+      : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
+    await this.deps.games.applySync({
+      sportEventId, providerCode: null, created: [], mapped: [], moved: [], rescheduled: [], periods: [],
+      scores: [{
+        id: gameId,
+        sportEventRoundMatchId: match.id,
+        status: game.status,
+        completedAt: game.completedAt,
+        sides: game.sideResults.map((result) => (result.sideNumber === sideNumber
+          ? { sideNumber, score: written.score, shootoutScore: written.shootoutScore, homeAway: result.homeAway }
+          : { sideNumber: result.sideNumber, score: result.score, shootoutScore: shootoutScoreOf(game, result.sideNumber), homeAway: result.homeAway })),
+      }],
+      enterableFacts: { source, at: now, overrideEffects: [] },
+    }, jobs.jobs);
+    if (decided) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
+    jobs.queued();
+    this.deps.logger?.info({ sportEventId, gameId, sideNumber }, 'Saved one side\'s final score');
+  }
+
+  /**
+   * Whether writing a side's final score of the Game now leaves a settled contest behind (#3284):
+   * what `saveSideFinal` raises by, answered before the write so a root admin is told. A decided
+   * single game's result names its slot; any other decided Game names itself.
+   */
+  async sideFinalResettles(match: SportEventRoundMatch, gameId: string): Promise<boolean> {
+    if (match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED) {
+      return (await this.deps.settledSlots.settledOf(match.sportEventId, [match.slot.seasonSlotId], periodsChangedOn(match, gameId))).length > 0;
+    }
+    if (match.games.find((game) => game.id === gameId)?.status !== MatchStatus.COMPLETED) return false;
+    return (await this.deps.settledSlots.settledOf(match.sportEventId, [], periodsChangedOn(match, gameId))).length > 0;
+  }
+
+  /**
    * Writes one side's whole set of period scores of a Game, an empty set clearing it (#3281): a
-   * root admin's removed fill, or a value put back, each the side's periods as a whole. The same
-   * write and follow-ups as one period's entry (`recordPeriodScore`), and the same step before a
+   * root admin's line, a removed fill, or a value put back, each the side's periods as a whole. The
+   * same write and follow-ups as the feed's, and the same step before a
    * decided Game's periods change (a settled squares contest's box may move, #2019). The scores
    * are the caller's, already a set this Game held. 404 BRACKET_MATCH_NOT_FOUND for no such Game.
    */
-  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: Extract<FactSource, { kind: 'ADMIN' }>): Promise<void> {
+  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: Exclude<FactSource, { kind: 'FEED' }>): Promise<void> {
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     if (match.status === MatchStatus.COMPLETED) {
@@ -534,37 +596,13 @@ export class MatchResultService {
     return (await this.deps.settledSlots.settledOf(match.sportEventId, [], periodsChangedOn(match, gameId))).length > 0;
   }
 
-  /** A released event's game, of a sport with periods, and a period of it before the last. */
-  private async requirePeriod(
-    sportEventId: string,
-    place: MatchPlace,
-    periodNumber: number,
-  ): Promise<{ match: SportEventRoundMatch; periods: SlotPeriods }> {
-    await this.requireReleasedBracketEvent(sportEventId);
-    const match = this.requireMatch(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), place);
-    // The game's periods are its slot's (#2047).
-    const periods = match.slot.periods;
-    if (periods === null) {
-      this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a period score for a game whose slot keeps no score by period');
-      throw new SportEventError(
-        `${describeMatchPlace(place, { sentenceStart: true })} keeps no score by period.`,
-        'MATCH_PERIOD_INVALID',
-        422,
-      );
+  /** The match the Game is in, and the Game, in the event's bracket. */
+  private requireGame(sportEventId: string, bracket: readonly SportEventRoundMatch[], gameId: string): { match: SportEventRoundMatch; game: SportEventRoundMatchGame } {
+    for (const match of bracket) {
+      const game = match.games.find((each) => each.id === gameId);
+      if (game !== undefined) return { match, game };
     }
-    if (periodNumber >= periods.count) {
-      this.deps.logger?.warn({ sportEventId, ...place, periodNumber }, 'Refused a score for the last period or past it');
-      throw new SportEventError(
-        `A game has ${periods.count} ${periodNoun(periods.unit).many}, and the score at the end of the last is the final score: enter it as the game's result.`,
-        'MATCH_PERIOD_INVALID',
-        422,
-      );
-    }
-    if (match.status === MatchStatus.CANCELLED) {
-      this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a period score for a cancelled game');
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
-    }
-    return { match, periods };
+    throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
   }
 
   /**
@@ -764,80 +802,35 @@ export function describeScoreProblem(
 }
 
 /**
- * What is wrong with the running score at the end of `periodNumber`, or null. A scoreboard's score
- * never goes down, so neither side's may be below its score at the end of an earlier period, or
- * above its score at the end of a later one or its final score (overtime included). A walkover
- * (#704) has no score at all.
+ * What is wrong with a side's periods of play for its Game, or null (#3284): what the model says a
+ * Game keeps, never arithmetic between values. Its slot keeps a score by period; a walkover has
+ * none; a shoot-out is the final's, never a period; a period of regulation is one of the slot's
+ * count; each period is sent once.
  */
-export function describePeriodScoreProblem(
-  match: SportEventRoundMatch,
-  periodNumber: number,
-  score: PeriodScoreInput,
-  periods: SlotPeriods,
-): string | null {
-  if (match.status === MatchStatus.COMPLETED && match.ending === MatchEnding.WALKOVER) return 'it was a walkover, which has no score';
-  const of = (totals: PeriodScoreInput, sideNumber: number) => totals.find((each) => each.sideNumber === sideNumber)?.score ?? 0;
-  const below = (left: PeriodScoreInput, right: PeriodScoreInput) => match.sides.some(({ sideNumber }) => of(left, sideNumber) < of(right, sideNumber));
-  const gameOne = gameNumbered(match, 1);
-  for (const other of runningRegularPeriods(gameOne)) {
-    const totals = [...other.totals].map(([sideNumber, total]) => ({ sideNumber, score: total }));
-    if (other.periodNumber < periodNumber && below(score, totals)) {
-      return `a side's score is lower than at the end of ${periodNoun(periods.unit).one} ${other.periodNumber}`;
-    }
-    if (other.periodNumber > periodNumber && below(totals, score)) {
-      return `a side's score is higher than at the end of ${periodNoun(periods.unit).one} ${other.periodNumber}`;
-    }
-  }
-  const final = gameOne === null ? [] : match.sides.flatMap(({ sideNumber }) => {
-    const total = gameScoreOf(gameOne, sideNumber);
-    return total === null ? [] : [{ sideNumber, score: total }];
-  });
-  if (match.status === MatchStatus.COMPLETED && final.length > 0 && final.length === match.sides.length && below(final, score)) {
-    return 'a side\'s score is higher than its final score';
-  }
+function describeSideLinePeriodsProblem(match: SportEventRoundMatch, periodScores: readonly GamePeriodScore[]): string | null {
+  const periods = match.slot.periods;
+  if (periods === null) return 'its game keeps no score by period';
+  if (periodScores.length > 0 && match.status === MatchStatus.COMPLETED && match.ending === MatchEnding.WALKOVER) return 'it was a walkover, which has no score';
+  if (periodScores.some((period) => period.kind === PeriodKind.SHOOTOUT)) return 'a shoot-out goes with the final score, not with the periods';
+  const regularPast = periodScores.find((period) => period.kind === PeriodKind.REGULAR && period.periodNumber > periods.count);
+  if (regularPast !== undefined) return `a game has ${String(periods.count)} ${periodNoun(periods.unit).many}, so there is no ${periodNoun(periods.unit).one} ${String(regularPast.periodNumber)}`;
+  const keys = periodScores.map((period) => `${period.kind}:${String(period.periodNumber)}`);
+  if (new Set(keys).size !== keys.length) return 'a period is sent twice';
   return null;
 }
 
-/**
- * Game 1's periods of play once the running score at the end of `periodNumber` is entered: each
- * period's own points (#2046), the running score less the one at the end of the period before.
- */
-function periodPointsWrite(match: SportEventRoundMatch, periodNumber: number, input: PeriodScoreInput) {
-  const gameOne = gameNumbered(match, 1);
-  if (gameOne === null) throw new Error(`Match ${match.id} has no Game 1`);
-  const running = new Map(runningRegularPeriods(gameOne).map((period) => [period.periodNumber, period.totals]));
-  running.set(periodNumber, new Map(input.map((each) => [each.sideNumber, each.score])));
-  const ordered = [...running].sort(([left], [right]) => left - right);
-  return {
-    sportEventRoundMatchId: match.id,
-    gameId: gameOne.id,
-    sides: match.sides.map(({ sideNumber }) => ({
-      sideNumber,
-      periodScores: ordered.map(([number, totals], index) => ({
-        kind: PeriodKind.REGULAR,
-        periodNumber: number,
-        score: (totals.get(sideNumber) ?? 0) - (index === 0 ? 0 : ordered[index - 1]?.[1].get(sideNumber) ?? 0),
-      })),
-    })),
-  };
+/** The side its scores name the winner: the higher score, or a level score's higher shoot-out; null when level and undecided, or a score is missing. */
+export function winnerOfSides(sides: readonly { sideNumber: number; score: number | null; shootoutScore: number | null }[]): number | null {
+  const [first, second] = sides;
+  if (first === undefined || second === undefined || first.score === null || second.score === null) return null;
+  if (first.score !== second.score) return first.score > second.score ? first.sideNumber : second.sideNumber;
+  if (first.shootoutScore === null || second.shootoutScore === null || first.shootoutScore === second.shootoutScore) return null;
+  return first.shootoutScore > second.shootoutScore ? first.sideNumber : second.sideNumber;
 }
 
 /** A walkover was never played, so a match with a score at the end of a period was not one (#704). */
 function describeWalkoverPeriods(match: SportEventRoundMatch, ending: MatchEnding): string | null {
   return ending === MatchEnding.WALKOVER && hasPeriodScores(match) ? 'a walkover has no score, so clear its period scores first' : null;
-}
-
-/** A final score below a side's score at the end of an entered period, or null when it fits them all. */
-function describeFinalBelowPeriods(
-  match: SportEventRoundMatch,
-  { sides }: MatchResultInput,
-  periods: SlotPeriods | null,
-): string | null {
-  const finals = sides.flatMap(({ sideNumber, score }) => (score === null ? [] : [{ sideNumber, score }]));
-  if (finals.length < sides.length || !periods || match.slot.seriesGames !== 1) return null;
-  const higher = runningRegularPeriods(gameNumbered(match, 1))
-    .find((period) => finals.some((side) => (period.totals.get(side.sideNumber) ?? 0) > side.score));
-  return higher ? `a side's final score is lower than at the end of ${periodNoun(periods.unit).one} ${higher.periodNumber}` : null;
 }
 
 /** A game decided, and each of its Games named (#2019): what a result, a cancellation or a later period score says. */
