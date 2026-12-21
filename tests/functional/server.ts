@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
@@ -154,6 +155,11 @@ async function main(): Promise<void> {
   delete process.env.SMTP_PASSWORD;
   // Fixed, so tests can assert the exact links in email bodies.
   process.env.APP_BASE_URL = FUNCTIONAL_APP_BASE_URL;
+  // The API refuses to start on a platform with no root admin unless given the first one to make
+  // (#3293); the suite's own root admins are made by each test, so this one only lets it start.
+  process.env['FIRST_ROOT_ADMIN_EMAIL'] = 'functional-first-admin@functional.test';
+  process.env['FIRST_ROOT_ADMIN_USERNAME'] = 'functional-first-admin';
+  process.env['FIRST_ROOT_ADMIN_PASSWORD'] = `functional-${randomUUID()}`;
 
   // The fake serves golf first, ahead of any provider the Provider rows build (#2039).
   const mockProviderBaseUrl = await startMockContestFeedProviderForDaemon();

@@ -1201,6 +1201,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
 
   return {
     appSettings,
+    authService,
     providerWebhooks,
     providerRateLimits,
     syncFindings,

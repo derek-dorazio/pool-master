@@ -1123,16 +1123,16 @@ code defaults that may depend on the environment) and added to `SETTINGS_GROUPS`
   another task's recent save. `update` saves against the version it merged onto and, on a
   conflict, merges onto the newer one once more.
 
-### Fixture data goes in a bootstrap script
+### The first root admin is the API's to make
 
-- `packages/core-api/scripts/bootstrap-users.mjs` is the pattern: idempotent upserts, driven by
-  explicit input (`FIXTURE_JSON`), invoked by the workflow that wants it.
-- It must never carry a credential into a migration, and never run against production.
-- Keep the fixture minimal and prove each entry is used. QA's fixture carried a commissioner and
-  a member for an e2e design (storage-state reuse and a shared `QATESTLEAGUE`) that #84/#280
-  replaced with a journey that creates and tears down its own data; both users survived as
-  orphans and came back on every reset until the fixture was trimmed to the root admin, which is
-  needed because the post-deploy journey signs in as it and the owner uses it to reach the site.
+- No script writes a user. core-api makes the platform's first root admin as it starts, from its
+  `FIRST_ROOT_ADMIN_EMAIL`, `FIRST_ROOT_ADMIN_USERNAME` and `FIRST_ROOT_ADMIN_PASSWORD` settings
+  (the password a secret), through the account service in one unit of work (#3293). It does so
+  only where no active root admin exists, never changes an existing account, and refuses to
+  start where there is no root admin and no settings to make one from. The password never
+  reaches a log line or an error message.
+- Every other account is made through the API: sign-up, or a root admin's action. A rebuilt
+  QA gets its root admin when the next deploy starts core-api on the empty database.
 
 ### Manual-testing seed data goes through the admin API
 

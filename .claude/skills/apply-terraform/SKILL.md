@@ -63,6 +63,11 @@ export TF_VAR_balldontlie_api_key="$(aws secretsmanager get-secret-value --regio
 export TF_VAR_balldontlie_webhook_secret="$(aws secretsmanager get-secret-value --region us-east-2 \
   --secret-id poolmaster-qa-balldontlie-webhook-secret --query SecretString --output text)"
 
+# 3e. The first root admin core-api makes on a database with none: reuse the stored one, or on
+#     the first apply that creates it, the root admin's sign-in (QA's is the e2e admin's)
+export TF_VAR_first_root_admin_password="$(aws secretsmanager get-secret-value --region us-east-2 \
+  --secret-id poolmaster-qa-first-root-admin-password --query SecretString --output text)"
+
 # 4. Plan into a file, and read it
 terraform plan -var-file=envs/qa.tfvars -out=qa.plan
 

@@ -57,6 +57,38 @@ export function readJwtSecret(): string {
 }
 
 // ---------------------------------------------------------------------------
+// The first root admin (#3293)
+// ---------------------------------------------------------------------------
+
+/** The account the API makes at start when no root admin exists: its sign-in, never logged. */
+export interface FirstRootAdmin {
+  readonly email: string;
+  readonly username: string;
+  readonly password: string;
+}
+
+/** The three settings the first root admin is read from; the password is a secret. */
+export const FIRST_ROOT_ADMIN_ENV = {
+  email: 'FIRST_ROOT_ADMIN_EMAIL',
+  username: 'FIRST_ROOT_ADMIN_USERNAME',
+  password: 'FIRST_ROOT_ADMIN_PASSWORD',
+} as const satisfies Record<keyof FirstRootAdmin, string>;
+
+/**
+ * The first root admin's sign-in, or null when none of its three settings is set. Some set and
+ * others not is a mistake, and refuses: the message names the missing settings, never a value.
+ */
+export function readFirstRootAdmin(env: NodeJS.ProcessEnv = process.env): FirstRootAdmin | null {
+  const email = env[FIRST_ROOT_ADMIN_ENV.email]?.trim() ?? '';
+  const username = env[FIRST_ROOT_ADMIN_ENV.username]?.trim() ?? '';
+  const password = env[FIRST_ROOT_ADMIN_ENV.password] ?? '';
+  const missing = Object.entries({ email, username, password }).filter(([, value]) => value.length === 0).map(([key]) => FIRST_ROOT_ADMIN_ENV[key as keyof FirstRootAdmin]);
+  if (missing.length === 3) return null;
+  if (missing.length > 0) throw new Error(`The first root admin is set only in part: ${missing.join(', ')} is not set.`);
+  return { email, username, password };
+}
+
+// ---------------------------------------------------------------------------
 // Deployment identity: environment name (the running version is core/version-info.ts)
 // ---------------------------------------------------------------------------
 
