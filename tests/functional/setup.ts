@@ -132,10 +132,6 @@ type JobWhere = Prisma.BackgroundJobWhereInput;
  * write was sent, or jobs scoped to the contests the write's event covers, so an earlier test's
  * failed job never fails a later one.
  */
-/** How many times a scenario's year end is queued before the year counts as stuck open. */
-const YEAR_END_ATTEMPTS = 5;
-const YEAR_END_RETRY_MS = 500;
-
 async function awaitJobs(what: string, where: JobWhere): Promise<void> {
   const database = getFunctionalPrisma();
   const deadline = Date.now() + JOB_WAIT_MS;
@@ -158,23 +154,26 @@ async function awaitJobs(what: string, where: JobWhere): Promise<void> {
 /**
  * Runs one league's year end (#2666) as the hourly championship year check queues it once the year
  * is past its settle date: a CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job the server's runner picks up. The
- * check itself goes by the clock, which a scenario cannot move, so the scenario queues its job. A
- * run that finds the year still held queues it again, as the next hourly check would; a year still
- * open after that fails with what holds it.
+ * check itself goes by the clock, which a scenario cannot move, so the scenario queues its job and
+ * waits for that job by its id: a claim takes a job's dedupe key away (a retry has none), so a wait
+ * by key ends the moment the runner claims it, before the year is closed (#2841). A scenario runs
+ * it once every contest the year counts is final and its cups are crowned, which its event writes
+ * wait for, so a year still open after it fails with what holds it.
  */
 export async function runYearEnd(leagueId: string, championshipYear: number): Promise<void> {
   const database = getFunctionalPrisma();
-  const dedupeKey = `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${leagueId}:${String(championshipYear)}`;
-  const closed = () => database.leagueChampionshipYear.findUnique({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
-  for (let attempt = 0; attempt < YEAR_END_ATTEMPTS; attempt += 1) {
-    const since = new Date();
-    await database.backgroundJob.create({
-      data: { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', payload: { leagueId, championshipYear }, dedupeKey, trigger: 'SCHEDULE' },
-    });
-    await awaitJobs(`League ${leagueId}'s ${String(championshipYear)} year end`, { dedupeKey, createdAt: { gte: since } });
-    if (await closed() !== null) return;
-    await new Promise((resolve) => setTimeout(resolve, YEAR_END_RETRY_MS));
-  }
+  const { id } = await database.backgroundJob.create({
+    data: {
+      type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
+      payload: { leagueId, championshipYear },
+      dedupeKey: `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${leagueId}:${String(championshipYear)}`,
+      trigger: 'SCHEDULE',
+    },
+    select: { id: true },
+  });
+  await awaitJobs(`League ${leagueId}'s ${String(championshipYear)} year end`, { id });
+  const closed = await database.leagueChampionshipYear.findUnique({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
+  if (closed !== null) return;
   const [contests, openCups] = await Promise.all([
     database.contest.findMany({ where: { leagueId, championshipYear }, select: { name: true, status: true } }),
     database.cup.findMany({ where: { leagueId, status: 'OPEN', sportLeagueSeason: { championshipYear } }, select: { id: true } }),
@@ -206,7 +205,20 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
   await awaitJobs(`Event ${sportEventId}'s contest jobs`, {
     type: { in: ['ACTIVATE_EVENT_CONTESTS', 'SETTLE_SLOT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'SETTLE_GAME_CONTEST'] },
     payload: { path: ['sportEventId'], equals: sportEventId },
-    createdAt: { gte: since },
+    AND: [{
+      OR: [
+        { createdAt: { gte: since } },
+        // The event's go-live job to run now is deduplicated while it waits (#2946), so a write that
+        // finds one an earlier write asked for (opening a contest asks for one) joins it, and that job
+        // is older than this write: it is waited for whenever it was created, by its key while it
+        // waits and once claimed (a claim takes the key away) while it runs. A go-live job waiting
+        // for a later lock carries that time in its key and is not waited for until it runs.
+        { dedupeKey: `ACTIVATE_EVENT_CONTESTS:${sportEventId}` },
+        { status: 'RUNNING' },
+        // A claimed job that failed and waits for its retry has no key either: matched, so its error fails the write.
+        { status: 'QUEUED', attempts: { gt: 0 } },
+      ],
+    }],
   });
   // A finished slot's job queues one settle job per contest covering it (18.A), which names no event.
   // A contest's settle job is deduplicated while it waits, so a write that finds one an earlier write
