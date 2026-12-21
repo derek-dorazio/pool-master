@@ -123,8 +123,8 @@ export interface FieldRowStatusConsequence extends ConsequenceBase {
 
 /**
  * Shared part of an action that changes a result its slot has already settled contests on (#3060,
- * #3346): the slot is settled again by itself, by its automatic Re-settle, due half an hour after
- * the change is written. It reaches the contests a Re-settle of the slot counts by the filter its
+ * #3346): the slot is settled again by itself, by its automatic Re-settle, due once the
+ * correction's quiet window after the change has passed (`QueuedResettle.dueAt` says when). It reaches the contests a Re-settle of the slot counts by the filter its
  * job lists them by (`SlotResettleConsequence`), and like every automatic Re-settle it emails the
  * root admins how it ended, and a contest's commissioners "Results corrected" where its results
  * change.

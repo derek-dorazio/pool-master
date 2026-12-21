@@ -4,7 +4,7 @@ import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindin
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { automaticResettleText, ADMIN_OVERRIDE_WORDS } from './admin-override-text';
-import { extractErrorMessage } from '@/lib/errors';
+import { errorCodeMessage, extractErrorMessage } from '@/lib/errors';
 import { formText } from '@/features/shared/ui/form-text';
 import { useAdminOverrideAction, useAdminOverrideQuery, type AdminOverrideAction } from './use-admin-overrides';
 
@@ -125,7 +125,7 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, testId
               </Text>
             </div>
             {consequence === undefined
-              ? <Notice data-testid={`${testId}-not-offered`} tone="warning">{loaded.yearClosed ? ADMIN_OVERRIDE_WORDS.yearClosed : ADMIN_OVERRIDE_WORDS.notOffered}</Notice>
+              ? <Notice data-testid={`${testId}-not-offered`} tone="warning">{loaded.yearClosed ? errorCodeMessage('ADMIN_OVERRIDE_YEAR_CLOSED') : ADMIN_OVERRIDE_WORDS.notOffered}</Notice>
               : <Notice data-testid={`${testId}-consequence`} tone="warning">{consequenceText(consequence)}</Notice>}
             {noteLabel === undefined || consequence === undefined ? null : (
               <FormField label={noteLabel}>

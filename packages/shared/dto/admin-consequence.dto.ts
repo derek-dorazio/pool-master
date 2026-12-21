@@ -98,7 +98,7 @@ export const AutomaticResettleDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).'),
   resettles: SlotResettleConsequenceDtoSchema.shape.resettles,
   standsYearClosed: SlotResettleConsequenceDtoSchema.shape.standsYearClosed,
-}).describe('The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself half an hour after the change is written, reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest\'s commissioners "Results corrected" where its results change.');
+}).describe('The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself once the correction\'s quiet window after the change has passed (the action\'s answer names when: resettleQueued.dueAt), reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest\'s commissioners "Results corrected" where its results change.');
 export type AutomaticResettleDto = z.infer<typeof AutomaticResettleDtoSchema>;
 
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */

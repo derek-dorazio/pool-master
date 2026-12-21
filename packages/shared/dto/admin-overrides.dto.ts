@@ -124,7 +124,7 @@ const AdminOverrideActionResponseSchema = z.object({
   consequence: AdminOverrideConsequenceDtoSchema,
   resettleQueued: z.object({
     seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),
-    dueAt: DateTimeSchema.describe('When the Re-settle is due: half an hour after the change, or the time of the Re-settle already waiting that it joined.'),
+    dueAt: DateTimeSchema.describe('When the Re-settle is due: the end of the correction\'s quiet window after the change, or the time of the Re-settle already waiting that it joined.'),
   }).nullable().describe('The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction, whose value changes when the feed\'s sync writes it.'),
 }).describe('What an action on an override did.');
 export type AdminOverrideActionResponse = z.infer<typeof AdminOverrideActionResponseSchema>;

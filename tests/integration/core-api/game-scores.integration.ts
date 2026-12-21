@@ -1411,6 +1411,34 @@ describe('period scores from the feed (#2476)', () => {
         expect(removal.json<AdminOverrideActionResponse>()).toMatchObject({ consequence: consequenceOf(settled, ProviderSyncFindingAction.REMOVE_OVERRIDE), resettleQueued: null });
       });
 
+      it('removes a fill on a Game whose squares contest settled with the automatic Re-settle its read named, counted as the slot\'s Re-settle preview counts, and answers that Re-settle queued at the waiting job\'s run time', async () => {
+        const { event, externalId, teamId, matches, admin, enterThreeQuarters } = await gameInPlay();
+        await drawnSquaresOnGameOne(event.id, matches);
+        // The feed sends no quarters, so the admin's three are a fill on each side, and the final's score makes the fourth.
+        await enterThreeQuarters();
+        await publish(externalId, [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 30, awayScore: 27 }]);
+        await drainBackgroundJobs();
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+        const seasonSlotId = await slotOfGameOne(event.id, matches);
+        const before = await read(admin, overrideId);
+        const preview = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/resettle`, headers: admin.headers });
+
+        const removal = await act(admin, overrideId, 'removal');
+
+        const offered = consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        expect(offered).toEqual({
+          action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null,
+          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+        });
+        expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+        expect(removal.statusCode).toBe(200);
+        const answer = removal.json<AdminOverrideActionResponse>();
+        expect(answer.consequence).toEqual(offered);
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        expect(queued).toEqual([{ runAt: new Date(expectDefined(answer.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
+        expect(answer.resettleQueued).toEqual({ seasonSlotId, dueAt: expect.any(String) });
+      });
+
       it('offers no change of a settled value whose every contest is in a championship year its league closed, and refuses one with 409 ADMIN_OVERRIDE_YEAR_CLOSED, changing nothing', async () => {
         const { event, externalId, teamId, matches, admin, enterThreeQuarters, overrides } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
         const contestId = await drawnSquaresOnGameOne(event.id, matches);
@@ -1431,7 +1459,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(await overrides()).toEqual(before);
       });
 
-      it('puts a replaced fill back on a Game whose squares contest settled with the automatic Re-settle its read named, and answers that Re-settle queued half an hour out', async () => {
+      it('puts a replaced fill back on a Game whose squares contest settled with the automatic Re-settle its read named, and answers that Re-settle queued at the waiting job\'s run time, after the correction\'s quiet window', async () => {
         const { event, externalId, teamId, matches, admin, enterThreeQuarters } = await gameInPlay();
         await drawnSquaresOnGameOne(event.id, matches);
         await enterThreeQuarters();

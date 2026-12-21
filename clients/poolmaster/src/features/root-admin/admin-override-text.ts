@@ -10,8 +10,6 @@ import { plural } from '@/lib/plural';
 export const ADMIN_OVERRIDE_WORDS = {
   /** Why the confirm cannot be taken: the override no longer offers the action. */
   notOffered: 'This is no longer possible for this entry. Close and reload to see where it stands.',
-  /** Why the confirm cannot be taken: the answer's `yearClosed`. */
-  yearClosed: 'Every contest this result settled is in a championship year its league has closed, so the value can no longer be changed.',
   /** The toast's line once the action's answer names the Re-settle it left waiting, before its due time. */
   resettleQueued: 'Re-settle queued for',
 } as const;

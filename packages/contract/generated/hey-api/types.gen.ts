@@ -6147,7 +6147,7 @@ export type SlotResettleConsequenceDto = {
 };
 
 /**
- * The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself half an hour after the change is written, reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest's commissioners "Results corrected" where its results change.
+ * The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself once the correction's quiet window after the change has passed (the action's answer names when: resettleQueued.dueAt), reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest's commissioners "Results corrected" where its results change.
  */
 export type AutomaticResettleDto = {
     /**
@@ -48600,7 +48600,7 @@ export type AdminOverrideActionResponse = {
          */
         seasonSlotId: string;
         /**
-         * When the Re-settle is due: half an hour after the change, or the time of the Re-settle already waiting that it joined.
+         * When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
          */
         dueAt: string;
     } | null;
