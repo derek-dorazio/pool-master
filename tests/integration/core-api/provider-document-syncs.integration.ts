@@ -102,10 +102,18 @@ async function documentLeague(headers: Record<string, string>, sport: Sport = Sp
   return { id: league.id, code, providerId: poolmaster.id };
 }
 
+/**
+ * What this file's test leagues' current Season holds: every date its tests give, from two hours ago
+ * to a tournament ten to thirteen days out. A Season named for one year holds them in late December too.
+ */
+function seasonHolds() {
+  return { from: new Date(Date.now() - DAY), to: new Date(Date.now() + 30 * DAY) };
+}
+
 /** A golf league syncing from the provider league, its current Season under `SEASON_ID` there. */
 async function syncedLeague(providerLeagueCode: string, providerCode: ProviderCode) {
   const prisma = getPrisma();
-  const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Syncs ${randomUUID()}` });
+  const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Syncs ${randomUUID()}`, seasonHolds: seasonHolds() });
   sportLeagueIds.push(league.id);
   const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, providerLeagueCode, providerCode);
   const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });
@@ -384,7 +392,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await documentLeague(admin.headers);
     const league = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
-    const unsynced = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Unsynced ${randomUUID()}` });
+    const unsynced = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Unsynced ${randomUUID()}`, seasonHolds: seasonHolds() });
     sportLeagueIds.push(unsynced.id);
     const externalId = `open-${randomUUID().slice(0, 8)}`;
     await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
@@ -568,7 +576,7 @@ describe('a provider and a provider league written after the app started (#3383)
     const providerLeague = await rows.createLeague(provider.id, { code, name: `Late ${code}`, sport: Sport.GOLF, quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120 });
     if (providerLeague === 'CODE_TAKEN') throw new Error('The test league was not made');
     providerLeagueIds.push(providerLeague.id);
-    const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Late ${randomUUID()}` });
+    const league = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Late ${randomUUID()}`, seasonHolds: seasonHolds() });
     sportLeagueIds.push(league.id);
 
     const offered = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${league.id}/provider-leagues`, headers: admin.headers });
@@ -596,7 +604,7 @@ describe('choosing the provider a sport league\'s syncs read (#3288)', () => {
   it('previewSyncProviderChange and selectSyncProviders match their DTOs: turning syncs on answers which read a provider, a switch with no finished re-map previews BLOCKED and is refused with 409 PROVIDER_SWITCH_NOT_READY, a sync not offered is refused with 422 SYNC_KIND_NOT_OFFERED, turning an active league\'s syncs off is refused with 422 SPORT_LEAGUE_NOT_SYNCED and once it is off answers none read one, and another sync with no events provider is refused with 422 SYNC_PROVIDER_EVENTS_REQUIRED', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const [from, to] = [await documentLeague(admin.headers), await documentLeague(admin.headers)];
-    const league = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Choose ${randomUUID()}` });
+    const league = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Choose ${randomUUID()}`, seasonHolds: seasonHolds() });
     sportLeagueIds.push(league.id);
     const url = `/api/v1/sport-leagues/${league.id}/sync-providers`;
     const put = (payload: object) => getApp().inject({ method: 'PUT', url, headers: admin.headers, payload: JSON.stringify(payload) });
@@ -631,8 +639,8 @@ describe('the preview of a provider switch (#3288)', () => {
       route: 'GET /api/v1/sport-leagues/{sportLeagueId}/sync-providers/change',
       seed: async (overrides) => {
         const [from, to] = [await documentLeague(admin.headers), await documentLeague(admin.headers)];
-        const { sportLeagueId } = await syncedLeague(from.code, ProviderCode.POOLMASTER);
-        const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `switch-${randomUUID()}`, name: 'Switch Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId });
+        const { sportLeagueId, sportLeagueSeasonId } = await syncedLeague(from.code, ProviderCode.POOLMASTER);
+        const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `switch-${randomUUID()}`, name: 'Switch Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId, sportLeagueSeasonId });
         const round = await prisma.sportEventRound.findFirstOrThrow({ where: { sportEventId: event.id, roundNumber: 1 }, select: { id: true } });
         const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
         for (let matchNumber = 1; matchNumber <= overrides; matchNumber += 1) {
@@ -659,11 +667,11 @@ describe('a league whose syncs read different providers (#3288)', () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const documents = await documentLeague(admin.headers);
-    const { sportLeagueId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    const { sportLeagueId, sportLeagueSeasonId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     // Scores from loaded documents, the rest from the vendor: what a per-sync choice leaves.
     await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
     // Made by the vendor's sync while its scores read documents, the event has its id there already: its own id (#3288 slice c).
-    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `split-${randomUUID().slice(0, 8)}`, name: 'Split Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId, asTheSyncMakesIt: true });
+    const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `split-${randomUUID().slice(0, 8)}`, name: 'Split Open', startDate: new Date(Date.now() + 10 * DAY), sportLeagueId, sportLeagueSeasonId, asTheSyncMakesIt: true });
 
     const syncNow = await post(`/api/v1/ingestion/events/${event.id}/sync`, { kinds: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] }, admin.headers);
     const remap = await post(`/api/v1/ingestion/sport-leagues/${sportLeagueId}/provider-remap`, { syncProviderLeagueId: documents.id }, admin.headers);
@@ -679,13 +687,13 @@ describe('an event of a league one of whose syncs reads a provider naming our ke
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const documents = await documentLeague(admin.headers);
-    const { sportLeagueId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    const { sportLeagueId, sportLeagueSeasonId } = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     const events = new PrismaSportEventRepository(getAppPrisma());
     const startDate = new Date(Date.now() + 10 * DAY);
-    const before = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `before-${randomUUID().slice(0, 8)}`, name: 'Spring Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
+    const before = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `before-${randomUUID().slice(0, 8)}`, name: 'Spring Open', startDate, sportLeagueId, sportLeagueSeasonId, asTheSyncMakesIt: true });
     // Scores from loaded documents, the rest from the vendor, as the switch writes it once ready.
     await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).setSyncProviders(sportLeagueId, { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: documents.id });
-    const after = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `after-${randomUUID().slice(0, 8)}`, name: 'Summer Open', startDate, sportLeagueId, asTheSyncMakesIt: true });
+    const after = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: `after-${randomUUID().slice(0, 8)}`, name: 'Summer Open', startDate, sportLeagueId, sportLeagueSeasonId, asTheSyncMakesIt: true });
     for (const event of [before, after]) await moveEventStatus(events, event.id, SportEventStatus.SCHEDULED);
     const scoresOf = (event: { id: string }) => ({ ...tournamentDocuments(documents.code, event.id, event.id).scores, eventReadId: event.id });
     const idsAtDocuments = async (sportEventId: string) => (await prisma.sportEventProviderMapping.findMany({ where: { sportEventId, provider: { code: ProviderCode.POOLMASTER } }, select: { externalId: true } })).map((row) => row.externalId);
@@ -769,7 +777,7 @@ describe('a field league whose scores are loaded as documents while its events a
 async function vendorSlateLeague() {
   const prisma = getPrisma();
   const { sportLeagueId, sportLeagueSeasonId } = await (async () => {
-    const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Slate ${randomUUID()}` });
+    const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Slate ${randomUUID()}`, seasonHolds: seasonHolds() });
     sportLeagueIds.push(league.id);
     const mappingId = await syncLeagueTo(prisma, league.id, 'nfl', ProviderCode.BALLDONTLIE);
     const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { currentSeasonId: true } });

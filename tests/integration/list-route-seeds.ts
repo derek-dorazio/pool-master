@@ -125,7 +125,12 @@ export async function seedTiers(sportEventId: string, field: readonly { id: stri
  * yet, as the events sync loads an event with its competition's unplayed slots: its one game has
  * teams but no kickoff, so neither it nor its slot has a lock.
  */
-export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false, undatedRound = false }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean; undatedRound?: boolean }) {
+/**
+ * With `sportLeagueSeasonId`, the week is in that Season, as a later week of a season contest is in
+ * its first week's (pass `event.sportLeagueSeasonId`). Left out, it is in the Season named for its
+ * start's year, so two weeks a few days apart either side of New Year would land in two Seasons.
+ */
+export async function seedFootballWeek({ games, startDate, status, played = 0, rounds = 1, final: withFinal = false, undatedRound = false, sportLeagueSeasonId: inSeason }: { games: number; startDate: Date; status: SportEventStatus; played?: number; rounds?: number; final?: boolean; undatedRound?: boolean; sportLeagueSeasonId?: string }) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   // The integration cleanup empties sport leagues no template names, so the football rows are set up here.
@@ -139,7 +144,7 @@ export async function seedFootballWeek({ games, startDate, status, played = 0, r
     create: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: 'NFL' },
     update: {},
   });
-  const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear());
+  const sportLeagueSeasonId = inSeason ?? await fixtureSeasonId(prisma, sportLeague.id, startDate.getUTCFullYear());
   const undatedSlotId = undatedRound ? await undatedSyncedSlotIdIn(prisma, sportLeague.id, sportLeagueSeasonId) : null;
   const event = undatedSlotId === null
     ? await createSlottedEvent(prisma, {
