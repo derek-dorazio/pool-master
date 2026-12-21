@@ -10,9 +10,11 @@ import {
   ProviderSyncFindingAction,
   SportEventParticipantStatus,
   StartPrecision,
+  Sport,
   type AdminOverrideRecord,
+  type AdminOverrideLocation,
 } from '@poolmaster/shared/domain';
-import { toAdminOverrideActionResponse, toAdminOverrideResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
+import { toAdminOverrideActionResponse, toAdminOverrideResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
 
 // A root admin's override as the API answers it (#3281): each stored value read by its fact's
 // codec, and each action's consequence in the same shape on the read and on the action's answer.
@@ -169,5 +171,37 @@ describe('adminOverrideKeyOf', () => {
     expect(adminOverrideKeyOf({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' })).toEqual({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' });
     expect(adminOverrideKeyOf({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' })).toEqual({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' });
     expect(adminOverrideKeyOf({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: 'field-row-1' })).toEqual({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: 'field-row-1' });
+  });
+});
+
+describe('toStandingAdminOverridesResponse', () => {
+  it('lists each standing override with its event named, linked out by its Game, its side, or its Event Field row', () => {
+    const sportEventName = { name: 'The Open', weekName: null };
+    const listed = (id: string, where: AdminOverrideLocation, fact: AdminOverrideFact) => {
+      const { kind, subjectId, enteredByUserId, enteredAt, note, keptAgainstFeedValue, heldFeedValue, heldFeedValueAt } = record({ id, where, fact });
+      return {
+        override: {
+          id, fact, where, kind, subjectId, enteredByUserId, enteredAt, note, keptAgainstFeedValue, heldFeedValue, heldFeedValueAt,
+          status: AdminOverrideStatus.OPEN,
+          sportEventName,
+          sportLeague: { id: 'league-1', name: 'PGA TOUR', sport: Sport.GOLF, sportUrlSegment: 'golf' },
+          enteredBy: null,
+          lastSyncRunId: null,
+          openFindingId: null,
+        },
+        value: null,
+      };
+    };
+    const response = toStandingAdminOverridesResponse([
+      listed('kickoff', { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID }, AdminOverrideFact.GAME_KICKOFF),
+      listed('periods', SIDE_ONE, AdminOverrideFact.GAME_PERIOD_SCORES),
+      listed('ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' }, AdminOverrideFact.FIELD_ROW_RANKING),
+    ]);
+    const sportEvent = { id: EVENT_ID, ...sportEventName };
+    expect(response.standingOverrides.map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
+      ['kickoff', { subject: AdminOverrideSubject.GAME, sportEvent, gameId: GAME_ID }, null, null],
+      ['periods', { subject: AdminOverrideSubject.GAME_SIDE, sportEvent, gameId: GAME_ID, sideNumber: 1 }, null, null],
+      ['ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEvent, sportEventParticipantId: 'row-1' }, null, null],
+    ]);
   });
 });

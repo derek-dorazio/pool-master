@@ -124,10 +124,10 @@ export async function buildGameEvent(
     return row.id;
   });
   // Release asks for the roster setup too: seeds, a tier for every team, and prices.
-  await admin('patch', `/api/v1/events/${event.id}/participants`, { participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, seedNumber: index + 1 })) });
+  await admin('patch', `/api/v1/events/${event.id}/participants`, { note: null, participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, seedNumber: index + 1 })) });
   const slotUrl = await tierSetSlotUrl(api, event.id, adminHeaders);
   await admin('put', `${slotUrl}/tiers`, { tiers: rowIds.map((_, index) => ({ tierKey: `tier-${index + 1}`, label: `Tier ${index + 1}`, tierNumber: index + 1 })) });
-  await admin('patch', `/api/v1/events/${event.id}/participants`, { participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, tierKey: `tier-${index + 1}` })) });
+  await admin('patch', `/api/v1/events/${event.id}/participants`, { note: null, participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, tierKey: `tier-${index + 1}` })) });
   await admin('post', `${slotUrl}/prices/auto-assign`, await standardPricingRequest(api, adminHeaders));
   await admin('put', `/api/v1/events/${event.id}/bracket`, {
     matches: [bracketLoadMatch({ ...GAME, home: rowIds[0], away: rowIds[1], isNeutralSite: true, scheduledDate: input.startsAt, advancesTo: null })],
