@@ -949,6 +949,20 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
       expect(effectsOf(applySync)).toEqual([heldScore(27)]);
       expect(result.overrideFlags).toEqual([{ overrideId: `final-side-${String(HOME_SIDE)}`, flag: AutoWriteFlag.FEED_DISAGREES }]);
     });
+
+    it('still holds the feed\'s score out on the override and flags it when the match refuses the feed\'s final, so the feed never stalls silently', async () => {
+      const matches = bracket();
+      matches[0] = linked(matches[0], 'g1', { status: MatchStatus.IN_PROGRESS, homeScore: 24, awayScore: 24 });
+      const { deps, recordResult, applySync } = writer(matches, [], [], [correctionOf(HOME_SIDE)]);
+      // The admin's level score leaves the single game with no winner, which the match refuses.
+      recordResult.mockRejectedValueOnce(new SportEventError('A single game needs a winner.', 'MATCH_RESULT_INVALID', 422));
+
+      const result = await writeGameScores(deps, EVENT, [game('g1', 'KC', 'BUF', 27, 24)]);
+
+      expect(recordResult).toHaveBeenCalledTimes(1);
+      expect(effectsOf(applySync)).toEqual([heldScore(27)]);
+      expect(result.overrideFlags).toEqual([{ overrideId: `final-side-${String(HOME_SIDE)}`, flag: AutoWriteFlag.FEED_DISAGREES }]);
+    });
   });
 
   describe('a side whose periods a root admin entered (#3281)', () => {

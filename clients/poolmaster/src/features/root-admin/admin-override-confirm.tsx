@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
+import { enumLabel, sportWord } from '@poolmaster/contract/display-strings';
+import { AdminOverrideFact, AdminOverrideStatus, assertNever, PeriodKind, ProviderSyncFindingAction, type Sport } from '@poolmaster/contract';
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
 import { automaticResettleText, ADMIN_OVERRIDE_WORDS } from './admin-override-text';
@@ -16,15 +16,19 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
   [ProviderSyncFindingAction.PUT_VALUE_BACK]: 'Why you are putting it back',
 };
 
-/** A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as their points in order, a side's final as its score with its shoot-out kicks. */
-function AdminOverrideValue({ value }: { value: AdminOverrideValueDto }) {
+/**
+ * A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as
+ * their points in order, a side's final as its score with its shoot-out kicks, named by the sport's
+ * own word for a shoot-out where it has one.
+ */
+function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sport: Sport }) {
   switch (value.fact) {
     case AdminOverrideFact.GAME_KICKOFF:
       return <DateDisplay value={value.kickoff} />;
     case AdminOverrideFact.GAME_PERIOD_SCORES:
       return <span>{value.periods.map((period) => String(period.score)).join(' · ')}</span>;
     case AdminOverrideFact.GAME_SIDE_SCORE:
-      return <span>{value.shootoutScore === null ? String(value.score) : `${String(value.score)} (${String(value.shootoutScore)} in the shoot-out)`}</span>;
+      return <span>{value.shootoutScore === null ? String(value.score) : `${String(value.score)} (${sportWord(sport, 'shootout') ?? enumLabel('PeriodKind', PeriodKind.SHOOTOUT)} ${String(value.shootoutScore)})`}</span>;
     default:
       return assertNever(value);
   }
@@ -43,7 +47,7 @@ export function AdminOverrideBadges({ override, testId }: { override: Pick<Admin
 }
 
 /** The consequence the API sends for an action, in words: what a confirm shows before the action is taken. */
-function consequenceText(consequence: AdminOverrideConsequenceDto): ReactNode {
+function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport): ReactNode {
   switch (consequence.action) {
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
       if (consequence.clearsValue) {
@@ -52,17 +56,17 @@ function consequenceText(consequence: AdminOverrideConsequenceDto): ReactNode {
       return (
         <>
           Your correction is closed and the feed is asked for this game now. Your value stays until that sync writes the feed&apos;s
-          {consequence.feedValue === null ? '.' : <>, which last sent <Text as="span" weight="medium"><AdminOverrideValue value={consequence.feedValue} /></Text>.</>}
+          {consequence.feedValue === null ? '.' : <>, which last sent <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>.</>}
           {automaticResettleText(consequence.automaticResettle)}
         </>
       );
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
-      return <>Your value stays over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue value={consequence.keptAgainst} /></Text>. You hear about it again only if the feed sends something different.</>;
+      return <>Your value stays over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.keptAgainst} /></Text>. You hear about it again only if the feed sends something different.</>;
     case ProviderSyncFindingAction.PUT_VALUE_BACK:
       return (
         <>
-          Your value <Text as="span" weight="medium"><AdminOverrideValue value={consequence.valueBecomes} /></Text> is written back
-          {consequence.replaces === null ? '' : <> over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue value={consequence.replaces} /></Text></>}
+          Your value <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.valueBecomes} /></Text> is written back
+          {consequence.replaces === null ? '' : <> over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.replaces} /></Text></>}
           {' as a correction, and the feed\'s value is held out from then on.'}
           {automaticResettleText(consequence.automaticResettle)}
         </>
@@ -80,7 +84,8 @@ function consequenceText(consequence: AdminOverrideConsequenceDto): ReactNode {
  * so Yes is offered only once that answer is in, and only while the override still offers the
  * action. Keep and Put back ask for a note.
  */
-export function AdminOverrideConfirm({ overrideId, action, open, onClose, testId }: { overrideId: string; action: AdminOverrideAction; open: boolean; onClose: () => void; testId: string }) {
+/** The override's confirm for one action; `sport` is its league's, which its values are worded by. */
+export function AdminOverrideConfirm({ overrideId, action, open, onClose, sport, testId }: { overrideId: string; action: AdminOverrideAction; open: boolean; onClose: () => void; sport: Sport; testId: string }) {
   const [note, setNote] = useState('');
   const label = enumLabel('ProviderSyncFindingAction', action);
   const override = useAdminOverrideQuery(overrideId, open);
@@ -128,7 +133,7 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, testId
             </div>
             {consequence === undefined
               ? <Notice data-testid={`${testId}-not-offered`} tone="warning">{loaded.yearClosed ? errorCodeMessage('ADMIN_OVERRIDE_YEAR_CLOSED') : ADMIN_OVERRIDE_WORDS.notOffered}</Notice>
-              : <Notice data-testid={`${testId}-consequence`} tone="warning">{consequenceText(consequence)}</Notice>}
+              : <Notice data-testid={`${testId}-consequence`} tone="warning">{consequenceText(consequence, sport)}</Notice>}
             {noteLabel === undefined || consequence === undefined ? null : (
               <FormField label={noteLabel}>
                 <Textarea data-testid={`${testId}-note`} onChange={(event) => setNote(event.target.value)} rows={3} value={note} />

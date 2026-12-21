@@ -259,6 +259,7 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
           onClose={() => setOverrideAction(null)}
           open
           overrideId={finding.adminOverride.id}
+          sport={finding.sportLeague.sport}
           testId={`${testId}-override-${overrideAction}`}
         />
       )}

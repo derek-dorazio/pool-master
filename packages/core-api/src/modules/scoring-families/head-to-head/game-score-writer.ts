@@ -308,6 +308,12 @@ export async function writeGameScores(
         { action: 'liveScore.game.refused', data: { sportEventId, ...matchPlaceOf(match), providerGameId: externalId, code: error.code } },
         'The match refused a provider\'s final result',
       );
+      // The refused write rolled back its override effects: the feed's final still holds out on,
+      // or closes, its sides' overrides and flags what it disagrees with, so it never stalls silently.
+      if (decided !== null) {
+        addOutcomes(finalOverrides, decided);
+        unwrittenFinalEffects.push(...decided.effects);
+      }
     }
   }
 
