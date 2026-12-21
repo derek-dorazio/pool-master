@@ -196,9 +196,11 @@ async function seedSameTeamTwice() {
   const prisma = getPrisma();
   const seeded = await seedLeagueWithTeams(1);
   const squad = expectDefined(seeded.squads[0]);
+  const weekOne = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED });
+  // In week one's Season, whichever year each week starts in: a contest's weeks are one Season's.
   const weeks = [
-    await seedFootballWeek({ games: 1, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED }),
-    await seedFootballWeek({ games: 1, startDate: new Date(Date.now() + 37 * DAY), status: SportEventStatus.SCHEDULED }),
+    weekOne,
+    await seedFootballWeek({ games: 1, startDate: new Date(Date.now() + 37 * DAY), status: SportEventStatus.SCHEDULED, sportLeagueSeasonId: weekOne.event.sportLeagueSeasonId }),
   ] as const;
   const [firstGame, secondGame] = weeks.map((week) => expectDefined(week.games[0]));
   const homeRow = (game: typeof firstGame) => expectDefined(rowSideTeam(game, HOME_SIDE) ?? undefined);
