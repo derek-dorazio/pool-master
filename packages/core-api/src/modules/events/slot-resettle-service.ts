@@ -28,8 +28,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
-import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
+import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
@@ -46,6 +46,7 @@ import {
   closeResettledSlotFindingsJob,
   resettleContestJob,
   resettleSlotContestsJob,
+  resettleSlotContestsKey,
   type CloseResettledSlotFindingsJobPayload,
   type ResettleContestJobPayload,
   type ResettleSlotContestsJobPayload,
@@ -56,6 +57,8 @@ export interface SlotResettleServiceDeps {
   /** The event's scoring family: whether a slot's games still complete it (#3060). */
   sportEvents: Pick<SportEventRepository, 'findById'>;
   resettles: ContestResettleRepository;
+  /** The slot's waiting Re-settle job: when an automatic Re-settle is due (#3346). */
+  queued: Pick<BackgroundJobRepository, 'queuedRunAt'>;
   /** The root admins told how a correction's Re-settle ended (#3060). */
   notices: Pick<SlotResettleNotices, 'tellRootAdmins'>;
   settlement: Pick<ContestSettlementService, 'resettleContest'>;
@@ -163,6 +166,30 @@ export class SlotResettleService {
     }, 'A root admin re-settled a Season slot');
     // The Re-settle is its job; the request writes nothing else (18.B).
     return { consequence, job: resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() }) };
+  }
+
+  /**
+   * The automatic Re-settle a change to a result of the settled slot is followed by (#3060,
+   * #3346), for an action that changes one to answer before it is taken: what a Re-settle of the
+   * slot reaches, worked out by the one function its preview and request answer with, and whether
+   * the change is refused because every contest covering the slot is in a championship year its
+   * league closed, by the one function the Re-settle refuses by.
+   */
+  async automaticResettleOf(slot: SlotStatusState): Promise<{ automaticResettle: AutomaticResettle; yearClosed: boolean }> {
+    const { resettles, standsYearClosed, ...rest } = await this.consequenceOf(slot);
+    return {
+      automaticResettle: { seasonSlotId: slot.seasonSlotId, resettles, standsYearClosed },
+      yearClosed: resettleRefusalOf(slot, { resettles, standsYearClosed, ...rest }) === 'CHAMPIONSHIP_YEAR_CLOSED',
+    };
+  }
+
+  /**
+   * The slot's Re-settle waiting to run and when it is due (#3346): the one job under the slot's
+   * key, a correction's or a root admin's; null when none waits. One read.
+   */
+  async queuedResettleOf(seasonSlotId: string): Promise<QueuedResettle | null> {
+    const dueAt = await this.deps.queued.queuedRunAt(resettleSlotContestsKey(seasonSlotId));
+    return dueAt === null ? null : { seasonSlotId, dueAt };
   }
 
   /**

@@ -11,13 +11,15 @@ import {
   ProviderSyncFindingStatus,
   ProviderSyncKind,
   StartPrecision,
+  SeasonSlotStatus,
   type AdminOverrideRecord,
+  type AutomaticResettle,
   type StandingAdminOverride,
   Sport,
   SportEventParticipantStatus,
   type StartWithPrecision,
 } from '@poolmaster/shared/domain';
-import type { ListedStandingAdminOverride } from '@poolmaster/shared/db';
+import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, storedFactAccesses, type AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, syncFindingActionsOf, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
@@ -64,11 +66,19 @@ const STANDING: StandingAdminOverride = {
   enteredByUserId: 'admin-1', enteredAt: new Date('2027-01-11T12:00:00Z'), note: 'A later entry', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
 };
 
+/** The settled slot a change to the value leaves behind, and what its automatic Re-settle reaches. */
+const SETTLED_SLOT: SlotStatusState = {
+  sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1',
+  status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [],
+};
+const AUTOMATIC_RESETTLE: AutomaticResettle = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 }, standsYearClosed: { contests: 1, leagues: 1 } };
+const DUE = new Date('2027-01-12T12:30:00Z');
+
 /** The actions over one stored override, with what each collaborator was asked. */
-function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; openFinding?: boolean; standingNow?: boolean; resettles?: boolean; listed?: ListedStandingAdminOverride[] } = {}) {
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[] } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
   const access = <Value, Subject extends AdminOverrideSubject>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value, Subject>['syncKinds']): AdminOverrideFactAccess<Value, Subject> => ({
-    read: () => Promise.resolve({ value, resettles: () => Promise.resolve(state.resettles ?? false) }),
+    read: () => Promise.resolve({ value, settledSlot: () => Promise.resolve(state.settled === undefined ? null : SETTLED_SLOT) }),
     readValues: (overrides) => { calls.push([`${name}.readValues`, overrides.map(({ id }) => id)]); return Promise.resolve(new Map(overrides.map(({ id }) => [id, value] as const))); },
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
     syncKinds,
@@ -95,6 +105,10 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       overrideHasOpenFinding: () => Promise.resolve(state.openFinding ?? false),
     },
     sync: { syncSportEvent: (sportEventId, kinds) => { calls.push(['sync', sportEventId, kinds]); return Promise.resolve({ sport: 'BASKETBALL', eventId: 'x', requestedKinds: [...kinds], submittedAt: AT, syncRuns: [] }); } },
+    resettles: {
+      automaticResettleOf: (slot) => { calls.push(['automaticResettleOf', slot.seasonSlotId]); return Promise.resolve({ automaticResettle: AUTOMATIC_RESETTLE, yearClosed: state.settled?.yearClosed ?? false }); },
+      queuedResettleOf: (seasonSlotId) => { calls.push(['queuedResettleOf', seasonSlotId]); return Promise.resolve({ seasonSlotId, dueAt: DUE }); },
+    },
     now: () => AT,
   });
   return { actions, calls };
@@ -179,8 +193,9 @@ describe('AdminOverrideActions', () => {
     const view = await actions.get('override-1');
     const result = await actions.remove('override-1', ADMIN);
 
-    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }]);
-    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.GAME_PERIOD_SCORES, sportEventId: 'event-1', consequence: view.consequences[0] });
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }]);
+    expect(view.yearClosed).toBe(false);
+    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.GAME_PERIOD_SCORES, sportEventId: 'event-1', consequence: view.consequences[0], resettleQueued: null });
     expect(calls).toEqual([
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, stored(9)],
       ['periods.write', null],
@@ -189,12 +204,15 @@ describe('AdminOverrideActions', () => {
   });
 
   it('removes a correction by closing it and queueing the fact\'s sync as the admin, writing no value itself (R1), and says when that settles the slot again', async () => {
-    const { actions, calls } = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), resettles: true });
+    const { actions, calls } = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), settled: { yearClosed: false } });
 
     const result = await actions.remove('override-1', ADMIN);
 
-    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: stored(3), resettles: true });
+    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: stored(3), automaticResettle: AUTOMATIC_RESETTLE });
+    // The feed's sync writes the change later, and its Re-settle is queued then: none waits on this removal.
+    expect(result.resettleQueued).toBeNull();
     expect(calls).toEqual([
+      ['automaticResettleOf', 'slot-1'],
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, stored(7)],
       ['sync', 'event-1', [ProviderSyncKind.SCORES]],
       ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
@@ -207,7 +225,7 @@ describe('AdminOverrideActions', () => {
 
     const result = await actions.remove('override-1', ADMIN);
 
-    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.FIELD_ROW_RANKING, sportEventId: 'event-1', consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false } });
+    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.FIELD_ROW_RANKING, sportEventId: 'event-1', consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }, resettleQueued: null });
     expect(calls).toEqual([
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, 4],
       ['ranking.write', null],
@@ -221,7 +239,7 @@ describe('AdminOverrideActions', () => {
 
     const result = await actions.remove('override-1', ADMIN);
 
-    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: SportEventParticipantStatus.ACTIVE, resettles: false });
+    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: SportEventParticipantStatus.ACTIVE, automaticResettle: null });
     expect(calls).toEqual([
       ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, SportEventParticipantStatus.WITHDRAWN],
       ['sync', 'event-1', [ProviderSyncKind.FIELD]],
@@ -234,6 +252,45 @@ describe('AdminOverrideActions', () => {
 
     await expect(actions.get('override-1')).rejects.toThrow(/override-1/);
     expect(calls).toEqual([]);
+  });
+
+  it('removes a fill on a settled result with the automatic Re-settle it reaches, and answers the Re-settle the clearing left waiting, read after the write', async () => {
+    const { actions, calls } = setup(record({ kind: AdminOverrideKind.FILL }), { periods: quarters(9), settled: { yearClosed: false } });
+
+    const view = await actions.get('override-1');
+    const result = await actions.remove('override-1', ADMIN);
+
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: AUTOMATIC_RESETTLE }]);
+    expect(result.consequence).toEqual(view.consequences[0]);
+    expect(result.resettleQueued).toEqual({ seasonSlotId: 'slot-1', dueAt: DUE });
+    expect(calls.slice(-3)).toEqual([['periods.write', null], ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'], ['queuedResettleOf', 'slot-1']]);
+  });
+
+  it('offers no change of a value every contest of its settled slot keeps for a closed championship year, refuses one with ADMIN_OVERRIDE_YEAR_CLOSED, and still offers keeping', async () => {
+    const correction = setup(record({ heldFeedValue: stored(3), heldFeedValueAt: AT }), { periods: quarters(7), settled: { yearClosed: true } });
+    const replaced = setup(record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: stored(7, 3, 14) }), { periods: quarters(3), openFinding: true, settled: { yearClosed: true } });
+
+    const view = await correction.actions.get('override-1');
+    const replacedView = await replaced.actions.get('override-1');
+
+    expect(view).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.KEEP_OVERRIDE }] });
+    expect(replacedView).toMatchObject({ yearClosed: true, consequences: [{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }] });
+    await expect(correction.actions.remove('override-1', ADMIN)).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_YEAR_CLOSED' });
+    await expect(replaced.actions.putBack('override-1', { userId: 'admin-2', note: 'No.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_YEAR_CLOSED' });
+    expect([...correction.calls, ...replaced.calls].filter(([name]) => name !== 'automaticResettleOf')).toEqual([]);
+  });
+
+  it('puts a replaced fill\'s value back on a settled result with the automatic Re-settle it reaches, and answers the one the write left waiting', async () => {
+    const replaced = record({ kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: stored(7, 3, 14) });
+    const { actions, calls } = setup(replaced, { periods: quarters(3), openFinding: true, settled: { yearClosed: false } });
+
+    const view = await actions.get('override-1');
+    const result = await actions.putBack('override-1', { userId: 'admin-2', note: 'The feed has one quarter.' });
+
+    expect(result.consequence).toEqual(view.consequences[0]);
+    expect(result.consequence).toMatchObject({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, automaticResettle: AUTOMATIC_RESETTLE });
+    expect(result.resettleQueued).toEqual({ seasonSlotId: 'slot-1', dueAt: DUE });
+    expect(calls.at(-1)).toEqual(['queuedResettleOf', 'slot-1']);
   });
 
   it('offers keeping only to an open correction the feed disagrees with, and keeps it against exactly the value held', async () => {
@@ -270,7 +327,8 @@ describe('AdminOverrideActions', () => {
 
     const result = await offered.actions.putBack('override-1', { userId: 'admin-2', note: 'The feed has one quarter.' });
 
-    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: stored(7, 3, 14), replaces: stored(3), resettles: false });
+    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: stored(7, 3, 14), replaces: stored(3), automaticResettle: null });
+    expect(result.resettleQueued).toBeNull();
     expect(offered.calls).toEqual([
       ['periods.write', quarters(7, 3, 14)],
       ['open', AdminOverrideKind.CORRECTION, 'The feed has one quarter.', { fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' }],

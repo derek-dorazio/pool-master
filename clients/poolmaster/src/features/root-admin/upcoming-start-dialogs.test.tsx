@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
 bindApiMocks(mocks);
 
 const TEST_ID = 'root-admin-upcoming-start-kickoff';
-const REMOVE = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, resettles: false };
+const REMOVE = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, automaticResettle: null };
 
 function entered(overrides: Partial<AdminOverrideResponse['adminOverride']>): AdminOverrideResponse {
   return {
@@ -25,7 +25,7 @@ function entered(overrides: Partial<AdminOverrideResponse['adminOverride']>): Ad
       id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' },
       note: 'From the league site', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-20T12:00:00.000Z',
       value: { fact: 'GAME_KICKOFF', kickoff: '2026-11-22T18:00:00.000Z', precision: 'DATE_TIME' }, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [],
-      keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [REMOVE],
+      keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [REMOVE], yearClosed: false,
       ...overrides,
     },
   };

@@ -1,7 +1,8 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
-import { AdminOverrideFact, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideLocation, type AdminOverrideStoredValue, type EventName } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
-import type { AdminOverrideActionResult, AdminOverrideConsequence, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
+import { AdminOverrideFact, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideStoredValue, type AutomaticResettle, type EventName } from '@poolmaster/shared/domain';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResult, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
+import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
@@ -30,20 +31,24 @@ function toNullableValueDto(fact: AdminOverrideFact, overrideId: string, stored:
   return stored === null ? null : toValueDto(fact, overrideId, stored);
 }
 
+function toAutomaticResettleDto(resettle: AutomaticResettle | null): AutomaticResettleDto | null {
+  return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles), standsYearClosed: toContestReachDto(resettle.standsYearClosed) };
+}
+
 function toConsequenceDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideConsequence): AdminOverrideConsequenceDto {
   switch (consequence.action) {
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
-      return { action: consequence.action, clearsValue: consequence.clearsValue, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), resettles: consequence.resettles };
+      return { action: consequence.action, clearsValue: consequence.clearsValue, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), automaticResettle: toAutomaticResettleDto(consequence.automaticResettle) };
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
       return { action: consequence.action, keptAgainst: toValueDto(fact, overrideId, consequence.keptAgainst) };
     case ProviderSyncFindingAction.PUT_VALUE_BACK:
-      return { action: consequence.action, valueBecomes: toValueDto(fact, overrideId, consequence.valueBecomes), replaces: toNullableValueDto(fact, overrideId, consequence.replaces), resettles: consequence.resettles };
+      return { action: consequence.action, valueBecomes: toValueDto(fact, overrideId, consequence.valueBecomes), replaces: toNullableValueDto(fact, overrideId, consequence.replaces), automaticResettle: toAutomaticResettleDto(consequence.automaticResettle) };
     case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
       return { action: consequence.action };
   }
 }
 
-export function toAdminOverrideResponse({ override, value, consequences }: AdminOverrideView): AdminOverrideResponse {
+export function toAdminOverrideResponse({ override, value, consequences, yearClosed }: AdminOverrideView): AdminOverrideResponse {
   const differing = override.fact === AdminOverrideFact.GAME_PERIOD_SCORES && value !== null && override.heldFeedValue !== null
     ? periodsThatDiffer(PERIOD_SCORES.fromStored(value, override.id), PERIOD_SCORES.fromStored(override.heldFeedValue, override.id))
     : [];
@@ -65,6 +70,7 @@ export function toAdminOverrideResponse({ override, value, consequences }: Admin
       closeReason: override.closeReason,
       closedValue: toNullableValueDto(override.fact, override.id, override.closedValue),
       actions: consequences.map((consequence) => toConsequenceDto(override.fact, override.id, consequence)),
+      yearClosed,
     },
   };
 }
@@ -92,7 +98,12 @@ export function toStandingAdminOverridesResponse(standing: readonly StandingAdmi
 }
 
 export function toAdminOverrideActionResponse(result: AdminOverrideActionResult): AdminOverrideActionResponse {
-  return { adminOverrideId: result.adminOverrideId, sportEventId: result.sportEventId, consequence: toConsequenceDto(result.fact, result.adminOverrideId, result.consequence) };
+  return {
+    adminOverrideId: result.adminOverrideId,
+    sportEventId: result.sportEventId,
+    consequence: toConsequenceDto(result.fact, result.adminOverrideId, result.consequence),
+    resettleQueued: result.resettleQueued === null ? null : { seasonSlotId: result.resettleQueued.seasonSlotId, dueAt: result.resettleQueued.dueAt.toISOString() },
+  };
 }
 
 /** Where an override's value is, its event named by id. */

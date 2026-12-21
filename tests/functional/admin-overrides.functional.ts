@@ -82,9 +82,9 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
       status: AdminOverrideStatus.OPEN,
       note: 'The league published it.',
       value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: kickoff.toISOString(), precision: StartPrecision.DATE_TIME },
-      actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }],
+      actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }],
     });
-    expect(removed).toEqual({ adminOverrideId: overrideId, sportEventId: eventId, consequence: read.actions[0] });
+    expect(removed).toEqual({ adminOverrideId: overrideId, sportEventId: eventId, consequence: read.actions[0], resettleQueued: null });
     expect(after).toMatchObject({ status: AdminOverrideStatus.CLOSED, actions: [] });
     await expect(getFunctionalPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: eventId }, select: { scheduledDate: true } })).resolves.toEqual({ scheduledDate: null });
   });

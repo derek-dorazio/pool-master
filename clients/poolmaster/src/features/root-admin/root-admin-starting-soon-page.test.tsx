@@ -89,7 +89,8 @@ const ENTERED_OVERRIDE: AdminOverrideResponse = {
     note: 'The league published it.', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-12-09T15:00:00.000Z',
     value: { fact: 'GAME_KICKOFF', kickoff: '2026-12-11T18:00:00.000Z', precision: 'DATE_TIME' },
     heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], keptAgainstFeedValue: null, closeReason: null, closedValue: null,
-    actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: true, feedValue: null, resettles: false }],
+    actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: true, feedValue: null, automaticResettle: null }],
+    yearClosed: false,
   },
 };
 
@@ -135,7 +136,7 @@ beforeEach(() => {
   mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
   mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
   mocks.getAdminOverride.mockResolvedValue({ data: ENTERED_OVERRIDE });
-  mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-entered', sportEventId: 'event-1', consequence: ENTERED_OVERRIDE.adminOverride.actions[0] } });
+  mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-entered', sportEventId: 'event-1', consequence: ENTERED_OVERRIDE.adminOverride.actions[0], resettleQueued: null } });
   mocks.listSportLeagueSeasons.mockResolvedValue({ data: { seasons: [BOWL_SEASON] } });
   mocks.getSeasonSlotGames.mockResolvedValue({
     data: { slot: { seasonSlotId: 'slot-bowl', confirmable: true, editable: true, windowStartsAt: null, windowEndsAt: null, games: [], findings: [] } },

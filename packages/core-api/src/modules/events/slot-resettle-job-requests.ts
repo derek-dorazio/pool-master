@@ -78,6 +78,14 @@ export const RESETTLE_CHECK_EVERY_MS = 10 * 60 * 1000;
 export const RESETTLE_GIVE_UP_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * The key a slot's Re-settle job waits under: one per slot, which every later request joins, and
+ * by which the one waiting is found (#3346).
+ */
+export function resettleSlotContestsKey(seasonSlotId: string): string {
+  return `${BackgroundJobType.RESETTLE_SLOT_CONTESTS}:${seasonSlotId}`;
+}
+
+/**
  * The Re-settle's first job, which the root admin's request queues at once and a correction to
  * the slot queues a quiet window out, with `requestedAt` its run time (#3060). Keyed by the slot, so a double
  * submit (or a retried request) while one waits queues nothing more (#3015): two would re-settle
@@ -90,7 +98,7 @@ export function resettleSlotContestsJob(
 ): BackgroundJobRequest {
   const { askedAt = payload.requestedAt, ...rest } = payload;
   return jobs.request(BackgroundJobType.RESETTLE_SLOT_CONTESTS, { ...rest, requestedAt: payload.requestedAt.toISOString(), askedAt: askedAt.toISOString() }, {
-    dedupeKey: `${BackgroundJobType.RESETTLE_SLOT_CONTESTS}:${payload.seasonSlotId}`,
+    dedupeKey: resettleSlotContestsKey(payload.seasonSlotId),
     ...(runAt === undefined ? {} : { runAt }),
   });
 }

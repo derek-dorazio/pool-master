@@ -16,7 +16,7 @@ import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickof
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresResettle'>;
+  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresSettledSlot'>;
   /** A field row's facts are read from its row, many in one read. */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   /** And written through the field's hand writes. */
@@ -83,7 +83,7 @@ function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, column: FieldRo
     read: async (override) => {
       const [found] = await fieldRowsOf(deps, [override]);
       // A field value settles nothing: contests settle on results.
-      return { value: found === undefined ? null : valueOf(found.row), resettles: () => Promise.resolve(false) };
+      return { value: found === undefined ? null : valueOf(found.row), settledSlot: () => Promise.resolve(null) };
     },
     readValues: async (overrides) => new Map((await fieldRowsOf(deps, overrides)).map(({ id, row }) => [id, valueOf(row)] as const)),
     write: (override: FieldRowOverride, value, source, at) => deps.field.writeNumberValue(override.where.sportEventId, override.where.sportEventParticipantId, column, value, source, at),
@@ -98,7 +98,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
         // A kickoff settles nothing: contests settle on results.
-        return { value: gameKickoffWithPrecisionOf(game, match), resettles: () => Promise.resolve(false) };
+        return { value: gameKickoffWithPrecisionOf(game, match), settledSlot: () => Promise.resolve(null) };
       },
       readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
       write: async (override, kickoff, source, at) => {
@@ -111,7 +111,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
-        return { value: sidePeriodScoresOf(game, override.where.sideNumber), resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
+        return { value: sidePeriodScoresOf(game, override.where.sideNumber), settledSlot: () => deps.results.sidePeriodScoresSettledSlot(match, game.id) };
       },
       readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override.where.sideNumber)] as const)),
       write: async ({ where }, periods, source) => {
@@ -127,7 +127,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       read: async (override) => {
         const [found] = await fieldRowsOf(deps, [override]);
         // A status settles nothing again by itself: a withdrawal rebuilds the boards through its own write.
-        return { value: found?.row.status ?? null, resettles: () => Promise.resolve(false) };
+        return { value: found?.row.status ?? null, settledSlot: () => Promise.resolve(null) };
       },
       readValues: async (overrides) => new Map((await fieldRowsOf(deps, overrides)).map(({ id, row }) => [id, row.status] as const)),
       write: async ({ id, where }, status, source, at) => {
