@@ -535,7 +535,7 @@ describe('RootAdminSyncFindingsPage', () => {
         id: 'override-1', fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1,
         note: 'Late safety not in the feed', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-22T23:40:00.000Z',
         value: quarters(7, 3, 14), heldFeedValue: quarters(7, 3, 12), heldFeedValueAt: '2026-11-23T00:10:00.000Z', periodsDifferingFromFeed: [{ kind: 'REGULAR', periodNumber: 3 }],
-        keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [],
+        keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [], yearClosed: false,
         ...overrides,
       },
     });
@@ -552,8 +552,8 @@ describe('RootAdminSyncFindingsPage', () => {
     it('offers only the override\'s own actions, and keeps a correction only after the confirm shows the feed value it is kept over and a reason is typed', async () => {
       const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
-      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), resettles: true }, keep] }) });
-      mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: keep } });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }, keep] }) });
+      mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: keep, resettleQueued: null } });
       renderPage();
 
       const dialog = await openFinding('finding-9');
@@ -574,7 +574,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
     it('says a removal of a correction asks the feed now and settles the slot again, as the API answered', async () => {
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
-      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), resettles: true }] }) });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }] }) });
       renderPage();
 
       await openFinding('finding-9');
@@ -583,16 +583,16 @@ describe('RootAdminSyncFindingsPage', () => {
       const consequence = await screen.findByTestId(`${CONFIRM('REMOVE_OVERRIDE')}-consequence`);
       expect(consequence).toHaveTextContent('Your correction is closed and the feed is asked for this game now.');
       expect(consequence).toHaveTextContent('which last sent 7 · 3 · 12');
-      expect(consequence).toHaveTextContent('its slot is settled again');
+      expect(consequence).toHaveTextContent('its slot settles again by itself after the change, reaching 1 contest in 1 league.');
     });
 
     it('puts a replaced fill\'s value back with a note, showing both values first, and acknowledges one with no note', async () => {
-      const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: quarters(7, 3, 14), replaces: quarters(3), resettles: false };
+      const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: quarters(7, 3, 14), replaces: quarters(3), automaticResettle: null };
       const acknowledge = { action: 'ACKNOWLEDGE_REPLACED_FILL' as const };
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [REPLACED] } });
       mocks.getAdminOverride.mockResolvedValue({ data: override({ kind: 'FILL', status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: quarters(7, 3, 14), value: quarters(3), heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], actions: [putBack, acknowledge] }) });
-      mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack } });
-      mocks.acknowledgeAdminOverrideReplaced.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: acknowledge } });
+      mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack, resettleQueued: null } });
+      mocks.acknowledgeAdminOverrideReplaced.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: acknowledge, resettleQueued: null } });
       renderPage();
 
       await openFinding('finding-10');

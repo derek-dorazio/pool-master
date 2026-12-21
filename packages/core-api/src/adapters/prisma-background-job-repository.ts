@@ -68,6 +68,11 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return active !== null;
   }
 
+  async queuedRunAt(dedupeKey: string): Promise<Date | null> {
+    const waiting = await this.prisma.backgroundJob.findUnique({ where: { dedupeKey }, select: { runAt: true } });
+    return waiting?.runAt ?? null;
+  }
+
   async enqueueReturning(request: BackgroundJobRequest): Promise<BackgroundJob> {
     // A dedupe key a waiting job holds writes no row and answers that job. A worker may claim
     // it, which frees the key, between the insert and the read: then the key is free, and a

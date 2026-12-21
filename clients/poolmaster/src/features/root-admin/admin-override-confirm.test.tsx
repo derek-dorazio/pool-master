@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminOverrideResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
+import { dismissAllToasts, Toaster } from '@/features/shared/ui';
 import { AdminOverrideConfirm } from './admin-override-confirm';
 import type { AdminOverrideAction } from './use-admin-overrides';
 
@@ -31,7 +32,7 @@ function override(overrides: Partial<Override>): AdminOverrideResponse {
       id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: null,
       note: 'From the league site', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-20T12:00:00.000Z',
       value: KICKOFF, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [],
-      keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [],
+      keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [], yearClosed: false,
       ...overrides,
     },
   };
@@ -42,6 +43,7 @@ function openConfirm(action: AdminOverrideAction, onClose = vi.fn()) {
   render(
     <QueryClientProvider client={client}>
       <AdminOverrideConfirm action={action} onClose={onClose} open overrideId="override-1" testId={TEST_ID} />
+      <Toaster />
     </QueryClientProvider>,
   );
   return onClose;
@@ -49,18 +51,22 @@ function openConfirm(action: AdminOverrideAction, onClose = vi.fn()) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  dismissAllToasts();
 });
+
+/** The automatic Re-settle the API names for a change on a settled result: counts only. */
+const RESETTLE = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 }, standsYearClosed: { contests: 1, leagues: 1 } };
 
 describe('AdminOverrideConfirm', () => {
   it('says removing a fill clears the value, names who entered it, and removes it on Yes with no note asked', async () => {
-    const remove = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, resettles: false };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, automaticResettle: null };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
-    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: remove } });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: remove, resettleQueued: null } });
     const onClose = openConfirm('REMOVE_OVERRIDE');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
     expect(consequence).toHaveTextContent('Your value is cleared, and the feed\'s next sync writes whatever it sends.');
-    expect(consequence).not.toHaveTextContent('settled again');
+    expect(consequence).not.toHaveTextContent('settles again');
     expect(screen.getByTestId(`${TEST_ID}-kind`)).toHaveTextContent('Admin · Fill');
     expect(screen.queryByTestId(`${TEST_ID}-kept`)).not.toBeInTheDocument();
     expect(screen.getByTestId(`${TEST_ID}-who`)).toHaveTextContent('Ada Admin');
@@ -72,16 +78,32 @@ describe('AdminOverrideConfirm', () => {
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
-  it('adds that the slot is settled again when the API says clearing a fill does that', async () => {
-    mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: true, feedValue: null, resettles: true }] }) });
+  it('words the automatic Re-settle the API names for clearing a fill on a settled result, with its counts and who is emailed, and toasts when the Re-settle it queued is due', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, automaticResettle: RESETTLE };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: remove, resettleQueued: { seasonSlotId: 'slot-1', dueAt: '2026-11-22T18:30:00.000Z' } } });
     openConfirm('REMOVE_OVERRIDE');
 
-    expect(await screen.findByTestId(`${TEST_ID}-consequence`)).toHaveTextContent('whatever it sends. A contest has already settled on this game, so its slot is settled again');
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('whatever it sends. Contests have settled on this result, so its slot settles again by itself after the change, reaching 3 contests in 2 leagues.');
+    expect(consequence).toHaveTextContent('1 contest in 1 league stand as they are: their leagues have closed the year.');
+    expect(consequence).toHaveTextContent('The root admins are emailed how it ended');
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    expect(await screen.findByText(/Re-settle queued for/)).toHaveTextContent(/2026/);
+  });
+
+  it('offers no Yes on a value whose championship year closed, saying why from the API\'s answer', async () => {
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ yearClosed: true, actions: [] }) });
+    openConfirm('REMOVE_OVERRIDE');
+
+    expect(await screen.findByTestId(`${TEST_ID}-not-offered`)).toHaveTextContent('championship year its league has closed');
+    expect(screen.getByTestId(`${TEST_ID}-confirm`)).toBeDisabled();
   });
 
   it('says a removed correction stays until the feed is asked, with no feed value named when the feed has sent none', async () => {
     mocks.getAdminOverride.mockResolvedValue({
-      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', sideNumber: 1, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: null, resettles: false }] }),
+      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', sideNumber: 1, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: null, automaticResettle: null }] }),
     });
     openConfirm('REMOVE_OVERRIDE');
 
@@ -93,16 +115,16 @@ describe('AdminOverrideConfirm', () => {
     expect(screen.getByTestId(`${TEST_ID}-who`)).not.toHaveTextContent('Ada Admin');
   });
 
-  it('shows a kickoff as a time when a replaced fill is put back with nothing of the feed\'s to replace, and says the slot is settled again', async () => {
-    const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: KICKOFF, replaces: null, resettles: true };
+  it('shows a kickoff as a time when a replaced fill is put back with nothing of the feed\'s to replace, and says the slot settles again', async () => {
+    const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: KICKOFF, replaces: null, automaticResettle: RESETTLE };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: KICKOFF, actions: [putBack] }) });
-    mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack } });
+    mocks.putBackAdminOverrideValue.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: putBack, resettleQueued: null } });
     openConfirm('PUT_VALUE_BACK');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
     expect(consequence).toHaveTextContent(/Your value .*2026.* is written back as a correction/);
     expect(consequence).not.toHaveTextContent('over the feed\'s');
-    expect(consequence).toHaveTextContent('its slot is settled again');
+    expect(consequence).toHaveTextContent('its slot settles again by itself');
     expect(screen.getByTestId(`${TEST_ID}-confirm`)).toBeDisabled();
     fireEvent.change(screen.getByTestId(`${TEST_ID}-note`), { target: { value: 'The league moved it back.' } });
     fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));

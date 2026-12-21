@@ -6147,6 +6147,42 @@ export type SlotResettleConsequenceDto = {
 };
 
 /**
+ * The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself once the correction's quiet window after the change has passed (the action's answer names when: resettleQueued.dueAt), reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest's commissioners "Results corrected" where its results change.
+ */
+export type AutomaticResettleDto = {
+    /**
+     * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+     */
+    seasonSlotId: string;
+    /**
+     * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+     */
+    resettles: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+    /**
+     * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+     */
+    standsYearClosed: {
+        /**
+         * How many contests.
+         */
+        contests: number;
+        /**
+         * How many leagues those contests are in.
+         */
+        leagues: number;
+    };
+};
+
+/**
  * What a Re-settle of one of an event's slots will do, for the root admin's confirm.
  */
 export type SlotResettlePreviewResponse = {
@@ -46893,9 +46929,40 @@ export type AdminOverrideConsequenceDto = {
         }>;
     } | null;
     /**
-     * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+     * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
      */
-    resettles: boolean;
+    automaticResettle: {
+        /**
+         * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+    } | null;
 } | {
     action: 'KEEP_OVERRIDE';
     /**
@@ -47000,9 +47067,40 @@ export type AdminOverrideConsequenceDto = {
         }>;
     } | null;
     /**
-     * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+     * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
      */
-    resettles: boolean;
+    automaticResettle: {
+        /**
+         * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+    } | null;
 } | {
     action: 'ACKNOWLEDGE_REPLACED_FILL';
 };
@@ -47250,9 +47348,40 @@ export type AdminOverrideDto = {
             }>;
         } | null;
         /**
-         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
          */
-        resettles: boolean;
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
     } | {
         action: 'KEEP_OVERRIDE';
         /**
@@ -47357,12 +47486,47 @@ export type AdminOverrideDto = {
             }>;
         } | null;
         /**
-         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
          */
-        resettles: boolean;
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
     } | {
         action: 'ACKNOWLEDGE_REPLACED_FILL';
     }>;
+    /**
+     * Whether its value can no longer be changed because every contest its settled slot reaches is in a championship year its league has closed: REMOVE_OVERRIDE and PUT_VALUE_BACK are then not offered, and refused 409 ADMIN_OVERRIDE_YEAR_CLOSED.
+     */
+    yearClosed: boolean;
 };
 
 /**
@@ -47612,9 +47776,40 @@ export type AdminOverrideResponse = {
                 }>;
             } | null;
             /**
-             * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+             * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
              */
-            resettles: boolean;
+            automaticResettle: {
+                /**
+                 * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /**
+                 * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+                 */
+                resettles: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+                /**
+                 * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+                 */
+                standsYearClosed: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+            } | null;
         } | {
             action: 'KEEP_OVERRIDE';
             /**
@@ -47719,12 +47914,47 @@ export type AdminOverrideResponse = {
                 }>;
             } | null;
             /**
-             * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+             * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
              */
-            resettles: boolean;
+            automaticResettle: {
+                /**
+                 * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /**
+                 * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+                 */
+                resettles: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+                /**
+                 * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+                 */
+                standsYearClosed: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+            } | null;
         } | {
             action: 'ACKNOWLEDGE_REPLACED_FILL';
         }>;
+        /**
+         * Whether its value can no longer be changed because every contest its settled slot reaches is in a championship year its league has closed: REMOVE_OVERRIDE and PUT_VALUE_BACK are then not offered, and refused 409 ADMIN_OVERRIDE_YEAR_CLOSED.
+         */
+        yearClosed: boolean;
     };
 };
 
@@ -48186,9 +48416,40 @@ export type AdminOverrideActionResponse = {
             }>;
         } | null;
         /**
-         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
          */
-        resettles: boolean;
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
     } | {
         action: 'KEEP_OVERRIDE';
         /**
@@ -48293,12 +48554,56 @@ export type AdminOverrideActionResponse = {
             }>;
         } | null;
         /**
-         * Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.
+         * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
          */
-        resettles: boolean;
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
     } | {
         action: 'ACKNOWLEDGE_REPLACED_FILL';
     };
+    /**
+     * The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction, whose value changes when the feed's sync writes it.
+     */
+    resettleQueued: {
+        /**
+         * The settled Season slot (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
+         */
+        dueAt: string;
+    } | null;
 };
 
 /**
