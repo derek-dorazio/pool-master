@@ -351,16 +351,19 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
   return state;
 }
 
-/** The refusals that mean "not this game" to `pickBySeed`: a survivor's second pick in a round, and a team used in another round. */
-const PICK_REFUSALS_TO_SKIP: ReadonlySet<string> = new Set(['PREDICTION_ONE_PICK_REQUIRED', 'PREDICTION_TEAM_ALREADY_USED']);
+/** The refusal that means "not this team" to `pickBySeed`: a survivor's team used in another round. */
+const PICK_REFUSALS_TO_SKIP: ReadonlySet<string> = new Set(['PREDICTION_TEAM_ALREADY_USED']);
 
 /**
  * A member's picks for one covered slot by seed, made the way the pick screen allows: the open game
  * whose two sides are known (or predicted by the member's earlier picks, as a bracket's later rounds
- * are) is picked for the leaned-to seed, then the next, until no game is left; a pick the screen
- * refuses (a survivor's second pick in a slot, or a team already used) moves on to the next game.
- * Then the entry is submitted where the screen lets it. A tiebreaker the screen asks for is answered
- * with `tiebreakerGuess` when given, else with the lowest guess the contest takes.
+ * are) is picked for the leaned-to seed, then the next, until the screen says the entry can be
+ * submitted or no game is left: a survivor week takes one pick, a bracket or pick'em week every game.
+ * A pick the screen refuses for a team already used moves on to the next game. Stopping where the
+ * screen does, rather than trying every game until one is accepted, keeps a member under the app's
+ * request limit, as a real member is (#3330). Then the entry is submitted where the screen lets it.
+ * A tiebreaker the screen asks for is answered with `tiebreakerGuess` when given, else with the
+ * lowest guess the contest takes.
  */
 export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: Lean, tiebreakerGuess?: number): Promise<GamePicksResponse> {
   const path = { contestId, entryId, contestSeasonSlotId };
@@ -376,7 +379,7 @@ export async function pickBySeed(member: Member, contestId: string, entryId: str
     const seat = side.predictedFedSeat;
     return seat === null ? null : { seedNumber: seat.seedNumber, sportEventParticipantId: null, fedSeasonSeatId: seat.seasonSeatId };
   };
-  for (;;) {
+  while (!state.canSubmit) {
     const game = state.games.find((each) => !each.locked && !tried.has(each.sportEventRoundMatchId) && each.sides.length === 2 && each.sides.every((side) => choiceOf(side) !== null));
     if (!game) break;
     tried.add(game.sportEventRoundMatchId);
