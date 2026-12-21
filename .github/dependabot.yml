@@ -21,6 +21,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Held at 5.4.3: 5.4.4 reports six more near-identical web blocks. #3482 extracts them
+      # and removes this entry.
+      - dependency-name: "jscpd"
     groups:
       npm-minor-and-patch:
         applies-to: version-updates
