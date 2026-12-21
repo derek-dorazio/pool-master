@@ -62,13 +62,14 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     sportEvents: { findById: async (id) => (id === EVENT ? buildSportEvent({ id: EVENT, scoringFamily: ScoringFamily.HEAD_TO_HEAD }) : null) },
     notices,
     resettles,
+    queued: jobRows,
     settlement,
     findings,
     domainEvents: testDomainEvents({ queue }),
     jobs: queue,
     now: () => now,
     logger,
-  }), viaJobHandler, { preview: viaAdmin(), resettleJob: viaAdmin() });
+  }), viaJobHandler, { preview: viaAdmin(), resettleJob: viaAdmin(), automaticResettleOf: viaAdmin(), queuedResettleOf: viaAdmin() });
   // The slot's job as the runner ends it: the jobs it answers are written through the queue.
   const answerSlotJob = service.resettleSlotContests.bind(service);
   service.resettleSlotContests = async (payload) => endOfAnswer(await answerSlotJob(payload), (requests) => queue.enqueueAll(requests));
@@ -191,6 +192,41 @@ describe('a root admin\'s Re-settle of a slot', () => {
 
     const uncovered = setup({ candidates: [] });
     await expect(uncovered.service.preview(EVENT, SLOT)).resolves.toMatchObject({ canResettle: true, consequence: { resettles: { contests: 0 }, standsYearClosed: { contests: 0 } } });
+  });
+});
+
+/** The COMPLETED slot a change to a settled result is in, as the settled-slot rule answers it. */
+function completedSlot(): SlotStatusState {
+  return { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [] };
+}
+
+describe('the automatic Re-settle a change to a settled result is followed by', () => {
+  it('reaches the contests a Re-settle of the slot reaches, by the same count, and says the change is refused only when every contest covering the slot is in a closed year', async () => {
+    const mixed = setup({ candidates: [candidate('contest-a'), candidate('contest-b', { yearClosed: true })] });
+    const closed = setup({ candidates: [candidate('contest-a', { yearClosed: true })] });
+    const slot = (await mixed.service.preview(EVENT, SLOT)).consequence;
+
+    await expect(mixed.service.automaticResettleOf(completedSlot())).resolves.toEqual({
+      automaticResettle: { seasonSlotId: SLOT, resettles: slot.resettles, standsYearClosed: slot.standsYearClosed },
+      yearClosed: false,
+    });
+    await expect(closed.service.automaticResettleOf(completedSlot())).resolves.toMatchObject({ yearClosed: true, automaticResettle: { resettles: { contests: 0 }, standsYearClosed: { contests: 1 } } });
+  });
+
+  it('answers the slot\'s waiting Re-settle and when it is due, a correction\'s or one it joined, and none once that job was claimed', async () => {
+    const { service, jobRows } = setup();
+    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+    const due = new Date(REQUESTED.getTime() + 30 * 60_000);
+    await expect(service.queuedResettleOf(SLOT)).resolves.toBeNull();
+
+    await viaJobHandler(() => queue.enqueueAll([resettleSlotContestsJob(queue, { of: ResettleOf.CORRECTION, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: due }, due)]));
+    // A later correction joins the waiting one, so the time stays the first one's.
+    await viaJobHandler(() => queue.enqueueAll([resettleSlotContestsJob(queue, { of: ResettleOf.CORRECTION, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: LATER }, LATER)]));
+
+    await expect(service.queuedResettleOf(SLOT)).resolves.toEqual({ seasonSlotId: SLOT, dueAt: due });
+    await expect(service.queuedResettleOf('another-slot')).resolves.toBeNull();
+    await jobRows.claimDue({ now: due, limit: 10, leaseUntil: due });
+    await expect(service.queuedResettleOf(SLOT)).resolves.toBeNull();
   });
 });
 

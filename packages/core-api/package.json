@@ -10,10 +10,10 @@
     "lint": "eslint src/"
   },
   "dependencies": {
-    "@aws-sdk/client-cloudfront": "^3.1189.0",
-    "@aws-sdk/client-sesv2": "^3.1189.0",
-    "@aws-sdk/client-sns": "^3.1189.0",
-    "@aws-sdk/client-sqs": "^3.1189.0",
+    "@aws-sdk/client-cloudfront": "^3.1193.0",
+    "@aws-sdk/client-sesv2": "^3.1193.0",
+    "@aws-sdk/client-sns": "^3.1193.0",
+    "@aws-sdk/client-sqs": "^3.1193.0",
     "@fastify/fast-json-stringify-compiler": "^5.2.0",
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/swagger": "9.10.0",
@@ -23,15 +23,15 @@
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "cockatiel": "^3.2.1",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "fastify-plugin": "^6.0.0",
     "jsonwebtoken": "^9.0.0",
-    "nodemailer": "^10.6.6"
+    "nodemailer": "^10.6.7"
   },
   "devDependencies": {
     "@types/jsonwebtoken": "^9.0.0",
     "prisma": "^6.19.3",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "~6.0.3"
   }
 }

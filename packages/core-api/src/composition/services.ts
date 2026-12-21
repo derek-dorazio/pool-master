@@ -118,11 +118,12 @@ export function buildChampionshipService(adapters: Adapters, deps: Omit<Champion
   });
 }
 
-export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'sportEvents'>): SlotResettleService {
+export function buildSlotResettleService(adapters: Adapters, deps: Omit<SlotResettleServiceDeps, 'slots' | 'resettles' | 'queued' | 'sportEvents'>): SlotResettleService {
   return new SlotResettleService({
     ...deps,
     slots: adapters.slotStatuses,
     resettles: adapters.contestResettles,
+    queued: adapters.backgroundJobs,
     sportEvents: adapters.sportEvents,
   });
 }

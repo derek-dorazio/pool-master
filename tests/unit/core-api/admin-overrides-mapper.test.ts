@@ -43,11 +43,14 @@ function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideReco
   };
 }
 
+const RESETTLE = { seasonSlotId: '55555555-5555-4555-8555-555555555555', resettles: { contests: 3, leagues: 2 }, standsYearClosed: { contests: 1, leagues: 1 } };
+const DUE = new Date('2027-01-12T12:30:00.000Z');
+
 describe('toAdminOverrideResponse', () => {
   it('answers a correction of a side\'s final score with its score and shoot-out kicks apart, the feed\'s final held against it, and no periods differing (#3284)', () => {
     const override = record({ fact: AdminOverrideFact.GAME_SIDE_SCORE, heldFeedValue: { score: 27, shootoutScore: null }, heldFeedValueAt: HELD_AT });
 
-    const response = toAdminOverrideResponse({ override, value: { score: 24, shootoutScore: 4 }, consequences: [] });
+    const response = toAdminOverrideResponse({ override, value: { score: 24, shootoutScore: 4 }, consequences: [], yearClosed: false });
 
     expect(response.adminOverride).toMatchObject({
       fact: AdminOverrideFact.GAME_SIDE_SCORE,
@@ -64,9 +67,10 @@ describe('toAdminOverrideResponse', () => {
       override,
       value: quarters(7, 3, 14),
       consequences: [
-        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: quarters(3, 3, 14), resettles: true },
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: quarters(3, 3, 14), automaticResettle: RESETTLE },
         { action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: quarters(3, 3, 14) },
       ],
+      yearClosed: false,
     });
 
     expect(response.adminOverride).toEqual({
@@ -88,9 +92,10 @@ describe('toAdminOverrideResponse', () => {
       closeReason: null,
       closedValue: null,
       actions: [
-        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, resettles: true },
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, automaticResettle: RESETTLE },
         { action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) } },
       ],
+      yearClosed: false,
     });
   });
 
@@ -104,33 +109,35 @@ describe('toAdminOverrideResponse', () => {
       override,
       value: null,
       consequences: [
-        { action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: KICKOFF, replaces: null, resettles: false },
+        { action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: KICKOFF, replaces: null, automaticResettle: null },
         { action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL },
       ],
+      yearClosed: false,
     });
 
     const kickoff = { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: KICKOFF.at, precision: StartPrecision.DATE_TIME };
     expect(response.adminOverride).toMatchObject({
       enteredBy: null, value: null, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: kickoff,
-      actions: [{ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: kickoff, replaces: null, resettles: false }, { action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }],
+      actions: [{ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: kickoff, replaces: null, automaticResettle: null }, { action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }],
     });
   });
 
   it('names no differing period for a correction the feed has sent nothing against, or whose side holds no periods now', () => {
-    const noHeld = toAdminOverrideResponse({ override: record(), value: quarters(7), consequences: [] });
-    const noValue = toAdminOverrideResponse({ override: record({ heldFeedValue: quarters(3), heldFeedValueAt: HELD_AT }), value: null, consequences: [] });
+    const noHeld = toAdminOverrideResponse({ override: record(), value: quarters(7), consequences: [], yearClosed: false });
+    const noValue = toAdminOverrideResponse({ override: record({ heldFeedValue: quarters(3), heldFeedValueAt: HELD_AT }), value: null, consequences: [], yearClosed: true });
 
     expect([noHeld.adminOverride.periodsDifferingFromFeed, noValue.adminOverride.periodsDifferingFromFeed]).toEqual([[], []]);
   });
 });
 
 describe('toAdminOverrideActionResponse', () => {
-  it('answers what the action did: the override, its event to read again, and the consequence in its fact\'s shape', () => {
+  it('answers what the action did: the override, its event to read again, the consequence in its fact\'s shape, and the Re-settle it left waiting', () => {
     const response = toAdminOverrideActionResponse({
       adminOverrideId: '11111111-1111-4111-8111-111111111111',
       fact: AdminOverrideFact.GAME_PERIOD_SCORES,
       sportEventId: '44444444-4444-4444-8444-444444444444',
-      consequence: { action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: quarters(7), replaces: quarters(3), resettles: true },
+      consequence: { action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: quarters(7), replaces: quarters(3), automaticResettle: RESETTLE },
+      resettleQueued: { seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE },
     });
 
     expect(response).toEqual({
@@ -140,8 +147,9 @@ describe('toAdminOverrideActionResponse', () => {
         action: ProviderSyncFindingAction.PUT_VALUE_BACK,
         valueBecomes: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(7) },
         replaces: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3) },
-        resettles: true,
+        automaticResettle: RESETTLE,
       },
+      resettleQueued: { seasonSlotId: RESETTLE.seasonSlotId, dueAt: DUE.toISOString() },
     });
   });
 });

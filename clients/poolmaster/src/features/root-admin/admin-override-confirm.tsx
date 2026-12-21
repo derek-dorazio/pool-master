@@ -3,13 +3,12 @@ import { enumLabel } from '@poolmaster/contract/display-strings';
 import { AdminOverrideFact, AdminOverrideStatus, assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import { ConfirmDialog, DateDisplay, FormField, Notice, QueryState, StatusBadge, Text, Textarea, showToast } from '@/features/shared/ui';
 import type { AdminOverrideConsequenceDto, AdminOverrideResponse, AdminOverrideValueDto } from '@/lib/api';
-import { extractErrorMessage } from '@/lib/errors';
+import { automaticResettleText, ADMIN_OVERRIDE_WORDS } from './admin-override-text';
+import { errorCodeMessage, extractErrorMessage } from '@/lib/errors';
 import { formText } from '@/features/shared/ui/form-text';
 import { useAdminOverrideAction, useAdminOverrideQuery, type AdminOverrideAction } from './use-admin-overrides';
 
 type AdminOverride = AdminOverrideResponse['adminOverride'];
-
-const RESETTLES = ' A contest has already settled on this game, so its slot is settled again and the root admins are told.';
 
 /** The actions that open a new decision of the admin's, so they ask why. */
 const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
@@ -48,13 +47,13 @@ function consequenceText(consequence: AdminOverrideConsequenceDto): ReactNode {
   switch (consequence.action) {
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
       if (consequence.clearsValue) {
-        return <>Your value is cleared, and the feed&apos;s next sync writes whatever it sends.{consequence.resettles ? RESETTLES : ''}</>;
+        return <>Your value is cleared, and the feed&apos;s next sync writes whatever it sends.{automaticResettleText(consequence.automaticResettle)}</>;
       }
       return (
         <>
           Your correction is closed and the feed is asked for this game now. Your value stays until that sync writes the feed&apos;s
           {consequence.feedValue === null ? '.' : <>, which last sent <Text as="span" weight="medium"><AdminOverrideValue value={consequence.feedValue} /></Text>.</>}
-          {consequence.resettles ? RESETTLES : ''}
+          {automaticResettleText(consequence.automaticResettle)}
         </>
       );
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
@@ -65,7 +64,7 @@ function consequenceText(consequence: AdminOverrideConsequenceDto): ReactNode {
           Your value <Text as="span" weight="medium"><AdminOverrideValue value={consequence.valueBecomes} /></Text> is written back
           {consequence.replaces === null ? '' : <> over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue value={consequence.replaces} /></Text></>}
           {' as a correction, and the feed\'s value is held out from then on.'}
-          {consequence.resettles ? RESETTLES : ''}
+          {automaticResettleText(consequence.automaticResettle)}
         </>
       );
     case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
@@ -86,10 +85,14 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, testId
   const label = enumLabel('ProviderSyncFindingAction', action);
   const override = useAdminOverrideQuery(overrideId, open);
   const mutation = useAdminOverrideAction(overrideId, action, {
-    onSuccess: () => {
+    onSuccess: (answer) => {
       setNote('');
       onClose();
-      showToast({ title: `${label}: done`, tone: 'success' });
+      showToast({
+        title: `${label}: done`,
+        tone: 'success',
+        description: answer.resettleQueued === null ? undefined : <>{ADMIN_OVERRIDE_WORDS.resettleQueued} <DateDisplay value={answer.resettleQueued.dueAt} /></>,
+      });
     },
   });
   const consequence = override.data?.actions.find((each) => each.action === action);
@@ -124,7 +127,7 @@ export function AdminOverrideConfirm({ overrideId, action, open, onClose, testId
               </Text>
             </div>
             {consequence === undefined
-              ? <Notice data-testid={`${testId}-not-offered`} tone="warning">This is no longer possible for this entry. Close and reload to see where it stands.</Notice>
+              ? <Notice data-testid={`${testId}-not-offered`} tone="warning">{loaded.yearClosed ? errorCodeMessage('ADMIN_OVERRIDE_YEAR_CLOSED') : ADMIN_OVERRIDE_WORDS.notOffered}</Notice>
               : <Notice data-testid={`${testId}-consequence`} tone="warning">{consequenceText(consequence)}</Notice>}
             {noteLabel === undefined || consequence === undefined ? null : (
               <FormField label={noteLabel}>

@@ -156,7 +156,7 @@ test('a synced season is set up, picked, scored with a root admin\'s fill and co
   await must(keepAdminOverride({ client: admin, path: { overrideId: keptId }, body: { note: 'The scoresheet is the league\'s record.' } }), 'Keep the correction');
   const removal = await must(removeAdminOverride({ client: admin, path: { overrideId: removedId } }), 'Remove the correction');
   await awaitJobsIdle(admin, removedSince);
-  expect(removal.consequence).toMatchObject({ action: 'REMOVE_OVERRIDE', clearsValue: false, resettles: false });
+  expect(removal.consequence).toMatchObject({ action: 'REMOVE_OVERRIDE', clearsValue: false, automaticResettle: null });
   expect((await must(getAdminOverride({ client: admin, path: { overrideId: keptId } }), 'Read the kept correction')).adminOverride).toMatchObject({ kind: 'CORRECTION', status: 'KEPT_OVER_FEED' });
   expect((await must(getAdminOverride({ client: admin, path: { overrideId: removedId } }), 'Read the removed correction')).adminOverride).toMatchObject({ kind: 'CORRECTION', status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN' });
   expect(await overrideFindings('FEED_DISAGREES_WITH_OVERRIDE')).toEqual([]);

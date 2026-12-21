@@ -3,7 +3,7 @@ import { SeasonSlotStatus, type ContestReach, type EventReleaseConsequence, type
 import type { ConsequenceContestReachDto, EventReleaseConsequenceDto, FieldRowStatusConsequenceDto, SlotResettleConsequenceDto, SlotStatusMoveConsequenceDto, SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
-function toContestReachDto(reach: ContestReach): ConsequenceContestReachDto {
+export function toContestReachDto(reach: ContestReach): ConsequenceContestReachDto {
   return { contests: reach.contests, leagues: reach.leagues };
 }
 

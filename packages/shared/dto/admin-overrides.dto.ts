@@ -13,6 +13,7 @@ import {
   Sport,
   StartPrecision,
 } from '@poolmaster/shared/domain';
+import { AutomaticResettleDtoSchema } from './admin-consequence.dto';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -44,7 +45,7 @@ const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
     clearsValue: z.boolean().describe('True for a fill: its value is cleared, and the feed\'s next run writes whatever it states. False for a correction: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
     feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.'),
-    resettles: z.boolean().describe('Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.'),
+    automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed\'s sync writes its value. Null where no contest has settled on the value.'),
   }),
   z.object({
     action: z.literal(ProviderSyncFindingAction.KEEP_OVERRIDE),
@@ -54,7 +55,7 @@ const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
     action: z.literal(ProviderSyncFindingAction.PUT_VALUE_BACK),
     valueBecomes: AdminOverrideValueDtoSchema.describe('The fill\'s value, written back as a correction.'),
     replaces: AdminOverrideValueDtoSchema.nullable().describe('What the fact holds now, the feed\'s value; null for none.'),
-    resettles: z.boolean().describe('Whether the change leaves a settled contest behind, so its slot is settled again and the root admins are told.'),
+    automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.'),
   }),
   z.object({
     action: z.literal(ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL),
@@ -84,6 +85,7 @@ const AdminOverrideDtoSchema = z.object({
   closeReason: z.enum(AdminOverrideCloseReason).nullable().describe('Why it closed; null while it stands.'),
   closedValue: AdminOverrideValueDtoSchema.nullable().describe('What it held when it closed and the fact stopped holding it; null while it stands, and when the feed came to agree.'),
   actions: z.array(AdminOverrideConsequenceDtoSchema).describe('Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with.'),
+  yearClosed: z.boolean().describe('Whether its value can no longer be changed because every contest its settled slot reaches is in a championship year its league has closed: REMOVE_OVERRIDE and PUT_VALUE_BACK are then not offered, and refused 409 ADMIN_OVERRIDE_YEAR_CLOSED.'),
 }).describe('One root admin override of a fact the feed also writes.');
 
 const AdminOverrideResponseSchema = z.object({
@@ -125,6 +127,10 @@ const AdminOverrideActionResponseSchema = z.object({
   adminOverrideId: z.uuid().describe('The override the action was taken on.'),
   sportEventId: z.uuid().describe('Its event: what a screen reads again.'),
   consequence: AdminOverrideConsequenceDtoSchema,
+  resettleQueued: z.object({
+    seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),
+    dueAt: DateTimeSchema.describe('When the Re-settle is due: the end of the correction\'s quiet window after the change, or the time of the Re-settle already waiting that it joined.'),
+  }).nullable().describe('The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction, whose value changes when the feed\'s sync writes it.'),
 }).describe('What an action on an override did.');
 export type AdminOverrideActionResponse = z.infer<typeof AdminOverrideActionResponseSchema>;
 

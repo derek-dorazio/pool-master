@@ -477,7 +477,7 @@ describe('Provider game slate (#1728)', () => {
         await sync([untimed]);
 
         expect(before).toMatchObject({ fact: AdminOverrideFact.GAME_KICKOFF, kind: 'FILL', value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: entered.toISOString(), precision: 'DATE_TIME' } });
-        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, resettles: false }]);
+        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }]);
         expect(response.statusCode).toBe(200);
         expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(before.actions[0]);
         expect(cleared).toBeNull();

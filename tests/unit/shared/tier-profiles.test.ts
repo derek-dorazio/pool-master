@@ -128,7 +128,7 @@ describe('findTierLayoutProblem — a tier layout\'s values agree', () => {
     ['overlaps two tiers', { ...SEED_RANGES, ranges: [range(1, 1, 2), range(2, 2, 4), range(3, 5, null)] }, 'Tier 2 must start right after tier 1 ends, with no gap or overlap.'],
     ['leaves a tier before the last open-ended', { ...SEED_RANGES, ranges: [range(1, 1, null), range(2, 2, 4)] }, 'Only the last tier can take everyone from its first value on.'],
   ])('answers a ranges layout that %s with %p', (_case, values, problem) => {
-    expect(findTierLayoutProblem(values as TierProfileValues)).toBe(problem);
+    expect(findTierLayoutProblem(values)).toBe(problem);
   });
 });
 

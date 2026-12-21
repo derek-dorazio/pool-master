@@ -14,7 +14,7 @@ import { sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-po
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresResettle' | 'saveSideFinal' | 'sideFinalResettles'>;
+  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresSettledSlot' | 'saveSideFinal' | 'sideFinalSettledSlot'>;
 }
 
 /** The override's Game in its event's bracket. An override's Game goes only with the override, so a miss is a broken read. */
@@ -54,7 +54,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
         // A kickoff settles nothing: contests settle on results.
-        return { value: gameKickoffWithPrecisionOf(game, match), resettles: () => Promise.resolve(false) };
+        return { value: gameKickoffWithPrecisionOf(game, match), settledSlot: () => Promise.resolve(null) };
       },
       readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
       write: async (override, kickoff, source, at) => {
@@ -67,7 +67,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
-        return { value: sidePeriodScoresOf(game, sideOf(override)), resettles: () => deps.results.sidePeriodScoresResettle(match, game.id) };
+        return { value: sidePeriodScoresOf(game, sideOf(override)), settledSlot: () => deps.results.sidePeriodScoresSettledSlot(match, game.id) };
       },
       readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, sideOf(override))] as const)),
       write: async (override, periods, source) => {
@@ -79,7 +79,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.GAME_SIDE_SCORE]: {
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
-        return { value: sideFinalScoreOf(game, sideOf(override)), resettles: () => deps.results.sideFinalResettles(match, game.id) };
+        return { value: sideFinalScoreOf(game, sideOf(override)), settledSlot: () => deps.results.sideFinalSettledSlot(match, game.id) };
       },
       readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sideFinalScoreOf(game, sideOf(override))] as const)),
       write: async (override, final, source) => {

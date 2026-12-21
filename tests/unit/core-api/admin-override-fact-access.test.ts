@@ -7,6 +7,7 @@ import {
   gameNumbered,
   PeriodKind,
   ProviderSyncKind,
+  SeasonSlotStatus,
   StartPrecision,
   type AdminOverrideRecord,
   type BackgroundJobRequest,
@@ -14,7 +15,7 @@ import {
   type GamePeriodScore,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
-import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import type { SlotStatusState, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { createAdminOverrideFactAccesses } from '../../../packages/core-api/src/modules/events/admin-override-fact-access';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
@@ -29,6 +30,10 @@ const KICKOFF = new Date('2027-01-12T01:30:00.000Z');
 const AT = new Date('2027-01-10T12:00:00.000Z');
 const ADMIN: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' };
 const QUARTERS: GamePeriodScore[] = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }, { kind: PeriodKind.REGULAR, periodNumber: 2, score: 3 }];
+const SETTLED_SLOT: SlotStatusState = {
+  sportEventId: EVENT_ID, seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1',
+  status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [],
+};
 const SHOOTOUT: GamePeriodScore = { kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: 4 };
 
 /** The bracket with match 1 kicking off at `KICKOFF`, its Game 1's side 1 holding a final of 17, two quarters and a shoot-out, and a Game 2 with no kickoff. */
@@ -48,16 +53,16 @@ function setup() {
   const updateMatch = jest.fn(async () => match);
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const saveSidePeriodScores = jest.fn(async () => undefined);
-  const sidePeriodScoresResettle = jest.fn(async () => true);
+  const sidePeriodScoresSettledSlot = jest.fn(async () => SETTLED_SLOT);
   const saveSideFinal = jest.fn(async () => undefined);
-  const sideFinalResettles = jest.fn(async () => false);
+  const sideFinalSettledSlot = jest.fn(async () => null);
   const findBySportEvents = jest.fn(async (_ids: readonly string[]) => matches);
   const accesses = createAdminOverrideFactAccesses({
     derivations: recordingDerivations(),
     matches: { findBySportEvent: async () => matches, findBySportEvents },
     bracket: { updateMatch },
     games: { applySync },
-    results: { saveSidePeriodScores, sidePeriodScoresResettle, saveSideFinal, sideFinalResettles },
+    results: { saveSidePeriodScores, sidePeriodScoresSettledSlot, saveSideFinal, sideFinalSettledSlot },
     domainEvents: testDomainEvents(),
   });
   const override = (overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideRecord => ({
@@ -80,7 +85,7 @@ function setup() {
     closedValue: null,
     ...overrides,
   });
-  return { accesses, override, match, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresResettle, saveSideFinal, sideFinalResettles, findBySportEvents };
+  return { accesses, override, match, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresSettledSlot, saveSideFinal, sideFinalSettledSlot, findBySportEvents };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -129,7 +134,7 @@ describe('a Game\'s kickoff, for the override actions', () => {
   it('settles nothing again and waits on no event sync, since a kickoff is fill-only and comes with the league\'s slate', async () => {
     const { accesses, override } = setup();
 
-    await expect((await accesses[AdminOverrideFact.GAME_KICKOFF].read(override())).resettles()).resolves.toBe(false);
+    await expect((await accesses[AdminOverrideFact.GAME_KICKOFF].read(override())).settledSlot()).resolves.toBeNull();
     expect(accesses[AdminOverrideFact.GAME_KICKOFF].syncKinds).toEqual([]);
   });
 });
@@ -167,14 +172,14 @@ describe('a side\'s period scores, for the override actions', () => {
     await expect(periods.write(override(ofSide(null)), QUARTERS, ADMIN, AT)).rejects.toThrow(/override-1 of a side's value names no side/);
   });
 
-  it('asks the match results whether the side\'s write settles again with the match its read already holds, only when asked, and waits on the scores sync', async () => {
-    const { accesses, override, sidePeriodScoresResettle, match } = setup();
+  it('asks the match results which settled slot the side\'s write leaves behind with the match its read already holds, only when asked, and waits on the scores sync', async () => {
+    const { accesses, override, sidePeriodScoresSettledSlot, match } = setup();
     const one = override(ofSide(1));
     const state = await accesses[AdminOverrideFact.GAME_PERIOD_SCORES].read(one);
-    expect(sidePeriodScoresResettle).not.toHaveBeenCalled();
+    expect(sidePeriodScoresSettledSlot).not.toHaveBeenCalled();
 
-    await expect(state.resettles()).resolves.toBe(true);
-    expect(sidePeriodScoresResettle).toHaveBeenCalledWith(match, one.gameId);
+    await expect(state.settledSlot()).resolves.toBe(SETTLED_SLOT);
+    expect(sidePeriodScoresSettledSlot).toHaveBeenCalledWith(match, one.gameId);
     expect(accesses[AdminOverrideFact.GAME_PERIOD_SCORES].syncKinds).toEqual([ProviderSyncKind.SCORES]);
   });
 });
@@ -212,13 +217,13 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
     await expect(finals.write(override(ofSide(null)), null, ADMIN, AT)).rejects.toThrow(/override-1 of a side's value names no side/);
   });
 
-  it('asks the match results whether the final\'s write settles again only when asked, and waits on the scores sync', async () => {
-    const { accesses, override, sideFinalResettles, match } = setup();
+  it('asks the match results which settled slot the final\'s write leaves behind only when asked, and waits on the scores sync', async () => {
+    const { accesses, override, sideFinalSettledSlot, match } = setup();
     const state = await accesses[AdminOverrideFact.GAME_SIDE_SCORE].read(override(ofSide(1)));
-    expect(sideFinalResettles).not.toHaveBeenCalled();
+    expect(sideFinalSettledSlot).not.toHaveBeenCalled();
 
-    await expect(state.resettles()).resolves.toBe(false);
-    expect(sideFinalResettles).toHaveBeenCalledWith(match, override(ofSide(1)).gameId);
+    await expect(state.settledSlot()).resolves.toBeNull();
+    expect(sideFinalSettledSlot).toHaveBeenCalledWith(match, override(ofSide(1)).gameId);
     expect(accesses[AdminOverrideFact.GAME_SIDE_SCORE].syncKinds).toEqual([ProviderSyncKind.SCORES]);
   });
 });

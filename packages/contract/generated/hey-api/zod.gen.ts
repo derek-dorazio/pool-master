@@ -5418,6 +5418,21 @@ export const zSlotResettleConsequenceDto = z.object({
 });
 
 /**
+ * The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself once the correction's quiet window after the change has passed (the action's answer names when: resettleQueued.dueAt), reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest's commissioners "Results corrected" where its results change.
+ */
+export const zAutomaticResettleDto = z.object({
+    seasonSlotId: z.uuid(),
+    resettles: z.object({
+        contests: z.int().gte(0).lte(9007199254740991),
+        leagues: z.int().gte(0).lte(9007199254740991)
+    }),
+    standsYearClosed: z.object({
+        contests: z.int().gte(0).lte(9007199254740991),
+        leagues: z.int().gte(0).lte(9007199254740991)
+    })
+});
+
+/**
  * What a Re-settle of one of an event's slots will do, for the root admin's confirm.
  */
 export const zSlotResettlePreviewResponse = z.object({
@@ -30798,7 +30813,17 @@ export const zAdminOverrideConsequenceDto = z.union([
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             })
         ]).nullable(),
-        resettles: z.boolean()
+        automaticResettle: z.object({
+            seasonSlotId: z.uuid(),
+            resettles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            standsYearClosed: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            })
+        }).nullable()
     }),
     z.object({
         action: z.enum(['KEEP_OVERRIDE']),
@@ -30877,7 +30902,17 @@ export const zAdminOverrideConsequenceDto = z.union([
                 shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             })
         ]).nullable(),
-        resettles: z.boolean()
+        automaticResettle: z.object({
+            seasonSlotId: z.uuid(),
+            resettles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            standsYearClosed: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            })
+        }).nullable()
     }),
     z.object({
         action: z.enum(['ACKNOWLEDGE_REPLACED_FILL'])
@@ -31048,7 +31083,17 @@ export const zAdminOverrideDto = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 })
             ]).nullable(),
-            resettles: z.boolean()
+            automaticResettle: z.object({
+                seasonSlotId: z.uuid(),
+                resettles: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                }),
+                standsYearClosed: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                })
+            }).nullable()
         }),
         z.object({
             action: z.enum(['KEEP_OVERRIDE']),
@@ -31127,12 +31172,23 @@ export const zAdminOverrideDto = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 })
             ]).nullable(),
-            resettles: z.boolean()
+            automaticResettle: z.object({
+                seasonSlotId: z.uuid(),
+                resettles: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                }),
+                standsYearClosed: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                })
+            }).nullable()
         }),
         z.object({
             action: z.enum(['ACKNOWLEDGE_REPLACED_FILL'])
         })
-    ]))
+    ])),
+    yearClosed: z.boolean()
 });
 
 /**
@@ -31300,7 +31356,17 @@ export const zAdminOverrideResponse = z.object({
                         shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                     })
                 ]).nullable(),
-                resettles: z.boolean()
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
             }),
             z.object({
                 action: z.enum(['KEEP_OVERRIDE']),
@@ -31379,12 +31445,23 @@ export const zAdminOverrideResponse = z.object({
                         shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                     })
                 ]).nullable(),
-                resettles: z.boolean()
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
             }),
             z.object({
                 action: z.enum(['ACKNOWLEDGE_REPLACED_FILL'])
             })
-        ]))
+        ])),
+        yearClosed: z.boolean()
     })
 });
 
@@ -31677,7 +31754,17 @@ export const zAdminOverrideActionResponse = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 })
             ]).nullable(),
-            resettles: z.boolean()
+            automaticResettle: z.object({
+                seasonSlotId: z.uuid(),
+                resettles: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                }),
+                standsYearClosed: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                })
+            }).nullable()
         }),
         z.object({
             action: z.enum(['KEEP_OVERRIDE']),
@@ -31756,12 +31843,26 @@ export const zAdminOverrideActionResponse = z.object({
                     shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 })
             ]).nullable(),
-            resettles: z.boolean()
+            automaticResettle: z.object({
+                seasonSlotId: z.uuid(),
+                resettles: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                }),
+                standsYearClosed: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                })
+            }).nullable()
         }),
         z.object({
             action: z.enum(['ACKNOWLEDGE_REPLACED_FILL'])
         })
-    ])
+    ]),
+    resettleQueued: z.object({
+        seasonSlotId: z.uuid(),
+        dueAt: z.iso.datetime()
+    }).nullable()
 });
 
 /**
