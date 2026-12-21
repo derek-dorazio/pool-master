@@ -1358,6 +1358,7 @@ export const enUS = {
     ADMIN_OVERRIDE_NOTE_REQUIRED: 'Add a note saying why you are entering this over the feed.',
     ADMIN_OVERRIDE_NOT_FOUND: 'That entry was not found.',
     ADMIN_OVERRIDE_SAME_AS_FEED: 'The game already has that value.',
+    ADMIN_OVERRIDE_YEAR_CLOSED: 'Every contest this result settled is in a championship year its league has closed, so the value can no longer be changed.',
     AUTH_ACCESS_TOKEN_INVALID: 'Your session has expired. Sign in again.',
     AUTH_CSRF_INVALID: 'Your session could not be checked. Reload the page and try again.',
     AUTH_SESSION_REQUIRED: 'Sign in to continue.',

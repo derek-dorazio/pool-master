@@ -93,6 +93,14 @@ const SlotResettleResponseSchema = z.object({
 }).describe('What a root admin\'s Re-settle of a slot does. Its contests are settled again in background jobs.');
 export type SlotResettleResponse = z.infer<typeof SlotResettleResponseSchema>;
 
+/** Shared part of an action that changes a result its slot has settled contests on (#3346). */
+export const AutomaticResettleDtoSchema = z.object({
+  seasonSlotId: z.uuid().describe('The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).'),
+  resettles: SlotResettleConsequenceDtoSchema.shape.resettles,
+  standsYearClosed: SlotResettleConsequenceDtoSchema.shape.standsYearClosed,
+}).describe('The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself half an hour after the change is written, reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest\'s commissioners "Results corrected" where its results change.');
+export type AutomaticResettleDto = z.infer<typeof AutomaticResettleDtoSchema>;
+
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
 export const EventReleaseConsequenceDtoSchema = z.object({
   eventBecomes: z.enum(SportEventStatus).describe('The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release\'s status refresh runs (a late release, #2049).'),
@@ -134,6 +142,7 @@ registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchem
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);
 registerSchema('SetSlotStatusResponse', SetSlotStatusResponseSchema);
 registerSchema('SlotResettleConsequenceDto', SlotResettleConsequenceDtoSchema);
+registerSchema('AutomaticResettleDto', AutomaticResettleDtoSchema);
 registerSchema('SlotResettlePreviewResponse', SlotResettlePreviewResponseSchema);
 registerSchema('SlotResettleResponse', SlotResettleResponseSchema);
 registerSchema('EventReleaseConsequenceDto', EventReleaseConsequenceDtoSchema);

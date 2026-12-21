@@ -1149,6 +1149,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations })),
       findings: syncFindings,
       sync: ingestionService,
+      resettles: slotResettles,
       now,
       logger: app.log.child({ module: 'admin-overrides.service' }),
     }),

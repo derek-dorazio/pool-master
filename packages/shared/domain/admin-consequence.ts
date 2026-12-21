@@ -6,7 +6,8 @@
  * that both the read offering the action and the action itself call.
  */
 
-import type { SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
+import type { ProviderSyncFindingAction, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
+import type { AdminOverrideStoredValue } from './admin-overrides';
 
 /**
  * Shared part: the contests an action reaches and the leagues they are in. Counts only: the
@@ -119,3 +120,45 @@ export interface FieldRowStatusConsequence extends ConsequenceBase {
   /** The contests on the event whose boards are rebuilt with the row's new status. */
   rebuildsBoards: ContestReach;
 }
+
+/**
+ * Shared part of an action that changes a result its slot has already settled contests on (#3060,
+ * #3346): the slot is settled again by itself, by its automatic Re-settle, due half an hour after
+ * the change is written. It reaches the contests a Re-settle of the slot counts by the filter its
+ * job lists them by (`SlotResettleConsequence`), and like every automatic Re-settle it emails the
+ * root admins how it ended, and a contest's commissioners "Results corrected" where its results
+ * change.
+ */
+export interface AutomaticResettle extends Pick<SlotResettleConsequence, 'resettles' | 'standsYearClosed'> {
+  /** The settled Season slot the change is in. */
+  seasonSlotId: string;
+}
+
+/**
+ * The automatic Re-settle an action left waiting (#3346): the slot's one queued Re-settle job, a
+ * correction's own or one it joined, and when it is due.
+ */
+export interface QueuedResettle {
+  seasonSlotId: string;
+  dueAt: Date;
+}
+
+/**
+ * What an action on a root admin override does (#3281, #3346), by the action's own code: a family
+ * of the override's four actions, the same for every fact. Values are in the fact's stored form.
+ * An action that changes the value names the automatic Re-settle that follows, or null where no
+ * settled contest is left behind.
+ */
+export type AdminOverrideConsequence =
+  | {
+    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    /** A removed fill clears the value. A removed correction leaves it for the feed's next sync, queued at once. */
+    clearsValue: boolean;
+    /** What the feed last said against a correction; null for a fill, and where no sync has held a value out. */
+    feedValue: AdminOverrideStoredValue | null;
+    /** The automatic Re-settle the change follows with: at once for a cleared fill, once the feed's sync writes its value for a correction. */
+    automaticResettle: AutomaticResettle | null;
+  }
+  | { action: typeof ProviderSyncFindingAction.KEEP_OVERRIDE; keptAgainst: AdminOverrideStoredValue }
+  | { action: typeof ProviderSyncFindingAction.PUT_VALUE_BACK; valueBecomes: AdminOverrideStoredValue; replaces: AdminOverrideStoredValue | null; automaticResettle: AutomaticResettle | null }
+  | { action: typeof ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL };

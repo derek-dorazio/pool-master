@@ -40,6 +40,7 @@ import type {
   GameSideScoreWrite,
   MatchResultWrite,
   MatchSideFill,
+  SlotStatusState,
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
@@ -525,13 +526,15 @@ export class MatchResultService {
   }
 
   /**
-   * Whether writing a side's period scores of the Game now leaves a settled contest behind (#3281):
-   * what `saveSidePeriodScores` raises by, answered before the write so a root admin is told.
-   * The match is the caller's, already read with the Game's value, so the bracket is read once.
+   * The settled slot a write of a side's period scores of the Game now leaves behind (#3281,
+   * #3346), or null for none: what `saveSidePeriodScores` raises by, answered before the write so a
+   * root admin is told: the Game's own slot, the one slot it is played in. The match is the
+   * caller's, already read with the Game's value, so the bracket is read once.
    */
-  async sidePeriodScoresResettle(match: SportEventRoundMatch, gameId: string): Promise<boolean> {
-    if (match.status !== MatchStatus.COMPLETED) return false;
-    return (await this.deps.settledSlots.settledOf(match.sportEventId, [], periodsChangedOn(match, gameId))).length > 0;
+  async sidePeriodScoresSettledSlot(match: SportEventRoundMatch, gameId: string): Promise<SlotStatusState | null> {
+    if (match.status !== MatchStatus.COMPLETED) return null;
+    const settled = await this.deps.settledSlots.settledOf(match.sportEventId, [], periodsChangedOn(match, gameId));
+    return settled.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null;
   }
 
   /** A released event's game, of a sport with periods, and a period of it before the last. */
