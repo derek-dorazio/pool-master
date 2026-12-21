@@ -215,6 +215,8 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
         // for a later lock carries that time in its key and is not waited for until it runs.
         { dedupeKey: `ACTIVATE_EVENT_CONTESTS:${sportEventId}` },
         { status: 'RUNNING' },
+        // A claimed job that failed and waits for its retry has no key either: matched, so its error fails the write.
+        { status: 'QUEUED', attempts: { gt: 0 } },
       ],
     }],
   });
