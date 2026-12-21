@@ -276,6 +276,15 @@ describe('SDK Functional: a survivor season (#719)', () => {
     expectFunctionalError(await getPickEmLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
 
     // --- Week 1 plays: Duke and Houston win, so Bob's Vermont is out ------------------------------
+    // The go-live job an earlier write asked for (opening the contest asks for one) can still be
+    // waiting when the week starts: the start joins it rather than queueing another, and still
+    // answers only once it has run, so the contest reads live.
+    await db.backgroundJob.create({
+      data: {
+        type: 'ACTIVATE_EVENT_CONTESTS', payload: { sportEventId: week1.eventId }, sportEventId: week1.eventId,
+        dedupeKey: `ACTIVATE_EVENT_CONTESTS:${week1.eventId}`, runAt: new Date(Date.now() + 3_000), trigger: 'SCHEDULE',
+      },
+    });
     expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     await week1.result(1, 'home');
