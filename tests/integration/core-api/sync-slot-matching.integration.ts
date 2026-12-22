@@ -881,7 +881,7 @@ describe('The events sync times a day-only slot from its provider\'s first timed
         listSeasonEvents: async () => events(),
         listLeagueTeams: async () => [],
         listRegularSeasonGames: async () => [],
-        listTimedStarts: async (_sportLeagueId: string, _providerSeasonId: string, codes: readonly string[]) => {
+        listTimedStarts: async (_sportLeagueId: string, _providerCode: ProviderCode, _providerSeasonId: string, codes: readonly string[]) => {
           asked.push([...codes]);
           return codes.flatMap((code) => {
             const startsAt = teeTimes().get(code);
@@ -946,7 +946,7 @@ describe('The events sync times a day-only slot from its provider\'s first timed
     expect(await getPrisma().backgroundJob.count({ where: { sportEventId, type: BackgroundJobType.RECHECK_EVENT_REMINDERS } })).toBe(1);
   });
 
-  it('[late-data] replaces a timed start with a day-only start on another day: the tournament moved, so the slot is missing its time again', async () => {
+  it('[late-data] replaces a timed start with a day-only start on a date that cannot hold it in any zone: the tournament moved, so the slot is missing its time again', async () => {
     const { league, slotIdOf } = await footballLeague([{ place: vendor('40') }]);
     let events = [dayOnlyTournament('40', '2027-03-04', '2027-03-07')];
     let teeTimes = new Map([['40', new Date('2027-03-04T13:40:00Z')]]);
@@ -955,11 +955,11 @@ describe('The events sync times a day-only slot from its provider\'s first timed
     await runSync(buildSync(schedule), league.id);
     expect(await slotStart(slotIdOf(vendor('40')))).toMatchObject({ startsAt: new Date('2027-03-04T13:40:00Z'), startsAtPrecision: StartPrecision.DATE_TIME });
 
-    events = [dayOnlyTournament('40', '2027-03-05', '2027-03-08')];
+    events = [dayOnlyTournament('40', '2027-03-06', '2027-03-09')];
     teeTimes = new Map();
     await runSync(buildSync(schedule), league.id);
 
-    expect(await slotStart(slotIdOf(vendor('40')))).toMatchObject({ startsAt: new Date('2027-03-05T00:00:00Z'), startsAtPrecision: StartPrecision.DATE });
+    expect(await slotStart(slotIdOf(vendor('40')))).toMatchObject({ startsAt: new Date('2027-03-06T00:00:00Z'), startsAtPrecision: StartPrecision.DATE });
   });
 });
 

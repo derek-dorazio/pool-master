@@ -264,9 +264,24 @@ describe('the first timed start of a slot its provider names by a code (#2781)',
     expect(slotDatesChange(stored, kept)).toBeNull();
   });
 
-  it('replaces a stored tee time with a day-only play on another day: the event moved, so the slot is missing its time again', () => {
+  it('keeps a tee time on the fed date in the venue\'s zone though it is the day before in the league\'s: an event in Japan for a league on US Eastern', () => {
+    // Thursday 07:30 in Tokyo is Wednesday 18:30 in New York; the feed dates the event Thursday.
+    const stored = slot('japan', vendor('40'), { startsAt: new Date('2027-04-07T22:30:00Z'), endsAt: new Date('2027-04-11T00:00:00Z') });
+    const thursday = { place: vendor('40'), startsAt: new Date('2027-04-08T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-11T00:00:00Z') };
+
+    expect(playKeepingTimedStart(stored, thursday, 'America/New_York')).toEqual({ ...thursday, startsAt: stored.startsAt, startsAtPrecision: StartPrecision.DATE_TIME });
+  });
+
+  it('replaces a morning tee time with a day-only play the next day: no zone\'s next day holds it, so the event moved', () => {
+    const stored = slot('masters', vendor('40'), { startsAt: new Date('2027-04-08T08:00:00Z'), endsAt: new Date('2027-04-11T00:00:00Z') });
+    const nextDay = { place: vendor('40'), startsAt: new Date('2027-04-09T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-12T00:00:00Z') };
+
+    expect(playKeepingTimedStart(stored, nextDay, 'America/New_York')).toBe(nextDay);
+  });
+
+  it('replaces a stored tee time with a day-only play two days on: the event moved, so the slot is missing its time again', () => {
     const stored = slot('masters', vendor('40'), { startsAt: new Date('2027-04-08T11:40:00Z'), endsAt: new Date('2027-04-11T00:00:00Z') });
-    const moved = { place: vendor('40'), startsAt: new Date('2027-04-09T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-12T00:00:00Z') };
+    const moved = { place: vendor('40'), startsAt: new Date('2027-04-10T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-13T00:00:00Z') };
 
     expect(playKeepingTimedStart(stored, moved, 'America/New_York')).toBe(moved);
     expect(slotDatesChange(stored, moved)).toEqual({ kind: 'MOVE', startsAt: moved.startsAt, startsAtPrecision: StartPrecision.DATE, endsAt: moved.endsAt });

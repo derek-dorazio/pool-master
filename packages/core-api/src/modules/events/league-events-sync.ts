@@ -354,7 +354,7 @@ export class LeagueEventsSync {
     const seasonTeams = await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
-      timedStarts: (codes) => this.options.seasonSchedule.listTimedStarts(sportLeagueId, season.providerSeasonId, codes),
+      timedStarts: (codes) => this.options.seasonSchedule.listTimedStarts(sportLeagueId, providerCode, season.providerSeasonId, codes),
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
     });
     if (imported.unmatched.length > 0) await this.options.findings.raiseOfProvider(providerRow, imported.unmatched.map((value) => ({

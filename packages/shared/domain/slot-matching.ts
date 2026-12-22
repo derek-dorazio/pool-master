@@ -425,11 +425,15 @@ export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsA
 
 /**
  * A provider's play for a slot, keeping the slot's timed start against a day-only play on the same
- * day (#2781): the events sync asks its provider for timed starts only until a slot is due
- * (`timedStartCodes`), so a feed that told the time sends only the day again after. The day is the
- * league's (`dayOnlyStartDay` in its `timeZone`). A day-only play on another day is a move and
- * stands, so the slot is missing its time again. The sync's plays alone: a slot's Games date it as
- * they are.
+ * date (#2781): the events sync asks its provider for timed starts only until a slot is due
+ * (`timedStartCodes`), so a feed that told the time sends only the day again after. A feed dates an
+ * event by its venue's calendar, not the league's, so the date is read in any zone
+ * (`dayOnlyStartDay(...).anywhere`): an event in Japan for a league on US Eastern tees off on the
+ * fed Thursday though it is Wednesday in the league's zone. A day-only play whose date cannot hold
+ * the timed start in any zone is a move and stands, so the slot is missing its time again; a move of
+ * one day whose new date's far-east morning still holds the tee time is read as no move, since the
+ * feed's day cannot tell the two apart. The
+ * sync's plays alone: a slot's Games date it as they are.
  */
 export function playKeepingTimedStart<Play extends Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt'>>(
   slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsAtPrecision'>,
@@ -437,9 +441,9 @@ export function playKeepingTimedStart<Play extends Pick<ProviderSlotPlay, 'start
   timeZone: string,
 ): Play {
   if (slot.startsAt === null || slot.startsAtPrecision !== StartPrecision.DATE_TIME || play.startsAtPrecision !== StartPrecision.DATE) return play;
-  const day = dayOnlyStartDay(play.startsAt, timeZone);
-  const sameDay = slot.startsAt.getTime() >= day.begins.getTime() && slot.startsAt.getTime() < day.ends.getTime();
-  return sameDay ? { ...play, startsAt: slot.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: play.endsAt < slot.startsAt ? slot.startsAt : play.endsAt } : play;
+  const { anywhere } = dayOnlyStartDay(play.startsAt, timeZone);
+  const sameDate = slot.startsAt.getTime() >= anywhere.begins.getTime() && slot.startsAt.getTime() < anywhere.ends.getTime();
+  return sameDate ? { ...play, startsAt: slot.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: play.endsAt < slot.startsAt ? slot.startsAt : play.endsAt } : play;
 }
 
 /** A Season slot's start as a provider times it (#2781): the earliest moment its play begins, for the code it names the slot by. */

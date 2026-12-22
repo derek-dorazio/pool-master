@@ -1044,14 +1044,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   (`timedStartCodes`), by the code the provider names each slot by. The provider's optional
   `getTimedStarts` answers what the vendor has, and an adapter without it answers nothing: the
   BALLDONTLIE PGA TOUR reader answers a tournament's earliest round-one tee time
-  (`/pga/v2/tee_times`, GOAT tier, as its field read already is). The play takes it as `DATE_TIME`
+  (`/pga/v2/tee_times`, GOAT tier, as its field read already is). A provider whose adapter times
+  nothing is not read for it. The read is part of the events sync: if it fails (the vendor down, or
+  the plan refusing it), that Season's events sync fails with it and runs again as any failed sync
+  does, so nothing is written from a half-read slate. The play takes it as `DATE_TIME`
   (`withTimedStart`), and the events sync's slot writer, the slot start's one writer, writes it as
   any moved start: the lock follows while it is ahead, and START_TIME_MISSING clears. A slot with no
   start yet is in no window, so it is timed from the sync after the one that gives it its day. It
   is asked again each sync until it is due, since a first tee time can still move. Once due it is
-  not asked, and a day-only play on the same local day leaves the timed start as it stands
-  (`playKeepingTimedStart`); a day-only play on another day is a move and replaces it, so the slot
-  is missing its time again.
+  not asked, and a day-only play whose date holds the timed start in any zone leaves it as it stands
+  (`playKeepingTimedStart`, reading `dayOnlyStartDay(...).anywhere`): a feed dates an event by its
+  venue's calendar, so an event in Japan for a league on US Eastern tees off on the fed Thursday,
+  Wednesday evening in the league's zone. A day-only play whose date cannot hold it is a move and
+  replaces it, so the slot is missing its time again; a one-day move whose new date's far-east
+  morning still holds the tee time cannot be told from no move by the day alone.
   It is **due** from the first moment of its day in the sport league's time zone (`isSeasonSlotDue`,
   `seasonSlotDueAt`; the day's one owner is `dayOnlyStartDay`, which the lock reads too). Due is not
   started: a due slot is passed over as the next to start (auto-release, the draft notice, the field
