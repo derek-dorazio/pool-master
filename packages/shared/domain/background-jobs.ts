@@ -310,8 +310,6 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // The MEMBER_JOINED_NOTICES sweep queues only yesterday's joins, so once the day has passed no
   // later run covers a day whose email failed for good.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
-  // One join's at-once email: queued once, by the join itself, and no sweep queues it again.
-  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // The five-minute COMMISSIONER_NOTICES sweep works every league's due notices out again, untold
   // ones included, so it queues the league and its notice again while the notice is due.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
@@ -324,6 +322,9 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // today, so it queues the event again that day, and the next day's warning tells the same draft.
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The MEMBER_JOINED_NOTICES sweep's next-day email lists every join of the day not told at once,
+  // so a join whose at-once email failed for good is told the next morning.
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
 } as const satisfies Record<BackgroundJobType, BackgroundJobFinalFailure>;
 
 /** The job types whose failure for good needs a root admin (#3309): the ones Findings shows. */

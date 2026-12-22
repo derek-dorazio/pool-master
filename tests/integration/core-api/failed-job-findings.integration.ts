@@ -157,6 +157,12 @@ describe('a failed job\'s subject, from its typed payload (#3309)', () => {
     expect(await getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: failed }, select: { subjectKind: true, subjectId: true } })).toEqual({ subjectKind: null, subjectId: null });
   });
 
+  it('never shows an at-once join email that failed for good, since the next day\'s email tells every join not told at once', async () => {
+    const failed = await failedJob(getAppPrisma(), requests().request(BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL, { leagueId: randomUUID(), userId: randomUUID() }, { dedupeKey: null }), JobErrorType.BAD_DATA);
+
+    expect(await failedJobIds()).not.toContain(failed);
+  });
+
   it('shows a next-day joins email that failed for good, since no later sweep covers that day', async () => {
     const leagueId = randomUUID();
     const failed = await failedJob(getAppPrisma(), requests().request(BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS, { leagueId, day: '2026-12-20' }, { dedupeKey: null }), JobErrorType.BAD_DATA);
