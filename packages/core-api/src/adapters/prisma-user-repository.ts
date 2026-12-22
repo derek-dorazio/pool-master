@@ -156,7 +156,7 @@ export class PrismaUserRepository implements UserRepository {
    * so clearing a preference would have silently done nothing.
    */
   async update(id: string, updates: UserUpdate): Promise<User> {
-    const row = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({
+    const row = await forgettingReads(ReadMemoKey.user, () => refusingTakenKeys(USER_UNIQUE_KEYS, () => this.prisma.user.update({
       where: { id },
       data: {
         ...(updates.email !== undefined && { email: updates.email }),
@@ -173,7 +173,7 @@ export class PrismaUserRepository implements UserRepository {
           colorScheme: updates.colorScheme === null ? null : COLOR_SCHEME_TO_PRISMA[updates.colorScheme],
         }),
       },
-    }));
+    })));
     return mapToUser(row);
   }
 

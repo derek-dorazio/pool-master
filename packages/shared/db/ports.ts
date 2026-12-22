@@ -137,6 +137,9 @@ export interface UserRepository {
    * domain type the optional preferences are `string | undefined`, so `Partial<User>` has no
    * way to say "clear my timezone" — and clearing them is a real operation the preferences
    * surface offers.
+   *
+   * An email or username another account took after the caller's check refuses the write with
+   * that key (`takenKeyOf`, #3211), as `create` does, so the save answers its own refusal.
    */
   update(id: string, updates: UserUpdate): Promise<User>;
 
