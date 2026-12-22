@@ -32,6 +32,13 @@ describe('fieldRowsHeldByOverrides', () => {
     expect((await fieldRowsHeldByOverrides({ standingOverridesOn: read, standingOverridesOnValuationsOf: read }, 'event-1', [])).held.size).toBe(0);
     expect(read).not.toHaveBeenCalled();
   });
+
+  it('fails naming an override of a Game or a Season, which a read of field rows never answers', async () => {
+    const asRead = (at: AdminOverrideFactAt, id: string) => fieldRowsHeldByOverrides({ standingOverridesOn: async () => [standingOverrideOn('x', { id, ...at })], standingOverridesOnValuationsOf: async () => [] }, 'event-1', ['field-row-1']);
+
+    await expect(asRead(factAt(AdminOverrideFact.GAME_KICKOFF), 'kickoff')).rejects.toThrow('Admin override kickoff is of a Game, read as a field row\'s.');
+    await expect(asRead(factAt(AdminOverrideFact.SEASON_SCHEDULE_STATE), 'season')).rejects.toThrow('Admin override season is of a Season, read as a field row\'s.');
+  });
 });
 
 describe('gamesHeldByOverrides', () => {
