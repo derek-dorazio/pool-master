@@ -19,11 +19,6 @@ export const UpdateSquadRequestSchema = z.object({
 }).describe('Patch payload for updating a squad.');
 export type UpdateSquadRequest = z.infer<typeof UpdateSquadRequestSchema>;
 
-export const AddSquadMemberRequestSchema = z.object({
-  userId: z.uuid().describe('User to add as an owner of the team.'),
-}).describe('Request payload for adding a user to a squad.');
-export type AddSquadMemberRequest = z.infer<typeof AddSquadMemberRequestSchema>;
-
 /**
  * The User↔Squad edge (#202 step 3.4).
  *
@@ -113,4 +108,3 @@ registerSchema('SquadListResponse', SquadListResponseSchema);
 registerSchema('SquadMembershipResponse', SquadMembershipResponseSchema);
 registerSchema('CreateSquadRequest', CreateSquadRequestSchema);
 registerSchema('UpdateSquadRequest', UpdateSquadRequestSchema);
-registerSchema('AddSquadMemberRequest', AddSquadMemberRequestSchema);
