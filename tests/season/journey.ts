@@ -5,6 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
+import { SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
@@ -256,7 +257,7 @@ export async function seasonCast(run: SeasonRun, label: string): Promise<readonl
 /** A member's active team in a league, made if they have none yet. */
 async function teamIn(person: { client: Client; userId: string }, leagueId: string, key: string): Promise<string> {
   const own = async () => (await must(listLeagueSquads({ client: person.client, path: { id: leagueId } }), 'List the teams')).squads
-    .find((squad) => squad.isActive && squad.members.some((member) => member.userId === person.userId));
+    .find((squad) => squad.status === SquadStatus.ACTIVE && squad.members.some((member) => member.userId === person.userId));
   let squad = await own();
   if (!squad) {
     await must(createLeagueSquad({ client: person.client, path: { id: leagueId }, body: { name: `Team ${key}` } }), `${key} makes a team`);

@@ -25,6 +25,7 @@ import { LeagueRole, type Squad, type SquadMembership, type User } from '../../.
 import { commissionerActor, ownerActor } from '../../support/squad-actors';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
+import { SquadStatus } from '@poolmaster/shared/domain';
 
 /**
  * #202 step 3.4 — members come off `UserRepository` now, not a raw `prisma.user` select of
@@ -103,7 +104,7 @@ describe('SquadService', () => {
         createdBy: 'user-1',
         name: "Derek Dorazio",
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date('2026-04-07T00:00:00Z'),
         updatedAt: new Date('2026-04-07T00:00:00Z'),
       }),
@@ -113,7 +114,7 @@ describe('SquadService', () => {
         createdBy: 'user-1',
         name: "Derek Dorazio",
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date('2026-04-07T00:00:00Z'),
         updatedAt: new Date('2026-04-07T00:00:00Z'),
       }, [{
@@ -250,7 +251,7 @@ describe('SquadService', () => {
         createdBy: 'user-2',
         name: 'Ace Squad',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date('2026-04-07T00:00:00Z'),
         updatedAt: new Date('2026-04-07T00:00:00Z'),
       }, [{
@@ -315,7 +316,7 @@ describe('SquadService', () => {
       createdBy: 'user-1',
       name: `Team ${id}`,
       iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
+      status: SquadStatus.ACTIVE,
       createdAt: new Date('2026-04-07T00:00:00Z'),
       updatedAt: new Date('2026-04-07T00:00:00Z'),
     });
@@ -435,7 +436,7 @@ describe('SquadService', () => {
         createdBy: 'user-1',
         name: 'Ace Squad',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date(),
         updatedAt: new Date(),
       }),
@@ -533,19 +534,19 @@ describe('SquadService', () => {
           createdBy: 'commissioner-1',
           name: 'Shared Team',
           iconKey: 'CAPTAIN_SMILE_FIELD',
-          isActive: true,
+          status: SquadStatus.ACTIVE,
           createdAt: new Date(),
           updatedAt: new Date(),
         }),
-        inactivate: jest.fn().mockResolvedValue(undefined),
+        inactivateIfOwnerless: jest.fn().mockResolvedValue(false),
       });
       const squadMembershipRepo = createSquadMembershipRepo({
         findBySquadAndUser: jest.fn().mockResolvedValue(target),
         findByLeagueAndUser: jest.fn().mockResolvedValue(target),
         findBySquad: jest.fn().mockResolvedValue(owners),
         inactivate: jest.fn().mockResolvedValue({
-          ...target,
-          status: SquadMembershipStatus.INACTIVE,
+          seat: { ...target, status: SquadMembershipStatus.INACTIVE },
+          squadStatus: SquadStatus.ACTIVE,
         }),
       });
 
@@ -594,7 +595,7 @@ describe('SquadService', () => {
 
       await service.removeOwner('league-1', 'squad-1', commissionerActor('commissioner-1'), 'co-owner-1');
 
-      expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith('squad-membership-2');
+      expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'squad-membership-2', squadId: 'squad-1' }));
       expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith('league-membership-co-owner');
     });
 
@@ -641,7 +642,7 @@ describe('SquadService', () => {
         createdBy: 'user-2',
         name: 'Original Team',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date(),
         updatedAt: new Date(),
       }),
@@ -651,7 +652,7 @@ describe('SquadService', () => {
         createdBy: 'user-2',
         name: 'Updated Team',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date(),
         updatedAt: new Date(),
       }),
@@ -661,7 +662,7 @@ describe('SquadService', () => {
         createdBy: 'user-2',
         name: 'Updated Team',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date(),
         updatedAt: new Date(),
       })),
@@ -699,7 +700,7 @@ describe('SquadService', () => {
         createdBy: 'user-1',
         name: 'Existing Team',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
         createdAt: new Date('2026-04-07T00:00:00Z'),
         updatedAt: new Date('2026-04-07T00:00:00Z'),
         ...overrides,
@@ -843,30 +844,21 @@ describe('SquadService', () => {
         createdBy: 'user-1',
         name: 'Shared Team',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: archivedTeamReads <= 2,
+        status: archivedTeamReads <= 2 ? SquadStatus.ACTIVE : SquadStatus.INACTIVE,
         createdAt: new Date(),
         updatedAt: new Date(),
       };
     });
     const squadRepo = createSquadRepo({
       findById: findByIdMock,
-      inactivate: mockFn<SquadRepository['inactivate']>(async (id) => ({
-        id,
-        leagueId: 'league-1',
-        createdBy: 'user-1',
-        name: 'Shared Team',
-        iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: false,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-      })),
+      inactivateIfOwnerless: jest.fn().mockResolvedValue(true),
       findDetailsById: jest.fn().mockResolvedValue(squadDetails({
         id: 'squad-1',
         leagueId: 'league-1',
         createdBy: 'user-1',
         name: 'Shared Team',
         iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: false,
+        status: SquadStatus.INACTIVE,
         createdAt: new Date(),
         updatedAt: new Date(),
       })),
@@ -905,15 +897,18 @@ describe('SquadService', () => {
         .mockResolvedValueOnce([activeTeamMemberships[1]])
         .mockResolvedValueOnce([])
         .mockResolvedValueOnce([]),
-      inactivate: mockFn<SquadMembershipRepository['inactivate']>(async (id) => ({
-        id,
-        squadId: 'squad-1',
-        leagueId: 'league-1',
-        userId: id === 'membership-1' ? 'user-1' : 'user-2',
-        status: SquadMembershipStatus.INACTIVE,
-        joinedAt: new Date(),
-        createdAt: new Date(),
-        updatedAt: new Date(),
+      inactivate: mockFn<SquadMembershipRepository['inactivate']>(async (seat) => ({
+        seat: {
+          id: seat.id,
+          squadId: 'squad-1',
+          leagueId: 'league-1',
+          userId: seat.id === 'membership-1' ? 'user-1' : 'user-2',
+          status: SquadMembershipStatus.INACTIVE,
+          joinedAt: new Date(),
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        },
+        squadStatus: SquadStatus.ACTIVE,
       })),
       create: jest.fn(),
     });
@@ -950,9 +945,9 @@ describe('SquadService', () => {
 
     await service.inactivateSquad('league-1', 'squad-1', 'user-1');
 
-    expect(squadRepo.inactivate).toHaveBeenCalledWith('squad-1');
-    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith('membership-1');
-    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith('membership-2');
+    expect(squadRepo.inactivateIfOwnerless).toHaveBeenCalledWith('squad-1');
+    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'membership-1' }));
+    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'membership-2' }));
     expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith(baseMembership.id);
     expect(squadRepo.create).not.toHaveBeenCalled();
     // No account writes: two owners lose their league membership and both keep a usable login.

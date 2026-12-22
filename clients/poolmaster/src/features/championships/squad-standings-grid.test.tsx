@@ -1,4 +1,4 @@
-import { TeamIconKey } from '@poolmaster/contract';
+import { SquadStatus, TeamIconKey } from '@poolmaster/contract';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -6,8 +6,8 @@ import { squadStandingColumns, type SquadStandingRow } from './squad-standing-co
 import { SquadStandingsGrid } from './squad-standings-grid';
 
 const rows: SquadStandingRow[] = [
-  { displayPosition: '1', points: 425, position: 1, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadId: 'squad-1', squadIsActive: true, squadName: 'Casey Crushers' },
-  { displayPosition: 'T2', points: 100, position: 2, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadId: 'squad-2', squadIsActive: true, squadName: 'Birdie Bandits' },
+  { displayPosition: '1', points: 425, position: 1, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadId: 'squad-1', squadStatus: SquadStatus.ACTIVE, squadName: 'Casey Crushers' },
+  { displayPosition: 'T2', points: 100, position: 2, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadId: 'squad-2', squadStatus: SquadStatus.ACTIVE, squadName: 'Birdie Bandits' },
 ];
 
 function renderGrid({ focusSquadId = null, searchable, squadPath }: { focusSquadId?: string | null; searchable?: boolean; squadPath?: (squadId: string) => string } = {}) {

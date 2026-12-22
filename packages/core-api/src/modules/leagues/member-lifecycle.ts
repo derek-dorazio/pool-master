@@ -5,7 +5,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
-import { deactivateSquadMembershipForLeagueMember } from '../squads/owner-membership';
+import { endSeat, type WhenLastOwnerLeaves } from '../squads/owner-membership';
 import type { ApiErrorCode } from '@poolmaster/contract';
 
 interface InactivateLeagueMemberUnitInput {
@@ -14,6 +14,8 @@ interface InactivateLeagueMemberUnitInput {
   membershipRepo: LeagueMembershipRepository;
   squadRepo?: SquadRepository;
   squadMembershipRepo?: SquadMembershipRepository;
+  /** KEEP_TEAM when the member's seat is being handed on: their team stays active with no owner. */
+  whenLastOwnerLeaves: WhenLastOwnerLeaves;
   logger?: FastifyBaseLogger;
 }
 
@@ -66,11 +68,12 @@ export async function inactivateLeagueMemberUnit(
 
   let inactivatedSquadId: string | null = null;
   if (input.squadRepo && input.squadMembershipRepo) {
-    inactivatedSquadId = await deactivateSquadMembershipForLeagueMember({
+    inactivatedSquadId = await endSeat({
       leagueId: input.leagueId,
       userId: input.userId,
       squadRepo: input.squadRepo,
       squadMembershipRepo: input.squadMembershipRepo,
+      whenLastOwnerLeaves: input.whenLastOwnerLeaves,
       logger: input.logger,
     });
   }

@@ -1,4 +1,4 @@
-import { TeamIconKey } from '@poolmaster/contract';
+import { SquadStatus, TeamIconKey } from '@poolmaster/contract';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import { CupStandingsGrid } from './cup-standings-grid';
 
 function standing(squadId: string, squadName: string, position: number, movement: number | null): CupStandingRowDto {
   return {
-    squadId, squadName, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadIsActive: true, position, tied: false, displayPosition: String(position),
+    squadId, squadName, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadStatus: SquadStatus.ACTIVE, position, tied: false, displayPosition: String(position),
     points: 100 - position, wins: 0, podiums: 0, contestsCounted: 1, movement, pointsAfter: [], trophy: null,
   };
 }

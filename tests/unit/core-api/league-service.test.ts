@@ -7,7 +7,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeagueMembershipStatus, LeaguePlan, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeagueMembershipStatus, LeaguePlan, LeagueRole, SquadMembershipStatus, SquadStatus } from '@poolmaster/shared/domain';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import {
   fakeLeagueMembershipRepo,
@@ -71,6 +71,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
   return fakeSquadRepo({
     create: mockFn<SquadRepository['create']>(async (input) => ({
       ...input,
+      status: SquadStatus.ACTIVE,
       id: 'new-squad-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -84,11 +85,14 @@ function createMockSquadMembershipRepo(
 ): SquadMembershipRepository {
   return fakeSquadMembershipRepo({
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
-      ...input,
-      status: SquadMembershipStatus.ACTIVE,
-      id: 'new-squad-membership-id',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      seat: {
+        ...input,
+        status: SquadMembershipStatus.ACTIVE,
+        id: 'new-squad-membership-id',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      squadStatus: SquadStatus.ACTIVE,
     })),
     ...overrides,
   });

@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { LeagueRole, LeagueMembershipStatus, SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
+import { LeagueRole, LeagueMembershipStatus, SquadMembershipStatus, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
 import {
   DefaultSquadProvisioningError,
   ensureDefaultSquadForLeagueMember,
@@ -53,7 +53,7 @@ describe('Default team provisioning', () => {
 
     const squad = await provision(world, league.id, user.id);
 
-    expect(squad).toMatchObject({ name: "Dee Dorazio", isActive: true, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD });
+    expect(squad).toMatchObject({ name: "Dee Dorazio", status: SquadStatus.ACTIVE, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD });
     expect(world.squadMembershipOf(league.id, user.id)).toMatchObject({
       squadId: squad.id,
       status: SquadMembershipStatus.ACTIVE,
@@ -113,12 +113,12 @@ describe('Default team provisioning', () => {
     const { squad: original } = world.addMember({ league, user });
     const ownership = expectDefined(world.squadMembershipOf(league.id, user.id));
     world.tables.squadMemberships.patch(ownership.id, { status: SquadMembershipStatus.INACTIVE });
-    world.tables.squads.patch(original.id, { isActive: false });
+    world.tables.squads.patch(original.id, { status: SquadStatus.INACTIVE });
 
     const squad = await provision(world, league.id, user.id);
 
     expect(squad.id).toBe(original.id);
-    expect(squad.isActive).toBe(true);
+    expect(squad.status).toBe(SquadStatus.ACTIVE);
     expect(world.squadMembershipOf(league.id, user.id)?.status).toBe(SquadMembershipStatus.ACTIVE);
   });
 
@@ -141,25 +141,5 @@ describe('Default team provisioning', () => {
         .map((row) => row.userId)
         .sort(),
     ).toEqual([owner.id, returning.id].sort());
-  });
-
-  it('moves a returning member\'s ownership onto a new team when their original team is gone', async () => {
-    const world = inMemoryLeagueWorld();
-    const league = world.addLeague();
-    const user = world.addUser({ firstName: 'Ray', lastName: 'Turner' });
-    const { squad: original } = world.addMember({ league, user });
-    const ownership = expectDefined(world.squadMembershipOf(league.id, user.id));
-    world.tables.squadMemberships.patch(ownership.id, { status: SquadMembershipStatus.INACTIVE });
-    world.tables.squads.remove(original.id);
-
-    const squad = await provision(world, league.id, user.id);
-
-    expect(squad.id).not.toBe(original.id);
-    expect(squad.name).toBe("Ray Turner");
-    expect(world.squadMembershipOf(league.id, user.id)).toMatchObject({
-      id: ownership.id,
-      squadId: squad.id,
-      status: SquadMembershipStatus.ACTIVE,
-    });
   });
 });

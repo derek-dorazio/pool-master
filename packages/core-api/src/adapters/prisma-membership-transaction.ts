@@ -27,7 +27,7 @@ export class PrismaMembershipTransaction implements MembershipTransaction {
     const run = () => this.cache.writing(() => this.prisma.$transaction(async (tx) => work({
       leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
       squads: new PrismaSquadRepository(tx, this.locks),
-      squadMemberships: new PrismaSquadMembershipRepository(tx),
+      squadMemberships: new PrismaSquadMembershipRepository(tx, this.locks),
       squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(tx),
     })));
     return forgettingReads([ReadMemoKey.leagueMembership, ReadMemoKey.squad, ReadMemoKey.squadMembership], run);
