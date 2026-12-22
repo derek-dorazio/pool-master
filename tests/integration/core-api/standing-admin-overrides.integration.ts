@@ -205,6 +205,34 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope l
     await expect(lockedElsewhere(tour.event.id)).resolves.toHaveLength(1);
     await expect(asWriteRoute(() => scopeLocks().lock(eventScope(randomUUID())))).resolves.toBeUndefined();
   });
+
+  it('locks several Seasons\' rows, and several participants\' rows, in one statement each until the unit of work ends, as a participants\' scope does [Cases: Seasons at once; participants at once; a participants\' scope] (#3285)', async () => {
+    const [tour, other] = [await eventWithGames(1), await eventWithGames(1)];
+    const scopeLocks = () => integrationAdapters().scopeLocks;
+    const seasonIds = [tour.event.sportLeagueSeasonId, other.event.sportLeagueSeasonId];
+    const golfers = await Promise.all(['Lock Golfer A', 'Lock Golfer B'].map((name) => getPrisma().participant.create({ data: { sportLeagueId: tour.event.sportLeagueId, name, participantType: 'INDIVIDUAL' }, select: { id: true } })));
+    const participantIds = golfers.map(({ id }) => id);
+    const seasonLockedElsewhere = (id: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_league_seasons" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`);
+    const participantLockedElsewhere = (id: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "participants" WHERE id = ${id}::uuid FOR NO KEY UPDATE NOWAIT`);
+
+    const seasons = await recordStatements(() => asWriteRoute(async () => {
+      await scopeLocks().lockEach(AdminOverrideLockScope.SEASON, seasonIds);
+      for (const id of seasonIds) await expect(seasonLockedElsewhere(id)).rejects.toThrow();
+    }));
+    const participants = await recordStatements(() => asWriteRoute(async () => {
+      await scopeLocks().lockEach(AdminOverrideLockScope.PARTICIPANT, participantIds);
+      for (const id of participantIds) await expect(participantLockedElsewhere(id)).rejects.toThrow();
+    }));
+    await asWriteRoute(async () => {
+      await scopeLocks().lock({ kind: AdminOverrideLockScope.PARTICIPANT, participantIds });
+      for (const id of participantIds) await expect(participantLockedElsewhere(id)).rejects.toThrow();
+    });
+
+    expect([seasons, participants].map(({ statements }) => statements.filter(({ sql }) => sql.includes('FOR NO KEY UPDATE') && !sql.includes('NOWAIT')).length)).toEqual([1, 1]);
+    for (const id of [...seasonIds]) await expect(seasonLockedElsewhere(id)).resolves.toHaveLength(1);
+    for (const id of participantIds) await expect(participantLockedElsewhere(id)).resolves.toHaveLength(1);
+    await getPrisma().participant.deleteMany({ where: { id: { in: participantIds } } });
+  });
 });
 
 describe('GET /api/v1/admin-overrides/standing (#3283)', () => {
