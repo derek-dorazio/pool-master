@@ -3,7 +3,7 @@
  */
 
 import type { LeagueMembership as PrismaLeagueMembership, Prisma } from '@prisma/client';
-import type { LeagueMembershipRepository, MembershipReadOptions } from '@poolmaster/shared/db';
+import type { LeagueMembershipRepository, MembershipInLeague, MembershipReadOptions } from '@poolmaster/shared/db';
 import type { LeagueMembership, LeagueMembershipStatusMove } from '@poolmaster/shared/domain';
 import { LEAGUE_MEMBERSHIP_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
@@ -98,6 +98,7 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
   async create(
     membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
   ): Promise<LeagueMembership> {
+    await this.locks.leagueForMembership(membership.leagueId);
     const row = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () => refusingTakenKeys(LEAGUE_MEMBERSHIP_UNIQUE_KEYS, () => this.prisma.leagueMembership.create({
       data: {
         leagueId: membership.leagueId,
@@ -115,26 +116,28 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     return this.written(() => this.prisma.leagueMembership.update({ where: { id }, data: { role } }));
   }
 
-  async rejoinAsMember(id: string, joinedAt: Date): Promise<LeagueMembership | null> {
-    return this.moveStatus(id, { from: [MembershipStatus.INACTIVE], to: MembershipStatus.ACTIVE }, { role: LeagueRole.MEMBER, joinedAt });
+  async rejoinAsMember(membership: MembershipInLeague, joinedAt: Date): Promise<LeagueMembership | null> {
+    return this.moveStatus(membership, { from: [MembershipStatus.INACTIVE], to: MembershipStatus.ACTIVE }, { role: LeagueRole.MEMBER, joinedAt });
   }
 
-  async inactivate(id: string): Promise<LeagueMembership | null> {
-    return this.moveStatus(id, { from: [MembershipStatus.ACTIVE], to: MembershipStatus.INACTIVE });
+  async inactivate(membership: MembershipInLeague): Promise<LeagueMembership | null> {
+    return this.moveStatus(membership, { from: [MembershipStatus.ACTIVE], to: MembershipStatus.INACTIVE });
   }
 
   /**
    * The one writer of a league membership's status (#3160): one write that moves it by a declared
    * move of `LEAGUE_MEMBERSHIP_STATUS_MOVES`, with the columns that ride along, only while it still
-   * has a status the move starts from; null when it did not.
+   * has a status the move starts from; null when it did not. The league's membership lock comes
+   * first (#3503), as it does for `create`.
    */
   private async moveStatus(
-    id: string,
+    { id, leagueId }: MembershipInLeague,
     move: LeagueMembershipStatusMove,
     riders: Pick<Prisma.LeagueMembershipUpdateManyMutationInput, 'role' | 'joinedAt'> = {},
   ): Promise<LeagueMembership | null> {
+    await this.locks.leagueForMembership(leagueId);
     const rows = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () =>
-      this.prisma.leagueMembership.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { ...riders, status: move.to } })));
+      this.prisma.leagueMembership.updateManyAndReturn({ where: { id, leagueId, status: { in: [...move.from] } }, data: { ...riders, status: move.to } })));
     // One row at most: the update names the membership by its id.
     const [row] = rows;
     if (row === undefined) return null;

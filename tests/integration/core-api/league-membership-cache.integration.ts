@@ -27,7 +27,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache,
+  teardownIntegrationTests, leagueMembershipCache, eachCallAsWriteRoute,
   integrationAdapters,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
@@ -71,7 +71,8 @@ function task() {
   const cache = new LeagueMembershipCache(30_000, () => new Date());
   return {
     cache,
-    memberships: new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
+    // Its writes take the league's membership lock, which holds only inside a unit of work (#3503).
+    memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())), ['create', 'rejoinAsMember', 'inactivate']),
     transaction: new PrismaMembershipTransaction(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
   };
 }
@@ -121,7 +122,7 @@ describe('league membership cache: "not a member" is never kept', () => {
     const b = task();
 
     const inactive = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
-    await request(() => b.memberships.rejoinAsMember(row.id, new Date()));
+    await request(() => b.memberships.rejoinAsMember(row, new Date()));
     const next = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
 
     expect(inactive?.status).toBe(LeagueMembershipStatus.INACTIVE);
@@ -193,7 +194,7 @@ describe('league membership cache: a task forgets on its own writes', () => {
     const a = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
-    await request(() => a.transaction.run((repos) => repos.leagueMemberships.inactivate(commissionerMembershipId)));
+    await request(() => a.transaction.run((repos) => repos.leagueMemberships.inactivate({ id: commissionerMembershipId, leagueId: league.id })));
     const after = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
     expect(after?.status).toBe(LeagueMembershipStatus.INACTIVE);
@@ -243,7 +244,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     }), viaMemberRequest);
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
-    await request(() => b.memberships.inactivate(row.id));
+    await request(() => b.memberships.inactivate(row));
     const rejoined = await request(() => invitations.acceptInvitation(invite.inviteCode, joiner.id));
 
     expect(cachedOnA?.status).toBe(LeagueMembershipStatus.ACTIVE);
@@ -256,7 +257,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     const a = task();
     const b = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
-    await request(() => b.memberships.inactivate(commissionerMembershipId));
+    await request(() => b.memberships.inactivate({ id: commissionerMembershipId, leagueId: league.id }));
 
     const cached = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
     const fresh = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id, { fresh: true }));

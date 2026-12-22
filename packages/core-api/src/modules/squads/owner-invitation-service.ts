@@ -605,7 +605,7 @@ export class SquadOwnerInvitationService {
     // Only while still INACTIVE: one that is ACTIVE by the time of the write is a member already,
     // answered as the check above answers one.
     const membership = existingMembership
-      ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, now) ?? alreadyMember()
+      ? await repos.leagueMemberships.rejoinAsMember(existingMembership, now) ?? alreadyMember()
       : await repos.leagueMemberships.create({
         leagueId,
         userId,

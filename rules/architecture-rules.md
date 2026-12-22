@@ -874,7 +874,11 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   seats and its status take the team's row lock (`RowLocks.squad`) in the adapter that writes
   them, so an active seat is only ever on an active team: each seat writer answers the team's
   status its lock read, and services seat and unseat owners only through `seatOwner` and
-  `endSeat` (`modules/squads/owner-membership.ts`) (#3024). An on/off that one admin action
+  `endSeat` (`modules/squads/owner-membership.ts`) (#3024). One level up, a league
+  membership's writers (`create`, `rejoinAsMember`, `inactivate`) take the league's membership
+  lock (`RowLocks.leagueForMembership`) in the adapter that writes, and a path that seats an
+  account reads that account's league membership fresh behind the same lock, so a membership
+  never ends while a seat is taken for it (#3503). An on/off that one admin action
   moves and nothing follows is not a status: it is a boolean attribute with one named setter
   (`domain-model-conventions-rules.md` §1 *Lifecycle*). A status the feed or a root admin sets gets an any-to-any table and
   the same one writer, whose column writers take the status with the other columns, since every
@@ -976,8 +980,9 @@ when it answers and roll back together when it throws, so no failure leaves half
   needs two teams takes the lower id first). A unit of work that needs a later lock and then an
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
   lock a unit needs in this order, before its reads. A team's row lock (`RowLocks.squad`) is
-  taken inside its seat writers and status moves (#3024), so a unit that also locks the league
-  takes the league first. A foreign key takes a lock too: inserting a row takes a key-share lock
+  taken inside its seat writers and status moves (#3024), and the league's membership lock inside
+  the league membership writers (#3503), so a unit that seats an owner or ends a membership takes
+  the league first. A foreign key takes a lock too: inserting a row takes a key-share lock
   on the row its foreign key names, so a unit that inserts a child under a later lock takes that
   key-share lock itself, first, in this order. A new contest entry takes its team's
   (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the

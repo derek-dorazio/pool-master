@@ -182,7 +182,7 @@ describe('MemberService', () => {
 
     await service.removeMember('league-1', 'user-1');
 
-    expect(membershipRepo.inactivate).toHaveBeenCalledWith(membership.id);
+    expect(membershipRepo.inactivate).toHaveBeenCalledWith(membership);
     expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'squad-membership-1' }));
     expect(squadRepo.inactivateIfOwnerless).toHaveBeenCalledWith('squad-1');
     // The league and squad memberships end; the account does not. A commissioner removing a

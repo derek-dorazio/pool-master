@@ -372,6 +372,9 @@ export interface MembershipReadOptions {
   fresh?: boolean;
 }
 
+/** A league membership named by its id and its league's, whose row lock its status moves take (#3503). */
+export type MembershipInLeague = Pick<LeagueMembership, 'id' | 'leagueId'>;
+
 export interface LeagueMembershipRepository {
   /**
    * The league's ACTIVE memberships, earliest joiner first. Always read from the database, never
@@ -418,7 +421,12 @@ export interface LeagueMembershipRepository {
    * Due: a since-window: the members who joined since the digest's last run.
    */
   findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
-  /** Creates the membership in `LEAGUE_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). */
+  /**
+   * Creates the membership in `LEAGUE_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). This and the two status
+   * moves below take the league's membership lock (`lockLeague`) themselves before they write
+   * (#3503), so no caller can skip it: a membership begun or ended and a seat taken for that
+   * member take turns, and a writer that reads behind the lock sees what the other committed.
+   */
   create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<LeagueMembership>;
   /** Gives the member a new role in the league. */
   changeRole(id: string, role: LeagueRole): Promise<LeagueMembership>;
@@ -426,9 +434,9 @@ export interface LeagueMembershipRepository {
    * Brings a former member back as an ACTIVE MEMBER joined at `joinedAt`, in one write that
    * applies only while the membership is still INACTIVE. Null when it is not: another join won.
    */
-  rejoinAsMember(id: string, joinedAt: Date): Promise<LeagueMembership | null>;
+  rejoinAsMember(membership: MembershipInLeague, joinedAt: Date): Promise<LeagueMembership | null>;
   /** Ends an ACTIVE membership (INACTIVE), guarded as `rejoinAsMember` is. Null when it was not ACTIVE. */
-  inactivate(id: string): Promise<LeagueMembership | null>;
+  inactivate(membership: MembershipInLeague): Promise<LeagueMembership | null>;
 }
 
 /**

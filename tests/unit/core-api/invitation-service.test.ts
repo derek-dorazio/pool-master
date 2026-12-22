@@ -1068,7 +1068,7 @@ describe('InvitationService', () => {
       await service.acceptInvitation('valid-code', 'returning-user');
 
       expect(membershipRepo.create).not.toHaveBeenCalled();
-      expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership.id, expect.any(Date));
+      expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership, expect.any(Date));
       expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'inactive-squad-membership-id' }), expect.any(Date));
     });
 

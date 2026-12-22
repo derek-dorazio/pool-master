@@ -68,7 +68,9 @@ owner that writes it) when either holds:
 and active again when an owner is seated, and a seat write depends on the team's status, so the
 team's seats and its status take the team's row lock in the adapter that writes them (#3024).
 `SportLeague.isActive` is a switch: a root admin turns a sport league on or off, and nothing
-follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad.
+follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad;
+a league membership's writers take the league's membership lock in the adapter that writes them,
+and a seat taken for an account reads its membership behind that lock (#3503).
 
 Either way the state is a first-class persisted field on the record itself:
 

@@ -89,7 +89,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
       await leagues.findById(league.id);
       await memberships.findByLeagueAndUser(league.id, user.id);
       await leagues.replaceDetails(league.id, { name: 'Renamed League', description: league.description, iconKey: league.iconKey });
-      await memberships.inactivate(membership.id);
+      await asWriteRoute(() => memberships.inactivate(membership));
       return {
         league: await leagues.findById(league.id),
         membership: await memberships.findByLeagueAndUser(league.id, user.id),
@@ -157,7 +157,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
     const after = await runWithReadMemo(async () => {
       await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (repos) => {
-        await repos.leagueMemberships.inactivate(membership.id);
+        await repos.leagueMemberships.inactivate(membership);
         // Outside the transaction, so it sees the row as it was before the write.
         await memberships.findByLeagueAndUser(league.id, user.id);
       });

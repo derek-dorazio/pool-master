@@ -81,6 +81,7 @@ export type {
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   MembershipReadOptions,
+  MembershipInLeague,
   LeagueFavoriteSportLeagueRepository,
   LeagueFeatureSwitches,
   LeagueFeatureSwitchRepository,

@@ -44,7 +44,7 @@ function createMembershipRepo(
       createdAt: new Date(),
       updatedAt: new Date(),
     })),
-    rejoinAsMember: mockFn<LeagueMembershipRepository['rejoinAsMember']>(async (id, joinedAt) => ({
+    rejoinAsMember: mockFn<LeagueMembershipRepository['rejoinAsMember']>(async ({ id }, joinedAt) => ({
       id,
       leagueId: 'league-1',
       userId: 'user-2',
