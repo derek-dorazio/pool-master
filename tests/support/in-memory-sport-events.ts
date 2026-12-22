@@ -839,6 +839,14 @@ export class InMemorySportEvents {
         .map((tier) => tier.tierNumber)])),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])]])),
+      findSlotStartTiming: async (id) => {
+        const event = this.events.find((row) => row.id === id);
+        if (event === undefined) return null;
+        const league = this.sportLeagues.find((candidate) => candidate.id === event.sportLeagueId);
+        const slots = (this.slotsByEvent.get(id) ?? []).map(({ status, startsAt, startsAtPrecision, isTestData }) => ({ status, startsAt, startsAtPrecision, isTestData }));
+        // An event a test places in no stored league reads the zone every league the store adds has.
+        return { timeZone: league?.timeZone ?? 'UTC', slots };
+      },
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an

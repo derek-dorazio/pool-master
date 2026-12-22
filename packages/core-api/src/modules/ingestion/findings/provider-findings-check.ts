@@ -33,7 +33,10 @@
  * - SLOT_NOT_SETTLED (#3301): a covered slot whose Matches give it a final status it has not taken
  *   (`isSlotPlayedNotSettled`), a whole typical game length of its provider league after its play
  *   ended (`slotSettleDueSince`). Raised here only; the settle itself resolves it in its own
- *   transaction (`moveSeasonSlotStatus`), and this check resolves the rest.
+ *   transaction (`moveSeasonSlotStatus`), and this check resolves the rest. A slot whose settle job
+ *   failed for good shows once (#3546): the open failure is its Findings row, so the check stands
+ *   down for it while that failure is open, resolving a finding it raised before, and speaks again
+ *   once the failure is run again, done by a newer settle of the slot, or closed.
  * - NEXT_SEASON_MISSING (#3303): a league whose Seasons still to end all end within the platform's
  *   next-Season lead (`isNextSeasonNeeded`), the same for every league, fed or pushed. Adding its
  *   next Season resolves it in that write, and this check resolves the rest.
@@ -64,8 +67,10 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import {
+  BackgroundJobSubjectKind,
+  BackgroundJobType,
   correctionWindowOpensAt,
   gameNotStartedAtKickoffHolds,
   ProviderSyncFindingReason,
@@ -105,6 +110,8 @@ export interface ProviderFindingsCheckOptions {
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;
+  /** The open failed jobs, as Findings reads them (#3309): a slot whose settle failed for good is that failure's (#3546). */
+  failedJobs: Pick<BackgroundJobRepository, 'findOpenFailedOfTypes'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld' | 'resolveEventRoundsNotScoredNoLongerHeld'>;
   now: Clock;
   logger?: FastifyBaseLogger;
@@ -281,6 +288,16 @@ export class ProviderFindingsCheck {
   }
 
   /**
+   * The slots among these whose settle job failed for good and is still open (#3546), read through
+   * the one read of open failures Findings shows, by the job's typed slot subject. None read for no slots.
+   */
+  private async slotsWithOpenSettleFailure(slots: readonly CoveredSlotAwaitingSettleView[]): Promise<Set<string>> {
+    if (slots.length === 0) return new Set();
+    const failures = await this.options.failedJobs.findOpenFailedOfTypes([BackgroundJobType.SETTLE_SLOT_CONTESTS]);
+    return new Set(failures.flatMap((job) => (job.subject?.kind === BackgroundJobSubjectKind.SEASON_SLOT ? [job.subject.id] : [])));
+  }
+
+  /**
    * The covered Season slots started with no Game (#2383, #3064), from one read: past their end,
    * SLOT_HAS_NO_GAMES; started and not yet handed over, SLOT_GAMES_NOT_PLACED_AT_START. The
    * provider's others of each kind resolve. A slot is named by its own id.
@@ -355,7 +372,9 @@ export class ProviderFindingsCheck {
    * it, whose Complete move is its fix. The provider's others resolve.
    */
   private async checkSlotsNotSettled(provider: ProviderRowRef, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
-    const slots = await this.options.dueWork.findCoveredSlotsAwaitingSettle({ leagues });
+    const awaiting = await this.options.dueWork.findCoveredSlotsAwaitingSettle({ leagues });
+    const settleFailed = await this.slotsWithOpenSettleFailure(awaiting);
+    const slots = awaiting.filter((slot) => !settleFailed.has(slot.seasonSlotId));
     const { heldSeasonSlotIds, raises } = slotsNotSettledOf(leagues, slots, now);
     const opened = await this.raiseSlotFindings(provider, raises.map((slot) => ({ kind: ProviderSyncFindingKind.SLOT_NOT_SETTLED, slot })));
     const resolved = await this.options.findings.resolveSlotFindingsNoLongerHeld(ProviderSyncFindingKind.SLOT_NOT_SETTLED, provider, heldSeasonSlotIds);

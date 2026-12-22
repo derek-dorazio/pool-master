@@ -1,6 +1,8 @@
 import { type ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
+import type { SportEventSlotDefinition } from './contest-management-types';
+import { eventPlaysOnlyRoundsOfGames } from './event-match-format';
 import type { ProviderLeagueWithProvider } from './provider-settings';
 
 /**
@@ -137,17 +139,22 @@ const PRE_PLAY_FIELD_SYNC_STATUSES = [SportEventStatus.DRAFT, SportEventStatus.S
 const FIELD_SYNC_STATUSES: readonly SportEventStatus[] = [...PRE_PLAY_FIELD_SYNC_STATUSES, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED];
 
 /**
- * Whether an event takes its feed's scores at `now`: the one rule for the score publisher and
- * Sync now. Scheduled, since the feed's first score is what starts an event (#2013, #2618); in
- * progress; and completed, within its provider's correction window (#2640), so a correction after
- * its slots settled is stored and raised (RESULT_CHANGED_AFTER_SETTLEMENT).
+ * Whether an event takes its feed's scores at `now`: the one rule for the score publisher, the
+ * feed's result write and Sync now. Scheduled, since the feed's first score is what starts an event
+ * (#2013, #2618); in progress; completed, within its provider's correction window (#2640), so a
+ * correction after its slots settled is stored and raised (RESULT_CHANGED_AFTER_SETTLEMENT); and a
+ * draft that plays only rounds of games (`eventPlaysOnlyRoundsOfGames`, #3278), whose pairings are
+ * the feed's own games: its slots follow its Games while it stays a draft, so a week a rating
+ * window reads completes. A draft with a knockout round or a field slot takes none until released.
  */
 export function eventTakesScores(event: {
   status: SportEventStatus;
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
   endDate?: Date;
   syncCorrectionHours?: number;
 }, now: Date): boolean {
   if (event.status === SportEventStatus.SCHEDULED || event.status === SportEventStatus.IN_PROGRESS) return true;
+  if (event.status === SportEventStatus.DRAFT) return eventPlaysOnlyRoundsOfGames(event);
   return event.status === SportEventStatus.COMPLETED && withinCorrectionWindow(event, now);
 }
 
@@ -157,11 +164,12 @@ export function eventTakesScores(event: {
  * or in play, and once completed only within its correction window (#2357): until
  * `syncCorrectionHours` after its end, since a field sync writes Season facts from the feed's
  * current state and must not rewrite an old event's; and its SCORES while it takes them
- * (`eventTakesScores`). A
+ * (`eventTakesScores`, which a draft that plays only rounds of games does, #3278). A
  * completed event with no stored end has no window to be within.
  */
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
   endDate?: Date;
   syncProviderCode?: ProviderCode;
   syncCorrectionHours?: number;

@@ -1792,6 +1792,23 @@ describe('period scores from the feed (#2476)', () => {
     expect((await periodsOfGameOne(event.id)).filter(([sideNumber]) => sideNumber === HOME_SIDE).map(([, , , points]) => points)).toEqual([7, 3, 11, 9]);
   });
 
+  it('queues the automatic Re-settle of a completed slot, started by no user, when the feed corrects a settled final\'s score inside its correction window', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    await drawnSquaresOnGameOne(event.id, matches);
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
+    const prisma = getPrisma();
+    const seasonSlotId = expectDefined((await matches.findBySportEvent(event.id)).at(0), 'the match').slot.seasonSlotId;
+    await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+
+    // The feed corrects Duke's last quarter: 30-27 becomes 33-27, the winner unchanged.
+    await publish(externalId, [{ ...finalWith(teamId, quartersOf([[7, 0], [3, 10], [14, 7], [9, 10]])), homeScore: 33 }]);
+    await drainBackgroundJobs();
+
+    await expect(prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS }, select: { status: true, startedByUserId: true, payload: true } }))
+      .resolves.toEqual([{ status: BackgroundJobStatus.QUEUED, startedByUserId: null, payload: expect.objectContaining({ of: 'CORRECTION', seasonSlotId }) }]);
+  });
+
   describe('SETTLE_GAME_CONTESTS job', () => {
     it('[run-twice] queued again for a Game whose squares contest settled, it queues no second contest job and settles nothing more', async () => {
       const { event, externalId, teamId, matches } = await quartersBracket();

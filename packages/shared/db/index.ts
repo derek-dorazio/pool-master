@@ -244,6 +244,7 @@ export type {
   SyncedSlotsRecord,
   EventSlotKickoffs,
   EventLockRule,
+  EventSlotStartTiming,
   EventLocks,
   EventLockSlot,
   EventLockGame,

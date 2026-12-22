@@ -1,5 +1,6 @@
 import { MatchFormat, SportEventStatus } from '@poolmaster/contract';
 import type { SportEventSlotDefinition } from './contest-management-types';
+import { playsKnockoutRounds } from './template-coverage';
 
 /**
  * Whether an event is played as games between two sides (#698, #2008): some slot it covers is
@@ -29,4 +30,16 @@ export function areEventSeedsLocked(event: { status: SportEventStatus; slotDefin
  */
 export function eventPlaysField(event: { slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat'>[] }): boolean {
   return event.slotDefinitions.some((definition) => definition.matchFormat === MatchFormat.FIELD);
+}
+
+/**
+ * Whether an event plays only rounds of games (#3278): it covers a slot, and every slot it covers is
+ * played as games between two sides in no knockout round (`playsKnockoutRounds`), a week of games
+ * or a group matchday. Its pairings are the feed's own games, so the reason a draft takes no results
+ * (its bracket can still change) does not hold for it: such a draft takes the feed's scores
+ * (`eventTakesScores`), and a reload of it keeps the Games already played.
+ */
+export function eventPlaysOnlyRoundsOfGames(event: { slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[] }): boolean {
+  return event.slotDefinitions.length > 0
+    && event.slotDefinitions.every((definition) => definition.matchFormat === MatchFormat.HEAD_TO_HEAD && !playsKnockoutRounds(definition.slotKind));
 }

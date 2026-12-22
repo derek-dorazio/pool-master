@@ -21470,6 +21470,7 @@
                             "SPORT_EVENT_SEEDS_FROM_SEATS",
                             "SPORT_EVENT_SEEDS_LOCKED",
                             "SPORT_EVENT_SLOT_NOT_FOUND",
+                            "SPORT_EVENT_TAKES_NO_SCORES",
                             "SPORT_EVENT_TIERS_LOCKED",
                             "SPORT_LEAGUE_CLUTCH_CARD_RUNNING",
                             "SPORT_LEAGUE_HAS_NO_SEASON",
@@ -44690,7 +44691,7 @@
               ],
               "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
             },
-            "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+            "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
           },
           "createdAt": {
             "type": "string",
@@ -46340,7 +46341,7 @@
                     ],
                     "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
                   },
-                  "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+                  "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
                 },
                 "createdAt": {
                   "type": "string",
@@ -47963,7 +47964,7 @@
                   ],
                   "description": "What an event sync syncs: the event's FIELD or its SCORES. A sport league's EVENTS are synced by league, not by event."
                 },
-                "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
+                "description": "The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.)"
               },
               "createdAt": {
                 "type": "string",

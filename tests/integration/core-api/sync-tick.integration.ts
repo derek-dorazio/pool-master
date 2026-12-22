@@ -7,7 +7,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
@@ -24,6 +24,7 @@ import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
+import { failedJob, systemJobRequests } from '../../support/failed-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -838,6 +839,7 @@ describe('the Games that may be overdue (#2013)', () => {
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
       documents: new PrismaProviderDocumentRepository(getAppPrisma()),
+      failedJobs: jobs,
       findings,
       now: () => now,
     });
@@ -1144,6 +1146,36 @@ describe('the Games that may be overdue (#2013)', () => {
 
     await setSlotStatusByHand(prisma, [finished.seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
     expect(await notSettled()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+
+  it('shows a slot whose settle job failed for good once: the run after the failure resolves the slot\'s SLOT_NOT_SETTLED, none is raised while the failure is open, and one is raised again once a root admin closes it (#3546)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
+    const finished = await coveredSlotEnded(league, 2 * HOUR);
+    await setSlotStatusByHand(prisma, [finished.seasonSlotId], SeasonSlotStatus.IN_PROGRESS, rootAdminId);
+    await prisma.sportEventSlot.update({ where: { id: finished.event.sportEventSlotId }, data: { feedFinalAt: at(-TYPICAL_GAME_MINUTES * MINUTE - 30_000) } });
+    const { syncTick, advance } = await realTick();
+    const notSettled = async () => (await prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.SLOT_NOT_SETTLED, seasonSlotId: finished.seasonSlotId },
+      select: { status: true }, orderBy: { firstSeenAt: 'asc' },
+    })).map((row) => row.status);
+
+    await syncTick.tick();
+    expect(await notSettled()).toEqual([ProviderSyncFindingStatus.OPEN]);
+
+    const settle = systemJobRequests(getAppPrisma()).request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: finished.seasonSlotId, sportEventId: finished.event.id, settleAt: at(-HOUR).toISOString() }, { dedupeKey: null });
+    const failedId = await failedJob(getAppPrisma(), settle, JobErrorType.BAD_DATA);
+    advance(60_000);
+    await syncTick.tick();
+    advance(60_000);
+    await syncTick.tick();
+    expect(await notSettled()).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+
+    await prisma.backgroundJob.update({ where: { id: failedId }, data: { status: BackgroundJobStatus.CLOSED, closedAt: new Date(), closedByUserId: rootAdminId } });
+    advance(60_000);
+    await syncTick.tick();
+    expect((await notSettled()).filter((status) => status === ProviderSyncFindingStatus.OPEN)).toHaveLength(1);
   });
 
   it('raises NEXT_SEASON_MISSING once over two runs on a league whose Season ends inside the platform lead with none after it, and resolves it on the run after the next Season is there', async () => {
