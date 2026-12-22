@@ -240,6 +240,8 @@ export type {
   FirstGameCompetition,
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
+  SeasonScheduleStateFacts,
+  SeasonScheduleStateWrite,
   SeasonSlotWithEvent,
   CoverableSeasonSlotRow,
   SeasonSlotTeam,
@@ -320,6 +322,7 @@ export type {
   CupContestFinish,
   CupKey,
   CupRepository,
+  CupSeason,
   CupSeasonSlot,
 } from './cup-ports';
 export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueCupSettingsWriter, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
@@ -363,7 +366,7 @@ export type {
   RatingWrite,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotCandidatesAsked } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, StandingAdminOverrideOfEvent } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,
   ProviderDocumentEventTarget,

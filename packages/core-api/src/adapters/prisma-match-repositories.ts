@@ -116,7 +116,10 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
    * A fixed number of statements, and a few more for each match `held` keeps (#3500): its row, its
    * two sides, its Game 1 and its two side results written in place, and its links once the new
    * matches they name are written. The row id of a match is not stable across reloads unless
-   * `held` keeps it.
+   * `held` keeps it. A feed's reload also links each Game of another event that the feed moved into
+   * a Game it places again to the new Game holding the same provider id (#3575): removing the old
+   * Game clears the link (ON DELETE SET NULL), and the scores read never links a game it finds
+   * already mapped here. One more statement for each such Game.
    */
   async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = [], held: HeldBracket = NOTHING_HELD): Promise<void> {
     const kept = new Map(held.kept.map((each) => [each.id, each]));
@@ -126,7 +129,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       return keep === undefined ? [] : [{ write, keep }];
     });
     const fresh = 'providerCode' in matches ? { ...matches, matches: matches.matches.filter((match) => !kept.has(match.id)) } : matches.filter((match) => !kept.has(match.id));
-    const [inserts, roundIdOf] = await Promise.all([this.matchInserts(sportEventId, fresh), keptWrites.length === 0 ? Promise.resolve(null) : this.roundIdsOf(sportEventId)]);
+    const [{ statements: inserts, gameIdOf, mapping }, roundIdOf] = await Promise.all([this.matchInserts(sportEventId, fresh), keptWrites.length === 0 ? Promise.resolve(null) : this.roundIdsOf(sportEventId)]);
+    const relinks = mapping === null ? [] : await this.movedInRelinks(sportEventId, mapping.sportLeagueProviderMappingId, gameIdOf);
     const keptIds = [...kept.keys()];
     const linked = keptWrites.filter(({ write }) => write.advancesToMatchId !== null || write.loserAdvancesToMatchId !== null);
     await this.prisma.$transaction([
@@ -146,8 +150,31 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
       ...inserts,
       // A held match's links, once the matches they name are written.
       ...linked.map(({ write }) => updateMatch(this.prisma, write.id, linksOf(write))),
+      // A moved-in Game's link, cleared by its old Game's removal above, to the new Game holding its provider id (#3575).
+      ...relinks.map(({ id, movedToGameId }) => updateGame(this.prisma, id, { movedToGameId })),
       ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
     ]);
+  }
+
+  /**
+   * The Games of other events the feed moved into this event's Games, each with the new Game that
+   * will hold the provider id its Game held at the league's mapping (#3575); none whose id the
+   * reload does not place again, since the feed no longer lists that game here. Read before the
+   * write's transaction: a feed's reload runs in the field sync's unit of work under the event's
+   * lock (#3501), and the scores write that records a move into this event takes the same lock, so
+   * no move into it is recorded between this read and the write.
+   */
+  private async movedInRelinks(sportEventId: string, sportLeagueProviderMappingId: string, gameIdOf: ReadonlyMap<string, string>): Promise<Array<{ id: string; movedToGameId: string }>> {
+    if (gameIdOf.size === 0) return [];
+    const movedIn = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: { sportEventId: { not: sportEventId }, movedTo: { sportEventId } },
+      select: { id: true, movedTo: { select: { providerMappings: { where: { sportLeagueProviderMappingId }, select: { externalId: true } } } } },
+      orderBy: { id: 'asc' },
+    });
+    return movedIn.flatMap(({ id, movedTo }) => {
+      const movedToGameId = gameIdOf.get(movedTo?.providerMappings[0]?.externalId ?? '');
+      return movedToGameId === undefined ? [] : [{ id, movedToGameId }];
+    });
   }
 
   /** The event's round ids by number, for a match written in place. */
@@ -161,13 +188,15 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
   }
 
   async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    const inserts = await this.matchInserts(sportEventId, matches);
+    const { statements: inserts } = await this.matchInserts(sportEventId, matches);
     await this.prisma.$transaction([...inserts, ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : [])]);
   }
 
   /**
    * The inserts of `matches` with their sides, Game 1s and side results, one per table, and for a
-   * feed's write each Game 1's provider id at the league's mapping (#3265); ids chosen here.
+   * feed's write each Game 1's provider id at the league's mapping (#3265); ids chosen here. Beside
+   * them, each new Game 1's id by the provider id it will hold, and that mapping (null for an
+   * admin's write or one naming no provider id).
    */
   private async matchInserts(sportEventId: string, write: readonly SportEventRoundMatchWrite[] | FeedBracketWrite) {
     const feed = 'providerCode' in write ? write : null;
@@ -200,7 +229,11 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         sides: sides.map((side) => ({ ...side, id: randomUUID() })),
       };
     });
-    return [
+    const gameIdOf = new Map(data.flatMap(({ match, gameId }) => {
+      const externalId = idOfMatch.get(match.id);
+      return externalId === undefined ? [] : [[externalId, gameId] as const];
+    }));
+    const statements = [
       createMatches(this.prisma, data.map((each) => each.match)),
       this.prisma.sportEventRoundMatchSide.createMany({
         data: data.flatMap(({ match, sides }) => sides.map(({ homeAway: _homeAway, ...side }) => ({ ...side, sportEventId, sportEventRoundMatchId: match.id }))),
@@ -223,6 +256,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         skipDuplicates: true,
       })]),
     ];
+    return { statements, gameIdOf, mapping };
   }
 
   async edit(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff: kickoffWrite }: SportEventRoundMatchEdit, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {

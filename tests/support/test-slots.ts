@@ -254,7 +254,7 @@ export async function linkTestSlot(
  * the league's cascade cannot take them: they go first, slots before competitions before phases (as the API's delete does).
  */
 export async function deleteTestSportLeagues(
-  prisma: Pick<PrismaClient, 'sportLeague' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition' | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contest' | 'contestConfiguration' | 'cup'>,
+  prisma: Pick<PrismaClient, 'sportLeague' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition' | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contest' | 'contestConfiguration' | 'cup' | 'adminOverride'>,
   sportLeagueIds: readonly string[],
 ): Promise<void> {
   const ids = [...sportLeagueIds];
@@ -272,6 +272,8 @@ export async function deleteTestSportLeagues(
   await prisma.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: { in: ids } } });
   await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: { in: ids } } });
   await prisma.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: { in: ids } } });
+  // A Season's overrides (its stated schedule, #2644) restrict the Season's delete.
+  await prisma.adminOverride.deleteMany({ where: { sportLeagueSeason: { sportLeagueId: { in: ids } } } });
   await prisma.sportLeague.deleteMany({ where: { id: { in: ids } } });
 }
 

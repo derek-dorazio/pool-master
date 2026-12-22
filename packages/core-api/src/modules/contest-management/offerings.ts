@@ -154,7 +154,7 @@ function coverableSlots(template: ContestConfigTemplate, seasonSlots: readonly O
  * Every offering of the templates on the slots, leaving out any that can no longer open: under
  * ONE_SLOT one per listed slot not finished, under ALL_LISTED one per event holding a listed slot
  * not finished, under FROM_SLOT one per listed slot not locked. Ordered by start, then by the
- * templates' own order (the order they are given in).
+ * templates' own order (the order they are given in), then by the starting slots' play order.
  */
 export function offeringsOf(
   templates: readonly ContestConfigTemplate[],
@@ -210,11 +210,15 @@ export function offeringsOf(
         openingReason: opening.reason,
         teams: teamsOf(resolved.seasonSlotIds, teamsBySlot),
       };
-      return [{ offering, templateIndex }];
+      return [{ offering, templateIndex, startSlot: startRow.slot }];
     });
   });
   return offerings
-    .sort((left, right) => compareSlotStarts(left.offering.startsAt, right.offering.startsAt) || left.templateIndex - right.templateIndex)
+    // Offerings that start together go in their starting slots' play order (#3600): the slots'
+    // read order is no order, and a playoff's test slots all start at the event's start.
+    .sort((left, right) => compareSlotStarts(left.offering.startsAt, right.offering.startsAt)
+      || left.templateIndex - right.templateIndex
+      || compareSeasonSlots(left.startSlot, right.startSlot))
     .map(({ offering }) => offering);
 }
 

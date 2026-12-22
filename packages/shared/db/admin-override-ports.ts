@@ -7,24 +7,26 @@ import type {
   AdminOverrideScope,
   AdminOverrideSubject,
   AdminOverrideKey,
+  AdminOverrideNamedLocation,
   BackgroundJobStarter,
-  EventName,
   Sport,
   StandingAdminOverride,
 } from '../domain';
 
-/** A standing override, and the name of the event its subject is in (its location names the event). */
-export type StandingAdminOverrideOfEvent = StandingAdminOverride & {
-  /** The event's shown name (#2314). */
-  sportEventName: EventName;
+/**
+ * A standing override, with what a list names its place by (#2644): the shown name of the event its
+ * subject is in (#2314), or the Season's name for a Season's own fact.
+ */
+export type NamedStandingAdminOverride = StandingAdminOverride & {
+  named: AdminOverrideNamedLocation;
 };
 
 /**
  * A standing override as the list of every one reads it (#3283): where it is, who entered it, and
  * the sync run and the open finding a row links out to.
  */
-export type ListedStandingAdminOverride = StandingAdminOverrideOfEvent & {
-  /** The sport league of its event, and what a link to one of its events names the sport by. */
+export type ListedStandingAdminOverride = NamedStandingAdminOverride & {
+  /** The sport league of its event or Season, and what a link to one of its events names the sport by. */
   sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
   /** Who entered it, named as screens name a person; null when that account is gone. */
   enteredBy: BackgroundJobStarter | null;
@@ -103,10 +105,10 @@ export interface AdminOverrideRepository {
   overridesOnGames(gameIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /**
    * The standing overrides of these facts on any row of a sport league's events (a Game, a side of
-   * one, a field row), each with its event's name (#3288): what a change of the provider of the syncs that write those facts
-   * reaches. Oldest entry first.
+   * one, a field row) or on one of its Seasons, each named by its event or Season (#3288, #2644):
+   * what a change of the provider of the syncs that write those facts reaches. Oldest entry first.
    */
-  standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]>;
+  standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<NamedStandingAdminOverride[]>;
   /**
    * Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry
    * first (#3283): what a root admin holds by hand. One read, however many.

@@ -114,6 +114,10 @@ export const enUS = {
       COMPLETED: 'Completed',
       CANCELLED: 'Cancelled',
     },
+    SeasonScheduleState: {
+      INCOMPLETE: 'More to be announced',
+      COMPLETE: 'Complete',
+    },
     SeasonCompetitionStatus: {
       SCHEDULED: 'Scheduled',
       IN_PROGRESS: 'In progress',
@@ -436,11 +440,13 @@ export const enUS = {
       FIELD_ROW_SEED: 'Seed',
       FIELD_ROW_ODDS_TO_WIN: 'Odds to win',
       FIELD_ROW_STATUS: 'Field status',
+      SEASON_SCHEDULE_STATE: 'Schedule complete',
     },
     AdminOverrideSubject: {
       GAME: 'Game',
       GAME_SIDE: 'Game side',
       FIELD_ROW: 'Event Field row',
+      SEASON: 'Season',
     },
     AdminOverrideKind: {
       FILL: 'Fill',
@@ -1163,6 +1169,7 @@ export const enUS = {
       SPORT_LEAGUE: 'Sport league',
       GAME: 'Game',
       CUP: 'Cup',
+      SPORT_LEAGUE_SEASON: 'Season',
     },
     FindingsRowSource: {
       SYNC_FINDING: 'Sync finding',
@@ -1692,6 +1699,7 @@ export const enUS = {
     ROUND_THRU_BEYOND_HOLES: 'Holes completed cannot be more than the round has. Playoff holes are not part of a round.',
     ROUND_VALUES_REQUIRED: 'A new round needs both its strokes and its score to par.',
     SEARCH_TERM_REQUIRED: 'Choose a sport league, or type a few more characters.',
+    SEASON_SCHEDULE_STATE_FED: 'The feed says more of this Season\'s schedule is to come, so it is changed through the feed\'s document.',
     SEASON_SLOTS_NOT_ONE_SEASON: 'A test event\'s slots must all be in one Season.',
     SEASON_SLOT_GAME_NOT_IN_FEED: 'That game is not one of the Season\'s games without a place.',
     SEASON_SLOT_NOT_CURRENT: 'That slot is not in the league\'s current Season.',
