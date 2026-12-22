@@ -5,8 +5,9 @@ import type { PrismaClient } from '@prisma/client';
  * The most Prisma queries one request should make (#1244). A request over it is logged as a
  * warning, and the functional suite fails on one. Most of what the perf audit (#1158) found was
  * too many queries per request, not slow ones: a route that reads in a loop shows up here first.
+ * 26 since #3580: every write route with a signed-in actor holds the actor's row first, one query.
  */
-export const REQUEST_QUERY_BUDGET = 25;
+export const REQUEST_QUERY_BUDGET = 26;
 
 /** The Prisma queries one request made, and the time spent waiting on them. */
 export class RequestQueryUsage {

@@ -1,5 +1,5 @@
 import type { Prisma, User as PrismaUser, UserAuthProvider as PrismaUserAuthProvider, UserTimeFormat as PrismaUserTimeFormat, UserColorScheme as PrismaUserColorScheme } from '@prisma/client';
-import type { UserDeleteDependencyCounts, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
+import type { ActorHold, UserDeleteDependencyCounts, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
@@ -50,6 +50,16 @@ export class PrismaUserRepository implements UserRepository {
       const rows = await this.prisma.user.findMany({ where: { id: { in: [...missing] } } });
       return rows.map(mapToUser);
     });
+  }
+
+  async holdActor(id: string, purpose: ActorHold): Promise<boolean> {
+    if (purpose === 'WRITE') return this.locks.actor(id);
+    // A delete takes the active root admins' rows before the account's (#2474, #3561), whoever
+    // sends it: an account deleting itself does too, or a root admin's delete of it, holding the
+    // admins and waiting on the account, deadlocks with it. Taken whatever the actor's role, as the
+    // token's role can be stale and the delete reads the role from the row.
+    await this.locks.activeRootAdmins();
+    return this.locks.memberForDelete(id);
   }
 
   async findByEmail(email: string): Promise<User | null> {
