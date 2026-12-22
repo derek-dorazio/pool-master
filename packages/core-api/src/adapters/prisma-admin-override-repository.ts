@@ -107,6 +107,16 @@ const LISTED_SELECT = {
   findings: OVERRIDE_FINDINGS,
 } as const satisfies Prisma.AdminOverrideSelect;
 
+type ListedRow = Prisma.AdminOverrideGetPayload<{ select: typeof LISTED_SELECT }>;
+
+/** The event a listed override's subject is in, read by the subject's own relation: one case per kind of subject. */
+type ListedEvent = NonNullable<ListedRow['fieldRow']>['sportEvent'];
+const LISTED_EVENT_OF: { readonly [Subject in AdminOverrideSubject]: (row: ListedRow) => ListedEvent | null } = {
+  [AdminOverrideSubject.GAME]: (row) => row.game?.eventSlot.sportEvent ?? null,
+  [AdminOverrideSubject.GAME_SIDE]: (row) => row.sideResult?.game.eventSlot.sportEvent ?? null,
+  [AdminOverrideSubject.FIELD_ROW]: (row) => row.fieldRow?.sportEvent ?? null,
+};
+
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
   constructor(private readonly prisma: RepositoryClient) {}
 
@@ -189,8 +199,9 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
     });
     const withEvents = rows.map((row) => {
-      const event = (row.game ?? row.sideResult?.game)?.eventSlot.sportEvent ?? row.fieldRow?.sportEvent;
-      if (event === undefined) throw new Error(`Override ${row.id} names no subject.`);
+      const subject = ADMIN_OVERRIDE_FACT_SUBJECTS[row.fact];
+      const event = LISTED_EVENT_OF[subject](row);
+      if (event === null) throw new Error(`Override ${row.id} of ${row.fact} has no ${subject} key.`);
       return { row, event };
     });
     const names = await eventNamesOf(this.prisma, withEvents.map(({ event }) => event));
