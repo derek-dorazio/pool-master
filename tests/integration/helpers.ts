@@ -139,6 +139,7 @@ import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { releaseSeasonChampions } from '../support/teardown-writes';
+import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -1232,11 +1233,9 @@ async function cleanupSportEventParticipantArtifacts(
 
   // Matches name field rows and each other with RESTRICT foreign keys, so the whole bracket of
   // an event goes before its teams.
-  await database.sportEventRoundMatch.deleteMany({
-    where: {
-      sportEvent: {
-        sportEventParticipants: { some: { id: { in: sportEventParticipantIds } } },
-      },
+  await deleteMatchesAndOverrides(database, {
+    sportEvent: {
+      sportEventParticipants: { some: { id: { in: sportEventParticipantIds } } },
     },
   });
   await database.sportEventParticipantStanding.deleteMany({
@@ -1372,12 +1371,12 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.providerSyncRun.deleteMany();
   await prisma.providerSyncFinding.deleteMany();
   await prisma.backgroundJob.deleteMany();
+  // Every override restricts the delete of its Game, side result or field row (#3499, #3500): they go first.
+  await prisma.adminOverride.deleteMany();
   // Matches name field rows, rounds and each other with RESTRICT foreign keys, so the bracket goes first.
   await prisma.sportEventRoundMatch.deleteMany();
   await prisma.sportEventParticipantStanding.deleteMany();
   await prisma.sportEventSlotParticipantValuation.deleteMany();
-  // A field row's overrides restrict its delete (#3499): they go first.
-  await prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: { not: null } } });
   await prisma.sportEventParticipant.deleteMany();
   await prisma.participantProviderMapping.deleteMany();
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.

@@ -7417,8 +7417,10 @@ model AdminOverride {
   createdAt                            DateTime                        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                            DateTime                        @updatedAt @map("updated_at") @db.Timestamptz
 
-  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
-  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Cascade, map: "admin_overrides_side_result_fkey")
+  /// Restrict (#3500): a bracket reload keeps a match whose Game or side result an override holds, and a deliberate delete removes the overrides first.
+  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Restrict)
+  /// Restrict (#3500), as `game`.
+  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Restrict, map: "admin_overrides_side_result_fkey")
   /// Restrict (#3499): a writer keeps a field row a standing override holds, and a deliberate delete removes the row's overrides first.
   fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)

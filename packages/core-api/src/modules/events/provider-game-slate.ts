@@ -496,7 +496,12 @@ export class ProviderGameSlateService {
       // game the feed adds joins the round, and a match no feed game is any more is logged.
       const keepsPlay = seeded.kind === 'NONE' && load !== null && isRoundOfGames(eventRounds.rounds, stored) && stored.some(hasPlay);
       if (!same && !keepsPlay) {
-        await this.deps.bracket.loadBracket(event.id, { providerCode, matches: await this.withGameOneIds(event, providerCode, load, slate) });
+        const loadedBracket = await this.deps.bracket.loadBracket(event.id, { providerCode, matches: await this.withGameOneIds(event, providerCode, load, slate) });
+        if (seeded.kind !== 'SEATED' && loadedBracket.kept.some((match) => match.keepsKickoff)) {
+          // A match kept because an override holds it kept its stored kickoff (#3500): the feed's is
+          // decided against the override (`writesFedKickoff`), as on any sync, now that it is loaded.
+          await this.updateMatches(event, loadedBracket.matches, kickoffsOf(loadedBracket.matches, slate), [], kickoffs, providerCode);
+        }
         if (seeded.kind === 'SEATED') {
           await this.deps.seats.followLoadedBracket(event.id, seeded);
           // The seats give the matches, the feed their kickoffs (#2773): a seated round's match takes

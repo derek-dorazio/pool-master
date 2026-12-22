@@ -155,6 +155,11 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
   seats: { findSeatsForEvent: async () => null },
 };
 
+/** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
+export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
+  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
+};
+
 /** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
 export const UTC_BRACKET_LOCK_RULE: Pick<SportEventBracketServiceDeps, 'seasons'> = {
   seasons: { findEventLockRule: async () => ({ timeZone: 'UTC', profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 } }) },

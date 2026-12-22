@@ -170,6 +170,23 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
 
   /**
    * Cases:
+   * - an override of a Game: answered whatever its status
+   * - an override of a side of a Game: answered through its side result's Game
+   * - no Games: no read
+   */
+  async overridesOnGames(gameIds: readonly string[]): Promise<AdminOverrideRecord[]> {
+    if (gameIds.length === 0) return [];
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { OR: [{ sportEventRoundMatchGameId: { in: [...gameIds] } }, { sideResult: { sportEventRoundMatchGameId: { in: [...gameIds] } } }] },
+      select: RECORD_SELECT,
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+    });
+    return rows.map(toRecord);
+  }
+
+  /**
+   * Cases:
    * - a kickoff's override: its Game is in an event of the league
    * - a side's period scores' override: its side result's Game is in an event of the league
    * - a field row's override: its field row is in an event of the league

@@ -12,7 +12,7 @@ import { findBracketProblems, SportEventBracketService, type BracketMatchInput }
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { recordingDerivations } from '../../support/event-derivations';
 import { FED_FACTS } from '../../support/fed-facts';
 
@@ -54,7 +54,7 @@ async function setup() {
     return store.addToField(event.id, team.id, { seedNumber: index + 1 }).id;
   });
   let sequence = 0;
-  const brackets = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE,
+  const brackets = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
     domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
@@ -67,7 +67,7 @@ async function setup() {
       return `match-${String(sequence)}`;
     },
   }), viaAdmin());
-  const loaded = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
+  const { matches: loaded } = await brackets.loadBracket(event.id, knockout({ a, b, c, d }));
   event.status = SportEventStatus.IN_PROGRESS;
   const results = calledVia(new MatchResultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games: store.gameRepo(), now: () => AS_OF }), viaAdmin(), { recordResult: viaJobHandler });
   const win = (roundNumber: number, matchNumber: number, winnerSideNumber: number) => results.recordResult(event.id, { roundNumber, matchNumber }, {
