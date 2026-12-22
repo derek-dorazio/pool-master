@@ -202,18 +202,15 @@ export interface ContestStatusChanged {
    * in none is left where it is and queues nothing. A batch write cannot say which one each row
    * was in, so a handler reads `from` as the guard set: it acts on a move whose guard names the
    * status it reacts to, which assumes the guard names only statuses with the same follow-ups
-   * (going live is from OPEN alone, a reopen from ACTIVE alone).
+   * (going live is from OPEN alone).
    */
   from: readonly ContestStatus[];
   to: ContestStatus;
   /**
-   * The sport event whose change moved the contest, when one did: its start took it live, or its
-   * later start reopened it. A contest its commissioner opens carries the event of its first
+   * The sport event whose change moved the contest, when one did: its start took it live. A contest its commissioner opens carries the event of its first
    * covered slot, whose cutoff it goes live at (#2927).
    */
   sportEventId?: string;
-  /** The contest's start as the move sets it: when a reopened contest's picks close again. */
-  startsAt?: Date;
 }
 
 export interface SportEventFieldSynced {

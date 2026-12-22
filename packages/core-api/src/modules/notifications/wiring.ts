@@ -133,7 +133,7 @@ export function createContestNotices(ports: Pick<NotificationPorts, 'contestConf
 
 /** The handlers of the contest email jobs (#1387, #1458), over `notices`. */
 export function createContestEmailJobs(ports: Pick<NotificationPorts, 'contestConfigurations' | 'contestEntries' | 'contestEntryStandings' | 'contests' | 'emailMessages' | 'slotTiebreakers' | 'sportEventRoundMatches' | 'sportEvents'>, options: {
-  notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
+  notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestResultsCorrected'>;
   logger: FastifyBaseLogger;
   /** EMAIL_CONFIG as it stands, for the reschedule notice gap a moved lock waits out (#3440). */
   readEmailConfig: ContestEmailJobDeps['readEmailConfig'];

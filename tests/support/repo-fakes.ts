@@ -488,6 +488,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
   return {
     findById: one(),
     findLiveScoreTarget: one(),
+    findSyncState: one(),
     findFieldSyncTarget: one(),
     findByIds: many(),
     findLinks: many(),
@@ -662,7 +663,7 @@ export function fakeContestEntryRepo(
     findBySquadAndContests: many(),
     countForContest: jest.fn().mockResolvedValue({ submittedEntryCount: 0, enteredSquadCount: 0, allEntryCount: 0 }),
     countByContests: jest.fn().mockResolvedValue(new Map()),
-    lockEnteredTeams: nothing(),
+    lockLeagueAndEnteredTeams: nothing(),
     countSubmittedByContests: jest.fn().mockResolvedValue(new Map()),
     create: createdEntry(echoCreate('contest-entry')),
     edit: echoUpdate(),

@@ -34,6 +34,7 @@ import type {
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
 import type { ProviderRegistry } from './core/provider-registry';
+import type { SportDataProvider } from './core/provider-interface';
 import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
 import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
@@ -114,26 +115,36 @@ class SportEventNotSyncedError extends Error {
   }
 }
 
+/** An event as a root admin's Sync now reads it: whether its syncs can run now and the provider each reads. */
+export type SyncableEvent = Parameters<typeof eventSyncKindsOf>[0] & Parameters<typeof eventFeedRef>[0] & { readonly id: string };
+
 /**
- * Where a root admin's sync of these kinds reads one of our events at its provider (#2004, #2338):
- * refused for an event no provider syncs, or whose league syncs one of the kinds from none (409
- * EVENT_NOT_LINKED); for kinds that read different providers (422
+ * Whether a root admin's Sync now of these kinds runs for one of our events (#2004, #3502): the one
+ * answer Sync now refuses by and an admin override's removal offers the feed's sync by. It runs
+ * where every kind's sync reads the same provider, the event can run each kind now (#2238), that
+ * provider is running here (#3383) and the event has an id there to be read by (#2338).
+ */
+export type EventSyncCheck =
+  | { readonly runs: true; readonly provider: SportDataProvider; readonly eventId: string }
+  | { readonly runs: false; readonly refusal: SportEventNotSyncedError }
+  | { readonly runs: false; readonly refusal: 'PROVIDER_NOT_RUNNING'; readonly providerCode: ProviderCode };
+
+/**
+ * Where a root admin's sync of these kinds reads one of our events at its provider (#2004, #2338),
+ * or why it cannot: for an event no provider syncs, or whose league syncs one of the kinds from
+ * none (409 EVENT_NOT_LINKED); for kinds that read different providers (422
  * EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS, #3288), since one Sync now reads the event at one
  * provider; and for a kind it cannot run now (422 EVENT_SYNC_KIND_UNAVAILABLE, #2238), the same
  * rule its DTO's `syncKinds` answers.
  */
-function requireSyncableEvent(
-  event: Parameters<typeof eventSyncKindsOf>[0] & Parameters<typeof eventFeedRef>[0] & { id: string },
-  kinds: readonly EventSyncKind[],
-  now: Date,
-): EventFeedRef {
+function syncFeedRefOf(event: SyncableEvent, kinds: readonly EventSyncKind[], now: Date): EventFeedRef | SportEventNotSyncedError {
   const feedRefs = kinds.map((kind) => eventFeedRef(event, kind));
   const feedRef = feedRefs[0];
   if (feedRef === undefined || feedRefs.some((each) => each === undefined)) {
-    throw new SportEventNotSyncedError(`Sport event ${event.id} is synced by no provider for ${kinds.join(', ')}, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
+    return new SportEventNotSyncedError(`Sport event ${event.id} is synced by no provider for ${kinds.join(', ')}, so nothing syncs it.`, 'EVENT_NOT_LINKED', 409);
   }
   if (feedRefs.some((each) => each?.providerCode !== feedRef.providerCode)) {
-    throw new SportEventNotSyncedError(
+    return new SportEventNotSyncedError(
       `Sport event ${event.id}'s ${kinds.join(', ')} syncs read different providers: sync them one at a time.`,
       'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS',
       422,
@@ -142,7 +153,7 @@ function requireSyncableEvent(
   const available = eventSyncKindsOf(event, now);
   const unavailable = kinds.filter((kind) => !available.includes(kind));
   if (unavailable.length > 0) {
-    throw new SportEventNotSyncedError(
+    return new SportEventNotSyncedError(
       `Sport event ${event.id} cannot run a ${unavailable.join(', ')} sync while it is ${event.status}${event.status === SportEventStatus.COMPLETED ? ' and past its correction window' : ''}.`,
       'EVENT_SYNC_KIND_UNAVAILABLE',
       422,
@@ -292,6 +303,28 @@ export class IngestionService {
   }
 
   /**
+   * Whether a root admin's Sync now of these kinds runs for the event now (`EventSyncCheck`): the
+   * one answer `syncSportEvent` refuses by and an admin override's removal offers the feed's sync by
+   * (#3502). The one provider the kinds' syncs read (#2073, #3288), with its row as it is now
+   * (#3383): a provider switched off is not running. Every kind reads that provider, so the first
+   * kind's feed scope stands for them all; each queued job reads its own kind's scope again when it
+   * runs. The event is read there by its own id, or its Season's provider id and its slots' codes
+   * (#2338).
+   */
+  async eventSyncCheckOf(event: SyncableEvent, kinds: readonly EventSyncKind[]): Promise<EventSyncCheck> {
+    const feedRef = syncFeedRefOf(event, kinds, this.now());
+    if (feedRef instanceof SportEventNotSyncedError) return { runs: false, refusal: feedRef };
+    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
+    const provider = this.registry.forEvent(feedScope);
+    if (provider === null) return { runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: feedRef.providerCode };
+    const eventId = feedEventIdOf(feedRef, feedScope);
+    if (eventId === null) {
+      return { runs: false, refusal: new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by.`, 'EVENT_NOT_LINKED', 409) };
+    }
+    return { runs: true, provider, eventId };
+  }
+
+  /**
    * A root admin's Sync now on one of our events (#2004): the requested sync kinds of the event at its
    * league's provider, by its own id there, or its Season's provider id for an event found by Season
    * and slot (`feedEventIdOf`, #2338). Each kind's run is submitted with the event sync
@@ -305,22 +338,13 @@ export class IngestionService {
   ): Promise<ProviderManualSyncSubmissionResult> {
     const event = await this.sportEvents.findById(sportEventId);
     if (!event) throw new SportEventNotSyncedError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    const feedRef = requireSyncableEvent(event, kinds, this.now());
-    // The one provider the requested kinds' syncs read (#2073, #3288), by the id its feed gives the
-    // event. Its feed scope, with its provider's row as it is now (#3383): a provider switched off
-    // is not running. Every asked kind reads that provider, so the first kind's scope stands for
-    // them all here; each queued job reads its own kind's scope again when it runs.
-    const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
-    const provider = this.registry.forEvent(feedScope);
-    if (provider === null) {
-      this.logger?.error({ sport: event.sport, providerCode: feedRef.providerCode, sportEventId }, 'Manual event sync was requested without a configured provider');
-      throw new SportProviderNotFoundError(event.sport, feedRef.providerCode);
+    const check = await this.eventSyncCheckOf(event, kinds);
+    if (!check.runs) {
+      if (check.refusal !== 'PROVIDER_NOT_RUNNING') throw check.refusal;
+      this.logger?.error({ sport: event.sport, providerCode: check.providerCode, sportEventId }, 'Manual event sync was requested without a configured provider');
+      throw new SportProviderNotFoundError(event.sport, check.providerCode);
     }
-    // Its own id at the provider, or its Season's provider id and its slots' codes (#2338).
-    const eventId = feedEventIdOf(feedRef, feedScope);
-    if (eventId === null) {
-      throw new SportEventNotSyncedError(`Sport event ${event.id} has no id at its provider and no Season provider id to read it by.`, 'EVENT_NOT_LINKED', 409);
-    }
+    const { provider, eventId } = check;
     const scope = { type: 'EVENT', sport: event.sport, providerCode: provider.providerCode, eventId } as const;
     const actor = { type: 'ROOT_ADMIN', userId: rootAdminUserId, email: rootAdminEmail } as const;
     const requestedKinds = this.syncOrchestrator.normalizeRequest({ source: 'MANUAL', actor, scope: { ...scope, kinds } }).scope.kinds;

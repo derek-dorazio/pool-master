@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
@@ -106,7 +106,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
       status: AdminOverrideStatus.OPEN,
       note: 'The league published it.',
       value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: kickoff.toISOString(), precision: StartPrecision.DATE_TIME },
-      actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }],
+      actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }],
     });
     expect(removed).toEqual({ adminOverrideId: overrideId, sportEventId: eventId, consequence: read.actions[0], resettleQueued: null });
     expect(after).toMatchObject({ status: AdminOverrideStatus.CLOSED, actions: [] });
@@ -188,7 +188,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
       where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: eventId, sportEventParticipantId: rowId },
       note: 'The tour published his odds.',
       value: { fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, oddsToWin: 25 },
-      actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }],
+      actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }],
     });
     expect(removed).toEqual({ adminOverrideId: overrideId, sportEventId: eventId, consequence: read.actions[0], resettleQueued: null });
     await expect(getFunctionalPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId }, select: { oddsToWin: true } })).resolves.toEqual({ oddsToWin: null });

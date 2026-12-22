@@ -63,7 +63,7 @@ export function adminOverridesModule(fastify: FastifyInstance, opts: AdminOverri
     schema: {
       tags: ['Admin overrides'],
       summary: 'Remove a root admin override',
-      description: 'Removes a standing override. A fill\'s value is cleared, and the feed\'s next run writes whatever it states. A correction\'s value stays until the feed\'s sync writes the feed\'s: that sync is queued here, as Sync now queues it, so its refusals apply (409 EVENT_NOT_LINKED and the others of submitEventSync). The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. ' + NOT_OFFERED,
+      description: 'Removes a standing override, as its REMOVE_OVERRIDE consequence says (removal): CLEARS_VALUE, a fill\'s value is cleared and the feed\'s next run writes whatever it states; SYNCS_FEED, a correction\'s value stays until the feed\'s sync writes the feed\'s, and that sync is queued here as Sync now queues it, offered only while Sync now would run it; WRITES_HELD_FEED_VALUE, where the event\'s sync would not run, the feed\'s value the correction held out is written now as that feed\'s value and its automatic Re-settle queued. A correction whose event\'s sync would not run and that holds no feed value is not offered removal. The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. ' + NOT_OFFERED + ' 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest its settled slot reaches is in a closed championship year.',
       operationId: 'removeAdminOverride',
       params: OVERRIDE_PARAMS,
       response: { 200: schemaRef('AdminOverrideActionResponse'), ...errors(404, 409, 422) },

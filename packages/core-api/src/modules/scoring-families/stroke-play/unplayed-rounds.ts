@@ -1,8 +1,8 @@
 /**
  * #478 — every round a golfer does not play adds the contest's `unplayedRoundToPar` to their
  * contest to-par (+8, the usual rule, is an 80 on a par 72). It is a fixed number against par,
- * never read off a course's par (#2008). This is contest scoring only; the event's own standing
- * keeps the golfer's real to-par.
+ * never read off a course's par (#2008). The penalty is contest scoring only; the event's own
+ * standing keeps the golfer's real to-par over the rounds that count.
  *
  * Which rounds are unplayed:
  * - a golfer out of the event (cut, withdrawn or disqualified, or removed from the field):
@@ -13,8 +13,8 @@
  *   untouched until the event completes, so a round suspended overnight is never penalised.
  *
  * Only the event's rounds (its Round rows, #2008, read by number, #3523) are scored (#375), and of
- * those only the rounds the feed did not call off (their FIELD Match CANCELLED, #3359): a
- * called-off round counts for nobody, whoever played some of it.
+ * those only the rounds the feed did not call off (`isRoundCalledOff`, #3359): a called-off round
+ * counts for nobody, whoever played some of it, here and in the event's own standing (#3529).
  */
 import {
   type ContestScoringSettings,
