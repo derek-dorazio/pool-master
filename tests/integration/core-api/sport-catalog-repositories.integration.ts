@@ -599,7 +599,7 @@ describe('PrismaSportLeagueRepository.findAll', () => {
   });
 });
 
-describe('PrismaSportLeagueRepository.update', () => {
+describe('PrismaSportLeagueRepository.edit', () => {
   it('[leaves-others] writes the named sport league\'s details given and nothing of its switch, leaving every other sport league as it was', async () => {
     const prisma = getPrisma();
     const tag = randomUUID().slice(0, 8);

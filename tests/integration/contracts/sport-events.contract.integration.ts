@@ -327,7 +327,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRepository.update', () => {
+    describe('SportEventRepository.edit', () => {
       it('writes the fields given, leaves the rest, and touches no other event', async () => {
         const w = world();
         const league = await w.sportLeague();

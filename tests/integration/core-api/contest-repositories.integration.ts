@@ -1397,7 +1397,7 @@ describe('ContestConfigTemplateRepository', () => {
     await expect(repo.findById(randomUUID())).resolves.toBeNull();
   });
 
-  it('[leaves-others] PrismaContestConfigTemplateRepository.update replaces a template\'s scoring settings (replaceScoring), leaving another template\'s as they were', async () => {
+  it('[leaves-others] PrismaContestConfigTemplateRepository.edit replaces a template\'s scoring settings (replaceScoring), leaving another template\'s as they were', async () => {
     const [changed, other] = [await createTemplate('rescored', [], 0), await createTemplate('unchanged', [], 1)];
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
     const before = await repo.findById(other.id);
@@ -1412,7 +1412,7 @@ describe('ContestConfigTemplateRepository', () => {
     await expect(repo.findById(other.id)).resolves.toMatchObject({ scoring: expectDefined(before).scoring });
   });
 
-  it('[leaves-others] PrismaContestConfigTemplateRepository.update makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers and its rules (replaceRules), leaving another league\'s default and its rules', async () => {
+  it('[leaves-others] PrismaContestConfigTemplateRepository.edit makes a template its league\'s default for its contest type, taking the default from the one that had it, and replaces the slot definitions it covers and its rules (replaceRules), leaving another league\'s default and its rules', async () => {
     const { pga, lpga } = await createGolfLeagues();
     const masters = await keyedSlotDefinitionId(getPrisma(), pga.id, 'MASTERS');
     const open = await keyedSlotDefinitionId(getPrisma(), pga.id, 'OPEN');

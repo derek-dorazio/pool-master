@@ -190,7 +190,7 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
-    describe('SportEventRoundMatchRepository.update', () => {
+    describe('SportEventRoundMatchRepository.edit', () => {
       it('[leaves-others] writes the match\'s date, team, spread, neutral site and Game 1 sides\' places, leaving another match', async () => {
         const w = world();
         const league = await w.sportLeague({ sport: Sport.FOOTBALL });

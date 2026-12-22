@@ -139,8 +139,8 @@ describe('PrismaProviderSyncRunRepository.countFinishedByProvider (#1999)', () =
   });
 });
 
-describe('PrismaProviderSyncRunRepository.update (#3160)', () => {
-  it('[leaves-others] PrismaProviderSyncRunRepository.update moves only the named run, and only from a status its move starts from: a finished run stays finished and another run is untouched', async () => {
+describe('PrismaProviderSyncRunRepository.move (#3160)', () => {
+  it('[leaves-others] PrismaProviderSyncRunRepository.move moves only the named run, and only from a status its move starts from: a finished run stays finished and another run is untouched', async () => {
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
     const create = (status: ProviderSyncRunStatus) => seedSyncRun(repo, {
       ...SCHEDULED_SCORES_RUN, providerCode: ProviderCode.BALLDONTLIE, status,

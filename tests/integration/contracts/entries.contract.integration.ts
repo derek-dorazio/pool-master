@@ -204,7 +204,7 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
-    describe('ContestEntryRepository.update', () => {
+    describe('ContestEntryRepository.edit', () => {
       it('refuses a rename to a name another of the team\'s entries in the contest holds, case ignored, as a taken CONTEST_ENTRY_NAME key; another team may take it', async () => {
         const w = world();
         const league = await w.league();
