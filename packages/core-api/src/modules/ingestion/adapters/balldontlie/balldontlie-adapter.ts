@@ -36,7 +36,7 @@
 
 import type { Clock } from '../../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type ProviderTimedStart, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
 import { eventReadSelectionOf } from '../../core/event-read-selection';
 import {
@@ -130,6 +130,8 @@ interface LeagueReader {
   playoffSeeds?(season: number): Promise<ProviderPlayoffSeed[]>;
   /** The league's regular-season games starting in a span of a season (#2142); absent for a league whose regular season is not read. */
   regularSeasonGames?(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]>;
+  /** The first timed start of each of its events the codes name (#2781); absent for a league whose feed times none. */
+  timedStarts?(codes: readonly string[]): Promise<ProviderTimedStart[]>;
   /** The league's players' lines in some of its games (#2026); absent for a league with no box scores. */
   boxScores?(providerGameIds: readonly string[]): Promise<ProviderPlayerGameStats[]>;
   /**
@@ -262,6 +264,7 @@ function leagueReaders(client: BalldontlieClient, now: () => number): LeagueRead
       return {
         events: (_providerSeasonId, season) => reader.seasonEvents(season),
         participants: () => reader.players(),
+        timedStarts: (codes) => reader.firstTeeTimes(codes),
         event: (eventId) => (vendorEventIdOf(eventId) === null
           ? null
           : { details: () => reader.tournamentDetails(eventId), liveScores: () => reader.tournamentScores(eventId) }),
@@ -467,6 +470,23 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     if (reader.playoffSeeds === undefined) return [];
     try {
       return await reader.playoffSeeds(seasonOfId(options.providerSeasonId));
+    } catch (error) {
+      if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
+      throw error;
+    }
+  }
+
+  /**
+   * The timed starts of some of one league's events (#2781), by the codes the events sync names
+   * their slots by: the league the code names, of the sport; none for a league whose feed times
+   * none. The vendor's tee times are not by Season, so the Season asked for is not read. Errors as
+   * `getPlayoffSeeds`.
+   */
+  async getTimedStarts(sport: Sport, codes: readonly string[], options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderTimedStart[]> {
+    const { league, reader } = this.leagueRead(sport, options.providerLeague);
+    if (reader.timedStarts === undefined || codes.length === 0) return [];
+    try {
+      return await reader.timedStarts(codes);
     } catch (error) {
       if (isPlanRefusal(error)) throw new ProviderLeagueRefusedError(this.providerName, league.name, error.status, { cause: error });
       throw error;

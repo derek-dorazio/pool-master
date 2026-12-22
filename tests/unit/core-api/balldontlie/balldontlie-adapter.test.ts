@@ -34,6 +34,7 @@ const competitors = rowsOf('tournament-competitors-41.json', { tournament_id: z.
 const players = rowsOf('players.json', { active: z.boolean() });
 const liveResults = rowsOf('tournament-results-41-live.json', { tournament: z.looseObject({ id: z.number() }) });
 const finalResults = rowsOf('tournament-results-40-final.json', { tournament: z.looseObject({ id: z.number() }) });
+const teeGroups = rowsOf('tee-times-41.json', { tournament_id: z.number(), round_number: z.number() });
 
 const byTournamentIds: FakeRoute = pagedRoute(tournaments, (row, query) => {
   const ids = query.getAll('tournament_ids[]').map(Number);
@@ -52,6 +53,8 @@ const defaultRoutes: Record<string, FakeRoute> = {
   }),
   '/pga/v2/tournament_results': pagedRoute([...liveResults, ...finalResults], (row, query) =>
     row.tournament.id === Number(query.get('tournament_id'))),
+  '/pga/v2/tee_times': pagedRoute(teeGroups, (row, query) =>
+    row.tournament_id === Number(query.get('tournament_id')) && (!query.has('round_number') || row.round_number === Number(query.get('round_number')))),
 };
 
 function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: BalldontlieAdapter; api: FakeBalldontlie; restore: () => void } {
@@ -123,6 +126,26 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
 
       await expect(harness.adapter.getUpcomingEvents(Sport.TENNIS, undefined, { providerLeague: balldontlieLeague('pga'), seasonTypes: mappedSeasonTypes('pga') })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
       expect(harness.api.requests).toEqual([]);
+    });
+  });
+
+  describe('getTimedStarts (#2781)', () => {
+    const asked = { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2026' };
+
+    it('answers a tournament\'s earliest round-one tee time as its start, read from its round one\'s tee groups alone', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      expect(await harness.adapter.getTimedStarts(Sport.GOLF, ['41'], asked)).toEqual([{ code: '41', startsAt: new Date('2026-08-13T15:40:00.000Z') }]);
+      expect(requestLine(harness.api)).toEqual(['/pga/v2/tee_times?tournament_id=41&round_number=1&per_page=100']);
+    });
+
+    it('answers nothing for a tournament with no tee times yet, and reads nothing for a code that is not the vendor\'s', async () => {
+      const harness = setup();
+      restore = harness.restore;
+
+      expect(await harness.adapter.getTimedStarts(Sport.GOLF, ['40', 'golf-masters-2026'], asked)).toEqual([]);
+      expect(requestLine(harness.api)).toEqual(['/pga/v2/tee_times?tournament_id=40&round_number=1&per_page=100']);
     });
   });
 
