@@ -51,7 +51,7 @@ export class RootAdminKickoffEntry {
     if (match === undefined || game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'GAME_KICKOFF_GAME_NOT_FOUND', 404);
     const subject = { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId } as const;
     const entered = { at: kickoff, precision: StartPrecision.DATE_TIME };
-    const decision = decideAdminEntry(KICKOFF, await this.deps.overrides.standingOverride(subject), gameKickoffWithPrecisionOf(game, match), entered);
+    const decision = decideAdminEntry(KICKOFF, await this.deps.overrides.standingOverride(subject), gameKickoffWithPrecisionOf(game, match), entered, null);
     if (decision.refused === AdminEntryRefusal.FEED_STATES_IT) throw new SportEventError(`Game ${gameId}'s kickoff came from its feed with its time.`, 'GAME_KICKOFF_FED', 409);
     if (decision.refused !== null) throw new SportEventError(`Game ${gameId} already kicks off then.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
 

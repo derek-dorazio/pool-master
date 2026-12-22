@@ -7358,6 +7358,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'ADMIN_OVERRIDE_NOTE_REQUIRED',
                     'ADMIN_OVERRIDE_NOT_FOUND',
                     'ADMIN_OVERRIDE_REMOVE_TO_CLEAR',
+                    'ADMIN_OVERRIDE_REMOVE_TO_RESTORE',
                     'ADMIN_OVERRIDE_SAME_AS_FEED',
                     'ADMIN_OVERRIDE_YEAR_CLOSED',
                     'AUTH_ACCESS_TOKEN_INVALID',
@@ -8102,6 +8103,71 @@ export const zAdminOverrideConsequenceDto = z.union([
         }),
         z.object({
             action: z.enum(['REMOVE_OVERRIDE']),
+            removal: z.enum(['WRITES_UNSTATED_VALUE']),
+            valueBecomes: z.union([
+                z.object({
+                    fact: z.enum(['GAME_KICKOFF']),
+                    kickoff: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }),
+                z.object({
+                    fact: z.enum(['GAME_PERIOD_SCORES']),
+                    periods: z.array(z.object({
+                        kind: z.enum([
+                            'REGULAR',
+                            'OVERTIME',
+                            'SHOOTOUT'
+                        ]),
+                        periodNumber: z.int().gte(1).lte(9007199254740991),
+                        score: z.int().gte(0).lte(9007199254740991)
+                    }))
+                }),
+                z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
+                    fact: z.enum(['FIELD_ROW_RANKING']),
+                    ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
+                }),
+                z.object({
+                    fact: z.enum(['FIELD_ROW_SEED']),
+                    seedNumber: z.int().gte(-9007199254740991).lte(9007199254740991)
+                }),
+                z.object({
+                    fact: z.enum(['FIELD_ROW_ODDS_TO_WIN']),
+                    oddsToWin: z.number()
+                }),
+                z.object({
+                    fact: z.enum(['FIELD_ROW_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'WITHDRAWN',
+                        'ELIMINATED',
+                        'DISQUALIFIED'
+                    ])
+                }),
+                z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                })
+            ]),
+            syncQueued: z.boolean(),
+            automaticResettle: z.object({
+                seasonSlotId: z.uuid(),
+                resettles: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                }),
+                standsYearClosed: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                })
+            }).nullable()
+        }),
+        z.object({
+            action: z.enum(['REMOVE_OVERRIDE']),
             removal: z.enum(['SYNCS_FEED']),
             feedValue: z.union([
                 z.object({
@@ -8665,6 +8731,71 @@ export const zAdminOverrideDto = z.object({
                     })
                 ]),
                 feedValueAt: z.iso.datetime(),
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
+            }),
+            z.object({
+                action: z.enum(['REMOVE_OVERRIDE']),
+                removal: z.enum(['WRITES_UNSTATED_VALUE']),
+                valueBecomes: z.union([
+                    z.object({
+                        fact: z.enum(['GAME_KICKOFF']),
+                        kickoff: z.iso.datetime(),
+                        precision: z.enum(['DATE', 'DATE_TIME'])
+                    }),
+                    z.object({
+                        fact: z.enum(['GAME_PERIOD_SCORES']),
+                        periods: z.array(z.object({
+                            kind: z.enum([
+                                'REGULAR',
+                                'OVERTIME',
+                                'SHOOTOUT'
+                            ]),
+                            periodNumber: z.int().gte(1).lte(9007199254740991),
+                            score: z.int().gte(0).lte(9007199254740991)
+                        }))
+                    }),
+                    z.object({
+                        fact: z.enum(['GAME_SIDE_SCORE']),
+                        score: z.int().gte(0).lte(9007199254740991),
+                        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_RANKING']),
+                        ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_SEED']),
+                        seedNumber: z.int().gte(-9007199254740991).lte(9007199254740991)
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_ODDS_TO_WIN']),
+                        oddsToWin: z.number()
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'WITHDRAWN',
+                            'ELIMINATED',
+                            'DISQUALIFIED'
+                        ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    })
+                ]),
+                syncQueued: z.boolean(),
                 automaticResettle: z.object({
                     seasonSlotId: z.uuid(),
                     resettles: z.object({
@@ -9245,6 +9376,71 @@ export const zAdminOverrideResponse = z.object({
                         })
                     ]),
                     feedValueAt: z.iso.datetime(),
+                    automaticResettle: z.object({
+                        seasonSlotId: z.uuid(),
+                        resettles: z.object({
+                            contests: z.int().gte(0).lte(9007199254740991),
+                            leagues: z.int().gte(0).lte(9007199254740991)
+                        }),
+                        standsYearClosed: z.object({
+                            contests: z.int().gte(0).lte(9007199254740991),
+                            leagues: z.int().gte(0).lte(9007199254740991)
+                        })
+                    }).nullable()
+                }),
+                z.object({
+                    action: z.enum(['REMOVE_OVERRIDE']),
+                    removal: z.enum(['WRITES_UNSTATED_VALUE']),
+                    valueBecomes: z.union([
+                        z.object({
+                            fact: z.enum(['GAME_KICKOFF']),
+                            kickoff: z.iso.datetime(),
+                            precision: z.enum(['DATE', 'DATE_TIME'])
+                        }),
+                        z.object({
+                            fact: z.enum(['GAME_PERIOD_SCORES']),
+                            periods: z.array(z.object({
+                                kind: z.enum([
+                                    'REGULAR',
+                                    'OVERTIME',
+                                    'SHOOTOUT'
+                                ]),
+                                periodNumber: z.int().gte(1).lte(9007199254740991),
+                                score: z.int().gte(0).lte(9007199254740991)
+                            }))
+                        }),
+                        z.object({
+                            fact: z.enum(['GAME_SIDE_SCORE']),
+                            score: z.int().gte(0).lte(9007199254740991),
+                            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                        }),
+                        z.object({
+                            fact: z.enum(['FIELD_ROW_RANKING']),
+                            ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
+                        }),
+                        z.object({
+                            fact: z.enum(['FIELD_ROW_SEED']),
+                            seedNumber: z.int().gte(-9007199254740991).lte(9007199254740991)
+                        }),
+                        z.object({
+                            fact: z.enum(['FIELD_ROW_ODDS_TO_WIN']),
+                            oddsToWin: z.number()
+                        }),
+                        z.object({
+                            fact: z.enum(['FIELD_ROW_STATUS']),
+                            status: z.enum([
+                                'ACTIVE',
+                                'WITHDRAWN',
+                                'ELIMINATED',
+                                'DISQUALIFIED'
+                            ])
+                        }),
+                        z.object({
+                            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                        })
+                    ]),
+                    syncQueued: z.boolean(),
                     automaticResettle: z.object({
                         seasonSlotId: z.uuid(),
                         resettles: z.object({
@@ -10079,6 +10275,71 @@ export const zAdminOverrideActionResponse = z.object({
                     })
                 ]),
                 feedValueAt: z.iso.datetime(),
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
+            }),
+            z.object({
+                action: z.enum(['REMOVE_OVERRIDE']),
+                removal: z.enum(['WRITES_UNSTATED_VALUE']),
+                valueBecomes: z.union([
+                    z.object({
+                        fact: z.enum(['GAME_KICKOFF']),
+                        kickoff: z.iso.datetime(),
+                        precision: z.enum(['DATE', 'DATE_TIME'])
+                    }),
+                    z.object({
+                        fact: z.enum(['GAME_PERIOD_SCORES']),
+                        periods: z.array(z.object({
+                            kind: z.enum([
+                                'REGULAR',
+                                'OVERTIME',
+                                'SHOOTOUT'
+                            ]),
+                            periodNumber: z.int().gte(1).lte(9007199254740991),
+                            score: z.int().gte(0).lte(9007199254740991)
+                        }))
+                    }),
+                    z.object({
+                        fact: z.enum(['GAME_SIDE_SCORE']),
+                        score: z.int().gte(0).lte(9007199254740991),
+                        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_RANKING']),
+                        ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_SEED']),
+                        seedNumber: z.int().gte(-9007199254740991).lte(9007199254740991)
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_ODDS_TO_WIN']),
+                        oddsToWin: z.number()
+                    }),
+                    z.object({
+                        fact: z.enum(['FIELD_ROW_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'WITHDRAWN',
+                            'ELIMINATED',
+                            'DISQUALIFIED'
+                        ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    })
+                ]),
+                syncQueued: z.boolean(),
                 automaticResettle: z.object({
                     seasonSlotId: z.uuid(),
                     resettles: z.object({

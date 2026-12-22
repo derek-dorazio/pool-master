@@ -144,5 +144,5 @@ export class SeasonScheduleStateService {
 
 /** Whether a root admin's COMPLETE is taken now, by the one decision of every admin entry (`decideAdminEntry`). */
 function entryOf(standing: StandingAdminOverride | null, season: Pick<NonNullable<SeasonScheduleStateFacts['season']>, 'scheduleState'>): AdminEntryDecision {
-  return decideAdminEntry(SCHEDULE_STATE, standing, season.scheduleState, SeasonScheduleState.COMPLETE);
+  return decideAdminEntry(SCHEDULE_STATE, standing, season.scheduleState, SeasonScheduleState.COMPLETE, null);
 }

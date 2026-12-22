@@ -21,7 +21,7 @@ async function isTestEventOf(sportEvents: Pick<SportEventRepository, 'isTestEven
 
 /**
  * Whether a root admin's hand entry on an event must say why (#3510): on every event but a test
- * event, whose writes are its own (`testDataSourceOf`). The rule `handFactSourceOf` refuses by, read
+ * event, whose writes are its own. The rule `handFactSourceOf` refuses by, read
  * by the routes that offer an entry so a screen never works it out. 404 EVENT_NOT_FOUND for no such event.
  */
 export async function handEntryNeedsNote(sportEvents: Pick<SportEventRepository, 'isTestEvent'>, sportEventId: string): Promise<boolean> {

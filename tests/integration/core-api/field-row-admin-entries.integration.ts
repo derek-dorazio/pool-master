@@ -190,17 +190,46 @@ describe('a root admin\'s removal of an Event Field row\'s status correction bri
     }
   });
 
-  it('offers no Remove for a correction on an event past its sync window that holds no feed status, and refuses one 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, changing nothing', async () => {
+  it('removes a correction on an event past its sync window that holds no feed status by writing the unstated status: offered naming it, then written with no override left standing (#3510)', async () => {
     const { eventId, read, remove, row, overrides } = await correctedStatus(false);
     await pastItsSyncWindow(eventId);
 
     const offered = removalOf(await read());
     const removed = await remove();
 
-    expect(offered).toBeUndefined();
-    expect([removed.statusCode, removed.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED']);
+    expect(offered).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE }, syncQueued: false, automaticResettle: null });
+    expect(removed.statusCode).toBe(200);
+    await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.ACTIVE });
+    await expect(overrides()).resolves.toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+  });
+
+  it('removes a correction on an event its field sync still runs on that holds no feed status by writing the unstated status now and queueing the sync, leaving no override standing (#3510)', async () => {
+    getProviderRegistry().register(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
+    const { read, remove, row, overrides } = await correctedStatus(false);
+
+    const offered = removalOf(await read());
+    const removed = await remove();
+
+    expect(offered).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_UNSTATED_VALUE, valueBecomes: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE }, syncQueued: true, automaticResettle: null });
+    expect(removed.statusCode).toBe(200);
+    await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.ACTIVE });
+    await expect(overrides()).resolves.toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+  });
+
+  it('refuses moving a corrected row back to the status removing the correction writes, 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE, stacking no second correction; another status is a newer correction (#3510)', async () => {
+    const { admin, eventId, entryId, row, overrides } = await correctedStatus(false);
+    const move = (toStatus: SportEventParticipantStatus) => getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants/${entryId}/status`, headers: admin.headers, payload: { toStatus, note: 'Changed my mind.' } });
+
+    const back = await move(SportEventParticipantStatus.ACTIVE);
+
+    expect([back.statusCode, back.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE']);
     await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.WITHDRAWN });
-    await expect(overrides()).resolves.toEqual([expect.objectContaining({ status: AdminOverrideStatus.OPEN, closeReason: null })]);
+    await expect(overrides()).resolves.toEqual([expect.objectContaining({ status: AdminOverrideStatus.OPEN })]);
+    expect((await move(SportEventParticipantStatus.DISQUALIFIED)).statusCode).toBe(200);
+    await expect(overrides()).resolves.toEqual([
+      expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN }),
+      expect.objectContaining({ status: AdminOverrideStatus.OPEN, kind: AdminOverrideKind.CORRECTION }),
+    ]);
   });
 });
 
