@@ -44,13 +44,13 @@ import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-o
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'eventLocks' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
+export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     sportEvents: adapters.sportEvents,
     tiers: adapters.sportEventSlotTiers,
     valuations: adapters.sportEventSlotParticipantValuations,
-    eventLocks: adapters.sportEventLocks,
+    scopeLocks: adapters.scopeLocks,
     field: adapters.sportEventParticipants,
     matches: adapters.sportEventRoundMatches,
     participants: adapters.participants,

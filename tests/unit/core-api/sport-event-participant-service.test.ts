@@ -30,7 +30,7 @@ const ADMIN = { userId: 'admin-1', note: 'The league published it.' };
 /** The overrides a store's field rows hold, and the entries that record them. */
 function overridesOver(store: InMemorySportEvents) {
   const overrides = new InMemoryFieldRowOverrides((rowId) => expectDefined(store.field.find((row) => row.id === rowId), 'field row').sportEventId);
-  return { overrides, entries: new AdminOverrideEntries({ overrides }) };
+  return { overrides, entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }) };
 }
 
 /**

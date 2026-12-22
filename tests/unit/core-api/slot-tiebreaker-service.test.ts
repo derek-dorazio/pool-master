@@ -66,7 +66,7 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   };
   const raise = jest.fn(async (_raises: readonly ProviderSyncFindingRaise[]) => undefined);
   const notice = recordingSportEventChangedNotice();
-  const service = calledVia(new SlotTiebreakerService({ slots: repository, eventLocks: { lockEvents: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
+  const service = calledVia(new SlotTiebreakerService({ slots: repository, scopeLocks: { lock: async () => undefined, lockEach: async () => undefined }, findings: { raise }, domainEvents: testDomainEvents({ sportEventChanged: notice }), now: () => NOW, logger: fakeLogger() }), viaJobHandler);
   return { service, saved, reads, raise, notice };
 }
 

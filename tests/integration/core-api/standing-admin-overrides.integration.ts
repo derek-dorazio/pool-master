@@ -144,7 +144,7 @@ describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
 });
 
 // The one read a feed's write step makes, under its event's lock in the unit that writes (#3501).
-describe('PrismaAdminOverrideRepository.standingOverridesToWrite and lockScope (#3501)', () => {
+describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope locks (#3501, #3555)', () => {
   const eventScope = (sportEventId: string) => ({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
   const sideScoreOf = (sideResultId: string): AdminOverrideKey => ({ fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: sideResultId });
 
@@ -187,16 +187,23 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and lockScope (
     expect(statements.filter(({ sql }) => sql.includes('FOR NO KEY UPDATE'))).toHaveLength(1);
   });
 
-  it('locks the event\'s row until the unit of work ends [Cases: an event\'s scope; an event that is gone, locking nothing and refusing nothing]', async () => {
-    const tour = await eventWithGames(1);
-    const lockedElsewhere = () => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${tour.event.id}::uuid FOR NO KEY UPDATE NOWAIT`);
+  it('locks the event\'s row until the unit of work ends [Cases: an event\'s scope; several events\' scopes at once; an event that is gone, locking nothing and refusing nothing]', async () => {
+    const [tour, other] = [await eventWithGames(1), await eventWithGames(1)];
+    const scopeLocks = () => integrationAdapters().scopeLocks;
+    const lockedElsewhere = (sportEventId: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE NOWAIT`);
 
     await asWriteRoute(async () => {
-      await overrides().lockScope(eventScope(tour.event.id));
-      await expect(lockedElsewhere()).rejects.toThrow();
+      await scopeLocks().lock(eventScope(tour.event.id));
+      await expect(lockedElsewhere(tour.event.id)).rejects.toThrow();
+      await expect(lockedElsewhere(other.event.id)).resolves.toHaveLength(1);
     });
-    await expect(lockedElsewhere()).resolves.toHaveLength(1);
-    await expect(asWriteRoute(() => overrides().lockScope(eventScope(randomUUID())))).resolves.toBeUndefined();
+    await asWriteRoute(async () => {
+      await scopeLocks().lockEach(AdminOverrideLockScope.SPORT_EVENT, [other.event.id, tour.event.id]);
+      await expect(lockedElsewhere(tour.event.id)).rejects.toThrow();
+      await expect(lockedElsewhere(other.event.id)).rejects.toThrow();
+    });
+    await expect(lockedElsewhere(tour.event.id)).resolves.toHaveLength(1);
+    await expect(asWriteRoute(() => scopeLocks().lock(eventScope(randomUUID())))).resolves.toBeUndefined();
   });
 });
 

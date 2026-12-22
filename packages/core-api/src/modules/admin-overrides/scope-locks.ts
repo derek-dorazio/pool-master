@@ -10,7 +10,7 @@
  * order): a route behind a sync's write step waits at most its lock timeout (#3071).
  */
 import { isDeepStrictEqual } from 'node:util';
-import type { AdminOverrideRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ScopeLocks } from '@poolmaster/shared/db';
 import { AdminOverrideLockScope, type AdminOverrideFact, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from './fact-policies';
 
@@ -67,11 +67,11 @@ export function standingOverridesToWrite(
  * or action reads them, and answers the proof of it. With no unit of work open it throws (`RowLocks`).
  */
 export async function lockScopeOfFacts(
-  overrides: Pick<AdminOverrideRepository, 'lockScope'>,
+  scopeLocks: Pick<ScopeLocks, 'lock'>,
   facts: readonly AdminOverrideFact[],
   at: AdminOverrideScopeAt,
 ): Promise<AdminOverrideScopeLock> {
   const scope = sharedScopeOf(facts, at);
-  await overrides.lockScope(scope);
+  await scopeLocks.lock(scope);
   return { [TAKEN]: true, scope, facts: [...facts] };
 }

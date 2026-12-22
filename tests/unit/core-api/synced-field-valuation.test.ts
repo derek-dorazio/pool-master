@@ -4,7 +4,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SyncedFieldValuationService, type FieldValuationOutcome } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_EVENT_LOCKS } from '../../support/in-memory-sport-events';
+import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_SCOPE_LOCKS } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
 
@@ -36,7 +36,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     now: () => new Date(),
     sportEvents: store.sportEventRepo(),
     tiers: store.tierRepo(),
-    valuations: store.valuationRepo(), ...UNCONTENDED_EVENT_LOCKS,
+    valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS,
     field: store.fieldRepo(), matches: store.matchRepo(),
     participants: store.participantRepo(),
     platformTierProfiles: store.platformTierProfileRepo(),
@@ -95,7 +95,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       now: () => new Date(),
       sportEvents: store.sportEventRepo(),
       tiers: store.tierRepo(),
-      valuations, ...UNCONTENDED_EVENT_LOCKS,
+      valuations, ...UNCONTENDED_SCOPE_LOCKS,
       field: store.fieldRepo(), matches: store.matchRepo(),
       participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(),

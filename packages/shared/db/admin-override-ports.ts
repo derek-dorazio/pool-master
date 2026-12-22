@@ -73,14 +73,8 @@ export interface AdminOverrideRepository {
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /**
-   * Takes the lock of the scope (#3501): a root admin's action on an override takes it before it
-   * reads the fact, so a feed's write step of the same scope waits for it, and it for that step.
-   * It is held to the end of the open unit of work; with none open it throws.
-   */
-  lockScope(scope: AdminOverrideScope): Promise<void>;
-  /**
-   * The standing overrides of these facts on every row in the scope, read under the scope's lock
-   * (#3501): what a feed's write step reads, in the unit of work that then writes, so no admin's
+   * The standing overrides of these facts on every row in the scope, read under the scope's lock,
+   * which it takes itself through the scope locks (`ScopeLocks`, #3501, #3555): what a feed's write step reads, in the unit of work that then writes, so no admin's
    * action can come between its read and its write. With no unit of work open it throws.
    */
   standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;

@@ -44,7 +44,7 @@ import type {
   PlatformPricingProfileRepository,
   PlayerRatingRepository,
   PlatformTierProfileRepository,
-  SportEventLocks,
+  ScopeLocks,
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -162,8 +162,8 @@ export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
 };
 
 /** One process, no other writer: an event's row lock has nothing to wait for (#3555, #3506). */
-export const UNCONTENDED_EVENT_LOCKS: { eventLocks: Pick<SportEventLocks, 'lockEvent'> } = {
-  eventLocks: { lockEvent: async () => undefined },
+export const UNCONTENDED_SCOPE_LOCKS: { scopeLocks: ScopeLocks } = {
+  scopeLocks: { lock: async () => undefined, lockEach: async () => undefined },
 };
 
 /** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */

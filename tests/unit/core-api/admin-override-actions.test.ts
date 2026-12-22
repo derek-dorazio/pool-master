@@ -128,12 +128,12 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   const actions = new AdminOverrideActions({
     overrides: {
       find: () => { overrideReads += 1; return Promise.resolve(override); },
-      lockScope: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); },
       standingOverrides: () => Promise.resolve(state.listed ?? []),
       open: (entry) => { calls.push(['open', entry.kind, entry.note, entry.subject]); return Promise.resolve({ ...STANDING, id: 'override-2', kind: entry.kind, note: entry.note }); },
       keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
       closeByAdmin: (id, close) => { calls.push(['closeByAdmin', id, close.reason, close.closedValue]); return Promise.resolve(true); },
     },
+    scopeLocks: { lock: (scope) => { locked.push({ scope, readsBefore: overrideReads }); return Promise.resolve(); } },
     facts,
     offers: new AdminOverrideOffers({
       overrides: {

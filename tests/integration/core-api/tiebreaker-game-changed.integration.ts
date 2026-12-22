@@ -43,7 +43,7 @@ function app() {
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
-    tiebreakers: calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), eventLocks: integrationAdapters(prisma).sportEventLocks, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobUnit }),
+    tiebreakers: calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobUnit }),
     emailJobs: createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger }),
     predictions: integrationPredictionService(prisma, { logger: logger, domainEvents }),
     /** Resolves once every email queued has reached the transport. */

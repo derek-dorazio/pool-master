@@ -33,7 +33,7 @@ import type {
   TierAssignment,
   PlatformTierProfileRepository,
   PlayerRatingRepository,
-  SportEventLocks,
+  ScopeLocks,
 } from '@poolmaster/shared/db';
 import {
   findBudgetPricingProblem,
@@ -69,6 +69,7 @@ import {
   itemAt,
   hasSlotLeftToStart,
   SportEventStatus,
+  AdminOverrideLockScope,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
@@ -179,7 +180,7 @@ export interface SportEventTierServiceDeps {
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   /** The event's row lock (#3506), taken first in every unit that writes the event's tier sets or prices. */
-  eventLocks: Pick<SportEventLocks, 'lockEvent'>;
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   field: SportEventParticipantRepository;
   /** The event's matches, whose results say who is out before a later slot (#2044). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -678,7 +679,7 @@ export class SportEventTierService {
     // The event's lock first (#3506), then the event, its editable check and the valuations under
     // it, all in the job's one unit of work: a hand placement or a release committed before the
     // lock is read, and one after waits for the write.
-    await this.deps.eventLocks.lockEvent(sportEventId);
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
     const now = this.deps.now();
@@ -850,7 +851,7 @@ export class SportEventTierService {
   private async requireEditableSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
     // The event's lock first (#3506): the editable check and every read the write decides on come
     // after it, so a field sync's valuation and a release wait for this write, or it for them.
-    await this.deps.eventLocks.lockEvent(sportEventId);
+    await this.deps.scopeLocks.lock({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
     try {
       assertTierSetEditable(event, slot, this.deps.now());

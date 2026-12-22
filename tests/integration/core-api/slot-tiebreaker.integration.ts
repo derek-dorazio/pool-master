@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideLockScope, BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
@@ -87,7 +87,7 @@ function rootAdmin() {
 function service(now: Date) {
   return calledVia(new SlotTiebreakerService({
     slots: new PrismaSlotTiebreakerRepository(getAppPrisma()),
-    eventLocks: integrationAdapters(getAppPrisma()).sportEventLocks,
+    scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks,
     findings: integrationSyncFindings(),
     domainEvents: testDomainEvents(),
     now: () => now,
@@ -242,7 +242,7 @@ describe('SlotTiebreakerService.refresh', () => {
         saveTiebreakerGames: (writes, followUps) => slots.saveTiebreakerGames(writes, followUps),
       },
       // No lock: the race the event's lock now prevents (#3555), made here to show the guarded write holds without it.
-      eventLocks: { lockEvents: async () => undefined },
+      scopeLocks: { lock: async () => undefined, lockEach: async () => undefined },
       findings: integrationSyncFindings(),
       domainEvents: testDomainEvents(),
       now: () => SATURDAY,
@@ -362,6 +362,31 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     sideNumber,
     sportEventParticipantId: expectDefined(sides.find((side) => side.sideNumber === sideNumber)?.sportEventParticipantId, `side ${String(sideNumber)}`),
     homeAway: sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME,
+  });
+
+  it('makes the rule\'s tiebreaker write wait while a feed\'s write step holds the event for its standing overrides, so both take the one scope lock', async () => {
+    const { event, gameOf, slot } = await week();
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let read: (pid: number) => void = () => undefined;
+    const readUnder = new Promise<number>((resolve) => { read = resolve; });
+
+    // A feed's write step: its read of the event's standing overrides, which takes the event's scope lock itself.
+    const step = asJobUnit(async () => {
+      await integrationAdapters(getAppPrisma()).adminOverrides.standingOverridesToWrite({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id }, [AdminOverrideFact.GAME_KICKOFF]);
+      read(await getAppPrisma().$transaction(async (tx) => (await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`)[0].pid));
+      await released;
+    });
+    const pid = await readUnder;
+
+    const refreshed = service(SUNDAY_EARLY).refresh([event.id]);
+    const waited = await waitedFor(pid, refreshed);
+    release();
+    await step;
+
+    expect(waited).toBe(true);
+    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 
   it('makes a root admin\'s tiebreaker choice of a Game a bracket load is creating wait for the load\'s commit, then store that Game', async () => {
