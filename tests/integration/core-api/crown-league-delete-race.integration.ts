@@ -72,8 +72,8 @@ async function openCupInInactiveLeague() {
 describe('A cup\'s crowning and the delete of its league, at the same moment (#3572)', () => {
   it('crowns the cup and then deletes the league with it, never a deadlock, when the crowning starts first and waits before its standings', async () => {
     const { league, teams, cup, crowning, owner } = await openCupInInactiveLeague();
-    // Another session holds the standings table, so the crowning stops at its insert, holding the
-    // cup it moved and none of the teams the insert names.
+    // Another session holds the standings table, so the crowning stops at its insert holding the
+    // cup it moved (and, with the fix, the league and teams it took first; on main, none of them).
     const holder = holdTransaction(getPrisma(), async (tx) => {
       await tx.$executeRaw`LOCK TABLE "cup_standings" IN ACCESS EXCLUSIVE MODE`;
     });
