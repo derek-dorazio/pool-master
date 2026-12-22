@@ -80,11 +80,12 @@ async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMo
   const kickoff = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Clutch Journey ${randomUUID().slice(0, 8)}`, championshipYear: YEAR });
   await syncLeagueTo(prisma, league.id, 'nfl');
-  const [scoring, stars] = await Promise.all([
+  const [scoring, rating, stars] = await Promise.all([
     prisma.platformScoringProfile.findUniqueOrThrow({ where: { code: SCORING_PROFILE }, select: { id: true } }),
+    prisma.platformRatingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } }),
     prisma.platformTierProfile.findUniqueOrThrow({ where: { code: 'CLUTCH_CARD_STARS' }, select: { id: true } }),
   ]);
-  await prisma.sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: scoring.id, playerPlatformTierProfileId: offered ? stars.id : null } });
+  await prisma.sportLeague.update({ where: { id: league.id }, data: { platformScoringProfileId: scoring.id, platformRatingProfileId: rating.id, playerPlatformTierProfileId: offered ? stars.id : null } });
   const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: YEAR });
   // The semifinals at kickoff and the final a week later, a round in each.
   const { event, eventSlotIds: [semifinalSlotId, finalSlotId] } = await createEventOnRoundSlots(prisma, { ...edition, name: `Playoffs ${randomUUID().slice(0, 8)}`, status: SportEventStatus.SCHEDULED }, [

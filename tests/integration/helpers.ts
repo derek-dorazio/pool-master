@@ -139,9 +139,16 @@ import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { releaseSeasonChampions } from '../support/teardown-writes';
+import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
+
+/** Lets a test boot the real app on a platform with no root admin (#3293); the clean-up removes the admin it makes. */
+export function setIntegrationFirstRootAdminSignIn(suite: string): void {
+  setFirstRootAdminSignIn(suite, INTEGRATION_TEST_EMAIL_DOMAIN);
+}
+
 /**
  * League codes that integration tests insert DIRECTLY with `prisma.league.create`, giving
  * them no membership and therefore no link to a test user.
@@ -1260,6 +1267,8 @@ async function cleanupSportEventParticipantArtifacts(
       },
     },
   });
+  // A field row's overrides restrict its delete (#3499): they go first.
+  await database.adminOverride.deleteMany({ where: { sportEventParticipantId: { in: sportEventParticipantIds } } });
   await database.sportEventParticipant.deleteMany({
     where: {
       id: {
@@ -1374,6 +1383,8 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportEventRoundMatch.deleteMany();
   await prisma.sportEventParticipantStanding.deleteMany();
   await prisma.sportEventSlotParticipantValuation.deleteMany();
+  // A field row's overrides restrict its delete (#3499): they go first.
+  await prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: { not: null } } });
   await prisma.sportEventParticipant.deleteMany();
   await prisma.participantProviderMapping.deleteMany();
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.

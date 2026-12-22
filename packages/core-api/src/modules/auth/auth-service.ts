@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
-import { readJwtSecret } from '../../core/config';
+import { FIRST_ROOT_ADMIN_ENV, readJwtSecret, type FirstRootAdmin } from '../../core/config';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
@@ -57,6 +57,8 @@ const REFRESH_TOKEN_EXPIRY_DAYS = 7;
  * set the new one; that is a race, not a stolen token, and it is refused without ending anything.
  */
 const ROTATED_TOKEN_GRACE_MS = 10_000;
+/** The first root admin's name until they change it on their profile. */
+const FIRST_ROOT_ADMIN_NAME = { firstName: 'Root', lastName: 'Admin' } as const;
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -156,6 +158,41 @@ export class AuthService {
     }, 'Registered user account');
 
     return { user, tokens };
+  }
+
+  /**
+   * Makes the platform's first root admin from the sign-in the task was started with (#3293), only
+   * when no active root admin exists; a platform with one is left as it is, and so is every
+   * existing account. Run once at start, in one unit of work. With no root admin and no sign-in
+   * to make one from, or a sign-in whose email or username another account holds, the task does
+   * not start. Answers whether it made one. The password and its hash never reach a log line or an error message.
+   */
+  async makeFirstRootAdmin(firstRootAdmin: FirstRootAdmin | null): Promise<boolean> {
+    if ((await this.users.findActiveRootAdmins()).length > 0) return false;
+    if (firstRootAdmin === null) {
+      throw new Error(`No root admin exists and the first one's sign-in is not set: set ${Object.values(FIRST_ROOT_ADMIN_ENV).join(', ')}.`);
+    }
+    const email = normalizeEmail(firstRootAdmin.email);
+    const username = normalizeUsername(firstRootAdmin.username);
+    const taken = (which: string) => new Error(`No root admin exists, and the first root admin's ${which} belongs to another account, which is never changed: set another.`);
+    if (await this.users.findByIdentifier(email) !== null) throw taken('email');
+    if (username !== email && await this.users.findByIdentifier(username) !== null) throw taken('username');
+    const passwordHash = await bcrypt.hash(firstRootAdmin.password, BCRYPT_ROUNDS);
+    const user = await this.users.create({
+      email,
+      username,
+      firstName: FIRST_ROOT_ADMIN_NAME.firstName,
+      lastName: FIRST_ROOT_ADMIN_NAME.lastName,
+      isRootAdmin: true,
+      authProvider: AuthProvider.EMAIL,
+    }, { passwordHash }).catch(async (error: unknown) => {
+      // Another task starting at the same moment made it first: theirs stands.
+      if (takenKeyOf(error) !== null && (await this.users.findActiveRootAdmins()).length > 0) return null;
+      throw error;
+    });
+    if (user === null) return false;
+    this.logger?.info({ action: 'authService.firstRootAdmin.made', data: { userId: user.id } }, 'Made the first root admin');
+    return true;
   }
 
   /**

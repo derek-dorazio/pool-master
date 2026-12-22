@@ -433,6 +433,8 @@ async function cleanupSportEventParticipantArtifacts(
       },
     },
   });
+  // A field row's overrides restrict its delete (#3499): they go first.
+  await database.adminOverride.deleteMany({ where: { sportEventParticipantId: { in: sportEventParticipantIds } } });
   await database.sportEventParticipant.deleteMany({
     where: {
       id: {

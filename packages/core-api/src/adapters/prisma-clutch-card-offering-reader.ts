@@ -1,6 +1,7 @@
 /**
- * Which sport leagues offer the Clutch Card (#2030): reads each league's profiles and its synced
- * provider's player stats flag, and judges them by `offersClutchCard`, the one rule.
+ * Which sport leagues offer the Clutch Card (#2030): reads each league's scoring, rating and player
+ * tier profiles and its synced provider's player stats flag, and judges them by `offersClutchCard`,
+ * the one rule.
  */
 import type { ClutchCardOfferingReader } from '@poolmaster/shared/db';
 import { ProviderSyncKind, offersClutchCard } from '@poolmaster/shared/domain';
@@ -21,6 +22,7 @@ export class PrismaClutchCardOfferingReader implements ClutchCardOfferingReader 
       select: {
         id: true,
         platformScoringProfileId: true,
+        platformRatingProfileId: true,
         playerPlatformTierProfileId: true,
         syncProviders: kindSyncSelect(ProviderSyncKind.BOX_SCORES, { providerLeague: { select: { provider: { select: { hasPlayerStats: true } } } } }),
       },

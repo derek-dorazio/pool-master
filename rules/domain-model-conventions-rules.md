@@ -1105,6 +1105,14 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      feed sends a new different value. When the feed comes to agree, the override closes.
    - Entering the value the feed already has is refused; nothing is overridden.
    - Removing a fill returns the value to missing.
+   - **A write that drops a row an override holds keeps the row** (#3499, architecture ruling
+     2026-12-22). Before a writer removes rows the feed (or a root admin's seats) no longer names,
+     it asks the one shared function (`rowsHeldByOverrides`) which of them a standing override
+     holds, in one read, and keeps those rows. The run raises the override's feed-disagrees
+     warning, and the rest of the write goes on. A dropped row whose overrides are all closed
+     goes, with them. A deliberate delete (the root admin's removal, an event's delete, test
+     clean-up) removes the row's overrides first, as a named step. The override's key is
+     `ON DELETE RESTRICT`, so a writer that forgets fails loudly instead of losing the entry.
 5. **A tier the system works out from fed data** follows the same rule: an admin's placement
    holds for that one row, and every other row keeps following the feed.
 6. **The API states each action's consequence** (what the value becomes, whether a settled slot

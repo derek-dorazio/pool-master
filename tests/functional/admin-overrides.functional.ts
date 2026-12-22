@@ -21,6 +21,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { dateSyncedSlot, deleteTestSportLeagues } from '../support/test-slots';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
+import { deleteFieldRowsAndOverrides } from '../support/override-held-deletes';
 
 // A root admin's override of a fact the feed also writes (#3281), through the SDK: a kickoff the
 // feed has not sent is filled with a note, Upcoming starts names the override, the override
@@ -32,11 +33,12 @@ const createdParticipantIds: string[] = [];
 
 afterEach(async () => {
   // Its events first: an event's slot holds on to the Season slot the league's cleanup deletes; an
-  // event's field rows (their overrides go with them) and the golfers made for them go before it.
+  // event's field rows, with their overrides (whose key restricts the row's delete, #3499), and the
+  // golfers made for them go before it.
   const ofLeagues = { sportEvent: { sportLeagueId: { in: createdSportLeagueIds } } };
   await getFunctionalPrisma().sportEventRoundMatch.deleteMany({ where: ofLeagues });
   await getFunctionalPrisma().sportEventRound.deleteMany({ where: ofLeagues });
-  await getFunctionalPrisma().sportEventParticipant.deleteMany({ where: ofLeagues });
+  await deleteFieldRowsAndOverrides(getFunctionalPrisma(), ofLeagues);
   await getFunctionalPrisma().participant.deleteMany({ where: { id: { in: createdParticipantIds.splice(0) } } });
   await getFunctionalPrisma().sportEvent.deleteMany({ where: { sportLeagueId: { in: createdSportLeagueIds } } });
   await deleteTestSportLeagues(getFunctionalPrisma(), createdSportLeagueIds.splice(0));

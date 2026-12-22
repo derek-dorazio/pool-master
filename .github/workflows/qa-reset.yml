@@ -1,4 +1,5 @@
-# Wipe QA's database and bring it back to the current image's migrations, with its fixture users.
+# Wipe QA's database and bring it back to the current image's migrations. The API makes the root
+# admin when the next deploy starts it (#3293).
 #
 # #83 specified this and it was never built, which is how plan 147's Season collapse
 # came to refuse on QA with no recovery path: the migration's own header pointed at this workflow
@@ -30,7 +31,6 @@ env:
   CLUSTER: poolmaster-qa-cluster
   TASK_DEFINITION: poolmaster-qa-migrate
   CONTAINER_NAME: migrate
-  FIXTURE_PATH: .github/fixtures/qa-test-users.json
 
 jobs:
   reset:
@@ -48,16 +48,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-
-      - name: Validate fixture file
-        run: |
-          if [ ! -f "$FIXTURE_PATH" ]; then
-            echo "::error::Fixture file not found at $FIXTURE_PATH"
-            exit 1
-          fi
-          jq -e 'type == "array" and length > 0' "$FIXTURE_PATH" > /dev/null \
-            || { echo "::error::Fixture must be a non-empty JSON array"; exit 1; }
-          echo "Fixture contains $(jq 'length' "$FIXTURE_PATH") user(s)."
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v6
@@ -88,15 +78,12 @@ jobs:
           fi
           echo "Resolved QA migrate task definition: $TASK_DEF_ARN"
 
-          FIXTURE_JSON=$(cat "$FIXTURE_PATH")
           OVERRIDES=$(jq -n \
             --arg container "$CONTAINER_NAME" \
-            --arg fixture "$FIXTURE_JSON" \
             '{
               containerOverrides: [{
                 name: $container,
-                command: ["node", "scripts/reset-qa-database.mjs", "--apply", "--confirm-qa-reset"],
-                environment: [{ name: "FIXTURE_JSON", value: $fixture }]
+                command: ["node", "scripts/reset-qa-database.mjs", "--apply", "--confirm-qa-reset"]
               }]
             }')
 
@@ -133,7 +120,7 @@ jobs:
           {
             echo "### QA database reset"
             echo ""
-            echo "QA is wiped, migrated to this image's migrations, and has its fixture users."
+            echo "QA is wiped, migrated to this image's migrations, and has no users yet: deploy main, and the API makes the root admin as it starts."
             echo ""
             echo "QA is still running the previous release. Deploy current main with"
             echo "Actions -> CI -> Run workflow on \`main\`, or re-run the failed jobs of the deploy"

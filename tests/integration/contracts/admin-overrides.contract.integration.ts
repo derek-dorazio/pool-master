@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { AdminOverrideRepository } from '@poolmaster/shared/db';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, ProviderCode, Sport, type AdminOverrideKey } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideSubject, ProviderCode, Sport, type AdminOverrideKey } from '@poolmaster/shared/domain';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
@@ -19,7 +19,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride' | 'open' | 'closeByAdmin'>;
+type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
 
 interface World {
   overrides: FieldRowOverrides;
@@ -73,6 +73,28 @@ describeRepositoryContract<World>(
         const current = world();
         await open(current, rankingOf(current.rows[0]));
         await expect(current.overrides.standingOverridesForFieldRows([], [AdminOverrideFact.FIELD_ROW_RANKING])).resolves.toEqual([]);
+      });
+    });
+
+    describe('AdminOverrideRepository.standingOverridesOn', () => {
+      it('answers every standing override of the named rows of the subject, whatever its fact, and none of another row or a closed one', async () => {
+        const current = world();
+        const [mine, other] = current.rows;
+        const ranking = await open(current, rankingOf(mine));
+        const status = await open(current, statusOf(mine), AdminOverrideKind.CORRECTION);
+        await open(current, rankingOf(other));
+        const closed = await open(current, { fact: AdminOverrideFact.FIELD_ROW_SEED, subjectId: mine });
+        await close(current, closed.id);
+
+        const standing = await current.overrides.standingOverridesOn(AdminOverrideSubject.FIELD_ROW, [mine]);
+
+        expect(standing.map((override) => override.id).sort()).toEqual([ranking.id, status.id].sort());
+      });
+
+      it('answers none for no rows', async () => {
+        const current = world();
+        await open(current, rankingOf(current.rows[0]));
+        await expect(current.overrides.standingOverridesOn(AdminOverrideSubject.FIELD_ROW, [])).resolves.toEqual([]);
       });
     });
 

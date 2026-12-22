@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* global console, process */
 /**
- * Wipe QA's database and bring it back to this image's migrations, with its fixture users.
+ * Wipe QA's database and bring it back to this image's migrations.
  *
  * #83 specified this and it was never built, which is why a refused migration had
  * no recovery: the migration's own header pointed at a workflow that did not exist. plans/147's
@@ -28,16 +28,15 @@
  * Usage:
  *   node scripts/reset-qa-database.mjs [--apply --confirm-qa-reset]
  *
- * Environment: DATABASE_URL. FIXTURE_JSON is passed through to bootstrap-users.mjs, which runs
- * after the reset so QA comes back usable rather than merely empty; without it the reset still
- * happens and the missing users are reported as a warning. Reference data — the GOLF sport row,
+ * Environment: DATABASE_URL. No user is written here: the API makes the root admin from its
+ * FIRST_ROOT_ADMIN_* settings when the next deploy starts it on the empty database (#3293), so
+ * nothing outside the API writes a User row. Reference data — the GOLF sport row,
  * the contest config templates — needs nothing here: it lives in migrations, so re-applying them
  * restores it. See rules/architecture-rules.md on which data goes where.
  */
 
 import { spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { PrismaClient } from '@prisma/client';
 import { compareMigrationState } from './migration-state.mjs';
@@ -59,7 +58,6 @@ Default mode is a read-only report: the migration history, and a row count per t
 Apply mode DESTROYS EVERY ROW in the target database:
   1. prisma migrate reset --force --skip-seed  (drops the schema, re-applies every migration)
   2. verifies the recorded history is exactly this image's migrations, all applied
-  3. runs bootstrap-users.mjs with FIXTURE_JSON so QA has its root admin back
 
 The sport catalog needs nothing here: sports, sport leagues and contest templates are
 reference data, inserted by migrations, so re-applying the migrations restores them.
@@ -71,13 +69,6 @@ Required apply flags:
 Afterwards QA still runs the previous release. Deploy current main (Actions -> CI -> Run
 workflow on main), or re-run the failed jobs of the deploy run whose migrate step failed.
 `);
-}
-
-function runNode(scriptArgs, env = {}) {
-  return spawnSync('node', scriptArgs, {
-    stdio: 'inherit',
-    env: { ...process.env, ...env },
-  });
 }
 
 function runPrisma(argsToRun) {
@@ -192,19 +183,10 @@ async function main() {
     await verifier.$disconnect();
   }
 
-  if (!process.env.FIXTURE_JSON) {
-    console.log('::warning::FIXTURE_JSON was not set, so QA has no users. Run the Create Test Users workflow.');
-  } else {
-    console.log('Restoring fixture users ...');
-    const bootstrap = runNode([join('scripts', 'bootstrap-users.mjs')]);
-    if (bootstrap.status !== 0) {
-      throw new Error('bootstrap-users.mjs failed. QA is migrated but has no users.');
-    }
-  }
-
   console.log(
-    'QA reset complete. QA still runs the previous release: deploy current main (Actions -> CI -> '
-    + 'Run workflow on main), or re-run the failed jobs of the deploy run whose migrate step failed.',
+    'QA reset complete. QA still runs the previous release, and has no users: deploy current main '
+    + '(Actions -> CI -> Run workflow on main), or re-run the failed jobs of the deploy run whose migrate '
+    + 'step failed. The API makes the root admin as it starts (#3293).',
   );
 }
 

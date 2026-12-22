@@ -1,4 +1,5 @@
-import { type SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { EmailConfigSchema } from '@poolmaster/shared/dto';
 import {
   EMAIL_SETTINGS,
@@ -13,10 +14,14 @@ import {
   readMailDeliveryConfig,
   readSesEventsTopicArn,
 } from '../../../packages/core-api/src/modules/email';
+import { TRANSPORT_SEND_LIMIT_MS } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { fakeLogger } from '../../support/fake-logger';
 import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type Mail from 'nodemailer/lib/mailer';
+
+/** A send the sender never cuts off. */
+const NOT_CUT_OFF = new AbortController().signal;
 
 describe('pool-master-7ij mail delivery provider configuration', () => {
   it('selects SMTP for local Mailpit-friendly delivery', () => {
@@ -115,7 +120,7 @@ describe('pool-master-7ij SES mail delivery provider', () => {
         leagueId: 'league-1',
         invitationId: 'invite-1',
       },
-    });
+    }, NOT_CUT_OFF);
 
     expect(result).toEqual({ provider: 'ses', messageId: 'ses-message-1' });
     expect(sentCommands).toHaveLength(1);
@@ -154,13 +159,35 @@ describe('pool-master-7ij SES mail delivery provider', () => {
       text: 'Plain text body',
       html: '<p>HTML body</p>',
       metadata: { templateKey: 'LEAGUE_MEMBER_INVITE' },
-    });
+    }, NOT_CUT_OFF);
 
     await expect(attempt).rejects.toBeInstanceOf(expected);
     await expect(attempt).rejects.toMatchObject({ cause: refusal });
     if (expected === MailDeliveryError) {
       await expect(attempt).rejects.not.toBeInstanceOf(MailDeliveryThrottledError);
     }
+  });
+});
+
+describe('the SES client\'s abort', () => {
+  it('hands SES the sender\'s abort signal, so a send the sender cuts off stops its request', async () => {
+    const signals: AbortSignal[] = [];
+    const provider = new SesMailDeliveryProvider(
+      { provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } },
+      { send: (_command, options) => { signals.push(options.abortSignal); return Promise.resolve({ MessageId: 'ses-1', $metadata: {} }); } },
+    );
+    const cutOff = new AbortController();
+
+    await provider.send({
+      from: { name: 'Office League', address: 'officeleague@qa.example.com' },
+      to: 'member@gmail.com',
+      subject: 'League invitation',
+      text: 'Plain text body',
+      html: '<p>HTML body</p>',
+      metadata: { templateKey: 'LEAGUE_MEMBER_INVITE' },
+    }, cutOff.signal);
+
+    expect(signals).toEqual([cutOff.signal]);
   });
 });
 
@@ -283,7 +310,7 @@ describe('one-click unsubscribe headers', () => {
       html: '<p>HTML body</p>',
       listUnsubscribeUrl: 'https://qa.example.com/api/v1/email/unsubscribe?token=abc',
       metadata: { templateKey: 'CONTEST_ENTRY_COMPLETED' },
-    });
+    }, NOT_CUT_OFF);
 
     expect(sentCommands[0].input.Content?.Simple?.Headers).toEqual([
       { Name: 'List-Unsubscribe', Value: '<https://qa.example.com/api/v1/email/unsubscribe?token=abc>' },
@@ -301,7 +328,7 @@ describe('one-click unsubscribe headers', () => {
       text: 'Plain text body',
       html: '<p>HTML body</p>',
       metadata: { templateKey: 'LEAGUE_MEMBER_INVITE' },
-    });
+    }, NOT_CUT_OFF);
 
     expect(sentCommands[0].input.Content?.Simple).not.toHaveProperty('Headers');
   });
@@ -373,6 +400,33 @@ describe('SMTP mail delivery provider', () => {
 
     await expect(provider.send(message)).rejects.toMatchObject({ cause: refusal });
     await expect(provider.send(message)).rejects.toBeInstanceOf(MailDeliveryError);
+  });
+
+  it('builds its own SES client with one attempt and connection and request limits inside the send limit, so a timed-out send is never retried inside one try', async () => {
+    const provider = new SesMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses', AWS_ACCESS_KEY_ID: 'key', AWS_SECRET_ACCESS_KEY: 'secret' }));
+    const client = provider['client'];
+    if (!(client instanceof SESv2Client)) throw new Error('expected the provider to build its own SES client');
+
+    expect(await client.config.maxAttempts()).toBe(1);
+    // The request handler resolves its options on its first request: one cut off before it is sent.
+    await expect(client.send(new SendEmailCommand({ Content: {} }), { abortSignal: AbortSignal.abort() })).rejects.toThrow();
+    const handler = client.config.requestHandler;
+    if (!(handler instanceof NodeHttpHandler)) throw new Error('expected the SES client to use the Node request handler');
+    const limits = handler.httpHandlerConfigs();
+    expect(limits.connectionTimeout).toBeGreaterThan(0);
+    expect(limits.connectionTimeout).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+    expect(limits.requestTimeout).toBeGreaterThan(0);
+    expect(limits.requestTimeout).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+  });
+
+  it('builds its own SMTP transport with connection, greeting and socket limits inside the send limit, since nodemailer takes no abort signal', () => {
+    const provider = new SmtpMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }));
+    const options = provider['transport'].options as SMTPTransport.Options;
+
+    for (const limit of [options.connectionTimeout, options.greetingTimeout, options.socketTimeout]) {
+      expect(limit).toBeGreaterThan(0);
+      expect(limit).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+    }
   });
 
   it('refuses a provider built without its own settings', () => {

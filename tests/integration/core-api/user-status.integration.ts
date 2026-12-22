@@ -167,3 +167,17 @@ describe('a member\'s own move that read the account before a root admin suspend
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');
   });
 });
+
+describe('an account delete that read the account before it came back to Active', () => {
+  it('keeps the account and refuses the delete with 409 ACCOUNT_STATUS_CHANGED when a root admin set it Active meanwhile', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const member = await createTestUser();
+    await getPrisma().user.update({ where: { id: member.user.id }, data: { status: 'INACTIVE' } });
+    const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'ACTIVE'));
+
+    await expect(asWriteRoute(() => service.deleteUser({ userId: member.user.id, isRootAdmin: false }, member.user.id, member.user.email)))
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+
+    await expect(getPrisma().user.findUnique({ where: { id: member.user.id }, select: { status: true } })).resolves.toEqual({ status: 'ACTIVE' });
+  });
+});
