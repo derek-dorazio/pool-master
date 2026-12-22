@@ -1903,7 +1903,11 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
 }
 
 export class PrismaSportEventSlotParticipantValuationRepository implements SportEventSlotParticipantValuationRepository {
-  constructor(private readonly prisma: Db) {}
+  constructor(private readonly prisma: Db, private readonly locks: Pick<RowLocks, 'sportEvent'>) {}
+
+  async lockEventSets(sportEventId: string): Promise<void> {
+    await this.locks.sportEvent(sportEventId);
+  }
 
   async findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]> {
     return this.findBySlots([sportEventSlotId], setKind);
