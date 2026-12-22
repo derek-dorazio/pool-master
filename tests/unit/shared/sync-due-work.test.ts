@@ -1,10 +1,8 @@
 import {
-  dayOnlyStartDay,
   fieldWindowEventIds,
   isQuietFor,
   isScheduledGameDueForScores,
   isGamePastScoresWindow,
-  MatchStatus,
   StartPrecision,
   isQuietWarningDue,
   isSyncDue,
@@ -68,23 +66,28 @@ describe('fieldWindowEventIds', () => {
 
 describe('playUnderwaySince', () => {
   const timed = (offsetMs: number) => ({ at: at(offsetMs), precision: StartPrecision.DATE_TIME });
-  it("is the earliest kickoff among the event's Games in play, ignoring one with no kickoff", () => {
+  const day = { at: new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate())), precision: StartPrecision.DATE };
+
+  it("is the earliest timed kickoff among the event's Games in play with no recorded start, ignoring one with no kickoff", () => {
     expect(playUnderwaySince([
-      { status: MatchStatus.SCHEDULED, kickoff: timed(-minutes(10)) },
-      { status: MatchStatus.IN_PROGRESS, kickoff: null },
-      { status: MatchStatus.SCHEDULED, kickoff: timed(-minutes(90)) },
+      { kickoff: timed(-minutes(10)), playStartedAt: null },
+      { kickoff: null, playStartedAt: null },
+      { kickoff: timed(-minutes(90)), playStartedAt: null },
     ], 'UTC')).toEqual(at(-minutes(90)));
   });
 
-  it('is null when no Game in play has a kickoff, or there is none', () => {
-    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: null }], 'UTC')).toBeNull();
+  it('is null when no Game in play has a recorded start or a kickoff, or there is none', () => {
+    expect(playUnderwaySince([{ kickoff: null, playStartedAt: null }], 'UTC')).toBeNull();
     expect(playUnderwaySince([], 'UTC')).toBeNull();
   });
 
-  it("reads nothing from a scheduled Game's day-only kickoff, which says only that play may begin that day, and its day's local midnight once the feed has it under way (#3098)", () => {
-    const day = { at: new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate())), precision: StartPrecision.DATE };
-    expect(playUnderwaySince([{ status: MatchStatus.SCHEDULED, kickoff: day }], 'America/New_York')).toBeNull();
-    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: day }], 'America/New_York')).toEqual(dayOnlyStartDay(day.at, 'America/New_York').begins);
+  it("reads a Game's recorded play start before its kickoff: a timed Game that started late is under way from when it started (#3558)", () => {
+    expect(playUnderwaySince([{ kickoff: timed(-minutes(90)), playStartedAt: at(-minutes(20)) }], 'UTC')).toEqual(at(-minutes(20)));
+  });
+
+  it("reads a day-only Game from when its play was recorded as started, never its day's local midnight, and nothing while it has no recorded start (#3558)", () => {
+    expect(playUnderwaySince([{ kickoff: day, playStartedAt: null }], 'America/New_York')).toBeNull();
+    expect(playUnderwaySince([{ kickoff: day, playStartedAt: at(-minutes(5)) }], 'America/New_York')).toEqual(at(-minutes(5)));
   });
 });
 

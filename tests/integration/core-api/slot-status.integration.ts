@@ -2,7 +2,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect } from '@jest/globals';
 import type { MatchStatusWrite, SlotStatusState } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, ContestType, HomeAway, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotWindowStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, HomeAway, MatchStatus, matchStatusMoveTo, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, SlotWindowStatus, Sport, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   PrismaSportEventParticipantRepository,
   PrismaSportEventRepository,
@@ -435,7 +435,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
   it('moveMatchStatus and moveGameStatus asked for no rows answer none and send no statement', async () => {
     const live = { from: [MatchStatus.SCHEDULED], to: MatchStatus.IN_PROGRESS } as const;
 
-    const { result, statements } = await recordStatements(async () => [await moveMatchStatus(getAppPrisma(), [], live), await moveGameStatus(getAppPrisma(), [], live)]);
+    const { result, statements } = await recordStatements(async () => [await moveMatchStatus(getAppPrisma(), [], live), await moveGameStatus(getAppPrisma(), [], live, new Date())]);
 
     expect(result).toEqual([[], []]);
     expect(statements).toEqual([]);
@@ -457,19 +457,65 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const completedAt = new Date('2027-01-10T21:00:00.000Z');
     const mineId = expectDefined(mine, 'game');
 
-    await getAppPrisma().$transaction((tx) => moveGameStatus(tx, [mineId], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }, completedAt));
-    await getAppPrisma().$transaction((tx) => moveGameStatus(tx, [mineId], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }));
+    await getAppPrisma().$transaction((tx) => moveGameStatus(tx, [mineId], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }, null, completedAt));
+    await getAppPrisma().$transaction((tx) => moveGameStatus(tx, [mineId], { from: [MatchStatus.SCHEDULED], to: MatchStatus.COMPLETED }, null));
 
     const games = new Map((await gamesOf(matchIds)).map((game) => [game.id, { status: game.status, completedAt: game.completedAt }]));
     expect(games.get(mineId)).toEqual({ status: MatchStatus.COMPLETED, completedAt });
     expect(games.get(expectDefined(neighbour, 'game'))).toEqual({ status: MatchStatus.SCHEDULED, completedAt: null });
   });
 
+  it('moveGameStatus records play as started on entering IN_PROGRESS, keeps it on a repeat and on to COMPLETED, clears it on a move back to SCHEDULED or POSTPONED, and records the next start anew (#3558)', async () => {
+    const { matchIds } = await week(1);
+    const gameId = expectDefined((await gamesOf(matchIds))[0], 'game').id;
+    const started = new Date('2027-01-10T20:00:00.000Z');
+    const move = (to: MatchStatus, at: Date | null, completedAt?: Date | null) => getAppPrisma().$transaction((tx) => moveGameStatus(tx, [gameId], matchStatusMoveTo(to), at, completedAt));
+    const playStartedAt = async () => (await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId }, select: { playStartedAt: true } })).playStartedAt;
+    const seen: Array<Date | null> = [];
+
+    await move(MatchStatus.IN_PROGRESS, started);
+    seen.push(await playStartedAt());
+    await move(MatchStatus.IN_PROGRESS, new Date('2027-01-10T20:05:00.000Z'));
+    seen.push(await playStartedAt());
+    await move(MatchStatus.COMPLETED, null, new Date('2027-01-10T23:00:00.000Z'));
+    seen.push(await playStartedAt());
+    await move(MatchStatus.SCHEDULED, null, null);
+    seen.push(await playStartedAt());
+    await move(MatchStatus.IN_PROGRESS, new Date('2027-01-11T01:00:00.000Z'));
+    seen.push(await playStartedAt());
+    await move(MatchStatus.POSTPONED, null);
+    seen.push(await playStartedAt());
+
+    expect(seen).toEqual([started, started, started, null, new Date('2027-01-11T01:00:00.000Z'), null]);
+  });
+
+  it('moveGameStatus records no play start for a Game that goes straight from SCHEDULED to COMPLETED, and refuses a move into IN_PROGRESS that names no moment (#3558)', async () => {
+    const { matchIds } = await week(2);
+    const [straight, unnamed] = (await gamesOf(matchIds)).map((game) => game.id);
+
+    await getAppPrisma().$transaction((tx) => moveGameStatus(tx, [expectDefined(straight, 'game')], matchStatusMoveTo(MatchStatus.COMPLETED), new Date(), new Date()));
+    const refused = getAppPrisma().$transaction((tx) => moveGameStatus(tx, [expectDefined(unnamed, 'game')], matchStatusMoveTo(MatchStatus.IN_PROGRESS), null));
+
+    await expect(refused).rejects.toThrow('names its moment');
+    const stateOf = (id: string | undefined) => getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: expectDefined(id, 'game') }, select: { status: true, playStartedAt: true } });
+    expect([await stateOf(straight), await stateOf(unnamed)]).toEqual([
+      { status: MatchStatus.COMPLETED, playStartedAt: null },
+      { status: MatchStatus.SCHEDULED, playStartedAt: null },
+    ]);
+  });
+
+  it('refuses at the database a SCHEDULED Game that holds a play start (#3558)', async () => {
+    const { matchIds } = await week(1);
+    const gameId = expectDefined((await gamesOf(matchIds))[0], 'game').id;
+
+    await expect(getPrisma().sportEventRoundMatchGame.update({ where: { id: gameId }, data: { playStartedAt: new Date() } })).rejects.toThrow(/play_started_at_check/);
+  });
+
   it('[leaves-others] moveGamesWhere moves every Game its filter matches and nothing else, leaving another event\'s Games', async () => {
     const mine = await week(2);
     const other = await week(1);
 
-    const moved = await getAppPrisma().$transaction((tx) => moveGamesWhere(tx, { sportEventId: mine.event.id }, { from: [MatchStatus.SCHEDULED], to: MatchStatus.CANCELLED }));
+    const moved = await getAppPrisma().$transaction((tx) => moveGamesWhere(tx, { sportEventId: mine.event.id }, { from: [MatchStatus.SCHEDULED], to: MatchStatus.CANCELLED }, null));
 
     expect(moved).toHaveLength(2);
     expect((await gamesOf(mine.matchIds)).map((game) => game.status)).toEqual([MatchStatus.CANCELLED, MatchStatus.CANCELLED]);
