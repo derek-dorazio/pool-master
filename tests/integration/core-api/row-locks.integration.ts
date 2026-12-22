@@ -47,7 +47,7 @@ async function seedRows(plan: LeaguePlan, planRenewsAt: Date) {
     select: { id: true },
   });
   const config = await prisma.platformRuntimeConfig.create({ data: { configKey: `row-lock-${suffix}`, configJson: {} }, select: { configKey: true } });
-  return { memberId: member.user.id, leagueId: league.id, contestId: contest.id, entryId: entry.id, sportLeagueId: sportLeague.id, participantId: participant.id, configKey: config.configKey };
+  return { memberId: member.user.id, leagueId: league.id, contestId: contest.id, squadId: squad.id, entryId: entry.id, sportLeagueId: sportLeague.id, participantId: participant.id, configKey: config.configKey };
 }
 
 type Rows = Awaited<ReturnType<typeof seedRows>>;
@@ -61,6 +61,10 @@ const probes = {
   entry: {
     update: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "contest_entries" WHERE id = ${rows.entryId}::uuid FOR UPDATE NOWAIT`,
     keyShare: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "contest_entries" WHERE id = ${rows.entryId}::uuid FOR KEY SHARE NOWAIT`,
+  },
+  squad: {
+    update: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "squads" WHERE id = ${rows.squadId}::uuid FOR NO KEY UPDATE NOWAIT`,
+    keyShare: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "squads" WHERE id = ${rows.squadId}::uuid FOR KEY SHARE NOWAIT`,
   },
   member: {
     update: (rows: Rows) => getPrisma().$queryRaw`SELECT id FROM "users" WHERE id = ${rows.memberId}::uuid FOR NO KEY UPDATE NOWAIT`,
@@ -97,6 +101,7 @@ describe('RowLocks', () => {
     ['contestsAtOnce', 'contest', (taken, rows) => taken.contestsAtOnce([rows.contestId])],
     ['contestEntry', 'entry', (taken, rows) => taken.contestEntry(rows.entryId)],
     ['league', 'league', (taken, rows) => taken.league(rows.leagueId)],
+    ['squadForDelete', 'squad', (taken, rows) => taken.squadForDelete(rows.squadId)],
     ['leaguesRenewingBetween', 'league', (taken) => taken.leaguesRenewingBetween(LeaguePlan.PRO, NOW, new Date(NOW.getTime() + 60 * DAY_MS))],
     ['sportLeague', 'sportLeague', (taken, rows) => taken.sportLeague(rows.sportLeagueId)],
     ['participant', 'participant', (taken, rows) => taken.participant(rows.participantId)],
@@ -118,6 +123,7 @@ describe('RowLocks', () => {
   const forNoKeyUpdate: Array<[string, Probe, Take]> = [
     ['member', 'member', (taken, rows) => taken.member(rows.memberId)],
     ['leagueForMembership', 'league', (taken, rows) => taken.leagueForMembership(rows.leagueId)],
+    ['squadForSeats', 'squad', (taken, rows) => taken.squadForSeats(rows.squadId)],
   ];
 
   it.each(forNoKeyUpdate)('%s holds its row against another writer, and leaves a new row that references it free to be written', async (_name, probe, take) => {
