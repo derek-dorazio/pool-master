@@ -43,6 +43,7 @@ import { SportEventContestService } from '../../../packages/core-api/src/modules
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
+import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
@@ -181,6 +182,7 @@ function fakes() {
     },
     sideLineEntries: { enter: fn([]) },
     kickoffEntries: { enter: fn([]) },
+    golfRoundEntries: { enter: fn(undefined) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -218,6 +220,7 @@ function fakes() {
     matchResults: stubInstance(MatchResultService, services.matchResults),
     sideLineEntries: stubInstance(GameSideLineEntry, services.sideLineEntries),
     kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
+    golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),
@@ -549,12 +552,12 @@ describe('results', () => {
     }
   });
 
-  it('answers one golfer\'s round score edit with that field row only', async () => {
+  it('enters one golfer\'s round as the root admin\'s own entry with its note, and answers that field row only', async () => {
     const { services, handlers } = fakes();
 
-    const reply = await callHandler(handlers.updateGolfRoundScore, stubRequest({ params: { ...roundParams, sportEventParticipantId: 'sep-1' }, body: { strokes: 70 } }));
+    const reply = await callHandler(handlers.updateGolfRoundScore, stubRequest({ params: { ...roundParams, sportEventParticipantId: 'sep-1' }, body: { strokes: 70, note: 'The card was signed for 70.' }, authUser: admin }));
 
-    expect(services.strokePlayResults.updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 2, 'sep-1', { strokes: 70 });
+    expect(services.golfRoundEntries.enter).toHaveBeenCalledWith(EVENT_ID, 2, 'sep-1', { strokes: 70 }, { userId: admin.userId, note: 'The card was signed for 70.' });
     expect(services.field.getEventParticipant).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
     expect(reply.body).toMatchObject({ participant: { id: 'sep-1' } });
   });
@@ -658,7 +661,6 @@ describe('admin result writes on a test event only (#2074)', () => {
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
       [handlers.setEventRoundMatchups, stubRequest({ params: roundParams, body: { matches: [] } })],
       [handlers.applyGolfRoundScores, stubRequest({ params: roundParams, body: { rows: [] } })],
-      [handlers.updateGolfRoundScore, stubRequest({ params: { ...roundParams, sportEventParticipantId: 'sep-1' }, body: { strokes: 70 } })],
       [handlers.applyRaceResults, stubRequest({ params, body: { rows: [] } })],
     ] as const;
     for (const [handler, request] of writes) {
@@ -671,7 +673,7 @@ describe('admin result writes on a test event only (#2074)', () => {
     for (const write of [
       services.bracket.loadBracket, services.bracket.updateMatch, services.bracket.setRoundMatchups,
       services.matchResults.enterResult, services.sideLineEntries.enter, services.matchResults.cancelMatch,
-      services.strokePlayResults.applyRoundScores, services.strokePlayResults.updateRoundScore, services.raceResults.applyResults,
+      services.strokePlayResults.applyRoundScores, services.raceResults.applyResults,
     ]) {
       expect(write).not.toHaveBeenCalled();
     }

@@ -92,6 +92,8 @@ function setup() {
     domainEvents: testDomainEvents(),
     fieldRows: { findByIds },
     field: { writeNumberValue, writeStatus, requireEvent },
+    fieldGames: { findResultsOfGames: jest.fn(async () => []) },
+    strokePlay: { correctRound: jest.fn(async () => undefined) },
   });
   const base: Omit<AdminOverrideRecord, 'where'> = {
     id: 'override-1',

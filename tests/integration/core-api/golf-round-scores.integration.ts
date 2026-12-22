@@ -1,3 +1,4 @@
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { TEST_JOB_START, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -190,7 +191,7 @@ describe('Golf round scores — admin correction surface', () => {
     const { event, round1, rory } = await createField('patch');
     await writeGolfRounds(getPrisma(), event.id, [{ roundNumber: round1.roundNumber, scores: [{ sportEventParticipantId: rory.sep.id, strokes: 68, scoreToPar: -4 }] }]);
 
-    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(event.id, 1, rory.sep.id, { strokes: 70, scoreToPar: -2 });
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(event.id, 1, rory.sep.id, { strokes: 70, scoreToPar: -2 }, TEST_DATA_SOURCE);
 
     await expect(onlyRoundOf(rory.sep.id)).resolves.toMatchObject({ status: 'FINISHED', score: 70, scoreToPar: -2, periodsCompleted: 18 });
     await expect(getPrisma().sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: rory.sep.id } }))
@@ -383,7 +384,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
     const { event, rory } = await createField('thru-only-no-round');
     const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
 
-    await expect(service.updateRoundScore(event.id, 1, rory.sep.id, { thru: 9 }))
+    await expect(service.updateRoundScore(event.id, 1, rory.sep.id, { thru: 9 }, TEST_DATA_SOURCE))
       .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED', statusCode: 422 });
     expect(await roundCount(rory.sep.id)).toBe(0);
     expect(await getPrisma().sportEventParticipantStanding.count({ where: { sportEventParticipantId: rory.sep.id } })).toBe(0);
@@ -570,7 +571,7 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
     await service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })]);
     const seasonSlotId = await slotOf(event.id, SeasonSlotStatus.COMPLETED);
 
-    await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 });
+    await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 }, TEST_DATA_SOURCE);
 
     expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 69, scoreToPar: -3 });
     await expect(raisedFindings(event.id)).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, seasonSlotId }]);
@@ -581,10 +582,10 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
     const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
     const rows = [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })];
     await service.applyRoundScores(event.id, round1.roundNumber, rows);
-    await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 });
+    await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 }, TEST_DATA_SOURCE);
     await slotOf(event.id, SeasonSlotStatus.COMPLETED);
 
-    await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 });
+    await service.updateRoundScore(event.id, round1.roundNumber, rory.sep.id, { strokes: 69, scoreToPar: -3 }, TEST_DATA_SOURCE);
 
     await expect(raisedFindings(event.id)).resolves.toEqual([]);
   });

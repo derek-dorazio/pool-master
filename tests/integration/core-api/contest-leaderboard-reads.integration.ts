@@ -1,3 +1,4 @@
+import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -423,7 +424,7 @@ describe('Contest leaderboard snapshots (#1435)', () => {
   async function setScore(fieldRowId: string, scoreToPar: number) {
     // A correction of the golfer's first round, the second being level: the save works out the standing.
     const { sportEventId } = await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: fieldRowId }, select: { sportEventId: true } });
-    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar });
+    await calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), recordingDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler }).updateRoundScore(sportEventId, 1, fieldRowId, { strokes: 72 + scoreToPar, scoreToPar }, TEST_DATA_SOURCE);
   }
 
   async function liveContest() {

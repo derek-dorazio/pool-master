@@ -220,7 +220,7 @@ describe('SDK Functional: American football', () => {
       cancelEventMatch({ throwOnError: false, client: a, path: matchPath }),
       setEventRoundMatchups({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 2 }, body: { matches: [matchup({ matchNumber: 1, homeSportEventParticipantId: seahawks, awaySportEventParticipantId: rowOf('Los Angeles Rams') })] } }),
       applyEventGolfRoundScores({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1 }, body: { rows: [{ participantId: ANY_UUID, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] } }),
-      updateEventParticipantGolfRoundScore({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1, sportEventParticipantId: seahawks }, body: { strokes: 70 } }),
+      updateEventParticipantGolfRoundScore({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1, sportEventParticipantId: seahawks }, body: { strokes: 70, note: null } }),
       applyEventRaceResults({ throwOnError: false, client: a, path: { eventId: event.id }, body: { isOfficial: true, rows: [{ participantId: ANY_UUID, resultStatus: 'FINISHED', finishPosition: 1, startPosition: null }] } }),
       writeEventGameBoxScore({ throwOnError: false, client: a, path: { eventId: event.id, gameId: superBowlGameId }, body: mayeLine }),
     ]);

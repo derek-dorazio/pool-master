@@ -574,7 +574,7 @@ describe('SportLeagueService — event sync', () => {
 
     const preview = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.EVENTS, ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga' });
 
-    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
+    expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE, AdminOverrideFact.STROKE_PLAY_ROUND]);
     expect(preview.overrides).toEqual([
       { adminOverrideId: 'kickoff', fact: AdminOverrideFact.GAME_KICKOFF, where: atGame('game-kickoff'), sportEventName: NAME, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.DIFFERS },
       { adminOverrideId: 'scores', fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: atSide('game-scores', 1), sportEventName: NAME, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },

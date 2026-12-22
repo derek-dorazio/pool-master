@@ -3,6 +3,7 @@
  * fill of a Game's kickoff unless the test says otherwise.
  */
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, type AdminOverrideFactAt, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository } from '@poolmaster/shared/db';
 
 /**
  * What a test changes on an override it builds: any of its own fields, and its fact only together
@@ -43,6 +44,7 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
       return { fact, where: { subject: AdminOverrideSubject.GAME, ...game } };
     case AdminOverrideFact.GAME_PERIOD_SCORES:
     case AdminOverrideFact.GAME_SIDE_SCORE:
+    case AdminOverrideFact.STROKE_PLAY_ROUND:
       return { fact, where: { subject: AdminOverrideSubject.GAME_SIDE, ...game, sideNumber: place.sideNumber ?? 1 } };
     case AdminOverrideFact.FIELD_ROW_RANKING:
     case AdminOverrideFact.FIELD_ROW_SEED:
@@ -51,3 +53,6 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
       return { fact, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId, sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1' } };
   }
 }
+
+/** An override store with no standing override on anything: a write decides as with no admin entry. */
+export const NO_STANDING_OVERRIDES: Pick<AdminOverrideRepository, 'standingOverridesOn'> = { standingOverridesOn: () => Promise.resolve([]) };
