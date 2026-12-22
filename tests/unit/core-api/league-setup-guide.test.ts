@@ -4,12 +4,12 @@
  * is done or a commissioner dismisses it.
  */
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
-import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
+import { LeagueStatus, LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { LeagueSetupGuideService } from '../../../packages/core-api/src/modules/leagues/setup-guide-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 
 const NEW_LEAGUE: LeagueSetupFacts = {
-  isActive: true,
+  status: LeagueStatus.ACTIVE,
   activeMemberCount: 1,
   emailInvitationCount: 0,
   hasJoinLink: false,
@@ -105,7 +105,7 @@ describe('LeagueSetupGuideService', () => {
   });
 
   it('never shows the guide for an inactive league, and refuses to change it there with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
-    const { rows, service } = setup({ isActive: false });
+    const { rows, service } = setup({ status: LeagueStatus.INACTIVE });
     expect((await service.read('league-1')).isShown).toBe(false);
     await expect(service.confirmSettings('league-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     await expect(service.dismiss('league-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });

@@ -155,6 +155,11 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
   seats: { findSeatsForEvent: async () => null },
 };
 
+/** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
+export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
+  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
+};
+
 /** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
 export const UTC_BRACKET_LOCK_RULE: Pick<SportEventBracketServiceDeps, 'seasons'> = {
   seasons: { findEventLockRule: async () => ({ timeZone: 'UTC', profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 } }) },
@@ -834,6 +839,14 @@ export class InMemorySportEvents {
         .map((tier) => tier.tierNumber)])),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])]])),
+      findSlotStartTiming: async (id) => {
+        const event = this.events.find((row) => row.id === id);
+        if (event === undefined) return null;
+        const league = this.sportLeagues.find((candidate) => candidate.id === event.sportLeagueId);
+        const slots = (this.slotsByEvent.get(id) ?? []).map(({ status, startsAt, startsAtPrecision, isTestData }) => ({ status, startsAt, startsAtPrecision, isTestData }));
+        // An event a test places in no stored league reads the zone every league the store adds has.
+        return { timeZone: league?.timeZone ?? 'UTC', slots };
+      },
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
@@ -1419,9 +1432,9 @@ export class InMemorySportEvents {
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
       hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
         && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),
-      findCalledOffRounds: async (sportEventIds) => this.roundRows
-        .filter((round) => sportEventIds.includes(round.sportEventId) && this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED)
-        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber }))
+      findFieldRounds: async (sportEventIds) => this.roundRows
+        .filter((round) => sportEventIds.includes(round.sportEventId))
+        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED }))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);

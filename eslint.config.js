@@ -530,6 +530,7 @@ export default tseslint.config(
           LEAGUE_MEMBERSHIP_STATUS_MOVES: { model: 'leagueMembership', column: 'status', file: 'packages/core-api/src/adapters/prisma-league-membership-repository.ts' },
           SQUAD_MEMBERSHIP_STATUS_MOVES: { model: 'squadMembership', column: 'status', file: 'packages/core-api/src/adapters/prisma-squad-membership-repository.ts' },
           SQUAD_STATUS_MOVES: { model: 'squad', column: 'status', file: 'packages/core-api/src/adapters/prisma-squad-repository.ts' },
+          LEAGUE_STATUS_MOVES: { model: 'league', column: 'status', file: 'packages/core-api/src/adapters/prisma-league-repository.ts' },
           LEAGUE_INVITATION_STATUS_MOVES: { model: 'leagueInvitation', column: 'status', file: 'packages/core-api/src/adapters/prisma-league-invitation-repository.ts' },
           SQUAD_OWNER_INVITATION_STATUS_MOVES: { model: 'squadOwnerInvitation', column: 'status', file: 'packages/core-api/src/adapters/prisma-squad-owner-invitation-repository.ts' },
           ADMIN_OVERRIDE_STATUS_MOVES: { model: 'adminOverride', column: 'status', file: 'packages/core-api/src/adapters/prisma-admin-override-repository.ts' },

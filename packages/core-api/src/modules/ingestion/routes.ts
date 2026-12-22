@@ -96,7 +96,8 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       description: 'The Providers page\'s edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. '
         + '404 PROVIDER_NOT_FOUND when there is no such Provider row. '
         + '422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider\'s signing secret is not set in this environment. '
-        + '422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only.',
+        + '422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. '
+        + '409 PROVIDER_CLUTCH_CARD_RUNNING when hasPlayerStats is false while a sport league whose box scores sync reads the provider has a Clutch Card not yet finished, which would then score, rate and tier nothing: the message names each league and its contests, and nothing is saved. Root admin only.',
       operationId: 'updateProviderSettings',
       params: { type: 'object', required: ['providerId'], properties: { providerId: { type: 'string', format: 'uuid', description: 'The Provider row (ProviderSettingsDto.id).' } } },
       body: schemaRef('UpdateProviderRequest'),

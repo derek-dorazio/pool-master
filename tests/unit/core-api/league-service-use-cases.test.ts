@@ -1,6 +1,6 @@
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { expect } from '@jest/globals';
-import {
+import { LeagueStatus,
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
@@ -72,7 +72,7 @@ describe('LeagueService — creating a league', () => {
       leagueCode: 'OFFICE',
     });
 
-    expect(league).toMatchObject({ leagueCode: 'OFFICE', isActive: true, iconKey: LeagueIconKey.TROPHY });
+    expect(league).toMatchObject({ leagueCode: 'OFFICE', status: LeagueStatus.ACTIVE, iconKey: LeagueIconKey.TROPHY });
     expect(membership).toMatchObject({ role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
     const squadMembership = world.squadMembershipOf(league.id, creator.id);
     expect(squadMembership?.status).toBe(SquadMembershipStatus.ACTIVE);
@@ -194,17 +194,45 @@ describe('LeagueService — lifecycle', () => {
     const league = world.addLeague();
     const service = serviceFor(world);
 
-    await expect(service.inactivateLeague(league.id)).resolves.toMatchObject({ isActive: false });
+    await expect(service.inactivateLeague(league.id)).resolves.toMatchObject({ status: LeagueStatus.INACTIVE });
     await expect(service.inactivateLeague(league.id)).rejects.toMatchObject({ code: 'LEAGUE_ALREADY_INACTIVE' });
   });
 
   it('reactivates an inactive league and refuses activating an active one with LEAGUE_ALREADY_ACTIVE', async () => {
     const world = inMemoryLeagueWorld();
-    const league = world.addLeague({ isActive: false });
+    const league = world.addLeague({ status: LeagueStatus.INACTIVE });
     const service = serviceFor(world);
 
-    await expect(service.activateLeague(league.id)).resolves.toMatchObject({ isActive: true });
+    await expect(service.activateLeague(league.id)).resolves.toMatchObject({ status: LeagueStatus.ACTIVE });
     await expect(service.activateLeague(league.id)).rejects.toMatchObject({ code: 'LEAGUE_ALREADY_ACTIVE' });
+  });
+
+  it('answers LEAGUE_ALREADY_INACTIVE when another inactivation wins between its read and its move', async () => {
+    const world = inMemoryLeagueWorld();
+    const league = world.addLeague();
+    const move = world.leagues.inactivate.bind(world.leagues);
+    // The other request's move lands just before this one's.
+    world.leagues.inactivate = async (id) => { await move(id); return move(id); };
+
+    await expect(serviceFor(world).inactivateLeague(league.id)).rejects.toMatchObject({ code: 'LEAGUE_ALREADY_INACTIVE' });
+    await expect(world.leagues.findById(league.id)).resolves.toMatchObject({ status: LeagueStatus.INACTIVE });
+  });
+
+  it('answers LEAGUE_ALREADY_ACTIVE when another activation wins between its read and its move', async () => {
+    const world = inMemoryLeagueWorld();
+    const league = world.addLeague({ status: LeagueStatus.INACTIVE });
+    const move = world.leagues.activate.bind(world.leagues);
+    world.leagues.activate = async (id) => { await move(id); return move(id); };
+
+    await expect(serviceFor(world).activateLeague(league.id)).rejects.toMatchObject({ code: 'LEAGUE_ALREADY_ACTIVE' });
+  });
+
+  it('answers 404 LEAGUE_NOT_FOUND when the league is deleted between its read and its move', async () => {
+    const world = inMemoryLeagueWorld();
+    const league = world.addLeague({ status: LeagueStatus.INACTIVE });
+    world.leagues.activate = async (id) => { world.tables.leagues.remove(id); return null; };
+
+    await expect(serviceFor(world).activateLeague(league.id)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it.each([
@@ -251,7 +279,7 @@ describe('LeagueService — editing details and icon', () => {
 
   it('refuses edits on an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, leaving name and icon unchanged', async () => {
     const world = inMemoryLeagueWorld();
-    const league = world.addLeague({ name: 'Frozen', isActive: false, iconKey: LeagueIconKey.TROPHY });
+    const league = world.addLeague({ name: 'Frozen', status: LeagueStatus.INACTIVE, iconKey: LeagueIconKey.TROPHY });
     const service = serviceFor(world);
 
     await expect(service.updateLeagueDetails(league.id, { name: 'Thawed', iconKey: LeagueIconKey.SOCCER_BALL }))
@@ -379,7 +407,7 @@ describe('LeagueService — championship settings', () => {
 
   it('refuses championship settings on an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
     const world = inMemoryLeagueWorld();
-    const league = world.addLeague({ isActive: false, cupName: 'Frozen Cup' });
+    const league = world.addLeague({ status: LeagueStatus.INACTIVE, cupName: 'Frozen Cup' });
 
     await expect(serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'Thawed Cup' }), ALL_FEATURES))
       .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
@@ -398,7 +426,7 @@ describe('LeagueService — permanent delete', () => {
 
   it('refuses a confirmation that differs from the league code, even only by case', async () => {
     const world = inMemoryLeagueWorld();
-    const league = world.addLeague({ leagueCode: 'GONE', isActive: false });
+    const league = world.addLeague({ leagueCode: 'GONE', status: LeagueStatus.INACTIVE });
 
     await expect(serviceFor(world).deleteInactiveLeague(league.id, 'gone'))
       .rejects.toMatchObject({ code: 'LEAGUE_DELETE_CONFIRMATION_MISMATCH' });

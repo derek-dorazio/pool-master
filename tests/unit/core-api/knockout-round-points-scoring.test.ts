@@ -26,7 +26,7 @@ import { bracketRoundSlots, roundSlot, weekRoundSlot } from '../../support/round
 // contest's points per win, round multiplier and upset bonus per seed, and when a team is left unscored.
 
 const family = getScoringFamilyModule(ScoringFamily.HEAD_TO_HEAD);
-const TOURNAMENT: FieldScoringEvent = { sport: Sport.BASKETBALL, ...sportPlay(Sport.BASKETBALL), roundCount: 2, cancelledRoundNumbers: [], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] };
+const TOURNAMENT: FieldScoringEvent = { sport: Sport.BASKETBALL, ...sportPlay(Sport.BASKETBALL), rounds: [{ roundNumber: 1, calledOff: false }, { roundNumber: 2, calledOff: false }], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] };
 /** One point for a first-round win, multiplied by `roundMultiplier` each round after, with `upsetBonusPerSeed` per seed of difference. */
 function knockout(roundMultiplier = 2, upsetBonusPerSeed = 0): ContestScoringSettings {
   return { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier, upsetBonusPerSeed } };

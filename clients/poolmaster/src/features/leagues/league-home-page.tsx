@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router';
-import { PlanFeature } from '@poolmaster/contract';
+import { PlanFeature, LeagueStatus } from '@poolmaster/contract';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
 import {
@@ -73,7 +73,7 @@ export function LeagueHomePage() {
 
   return (
     <section className="space-y-6" data-testid="league-home">
-      {!league.isActive ? (
+      {league.status !== LeagueStatus.ACTIVE ? (
         <Notice data-testid="league-inactive-banner" title={displayString('page.leagues.homeThisLeagueIs')} tone="warning">
           <p>{displayString('page.leagues.homeYouCanStill')}</p>
         </Notice>

@@ -1401,6 +1401,8 @@ export const ProviderSyncFindingReason = {
   GAME_AMBIGUOUS_ON_DAY: 'GAME_AMBIGUOUS_ON_DAY',
   /** A game a root admin confirmed on a slot whose Game the re-map did not match. */
   SLOT_GAME_NOT_MATCHED: 'SLOT_GAME_NOT_MATCHED',
+  /** Rounds of a completed event the feed neither scored nor called off; the finding's `reasonCount` says how many (#3523). */
+  ROUNDS_NOT_SCORED: 'ROUNDS_NOT_SCORED',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1422,6 +1424,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.GAME_NONE_ON_DAY]: 14,
   [ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY]: 15,
   [ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED]: 16,
+  [ProviderSyncFindingReason.ROUNDS_NOT_SCORED]: 17,
 });
 
 /**
@@ -1919,6 +1922,18 @@ export const ProviderSyncFindingKind = {
    */
   PROVIDER_LOAD_OVERDUE: 'PROVIDER_LOAD_OVERDUE',
   /**
+   * A completed event played in FIELD rounds (a golf tournament, a race meeting) with a round the
+   * feed neither scored nor called off (#3523): its FIELD Match is not COMPLETED or CANCELLED, or it
+   * has none. Contest scoring counts such a round for nobody (#2384), so the board may be missing a
+   * round. WARNING, one per event and Season slot, its `reason` ROUNDS_NOT_SCORED with how many
+   * such rounds in `reasonCount`. Raised by the findings check for events still within their
+   * provider's correction window; the feed scoring or calling off the last of them resolves it in
+   * that write, and the check resolves the rest of the events it reads. Past the window the feed's
+   * scores are refused and a root admin's round entry is test-event only (until the override of
+   * field round results lands), so a root admin waives or resolves it.
+   */
+  EVENT_ROUND_NOT_SCORED: 'EVENT_ROUND_NOT_SCORED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -2350,6 +2365,8 @@ export const SyncProviderChangeBlocker = {
   OPEN_ERROR_FINDINGS: 'OPEN_ERROR_FINDINGS',
   /** A ranked pick'em not yet final needs a poll the new provider league does not rank far enough. */
   RANKED_POLL_TOO_SHORT: 'RANKED_POLL_TOO_SHORT',
+  /** A Clutch Card not yet final needs player stats the league would no longer get: let it finish, or keep a provider that sends them (#3536). */
+  CLUTCH_CARD_RUNNING: 'CLUTCH_CARD_RUNNING',
 } as const;
 export type SyncProviderChangeBlocker = (typeof SyncProviderChangeBlocker)[keyof typeof SyncProviderChangeBlocker];
 /** The order the values are declared in. */
@@ -2357,6 +2374,7 @@ export const SyncProviderChangeBlockerOrder = explicitOrder<SyncProviderChangeBl
   [SyncProviderChangeBlocker.REMAP_NOT_FINISHED]: 0,
   [SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS]: 1,
   [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT]: 2,
+  [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING]: 3,
 });
 
 /**
@@ -2972,6 +2990,18 @@ export type SquadStatus = (typeof SquadStatus)[keyof typeof SquadStatus];
 export const SquadStatusOrder = explicitOrder<SquadStatus>({
   [SquadStatus.ACTIVE]: 0,
   [SquadStatus.INACTIVE]: 1,
+});
+
+/** A league's own lifecycle (#3024): INACTIVE once a commissioner or root admin inactivates it, the step before a delete. */
+export const LeagueStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+export type LeagueStatus = (typeof LeagueStatus)[keyof typeof LeagueStatus];
+/** The order the values are declared in. */
+export const LeagueStatusOrder = explicitOrder<LeagueStatus>({
+  [LeagueStatus.ACTIVE]: 0,
+  [LeagueStatus.INACTIVE]: 1,
 });
 
 /** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */

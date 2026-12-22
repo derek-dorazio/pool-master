@@ -41,7 +41,7 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   },
   {
     table: 'leagues',
-    sqlIncludes: 'FROM "public"."leagues" WHERE "public"."leagues"."is_active" = $? ORDER BY',
+    sqlIncludes: 'FROM "public"."leagues" WHERE "public"."leagues"."status" = CAST($?::text AS "public"."PrismaLeagueStatus") ORDER BY',
     reason: 'The commissioner notices tell every active league of a due event, so they read every active league, and only when an event email is due; '
       + 'no screen calls it (#1313). The lifecycle sweep test sends it (#1303).',
   },

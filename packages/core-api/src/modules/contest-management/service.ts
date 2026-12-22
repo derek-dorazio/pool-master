@@ -760,10 +760,10 @@ export class ContestManagementService {
    */
   /**
    * An inactive league is read-only (#2692): a contest's setup changes nothing there. Read from the
-   * contest as loaded (`leagueIsActive`), so the check costs no query.
+   * contest as loaded (`leagueStatus`), so the check costs no query.
    */
-  private assertLeagueWritable(contest: Pick<Contest, 'id' | 'leagueId' | 'leagueIsActive'>): void {
-    if (!isLeagueReadOnly({ isActive: contest.leagueIsActive })) return;
+  private assertLeagueWritable(contest: Pick<Contest, 'id' | 'leagueId' | 'leagueStatus'>): void {
+    if (!isLeagueReadOnly({ status: contest.leagueStatus })) return;
     this.logger.warn({ leagueId: contest.leagueId, contestId: contest.id }, 'contest management refused a change in an inactive league');
     throw new ContestManagementError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode);
   }

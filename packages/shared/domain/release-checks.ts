@@ -61,6 +61,23 @@ function slotToStartNext<Slot extends SeasonSlotStartTiming>(
   return soonest;
 }
 
+/**
+ * Whether some slot of the event is still to start (#3278): not cancelled, and not due by the one
+ * rule (`isSeasonSlotDue`), so a contest could still be made on it. Unlike `slotToStartNext`, a
+ * slot with no start yet counts: it is not due, it only has no date to give. A day-only slot whose
+ * day has begun in the sport league's time zone is due, so it is not left to start even while its
+ * play has not begun. An event with none left can take no contest any more, so a release serves
+ * nothing and the field sync does not tier or price it.
+ */
+export function hasSlotLeftToStart(
+  slots: readonly SeasonSlotStartTiming[],
+  event: { status: SportEventStatus; startDate: Date | string | null },
+  timeZone: string,
+  now: Date,
+): boolean {
+  return slots.some((slot) => slot.status !== SeasonSlotStatus.CANCELLED && !isSeasonSlotDue(slot, event, timeZone, now));
+}
+
 /** When the event's next slot still to start (`slotToStartNext`) is due, in the sport league's time zone, or null when none is ahead. */
 export function nextSlotToStart(
   slots: readonly SeasonSlotStartTiming[],

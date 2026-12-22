@@ -867,7 +867,7 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   holds no such relation (a row of columns, a `*Many` input); a tabled model's delegate is never
   kept in a variable, passed on or reached by a computed key outside its owner. Contest, contest
   entry slot, sport event, Season slot, Season competition and phase, Match and Game, account,
-  league and squad membership, team (squad), league and team-owner invitation, championship
+  league, league and squad membership, team (squad), league and team-owner invitation, championship
   year, cup, background job, email message and provider sync run status are held this way (a
   job's or an email's claim takes the rows `FOR UPDATE SKIP LOCKED` and then moves them by a
   guarded write in the same transaction). A team's moves are two named port methods sharing one
@@ -876,7 +876,11 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   seats and its status take the team's row lock (`RowLocks.squadForSeats`) in the adapter that writes
   them, so an active seat is only ever on an active team: each seat writer answers the team's
   status its lock read, and services seat and unseat owners only through `seatOwner` and
-  `endSeat` (`modules/squads/owner-membership.ts`) (#3024). An on/off that one admin action
+  `endSeat` (`modules/squads/owner-membership.ts`) (#3024). A league's moves are `inactivate`
+  and `activate`, each answering null when the league no longer has the status the move starts
+  from; its delete reads the status behind the league's row lock (`RowLocks.league`) and deletes
+  nothing unless it is inactive, so an activation that commits first is never deleted under
+  (#3024). An on/off that one admin action
   moves and nothing follows is not a status: it is a boolean attribute with one named setter
   (`domain-model-conventions-rules.md` §1 *Lifecycle*). A status the feed or a root admin sets gets an any-to-any table and
   the same one writer, whose column writers take the status with the other columns, since every
@@ -973,8 +977,8 @@ when it answers and roll back together when it throws, so no failure leaves half
   read (`RowLocks`), or writes guarded by the value it read, or both go through one owner writer.
   The same holds for a status a write checks before it writes. A read followed by an unconditional
   write is a defect. Where both take locks, they take them in the one order this section states.
-- **Row locks are taken in one order:** sport league, Season, sport event, then league, team,
-  contest. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
+- **Row locks are taken in one order:** provider, sport league, Season, sport event, then league,
+  team, contest. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
   needs two teams takes the lower id first). A unit of work that needs a later lock and then an
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
   lock a unit needs in this order, before its reads. A team's row lock is taken inside its seat
@@ -985,7 +989,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   delete, which must stop new rows naming the team, takes `FOR UPDATE`. The sport league's row is
   held by an edit of the profiles its Clutch Card offer reads (`FOR NO KEY UPDATE`) and by a new
   player-pick contest before it reads that offer (`FOR SHARE`, so creates in one league run
-  together and only an edit waits), first in each unit (#3520). A foreign key takes a lock too: inserting a row takes a key-share lock
+  together and only an edit waits), first in each unit (#3520). The Clutch Card offer also reads its box scores provider's player stats flag,
+  so the provider comes first (#3536), at these strengths: a reader of the flag (a change of the
+  provider a league's box scores sync reads) holds the provider's row `FOR SHARE`, so two such
+  changes on different leagues run together, then the sport league's `FOR NO KEY UPDATE`; its
+  writer (turning the flag off) holds the provider's row `FOR NO KEY UPDATE`, then every sport
+  league reading its box scores, in id order, `FOR NO KEY UPDATE`. Turning the flag on takes no
+  hold: it can only add the offer. A foreign key takes a lock too: inserting a row takes a key-share lock
   on the row its foreign key names, so a unit that inserts a child under a later lock takes that
   key-share lock itself, first, in this order. A new contest entry takes its team's
   (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the

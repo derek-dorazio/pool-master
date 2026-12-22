@@ -80,10 +80,12 @@ export interface FieldResultsApply {
   cancelUnfinished?: boolean;
 }
 
-/** A round of an event that the feed called off (#3359). */
-export interface CalledOffRound {
+/** One of an event's rounds, as stroke-play scoring reads it (#3523). */
+export interface FieldRound {
   sportEventId: string;
   roundNumber: number;
+  /** The feed called the round off (#3359): its FIELD Match is CANCELLED. */
+  calledOff: boolean;
 }
 
 export interface FieldGameRepository {
@@ -99,12 +101,13 @@ export interface FieldGameRepository {
    */
   hasUndecidedRounds(sportEventId: string): Promise<boolean>;
   /**
-   * The events' rounds the feed called off (#3359), in one read however many events: each Round
-   * whose FIELD Match is CANCELLED (a call-off cancels every round not yet decided, 18.A), by event
-   * then round. None for an event with no FIELD rounds (a bracket's). A round the feed scores
-   * again after the call leaves CANCELLED, and this read, with that write.
+   * The events' rounds (their Round rows, #2008), in one statement however many events, by event
+   * then round (#3523): the rounds a stroke-play event is scored over. Each says whether the feed
+   * called it off (#3359): its FIELD Match is CANCELLED (a call-off cancels every round not yet
+   * decided, 18.A). A round the feed scores again after the call leaves CANCELLED with that write.
+   * A bracket event's rounds are listed too, none called off: its matches are not FIELD.
    */
-  findCalledOffRounds(sportEventIds: readonly string[]): Promise<CalledOffRound[]>;
+  findFieldRounds(sportEventIds: readonly string[]): Promise<FieldRound[]>;
   /**
    * All or none, in one transaction and in a fixed number of statements however big the field: a
    * round's Match and Game are created with its first result, and a competitor new to a round gets

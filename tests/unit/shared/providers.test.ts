@@ -1,4 +1,4 @@
-import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, SportEventStatus, isProviderSyncedEvent, ProviderCode, ProviderSyncKind, ProviderHealthStatus, providerHealthOfRuns } from '@poolmaster/shared/domain';
+import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, eventTakesScores, MatchFormat, SlotKind, SportEventStatus, isProviderSyncedEvent, ProviderCode, ProviderSyncKind, ProviderHealthStatus, providerHealthOfRuns } from '@poolmaster/shared/domain';
 import { reg } from '../../support/provider-places';
 
 describe('where a synced event is read at its provider (#2004, #2338, #3288)', () => {
@@ -66,7 +66,8 @@ describe('the id a sync asks its provider by (#2338)', () => {
 describe('the sync kinds a root admin can run on an event now (#2234)', () => {
   const now = new Date('2026-12-02T12:00:00.000Z');
   const endedAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
-  const synced = { syncProviderCode: ProviderCode.BALLDONTLIE, syncCorrectionHours: 72, endDate: endedAgo(1) };
+  const knockout = [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }];
+  const synced = { syncProviderCode: ProviderCode.BALLDONTLIE, syncCorrectionHours: 72, endDate: endedAgo(1), slotDefinitions: knockout };
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
@@ -74,7 +75,7 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     [SportEventStatus.IN_PROGRESS, ['FIELD', 'SCORES']],
     [SportEventStatus.COMPLETED, ['FIELD', 'SCORES']],
     [SportEventStatus.CANCELLED, []],
-  ])('a synced %s event an hour past its end runs %j: its field from draft to completed, its scores once scheduled, since a first score is what starts it, in play, and completed within its correction window (#2618, #2640)', (status, kinds) => {
+  ])('a synced %s knockout event an hour past its end runs %j: its field from draft to completed, its scores once scheduled, since a first score is what starts it, in play, and completed within its correction window (#2618, #2640)', (status, kinds) => {
     expect(eventSyncKindsOf({ ...synced, status }, now)).toEqual(kinds);
   });
 
@@ -91,7 +92,44 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
   });
 
   it('an event no provider syncs, such as a test event, runs no sync kind even in play', () => {
-    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS }, now)).toEqual([]);
+    expect(eventSyncKindsOf({ status: SportEventStatus.IN_PROGRESS, slotDefinitions: knockout }, now)).toEqual([]);
+  });
+
+  it('a synced draft week of games runs its scores sync as well as its field (#3278), so a root admin can read a rating week\'s finals', () => {
+    expect(eventSyncKindsOf({ ...synced, status: SportEventStatus.DRAFT, slotDefinitions: [{ slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD }] }, now)).toEqual(['FIELD', 'SCORES']);
+  });
+});
+
+describe('whether an event takes its feed\'s scores (#3278)', () => {
+  const now = new Date('2026-12-02T12:00:00.000Z');
+  const week = { slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD };
+  const groupMatchday = week;
+  const round = { slotKind: SlotKind.QUARTERFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD };
+  const golfRound = { slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD };
+  const draft = (slotDefinitions: ReadonlyArray<{ slotKind: SlotKind; matchFormat: MatchFormat }>) => eventTakesScores({ status: SportEventStatus.DRAFT, slotDefinitions }, now);
+
+  it('takes them on a draft of one week of games, whose pairings are the feed\'s own games', () => {
+    expect(draft([week])).toBe(true);
+  });
+
+  it('takes none on a draft with a knockout round, whose bracket can still change before release', () => {
+    expect(draft([round])).toBe(false);
+  });
+
+  it('takes none on a draft played as a field, such as a golf tournament', () => {
+    expect(draft([golfRound])).toBe(false);
+  });
+
+  it('takes none on a draft that covers no slot', () => {
+    expect(draft([])).toBe(false);
+  });
+
+  it('takes none on a tournament draft of group matchdays and knockout rounds in one event', () => {
+    expect(draft([groupMatchday, round])).toBe(false);
+  });
+
+  it('takes them on a released knockout event whatever its slots, as before', () => {
+    expect(eventTakesScores({ status: SportEventStatus.SCHEDULED, slotDefinitions: [round] }, now)).toBe(true);
   });
 });
 

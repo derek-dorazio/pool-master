@@ -198,6 +198,12 @@ const SyncProviderChangeRankedContestDtoSchema = z.object({
   rankedTopN: z.number().int().min(1).describe('How many ranked teams its games count.'),
 }).describe('A ranked pick\'em contest not yet final that a provider change would leave waiting for a poll that never comes.');
 
+/** A Clutch Card not yet final that a change would leave with no player stats, ratings or tiers (#3536). */
+const StrandedClutchCardDtoSchema = z.object({
+  contestId: z.uuid().describe('The contest (ContestDto id).'),
+  name: z.string().describe('Its name.'),
+}).describe('A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.');
+
 const SyncProviderChangeDtoSchema = z.object({
   state: z.enum(SyncProviderChangeState).describe('READY: the change can be taken; CHECKING: the re-map onto the new provider league is queued or running; BLOCKED: `blockers` hold it back.'),
   syncKinds: z.array(z.enum(ProviderSyncKind)).describe('The syncs the change writes, in sync kind order.'),
@@ -207,6 +213,7 @@ const SyncProviderChangeDtoSchema = z.object({
   blockers: z.array(z.enum(SyncProviderChangeBlocker)).describe('What holds the change back, each with its fix as its display string; empty unless BLOCKED.'),
   openErrorFindings: z.number().int().nonnegative().describe('The league\'s open ERROR findings, which hold a switch back (OPEN_ERROR_FINDINGS).'),
   strandedRankedContests: z.array(SyncProviderChangeRankedContestDtoSchema).describe('The ranked pick\'em contests not yet final that the new provider league\'s poll cannot cover (blocker RANKED_POLL_TOO_SHORT), by name.'),
+  strandedClutchCards: z.array(StrandedClutchCardDtoSchema).describe('The Clutch Cards not yet final that would lose the player stats they need, the box scores provider sending none after the change (blocker CLUTCH_CARD_RUNNING), by name.'),
   remapOffered: z.boolean().describe('Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now.'),
   overrides: z.array(SyncProviderChangeOverrideDtoSchema).describe('The standing admin overrides of facts a switching sync writes; empty when nothing switches.'),
 }).describe('What a change of the provider some of a sport league\'s syncs read will do, worked out by the same function the change itself is refused by.');

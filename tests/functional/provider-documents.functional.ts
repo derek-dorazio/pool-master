@@ -301,8 +301,9 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     ]);
 
 
-    // Week one is released and takes scores; week two is still a draft. One SCORES document of the
-    // Season's games syncs week one alone, and gives it only its own games' scores.
+    // Week one is released; week two is still a draft, and a draft week of games takes the feed's
+    // scores too (#3278). One SCORES document of the Season's games syncs each week, and gives each
+    // only its own games' scores; week two stays a draft.
     await release(admin.client, made[0].id);
     const final = (providerGameId: string, home: string, away: string, homeScore: number, awayScore: number) => ({ providerGameId, homeTeamExternalId: home, awayTeamExternalId: away, state: 'FINAL' as const, homeScore, awayScore });
     const scoresDocument: ProviderDocumentWire = {
@@ -310,9 +311,10 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
       scores: { category: 'GAME', games: [final('game-1', teamOf('game-1', 0), teamOf('game-1', 1), 24, 17), final('game-5', 't-08', 't-09', 3, 0)] },
     };
 
-    expect(await load(admin.client, league.id, scoresDocument)).toBe(1);
+    expect(await load(admin.client, league.id, scoresDocument)).toBe(2);
     const loadedScores = await sideScores(league.id);
-    expect(loadedScores.map((row) => [row.name, row.score])).toEqual([[teams[0].name, 24], [teams[1].name, 17]]);
+    expect(loadedScores.map((row) => [row.name, row.score])).toEqual([[teams[0].name, 24], [teams[1].name, 17], [teams[8].name, 3], [teams[9].name, 0]]);
+    expect((await database.sportEvent.findUniqueOrThrow({ where: { id: made[1].id }, select: { status: true } })).status).toBe('DRAFT');
 
     await load(admin.client, league.id, scoresDocument);
     expect(await sideScores(league.id)).toEqual(loadedScores);

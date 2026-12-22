@@ -21,7 +21,7 @@ export interface SportEventRoundMatchWrite {
   roundNumber: number;
   matchNumber: number;
   /** Both sides, side 1 and side 2. */
-  sides: readonly MatchSideWrite[];
+  sides: readonly [MatchSideWrite, MatchSideWrite];
   /** Written onto its Game 1 (#2047): a neutral site is the Game's. */
   isNeutralSite: boolean;
   scheduledDate: Date | null;
@@ -59,6 +59,31 @@ export interface FeedMatchWrite extends SportEventRoundMatchWrite {
 export interface FeedBracketWrite {
   providerCode: ProviderCode;
   matches: readonly FeedMatchWrite[];
+}
+
+/**
+ * A match a bracket reload keeps in place (#3500): an override or the slot's tiebreaker choice holds
+ * its Game, and the reload names it again. Its write in the reload carries its own id, so the match,
+ * its Game 1, its sides and their results keep theirs.
+ */
+export interface KeptBracketMatch {
+  /** The match's id, which its write in the reload carries. */
+  id: string;
+  gameOneId: string;
+  /**
+   * Whether its Game 1's kickoff stays as stored: a kickoff override stands on it, so the feed's
+   * kickoff is decided against the override (`decideAutoWrite`) by the sync that loaded the bracket.
+   */
+  keepsKickoff: boolean;
+}
+
+/** What a bracket reload keeps of the stored bracket, and what it removes as named steps (#3500). */
+export interface HeldBracket {
+  kept: readonly KeptBracketMatch[];
+  /** The overrides of the held matches the reload no longer names, removed before their rows. */
+  droppedOverrideIds: readonly string[];
+  /** The slots whose tiebreaker Game the reload no longer names: the game and who chose it are cleared together. */
+  droppedTiebreakerSlotIds: readonly string[];
 }
 
 /** A side's team set, or emptied, by its number. */
@@ -195,9 +220,13 @@ export interface SportEventRoundMatchRepository {
    * (#2007, #2046), all or none. Every round named must exist. Each bracket write takes the
    * background jobs it causes (the event's leaderboard rebuild, #1466) and writes them with it.
    * A feed's write also gives each Game 1 its provider id at the league's mapping, in the same
-   * transaction (#3265); the event's old Games go first, so their ids are free again.
+   * transaction (#3265); the event's old Games go first, so their ids are free again. A match
+   * `held` keeps is written in place, its ids kept, and `held`'s named removals go first (#3500).
+   * The cost is a fixed number of statements, plus about seven for each match an override holds (its
+   * match, its sides emptied where the team changes, then each side, its Game and two side
+   * results, each written in place); never one per match.
    */
-  replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[] | FeedBracketWrite, jobs?: readonly BackgroundJobRequest[], held?: HeldBracket): Promise<void>;
   /**
    * Adds `matches` to the event, each with its two sides and its Game 1, as `replaceBracket` writes
    * them (a feed's Game 1 with its provider id), all or none, leaving every stored match as it is

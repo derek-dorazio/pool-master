@@ -80,7 +80,7 @@ describe('GET /api/v1/customers/leagues', () => {
       leagueCode: running.league.leagueCode,
       name: running.league.name,
       plan: 'PREMIUM',
-      isActive: true,
+      status: 'ACTIVE',
       commissioners: [
         { id: running.later.user.id, name: `Ben ${running.later.user.lastName}` },
         { id: running.first.user.id, name: `Ana ${running.first.user.lastName}` },

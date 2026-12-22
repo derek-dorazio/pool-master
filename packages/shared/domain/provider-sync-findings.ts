@@ -51,7 +51,7 @@ export interface ProviderSyncFindingRaise extends ProviderSyncFindingSubject {
   providerValueName: string | null;
   /** Why it was raised, where its kind alone does not say (#2677); left out, the stored reason stays. */
   reason?: ProviderSyncFindingReason | null;
-  /** How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY); left out with the reason. */
+  /** How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY, ROUNDS_NOT_SCORED); left out with the reason. */
   reasonCount?: number | null;
   /** The run that raised it, kept as the latest (a SYNC_FAILED finding's failed run). */
   syncRunId?: string | null;
@@ -220,6 +220,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE]: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE],
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: [ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL],
   [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
+  [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: [],
 };
 
 /**
@@ -337,6 +338,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.ADMIN_FILL_REPLACED]: ['adminOverrideId'],
   // The sync kind, in syncKind, as SYNC_FAILED names its own.
   [ProviderSyncFindingKind.PROVIDER_LOAD_OVERDUE]: [],
+  // The Season slot whose rounds they are, beside the event.
+  [ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED]: ['seasonSlotId'],
 };
 
 /**

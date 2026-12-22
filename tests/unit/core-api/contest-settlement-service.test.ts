@@ -17,7 +17,7 @@ import type {
   ContestRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   ContestStatus,
   ContestType,
   PickEmMode,
@@ -131,7 +131,7 @@ function world({
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS], coveredSlots: [...coveredSlots], status: ContestStatus.ACTIVE, leagueIsActive, ...(contestType && { contestType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS], coveredSlots: [...coveredSlots], status: ContestStatus.ACTIVE, leagueStatus: leagueIsActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE, ...(contestType && { contestType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);
@@ -243,7 +243,7 @@ function world({
     },
     compositeTotals: { findCompositeTotals: jest.fn().mockResolvedValue(compositeTotals) },
     // No round of the event is called off (#3359); scoring them is contest-leaderboard-reads.test.ts's.
-    fieldGames: { findCalledOffRounds: jest.fn().mockResolvedValue([]) },
+    fieldGames: { findFieldRounds: jest.fn().mockResolvedValue([]) },
     // Golf contests pick no games; a bracket contest's settlement is in bracket-standings.test.ts.
     predictions: { findByEntriesAndEvent: jest.fn().mockResolvedValue([]), findByEntriesAndEvents: jest.fn().mockResolvedValue([]) },
     matches: { findBySportEvent: jest.fn().mockResolvedValue([]), findBySportEvents: jest.fn().mockResolvedValue([]), findByGameId: jest.fn().mockResolvedValue(null) },

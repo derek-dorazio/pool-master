@@ -25,6 +25,8 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  asWriteRoute,
+  integrationAdapters,
 } from '../helpers';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { whileTableRefuses } from '../refused-writes';
@@ -153,7 +155,7 @@ describe('League plans', () => {
 
   it('refuses a plan change on an inactive league with 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', async () => {
     const { commissioner, league } = await createLeague();
-    await getPrisma().league.update({ where: { id: league.id }, data: { isActive: false } });
+    await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
 
     const res = await getApp().inject({
       method: 'PUT',
@@ -663,7 +665,8 @@ describe('League plans', () => {
       await getPrisma().league.update({ where: { id: inWeek.id }, data: { planRenewsAt: at(7) } });
       await getPrisma().league.update({ where: { id: tomorrow.id }, data: { planRenewsAt: at(1), plan: LeaguePlan.PRO } });
       await getPrisma().league.update({ where: { id: free.id }, data: { planRenewsAt: at(2), plan: LeaguePlan.FREE } });
-      await getPrisma().league.update({ where: { id: inactive.id }, data: { planRenewsAt: at(2), isActive: false } });
+      await getPrisma().league.update({ where: { id: inactive.id }, data: { planRenewsAt: at(2) } });
+      await asWriteRoute(() => integrationAdapters().leagues.inactivate(inactive.id));
       await getPrisma().league.update({ where: { id: later.id }, data: { planRenewsAt: at(40) } });
       const mine = new Set([inWeek.id, tomorrow.id, free.id, inactive.id, later.id]);
 

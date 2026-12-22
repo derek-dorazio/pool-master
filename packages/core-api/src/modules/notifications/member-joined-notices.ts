@@ -18,7 +18,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
+import { isActiveLeague, EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
@@ -116,7 +116,7 @@ export class MemberJoinedNotices {
    */
   async tellJoined(leagueId: string, userId: string): Promise<BackgroundJobAnswer> {
     const league = await this.deps.leagues.findById(leagueId);
-    if (!league?.isActive) return DISCARD_BACKGROUND_JOB;
+    if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
     // Before the told read, so a next day job running at the same moment waits for this one (#3526).
     await this.deps.memberships.lockLeague(league.id);
     // The league's memberships say whether this join is one of the day's first three, and then
@@ -152,7 +152,7 @@ export class MemberJoinedNotices {
         this.deps.leagues.findById(leagueId),
         this.deps.memberships.findByLeagues([leagueId]),
       ]);
-      if (!league?.isActive) return DISCARD_BACKGROUND_JOB;
+      if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
       const due = (await untoldJoins(this.deps.email, [{ leagueId, joins: joinsOn(memberships, day) }], day)).at(0);
       if (due === undefined) return DISCARD_BACKGROUND_JOB;
       const notice: JoinNotice = { league, timing: MemberJoinedTiming.NEXT_DAY, joins: due.untold, about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay(day) } };

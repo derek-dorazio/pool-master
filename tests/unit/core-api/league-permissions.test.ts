@@ -1,4 +1,4 @@
-import {
+import { LeagueStatus,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
@@ -710,7 +710,7 @@ describe('the LEAGUE_MEMBER role with the league named by :leagueCode (#2825)', 
 
 describe('requireWritableLeague with the league from the path', () => {
   async function runWriteGate(options: { leagueActive: boolean; signedIn?: boolean }) {
-    const findById = jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', isActive: options.leagueActive }));
+    const findById = jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', status: options.leagueActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE }));
     const hook = requireWritableLeague(fakeLeagueRepo({ findById }), leagueFromPath);
     const reply = createReply();
     await runHook(

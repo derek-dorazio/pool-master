@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { instanceOf } from '@/test/narrow';
-import { LeagueRole } from '@poolmaster/contract';
+import { LeagueRole, LeagueStatus } from '@poolmaster/contract';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import { bindApiMocks } from '@/test/msw-api';
@@ -380,7 +380,7 @@ describe('How to Play', () => {
       signInTo([
         buildLeague({ id: 'office', leagueCode: 'OFFICE', name: 'Office pool' }),
         buildLeague({ id: 'family', leagueCode: 'FAMILY', name: 'Family pool' }),
-        buildLeague({ id: 'old', leagueCode: 'OLD', name: 'Old pool', isActive: false }),
+        buildLeague({ id: 'old', leagueCode: 'OLD', name: 'Old pool', status: LeagueStatus.INACTIVE }),
       ]);
       listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
       renderPage('/how-to-play?sport=football&league=nfl');

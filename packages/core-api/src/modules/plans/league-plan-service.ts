@@ -17,7 +17,7 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
+import { isActiveLeague, giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { mayPickPlan } from './plan-change-preview';
@@ -67,7 +67,7 @@ export class LeaguePlanService {
       logger?.warn({ action: 'leaguePlan.change.notFound', data: { leagueId } }, 'Cannot change the plan of a missing league');
       throw new LeagueNotFoundError(leagueId);
     }
-    if (!league.isActive) {
+    if (!isActiveLeague(league)) {
       logger?.warn({ action: 'leaguePlan.change.readOnlyInactive', data: { leagueId } }, 'Rejected plan change for inactive league');
       throw new LeagueOperationError(
         'Inactive leagues are read-only outside lifecycle actions',

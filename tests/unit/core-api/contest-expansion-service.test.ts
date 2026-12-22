@@ -1,4 +1,4 @@
-import { ContestStatus, LeaguePlan, LeaguePaymentKind } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestStatus, LeaguePlan, LeaguePaymentKind } from '@poolmaster/shared/domain';
 import type { BillingConfig } from '@poolmaster/shared/dto';
 import type { ContestExpansionWrite, ContestExpansionWriteResult } from '@poolmaster/shared/db';
 import { ContestExpansionService } from '../../../packages/core-api/src/modules/billing/contest-expansion-service';
@@ -12,7 +12,7 @@ import { fakeLogger } from '../../support/fake-logger';
 // may give, and what each writes, against fakes of the contest, expansion and entry-window reads.
 
 function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?: BillingConfig; expandedTo?: number | null; raceTo?: number; leagueActive?: boolean } = {}) {
-  const league = buildLeague({ plan: LeaguePlan.FREE, isActive: options.leagueActive ?? true });
+  const league = buildLeague({ plan: LeaguePlan.FREE, status: (options.leagueActive ?? true) ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE });
   const contest = buildContest({ leagueId: league.id, name: 'Masters Pool', status: options.status ?? ContestStatus.OPEN });
   let expandedTo = options.expandedTo ?? null;
   const writes: ContestExpansionWrite[] = [];

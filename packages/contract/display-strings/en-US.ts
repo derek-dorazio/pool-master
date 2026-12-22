@@ -421,6 +421,7 @@ export const enUS = {
       GAME_NONE_ON_DAY: 'No game of its two teams on its day',
       GAME_AMBIGUOUS_ON_DAY: 'More than one game of its two teams on its day',
       SLOT_GAME_NOT_MATCHED: 'The confirmed game\'s Game is not matched',
+      ROUNDS_NOT_SCORED: 'Rounds the feed neither scored nor called off',
     },
     ProviderSyncFindingStatus: {
       OPEN: 'Open',
@@ -518,6 +519,7 @@ export const enUS = {
       FEED_DISAGREES_WITH_OVERRIDE: 'Feed disagrees',
       ADMIN_FILL_REPLACED: 'Replaced your fill',
       PROVIDER_LOAD_OVERDUE: 'Load overdue',
+      EVENT_ROUND_NOT_SCORED: 'Round neither scored nor called off',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
@@ -626,6 +628,7 @@ export const enUS = {
       REMAP_NOT_FINISHED: 'Run re-mapping onto the new provider and let it finish.',
       OPEN_ERROR_FINDINGS: 'Resolve or waive the league\'s open errors in Findings.',
       RANKED_POLL_TOO_SHORT: 'A ranked pick\'em not yet final needs a longer poll than the new provider sends: let it finish, or clear its top N.',
+      CLUTCH_CARD_RUNNING: 'A Clutch Card not yet final needs player stats the new provider does not send: let it finish, or choose a provider that sends them.',
     },
     SyncSwitchOverrideOutcome: {
       FILL_GIVES_WAY_TO_FULL_FEED_VALUE: 'Replaced when the new provider sends a full value',
@@ -888,6 +891,10 @@ export const enUS = {
       INACTIVE: 'Inactive',
     },
     SquadStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+    },
+    LeagueStatus: {
       ACTIVE: 'Active',
       INACTIVE: 'Inactive',
     },
@@ -1647,6 +1654,7 @@ export const enUS = {
     PROVIDER_DOCUMENT_UNREADABLE: 'The last loaded document no longer reads in the current shape. Load it again in the current shape.',
     PROVIDER_LEAGUES_NOT_ADDABLE: 'This provider\'s leagues are the ones its feed reads, so none can be added.',
     PROVIDER_LEAGUE_CODE_TAKEN: 'The provider already has a league with that code.',
+    PROVIDER_CLUTCH_CARD_RUNNING: 'A Clutch Card still running needs this provider\'s player stats, so they stay on until it finishes.',
     PROVIDER_LEAGUE_NOT_FOUND: 'Provider league not found.',
     PROVIDER_LEAGUE_REFUSED: 'The provider refused this league.',
     PROVIDER_LEAGUE_UNKNOWN: 'The provider does not read this league.',
@@ -1726,6 +1734,7 @@ export const enUS = {
     SPORT_EVENT_SLOT_NOT_FOUND: 'This event is not played in that slot.',
     SPORT_EVENT_NOT_READY: 'This event is not ready yet: one of its ready checks no longer passes. Reload it to see which.',
     SPORT_EVENT_NOT_RELEASED: 'This event is not released for contests yet.',
+    SPORT_EVENT_TAKES_NO_SCORES: 'This event takes no more scores: it is cancelled, or past its correction window.',
     SPORT_EVENT_NOT_TEST_DATA: 'Results for this event come only from its data feed. Only a test event takes them by hand.',
     SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',
