@@ -214,7 +214,7 @@ describe('Sport and SportLeague repositories', () => {
     const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'PGA Tour', championshipYear: 2026 });
     const liv = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: 'LIV Golf', championshipYear: 2026 });
-    await sportLeagues.update(liv.id, { isActive: false });
+    await sportLeagues.setActive(liv.id, false);
 
     // Golf's reference leagues (the PGA TOUR its majors template names, #714) survive the cleanup,
     // so only this test's own two are read.
@@ -568,6 +568,23 @@ describe('PrismaSportLeagueRepository.findAll', () => {
   it('[one-sport] lists the named sport\'s leagues and leaves another sport\'s out', async () => {
     const fixture = await leagues();
     expect(fixture.ours(await repository().findAll({ sportId: fixture.golfSportId }))).toEqual([fixture.off, fixture.on]);
+  });
+});
+
+describe('PrismaSportLeagueRepository.setActive', () => {
+  it('[leaves-others] switches the named sport league on or off and answers it, leaving every other sport league as it was', async () => {
+    const prisma = getPrisma();
+    const tag = randomUUID().slice(0, 8);
+    const golf = await golfSport();
+    const target = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Switch ${tag}`, championshipYear: 2026 });
+    const other = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Bystander ${tag}`, championshipYear: 2026 });
+    const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+
+    await expect(repository.setActive(target.id, false)).resolves.toMatchObject({ id: target.id, isActive: false, name: `Switch ${tag}` });
+    await expect(prisma.sportLeague.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ isActive: true });
+
+    await expect(repository.setActive(target.id, true)).resolves.toMatchObject({ id: target.id, isActive: true });
+    await expect(prisma.sportLeague.findUniqueOrThrow({ where: { id: other.id } })).resolves.toMatchObject({ isActive: true, name: `Bystander ${tag}` });
   });
 });
 

@@ -2606,6 +2606,8 @@ model SportLeague {
   /// there. Reference data, set by the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
   timeZone                    String                 @map("time_zone") @db.VarChar(64)
+  /// A root admin's switch, not a lifecycle: nothing else moves it and nothing follows a move
+  /// (#3024). Written only by `SportLeagueRepository.setActive`.
   /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
   isActive                    Boolean                @default(true) @map("is_active")
   /// The tier profile a new event of the sport league is tiered with (#1844): how many tiers it
@@ -3875,7 +3877,8 @@ model EventPage {
   /// Play's Coming up row). Lower comes first.
   /// Source: MIGRATION. Write: ONCE.
   displayOrder                 Int      @map("display_order")
-  /// False retires the page: its URL redirects to `redirectToPageId`, or says it has moved.
+  /// False retires the page: its URL redirects to `redirectToPageId`, or says it has moved. Set by
+  /// its migration; no route writes it (#3024).
   /// Source: MIGRATION. Write: ONCE.
   isActive                     Boolean  @default(true) @map("is_active")
   /// The page a retired page's URL now goes to; null when it has no successor.

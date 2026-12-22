@@ -433,6 +433,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findAll: many(),
     findEventSynced: many(),
     update: echoUpdate(),
+    setActive: jest.fn().mockImplementation(async (id: string, isActive: boolean) => ({ id, isActive })),
     deleteUnlessUsed: jest.fn().mockResolvedValue({ sportEventCount: 0, contestTemplateCount: 0, eventPageCount: 0, cupCount: 0, participantCount: 0 }),
     findFeedSource: one(),
     findSeasonSlateScope: jest.fn().mockResolvedValue({ seasonTypes: [], dateWindow: null }),
