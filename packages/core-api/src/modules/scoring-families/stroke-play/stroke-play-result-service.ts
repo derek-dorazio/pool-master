@@ -26,6 +26,7 @@ import { type ProviderCode,
   latestParticipantRound,
   MatchStatus,
   isMatchDecided,
+  isRoundCalledOff,
   PARTICIPANT_SCORING_DEFINITIONS,
   ParticipantStandingStatus,
   rankSortedScores,
@@ -330,17 +331,32 @@ export class StrokePlayResultService {
     }
     const games = gameWritesOf(changed.map((plan) => plan.write), [...merged.values()], asOf);
 
-    const standingWrites = standingWritesOf(writes, [...merged.values()], standings, asOf);
+    // The feed called the tournament off (18.A): its rounds not yet decided are cancelled, once. The
+    // feed repeats the call on every tick after it; with every round decided there is nothing left.
+    const cancelUnfinished = cancelled
+      && (games.some((game) => !isMatchDecided(game.status)) || await this.deps.fieldGames.hasUndecidedRounds(sportEventId));
+
+    // A called-off round counts for nobody in the standing (#3529), as in contest scoring (#3359).
+    // Each round's FIELD Game status as the write leaves it: a written round takes its new status, a
+    // call-off cancels every round still undecided.
+    const roundStatusBefore = new Map(stored.map((result) => [result.roundNumber, result.gameStatus]));
+    const roundStatusAfter = new Map(roundStatusBefore);
+    for (const game of games) roundStatusAfter.set(game.roundNumber, game.status);
+    if (cancelUnfinished) {
+      for (const [roundNumber, status] of roundStatusAfter) if (!isMatchDecided(status)) roundStatusAfter.set(roundNumber, MatchStatus.CANCELLED);
+    }
+    const calledOffOf = (statuses: ReadonlyMap<number, MatchStatus>): Set<number> => new Set([...statuses].filter(([, status]) => isRoundCalledOff(status)).map(([roundNumber]) => roundNumber));
+    const calledOffBefore = calledOffOf(roundStatusBefore);
+    const calledOff = calledOffOf(roundStatusAfter);
+    // A round called off, or a call-off taken back, moves every golfer's totals, not only those named.
+    const callOffMoved = calledOff.size !== calledOffBefore.size || [...calledOff].some((roundNumber) => !calledOffBefore.has(roundNumber));
+
+    const standingWrites = standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved });
     const standingByEntry = new Map(standings.map((standing) => [standing.sportEventParticipantId, standing]));
     const changedStandings = standingWrites.filter((write) => {
       const before = standingByEntry.get(write.sportEventParticipantId);
       return before === undefined || !sameStanding(before, write);
     });
-
-    // The feed called the tournament off (18.A): its rounds not yet decided are cancelled, once. The
-    // feed repeats the call on every tick after it; with every round decided there is nothing left.
-    const cancelUnfinished = cancelled
-      && (games.some((game) => !isMatchDecided(game.status)) || await this.deps.fieldGames.hasUndecidedRounds(sportEventId));
     const statusMoved = games.length > 0 || feedFinal || cancelUnfinished;
     // A round the feed called off that it now scores leaves CANCELLED, which its slot's lock reads.
     const writtenRounds = new Set(games.map((game) => game.roundNumber));
@@ -576,9 +592,11 @@ function gameWritesOf(changed: readonly RoundWrite[], merged: ReadonlyArray<Fiel
 }
 
 /**
- * Every golfer's standing after the write. A named golfer's totals are the sums of their rounds,
- * and their status is their latest round's when the write names it (a missed cut ELIMINATED, a
- * withdrawal WITHDRAWN); the rest keep theirs.
+ * Every golfer's standing after the write. A named golfer's totals are the sums of their rounds
+ * but those called off (`calledOff`, #3529: a called-off round counts for nobody, as in contest
+ * scoring), and their status is their latest round's when the write names it (a missed cut
+ * ELIMINATED, a withdrawal WITHDRAWN); the rest keep theirs. When the write calls a round off or
+ * takes a call-off back (`everyGolfer`), every golfer with a round is totalled again.
  *
  * Places come from one source per write, chosen by whether the feed states them (#2352). When
  * the write carries the feed's places, each named golfer takes theirs ("T3" when shared), a
@@ -589,11 +607,19 @@ function gameWritesOf(changed: readonly RoundWrite[], merged: ReadonlyArray<Fiel
  * shown as "T3", a withdrawn or cut golfer unranked. Either way it is decided here once per
  * write and no reader re-derives it.
  */
-function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<FieldSideWrite & { roundNumber: number }>, standings: readonly FieldStanding[], asOf: Date): FieldStandingWrite[] {
+function standingWritesOf(
+  writes: readonly RoundWrite[],
+  merged: ReadonlyArray<FieldSideWrite & { roundNumber: number }>,
+  standings: readonly FieldStanding[],
+  asOf: Date,
+  { calledOff, everyGolfer }: { calledOff: ReadonlySet<number>; everyGolfer: boolean },
+): FieldStandingWrite[] {
   const named = new Set(writes.map((write) => write.sportEventParticipantId));
+  const totalled = everyGolfer ? new Set([...named, ...merged.map((result) => result.sportEventParticipantId)]) : named;
   const byEntry = new Map<string, FieldStandingWrite>(standings.map((standing) => [standing.sportEventParticipantId, { ...standing, asOf: standing.asOf ?? asOf }]));
-  for (const entryId of named) {
+  for (const entryId of totalled) {
     const rounds = merged.filter((result) => result.sportEventParticipantId === entryId);
+    const counted = rounds.filter((result) => !calledOff.has(result.roundNumber));
     const latestRound = latestParticipantRound(rounds, (result) => result);
     const latestWrite = writes.find((write) => write.sportEventParticipantId === entryId && write.round.roundNumber === latestRound?.roundNumber);
     const before = byEntry.get(entryId);
@@ -603,8 +629,8 @@ function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<F
       displayPosition: before?.displayPosition ?? null,
       status: latestWrite ? standingStatusOf(latestWrite) : before?.status ?? ParticipantStandingStatus.IN_PROGRESS,
       asOf,
-      total: rounds.reduce((sum, result) => sum + (result.score ?? 0), 0),
-      scoreToPar: rounds.reduce((sum, result) => sum + (result.scoreToPar ?? 0), 0),
+      total: counted.reduce((sum, result) => sum + (result.score ?? 0), 0),
+      scoreToPar: counted.reduce((sum, result) => sum + (result.scoreToPar ?? 0), 0),
     });
   }
   const isOut = (standing: FieldStandingWrite): boolean => (

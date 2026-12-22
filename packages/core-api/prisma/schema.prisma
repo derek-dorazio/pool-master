@@ -5526,11 +5526,13 @@ model SportEventParticipantStanding {
   status                  ParticipantStandingStatus @default(ACTIVE)
   /// Source: COMPUTED (the scoring family's result service: `StrokePlayResultService`, `RaceResultService`, `MatchResultService`). Write: SYNCED.
   asOf                    DateTime?                 @map("as_of") @db.Timestamptz
-  /// The event total the row was ranked on, as the feed sends it (a golfer's strokes); null where
-  /// the scoring family keeps none (a race).
+  /// The event total the row was ranked on, as the feed sends it (a golfer's strokes, summed over
+  /// the rounds not called off: a called-off round counts for nobody, #3529); null where the
+  /// scoring family keeps none (a race).
   /// Source: FEED (the event total) | COMPUTED (the stroke play result service). Write: SYNCED.
   total                   Int?
-  /// The event total against par, as the feed sends it (#2008); null where the family has no par.
+  /// The event total against par, as the feed sends it (#2008), over the same rounds as `total`;
+  /// null where the family has no par.
   /// Source: FEED (the event to-par) | COMPUTED (the stroke play result service). Write: SYNCED.
   scoreToPar              Int?                      @map("score_to_par")
   createdAt               DateTime                  @default(now()) @map("created_at") @db.Timestamptz
