@@ -28,7 +28,7 @@ export class EventDetailWrite {
    * event's GAMES_NOT_SYNCED finding, written with the field (`ProviderGameSlateService.syncGames`);
    * any other failure throws, so neither is written and the sync's run fails, for the next sync to
    * write both. The run's change rows are the field's and the games'; a refused slate is also a
-   * GAMES_NOT_SYNCED warning on the run, with the refusal's code and message, so the run says why
+   * GAMES_NOT_SYNCED warning on the run, with the refusal's typed code (and its message as audit text), so the run says why
    * (#3433). The field's tiers and prices follow in the VALUE_SYNCED_FIELD job written with it.
    */
   async write(detail: SportEventDetail, scope: EventFeedScope): Promise<EventDetailPersisted & { value: { eventsPersisted: number; participantsPersisted: number; sportEventParticipantsPersisted: number } }> {
@@ -41,7 +41,7 @@ export class EventDetailWrite {
         ...persisted,
         writeDiagnostics: mergeSyncWriteDiagnostics([persisted.writeDiagnostics, slate.writeDiagnostics]),
         ...(slate.outcome === 'REFUSED' && {
-          warnings: [{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, message: `The games were refused (${slate.code}): ${slate.message}` }],
+          warnings: [{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: slate.code, message: slate.message }],
         }),
       };
     });

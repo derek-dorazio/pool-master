@@ -22,6 +22,7 @@ import type {
 } from './provider-interface';
 import { supportsProviderPayloadDiagnostics } from './provider-interface';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
+import type { ApiErrorCode } from '@poolmaster/contract';
 import type { LiveScorePersistenceResult } from './score-publisher';
 import { countLiveScoreUpdates } from './live-score-count';
 import { jobDeferredUntilOf } from '../../background-jobs/job-error-type';
@@ -48,7 +49,8 @@ export interface IngestionJobRecord {
   errorLog: IngestionJobErrorLogEntry[];
   providerPayload?: IngestionJobProviderPayload;
   stats?: Record<string, number>;
-  warnings?: IngestionJobWarning[];
+  /** What the run found wrong; empty when nothing was (#3433). */
+  warnings: IngestionJobWarning[];
   /** What the run wrote, row by row (#3283); a failed run wrote nothing it can vouch for, and holds none. */
   writeDiagnostics: SyncWriteDiagnostics;
 }
@@ -57,6 +59,12 @@ export interface IngestionJobRecord {
 export interface IngestionJobWarning {
   /** The finding kind the warning raises (#1999), typed so a renamed kind fails typecheck. */
   code: ProviderSyncFindingKind;
+  /**
+   * The domain refusal behind the warning, when one is (#3433): a refused games slate's
+   * `ApiErrorCode`, such as BRACKET_INVALID. A screen words it from `error.<CODE>`; null otherwise.
+   */
+  reasonCode: ApiErrorCode | null;
+  /** Audit text for logs and root-admin investigation, never shown as the warning's wording. */
   message: string;
 }
 
@@ -206,6 +214,7 @@ export class EventFeedSync {
         warnings: updateCount === 0
           ? [{
               code: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES,
+              reasonCode: null,
               message: 'Provider returned no live-score updates for the requested event.',
             }]
           : [],
@@ -254,6 +263,7 @@ export class EventFeedSync {
           ...(detail.participants.length === 0
             ? [{
                 code: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS,
+                reasonCode: null,
                 message: 'Provider returned event details with no participants.',
               }]
             : []),
@@ -283,6 +293,7 @@ export class EventFeedSync {
       recordsProcessed: 0,
       errors: 0,
       errorLog: [],
+      warnings: [],
       writeDiagnostics: emptySyncWriteDiagnostics(),
     };
 
@@ -410,7 +421,7 @@ function toJobLogPayload(job: IngestionJobRecord): Record<string, unknown> {
     recordsProcessed: job.recordsProcessed,
     errors: job.errors,
     stats: job.stats ?? null,
-    warnings: job.warnings ?? [],
+    warnings: job.warnings,
     startedAt: job.startedAt.toISOString(),
     completedAt: job.completedAt.toISOString(),
   };

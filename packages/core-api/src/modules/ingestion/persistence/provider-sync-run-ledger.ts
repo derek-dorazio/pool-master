@@ -330,7 +330,7 @@ export class ProviderSyncRunLedger {
     const check = EVENT_CHECK_OF_SYNC_KIND[syncRun.kind];
     if (this.findings === undefined || check === undefined || syncRun.sportLeagueId === null || syncRun.sportEventId === null) return;
     const { kind } = check;
-    const found = (job.warnings ?? []).some((warning) => warning.code === kind);
+    const found = job.warnings.some((warning) => warning.code === kind);
     if (found && !check.raisedByRun) return;
     // The run's outcome is already recorded: a findings write that fails is logged, never thrown,
     // so it cannot fail a run that succeeded (as the score publisher's, #2068).
@@ -458,8 +458,8 @@ function toSerializableJob(job: IngestionJobRecord): Record<string, unknown> {
     recordsProcessed: job.recordsProcessed,
     errors: job.errors,
     errorLog: job.errorLog.map((entry) => ({ error: entry.error, at: entry.at.toISOString() })),
-    // What the run found wrong, each with its code and message (#3433): a refused slate says why.
-    warnings: (job.warnings ?? []).map(({ code, message }) => ({ code, message })),
+    // What the run found wrong (#3433): its finding kind, the refusal's code when one is, and audit text.
+    warnings: job.warnings.map(({ code, reasonCode, message }) => ({ code, reasonCode, message })),
   };
 }
 

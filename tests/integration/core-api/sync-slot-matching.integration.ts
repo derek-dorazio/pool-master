@@ -2138,8 +2138,7 @@ describe('the sync jobs run twice over the same feed', () => {
       const rootAdmin = await createTestUser({ displayName: 'Refused Slate Reader', isRootAdmin: true });
       const answer = okBody(await get(`/api/v1/ingestion/sync-runs/${run.id}`, rootAdmin), ProviderSyncRunDetailDtoSchema);
       const warnings = answer.details?.jobPayload?.warnings ?? [];
-      expect(warnings.map((warning) => warning.code)).toEqual([ProviderSyncFindingKind.GAMES_NOT_SYNCED]);
-      expect(warnings[0]?.message).toContain('BRACKET_INVALID');
+      expect(warnings.map(({ code, reasonCode }) => ({ code, reasonCode }))).toEqual([{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: 'BRACKET_INVALID' }]);
     });
 
     it('stores no warning on a run whose slate was taken', async () => {

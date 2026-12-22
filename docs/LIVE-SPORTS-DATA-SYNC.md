@@ -764,9 +764,10 @@ In each field load's unit of work, after the field, `ProviderGameSlateService.sy
 two teams. Nothing loads while a team is missing from the field. A load a domain rule refuses (a
 `SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
 `GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
-load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning naming its
-code and message (#3433), with the run's other warnings in its stored `jobPayload.warnings`, which
-the run's details read (`GET /ingestion/sync-runs/{syncRunId}`) answers; any other failure fails the field sync, writing neither the field nor the
+load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning whose
+`reasonCode` is the refusal's `ApiErrorCode` (#3433; its `message` is audit text only), with the
+run's other warnings in its stored `jobPayload.warnings` (always a list), which the run's details
+read (`GET /ingestion/sync-runs/{syncRunId}`) answers; any other failure fails the field sync, writing neither the field nor the
 games, for the next sync to write both. Spreads stay the admin's. Each round with kickoffs starts
 at its earliest one.
 
