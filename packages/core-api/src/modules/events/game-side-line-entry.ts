@@ -14,7 +14,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import type { MatchResultService, SideLineWrite } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
@@ -85,11 +85,14 @@ export class GameSideLineEntry {
 
 /** The decision of one value, or the refusal of the whole line when the side already holds it. */
 function refusedOrDecided(fact: AdminOverrideFact, decision: AdminEntryDecision): DecidedValue {
-  if (decision.refused === AdminEntryRefusal.REMOVE_TO_RESTORE) {
-    throw new SportEventError(`The ${fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'period scores' : 'final score'} entered are the feed's the standing correction holds out: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409);
-  }
+  const what = fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'period scores' : 'final score';
   if (decision.refused !== null) {
-    throw new SportEventError(`The side already holds that ${fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'set of period scores' : 'final score'}: send only the values that change.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    throw refusalError(decision.refused, {
+      [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError(`The side already holds that ${what}: send only the values that change.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
+      [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError(`The ${what} entered is the feed's the standing correction holds out: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+      // A side's scores may always be corrected.
+      [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`The side's ${what} was refused as fed in full, which a correctable fact never is.`),
+    });
   }
   return { fact, decision };
 }

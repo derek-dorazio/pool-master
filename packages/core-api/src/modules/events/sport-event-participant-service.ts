@@ -62,7 +62,7 @@ import { SportEventError } from './errors';
 import type { EventFieldCache } from './event-field-cache';
 import { EventFieldReader, fieldReadEventOf, type EventFieldReads } from './event-field-reader';
 import { assertTierSetEditable, requireTierSetSlot } from './sport-event-tier-service';
-import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { FIELD_ROW_FACTS, FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
 import { handEntryNeedsNote, handFactSourceOf } from './test-data-source';
@@ -363,12 +363,14 @@ export class SportEventParticipantService implements EventFieldReads {
       }
       // A ranking, seed or odds can be empty, so it has no unstated value.
       const decision = decideAdminEntry(ADMIN_OVERRIDE_FACT_POLICIES[fact], standing.find((override) => override.fact === fact && override.subjectId === entry.rowId) ?? null, entry.stored, entered, null);
-      if (decision.refused === AdminEntryRefusal.FEED_STATES_IT) {
-        throw new SportEventError(`Field row ${entry.rowId}'s ${entry.column} comes from its feed.`, 'FIELD_ROW_VALUE_FROM_FEED', 409);
+      if (decision.refused !== null) {
+        throw refusalError(decision.refused, {
+          [AdminEntryRefusal.FEED_STATES_IT]: () => new SportEventError(`Field row ${entry.rowId}'s ${entry.column} comes from its feed.`, 'FIELD_ROW_VALUE_FROM_FEED', 409),
+          [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${entry.rowId}'s ${entry.column}`),
+          // The save writes only values that change, so an entry is never the value the row holds.
+          [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${entry.rowId}'s ${entry.column} was entered unchanged.`),
+        });
       }
-      if (decision.refused === AdminEntryRefusal.REMOVE_TO_RESTORE) throw removeToRestore(`Field row ${entry.rowId}'s ${entry.column}`);
-      // The save writes only values that change, so an entry is never the value the row holds.
-      if (decision.refused !== null) throw new Error(`Field row ${entry.rowId}'s ${entry.column} was entered unchanged.`);
       return { entry: { ...entry, entered }, decision };
     });
   }
@@ -405,10 +407,15 @@ export class SportEventParticipantService implements EventFieldReads {
     const source = await this.handSourceOf(sportEventId, admin);
     const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: row.id } as const;
     const decision = source.kind === 'ADMIN' ? decideAdminEntry(STATUS, await this.deps.overrides.standingOverride(subject), row.status, toStatus, SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS) : null;
-    // A move back to what removing the standing correction writes is that removal's (#3510).
-    if (decision !== null && decision.refused === AdminEntryRefusal.REMOVE_TO_RESTORE) throw removeToRestore(`Field row ${row.id}'s status`);
-    // A status is always stated, so a move to another one is a correction, or a newer one.
-    if (decision !== null && decision.refused !== null) throw new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as ${decision.refused}.`);
+    if (decision !== null && decision.refused !== null) {
+      throw refusalError(decision.refused, {
+        // A move back to what removing the standing correction writes is that removal's (#3510).
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => removeToRestore(`Field row ${row.id}'s status`),
+        // A move to the row's own status returned above, and a status may always be corrected.
+        [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as the same value.`),
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Field row ${row.id}'s status move to ${toStatus} was refused as fed in full.`),
+      });
+    }
     const consequence = onlyOne(await this.consequencesOf(sportEventId, [toStatus]), 'field row status consequence');
     const at = this.deps.now();
     await this.writeStatus(event, row.id, toStatus, source, at);

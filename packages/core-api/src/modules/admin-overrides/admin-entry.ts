@@ -45,6 +45,14 @@ export type AdminEntryDecision =
     replaced: AdminOverrideStoredValue | null;
   };
 
+/** The error each refusal answers, by one caller: a new refusal does not compile until every caller names its own. */
+export type AdminEntryRefusalErrors = { readonly [Refusal in AdminEntryRefusal]: () => Error };
+
+/** The error a refused entry answers, from the caller's own table of every refusal. */
+export function refusalError(refusal: AdminEntryRefusal, errors: AdminEntryRefusalErrors): Error {
+  return errors[refusal]();
+}
+
 /**
  * What removing a standing override would write (#3510; rules/domain-model-conventions-rules.md §17
  * *A fed value and an admin's override*): the feed's value the override holds out when it holds
