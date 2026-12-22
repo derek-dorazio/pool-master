@@ -5,10 +5,12 @@
  * (`architecture-rules.md` §5: league, team, contest). The expansion takes the league's row before
  * the contest's, so the two take turns. Before, it took the contest first and met the league only
  * at the insert, the opposite order to the delete's, and the two could deadlock. A holder on its
- * own connection fixes which of them waits first.
+ * own connection fixes which of them waits first. The league's row is taken `FOR UPDATE`, so a status
+ * move waits for the expansion or the expansion for it, and the status read under it is the one the
+ * expansion is written under: a commissioner's expansion is refused once an inactivation commits.
  */
 import { randomUUID } from 'node:crypto';
-import { LeaguePaymentKind } from '@poolmaster/shared/domain';
+import { LeaguePaymentKind, LeagueStatus } from '@poolmaster/shared/domain';
 import type { ContestExpansionWrite } from '@poolmaster/shared/db';
 import { PrismaContestExpansionRepository } from '../../../packages/core-api/src/adapters';
 import {
@@ -31,6 +33,7 @@ afterAll(async () => {
 });
 
 const expansions = () => new PrismaContestExpansionRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+/** A root admin's grant, written in a league of any status. */
 const expansionOf = (leagueId: string, contestId: string, payerId: string): ContestExpansionWrite => ({
   contestId,
   leagueId,
@@ -40,6 +43,7 @@ const expansionOf = (leagueId: string, contestId: string, payerId: string): Cont
   amountCents: 0,
   describe: (expandedTo) => `${String(expandedTo ?? 'none')} to 200`,
   grantReason: 'Charity',
+  whileLeagueStatusIn: Object.values(LeagueStatus),
 });
 /** The commissioner's permanent delete of the league, through the real route. */
 const deleteLeague = (leagueId: string, leagueCode: string, headers: Record<string, string>) =>
@@ -96,6 +100,23 @@ describe('A contest\'s expansion and the delete of its league, at the same momen
 
     expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
     expect(expandOutcome).toEqual({ status: 'fulfilled', value: { status: 'leagueGone' } });
+    await expect(getPrisma().leaguePayment.count({ where: { leagueId: league.id } })).resolves.toBe(0);
+  });
+
+  it('refuses a commissioner\'s expansion, writing nothing, when an inactivation of its league commits while the expansion waits for the league', async () => {
+    const { league, contest, payer } = await contestInInactiveLeague();
+    await getPrisma().league.update({ where: { id: league.id }, data: { status: LeagueStatus.ACTIVE } });
+    // The league's inactivation, its status moved and not yet committed.
+    const inactivation = holdTransaction(getPrisma(), async (tx) => {
+      await tx.$executeRaw`UPDATE "leagues" SET status = 'INACTIVE' WHERE id = ${league.id}::uuid`;
+    });
+    const pid = await inactivation.ready;
+
+    const expanded = expansions().expand({ ...expansionOf(league.id, contest.id, payer.id), kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, grantReason: null, whileLeagueStatusIn: [LeagueStatus.ACTIVE] });
+    await waitUntilBlockedThrough(getPrisma(), pid, 1);
+    await inactivation.release();
+
+    await expect(expanded).resolves.toEqual({ status: 'leagueNotIn', leagueStatus: LeagueStatus.INACTIVE });
     await expect(getPrisma().leaguePayment.count({ where: { leagueId: league.id } })).resolves.toBe(0);
   });
 });

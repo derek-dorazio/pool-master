@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { isActiveLeague, ContestStatus, LeaguePaymentKind, type Contest } from '@poolmaster/shared/domain';
+import { isActiveLeague, ContestStatus, LeaguePaymentKind, LeagueStatus, type Contest } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
 import { ContestNotFoundError, type ContestService } from '../contests/service';
@@ -55,14 +55,7 @@ export class ContestExpansionService {
     logger.debug({ action: 'contestExpansion.expand.enter', data: { leagueId, contestId, entriesPerContest } }, 'Expanding contest');
     const contest = await this.requireContest(leagueId, contestId);
     const league = await this.deps.leagues.findById(contest.leagueId);
-    if (!league || !isActiveLeague(league)) {
-      logger.warn({ action: 'contestExpansion.expand.readOnlyInactive', data: { leagueId, contestId } }, 'Refused expansion in an inactive league');
-      throw new ContestExpansionError(
-        'Inactive leagues are read-only outside lifecycle actions',
-        'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
-        400,
-      );
-    }
+    if (!league || !isActiveLeague(league)) this.refuseInactive(leagueId, contestId);
     const state = await this.describe(contest);
     if (state.paymentsEnabled) {
       logger.warn({ action: 'contestExpansion.expand.checkoutUnavailable', data: { contestId } }, 'Refused expansion: payments are on but checkout is not built');
@@ -84,7 +77,7 @@ export class ContestExpansionService {
         409,
       );
     }
-    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, { note: 'free while payments are off', grantReason: null });
+    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, { note: 'free while payments are off', grantReason: null, whileLeagueStatusIn: [LeagueStatus.ACTIVE] });
     logger.info({ action: 'contestExpansion.expand.success', data: { leagueId, contestId, entriesPerContest, userId } }, 'Expanded contest free while payments are off');
     return this.describe(contest);
   }
@@ -105,7 +98,7 @@ export class ContestExpansionService {
       this.refuseNotAbove(contestId, entriesPerContest, state.entriesPerContest);
     }
     // The reason only: the web words it "given free by" the product when it shows the line (#1080).
-    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_GRANT, { note: null, grantReason: reason.trim() });
+    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_GRANT, { note: null, grantReason: reason.trim(), whileLeagueStatusIn: Object.values(LeagueStatus) });
     logger.info({ action: 'contestExpansion.grant.success', data: { leagueId, contestId, entriesPerContest, userId } }, 'Granted contest expansion');
     return this.describe(contest);
   }
@@ -115,7 +108,7 @@ export class ContestExpansionService {
     entriesPerContest: number,
     payerId: string,
     kind: LeaguePaymentKind,
-    line: { note: string | null; grantReason: string | null },
+    line: { note: string | null; grantReason: string | null; whileLeagueStatusIn: readonly LeagueStatus[] },
   ): Promise<void> {
     const note = line.note === null ? '' : `, ${line.note}`;
     const result = await this.deps.expansions.expand({
@@ -129,11 +122,14 @@ export class ContestExpansionService {
         ? `${contest.name}: up to ${entriesPerContest} entries${note}`
         : `${contest.name}: ${expandedTo} to ${entriesPerContest} entries${note}`,
       grantReason: line.grantReason,
+      whileLeagueStatusIn: line.whileLeagueStatusIn,
     });
     if (result.status === 'leagueGone') {
       this.deps.logger.warn({ action: 'contestExpansion.leagueGone', data: { leagueId: contest.leagueId, contestId: contest.id } }, 'The league was deleted before the expansion took its lock');
       throw new ContestNotFoundError(contest.id);
     }
+    // An inactivation committed between the check above and the expansion's lock (#3571).
+    if (result.status === 'leagueNotIn') this.refuseInactive(contest.leagueId, contest.id);
     if (result.status === 'notAbove') {
       this.refuseNotAbove(contest.id, entriesPerContest, result.expandedTo);
     }
@@ -143,6 +139,15 @@ export class ContestExpansionService {
       expandedById: payerId,
       granted: kind === LeaguePaymentKind.CONTEST_EXPANSION_GRANT,
     });
+  }
+
+  private refuseInactive(leagueId: string, contestId: string): never {
+    this.deps.logger.warn({ action: 'contestExpansion.expand.readOnlyInactive', data: { leagueId, contestId } }, 'Refused expansion in an inactive league');
+    throw new ContestExpansionError(
+      'Inactive leagues are read-only outside lifecycle actions',
+      'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
+      400,
+    );
   }
 
   private refuseNotAbove(contestId: string, entriesPerContest: number, cap: number | null): never {
