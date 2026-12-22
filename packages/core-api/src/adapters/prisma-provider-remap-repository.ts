@@ -10,7 +10,7 @@ import { FEED_MAPPING_SELECT, toFeedMapping } from './prisma-sync-provider';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** The rows of `from` whose subject has none at `to`. */
-function lacking<T>(fromRows: readonly T[], toRows: readonly T[], subjectOf: (row: T) => string): T[] {
+function lacking<T>(fromRows: readonly T[], toRows: readonly T[], subjectOf: (row: T) => string | null): T[] {
   const covered = new Set(toRows.map(subjectOf));
   return fromRows.filter((row) => !covered.has(subjectOf(row)));
 }
@@ -83,7 +83,8 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     const mappingIds = [from.id, to.id];
     const sportLeagueId = from.sportLeagueId;
     const [positions, conferences, divisions, seasons, slots, seedGroups, formats, sessionTypes, teams] = await Promise.all([
-      // A position a code names; a feed's spelling of no position is its own, with nothing to carry over.
+      // A position a code names (the database check holds its id set); a feed's spelling of no
+      // position is its own, with nothing to carry over.
       this.prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds }, meaning: PositionProviderCodeMeaning.NAMES_POSITION }, select: { sportLeagueProviderMappingId: true, providerCode: true, sportLeaguePositionId: true } }),
       this.prisma.sportLeagueConferenceProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, conferenceId: true } }),
       this.prisma.sportLeagueConferenceDivisionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, divisionId: true } }),
@@ -97,8 +98,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     const split = <T extends { sportLeagueProviderMappingId: string }>(rows: readonly T[]): [T[], T[]] => [rows.filter((row) => row.sportLeagueProviderMappingId === from.id), rows.filter((row) => row.sportLeagueProviderMappingId === to.id)];
     const missing: RemapMissingMapping[] = [];
     const add = (providerValue: string, reason: ProviderSyncFindingReason, participantId: string | null = null) => missing.push({ providerValue, providerSeasonPlace: null, reason, participantId });
-    const namedPositions = positions.flatMap(({ sportLeaguePositionId, ...row }) => (sportLeaguePositionId === null ? [] : [{ ...row, sportLeaguePositionId }]));
-    for (const row of lacking(...split(namedPositions), (each) => each.sportLeaguePositionId)) add(row.providerCode, ProviderSyncFindingReason.POSITION_NOT_AT_TARGET);
+    for (const row of lacking(...split(positions), (each) => each.sportLeaguePositionId)) add(row.providerCode, ProviderSyncFindingReason.POSITION_NOT_AT_TARGET);
     for (const row of lacking(...split(conferences), (each) => each.conferenceId)) add(row.providerCode, ProviderSyncFindingReason.CONFERENCE_NOT_AT_TARGET);
     for (const row of lacking(...split(divisions), (each) => each.divisionId)) add(row.providerCode, ProviderSyncFindingReason.DIVISION_NOT_AT_TARGET);
     for (const row of lacking(...split(seasons), (each) => each.sportLeagueSeasonId)) add(row.providerSeasonId, ProviderSyncFindingReason.SEASON_NOT_AT_TARGET);
