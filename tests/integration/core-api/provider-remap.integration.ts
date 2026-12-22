@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import {
   AdminOverrideFact,
   AdminOverrideKind,
+  AdminOverrideSubject,
   BackgroundJobType,
   StartPrecision,
   SyncSwitchNewProviderValue,
@@ -52,7 +53,7 @@ import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows } from '../../support/sport-event-rows';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, holdingBackgroundJobs, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, integrationOverrideOffers } from '../helpers';
 import { withTestJobStart } from '../../support/in-memory-background-jobs';
 import { expectSecondRunWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { recordStatements } from '../statement-log';
@@ -118,6 +119,7 @@ function findingsService() {
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     repository: new PrismaProviderSyncFindingRepository(prisma),
+    offers: integrationOverrideOffers(prisma),
     providers: providerRowsReading([{ ...provider, leagues: [] }]),
     participants: new ParticipantService(new PrismaParticipantRepository(prisma, rowLocksOver(prisma)), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents(), () => new Date()),
     slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
@@ -351,7 +353,7 @@ describe('Provider switch (#2032)', () => {
     expect(job.result).toEqual(expect.objectContaining({ kickoffOverrides: [{ adminOverrideId: opened[0]?.id, agrees: true }, { adminOverrideId: opened[1]?.id, agrees: false }, { adminOverrideId: opened[2]?.id, agrees: true }] }));
     const settings = integrationSportEventServices(getPrisma(), providerLookup()).sportLeagues;
     const preview = await settings.previewSyncProviderChange(league.id, { providerLeagueId: league.nextProviderLeagueId });
-    expect(preview.overrides.map((override) => [override.gameId, override.newProviderValue])).toEqual([
+    expect(preview.overrides.map(({ where, newProviderValue }) => [where.subject === AdminOverrideSubject.FIELD_ROW ? null : where.gameId, newProviderValue])).toEqual([
       [kept.gameId, SyncSwitchNewProviderValue.AGREES],
       [moved.gameId, SyncSwitchNewProviderValue.DIFFERS],
       [second.id, SyncSwitchNewProviderValue.AGREES],

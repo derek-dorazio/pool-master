@@ -45,6 +45,7 @@ import {
   StartPrecision,
   type StartWithPrecision,
   AdminOverrideFact,
+  AdminOverrideSubject,
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
   sidesSetAt,
@@ -341,21 +342,21 @@ export class ProviderGameSlateService {
   /** The standing kickoff overrides of the event's Games, read once. */
   private async kickoffOverrides(gameIds: readonly string[], providerCode: ProviderCode): Promise<KickoffOverrides> {
     const standing = await this.deps.overrides.standingOverridesForGames([...gameIds], [AdminOverrideFact.GAME_KICKOFF]);
-    return { standingOf: (gameId) => standing.find((override) => override.gameId === gameId) ?? null, effects: [], flags: [], rows: [], providerCode };
+    return { standingOf: (gameId) => standing.find(({ where }) => where.subject === AdminOverrideSubject.GAME && where.gameId === gameId) ?? null, effects: [], flags: [], rows: [], providerCode };
   }
 
   /**
    * Writes what the sync's kickoffs did to the overrides they met (#3281): a fill the feed's timed
    * kickoff replaced or agreed with closes, and one it replaced with a different kickoff is flagged.
    */
-  private async recordKickoffOverrides(event: SportEvent, provider: Pick<ProviderGameSlateInput, 'providerCode' | 'providerRowId'>, kickoffs: KickoffOverrides): Promise<void> {
+  private async recordKickoffOverrides(event: SportEvent, provider: Pick<ProviderGameSlateInput, 'providerCode'>, kickoffs: KickoffOverrides): Promise<void> {
     if (kickoffs.effects.length === 0) return;
     const providerCode = provider.providerCode;
     await this.deps.games.applySync({
       sportEventId: event.id, providerCode, created: [], mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
       enterableFacts: { source: { kind: 'FEED', providerCode }, at: this.deps.now(), overrideEffects: kickoffs.effects },
     });
-    await this.deps.findings.raiseOverrideFlags(providerRowOf(provider), { sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: kickoffs.flags });
+    await this.deps.findings.raiseOverrideFlags({ sportLeagueId: event.sportLeagueId, sportEventId: event.id, flags: kickoffs.flags });
     await this.deps.findings.resolveOfClosedOverrides(kickoffs.effects.flatMap((effect) => (effect.effect === 'CLOSE' ? [effect.overrideId] : [])));
     this.deps.logger?.info({ sportEventId: event.id, providerCode: provider.providerCode, overrides: kickoffs.effects.length }, 'The feed\'s own kickoffs closed kickoffs a root admin entered');
   }

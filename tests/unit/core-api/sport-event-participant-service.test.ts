@@ -2,7 +2,7 @@ import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '..
 import { legacyMatch } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -12,6 +12,8 @@ import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { roundSlot } from '../../support/round-slots';
+import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
+import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 
 // The field's rules against an in-memory store: the one read every field screen uses,
 // seeding from the sport league, adding anyone, the all-or-none grid save, and removal.
@@ -19,15 +21,31 @@ import { roundSlot } from '../../support/round-slots';
 /** What an event's rebuild reaches: two contests with boards, in one league. */
 const BOARDS = { countContestsWithBoardsOnEvent: async () => ({ contests: 2, leagues: 1 }) };
 
-function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEventStatus.DRAFT) {
+/** A root admin's hand save: on a synced event an entry needs the note saying why (#3286). */
+const ADMIN = { userId: 'admin-1', note: 'The league published it.' };
+
+/** The overrides a store's field rows hold, and the entries that record them. */
+function overridesOver(store: InMemorySportEvents) {
+  const overrides = new InMemoryFieldRowOverrides((rowId) => expectDefined(store.field.find((row) => row.id === rowId), 'field row').sportEventId);
+  return { overrides, entries: new AdminOverrideEntries({ overrides }) };
+}
+
+/**
+ * A field service over an in-memory store with one event of its own league: a test event unless
+ * `synced`, so a grid save writes as the event's own (TEST_DATA) and decides no override.
+ */
+function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEventStatus.DRAFT, { synced = false }: { synced?: boolean } = {}) {
   const store = new InMemorySportEvents();
   const sport = store.addSport(sportName);
   const sportLeague = store.addSportLeague(sport.id);
   // A draft, so its prices are still editable (#431); pass a released status to lock them.
-  const event = store.addSlottedEvent({ sportLeagueId: sportLeague.id, sport: sportName, status });
+  const event = store.addEvent({ sportLeagueId: sportLeague.id, sport: sportName, status });
+  store.eventSlotOf(event.id, { isTestData: !synced });
   const domainEvents = new RecordingDomainEvents();
   const rosterFollows: string[] = [];
+  const { overrides, entries } = overridesOver(store);
   const service = calledVia(new SportEventParticipantService({
+    overrides, entries,
     now: () => new Date(),
     fieldCache: new ReadCache<SportEventParticipantView[]>(),
     sportEvents: store.sportEventRepo(),
@@ -38,7 +56,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     boards: BOARDS,
     domainEvents,
   }), viaAdmin(), { followSeats: viaJobHandler });
-  return { store, service, sport, sportLeague, event, domainEvents, rosterFollows };
+  return { store, service, sport, sportLeague, event, domainEvents, rosterFollows, overrides };
 }
 
 describe('SportEventParticipantService.listEventParticipants', () => {
@@ -97,7 +115,7 @@ describe('SportEventParticipantService — the field viewers share', () => {
     const context = setup();
     const fieldCache = new ReadCache<SportEventParticipantView[]>();
     let now = T0;
-    const serviceSharing = () => calledVia(new SportEventParticipantService({ domainEvents: testDomainEvents(),
+    const serviceSharing = () => calledVia(new SportEventParticipantService({ domainEvents: testDomainEvents(), ...overridesOver(context.store),
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
@@ -169,7 +187,7 @@ describe('SportEventParticipantService.getEventParticipant', () => {
 
 describe('SportEventParticipantService — who can join the field', () => {
   it('offers a real event the league\'s active roster not on the field yet, best rank first, and no test participant', async () => {
-    const { store, service, sport, event } = setup();
+    const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
     const onField = store.addParticipant(sport.id, 'On Field', { ranking: 1 });
     const third = store.addParticipant(sport.id, 'Third', { ranking: 3 });
     const second = store.addParticipant(sport.id, 'Second', { ranking: 2 });
@@ -218,7 +236,7 @@ describe('SportEventParticipantService — changing the field', () => {
   });
 
   it('refuses a test participant on an event the sync keeps with 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT, adding no one (#2096)', async () => {
-    const { store, service, sport, event } = setup();
+    const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
     const real = store.addParticipant(sport.id, 'Real golfer');
     const tester = store.addParticipant(sport.id, 'Test golfer', { isTestData: true });
 
@@ -234,10 +252,10 @@ describe('SportEventParticipantService — changing the field', () => {
     await expect(service.updateParticipants(event.id, [
       { sportEventParticipantId: entry.id, ranking: 1 },
       { sportEventParticipantId: other.id, ranking: 2 },
-    ])).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    ], ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(entry.ranking).toBe(4);
 
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: null, price: 11 }]);
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: null, price: 11 }], ADMIN);
 
     expect(view.entry.ranking).toBeUndefined();
     expect(view.valuation).toMatchObject({ price: 11, priceAssignedSource: 'MANUAL' });
@@ -246,10 +264,11 @@ describe('SportEventParticipantService — changing the field', () => {
   it('writes only the values a grid save changes, leaving out values sent as they already are (#1252)', async () => {
     const store = new InMemorySportEvents();
     const sport = store.addSport(Sport.GOLF);
-    const event = store.addSlottedEvent({ sportLeagueId: store.addSportLeague(sport.id).id, sport: Sport.GOLF, status: SportEventStatus.DRAFT });
+    const event = store.addEvent({ sportLeagueId: store.addSportLeague(sport.id).id, sport: Sport.GOLF, status: SportEventStatus.DRAFT });
+    store.eventSlotOf(event.id, { isTestData: true });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(),
+    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(), ...overridesOver(store),
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
     }), viaAdmin(), { followSeats: viaJobHandler });
@@ -259,12 +278,12 @@ describe('SportEventParticipantService — changing the field', () => {
     await service.updateParticipants(event.id, [
       { sportEventParticipantId: same.id, ranking: 4, oddsToWin: 20 },
       { sportEventParticipantId: moved.id, ranking: 2, oddsToWin: 30, seedNumber: null },
-    ]);
+    ], ADMIN);
 
-    expect(updateMany).toHaveBeenCalledWith([
-      { id: same.id, updates: {} },
-      { id: moved.id, updates: { ranking: 2 } },
-    ], [eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
+    expect(updateMany).toHaveBeenCalledWith({
+      enterableFacts: { source: { kind: 'TEST_DATA', userId: ADMIN.userId }, at: expect.any(Date), overrideEffects: [] },
+      entries: [{ id: same.id, updates: {} }, { id: moved.id, updates: { ranking: 2 } }],
+    }, [eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]);
     expect([same.ranking, moved.ranking]).toEqual([4, 2]);
   });
 
@@ -272,7 +291,7 @@ describe('SportEventParticipantService — changing the field', () => {
     const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { ranking: 4 });
 
-    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 1, price: 11 }]))
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 1, price: 11 }], ADMIN))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED', statusCode: 409 });
     expect(entry.ranking).toBe(4);
     expect(store.valuationRows).toEqual([]);
@@ -297,7 +316,7 @@ describe('SportEventParticipantService — changing the field', () => {
         { sportEventParticipantId: moving.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 0, source: 'AUTO_ODDS' },
       ]);
 
-      await service.updateParticipants(event.id, [{ sportEventParticipantId: moving.id, tierKey: 'tier-2', price: 900 }]);
+      await service.updateParticipants(event.id, [{ sportEventParticipantId: moving.id, tierKey: 'tier-2', price: 900 }], ADMIN);
 
       expect(store.valuationRows.find((row) => row.sportEventParticipantId === moving.id)).toMatchObject({
         sportEventSlotTierId: tier2.id, tierOrderIndex: 3, tierAssignedSource: 'MANUAL', price: 900, priceAssignedSource: 'MANUAL',
@@ -311,7 +330,7 @@ describe('SportEventParticipantService — changing the field', () => {
       await service.updateParticipants(event.id, [
         { sportEventParticipantId: a.id, tierKey: 'tier-1' },
         { sportEventParticipantId: b.id, tierKey: 'tier-1' },
-      ]);
+      ], ADMIN);
 
       expect(store.valuationRows.map((row) => [row.sportEventParticipantId, row.sportEventSlotTierId, row.tierOrderIndex])).toEqual([
         [a.id, tier1.id, 0],
@@ -323,7 +342,7 @@ describe('SportEventParticipantService — changing the field', () => {
       const { store, service, event, add } = await tiered();
       const entry = add('A');
 
-      await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 3, tierKey: 'tier-9' }]))
+      await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, ranking: 3, tierKey: 'tier-9' }], ADMIN))
         .rejects.toMatchObject({ code: 'UNKNOWN_TIER_KEY', statusCode: 422 });
       expect(entry.ranking).not.toBe(3);
       expect(store.valuationRows).toEqual([]);
@@ -334,7 +353,7 @@ describe('SportEventParticipantService — changing the field', () => {
       await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }]);
       const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
 
-      await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-1' }]))
+      await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: entry.id, tierKey: 'tier-1' }], ADMIN))
         .rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_LOCKED', statusCode: 409 });
       expect(store.valuationRows).toEqual([]);
     });
@@ -346,7 +365,7 @@ describe('SportEventParticipantService — changing the field', () => {
 
     const [view] = await service.updateParticipants(event.id, [
       { sportEventParticipantId: entry.id, ranking: 1, oddsToWin: 12.5, seedNumber: 3 },
-    ]);
+    ], ADMIN);
 
     expect(view.entry).toMatchObject({ ranking: 1, oddsToWin: 12.5, seedNumber: 3, status: SportEventParticipantStatus.ACTIVE });
   });
@@ -428,7 +447,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.SCHEDULED);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { seedNumber: 1, ranking: 1 });
 
-    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2, ranking: 3 }]))
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2, ranking: 3 }], ADMIN))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_LOCKED', statusCode: 409 });
     expect(duke).toMatchObject({ seedNumber: 1, ranking: 1 });
   });
@@ -437,32 +456,8 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.SCHEDULED);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { seedNumber: 1, ranking: 1 });
 
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 1, ranking: 2 }]);
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 1, ranking: 2 }], ADMIN);
 
-    expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
-  });
-
-  it('refuses any seed change on a synced event (409 SPORT_EVENT_SEEDS_FROM_FEED), draft or not, since its seeds come only from its feed (#2182)', async () => {
-    const store = new InMemorySportEvents();
-    const sport = store.addSport(Sport.BASKETBALL);
-    const sportLeague = store.addSportLeague(sport.id);
-    const event = store.addSlottedEvent({
-      sportLeagueId: sportLeague.id, sport: Sport.BASKETBALL, status: SportEventStatus.DRAFT,
-      providerRef: { providerCode: ProviderCode.BALLDONTLIE, externalId: 'nba-playoffs' }, syncProviderCode: ProviderCode.BALLDONTLIE,
-    });
-    const service = calledVia(new SportEventParticipantService({
-      now: () => new Date(),
-      fieldCache: new ReadCache<SportEventParticipantView[]>(),
-      sportEvents: store.sportEventRepo(), field: store.fieldRepo(), participants: store.participantRepo(),
-      matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS, domainEvents: new RecordingDomainEvents(),
-    }), viaAdmin(), { followSeats: viaJobHandler });
-    const okc = store.addToField(event.id, store.addParticipant(sport.id, 'Thunder').id, { seedNumber: 1, ranking: 1 });
-
-    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 2 }]))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_FROM_FEED', statusCode: 409 });
-    expect(okc.seedNumber).toBe(1);
-    // A seed sent unchanged is no change, so the rest of the row still saves.
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 1, ranking: 2 }]);
     expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
   });
 
@@ -471,11 +466,11 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     store.emptySeatCounts.set(event.id, 0);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { ranking: 1 });
 
-    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2 }]))
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2 }], ADMIN))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_SEEDS_FROM_SEATS', statusCode: 409 });
     expect(duke.seedNumber).toBeUndefined();
     // The rest of a seated row still saves.
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, ranking: 2 }]);
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, ranking: 2 }], ADMIN);
     expect(view.entry).toMatchObject({ ranking: 2 });
   });
 
@@ -483,7 +478,7 @@ describe('SportEventParticipantService — seeds on a released bracket', () => {
     const { store, service, sport, event } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT);
     const duke = store.addToField(event.id, store.addParticipant(sport.id, 'Duke').id, { seedNumber: 1 });
 
-    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2 }]);
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: duke.id, seedNumber: 2 }], ADMIN);
 
     expect(view.entry.seedNumber).toBe(2);
   });
@@ -507,7 +502,7 @@ describe('SportEventParticipantService — leaderboard rebuild (#1466)', () => {
 
     await service.addParticipants(event.id, [guest.id]);
     const added = expectDefined(store.field.find((entry) => entry.participantId === guest.id));
-    await service.updateParticipants(event.id, [{ sportEventParticipantId: added.id, ranking: 3 }]);
+    await service.updateParticipants(event.id, [{ sportEventParticipantId: added.id, ranking: 3 }], ADMIN);
     await service.removeParticipant(event.id, added.id);
 
     expect(store.backgroundJobs).toEqual(Array.from({ length: 3 }, () => [eventRebuildJob(event.id, adminStart()), eventLiveStandingsJob(event.id, adminStart())]).flat());
@@ -538,7 +533,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const offered = moves.find((move) => move.toStatus === SportEventParticipantStatus.WITHDRAWN);
     expect(offered).toEqual({ toStatus: SportEventParticipantStatus.WITHDRAWN, rebuildsBoards: { contests: 2, leagues: 1 }, undoable: true });
 
-    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN)).resolves.toEqual(offered);
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).resolves.toEqual(offered);
     expect(entry.status).toBe(SportEventParticipantStatus.WITHDRAWN);
   });
 
@@ -547,7 +542,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id, { status: SportEventParticipantStatus.WITHDRAWN });
 
     const back = (await service.statusMoves(event.id, entry.id)).find((move) => move.toStatus === SportEventParticipantStatus.ACTIVE);
-    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE)).resolves.toEqual(back);
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE, ADMIN)).resolves.toEqual(back);
 
     expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
     expect(domainEvents.collected.map((collected) => collected.type)).toContain('SPORT_EVENT_RESULTS_CHANGED');
@@ -556,12 +551,12 @@ describe('SportEventParticipantService status moves (#3300)', () => {
   it('writes the player rows of a draft event\'s field from the roster when a row\'s status moves, and leaves a released event\'s alone', async () => {
     const draft = setup(Sport.GOLF, SportEventStatus.DRAFT);
     const draftRow = draft.store.addToField(draft.event.id, draft.store.addParticipant(draft.sport.id, 'A').id);
-    await draft.service.setStatus(draft.event.id, draftRow.id, SportEventParticipantStatus.WITHDRAWN);
+    await draft.service.setStatus(draft.event.id, draftRow.id, SportEventParticipantStatus.WITHDRAWN, ADMIN);
     expect(draft.rosterFollows).toEqual([draft.event.id]);
 
     const released = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const releasedRow = released.store.addToField(released.event.id, released.store.addParticipant(released.sport.id, 'A').id);
-    await released.service.setStatus(released.event.id, releasedRow.id, SportEventParticipantStatus.WITHDRAWN);
+    await released.service.setStatus(released.event.id, releasedRow.id, SportEventParticipantStatus.WITHDRAWN, ADMIN);
     expect(released.rosterFollows).toEqual([]);
   });
 
@@ -569,7 +564,7 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const { store, service, sport, event, domainEvents } = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
     const entry = store.addToField(event.id, store.addParticipant(sport.id, 'A').id);
 
-    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE)).resolves.toBeNull();
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.ACTIVE, ADMIN)).resolves.toBeNull();
     expect(domainEvents.collected).toEqual([]);
   });
 
@@ -579,7 +574,76 @@ describe('SportEventParticipantService status moves (#3300)', () => {
     const entry = store.addToField(other.id, store.addParticipant(sport.id, 'A').id);
 
     await expect(service.statusMoves(event.id, entry.id)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
-    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(service.setStatus(event.id, entry.id, SportEventParticipantStatus.WITHDRAWN, ADMIN)).rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
     expect(entry.status).toBe(SportEventParticipantStatus.ACTIVE);
+  });
+});
+
+// On an event a feed syncs, a value a root admin enters is an override of the feed's (#3286): a
+// ranking, seed or odds the feed states none of is a fill; a status the feed states is a correction.
+describe('SportEventParticipantService — a hand save on a synced event is an admin\'s entry (#3286)', () => {
+  it('fills a seed the feed states none of, recording a FILL with who and why, and replaces the fill with a newer entry of the same kind', async () => {
+    const { store, service, sport, event, overrides } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT, { synced: true });
+    const okc = store.addToField(event.id, store.addParticipant(sport.id, 'Thunder').id, { ranking: 1 });
+
+    await service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 2 }], ADMIN);
+    const [first] = overrides.rows;
+    await service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 3 }], ADMIN);
+
+    expect(okc.seedNumber).toBe(3);
+    expect(first).toMatchObject({ fact: AdminOverrideFact.FIELD_ROW_SEED, kind: AdminOverrideKind.FILL, subjectId: okc.id, enteredByUserId: ADMIN.userId, note: ADMIN.note });
+    expect(overrides.closed).toEqual([{ id: first.id, reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedValue: 2 }]);
+    expect(overrides.rows).toEqual([expect.objectContaining({ fact: AdminOverrideFact.FIELD_ROW_SEED, kind: AdminOverrideKind.FILL, subjectId: okc.id })]);
+  });
+
+  it('refuses a ranking, seed or odds the feed states (409 FIELD_ROW_VALUE_FROM_FEED), writing none of the save', async () => {
+    const { store, service, sport, event, overrides } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT, { synced: true });
+    const okc = store.addToField(event.id, store.addParticipant(sport.id, 'Thunder').id, { seedNumber: 1 });
+    const den = store.addToField(event.id, store.addParticipant(sport.id, 'Nuggets').id);
+
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: den.id, ranking: 4 }, { sportEventParticipantId: okc.id, seedNumber: 2 }], ADMIN))
+      .rejects.toMatchObject({ code: 'FIELD_ROW_VALUE_FROM_FEED', statusCode: 409 });
+    expect([okc.seedNumber, den.ranking, overrides.rows]).toEqual([1, undefined, []]);
+    // A value sent unchanged is no entry, so the rest of the row still saves.
+    const [view] = await service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 1, ranking: 2 }], ADMIN);
+    expect(view.entry).toMatchObject({ seedNumber: 1, ranking: 2 });
+  });
+
+  it('refuses clearing a value by hand (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR): a fill is taken back by removing its override', async () => {
+    const { store, service, sport, event } = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
+    const ana = store.addToField(event.id, store.addParticipant(sport.id, 'Ana').id, { oddsToWin: 12 });
+
+    await expect(service.updateParticipants(event.id, [{ sportEventParticipantId: ana.id, oddsToWin: null }], ADMIN))
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    expect(ana.oddsToWin).toBe(12);
+  });
+
+  it('refuses an entry with no note (422 ADMIN_OVERRIDE_NOTE_REQUIRED), and needs none for a test event\'s own write', async () => {
+    const synced = setup(Sport.GOLF, SportEventStatus.DRAFT, { synced: true });
+    const ana = synced.store.addToField(synced.event.id, synced.store.addParticipant(synced.sport.id, 'Ana').id);
+    const test = setup(Sport.GOLF, SportEventStatus.DRAFT);
+    const bea = test.store.addToField(test.event.id, test.store.addParticipant(test.sport.id, 'Bea').id, { ranking: 4 });
+
+    await expect(synced.service.updateParticipants(synced.event.id, [{ sportEventParticipantId: ana.id, ranking: 3 }], { userId: ADMIN.userId, note: null }))
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(synced.service.setStatus(synced.event.id, ana.id, SportEventParticipantStatus.WITHDRAWN, { userId: ADMIN.userId, note: null }))
+      .rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await test.service.updateParticipants(test.event.id, [{ sportEventParticipantId: bea.id, ranking: null }], { userId: ADMIN.userId, note: null });
+
+    expect([ana.ranking, ana.status, bea.ranking, synced.overrides.rows, test.overrides.rows]).toEqual([undefined, SportEventParticipantStatus.ACTIVE, undefined, [], []]);
+  });
+
+  it('records a status move as a CORRECTION carrying the feed\'s status, and none on a test event', async () => {
+    const synced = setup(Sport.GOLF, SportEventStatus.SCHEDULED, { synced: true });
+    const ana = synced.store.addToField(synced.event.id, synced.store.addParticipant(synced.sport.id, 'Ana').id);
+    const test = setup(Sport.GOLF, SportEventStatus.SCHEDULED);
+    const bea = test.store.addToField(test.event.id, test.store.addParticipant(test.sport.id, 'Bea').id);
+
+    await synced.service.setStatus(synced.event.id, ana.id, SportEventParticipantStatus.WITHDRAWN, ADMIN);
+    await test.service.setStatus(test.event.id, bea.id, SportEventParticipantStatus.WITHDRAWN, ADMIN);
+
+    expect([ana.status, bea.status]).toEqual([SportEventParticipantStatus.WITHDRAWN, SportEventParticipantStatus.WITHDRAWN]);
+    expect(synced.overrides.rows).toEqual([expect.objectContaining({ fact: AdminOverrideFact.FIELD_ROW_STATUS, kind: AdminOverrideKind.CORRECTION, subjectId: ana.id, note: ADMIN.note })]);
+    expect(test.overrides.rows).toEqual([]);
   });
 });

@@ -1,5 +1,5 @@
 import { testDomainEvents } from '../../support/domain-events';
-import { FEED_SOURCE } from '../../support/fed-facts';
+import { FEED_SOURCE, TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { GameSideStatus, MatchStatus, PeriodKind, Sport, SportEventStatus, gameNumbered, matchParticipantIds, matchSpread } from '@poolmaster/shared/domain';
@@ -192,12 +192,12 @@ describe('An event\'s field', () => {
       method: 'PATCH',
       url: `/api/v1/events/${event.id}/participants`,
       headers: admin.headers,
-      payload: { participants: [{ sportEventParticipantId: bea.id, ranking: 3 }] },
+      payload: { note: 'The book posted her odds.', participants: [{ sportEventParticipantId: bea.id, oddsToWin: 30 }] },
     });
     const polled = await readField();
 
     expect(saved.statusCode).toBe(200);
-    expect(polled.find((row) => row.id === bea.id)?.ranking).toBe(3);
+    expect(polled.find((row) => row.id === bea.id)?.oddsToWin).toBe(30);
   });
 
   it('is read afresh once a participant on it is renamed, or the event\'s sport league re-ranks one, so the next poll shows it', async () => {
@@ -380,7 +380,7 @@ describe('Within one request (#2371)', () => {
       const afterFirst = usage.queryCount;
       const again = await field.findBySportEvents([event.id]);
       const repeatQueries = usage.queryCount - afterFirst;
-      await field.updateMany([{ id: bea.id, updates: { seedNumber: 5 } }]);
+      await field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: bea.id, updates: { seedNumber: 5 } }] });
       const afterWrite = await field.findBySportEvent(event.id);
       return { first, again, repeatQueries, beaSeedAfterWrite: afterWrite.find((row) => row.id === bea.id)?.seedNumber };
     });

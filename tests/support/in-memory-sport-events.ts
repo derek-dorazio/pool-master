@@ -951,11 +951,9 @@ export class InMemorySportEvents {
       countDistinctParticipants: unexercised('SportEventParticipantRepository.countDistinctParticipants'),
       createMany: async (sportEventId, rows: readonly SportEventParticipantCreate[], jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
-        for (const { participantId, ...patch } of rows) {
-          apply(this.addToField(sportEventId, participantId), patch);
-        }
+        for (const { participantId } of rows) this.addToField(sportEventId, participantId);
       },
-      updateMany: async (entries, jobs) => {
+      updateMany: async ({ entries }, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         if (entries.some((entry) => !this.field.some((row) => row.id === entry.id))) {
           throw new Error('unknown field row');

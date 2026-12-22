@@ -7,9 +7,10 @@
 import type { ProviderSyncRunRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../../core/nightly-cleanup';
 
-const SYNC_RUN_DETAILS_KEPT_DAYS = 30;
+/** How long a sync run's diagnostics are kept, and a provider document's history with them (#3372). */
+export const SYNC_RUN_DETAILS_KEPT_DAYS = 30;
 const SYNC_RUNS_KEPT_MONTHS = 12;
-const DAY_MS = 24 * 60 * 60_000;
+export const DAY_MS = 24 * 60 * 60_000;
 
 /** The nightly step that deletes a sync run's detailed diagnostics past their retention. */
 export class SyncRunDetailsRetention implements NightlyCleanupStep {

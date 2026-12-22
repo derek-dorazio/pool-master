@@ -437,12 +437,14 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
     ...SportEventParticipantPatchShape,
     price: z.number().nullable().optional().describe('A manual price; null clears it.'),
     tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier as a manual tier, in the same save. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
-  })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; null clears.'),
+  })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; null clears (a test event only: on a synced event an entered value is cleared by removing its override).'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on a synced event when the save changes a ranking, seed or odds, each then a fill the feed\'s first value replaces (#3286); null on a test event, and for a save of prices and tiers only.'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 
 const SetFieldRowStatusRequestSchema = z.object({
   toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantStatusMoves offers.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is moving it. Required on a synced event, where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286); null on a test event.'),
 }).describe('A root admin moves one field row\'s status by hand (#3300).');
 export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 

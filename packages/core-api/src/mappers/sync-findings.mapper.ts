@@ -1,10 +1,10 @@
-/** Sync finding mapper (#1999): the domain finding to its DTO, with the actions it offers now. */
-import { providerSyncFindingNeedsAction, type ProviderSyncFinding, formatPersonName } from '@poolmaster/shared/domain';
-import { syncFindingActionsOf } from '../modules/admin-overrides/fact-policies';
+/** Sync finding mapper (#1999): the domain finding to its DTO, with the actions the service says it offers now (#3349). */
+import { providerSyncFindingNeedsAction, formatPersonName } from '@poolmaster/shared/domain';
+import type { ProviderSyncFindingView } from '../modules/ingestion/findings/provider-sync-finding-service';
 import type { ProviderSyncFindingLeagueCount, SlotNamePatternChoice } from '@poolmaster/shared/db';
 import type { ProviderSyncFindingCountsResponse, ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
 
-export function toProviderSyncFindingDto(finding: ProviderSyncFinding): ProviderSyncFindingDto {
+export function toProviderSyncFindingDto({ finding, actions }: ProviderSyncFindingView): ProviderSyncFindingDto {
   return {
     id: finding.id,
     kind: finding.kind,
@@ -33,7 +33,7 @@ export function toProviderSyncFindingDto(finding: ProviderSyncFinding): Provider
       ? null
       : { id: finding.statusChangedBy.id, displayName: formatPersonName(finding.statusChangedBy) },
     needsAction: providerSyncFindingNeedsAction(finding),
-    actions: syncFindingActionsOf(finding),
+    actions: [...actions],
   };
 }
 

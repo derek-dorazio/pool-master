@@ -8,7 +8,7 @@
 import { HomeAway, MatchSideOutcome, PeriodKind, type MatchEnding } from '@poolmaster/shared/domain';
 import type {
   LoadSportEventBracketRequest,
-  RecordSportEventMatchPeriodScoreRequest,
+  SaveGameSideLineRequest,
   RecordSportEventRoundMatchResultRequest,
   RoundMatchupDto,
   SportEventRoundMatchDto,
@@ -89,9 +89,29 @@ export function resultBody({ winnerSide, homeScore, awayScore, homeShootoutScore
   };
 }
 
-/** A period score request on sides; `note` is the admin's reason, which a synced event's entry needs. */
-export function periodBody({ homeScore, awayScore, note = null }: { homeScore: number; awayScore: number; note?: string | null }): RecordSportEventMatchPeriodScoreRequest {
-  return { sides: [{ sideNumber: AWAY, score: awayScore }, { sideNumber: HOME, score: homeScore }], note };
+/**
+ * One side's line of a Game (#3284): `periods` its own points in each period of regulation in
+ * order, `final` its final score; each left out keeps what is stored. `note` is the admin's
+ * reason, which a synced event's entry needs.
+ */
+export function sideLineBody({ periods, final, note = null }: { periods?: readonly number[]; final?: { score: number; shootoutScore?: number | null }; note?: string | null }): SaveGameSideLineRequest {
+  return {
+    ...(periods !== undefined && { periodScores: periods.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score })) }),
+    ...(final !== undefined && { final: { score: final.score, shootoutScore: final.shootoutScore ?? null } }),
+    note,
+  };
+}
+
+/**
+ * Both sides' lines of a Game from the scoreboard at the end of each period, as a root admin
+ * keeps it (#3284): each side's own points per period, the running scores taken apart.
+ */
+export function sideLinesOf(ends: readonly { homeScore: number; awayScore: number }[], note: string | null = null): { sideNumber: number; body: SaveGameSideLineRequest }[] {
+  const points = (of: (end: { homeScore: number; awayScore: number }) => number) => ends.map((end, index) => of(end) - (index === 0 ? 0 : of(ends[index - 1] ?? end)));
+  return [
+    { sideNumber: AWAY, body: sideLineBody({ periods: points((end) => end.awayScore), note }) },
+    { sideNumber: HOME, body: sideLineBody({ periods: points((end) => end.homeScore), note }) },
+  ];
 }
 
 /** A reseeded round's matchup on sides: the host on side 2. */

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sport } from '@poolmaster/contract';
 import type { AdminOverrideResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { upcomingGame } from './test/upcoming-starts-fixtures';
@@ -22,7 +23,7 @@ const REMOVE = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValu
 function entered(overrides: Partial<AdminOverrideResponse['adminOverride']>): AdminOverrideResponse {
   return {
     adminOverride: {
-      id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-1', sideNumber: null,
+      id: 'override-1', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-1' },
       note: 'From the league site', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-11-20T12:00:00.000Z',
       value: { fact: 'GAME_KICKOFF', kickoff: '2026-11-22T18:00:00.000Z', precision: 'DATE_TIME' }, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [],
       keptAgainstFeedValue: null, closeReason: null, closedValue: null, actions: [REMOVE], yearClosed: false,
@@ -35,7 +36,7 @@ function openDialog(kickoffOverrideId: string | null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <EnterKickoffDialog eventId="event-1" game={upcomingGame({ id: 'game-1', kickoffOverrideId })} name="Duke at Houston" onClose={vi.fn()} />
+      <EnterKickoffDialog eventId="event-1" game={upcomingGame({ id: 'game-1', kickoffOverrideId })} name="Duke at Houston" onClose={vi.fn()} sport={Sport.BASKETBALL} />
     </QueryClientProvider>,
   );
 }

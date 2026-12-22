@@ -328,7 +328,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Update a sport event\'s field',
       description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row\'s status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
-        + '409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event\'s seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). '
+        + 'On a synced event a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
         + '409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.',
       operationId: 'updateEventParticipants',
@@ -378,7 +378,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Set a field row\'s status',
       description: 'A root admin moves one row of the event\'s field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. '
-        + 'The rebuild of the event\'s contests\' boards is written with it; on a draft, a team\'s player rows follow it. A synced event\'s next field sync writes the feed\'s status over it (#3286). '
+        + 'The rebuild of the event\'s contests\' boards is written with it; on a draft, a team\'s player rows follow it. On a synced event the move is a root admin\'s correction (#3286): an AdminOverride on the row holds the feed\'s differing status out until the feed agrees or the override is removed (removeAdminOverride); it needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). '
         + 'The answer is what the move did, the consequence listEventParticipantStatusMoves offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. '
         + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.',
       operationId: 'setEventParticipantStatus',
@@ -388,7 +388,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         properties: { eventId: uuid, sportEventParticipantId: uuid },
       },
       body: schemaRef('SetFieldRowStatusRequest'),
-      response: { 200: schemaRef('SetFieldRowStatusResponse'), ...errors(400, 401, 403, 404) },
+      response: { 200: schemaRef('SetFieldRowStatusResponse'), ...errors(400, 401, 403, 404, 422) },
     },
     handler: handler.setEventParticipantStatus,
   });
@@ -1045,33 +1045,33 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.writeTestSeriesGame,
   });
 
-  const PERIOD_PARAMS = {
-    type: 'object',
-    required: ['eventId', 'roundNumber', 'matchNumber', 'periodNumber'],
-    properties: { eventId: uuid, roundNumber: { type: 'integer', minimum: 1 }, matchNumber: { type: 'integer', minimum: 1 }, periodNumber: { type: 'integer', minimum: 1 } },
-  } as const;
-  const PERIOD_REFUSALS = '409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. '
-    + '422 MATCH_PERIOD_INVALID when the event\'s sport keeps no score by period, or for the last period or past it, whose score is the final result.';
-
-  fastify.put('/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/periods/:periodNumber', {
+  fastify.put('/:eventId/games/:gameId/sides/:sideNumber/line', {
     ...write,
     schema: {
       tags: TAGS,
-      summary: 'Enter a game\'s score at the end of a period',
-      description: 'On a test event, the admin\'s own result path, and `note` is null. On a synced event (#2476, #3281), an admin\'s entry over the feed, which needs a `note` saying why: '
-        + 'each side whose periods the entry changes takes an override, a fill where the feed had sent that side none and a correction where it had. The scores sync replaces a fill with the feed\'s own periods once it sends them, '
-        + 'and leaves a correction standing, raising FEED_DISAGREES_WITH_OVERRIDE, until the feed\'s whole set for the side agrees or the admin removes it. The final score stays the feed\'s. '
-        + 'Both sides\' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. '
-        + 'It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. '
-        + `${PERIOD_REFUSALS} 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. `
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a synced Game already has that score on both sides. '
+      summary: 'Save one side\'s line in a game: its periods, its final score, or both',
+      description: 'One side\'s periods of play and final score in one Game (#3284), saved together with one note, each left out keeping what is stored. The periods are the side\'s own points in each period, '
+        + 'and replace the side\'s whole set; the final goes where the feed\'s goes (a decided single game\'s through its result, with every check of a result, the winner the one its scores name). '
+        + 'Nothing is worked out from another value: a final the periods do not add up to is saved as sent. On a test event it is the admin\'s own result path, and `note` is null. '
+        + 'On a synced event each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side\'s set of periods and its final each take their own override on the side, '
+        + 'opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
+        + 'A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed\'s does. '
+        + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
+        + '422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, '
+        + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses. '
+        + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. '
         + `422 ${BRACKET_NOT_A_BRACKET} Returns the bracket. Root admin only.`,
-      operationId: 'recordEventMatchPeriodScore',
-      params: PERIOD_PARAMS,
-      body: schemaRef('RecordSportEventMatchPeriodScoreRequest'),
+      operationId: 'saveGameSideLine',
+      params: {
+        type: 'object',
+        required: ['eventId', 'gameId', 'sideNumber'],
+        properties: { eventId: uuid, gameId: uuid, sideNumber: { type: 'integer', minimum: 1 } },
+      },
+      body: schemaRef('SaveGameSideLineRequest'),
       response: { 200: schemaRef('SportEventBracketResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
-    handler: handler.recordEventMatchPeriodScore,
+    handler: handler.saveGameSideLine,
   });
 
   fastify.put('/:eventId/games/:gameId/kickoff', {

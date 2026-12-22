@@ -8,7 +8,7 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listChampionshipYears, listContestResults, recordEventMatchPeriodScore, removeAdminOverride } from '@poolmaster/contract/sdk';
+import { acknowledgeAdminOverrideReplaced, getAdminOverride, getChampionship, getEventBracket, keepAdminOverride, listChampionshipYears, listContestResults, removeAdminOverride, saveGameSideLine } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, awaitMail, must } from './harness';
 import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean, type Member } from './journey';
 import { SeasonRun } from './run';
@@ -119,13 +119,18 @@ test('a synced season is set up, picked, scored with a root admin\'s fill and co
   await kickOffNow(run, league, released.map((event) => event.id), (to) => world.bringForward(world.games, to));
 
   // A fill (#3281): while the first week's first game is played the vendor sends no quarters, so
-  // the root admin enters the score at the end of the first, with a note. No contest covers that
+  // the root admin enters each side's first quarter, with a note. No contest covers that
   // week, so nothing settles on it.
   const admin = run.admin;
   const overriddenEvent = eventOfSlot(weekKeys[0]);
   const [overriddenMatch] = (await must(getEventBracket({ client: admin, path: { eventId: overriddenEvent } }), 'Read the first week\'s games')).matches;
-  const firstQuarter = { eventId: overriddenEvent, roundNumber: overriddenMatch.roundNumber, matchNumber: overriddenMatch.matchNumber, periodNumber: 1 };
-  const enterFirstQuarter = (note: string) => must(recordEventMatchPeriodScore({ client: admin, path: firstQuarter, body: { sides: [{ sideNumber: 1, score: 3 }, { sideNumber: 2, score: 3 }], note } }), 'Enter the first quarter\'s score');
+  const overriddenGame = overriddenMatch.games[0];
+  // Each side's line of the game, its first quarter only (#3284): one request per side, each one override.
+  const enterFirstQuarter = async (note: string) => {
+    for (const sideNumber of [1, 2]) {
+      await must(saveGameSideLine({ client: admin, path: { eventId: overriddenEvent, gameId: overriddenGame.id, sideNumber }, body: { periodScores: [{ kind: 'REGULAR', periodNumber: 1, score: 3 }], note } }), `Enter side ${String(sideNumber)}'s first quarter`);
+    }
+  };
   const overrideFindings = async (kind: string) => (await openFindings(admin)).filter((finding) => finding.kind === kind && finding.sportEvent?.id === overriddenEvent);
   await enterFirstQuarter('Entered from the scoreboard while the feed was behind.');
 

@@ -247,7 +247,7 @@ export async function publishLiveScoreUpdate(
         providerValues: resolved.filter((finding) => finding.kind === kind).map((finding) => finding.providerValue),
       });
     }
-    await deps.findings.raiseOverrideFlags(providerRowOf(deps), {
+    await deps.findings.raiseOverrideFlags({
       sportLeagueId: sportEvent.sportLeagueId,
       sportEventId: sportEvent.id,
       flags: written.overrideFlags ?? [],

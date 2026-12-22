@@ -87,7 +87,8 @@ export function eventDefinitionOf(template: ContestConfigTemplateDto): string {
   return last.id;
 }
 
-export type WorldEvent = { eventId: string; seasonSlotId: string };
+/** A released event, its slot, and the one Game it is played in. */
+export type WorldEvent = { eventId: string; seasonSlotId: string; gameId: string };
 
 /**
  * A released event of one game between two test teams, on a new test slot of `slotDefinitionId`:
@@ -124,10 +125,10 @@ export async function buildGameEvent(
     return row.id;
   });
   // Release asks for the roster setup too: seeds, a tier for every team, and prices.
-  await admin('patch', `/api/v1/events/${event.id}/participants`, { participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, seedNumber: index + 1 })) });
+  await admin('patch', `/api/v1/events/${event.id}/participants`, { note: null, participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, seedNumber: index + 1 })) });
   const slotUrl = await tierSetSlotUrl(api, event.id, adminHeaders);
   await admin('put', `${slotUrl}/tiers`, { tiers: rowIds.map((_, index) => ({ tierKey: `tier-${index + 1}`, label: `Tier ${index + 1}`, tierNumber: index + 1 })) });
-  await admin('patch', `/api/v1/events/${event.id}/participants`, { participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, tierKey: `tier-${index + 1}` })) });
+  await admin('patch', `/api/v1/events/${event.id}/participants`, { note: null, participants: rowIds.map((id, index) => ({ sportEventParticipantId: id, tierKey: `tier-${index + 1}` })) });
   await admin('post', `${slotUrl}/prices/auto-assign`, await standardPricingRequest(api, adminHeaders));
   await admin('put', `/api/v1/events/${event.id}/bracket`, {
     matches: [bracketLoadMatch({ ...GAME, home: rowIds[0], away: rowIds[1], isNeutralSite: true, scheduledDate: input.startsAt, advancesTo: null })],
@@ -137,7 +138,7 @@ export async function buildGameEvent(
   if (games.length !== 1) {
     throw new NotOneGameError(slot.id, `slot definition ${input.slotDefinitionId} released with ${games.length} games, not one: pick a single-game definition for its row`);
   }
-  return { eventId: event.id, seasonSlotId: slot.id };
+  return { eventId: event.id, seasonSlotId: slot.id, gameId: games[0].sportEventRoundMatchGameId };
 }
 
 /**
@@ -145,10 +146,10 @@ export async function buildGameEvent(
  * job has written its lock (#3078), so an empty answer is read again until one shows or
  * `GAMES_OFFERED_WITHIN_MS` passes; a slot that offers none by then answers none.
  */
-async function releasedGames(admin: Call, eventId: string): Promise<unknown[]> {
+async function releasedGames(admin: Call, eventId: string): Promise<{ sportEventRoundMatchGameId: string }[]> {
   const givesUpAt = Date.now() + GAMES_OFFERED_WITHIN_MS;
   for (;;) {
-    const { games } = await admin<{ games: unknown[] }>('get', `/api/v1/events/${eventId}/squares-games`);
+    const { games } = await admin<{ games: { sportEventRoundMatchGameId: string }[] }>('get', `/api/v1/events/${eventId}/squares-games`);
     if (games.length > 0 || Date.now() >= givesUpAt) return games;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
@@ -199,13 +200,15 @@ export async function createContestOn(
  */
 const PICK_COUNT_KEYS = new Set(['rosterSize', 'countedScores', 'picksPerEntry']);
 
-/** Starts the event's slot and scores the game's first period, which takes a squares grid live at kickoff too. */
+/** Starts the event's slot and scores the game's first period, side by side, which takes a squares grid live at kickoff too. */
 export async function startGame(admin: Call, event: WorldEvent): Promise<void> {
   await admin('post', `/api/v1/events/${event.eventId}/slots/${event.seasonSlotId}/status`, { toStatus: 'IN_PROGRESS' });
-  await admin('put', `/api/v1/events/${event.eventId}/bracket/rounds/${GAME.roundNumber}/matches/${GAME.matchNumber}/periods/1`, {
-    sides: [{ sideNumber: 1, score: 3 }, { sideNumber: 2, score: 7 }],
-    note: null,
-  });
+  for (const [sideNumber, score] of [[1, 3], [2, 7]] as const) {
+    await admin('put', `/api/v1/events/${event.eventId}/games/${event.gameId}/sides/${sideNumber}/line`, {
+      periodScores: [{ kind: 'REGULAR', periodNumber: 1, score }],
+      note: null,
+    });
+  }
 }
 
 /** Names the game's winner and completes the event's slot, which settles its contests. */

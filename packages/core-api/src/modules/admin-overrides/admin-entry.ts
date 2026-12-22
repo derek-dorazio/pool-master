@@ -10,7 +10,7 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideKind,
   type AdminOverrideStoredValue,
-  type AdminOverrideSubject,
+  type AdminOverrideKey,
   type FactSource,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -63,7 +63,7 @@ export class AdminOverrideEntries {
    * Closes the override the entry replaces as superseded, carrying what it held, and opens the new
    * one with who, when and why. Rows are history: the replaced row is never edited again.
    */
-  async record(subject: AdminOverrideSubject, decision: Extract<AdminEntryDecision, { refused: null }>, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<StandingAdminOverride> {
+  async record(subject: AdminOverrideKey, decision: Extract<AdminEntryDecision, { refused: null }>, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<StandingAdminOverride> {
     if (decision.supersedes !== null) {
       await this.deps.overrides.closeByAdmin(decision.supersedes.id, { reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedByUserId: source.userId, closedAt: at, closedValue: decision.replaced });
     }

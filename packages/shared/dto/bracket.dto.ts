@@ -170,14 +170,19 @@ export const RecordSportEventRoundMatchResultRequestSchema = z.object({
 }).describe('A match\'s result: who won, or a tie, and both scores or neither. A match that ended early says how (ending). The winner\'s score must be the higher, except in a bracket match of a sport settled by shoot-out, where a level score takes both shoot-out scores and the winner\'s shoot-out score is the higher. Shoot-out scores are refused anywhere else. A tie, only in a game of a week, has level scores.');
 export type RecordSportEventRoundMatchResultRequest = z.infer<typeof RecordSportEventRoundMatchResultRequestSchema>;
 
-export const RecordSportEventMatchPeriodScoreRequestSchema = z.object({
-  sides: bothSides(z.object({
-    sideNumber: sideNumber.describe('The side: 1 or 2.'),
-    score: z.number().int().min(0).describe('The side\'s score at the end of the period, earlier periods included.'),
-  })).describe('Side 1 and side 2, once each.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the score. Required on a synced event, where the entry stands over the feed\'s periods; null on a test event.'),
-}).describe('Both sides\' score at the end of one period, as the scoreboard shows it. Neither may be below its score at an earlier period\'s end, or above its score at a later one\'s or its final score.');
-export type RecordSportEventMatchPeriodScoreRequest = z.infer<typeof RecordSportEventMatchPeriodScoreRequestSchema>;
+export const SaveGameSideLineRequestSchema = z.object({
+  periodScores: z.array(z.object({
+    kind: z.enum([PeriodKind.REGULAR, PeriodKind.OVERTIME]).describe('REGULAR for a period of regulation, OVERTIME for one of overtime. A shoot-out goes with the final score.'),
+    periodNumber: z.number().int().min(1).describe('The period\'s number within its kind.'),
+    score: z.number().int().min(0).describe('The side\'s own points in that period, not a running total.'),
+  })).optional().describe('The side\'s whole set of periods of play: it replaces the periods stored for the side, an empty set clearing them. Left out keeps what is stored.'),
+  final: z.object({
+    score: z.number().int().min(0).describe('The side\'s final score in the Game.'),
+    shootoutScore: z.number().int().min(0).nullable().describe('The kicks the side scored in the shoot-out that settled a level Game; null where none did.'),
+  }).optional().describe('The side\'s final score. Left out keeps what is stored.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the line. Required on a synced event, where each value sent stands over the feed\'s; null on a test event.'),
+}).describe('One side\'s line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.');
+export type SaveGameSideLineRequest = z.infer<typeof SaveGameSideLineRequestSchema>;
 
 const EnterGameKickoffRequestSchema = z.object({
   kickoff: DateTimeSchema.describe('The Game\'s kickoff, a time of day: the league\'s published start.'),
@@ -226,7 +231,7 @@ registerSchema('SquaresGameChoicesResponse', SquaresGameChoicesResponseSchema);
 registerSchema('LoadSportEventBracketRequest', LoadSportEventBracketRequestSchema);
 registerSchema('UpdateSportEventRoundMatchRequest', UpdateSportEventRoundMatchRequestSchema);
 registerSchema('RecordSportEventRoundMatchResultRequest', RecordSportEventRoundMatchResultRequestSchema);
-registerSchema('RecordSportEventMatchPeriodScoreRequest', RecordSportEventMatchPeriodScoreRequestSchema);
+registerSchema('SaveGameSideLineRequest', SaveGameSideLineRequestSchema);
 registerSchema('EnterGameKickoffRequest', EnterGameKickoffRequestSchema);
 registerSchema('RoundMatchupDto', RoundMatchupDtoSchema);
 registerSchema('SportEventRoundMatchupsResponse', SportEventRoundMatchupsResponseSchema);

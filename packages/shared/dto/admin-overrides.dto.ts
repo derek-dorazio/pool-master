@@ -8,9 +8,11 @@ import {
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
+  AdminOverrideSubject,
   PeriodKind,
   ProviderSyncFindingAction,
   Sport,
+  SportEventParticipantStatus,
   StartPrecision,
 } from '@poolmaster/shared/domain';
 import { AutomaticResettleDtoSchema } from './admin-consequence.dto';
@@ -32,8 +34,65 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.GAME_PERIOD_SCORES),
     periods: z.array(AdminOverridePeriodSchema.extend({ score: z.number().int().min(0).describe('The side\'s points in the period.') })).describe('The side\'s points in each period, in the order played.'),
   }).describe('One side\'s whole set of period scores in a Game.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.GAME_SIDE_SCORE),
+    score: z.number().int().min(0).describe('The side\'s final score in the Game.'),
+    shootoutScore: z.number().int().min(0).nullable().describe('The kicks the side scored in the shoot-out that settled a level Game; null where none did.'),
+  }).describe('One side\'s final score in a Game.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.FIELD_ROW_RANKING),
+    ranking: z.number().int().describe('The field row\'s ranking in its event (1 is best).'),
+  }).describe('A field row\'s ranking.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.FIELD_ROW_SEED),
+    seedNumber: z.number().int().describe('The field row\'s seed in its event.'),
+  }).describe('A field row\'s seed.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN),
+    oddsToWin: z.number().describe('The field row\'s odds to win its event.'),
+  }).describe('A field row\'s odds to win.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.FIELD_ROW_STATUS),
+    status: z.enum(SportEventParticipantStatus).describe('The field row\'s status in its event.'),
+  }).describe('A field row\'s status.'),
 ]).describe('A value of the fact an override is about, in that fact\'s own shape.');
 export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
+
+/**
+ * Where an override's value is, by the kind of row it is keyed by (#3286): the ids a screen links
+ * out by, each subject's own. `event` is how the member names the event its subject is in.
+ */
+function adminOverrideWhereSchema<Event extends z.ZodRawShape>(event: Event) {
+  return z.discriminatedUnion('subject', [
+    // The side's branch first: its fields are a superset of the Game's, so no generated client's
+    // union strips its side number.
+    z.object({
+      subject: z.literal(AdminOverrideSubject.GAME_SIDE),
+      ...event,
+      gameId: z.uuid().describe('The Game whose side it is about.'),
+      sideNumber: z.number().int().describe('Which side of the Game.'),
+    }).describe('A fact of one side of a Game: its period scores.'),
+    z.object({
+      subject: z.literal(AdminOverrideSubject.GAME),
+      ...event,
+      gameId: z.uuid().describe('The Game whose fact it is.'),
+    }).describe('A Game\'s own fact: its kickoff.'),
+    z.object({
+      subject: z.literal(AdminOverrideSubject.FIELD_ROW),
+      ...event,
+      sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) whose fact it is.'),
+    }).describe('A fact of one row of an event\'s field: its ranking, seed, odds or status.'),
+  ]).describe('Where the override\'s value is, by the kind of row it is keyed by.');
+}
+
+const AdminOverrideWhereDtoSchema = adminOverrideWhereSchema({ sportEventId: z.uuid().describe('The event its row is in.') });
+
+/** Where an override's value is, with its event's shown name: what a list of overrides links out by. */
+export const AdminOverrideNamedWhereDtoSchema = adminOverrideWhereSchema({
+  sportEvent: z.object({ id: z.uuid().describe('The event (SportEventDto id).'), ...EVENT_NAME_FIELDS }).describe('The event its row is in, with its shown name: where its value is seen and changed.'),
+});
+export type AdminOverrideNamedWhereDto = z.infer<typeof AdminOverrideNamedWhereDtoSchema>;
+export type AdminOverrideWhereDto = z.infer<typeof AdminOverrideWhereDtoSchema>;
 
 const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
   z.object({
@@ -63,9 +122,7 @@ const AdminOverrideDtoSchema = z.object({
   fact: z.enum(AdminOverrideFact).describe('Which fact it overrides.'),
   kind: z.enum(AdminOverrideKind).describe('FILL where the feed had stated no full value when it was entered; CORRECTION where it had.'),
   status: z.enum(AdminOverrideStatus).describe('OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value; CLOSED once the feed\'s value or a newer entry replaced it, or it was removed.'),
-  sportEventId: z.uuid().describe('The event its Game is in.'),
-  gameId: z.uuid().describe('The Game it is about, or whose side it is about.'),
-  sideNumber: z.number().int().nullable().describe('Which side of the Game a side\'s override is about; null for an override of the Game itself.'),
+  where: AdminOverrideWhereDtoSchema,
   note: z.string().describe('Why the root admin entered it.'),
   enteredBy: z.object({
     id: z.uuid(),
@@ -94,9 +151,7 @@ const StandingAdminOverrideDtoSchema = z.object({
   kind: AdminOverrideDtoSchema.shape.kind,
   status: z.enum([AdminOverrideStatus.OPEN, AdminOverrideStatus.KEPT_OVER_FEED]).describe('OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.'),
   sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.') }).describe('The sport league of its event.'),
-  sportEvent: z.object({ id: z.uuid(), ...EVENT_NAME_FIELDS }).describe('The event its Game is in: where its value is seen and changed.'),
-  gameId: AdminOverrideDtoSchema.shape.gameId,
-  sideNumber: AdminOverrideDtoSchema.shape.sideNumber,
+  where: AdminOverrideNamedWhereDtoSchema,
   note: AdminOverrideDtoSchema.shape.note,
   enteredBy: AdminOverrideDtoSchema.shape.enteredBy,
   enteredAt: DateTimeSchema,
@@ -130,6 +185,8 @@ const AdminOverrideActionResponseSchema = z.object({
 export type AdminOverrideActionResponse = z.infer<typeof AdminOverrideActionResponseSchema>;
 
 registerSchema('AdminOverrideValueDto', AdminOverrideValueDtoSchema);
+registerSchema('AdminOverrideWhereDto', AdminOverrideWhereDtoSchema);
+registerSchema('AdminOverrideNamedWhereDto', AdminOverrideNamedWhereDtoSchema);
 registerSchema('AdminOverrideConsequenceDto', AdminOverrideConsequenceDtoSchema);
 registerSchema('AdminOverrideDto', AdminOverrideDtoSchema);
 registerSchema('AdminOverrideResponse', AdminOverrideResponseSchema);

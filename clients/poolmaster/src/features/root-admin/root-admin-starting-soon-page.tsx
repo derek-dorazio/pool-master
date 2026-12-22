@@ -182,7 +182,7 @@ function UpcomingStartDialog({ dialog, onClose }: { dialog: OpenDialog; onClose:
     case 'kickoff':
       return row.game === null || row.slot.event === null
         ? null
-        : <EnterKickoffDialog eventId={row.slot.event.id} game={row.game} name={upcomingStartName(row)} onClose={onClose} />;
+        : <EnterKickoffDialog eventId={row.slot.event.id} game={row.game} name={upcomingStartName(row)} onClose={onClose} sport={row.slot.sportLeague.sport} />;
     case 'waive':
       return <WaiveStartFindingDialog onClose={onClose} row={row} />;
     case 'window':

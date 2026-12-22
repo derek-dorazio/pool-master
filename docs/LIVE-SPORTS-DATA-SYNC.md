@@ -234,7 +234,7 @@ the same when an event's field comes from a vendor and only its scores are loade
 up to 5 MB, under the request limit every signed-in route has) stores the document in `ProviderDocument` as the newest
 of its scope and queues the sync of its kind for each Season or event it is for, in one write, and
 answers 202 with `{ providerDocumentId, syncsQueued }`. The jobs are the ones Sync now queues, so a
-load shows on Activity like any sync. Refusals store nothing: 400 naming each field that does not
+load shows on Activity like any sync. The newest document of each scope is kept for ever; a document a newer load of its scope replaced is deleted by the nightly cleanup once it was loaded more than 30 days ago, the window a sync run's details are kept for (#3372). Refusals store nothing: 400 naming each field that does not
 fit (the envelope's `details` list where each problem is in the document, which the load screen
 shows), 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
 404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422
@@ -770,7 +770,7 @@ at its earliest one.
 
 | Event status | Effect |
 |---|---|
-| `DRAFT`, seated postseason | When the event's Season slots have bracket seats (#2182), the bracket is the seats', never the provider's. No sync seats a team: a root admin sets each seat, keyed in, pasted, or loaded from a provider that sends seeds (a seat only ever holds one of its Season's teams, and a team one seat of the Season's competition). The field rows are read with their seats' seeds; none is written onto them. `bracketFromSeats` lays the seats onto the event's rounds: the better seed on side 1 and hosting Game 1 (neither side at a neutral-site slot), a FIXED round with half the matches fed 2n-1 and 2n into n, a same-count round fed into its open side, RESEEDED rounds, play-ins and third place left unlinked. Seats the rule cannot read raise a `BRACKET_SEATS_UNREADABLE` error finding and nothing loads. Seeds are never derived: where the feed sends none, the seat stays empty, a `BRACKET_SEATS_EMPTY` warning stays open once the field is loaded, the `SEATS_FILLED` ready check holds the release inside the league's automatic release window, and a root admin sets the seat from the published bracket, per Season slot and before the event exists if need be (`PUT /events/season-slots/:seasonSlotId/bracket-seats`, the `set-bracket-seeds` skill). The field grid refuses a seed change on a seated event (`SPORT_EVENT_SEEDS_FROM_SEATS`) and on any synced one (`SPORT_EVENT_SEEDS_FROM_FEED`). |
+| `DRAFT`, seated postseason | When the event's Season slots have bracket seats (#2182), the bracket is the seats', never the provider's. No sync seats a team: a root admin sets each seat, keyed in, pasted, or loaded from a provider that sends seeds (a seat only ever holds one of its Season's teams, and a team one seat of the Season's competition). The field rows are read with their seats' seeds; none is written onto them. `bracketFromSeats` lays the seats onto the event's rounds: the better seed on side 1 and hosting Game 1 (neither side at a neutral-site slot), a FIXED round with half the matches fed 2n-1 and 2n into n, a same-count round fed into its open side, RESEEDED rounds, play-ins and third place left unlinked. Seats the rule cannot read raise a `BRACKET_SEATS_UNREADABLE` error finding and nothing loads. Seeds are never derived: where the feed sends none, the seat stays empty, a `BRACKET_SEATS_EMPTY` warning stays open once the field is loaded, the `SEATS_FILLED` ready check holds the release inside the league's automatic release window, and a root admin sets the seat from the published bracket, per Season slot and before the event exists if need be (`PUT /events/season-slots/:seasonSlotId/bracket-seats`, the `set-bracket-seeds` skill). The field grid refuses a seed change on a seated event (`SPORT_EVENT_SEEDS_FROM_SEATS`); on any other synced event a seed is an admin's fill, refused where the feed states one (`FIELD_ROW_VALUE_FROM_FEED`, #3286). |
 | `DRAFT`, other | When the provider's pairings or bracket differ (or none is stored), they replace the stored ones through `loadBracket`. Otherwise matches are kept and take the provider's kickoff, and where each side plays Game 1. |
 | Released, not finished | Pairings stay fixed. Unstarted matches take moved kickoffs. A reseeded round is placed by the server's own reseed when the provider pairs the same teams. Anything else is logged for an admin. |
 | `COMPLETED`, `CANCELLED` | Nothing. |
@@ -1275,7 +1275,8 @@ side none, which the feed's first periods for the side replace, and a correction
 which the sync leaves standing, that side left out of its write, until the feed's whole set for the
 side agrees or the admin removes it. An unfit final set never clears a side a correction stands on:
 it is recorded as the feed value held against the correction, and `PERIOD_SCORES_DISAGREE` is still
-raised. The final score is always the feed's. A decided Game whose periods change queues its Game's settling again, so a squares pool
+raised. A side's final score is its own fact (`GAME_SIDE_SCORE`, #3284), decided the same way
+below, so a corrected final stands beside the feed's periods and is never worked out from them. A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
 
@@ -1284,10 +1285,16 @@ slot has already completed (a root admin re-settles it).
 The rule is `rules/domain-model-conventions-rules.md` §17 *A fed value and an admin's override* and
 ADR 0016. An `AdminOverride` row records that a root admin entered a fact the feed also writes: its
 `fact`, its subject (a Game for `GAME_KICKOFF`; a Game's side result for `GAME_PERIOD_SCORES`, the
-side's whole set of periods), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
+side's whole set of periods, and for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, #3284; an Event Field row for its ranking, seed, odds and status, #3286), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
 where it had), who and why. The value itself stays in the fact's own column, written by the fact's
 own writer. Each fact has one row in the policy table (`modules/admin-overrides/fact-policies.ts`):
-a kickoff takes a fill only, a side's periods take a fill or a correction.
+a kickoff takes a fill only, a side's periods and a side's final score each take a fill or a
+correction. A root admin enters a side's periods and final together as the side's line
+(`saveGameSideLine`, `PUT /events/:eventId/games/:gameId/sides/:sideNumber/line`): one request, one
+note, one override per value sent; a value the side already holds refuses the whole line (409
+`ADMIN_OVERRIDE_SAME_AS_FEED`). The score sync decides each side's final of every Game under way or
+final against its standing override, in the same one read of the batch's overrides as the periods; a
+decided single game's result is then the winner the side scores that stand name.
 
 Every automatic write of such a fact asks one function, `decideAutoWrite`
 (`modules/admin-overrides/decide-auto-write.ts`), with the standing override, the stored value and
@@ -1303,7 +1310,7 @@ the feed's:
 | CORRECTION, kept over that same feed value | that value again | leaves the entry, raises nothing |
 | CORRECTION | the entry's own value | closes the override `FEED_AGREED`, resolves its finding (`ENTRY_AGREED`) |
 
-For a side's periods "a full value" is any period at all, so a fill of one quarter is replaced by
+For a side's final "a full value" is any score. For a side's periods "a full value" is any period at all, so a fill of one quarter is replaced by
 the feed's first quarter for that side. The override's own moves are written in the same
 transaction as the fact (`applyAdminOverrideSyncEffects`). The score sync's decisions on a side's
 periods are change rows of its run (`HELD`, `ENTRY_AGREED`, `ENTRY_REPLACED`); the game slate
@@ -1337,6 +1344,28 @@ actions, each a route under `/api/v1/admin-overrides/:overrideId` (root admin on
 An action the override does not offer now is 409 `ADMIN_OVERRIDE_ACTION_NOT_OFFERED`. A period
 change on a Game whose slot has already settled raises `RESULT_CHANGED_AFTER_SETTLEMENT` as any
 other correction does, and the consequence says so (`resettles`).
+
+**An Event Field row's facts (#3286).** A field row's ranking, seed and odds to win
+(`FIELD_ROW_RANKING`, `FIELD_ROW_SEED`, `FIELD_ROW_ODDS_TO_WIN`) take a fill only, and its status
+(`FIELD_ROW_STATUS`) a fill or a correction; all four are keyed by the field row
+(`sportEventParticipantId`), and any stated value is a full one. The field sync reads the standing
+overrides of the rows it can reach once per write and decides each value with `decideAutoWrite`
+(`ingestion/persistence/field-row-overrides.ts`): it writes only the values that change, so a
+value the feed does not state is left as it is, never copied back from the stored row. A draft's
+team whose game left its slots is withdrawn unless a status correction holds it, which records the
+withdrawal on the override and raises `FEED_DISAGREES_WITH_OVERRIDE`. The decisions are change
+rows of the field run, and the override's moves are written with the field
+(`applyAdminOverrideSyncEffects`).
+
+A root admin enters these through the field's existing routes: the grid save
+(`updateEventParticipants`) for ranking, seed and odds, and the row's status move
+(`setEventParticipantStatus`) for status. On a synced event each changed value is an entry with
+the admin's note (422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): a ranking, seed or odds the
+feed states is refused (409 `FIELD_ROW_VALUE_FROM_FEED`), a value is cleared only by removing its
+override (409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`), and a status move is a correction of the fed
+status. A test event's own writes need no note and open no override. A player row's status follows
+its team's row and is not entered (404 `EVENT_PARTICIPANT_NOT_FOUND`). Removing a status correction
+queues the event's field sync; removing a fill clears the value.
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

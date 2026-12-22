@@ -38,7 +38,7 @@ import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/
 import type {
   EnterGameKickoffRequest,
   LoadSportEventBracketRequest,
-  RecordSportEventMatchPeriodScoreRequest,
+  SaveGameSideLineRequest,
   RecordSportEventRoundMatchResultRequest,
   SetSportEventRoundMatchupsRequest,
   SportEventBracketResponse,
@@ -140,7 +140,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, periodEntries, kickoffEntries, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, kickoffEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -282,7 +282,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     updateEventParticipants: async (
       request: FastifyRequest<EventParams & { Body: UpdateSportEventParticipantsRequest }>,
     ): Promise<SportEventParticipantListResponse> => {
-      const updated = await field.updateParticipants(request.params.eventId, request.body.participants);
+      const updated = await field.updateParticipants(request.params.eventId, request.body.participants, { userId: rootAdminUserId(request), note: request.body.note });
       return { participants: updated.map(mapSportEventParticipantToDto) };
     },
 
@@ -300,7 +300,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; sportEventParticipantId: string }; Body: SetFieldRowStatusRequest }>,
     ): Promise<SetFieldRowStatusResponse> => {
       const { eventId, sportEventParticipantId } = request.params;
-      const consequence = await field.setStatus(eventId, sportEventParticipantId, request.body.toStatus);
+      const consequence = await field.setStatus(eventId, sportEventParticipantId, request.body.toStatus, { userId: rootAdminUserId(request), note: request.body.note });
       return { sportEventParticipantId, consequence: consequence === null ? null : toFieldRowStatusConsequenceDto(consequence) };
     },
 
@@ -413,8 +413,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; roundNumber: number; matchNumber: number; gameNumber: number }; Body: TestSeriesGameRequest }>,
     ): Promise<TestSeriesGameResponse> => {
       const { eventId, roundNumber, matchNumber, gameNumber } = request.params;
-      await sportEvents.requireTestEvent(eventId);
-      return services.testSeriesGames.write({ sportEventId: eventId, roundNumber, matchNumber, gameNumber, body: request.body });
+      const source = await sportEvents.requireTestDataSource(eventId, rootAdminUserId(request));
+      return services.testSeriesGames.write({ sportEventId: eventId, roundNumber, matchNumber, gameNumber, body: request.body }, source);
     },
 
     updateGolfRoundScore: async (
@@ -608,16 +608,17 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     recordEventMatchResult: async (
       request: FastifyRequest<{ Params: { eventId: string } & MatchPlace; Body: RecordSportEventRoundMatchResultRequest }>,
     ): Promise<SportEventBracketResponse> => {
-      await sportEvents.requireTestEvent(request.params.eventId);
-      const matches = await matchResults.enterResult(request.params.eventId, matchPlaceOf(request.params), request.body);
+      const source = await sportEvents.requireTestDataSource(request.params.eventId, rootAdminUserId(request));
+      const matches = await matchResults.enterResult(request.params.eventId, matchPlaceOf(request.params), request.body, source);
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 
-    recordEventMatchPeriodScore: async (
-      request: FastifyRequest<{ Params: { eventId: string; periodNumber: number } & MatchPlace; Body: RecordSportEventMatchPeriodScoreRequest }>,
+    saveGameSideLine: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string; sideNumber: number }; Body: SaveGameSideLineRequest }>,
     ): Promise<SportEventBracketResponse> => {
-      const { eventId, periodNumber } = request.params;
-      const matches = await periodEntries.record(eventId, matchPlaceOf(request.params), periodNumber, request.body.sides, { userId: rootAdminUserId(request), note: request.body.note });
+      const { eventId, gameId, sideNumber } = request.params;
+      const { periodScores, final, note } = request.body;
+      const matches = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 

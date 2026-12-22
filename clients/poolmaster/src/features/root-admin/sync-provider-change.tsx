@@ -1,5 +1,5 @@
 import { enumLabel, eventNameLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncFindingSeverity, SyncProviderChangeState, type ProviderSyncKind } from '@poolmaster/contract';
+import { AdminOverrideSubject, ProviderSyncFindingSeverity, SyncProviderChangeState, type ProviderSyncKind } from '@poolmaster/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import {
@@ -201,8 +201,8 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
           <TableBody>
             {preview.overrides.map((override) => (
               <TableRow key={override.adminOverrideId}>
-                <TableCell>{eventNameLabel(override.sportEvent)}</TableCell>
-                <TableCell>{override.sideNumber === null ? enumLabel('AdminOverrideFact', override.fact) : `${enumLabel('AdminOverrideFact', override.fact)}, side ${String(override.sideNumber)}`}</TableCell>
+                <TableCell>{eventNameLabel(override.where.sportEvent)}</TableCell>
+                <TableCell>{override.where.subject === AdminOverrideSubject.GAME_SIDE ? `${enumLabel('AdminOverrideFact', override.fact)}, side ${String(override.where.sideNumber)}` : enumLabel('AdminOverrideFact', override.fact)}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchOverrideOutcome', override.outcome)}</TableCell>
                 <TableCell>{enumLabel('SyncSwitchNewProviderValue', override.newProviderValue)}</TableCell>
               </TableRow>

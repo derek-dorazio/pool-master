@@ -39,7 +39,7 @@
  */
 
 import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
-import { addEventParticipants, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, recordEventMatchPeriodScore, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
+import { addEventParticipants, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, saveGameSideLine, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import {
@@ -63,6 +63,7 @@ import {
 import {
   isTestSlate,
   roundKindProblems,
+  sidePeriodLines,
   SportDataContent,
   SportDataFileError,
   type SportDataEvent,
@@ -770,7 +771,7 @@ class Loader {
       ...patch,
     }));
     if (participants.length > 0) {
-      await must(updateEventParticipants({ client, path, body: { participants } }), `Set the field of ${event.name}`);
+      await must(updateEventParticipants({ client, path, body: { note: null, participants } }), `Set the field of ${event.name}`);
     }
     // A row's status has its own route (#3300), as a root admin's Withdraw and Return take it.
     const statuses = [
@@ -778,7 +779,7 @@ class Loader {
       ...[...plan.withdrawn, ...picked.filter((row) => row.status === 'ACTIVE')].map((row) => ({ row, toStatus: SportEventParticipantStatus.WITHDRAWN })),
     ];
     for (const { row, toStatus } of statuses) {
-      await must(setEventParticipantStatus({ client, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus } }), `Set ${row.participant.name} ${toStatus} in the field of ${event.name}`);
+      await must(setEventParticipantStatus({ client, path: { eventId, sportEventParticipantId: row.id }, body: { toStatus, note: null } }), `Set ${row.participant.name} ${toStatus} in the field of ${event.name}`);
     }
     if (seatSlots.length > 0) await this.seatField(client, eventId, league, event, participantIds, seatSlots);
     return picked.map((row) => row.participant.name);
@@ -1101,7 +1102,7 @@ async function enterBracketResultsFor(client: Client, eventId: string, event: Sp
   for (const roundNumber of rounds) {
     const round = matches.filter((match) => match.roundNumber === roundNumber);
     const waitsOnReseed = round.some((match) => match.sides.some((side) => side.player === null && !linked(match, side.sideNumber)));
-    const results = round.flatMap((match) => (match.result && due.has(match) ? [{ place: matchPlaceOf(match), result: match.result, periodScores: match.periodScores ?? [], games: match.games ?? [] }] : []));
+    const results = round.flatMap((match) => (match.result && due.has(match) ? [{ place: matchPlaceOf(match), result: match.result, sideLines: sidePeriodLines(match), games: match.games ?? [] }] : []));
     if (results.length === 0) continue;
     const unplaced = stored.matches.some((match) => match.roundNumber === roundNumber
       && match.sides.some((side) => side.sportEventParticipantId === null));
@@ -1109,15 +1110,18 @@ async function enterBracketResultsFor(client: Client, eventId: string, event: Sp
       const proposal = await must(proposeEventRoundMatchups({ client, path: { eventId, roundNumber } }), `Propose round ${roundNumber} of ${event.name}`);
       await must(setEventRoundMatchups({ client, path: { eventId, roundNumber }, body: { matches: proposal.matches } }), `Place round ${roundNumber} of ${event.name}`);
     }
-    for (const { place, result, periodScores, games } of results) {
+    for (const { place, result, sideLines, games } of results) {
       // A series' Games go in before its result (27.2b), each completed as it is entered, as the
       // result route completes a single game when its result goes in.
       for (const { gameNumber, scheduledAt, sides } of games) {
         const body = { scheduledAt: new Date(scheduledAt).toISOString(), status: MatchStatus.COMPLETED, completedAt: new Date().toISOString(), sides };
         await must(writeTestSeriesGame({ client, path: { eventId, ...place, gameNumber }, body }), `Enter Game ${gameNumber} of ${describeMatchPlace(place)} of ${event.name}`);
       }
-      for (const { periodNumber, sides } of periodScores) {
-        await must(recordEventMatchPeriodScore({ client, path: { eventId, ...place, periodNumber }, body: { sides, note: null } }), `Enter the score at the end of period ${periodNumber} of ${describeMatchPlace(place)} of ${event.name}`);
+      // Each side's periods go in as its line of Game 1, as a root admin enters them (#3284).
+      const gameOne = stored.matches.find((match) => isAtPlace(place, match))?.games.find((game) => game.gameNumber === 1);
+      for (const { sideNumber, periodScores } of sideLines) {
+        if (gameOne === undefined) throw new Error(`${describeMatchPlace(place)} of ${event.name} has no Game 1 to enter its period scores on`);
+        await must(saveGameSideLine({ client, path: { eventId, gameId: gameOne.id, sideNumber }, body: { periodScores, note: null } }), `Enter side ${sideNumber}'s period scores of ${describeMatchPlace(place)} of ${event.name}`);
       }
       const body = {
         winnerSideNumber: result.winnerSideNumber,

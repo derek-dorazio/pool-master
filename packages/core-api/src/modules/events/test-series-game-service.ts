@@ -8,11 +8,12 @@
  * the boards and contests that wait on it. One writer per Game: a single-game match's Game 1 is
  * the match result route's, so this write refuses it; and the series' result stays that route's,
  * never worked out from the Games. A real event's Games come from its feed alone (domain-model-concepts §4 *Not in the model*): the
- * route checks first that the event is a test event (`SportEventService.requireTestEvent`).
+ * route checks first that the event is a test event, and writes as its test data
+ * (`SportEventService.requireTestDataSource`).
  */
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../core/clock';
-import { MatchStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { MatchStatus, StartPrecision, type FactSource } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
 import { combineJobsForWrite } from '../background-jobs/background-job-queue';
@@ -39,7 +40,7 @@ export class TestSeriesGameService {
    * it is not there yet, a completion time sent with any status but COMPLETED or missing with it,
    * a side that is not the match's, or a new time for a Game already made.
    */
-  async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }): Promise<TestSeriesGameResponse> {
+  async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<TestSeriesGameResponse> {
     const { sportEventId, roundNumber, matchNumber, gameNumber, body } = input;
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber && each.matchNumber === matchNumber);
     if (match === undefined) throw new SportEventError(`Event ${sportEventId} has no match ${String(matchNumber)} in round ${String(roundNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
@@ -93,8 +94,8 @@ export class TestSeriesGameService {
         sides: body.sides.map(({ sideNumber, score, homeAway }) => ({ sideNumber, score, homeAway, shootoutScore: null })),
       }],
       periods: [],
-      // A test Game's score: neither of the facts a feed and an admin both write.
-      enterableFacts: null,
+      // A side's score is a fact a feed and an admin both write (#3284): on a test event the root admin's test data.
+      enterableFacts: { source, at: decidedAt, overrideEffects: [] },
     }, followUps.jobs);
     followUps.queued();
     await this.deps.derivations.afterWrite([sportEventId], [

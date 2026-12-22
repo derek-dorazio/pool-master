@@ -10,7 +10,7 @@ import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
-import { RootAdminPeriodEntry } from './root-admin-period-entry';
+import { GameSideLineEntry } from './game-side-line-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
@@ -237,8 +237,8 @@ export interface SportEventServices {
   strokePlayResults: StrokePlayResultService;
   raceResults: RaceResultService;
   matchResults: MatchResultService;
-  /** A root admin's score at the end of a period, on a test event or as one-off remediation on a synced one (#2476). */
-  periodEntries: RootAdminPeriodEntry;
+  /** A root admin's line for one side of one Game: its periods and final, on a test event or as a correction over the feed on a synced one (#3284). */
+  sideLineEntries: GameSideLineEntry;
   /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
   kickoffEntries: RootAdminKickoffEntry;
   sportLeagues: SportLeagueService;
@@ -255,7 +255,7 @@ export interface SportEventServices {
 }
 
 export function createMatchResultService(
-  ports: Pick<EventPorts, 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
   /** What follows each result and score (#1946), contests going live included (#2914). */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where a result corrected after its slot completed is raised (18.B). */
@@ -270,6 +270,7 @@ export function createMatchResultService(
     now,
     sportEvents: ports.sportEvents,
     matches: ports.sportEventRoundMatches,
+    games: ports.sportEventRoundMatchGames,
     domainEvents,
     derivations,
     settledSlots: createSettledSlotCorrections(ports, findings, logger),
@@ -318,7 +319,7 @@ export function createEventFieldReader(ports: Pick<EventPorts, 'sportEventPartic
 
 /** The event's field as the event admin screens read and write it, on the same field cache. */
 export function createSportEventParticipantService(
-  ports: Pick<EventPorts, 'contestLeaderboardSnapshots' | 'participants' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contestLeaderboardSnapshots' | 'participants' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** The feed's player field rows write, over the app's client until #3004's B4c moves it behind a port. */
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
@@ -329,6 +330,8 @@ export function createSportEventParticipantService(
   return new SportEventParticipantService({
     now: systemClock,
     sportEvents: ports.sportEvents,
+    overrides: ports.adminOverrides,
+    entries: new AdminOverrideEntries({ overrides: ports.adminOverrides }),
     field: ports.sportEventParticipants,
     participants: ports.participants,
     matches: ports.sportEventRoundMatches,
@@ -451,7 +454,7 @@ export function createSportEventServices(
     strokePlayResults: createStrokePlayResultService(ports, domainEvents, findings, derivations, logger),
     raceResults: createRaceResultService(ports, domainEvents, findings, derivations, logger),
     matchResults,
-    periodEntries: new RootAdminPeriodEntry({
+    sideLineEntries: new GameSideLineEntry({
       sportEvents: events,
       results: matchResults,
       matches: ports.sportEventRoundMatches,

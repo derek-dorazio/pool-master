@@ -28,7 +28,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SlotCandidateCounts, SlotStatusRepository, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
 import { ContestStatus, ContestType, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -91,11 +91,15 @@ type SlotResettleRefusal = 'SEASON_SLOT_NOT_COMPLETED' | 'CHAMPIONSHIP_YEAR_CLOS
  * offers a Re-settle the request refuses.
  */
 function resettleRefusalOf(slot: { status: SeasonSlotStatus }, consequence: SlotResettleConsequence): SlotResettleRefusal | null {
-  const covering = consequence.resettles.contests + consequence.standsYearClosed.contests;
-  if (slot.status !== SeasonSlotStatus.COMPLETED && covering === 0) {
+  return refusalOfCounts(slot, { resettles: consequence.resettles.contests, standsYearClosed: consequence.standsYearClosed.contests });
+}
+
+/** The refusal from the contest counts alone: the one rule `resettleRefusalOf` and `yearClosedSlotsOf` decide by. */
+function refusalOfCounts(slot: { status: SeasonSlotStatus }, counts: SlotCandidateCounts): SlotResettleRefusal | null {
+  if (slot.status !== SeasonSlotStatus.COMPLETED && counts.resettles + counts.standsYearClosed === 0) {
     return 'SEASON_SLOT_NOT_COMPLETED';
   }
-  if (consequence.standsYearClosed.contests > 0 && consequence.resettles.contests === 0) {
+  if (counts.standsYearClosed > 0 && counts.resettles === 0) {
     return 'CHAMPIONSHIP_YEAR_CLOSED';
   }
   return null;
@@ -112,12 +116,35 @@ function resettledSince(resettledAt: Date | null, requestedAt: Date): boolean {
   return resettledAt !== null && resettledAt.getTime() >= requestedAt.getTime();
 }
 
+/** What a Re-settle of a slot still in play reaches: its COMPLETED squares contests alone (#2019). */
+const STILL_IN_PLAY_CANDIDATES: ResettleCandidateFilter = { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED };
+
 /**
  * Which contests covering the slot a Re-settle reaches: every one of a COMPLETED slot, and only the
  * COMPLETED squares contests of a slot still in play (#2019).
  */
 function candidateFilterOf(slot: { status: SeasonSlotStatus }): ResettleCandidateFilter | undefined {
-  return slot.status === SeasonSlotStatus.COMPLETED ? undefined : { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED };
+  return slot.status === SeasonSlotStatus.COMPLETED ? undefined : STILL_IN_PLAY_CANDIDATES;
+}
+
+/**
+ * Which of the slots refuse a change to their settled results because every contest a Re-settle
+ * would reach is in a championship year its league closed, by the one rule a Re-settle and an
+ * override's read refuse by (`automaticResettleOf`'s `yearClosed`, #3346): many slots in a fixed
+ * number of reads. Its reads are the repository's, so it answers for the Findings page's offered
+ * actions (#3349), built before this service.
+ */
+export async function yearClosedSlotsOf(resettles: Pick<ContestResettleRepository, 'countCandidatesOfSlots'>, slots: readonly SlotStatusState[]): Promise<ReadonlySet<string>> {
+  if (slots.length === 0) return new Set();
+  const counts = await resettles.countCandidatesOfSlots({
+    everyStarted: slots.filter((slot) => candidateFilterOf(slot) === undefined),
+    narrowed: slots.filter((slot) => candidateFilterOf(slot) !== undefined),
+    only: STILL_IN_PLAY_CANDIDATES,
+  });
+  return new Set(slots.filter((slot) => {
+    const count = counts.get(slot.seasonSlotId);
+    return count !== undefined && refusalOfCounts(slot, count) === 'CHAMPIONSHIP_YEAR_CLOSED';
+  }).map((slot) => slot.seasonSlotId));
 }
 
 export class SlotResettleService {

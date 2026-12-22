@@ -171,6 +171,7 @@ test('act 1: the root admin releases a four-team basketball tournament of two ro
     await expectOk(api.patch(`/api/v1/events/${eventId}/participants`, {
       headers,
       data: {
+        note: null,
         participants: FIELD.map((team, index) => ({
           sportEventParticipantId: added.participants.find((row) => row.participantId === participantIds[index])?.id,
           seedNumber: team.seed,

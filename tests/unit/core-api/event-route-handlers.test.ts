@@ -4,12 +4,12 @@
  * and the status each provider sync refusal is sent with.
  */
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
-import { homeAwayPeriod, legacyMatch, MatchSide } from '../../support/match-sides';
-import { periodBody, resultBody } from '../../support/match-requests';
+import { legacyMatch, MatchSide } from '../../support/match-sides';
+import { resultBody, sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, ProviderCode } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportEventParticipantStatus, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEvent, type SportEventOverview, ProviderCode, PeriodKind } from '@poolmaster/shared/domain';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import { createEventFieldCache } from '../../../packages/core-api/src/modules/events/event-field-cache';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -36,7 +36,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
-import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/events/root-admin-period-entry';
+import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
@@ -177,9 +177,9 @@ function fakes() {
     strokePlayResults: { previewRoundScores: fn([]), applyRoundScores: fn(undefined), updateRoundScore: fn(undefined) },
     raceResults: { previewResults: fn({ rows: [], orderErrors: [] }), applyResults: fn(undefined) },
     matchResults: {
-      enterResult: fn([]), recordPeriodScore: fn([]), cancelMatch: fn([]),
+      enterResult: fn([]), cancelMatch: fn([]),
     },
-    periodEntries: { record: fn([]) },
+    sideLineEntries: { enter: fn([]) },
     kickoffEntries: { enter: fn([]) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
@@ -216,7 +216,7 @@ function fakes() {
     strokePlayResults: stubInstance(StrokePlayResultService, services.strokePlayResults),
     raceResults: stubInstance(RaceResultService, services.raceResults),
     matchResults: stubInstance(MatchResultService, services.matchResults),
-    periodEntries: stubInstance(RootAdminPeriodEntry, services.periodEntries),
+    sideLineEntries: stubInstance(GameSideLineEntry, services.sideLineEntries),
     kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
@@ -450,8 +450,8 @@ describe('a test event\'s series game', () => {
 
     const written = await callHandler(handlers.writeTestSeriesGame, stubRequest({ params: { eventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3 }, body, authUser: admin }));
 
-    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledWith(EVENT_ID);
-    expect(services.testSeriesGames.write).toHaveBeenCalledWith({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3, body });
+    expect(services.sportEvents.requireTestDataSource).toHaveBeenCalledWith(EVENT_ID, admin.userId);
+    expect(services.testSeriesGames.write).toHaveBeenCalledWith({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3, body }, TEST_DATA_SOURCE);
     expect(written.body).toEqual({ sportEventRoundMatchGameId: 'game-3', created: true });
   });
 });
@@ -483,11 +483,12 @@ describe('rounds, field and tiers', () => {
 
     const listed = await callHandler(handlers.listEventParticipants, stubRequest({ params }));
     const added = await callHandler(handlers.addEventParticipants, stubRequest({ params, body: { participantIds: ['p1'] } }));
-    const updated = await callHandler(handlers.updateEventParticipants, stubRequest({ params, body: { participants: [] } }));
+    const updated = await callHandler(handlers.updateEventParticipants, stubRequest({ params, body: { participants: [], note: 'From the league' }, authUser: admin }));
     const removed = await callHandler(handlers.removeEventParticipant, stubRequest({ params: { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' } }));
 
     expect(listed.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     expect(services.field.addParticipants).toHaveBeenCalledWith(EVENT_ID, ['p1']);
+    expect(services.field.updateParticipants).toHaveBeenCalledWith(EVENT_ID, [], { userId: admin.userId, note: 'From the league' });
     const candidates = await callHandler(handlers.listEventFieldCandidates, stubRequest({ params }));
     expect(services.field.listFieldCandidates).toHaveBeenCalledWith(EVENT_ID);
     expect(candidates.body).toMatchObject({ participants: [{ id: 'p-candidate' }] });
@@ -588,22 +589,32 @@ describe('bracket', () => {
     expect(edited.body).toMatchObject({ match: { id: 'm1', scheduledDate: null } });
   });
 
-  it('records and cancels results and records period scores, each answering with the bracket', async () => {
+  it('records and cancels results and saves a side\'s line, each answering with the bracket', async () => {
     const { services, handlers } = fakes();
-    const periodParams = { ...matchParams, periodNumber: 2 };
+    const lineParams = { eventId: EVENT_ID, gameId: 'game-1', sideNumber: 2 };
+    const line = sideLineBody({ periods: [7, 3], final: { score: 17 }, note: 'The scoreboard showed it.' });
 
     for (const [handler, request] of [
-      [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
-      [handlers.recordEventMatchPeriodScore, stubRequest({ params: periodParams, body: periodBody({ homeScore: 7, awayScore: 3, note: 'The scoreboard showed it.' }), authUser: admin })],
+      [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }), authUser: admin })],
+      [handlers.saveGameSideLine, stubRequest({ params: lineParams, body: line, authUser: admin })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
     ] as const) {
       expect((await callHandler(handler, request)).body).toEqual({ matches: [] });
     }
-    // The request's sides reach the period entry as they are, with the root admin and the note: on
-    // a synced event the entry is an override of each side's periods it changes (#3281).
-    expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), { userId: admin.userId, note: 'The scoreboard showed it.' });
-    expect(services.matchResults.enterResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }));
+    // The line reaches the side's line entry as sent, with the root admin and the note: on a
+    // synced event each value sent is an override of that side's fact (#3284).
+    expect(services.sideLineEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', 2, { periodScores: line.periodScores, final: line.final }, { userId: admin.userId, note: 'The scoreboard showed it.' });
+    // A result by hand is the test event's own data, written with its source.
+    expect(services.matchResults.enterResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }), TEST_DATA_SOURCE);
     expect(services.matchResults.cancelMatch).toHaveBeenCalledWith(EVENT_ID, place);
+  });
+
+  it('passes on only the values a side\'s line sends, so a line of periods alone keeps the stored final', async () => {
+    const { services, handlers } = fakes();
+
+    await callHandler(handlers.saveGameSideLine, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1', sideNumber: 1 }, body: sideLineBody({ periods: [3] }), authUser: admin }));
+
+    expect(services.sideLineEntries.enter).toHaveBeenCalledWith(EVENT_ID, 'game-1', 1, { periodScores: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 3 }] }, { userId: admin.userId, note: null });
   });
 
   it('enters a synced Game\'s kickoff as the root admin\'s own entry with its note, as the instant sent, and answers the bracket', async () => {
@@ -633,7 +644,7 @@ describe('admin result writes on a test event only (#2074)', () => {
   const matchParams = { eventId: EVENT_ID, roundNumber: 2, matchNumber: 4 };
   const roundParams = { eventId: EVENT_ID, roundNumber: 2 };
 
-  it('refuses every kept result write but a period score (#2476) on an event covering no test slot before it writes anything, and checks the event before each', async () => {
+  it('refuses every kept result write but a side\'s line (#2476, #3284) on an event covering no test slot before it writes anything, and checks the event before each', async () => {
     const { services, handlers } = fakes();
     const notTest = new SportEventError('covers no test slot', 'SPORT_EVENT_NOT_TEST_DATA', 409);
     services.sportEvents.requireTestEvent.mockRejectedValue(notTest);
@@ -643,7 +654,7 @@ describe('admin result writes on a test event only (#2074)', () => {
     const writes = [
       [handlers.loadEventBracket, stubRequest({ params, body: { matches: [] } })],
       [handlers.updateEventBracketMatch, stubRequest({ params: matchParams, body: { isNeutralSite: true }, authUser: admin })],
-      [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }) })],
+      [handlers.recordEventMatchResult, stubRequest({ params: matchParams, body: resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }), authUser: admin })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
       [handlers.setEventRoundMatchups, stubRequest({ params: roundParams, body: { matches: [] } })],
       [handlers.applyGolfRoundScores, stubRequest({ params: roundParams, body: { rows: [] } })],
@@ -659,7 +670,7 @@ describe('admin result writes on a test event only (#2074)', () => {
     expect(checks.every(([eventId]) => eventId === EVENT_ID)).toBe(true);
     for (const write of [
       services.bracket.loadBracket, services.bracket.updateMatch, services.bracket.setRoundMatchups,
-      services.matchResults.enterResult, services.matchResults.recordPeriodScore, services.matchResults.cancelMatch,
+      services.matchResults.enterResult, services.sideLineEntries.enter, services.matchResults.cancelMatch,
       services.strokePlayResults.applyRoundScores, services.strokePlayResults.updateRoundScore, services.raceResults.applyResults,
     ]) {
       expect(write).not.toHaveBeenCalled();
@@ -707,10 +718,10 @@ describe('a field row\'s status set by hand', () => {
   it('answers the row with what the move did, null when the row already had the status, and lists the moves the service offers with their consequences', async () => {
     const { handlers, services } = fakes();
     const rowParams = { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' };
-    const request = () => stubRequest({ params: rowParams, body: { toStatus: 'WITHDRAWN' }, authUser: admin });
+    const request = () => stubRequest({ params: rowParams, body: { toStatus: 'WITHDRAWN', note: null }, authUser: admin });
 
     await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: WITHDRAW_CONSEQUENCE } }));
-    expect(services.field.setStatus).toHaveBeenCalledWith(EVENT_ID, 'sep-1', 'WITHDRAWN');
+    expect(services.field.setStatus).toHaveBeenCalledWith(EVENT_ID, 'sep-1', 'WITHDRAWN', { userId: admin.userId, note: null });
     services.field.setStatus.mockResolvedValueOnce(null);
     await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: null } }));
 

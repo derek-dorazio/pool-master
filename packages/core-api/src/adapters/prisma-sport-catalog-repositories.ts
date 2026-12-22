@@ -21,6 +21,7 @@ import type {
   PriceAssignment,
   SportEventCreate,
   SportEventParticipantCreate,
+  SportEventParticipantFieldUpdates,
   SportEventParticipantFieldUpdate,
   SportEventParticipantPatch,
   FieldRowLink,
@@ -90,6 +91,7 @@ import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-plac
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
 import { LOAD_EXPECTATIONS_SELECT } from './prisma-provider-settings-repository';
@@ -1506,7 +1508,7 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   async createMany(sportEventId: string, rows: readonly SportEventParticipantCreate[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
-    const create = createFieldRows(this.prisma, rows.map((row) => ({ sportEventId, participantId: row.participantId, ...fieldPatch(row) })));
+    const create = createFieldRows(this.prisma, rows.map((row) => ({ sportEventId, participantId: row.participantId })));
     await forgettingFieldRows(async () => {
       await (jobs.length === 0 ? create : this.prisma.$transaction([create, backgroundJobsInsert(this.prisma, jobs)]));
     });
@@ -1517,7 +1519,10 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
    * manual price is written with the valuations' fixed-count rewrite. A row whose patch is empty
    * writes nothing.
    */
-  async updateMany(entries: readonly SportEventParticipantFieldUpdate[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async updateMany(write: SportEventParticipantFieldUpdates, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    // Either kind of save's rows, read alike: a save with no source holds no fact to write.
+    const entries: readonly SportEventParticipantFieldUpdate[] = write.entries;
+    const { enterableFacts } = write;
     const idsByPatch = new Map<string, { data: ReturnType<typeof fieldPatch>; ids: string[] }>();
     for (const entry of entries) {
       const data = fieldPatch(entry.updates);
@@ -1545,6 +1550,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
         throw new Error('A field row to update does not exist.');
       }
       await rewriteValuations(tx, valuations);
+      // A hand write meets no override here: the entry's own override is opened by the service in the same unit of work.
+      if (enterableFacts !== null) await applyAdminOverrideSyncEffects(tx, enterableFacts.overrideEffects, enterableFacts.at);
       await insertBackgroundJobs(tx, jobs);
     }));
   }
@@ -1619,6 +1626,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   async writeFedField(write: FedFieldWrite, jobs: readonly BackgroundJobRequest[]): Promise<Map<string, string>> {
     const { sportEventId } = write;
     if (write.created.length === 0 && write.updated.length === 0 && write.withdrawn.length === 0) {
+      // No row changed, but the feed may still have met an override: held a value out, or agreed with one.
+      await applyAdminOverrideSyncEffects(this.prisma, write.enterableFacts.overrideEffects, write.enterableFacts.at);
       await insertBackgroundJobs(this.prisma, jobs);
       return new Map();
     }
@@ -1635,6 +1644,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
       if (write.withdrawn.length > 0) {
         await updateFieldRowsWhere(this.prisma, { id: { in: [...write.withdrawn] } }, { status: SportEventParticipantStatus.WITHDRAWN });
       }
+      // What the feed's values did to the standing overrides of the rows it reached (#3286), in the caller's unit of work.
+      await applyAdminOverrideSyncEffects(this.prisma, write.enterableFacts.overrideEffects, write.enterableFacts.at);
       await insertBackgroundJobs(this.prisma, jobs);
       return new Map(created.map((row) => [row.participantId, row.id]));
     });

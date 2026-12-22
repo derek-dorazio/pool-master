@@ -2,17 +2,25 @@
  * A root admin's standing override for tests that hand one to a writer or a screen read (#3281): a
  * fill of a Game's kickoff unless the test says otherwise.
  */
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, type AdminOverrideFactAt, type StandingAdminOverride } from '@poolmaster/shared/domain';
 
-export function standingOverrideOn(gameId: string, overrides: Partial<StandingAdminOverride> = {}): StandingAdminOverride {
+/**
+ * What a test changes on an override it builds: any of its own fields, and its fact only together
+ * with that fact's location (#3492), so a fixture cannot pair a fact with another subject's place.
+ */
+export type OverrideFixture<Override> = Partial<Omit<Override, 'fact' | 'where'>> & (AdminOverrideFactAt | { fact?: never; where?: never });
+
+/** The event the Games of these tests' overrides are on. */
+export const OVERRIDE_EVENT_ID = 'event-1';
+
+export function standingOverrideOn(gameId: string, overrides: OverrideFixture<StandingAdminOverride> = {}): StandingAdminOverride {
   return {
     id: `override-${gameId}`,
     fact: AdminOverrideFact.GAME_KICKOFF,
     kind: AdminOverrideKind.FILL,
     status: AdminOverrideStatus.OPEN,
     subjectId: gameId,
-    gameId,
-    sideNumber: null,
+    where: { subject: AdminOverrideSubject.GAME, sportEventId: OVERRIDE_EVENT_ID, gameId },
     enteredByUserId: 'admin-1',
     enteredAt: new Date('2027-01-01T00:00:00.000Z'),
     note: 'The league published it.',
@@ -21,4 +29,25 @@ export function standingOverrideOn(gameId: string, overrides: Partial<StandingAd
     heldFeedValueAt: null,
     ...overrides,
   };
+}
+
+/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1. */
+export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string }
+
+/** A fact with the location of its own subject at the place given: a Game, one side of it, or an Event Field row. */
+export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): AdminOverrideFactAt {
+  const sportEventId = place.sportEventId ?? OVERRIDE_EVENT_ID;
+  const game = { sportEventId, gameId: place.gameId ?? 'game-1' };
+  switch (fact) {
+    case AdminOverrideFact.GAME_KICKOFF:
+      return { fact, where: { subject: AdminOverrideSubject.GAME, ...game } };
+    case AdminOverrideFact.GAME_PERIOD_SCORES:
+    case AdminOverrideFact.GAME_SIDE_SCORE:
+      return { fact, where: { subject: AdminOverrideSubject.GAME_SIDE, ...game, sideNumber: place.sideNumber ?? 1 } };
+    case AdminOverrideFact.FIELD_ROW_RANKING:
+    case AdminOverrideFact.FIELD_ROW_SEED:
+    case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
+    case AdminOverrideFact.FIELD_ROW_STATUS:
+      return { fact, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId, sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1' } };
+  }
 }

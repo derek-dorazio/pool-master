@@ -37,6 +37,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { applySlotTiebreakerRule } from './slot-tiebreakers';
 import { templateScoringConfigurationId } from '../support/scoring-configuration';
 import { newRulesConfigurationId } from '../support/rules-configuration';
+import { FED_FACTS } from '../support/fed-facts';
 
 const HOUR = 60 * 60 * 1000;
 export const GAMES_PER_WEEK = 2;
@@ -219,7 +220,7 @@ export async function seasonSettled() {
 export async function seasonResettled() {
   const season = await seasonSettled();
   const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
-  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
   await drainBackgroundJobs();
   await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
   await automaticResettlesDueNow(getPrisma(), { sportEventId: season.event.id });
