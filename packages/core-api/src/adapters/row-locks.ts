@@ -78,6 +78,17 @@ export class RowLocks {
   }
 
   /**
+   * The account's row, `FOR UPDATE`, taken by its delete (#3561). Unlike the member's lock it
+   * conflicts with the key-share lock an insert that names the account takes through its foreign
+   * key, so a join or a seat for the account and its delete take turns: the delete counts a row
+   * inserted first, and an insert behind the delete finds the account gone. It also waits for and
+   * blocks the member's lock, so it keeps that lock's order with a refresh.
+   */
+  async memberForDelete(userId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "users" WHERE id = ${userId}::uuid FOR UPDATE`;
+  }
+
+  /**
    * The active root admins' rows, `FOR NO KEY UPDATE`, in id order; answers their ids (#2474).
    * Every write that can take a root admin out of ACTIVE or out of the role takes it first, so
    * two such writes never deadlock and the second waits for the first to commit. Postgres then
@@ -94,9 +105,10 @@ export class RowLocks {
   }
 
   /**
-   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, or the
-   * league's delete. Answers the league's status as the lock read it, or null when there is no such
-   * league, so the delete decides on what an activation that ran first committed (#3024).
+   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, a
+   * contest's expansion (#3571), or the league's delete. Answers the league's status as the lock
+   * read it, or null when there is no such league, so each decides on what a status move that ran
+   * first committed (#3024, #3571).
    */
   async league(leagueId: string): Promise<LeagueStatus | null> {
     const [row] = await this.held().$queryRaw<{ status: LeagueStatus }[]>`SELECT status FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
@@ -143,20 +155,24 @@ export class RowLocks {
   }
 
   /**
-   * The contest's league's row, then the rows of the teams with an entry in the contest, all
-   * `FOR KEY SHARE`, the teams in id order (#3547, #3556): the locks a settlement's finish rows
-   * take on them anyway, taken before it touches the contest, so it holds them before the
-   * contest as the one order puts them
-   * (`architecture-rules.md` §5). A team's delete holds its row `FOR UPDATE` and then its
-   * contests', so either the settlement waits for the delete, which takes the team's entries with
-   * it, or the delete waits for the settlement. The contest's league's row, `FOR KEY SHARE`, comes
-   * first (#3556): the finish rows name the league too, and a league's delete holds it `FOR UPDATE`
-   * and then its teams, so the settlement waits for the delete there rather than holding a team
-   * the delete needs.
+   * The league's row, then the given teams' rows in id order in one statement, all `FOR KEY SHARE`
+   * (#3547, #3556, #3572): the locks the rows a unit will insert take on the league and the teams
+   * they name, taken up front in the one order (`architecture-rules.md` §5), before its contest's,
+   * cup's or any later lock: a settlement's finishes, a cup's crowned standings. A league's delete
+   * holds the league `FOR UPDATE` and then its teams, and a team's delete holds the team, so either
+   * the unit waits for the delete or the delete for the unit, never each for the other. A key share
+   * conflicts with nothing but `FOR UPDATE`, so the unit waits for no other writer of those rows.
+   * Answers whether the league is there (false when a delete took it first), and which of the
+   * given teams are gone: deleted before, or by a delete this waited for (#3592).
    */
-  async leagueAndTeamsEnteredIn(contestId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT l.id FROM "leagues" l WHERE l.id = (SELECT c.league_id FROM "contests" c WHERE c.id = ${contestId}::uuid) FOR KEY SHARE OF l`;
-    await this.held().$queryRaw`SELECT s.id FROM "squads" s WHERE s.id IN (SELECT e.squad_id FROM "contest_entries" e WHERE e.contest_id = ${contestId}::uuid) ORDER BY s.id FOR KEY SHARE OF s`;
+  async leagueAndTeams(leagueId: string, squadIds: readonly string[]): Promise<LeagueAndTeamsHeld> {
+    const league = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR KEY SHARE`;
+    if (league.length === 0) return { league: false };
+    const asked = [...new Set(squadIds)];
+    if (asked.length === 0) return { league: true, goneSquadIds: [] };
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "squads" WHERE id = ANY(${asked}::uuid[]) ORDER BY id FOR KEY SHARE`;
+    const present = new Set(locked.map((row) => row.id));
+    return { league: true, goneSquadIds: asked.filter((id) => !present.has(id)) };
   }
 
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */
@@ -208,6 +224,38 @@ export class RowLocks {
   async sportEvent(sportEventId: string): Promise<boolean> {
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
     return locked.length > 0;
+  }
+
+  /**
+   * Several sport events' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportEvent`
+   * takes one (#3555): a unit that writes many events' values at once, such as the slot
+   * tiebreaker refresh, takes them all before it reads, as `contestsAtOnce` takes contests.
+   */
+  async sportEventsAtOnce(sportEventIds: readonly string[]): Promise<void> {
+    if (sportEventIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "sport_events" WHERE id = ANY(${[...sportEventIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The Season's row, `FOR NO KEY UPDATE` (#2644): the lock of an override subject whose feed
+   * writer writes a Season's own facts (whether its schedule is complete). A root admin's entry or
+   * override action on such a fact and the feed's write of it each take it first, so they never
+   * interleave. Taken after the sport league's row and before any event's (`architecture-rules.md`
+   * §5). `NO KEY` leaves new rows under the Season (a slot, an event) free to be inserted meanwhile.
+   * False when there is no such Season.
+   */
+  async sportLeagueSeason(sportLeagueSeasonId: string): Promise<boolean> {
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_league_seasons" WHERE id = ${sportLeagueSeasonId}::uuid FOR NO KEY UPDATE`;
+    return locked.length > 0;
+  }
+
+  /**
+   * Several Seasons' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportLeagueSeason`
+   * takes one (#3555): the scope lock of many Seasons at once.
+   */
+  async sportLeagueSeasonsAtOnce(sportLeagueSeasonIds: readonly string[]): Promise<void> {
+    if (sportLeagueSeasonIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "sport_league_seasons" WHERE id = ANY(${[...sportLeagueSeasonIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
   }
 
   /**
@@ -295,3 +343,6 @@ export class RowLocks {
     await this.held().$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(${[...gameIds].sort()}::uuid[]) AS id ORDER BY id`;
   }
 }
+/** `RowLocks.leagueAndTeams`'s answer: whether the league is there and, when it is, the asked-for teams that are not. */
+export type LeagueAndTeamsHeld = { league: false } | { league: true; goneSquadIds: readonly string[] };
+

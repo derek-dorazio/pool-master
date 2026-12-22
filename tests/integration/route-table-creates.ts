@@ -97,10 +97,6 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
   },
   createLeague: async () => ({ caller: await createTestUser(), url: '/api/v1/leagues/', payload: buildCreateLeaguePayload(`Route create ${fresh()}`) }),
   createLeagueSquad: async ({ world }) => ({ caller: await newMemberOfA(world), url: `/api/v1/leagues/${world.a.ids.id}/squads/`, payload: { name: `Route Create Team ${fresh()}` } }),
-  addSquadOwner: async ({ world }) => {
-    const user = await newMemberOfA(world);
-    return { caller: world.a.commissioner, url: `/api/v1/leagues/${world.a.ids.id}/squads/${world.a.ids.squadId}/members`, payload: { userId: user.user.id } };
-  },
   replaceSquadOwner: async ({ world }) => {
     const { squadId, owner } = await newTeamOfA(world);
     return { caller: world.a.commissioner, url: `/api/v1/leagues/${world.a.ids.id}/squads/${squadId}/owners/${owner.user.id}/replace`, payload: { email: `route-create-${fresh()}@integration.test` } };

@@ -1,22 +1,11 @@
-import { expect, test, type APIRequestContext, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto } from '@poolmaster/contract/sdk';
-import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
+import type { ContestConfigTemplateDto, ContestOfferingListResponse } from '@poolmaster/contract/sdk';
+import { adminApiHeaders, attempt, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { isCall, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
-import {
-  FIELD_SIZE,
-  buildGameEvent,
-  eventDefinitionOf,
-  servedTemplates,
-  signedCalls,
-  templateFor,
-  NotOneGameError,
-  widestSportLeagues,
-  type Call,
-  type WorldEvent,
-} from './helpers/contest-type-world';
-import { removeLeague, removeTestSlot, removeUser } from './helpers/journey-teardown';
+import { servedTemplates, signedCalls } from './helpers/contest-type-world';
+import { removeLeague, removeUser } from './helpers/journey-teardown';
 import { openHealthyScreen } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
 import { registerFreshUser, type FreshUser } from './helpers/user-session';
@@ -27,40 +16,36 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  * gives them), then Open. A member then joins by the league's link and enters each one through
  * its own screen: picks and submits, joins the draw, or claims a box.
  *
- * The rows come from the contract, not a hand list: the contest types `ContestDto` declares, each
- * set up on the sport league offering the most of them, as the screens-match-API spec chooses.
- * A type the API serves no template for on this stack (the Clutch Card, offered only by a league
- * with a player-stats feed, #2030) is named in the run's annotations, never passed silently.
+ * The rows come from the contract, not a hand list: the contest types `ContestDto` declares, and
+ * the API must serve every one of them on this stack. The Clutch Card is offered only by a league
+ * with a player-stats provider (#2030): the loader gives a league whose test data file has a test
+ * data roster its roster and box scores through the test data provider (#3225), so its contest is
+ * created, opened and entered like the rest. A type the API does not serve fails the run.
  *
- * The events are the setting, not the thing under test, so the root admin releases them through
- * the API: one game between two test teams per slot the rows' templates play
- * (`rules/testing-rules.md` §6 *Browser E2E Tests*, data strategy). Serial acts share module state;
- * every name carries the run id, assertions are about this run's rows only, and `afterAll` removes
- * whatever the run made. Not tagged `@smoke`: it writes data only the local stack should see.
+ * The events are the stack's loaded test data (#3224): the CI job loads synced leagues' test data
+ * files through the admin API before the suite (`rules/architecture-rules.md` §6 *Manual-testing
+ * seed data goes through the admin API*), so each contest runs on a real league's field with its
+ * template's own counts. Which event each type plays on is the league's own offerings read, the
+ * one the Create contest page reads: each type on the sport league offering the most served types,
+ * and on the next one only for a type the first does not offer. A served type no loaded event
+ * offers fails the run. Serial acts share module state; every name carries the run id, assertions
+ * are about this run's rows only, and `afterAll` removes the league and users the run made. Not
+ * tagged `@smoke`: it writes data only the local stack should see.
  */
 
 const CONTEST_TYPES = Object.values(ContestType);
-const KICKOFF = '2099-02-20T01:00:00.000Z';
 
-/**
- * The rules fields that count members of the field per entry. A template's counts suit a full
- * field, and this world's games have two teams, so a commissioner sizes each down to the field, as
- * `createContestOn` does through the API; the screen refuses a count larger than the field. A new
- * count field is added here, or its row fails at a disabled Create contest.
- */
-const FIELD_COUNT_INPUTS = [
-  'contest-tiered-counted-scores',
-  'contest-budget-roster-size',
-  'contest-budget-counted-scores',
-  'contest-draw-picks-per-entry',
-  'contest-draw-counted-scores',
-] as const;
+type Offering = ContestOfferingListResponse['offerings'][number];
 
-type Row = { contestType: string; template: ContestConfigTemplateDto; event: WorldEvent; contestName: string; contestId?: string };
+type Row = { contestType: string; offering: Offering; templateKey: string; sport: string; contestName: string; contestId?: string };
 
 type SetupWorld = {
   runId: string;
-  sport: string;
+  /** Each served template by id, for the template choice on Create contest. */
+  templateKeys: Map<string, string>;
+  /** Each sport league's sport, for the sport choice on Create contest. */
+  sports: Map<string, string>;
+  servedTypes: string[];
   rows: Row[];
   commissioner: FreshUser;
   member: FreshUser;
@@ -75,10 +60,7 @@ test.use({ actionTimeout: 20_000 });
 
 let admin: AdminCredentials | undefined;
 let world: SetupWorld | undefined;
-const created: { runId?: string; sportLeagueId?: string; slots: Array<{ id: string; label: string; sportLeagueId: string }>; users: Array<{ username: string; email: string }> } = {
-  slots: [],
-  users: [],
-};
+const created: { runId?: string; users: Array<{ username: string; email: string }> } = { users: [] };
 
 test.afterAll(async ({ playwright }, testInfo) => {
   if (!admin || !created.runId) return;
@@ -88,15 +70,11 @@ test.afterAll(async ({ playwright }, testInfo) => {
   try {
     const headers = await adminApiHeaders(api, admin);
     if (!headers) {
-      log('admin login failed; the run\'s league, test slots, teams and users remain');
+      log('admin login failed; the run\'s league and users remain');
       return;
     }
     // The league goes first: its contests hold the events, and its squads hold the users.
     if (world) await attempt(log, `league ${world.leagueCode}`, () => removeLeague(api, headers, world?.leagueCode ?? '', log));
-    for (const slot of created.slots) {
-      await attempt(log, `test slot "${slot.label}"`, () => removeTestSlot(api, headers, slot.sportLeagueId, slot.id, slot.label, log));
-    }
-    // Each test slot's removal takes its test teams with it.
     for (const user of created.users) await attempt(log, `user ${user.username}`, () => removeUser(api, headers, user, log));
   } finally {
     await api.dispose();
@@ -114,64 +92,40 @@ function freshUser(tag: string, role: string, runId: string): FreshUser {
   return user;
 }
 
-/** The sport of a sport league, as the root admin's list reads it: the Create contest page groups events by it. */
-async function sportOf(api: APIRequestContext, headers: AuthHeaders, sportLeagueId: string): Promise<string> {
-  const { sportLeagues } = await signedCalls(api, headers)<{ sportLeagues: Array<{ id: string; sport: string }> }>('get', '/api/v1/sport-leagues');
-  const found = sportLeagues.find((sportLeague) => sportLeague.id === sportLeagueId);
-  if (!found) throw new Error(`sport league ${sportLeagueId} is not in the root admin's list`);
-  return found.sport;
-}
-
 /**
- * The rows on one sport league: each served type's template there, each on a released game of its
- * template's slot (one event per slot definition). A type served only elsewhere fails the run; a
- * type served nowhere is annotated. Throws `NotOneGameError` when a slot releases other than one game.
+ * The rows from the league's offerings, in the API's order: each served type on the sport league
+ * offering the most served types, or failing that on the next, an offering no contest of the
+ * league already holds. A served type no loaded event offers fails the run.
  */
-async function buildRows(
-  call: Call,
-  api: APIRequestContext,
-  headers: AuthHeaders,
-  templates: readonly ContestConfigTemplateDto[],
-  sportLeagueId: string,
-  runId: string,
-): Promise<Row[]> {
-  const chosen: Array<[string, ContestConfigTemplateDto]> = [];
-  for (const contestType of CONTEST_TYPES) {
-    const template = templateFor(templates, sportLeagueId, contestType);
-    if (template) {
-      chosen.push([contestType, template]);
-    } else if (templates.some((candidate) => candidate.contestType === contestType)) {
-      throw new Error(`${contestType} is served, but not by the sport league offering the most types: give the spec a second league`);
-    } else {
-      test.info().annotations.push({ type: 'not served', description: `${contestType}: the API serves no ${contestType} template on this stack` });
-    }
+function rowsFromOfferings(state: SetupWorld, offerings: readonly Offering[]): Row[] {
+  const open = offerings.filter((offering) => offering.existingContestId == null && offering.sameFormatRunning.length === 0 && state.templateKeys.has(offering.templateId));
+  const typesBySportLeague = new Map<string, Set<string>>();
+  for (const offering of open) {
+    const types = typesBySportLeague.get(offering.sportLeagueId) ?? new Set<string>();
+    types.add(offering.contestType);
+    typesBySportLeague.set(offering.sportLeagueId, types);
   }
-
-  const eventByDefinition = new Map<string, WorldEvent>();
-  const rows: Row[] = [];
-  for (const [contestType, template] of chosen) {
-    const definitionId = eventDefinitionOf(template);
-    let event = eventByDefinition.get(definitionId);
-    if (!event) {
-      const label = e2eName(`Setup Game ${eventByDefinition.size + 1}`, runId);
-      event = await buildGameEvent(call, api, headers, {
-        sportLeagueId,
-        slotDefinitionId: definitionId,
-        label,
-        teamNamePrefix: e2eName(`Setup ${eventByDefinition.size + 1}`, runId),
-        startsAt: KICKOFF,
-      });
-      created.slots.push({ id: event.seasonSlotId, label, sportLeagueId });
-      eventByDefinition.set(definitionId, event);
-    }
-    // Named in words: the contest's own screens are checked for enum codes shown as text.
-    rows.push({ contestType, template, event, contestName: e2eName(`Setup ${contestType.toLowerCase().replaceAll('_', ' ')}`, runId) });
-  }
-  return rows;
+  // The widest first; a stable sort keeps the API's order between leagues offering as many.
+  const sportLeagues = [...typesBySportLeague.keys()].sort((a, b) => (typesBySportLeague.get(b)?.size ?? 0) - (typesBySportLeague.get(a)?.size ?? 0));
+  return state.servedTypes.map((contestType) => {
+    const sportLeagueId = sportLeagues.find((candidate) => typesBySportLeague.get(candidate)?.has(contestType));
+    const offering = open.find((candidate) => candidate.sportLeagueId === sportLeagueId && candidate.contestType === contestType);
+    if (!offering) throw new Error(`${contestType} is served, but no loaded test event offers it: load a test data file whose events do in the e2e job`);
+    const sport = state.sports.get(offering.sportLeagueId);
+    if (!sport) throw new Error(`sport league ${offering.sportLeagueId} is not in the root admin's list`);
+    return {
+      contestType,
+      offering,
+      templateKey: state.templateKeys.get(offering.templateId) ?? '',
+      sport,
+      // Named in words: the contest's own screens are checked for enum codes shown as text.
+      contestName: e2eName(`Setup ${contestType.toLowerCase().replaceAll('_', ' ')}`, state.runId),
+    };
+  });
 }
 
-test('act 1: the root admin releases one game between two test teams for each slot the served contest types play', async ({ playwright }, testInfo) => {
-  test.setTimeout(180_000);
+test('act 1: the root admin\'s API serves the contest types and names each sport league\'s sport', async ({ playwright }, testInfo) => {
+  test.setTimeout(60_000);
   admin = readAdminCredentials();
   const runId = newRunId();
   created.runId = runId;
@@ -181,35 +135,26 @@ test('act 1: the root admin releases one game between two test teams for each sl
     if (!headers) throw new Error('the root admin could not sign in to the API');
     const call = signedCalls(api, headers);
 
-    const templates = await servedTemplates(call);
-    // The first of the widest leagues whose rows' slots each release one game, in the API's
-    // league order (#3140), as the screens spec chooses; never a name.
-    let built: { sportLeagueId: string; rows: Row[] } | undefined;
-    for (const candidate of widestSportLeagues(templates)) {
-      try {
-        built = { sportLeagueId: candidate, rows: await buildRows(call, api, headers, templates, candidate, runId) };
-        break;
-      } catch (error) {
-        if (!(error instanceof NotOneGameError)) throw error;
-        created.slots.push({ id: error.seasonSlotId, label: `not one game (${candidate})`, sportLeagueId: candidate });
-        console.log(`[contest setup ${runId}] sport league ${candidate} skipped: ${error.message}`);
-      }
-    }
-    if (!built) throw new Error('no sport league offering the most contest types releases one game on each row\'s slot');
-    const { sportLeagueId, rows } = built;
-    created.sportLeagueId = sportLeagueId;
-    expect(rows.length, 'the API serves at least one contest type').toBeGreaterThan(0);
+    const templates: ContestConfigTemplateDto[] = await servedTemplates(call);
+    // Every contest type is served on the stack's loaded test data, the Clutch Card too: its league
+    // gets its roster and box scores through the test data provider (#3225).
+    const unserved = CONTEST_TYPES.filter((contestType) => !templates.some((template) => template.contestType === contestType));
+    expect(unserved, 'contest types the API serves no template for on this stack: load the test data files the CI job loads').toEqual([]);
+    const servedTypes = CONTEST_TYPES;
+    const { sportLeagues } = await call<{ sportLeagues: Array<{ id: string; sport: string }> }>('get', '/api/v1/sport-leagues');
 
     world = {
       runId,
-      sport: await sportOf(api, headers, sportLeagueId),
-      rows,
+      templateKeys: new Map(templates.map((template) => [template.id, template.templateKey])),
+      sports: new Map(sportLeagues.map((sportLeague) => [sportLeague.id, sportLeague.sport])),
+      servedTypes,
+      rows: [],
       commissioner: freshUser('sc', 'Commissioner', runId),
       member: freshUser('sm', 'Member', runId),
       leagueCode: e2eLeagueCode('S', runId),
       leagueName: e2eName('Setup League', runId),
     };
-    console.log(`[contest setup ${runId}] sport league ${sportLeagueId}; rows ${rows.map((row) => row.contestType).join(', ')}`);
+    console.log(`[contest setup ${runId}] served ${servedTypes.join(', ')}`);
   } finally {
     await api.dispose();
   }
@@ -232,28 +177,39 @@ test('act 2: a new commissioner creates a contest of every served type through C
     await expect(page.getByTestId('league-home')).toBeVisible();
   });
 
+  await test.step('the league\'s offerings name an event for each served type', async () => {
+    // The commissioner's own read, signed by the page's session: the one Create contest reads.
+    const answer = await page.request.get(`/api/v1/leagues/${state.leagueId ?? ''}/contest-management/offerings`);
+    expect(answer.ok(), `GET offerings answered ${answer.status()}`).toBe(true);
+    state.rows = rowsFromOfferings(state, ((await answer.json()) as ContestOfferingListResponse).offerings);
+    console.log(`[contest setup ${state.runId}] rows ${state.rows.map((row) => `${row.contestType} on ${row.offering.label}`).join('; ')}`);
+  });
+
   for (const row of state.rows) {
-    await test.step(`${row.contestType}: choose the event and the format, name it, and create it`, async () => {
+    await test.step(`${row.contestType}: choose the event, the format and its template, name it, and create it`, async () => {
+      const { offering } = row;
       await page.goto(`/league/${state.leagueCode}/admin/contests/new`);
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
       // The sport choice shows only when events of two sports are open; once the events have
       // loaded, either it or this event's choice is on the page.
-      const sport = page.getByTestId(`contest-sport-${state.sport}`);
-      const event = page.getByTestId(`contest-event-${row.event.eventId}`);
+      const sport = page.getByTestId(`contest-sport-${row.sport}`);
+      const event = page.getByTestId(`contest-event-${offering.sportEventId}`);
       await expect(sport.or(event).first()).toBeVisible();
       if (await sport.isVisible()) await sport.click();
       await event.click();
       await expect(event).toBeChecked();
       await page.getByTestId(`contest-format-${row.contestType}`).click();
       await expect(page.getByTestId(`contest-format-${row.contestType}`)).toBeChecked();
-      // The rules show once the event's presets have landed, filled from the format's default.
+      const template = page.getByTestId(`contest-template-${row.templateKey}`);
+      if ((await template.count()) > 0) await template.click();
+      // A template that can start at more than one slot asks which; the offering names it.
+      const covers = page.getByTestId(`contest-covers-${offering.startingSlotId}`);
+      if ((await covers.count()) > 0) await covers.click();
+      // The rules show once the event's presets have landed, filled from the template; they are
+      // left as the template gives them.
       await expect(page.getByTestId('create-contest-rules-loading')).toHaveCount(0);
-      for (const testId of FIELD_COUNT_INPUTS) {
-        const input = page.getByTestId(testId);
-        if ((await input.count()) > 0 && Number(await input.inputValue()) > FIELD_SIZE) await input.fill(String(FIELD_SIZE));
-      }
       await page.getByTestId('contest-name').fill(row.contestName);
-      await expect(page.getByTestId('contest-rules-error'), `${row.contestType} takes its rules sized to the field`).toHaveCount(0);
+      await expect(page.getByTestId('contest-rules-error'), `${row.contestType} takes its template's own rules`).toHaveCount(0);
       const createdContest = await submitAndRead<{ contest: { id: string; contestType: string; status: string } }>(
         page,
         'create-contest-submit',
@@ -358,7 +314,7 @@ async function clickAndWrite(page: Page, control: Locator, method: string, pathP
  * Completes a new entry on the screen it lands on, read from the screen itself rather than the
  * contest type, so a type that shares a screen shares its steps: a lineup takes field members
  * until it can be submitted; a game-pick screen (pick'em, survivor, bracket) takes a team in
- * every game and its tiebreaker; a draw entry is in once made; a squares entry claims a box.
+ * each game it asks for, until it can be submitted, and its tiebreaker; a draw entry is in once made; a squares entry claims a box.
  */
 async function completeEntry(page: Page, contestId: string, entryId: string): Promise<void> {
   const selections = `/api/v1/selections/${contestId}`;
@@ -391,27 +347,41 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
   }
 
   if (screen === 'game picks') {
-    // Each game's first team; a bracket shows a later game once its sides come from earlier picks.
-    const games = page.locator('[data-testid^="pick-em-game-"][data-testid$="-kickoff"], [data-testid^="bracket-game-"]:not([data-testid*="-team-"])');
-    for (let index = 0; index < await games.count(); index += 1) {
-      const gameTestId = (await games.nth(index).getAttribute('data-testid'))?.replace(/-kickoff$/, '') ?? '';
-      const team = page.locator(`[data-testid^="${gameTestId}-team-"]`).first();
+    // Each game's first team; a bracket shows a later game's side once an earlier pick decides it,
+    // so the games are read again after each pick. A bracket game's open side (a bye seed's
+    // opponent still to come) carries the game's test id as a prefix, so games match it exactly.
+    const gameTestIds = async () => (await page.locator('[data-testid^="pick-em-game-"], [data-testid^="bracket-game-"]')
+      .evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid') ?? '')))
+      .filter((testId) => /^pick-em-game-.+-kickoff$|^bracket-game-\d+-\d+$/.test(testId))
+      .map((testId) => testId.replace(/-kickoff$/, ''));
+    // Until the entry can be submitted, the next game to pick is the first one with a team offered
+    // and none picked yet: a bracket that reseeds after a round offers a later game's teams only
+    // once that round is picked, and a survivor slot takes one pick, so its entry is ready sooner.
+    const submit = page.getByTestId('pick-em-submit').or(page.getByTestId('bracket-submit'));
+    const nextTeam = async (): Promise<Locator | undefined> => {
+      for (const gameTestId of await gameTestIds()) {
+        const teams = page.locator(`[data-testid^="${gameTestId}-team-"]`);
+        if ((await teams.count()) > 0 && (await page.locator(`[data-testid^="${gameTestId}-team-"][aria-pressed="true"]`).count()) === 0) return teams.first();
+      }
+      return undefined;
+    };
+    for (let team = await nextTeam(); team && !(await submit.isEnabled()); team = await nextTeam()) {
       await clickAndWrite(page, team, 'PUT', selections);
       await expect(team).toHaveAttribute('aria-pressed', 'true');
     }
     const tiebreaker = page.getByTestId('pick-em-tiebreaker-input').or(page.getByTestId('bracket-tiebreaker-input'));
     if ((await tiebreaker.count()) > 0) await tiebreaker.fill('40');
-    const submit = page.getByTestId('pick-em-submit').or(page.getByTestId('bracket-submit'));
     await expect(submit).toBeEnabled();
     expect(await clickAndWrite(page, submit, 'POST', `${selections}/entries/${entryId}/`)).toMatch(/\/submit$/);
     return;
   }
 
   // A lineup: the builder opens the next tier with room after each saved pick, so the next field
-  // member to take is the first offered one not taken yet, until the entry can be submitted.
+  // member to take is the first offered one not taken yet, until the entry can be submitted. The
+  // template's own counts decide how many; the loop ends when the field offers none untaken.
   const submit = page.getByTestId('contest-entry-submit');
   const taken = new Set<string>();
-  for (let picks = 0; picks < FIELD_SIZE && !(await submit.isEnabled()); picks += 1) {
+  while (!(await submit.isEnabled())) {
     const offered = page.locator('[data-testid^="contest-entry-participant-"]');
     await expect(offered.first()).toBeVisible();
     const testIds = await offered.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid') ?? ''));

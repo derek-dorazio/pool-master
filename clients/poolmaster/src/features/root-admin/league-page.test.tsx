@@ -131,11 +131,14 @@ function overview(overrides: Partial<SportLeagueOverviewDto>): SportLeagueOvervi
     name: 'NBA',
     providerCode: 'BALLDONTLIE',
     providerName: 'BALLDONTLIE',
+    syncProviders: [{ kind: 'EVENTS', providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE' }],
+    hasOneSyncProvider: true,
     isActive: true,
     syncHealth: 'OK',
     issues: [],
     season: null,
     nextEventStartsAt: null,
+    nextEventStartsAtPrecision: null,
     issueCount: 0,
     eventCount: 2,
     ...overrides,
@@ -144,14 +147,14 @@ function overview(overrides: Partial<SportLeagueOverviewDto>): SportLeagueOvervi
 
 const OVERVIEWS = [
   overview({}),
-  overview({ id: 'summer', name: 'Summer League', providerCode: null, providerName: null, syncHealth: 'OFF' }),
+  overview({ id: 'summer', name: 'Summer League', providerCode: null, providerName: null, syncProviders: [], hasOneSyncProvider: false, syncHealth: 'OFF' }),
 ];
 
 function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDto> = {}): SportLeagueSeasonDto {
   return {
     id, name: `${year - 1}-${String(year).slice(2)}`, championshipYear: year,
     startsAt: `${year - 1}-10-01T00:00:00.000Z`, endsAt: `${year}-06-30T00:00:00.000Z`,
-    isCurrent: false, providerMappings: [], phases: [], slotsNeedingDates: 0, ...overrides,
+    isCurrent: false, providerMappings: [], phases: [], slotsNeedingDates: 0, scheduleState: null, ...overrides,
   };
 }
 
@@ -346,7 +349,7 @@ const OTHER_FEED = { providerLeagueId: '00000000-0000-4000-8000-0000000000d1', p
 function changePreview(overrides: Partial<SyncProviderChangeDto> = {}): SyncProviderChangeDto {
   return {
     state: 'READY', syncKinds: ['SCORES'], switching: ['SCORES'], covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'],
-    blockers: [], openErrorFindings: 0, strandedRankedContests: [], strandedClutchCards: [], remapOffered: false, overrides: [], ...overrides,
+    blockers: [], openErrorFindings: 0, strandedRankedContests: [], strandedClutchCards: [], strandedClutchCardTotal: 0, remapOffered: false, overrides: [], ...overrides,
   };
 }
 
@@ -616,6 +619,30 @@ describe('League page', () => {
     expect(await screen.findByTestId('root-admin-league-sync-dialog-provider-error')).toHaveTextContent('Run re-mapping onto the new provider league and let it finish');
   });
 
+  it('lists under a refused provider change the running Clutch Cards its details name, and how many more there are', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview() });
+    selectSyncProvidersMock.mockResolvedValue({ error: { error: {
+      code: 'PROVIDER_SWITCH_NOT_READY',
+      message: 'NBA cannot change the provider of SCORES yet: CLUTCH_CARD_RUNNING.',
+      details: {
+        state: 'BLOCKED', blockers: ['CLUTCH_CARD_RUNNING'],
+        strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000f3', name: 'Finals Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a3', sportLeagueName: 'NBA' }],
+        strandedClutchCardTotal: 3,
+      },
+    } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-dialog-provider-save'));
+
+    const listed = await screen.findByTestId('root-admin-league-sync-dialog-provider-error-clutch-cards');
+    expect(listed).toHaveTextContent('Finals Clutch Card');
+    expect(listed).toHaveTextContent('and 2 more');
+  });
+
   it('holds a blocked provider change with each blocker the API names, and runs the re-mapping of that one sync onto the provider league from the dialog when the API offers it', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'BLOCKED', remapOffered: true, blockers: ['REMAP_NOT_FINISHED', 'RANKED_POLL_TOO_SHORT'], strandedRankedContests: [{ contestId: '00000000-0000-4000-8000-0000000000f1', name: 'Top 25 Saturdays', rankedTopN: 25 }] }) });
@@ -634,9 +661,9 @@ describe('League page', () => {
     expect(await screen.findByTestId('root-admin-league-sync-dialog-provider-remap-result')).toHaveTextContent('Re-mapping queued');
   });
 
-  it('holds a provider change that would strand a running Clutch Card, listing it by name under its blocker', async () => {
+  it('holds a provider change that would strand a running Clutch Card, listing it by name under its blocker, and how many more there are', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
-    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'BLOCKED', blockers: ['CLUTCH_CARD_RUNNING'], strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000f2', name: 'Masters Clutch Card' }] }) });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'BLOCKED', blockers: ['CLUTCH_CARD_RUNNING'], strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000f2', name: 'Masters Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a2', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 4 }) });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
 
     await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
@@ -646,6 +673,7 @@ describe('League page', () => {
     const blocked = await screen.findByTestId('root-admin-league-sync-dialog-provider-blocked');
     expect(blocked).toHaveTextContent('A Clutch Card not yet final needs player stats the new provider does not send');
     expect(blocked).toHaveTextContent('Masters Clutch Card');
+    expect(blocked).toHaveTextContent('and 3 more');
     expect(screen.getByTestId('root-admin-league-sync-dialog-provider-save')).toBeDisabled();
   });
 

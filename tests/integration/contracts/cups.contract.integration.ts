@@ -20,6 +20,7 @@ import { cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, se
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
 import { writeSquadFinishes } from '../../support/settled-standings';
+import { rowLocksOver } from '../../support/lock-code';
 
 const YEAR = 2026;
 
@@ -40,6 +41,8 @@ interface CupsWorld {
   contest(seed: ContestSeed): Promise<{ contestId: string; seasonSlotId: string }>;
   squad(): Promise<string>;
   finish(contestId: string, squadId: string, place: number): Promise<void>;
+  /** The id of the sport league's Season of the year (made by its first contest). */
+  seasonId(championshipYear: number): Promise<string>;
 }
 
 const sportLeagueIds: string[] = [];
@@ -62,7 +65,7 @@ async function postgresWorld(): Promise<CupsWorld> {
   const { leagueId, commissionerId } = await seedLeague('Cup Contract');
   const { leagueId: otherLeagueId } = await seedLeague('Cup Contract Other');
   return {
-    cups: new PrismaCupRepository(getAppPrisma()),
+    cups: new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     sportLeagueId: sportLeague.id,
     leagueId,
     otherLeagueId,
@@ -95,6 +98,7 @@ async function postgresWorld(): Promise<CupsWorld> {
       const earlier = await prisma.contestSquadFinish.findMany({ where: { contestId }, select: { leagueId: true, championshipYear: true, squadId: true, contestId: true, place: true, tiedCount: true, rankedEntryCount: true } });
       await writeSquadFinishes(prisma, contestId, [...earlier, { ...contest, contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4 }]);
     },
+    seasonId: async (championshipYear) => (await prisma.sportLeagueSeason.findFirstOrThrow({ where: { sportLeagueId: sportLeague.id, championshipYear }, select: { id: true } })).id,
   };
 }
 
@@ -130,6 +134,7 @@ function inMemoryWorld(): CupsWorld {
     finish: async (contestId, squadId, place) => {
       cups.finishes.push({ contestId, squadId, place, tiedCount: 1, rankedEntryCount: 4, recordedAt: new Date() });
     },
+    seasonId: async (championshipYear) => cups.season(sportLeagueId, championshipYear).id,
   };
 }
 
@@ -151,14 +156,32 @@ describeRepositoryContract<CupsWorld>(
       });
     });
 
-    describe('CupRepository.findSeasonSlots', () => {
-      it('answers the slots of the asked Seasons, none of another year\'s', async () => {
+    describe('CupRepository.findSeasons', () => {
+      it('answers each asked Season once with its own slots and an unstated schedule, none of another year\'s', async () => {
         const w = world();
         await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
         await w.contest({ startDate: '2026-05-09T12:00:00.000Z' });
         await w.contest({ championshipYear: 2027, startDate: '2027-04-09T12:00:00.000Z' });
-        const slots = await w.cups.findSeasonSlots([{ sportLeagueId: w.sportLeagueId, championshipYear: YEAR }]);
-        expect(slots.map((slot) => [slot.sportLeagueId, slot.championshipYear])).toEqual([[w.sportLeagueId, YEAR], [w.sportLeagueId, YEAR]]);
+        const seasons = await w.cups.findSeasons([{ sportLeagueId: w.sportLeagueId, championshipYear: YEAR }]);
+        expect(seasons.map((season) => [season.sportLeagueId, season.championshipYear, season.scheduleState, season.slots.length])).toEqual([[w.sportLeagueId, YEAR, null, 2]]);
+      });
+    });
+
+    describe('CupRepository.findOpenAllSlotsCupsOfSeason and CupRepository.countOpenAllSlotsCupsOfSeason', () => {
+      it('answers and counts every league\'s open all-slots cup of the Season, not a crowned one or another year\'s', async () => {
+        const w = world();
+        await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
+        await w.contest({ championshipYear: 2027, startDate: '2027-04-09T12:00:00.000Z' });
+        const mine = await w.cups.ensure(key(w));
+        const crowned = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
+        await w.cups.crown(crowned.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] });
+        await w.cups.ensure(key(w, 2027));
+        const seasonId = await w.seasonId(YEAR);
+
+        expect((await w.cups.findOpenAllSlotsCupsOfSeason(seasonId)).map((cup) => cup.id)).toEqual([mine.id]);
+        expect(await w.cups.countOpenAllSlotsCupsOfSeason(seasonId)).toBe(1);
+        expect(await w.cups.findOpenAllSlotsCupsOfSeason(randomUUID())).toEqual([]);
+        expect(await w.cups.countOpenAllSlotsCupsOfSeason(randomUUID())).toBe(0);
       });
     });
 
@@ -304,8 +327,8 @@ describeRepositoryContract<CupsWorld>(
         await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
         const cup = await w.cups.ensure(key(w));
         const other = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        expect((await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] }))?.status).toBe('CROWNED');
-        expect(await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] })).toBeNull();
+        expect((await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] }))).toMatchObject({ status: 'crowned', cup: { status: 'CROWNED' } });
+        expect(await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] })).toEqual({ status: 'notCrowned' });
         expect((await w.cups.findById(other.id))?.status).toBe('OPEN');
       });
     });

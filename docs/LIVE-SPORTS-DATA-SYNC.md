@@ -473,7 +473,10 @@ the still-in-draft notice (both read slots still to start) never reach it.
 **A rating-window event's feed (26.4d).** The window names a week until its slot is COMPLETED or
 CANCELLED, with the event on it. Each run also takes every named week whose event is there, so a
 stuck week holds up no other: it queues each event's field sync while it has no Game, and its scores sync once it has, since no
-schedule reads either (the tick reads the next slot's field and Games due now). Its feed scope
+schedule reads either (the tick reads the next slot's field and Games due now). The field sync's
+load places Games whose kickoffs are long past, so it also says GAMES_PLACED_PAST_SCORES_WINDOW
+(#3278) in the same write, which queues the week's scores read at once rather than at the next run;
+a scores sync waiting already is joined. Its feed scope
 carries its calendar-week slot's week (`ProviderEventScope.weeks`), so the adapter reads it by that
 week (`weekReads`): the week's regular-season games, each a one-game match with no place, with
 their teams as the field, and their scores. The slate places a game with no place in the
@@ -835,7 +838,14 @@ paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
 
 - keeps a player only when the feed sends a position code the league maps to a position that is
   eligible for a field, and a team. A code the league has no position for is not one of its
-  positions, and is dropped without a finding.
+  positions, and is dropped without a finding. A code is mapped as the feed spells it: NCAA men's
+  basketball sends "Guard", "Forward/Center" and the like, each mapped to its league position (a
+  two-position code to the one it names first), and `roster-position-codes-reference-data.integration.ts`
+  holds each league's mappings to its recorded players response.
+- leaves off a player on a team whose feed sends no position, never guessing one, and raises
+  `ROSTER_PLAYER_POSITION_UNSTATED` (WARNING) on the league, Provider and the player's feed id,
+  named as the feed names them, one per player. The next roster sync that gives them a position,
+  or no longer lists them, resolves it (#2930).
 - reads the team only through a provider mapping of one of the league's TEAM participants. A team
   id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it. A
   mapped team with no row in the Season's team list leaves its players off and raises
@@ -979,8 +989,13 @@ so a check that keeps failing leaves one FAILED row per provider each minute: on
 A run that opens and resolves nothing leaves no row.
 
 **Overdue (#2013).** A Game is overdue when it is still scheduled or in progress more than 4 hours
-after it should have ended: its scheduled start plus its provider league's `typicalGameMinutes`. A
-finished, cancelled or postponed Game never is, nor one with no start. One function:
+after it should have ended: its scheduled start plus its provider league's `typicalGameMinutes`, or
+when it was placed (its row's `createdAt`) if that is later (#3278). A feed that places a Game after
+it was played (a rating week loaded days later, a draft week placed again whole) gives its scores
+read the whole wait, which the load queues at once (GAMES_PLACED_PAST_SCORES_WINDOW, from the bracket
+service's feed loads, for an event that takes scores and a Game whose latest start,
+`gameStartSpan`, is behind `scoresDueSince`). A finished, cancelled or postponed Game never is
+overdue, nor one with no start. One function:
 `gameOverdueExpectedEnd` in `packages/shared/domain/game-overdue.ts`. The provider findings check reads the
 synced leagues' unfinished linked Games that started before the wait (`findOverdueGames`), raises a
 `GAME_OVERDUE` WARNING on each overdue Game under its provider's game id, once per 4-hour wait it
@@ -993,7 +1008,7 @@ the rating window's order read the same kickoff.
 **A day-only kickoff (#3098).** When the feed sends a Game's kickoff as a day only (`StartPrecision.DATE`),
 the Game could start at any moment of that day in its league's time zone. `gameStartSpan` (shared/domain
 `game-overdue.ts`) gives its earliest and latest start: the day's local midnight and the next one, from the
-one owner of a day-only day, `dayOnlyStartDay`. A scheduled day-only Game is due for scores from its day's
+one owner of a day-only day, `dayOnlyDay`. A scheduled day-only Game is due for scores from its day's
 start until the overdue wait after its day ends (`isScheduledGameDueForScores`; the adapter pre-reads the
 day-only Games in a 14 h band and narrows them by that rule). A stuck one is overdue from its day's end plus
 its typical length, not from 00:00 UTC. A scheduled day-only Game gives no "play under way" time
@@ -1039,13 +1054,39 @@ posted start, so the same check watches the starts themselves, under the same ru
   profile's fallback time that day, and starts once its own status moves to under way or completed.
   Until a root admin can fill a slot's start (#3498), a golf or race event with only a day goes
   under way on the feed's status.
+  **A timed start from the feed (#2781).** Each events sync asks its provider for the timed start of
+  the slots in the field window (the next slots to come due) while they are not yet due
+  (`timedStartCodes`), by the code the provider names each slot by. The provider's optional
+  `getTimedStarts` answers what the vendor has, and an adapter without it answers nothing: the
+  BALLDONTLIE PGA TOUR reader answers a tournament's earliest round-one tee time
+  (`/pga/v2/tee_times`, GOAT tier, as its field read already is). A provider whose adapter times
+  nothing is not read for it. The read is part of the events sync: if it fails (the vendor down, or
+  the plan refusing it), that Season's events sync fails with it and runs again as any failed sync
+  does, so nothing is written from a half-read slate. The play takes it as `DATE_TIME`
+  (`withTimedStart`), and the events sync's slot writer, the slot start's one writer, writes it as
+  any moved start: the lock follows while it is ahead, and START_TIME_MISSING clears. A slot with no
+  start yet is in no window, so it is timed from the sync after the one that gives it its day. It
+  is asked again each sync until it is due, since a first tee time can still move. Once due it is
+  not asked, and a day-only play whose date holds the timed start in any zone leaves it as it stands
+  (`playKeepingTimedStart`, reading `dayOnlyDay(...).anywhere`): a feed dates an event by its
+  venue's calendar, so an event in Japan for a league on US Eastern tees off on the fed Thursday,
+  Wednesday evening in the league's zone. A day-only play whose date cannot hold it is a move and
+  replaces it, so the slot is missing its time again; a one-day move whose new date's far-east
+  morning still holds the tee time cannot be told from no move by the day alone.
   It is **due** from the first moment of its day in the sport league's time zone (`isSeasonSlotDue`,
-  `seasonSlotDueAt`; the day's one owner is `dayOnlyStartDay`, which the lock reads too). Due is not
+  `seasonSlotDueAt`; the day's one owner is `dayOnlyDay`, which the lock reads too). Due is not
   started: a due slot is passed over as the next to start (auto-release, the draft notice, the field
   window), its event hears the feed's start notification, it counts as in progress for an overdue
   document load (`PROVIDER_LOAD_OVERDUE`, from that midnight), and it is read as past its start with
   no Games (`findCoveredSlotsWithoutGames`). The database reads take the day-only slots within 14
   hours of now first (`dayOnlySlotsDueInBand`), since a row's zone decides whether its day has begun.
+  A slot's **end** carries its precision the same way (`endsAtPrecision`, #3570): a feed that names
+  only a last day (a golf tournament's `end_date`) is stored at 00:00 UTC of it as DATE, and every
+  reader of the end as a time (past its end with no Games, quiet since its end, the settle wait, the
+  next slot's start grace, a cup's crowning, the championship year's correction window, a slot in
+  progress for an overdue load) reads it through `seasonSlotEndsBy`, the end of that day in the
+  sport league's time zone. The in-progress read takes the day-only ends 10 to 38 hours old first
+  (`dayOnlySlotsEndedInBand`). API answers still send the stored end, as they send the stored start.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to
@@ -1054,6 +1095,12 @@ posted start, so the same check watches the starts themselves, under the same ru
   (`enterGameKickoff`, #3066, #3281): the entry is a FILL override of the Game's kickoff (see *A
   root admin's override of a fed value* below), a Game with a standing one raises no
   `GAME_KICKOFF_MISSING`, and the feed's first timed kickoff replaces it.
+- Findings offers that entry on the row itself (#3497, `ENTER_KICKOFF`): a `GAME_KICKOFF_MISSING`
+  on its own Game, a `START_TIME_MISSING` on its slot's earliest placed Game
+  (`kickoffGameOfStartFinding`), and the finding names that Game (`kickoffGame`). It is offered by
+  the one rule Starting soon offers its Game row's entry by (`gameKickoffEnterable`): scheduled
+  with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot
+  with no placed Game offers none; its start takes the slot start override (#3498).
 - `GAME_NOT_STARTED_AT_KICKOFF` (#3068): a synced Game still SCHEDULED 30 minutes (`START_GRACE_MS`)
   after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
   until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A
@@ -1433,6 +1480,21 @@ override (409 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`), and a status move is a correcti
 status. A test event's own writes need no note and open no override. A player row's status follows
 its team's row and is not entered (404 `EVENT_PARTICIPANT_NOT_FOUND`). Removing a status correction
 queues the event's field sync; removing a fill clears the value.
+
+**A Season's stated schedule (#2644).** Whether a Season's schedule is complete
+(`SportLeagueSeason.scheduleState`, `SEASON_SCHEDULE_STATE`) is a fact of the Season itself: its
+override is keyed by the Season (`sportLeagueSeasonId`, subject `SEASON`), the first subject with
+no event, so its `where` names the league and Season and an action on it queues no event sync. The
+fact is a fill only, and its lock is the Season's row (the EVENTS sync's scope for a Season fact).
+No licensed feed states it, so the BALLDONTLIE adapter has no `getSeasonScheduleState`, and a root
+admin states it complete through `setSportLeagueSeasonScheduleState`; removing that fill clears it.
+The push provider's EVENTS document may state it (`scheduleState`): the league events sync reads it
+beside the Season's events (`ProviderSeasonScheduleReader.readSeasonScheduleState`) and writes it
+after the Season's events through its owner (`SeasonScheduleStateService.fromFeed`), decided by
+`decideAutoWrite` against a standing fill under the Season's lock, in a unit of work of its own. A
+document that does not say changes nothing; one that agrees closes the fill; one that differs
+replaces it and raises `ADMIN_FILL_REPLACED` (naming no event), and the run's change rows show the
+override it met. An all-slots cup crowns only once its Season's schedule is complete.
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

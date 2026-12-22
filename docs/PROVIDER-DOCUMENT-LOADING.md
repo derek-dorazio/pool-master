@@ -126,13 +126,23 @@ Every start a document gives (a slot's `startsAt`, a regular-season game's `star
 its `startsAtPrecision`: `DATE_TIME` when the time is known, `DATE` when only the day is, sent as
 that day's 00:00 UTC. A day-only start is a missing time (#3097): the slot is flagged
 `START_TIME_MISSING` two days before that day, locks at its lock profile's fallback time, and only
-its own status (under way or completed) starts it. `EVENTS` and `FIELD` documents are shape
-version 2 since that field was added.
+its own status (under way or completed) starts it. A slot's `endsAt` comes the same way with its
+`endsAtPrecision` (#3570): a day-only end (a tournament's last day) is read as the end of that day
+in the sport league's time zone, never as 00:00 UTC. `EVENTS` and `FIELD` documents are shape
+version 3 since the end's precision was added (version 2 added the start's).
+
+`scheduleState` says whether `events` is the Season's whole schedule (#2644): `COMPLETE` when no
+event will be added, `INCOMPLETE` while more are to be announced. A cup over every slot of the
+Season (a Season Cup, a Clutch Cup) crowns only once its Season's schedule is `COMPLETE`. Leave it
+out when the league has not said: the sync then leaves the Season's schedule as it is, and a root
+admin may state it complete. A document's `COMPLETE` closes a root admin's statement it agrees
+with; its `INCOMPLETE` replaces one, and the Findings page shows `ADMIN_FILL_REPLACED` about it.
+The field is optional, so the shape version stays 2.
 
 ```json
 {
   "kind": "EVENTS",
-  "shapeVersion": 2,
+  "shapeVersion": 3,
   "providerCode": "POOLMASTER",
   "providerLeagueCode": "example-league",
   "providerSeasonId": "example-season",
@@ -151,11 +161,13 @@ version 2 since that field was added.
           },
           "startsAt": "2027-03-04T17:00:00.000Z",
           "startsAtPrecision": "DATE_TIME",
-          "endsAt": "2027-03-07T23:00:00.000Z"
+          "endsAt": "2027-03-07T23:00:00.000Z",
+          "endsAtPrecision": "DATE_TIME"
         }
       ]
     }
-  ]
+  ],
+  "scheduleState": "INCOMPLETE"
 }
 ```
 
@@ -166,7 +178,7 @@ One event's field, named by the id the event's reads are asked with (`eventReadI
 ```json
 {
   "kind": "FIELD",
-  "shapeVersion": 2,
+  "shapeVersion": 3,
   "providerCode": "POOLMASTER",
   "providerLeagueCode": "example-league",
   "eventReadId": "example-event-1",
@@ -184,7 +196,8 @@ One event's field, named by the id the event's reads are asked with (`eventReadI
         },
         "startsAt": "2027-03-04T17:00:00.000Z",
         "startsAtPrecision": "DATE_TIME",
-        "endsAt": "2027-03-07T23:00:00.000Z"
+        "endsAt": "2027-03-07T23:00:00.000Z",
+        "endsAtPrecision": "DATE_TIME"
       }
     ],
     "participants": [

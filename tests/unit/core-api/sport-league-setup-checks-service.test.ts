@@ -27,7 +27,7 @@ const OTHER = buildProviderMapping();
 function season(mappingIds: string[], endsInDays: number): SportLeagueSeasonDetail {
   return {
     id: `season-${endsInDays}`, sportLeagueId: 'league', name: 'Season', championshipYear: 2027, startsAt: new Date(NOW.getTime() - 100 * DAY), endsAt: new Date(NOW.getTime() + endsInDays * DAY),
-    isCurrent: true, readBySync: true, phases: [],
+    isCurrent: true, readBySync: true, scheduleState: null, phases: [],
     providerMappings: mappingIds.map((sportLeagueProviderMappingId) => ({ id: `m-${sportLeagueProviderMappingId}`, sportLeagueProviderMappingId, providerId: 'p', providerName: 'P', providerLeagueId: 'pl', providerLeagueCode: 'pl', providerSeasonId: '2027' })),
   };
 }

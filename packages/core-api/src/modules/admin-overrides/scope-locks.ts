@@ -10,8 +10,8 @@
  * order): a route behind a sync's write step waits at most its lock timeout (#3071).
  */
 import { isDeepStrictEqual } from 'node:util';
-import type { AdminOverrideRepository } from '@poolmaster/shared/db';
-import { AdminOverrideLockScope, type AdminOverrideFact, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, ScopeLocks } from '@poolmaster/shared/db';
+import { AdminOverrideLockScope, type AdminOverrideSubject, type ADMIN_OVERRIDE_FACT_SUBJECTS, type AdminOverrideFact, type AdminOverrideScope, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from './fact-policies';
 
 /** The brand of a taken lock: only this module holds the key, so no other code can make one. */
@@ -27,19 +27,41 @@ export interface AdminOverrideScopeLock {
   readonly facts: readonly AdminOverrideFact[];
 }
 
-/** Where a fact's value is, as much as its scope is found by: the event, for every scope today. */
-export interface AdminOverrideScopeAt {
-  sportEventId: string;
+/**
+ * Where a fact's value is, as much as its scope is found by: the event for a fact of a row of an
+ * event, the Season for a Season's own fact (#2644). An override's location is one.
+ */
+export type AdminOverrideScopeAt = { sportEventId: string } | { sportLeagueSeasonId: string };
+
+/** Where each kind of subject's scope is found: a row of an event by its event, a Season by itself. */
+interface AdminOverrideScopeAtBySubject {
+  [AdminOverrideSubject.GAME]: { sportEventId: string };
+  [AdminOverrideSubject.GAME_SIDE]: { sportEventId: string };
+  [AdminOverrideSubject.FIELD_ROW]: { sportEventId: string };
+  [AdminOverrideSubject.SEASON]: { sportLeagueSeasonId: string };
 }
 
-/** Each kind of scope, built from where the fact is: a new kind does not compile without one. */
-const SCOPE_OF: { readonly [Scope in AdminOverrideLockScope]: (at: AdminOverrideScopeAt) => AdminOverrideScope } = {
-  [AdminOverrideLockScope.SPORT_EVENT]: ({ sportEventId }) => ({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId }),
+/**
+ * Where these facts' scope is found, read from each fact's subject: a Season's fact asked at an
+ * event, or an event's fact at a Season, does not compile.
+ */
+export type AdminOverrideScopeAtOf<Fact extends AdminOverrideFact> = AdminOverrideScopeAtBySubject[(typeof ADMIN_OVERRIDE_FACT_SUBJECTS)[Fact]];
+
+/**
+ * Each kind of scope, built from where the fact is: a new kind does not compile without one. Null
+ * where the place is not in a scope of that kind.
+ */
+const SCOPE_OF: { readonly [Scope in AdminOverrideLockScope]: (at: AdminOverrideScopeAt) => AdminOverrideScope | null } = {
+  [AdminOverrideLockScope.SPORT_EVENT]: (at) => ('sportEventId' in at ? { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: at.sportEventId } : null),
+  [AdminOverrideLockScope.SEASON]: (at) => ('sportLeagueSeasonId' in at ? { kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: at.sportLeagueSeasonId } : null),
 };
 
-/** The scope whose lock a fact at this place takes. */
+/** The scope whose lock a fact at this place takes; a place outside the fact's scope is a mistake, and throws. */
 function adminOverrideScopeOf(fact: AdminOverrideFact, at: AdminOverrideScopeAt): AdminOverrideScope {
-  return SCOPE_OF[ADMIN_OVERRIDE_FACT_POLICIES[fact].lockScope](at);
+  const lockScope = ADMIN_OVERRIDE_FACT_POLICIES[fact].lockScope;
+  const scope = SCOPE_OF[lockScope](at);
+  if (scope === null) throw new Error(`${fact} locks its ${lockScope}, which the place it was asked at does not name.`);
+  return scope;
 }
 
 /** The one scope these facts at one place share; a write step of facts in different scopes is a mistake, and throws. */
@@ -66,12 +88,12 @@ export function standingOverridesToWrite(
  * Takes the lock of the scope these facts at one place share (#3501), before a root admin's entry
  * or action reads them, and answers the proof of it. With no unit of work open it throws (`RowLocks`).
  */
-export async function lockScopeOfFacts(
-  overrides: Pick<AdminOverrideRepository, 'lockScope'>,
-  facts: readonly AdminOverrideFact[],
-  at: AdminOverrideScopeAt,
+export async function lockScopeOfFacts<Fact extends AdminOverrideFact>(
+  scopeLocks: Pick<ScopeLocks, 'lock'>,
+  facts: readonly Fact[],
+  at: AdminOverrideScopeAtOf<Fact>,
 ): Promise<AdminOverrideScopeLock> {
   const scope = sharedScopeOf(facts, at);
-  await overrides.lockScope(scope);
+  await scopeLocks.lock(scope);
   return { [TAKEN]: true, scope, facts: [...facts] };
 }

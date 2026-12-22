@@ -1,4 +1,4 @@
-import type { ContestStatus, LeaguePaymentKind } from '../domain';
+import type { ContestStatus, LeaguePaymentKind, LeagueStatus } from '../domain';
 
 /** A contest's expansion and entry count (#987), read together. */
 export interface ContestExpansionState {
@@ -30,22 +30,32 @@ export interface ContestExpansionWrite {
   describe: (expandedTo: number | null) => string;
   /** A grant's reason (#1080); null for anything but a grant. */
   grantReason: string | null;
+  /**
+   * The league statuses the expansion may be written in, read under the league's lock (#3571): a
+   * commissioner's expansion only in an active league, a root admin's grant in any.
+   */
+  whileLeagueStatusIn: readonly LeagueStatus[];
 }
 
 /**
  * `notAbove`: under the contest's lock, the contest already had this band or a higher one (two
- * commissioners expanding at once); nothing is written.
+ * commissioners expanding at once); nothing is written. `leagueGone`: the league's delete took
+ * its row first and committed, so there is no contest left to expand. `leagueNotIn`: under the
+ * league's lock, the league had left `whileLeagueStatusIn` (an inactivation that committed first).
+ * Nothing is written for either.
  */
 export type ContestExpansionWriteResult =
   | { status: 'expanded'; expandedTo: number }
-  | { status: 'notAbove'; expandedTo: number };
+  | { status: 'notAbove'; expandedTo: number }
+  | { status: 'leagueGone' }
+  | { status: 'leagueNotIn'; leagueStatus: LeagueStatus };
 
 export interface ContestExpansionRepository {
   findState(contestId: string): Promise<ContestExpansionState>;
   /** Each listed contest's highest expansion band; a contest never expanded is absent. */
   findHighestBands(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**
-   * Takes the contest's row lock, the one entries are counted under, then writes the payment
+   * Takes the league's row lock, then the contest's, the one entries are counted under, then writes the payment
    * line and the expansion in one transaction when the band is above the contest's highest.
    */
   expand(write: ContestExpansionWrite): Promise<ContestExpansionWriteResult>;

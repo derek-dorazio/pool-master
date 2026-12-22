@@ -1,8 +1,9 @@
 import {
-  dayOnlyStartDay,
+  dayOnlyDay,
   fieldWindowEventIds,
   isQuietFor,
   isScheduledGameDueForScores,
+  isGamePastScoresWindow,
   MatchStatus,
   StartPrecision,
   isQuietWarningDue,
@@ -83,7 +84,7 @@ describe('playUnderwaySince', () => {
   it("reads nothing from a scheduled Game's day-only kickoff, which says only that play may begin that day, and its day's local midnight once the feed has it under way (#3098)", () => {
     const day = { at: new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate())), precision: StartPrecision.DATE };
     expect(playUnderwaySince([{ status: MatchStatus.SCHEDULED, kickoff: day }], 'America/New_York')).toBeNull();
-    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: day }], 'America/New_York')).toEqual(dayOnlyStartDay(day.at, 'America/New_York').begins);
+    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: day }], 'America/New_York')).toEqual(dayOnlyDay(day.at, 'America/New_York').begins);
   });
 });
 
@@ -102,6 +103,23 @@ describe('isScheduledGameDueForScores (#3098)', () => {
     expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T18:59:00Z'))).toBe(false);
     expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T23:00:00Z'))).toBe(true);
     expect(isScheduledGameDueForScores(kickoff, NEW_YORK, new Date('2027-01-14T23:01:00Z'))).toBe(false);
+  });
+});
+
+describe('isGamePastScoresWindow (#3278)', () => {
+  const NEW_YORK = 'America/New_York';
+
+  it('is past the window once a timed kickoff is more than the overdue wait ago, just as the tick stops polling it', () => {
+    const kickoff = { at: new Date('2027-01-14T19:00:00Z'), precision: StartPrecision.DATE_TIME };
+    expect(isGamePastScoresWindow(kickoff, NEW_YORK, new Date('2027-01-14T23:00:00Z'))).toBe(false);
+    expect(isGamePastScoresWindow(kickoff, NEW_YORK, new Date('2027-01-14T23:01:00Z'))).toBe(true);
+  });
+
+  it("reads a day-only kickoff by its day's end in the league's time zone, so a Game placed on its own day is never past", () => {
+    const day = { at: new Date('2027-01-14T00:00:00Z'), precision: StartPrecision.DATE };
+    expect(isGamePastScoresWindow(day, NEW_YORK, new Date('2027-01-15T04:00:00Z'))).toBe(false);
+    expect(isGamePastScoresWindow(day, NEW_YORK, new Date('2027-01-15T09:00:00Z'))).toBe(false);
+    expect(isGamePastScoresWindow(day, NEW_YORK, new Date('2027-01-15T09:01:00Z'))).toBe(true);
   });
 });
 

@@ -4,13 +4,14 @@
  * league's row of the vendor's paths, handed in by the adapter (#2442); it names no league.
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
+import type { ProviderTimedStart, Sport } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BALLDONTLIE_MAX_PER_PAGE, type BalldontlieClient, type BalldontlieQuery } from './balldontlie-client';
 import {
   PgaCompetitorType,
   pgaPlayerListSchema,
+  pgaTeeGroupListSchema,
   pgaTournamentCompetitorListSchema,
   pgaTournamentListSchema,
   pgaTournamentResultListSchema,
@@ -24,6 +25,7 @@ import {
   requireStrokePlay,
   toFieldParticipants,
   toGolfRoundUpdates,
+  toFirstTeeTime,
   toSportEvent,
   toTourParticipant,
 } from './pga-mapping';
@@ -34,6 +36,7 @@ export interface TourLeaguePaths {
   readonly tournaments: string;
   readonly competitors: string;
   readonly results: string;
+  readonly teeTimes: string;
   readonly players: string;
 }
 
@@ -55,6 +58,25 @@ export class PgaReader {
   async seasonEvents(season: number): Promise<SportEvent[]> {
     const tournaments = await this.client.getAllPages(this.paths.tournaments, withFormat({ season }), pgaTournamentListSchema);
     return tournaments.filter(isClassifiedTournament).map((tournament) => toSportEvent(tournament, this.sport, this.paths.tournaments));
+  }
+
+  /**
+   * The first round-one tee time of each tournament the codes name (#2781), one read of its round
+   * one's tee groups each; a code that is not the vendor's, or a tournament with no tee time yet,
+   * gives none.
+   */
+  async firstTeeTimes(codes: readonly string[]): Promise<ProviderTimedStart[]> {
+    const ids = [...new Set(codes.flatMap((code) => {
+      const id = vendorEventIdOf(code);
+      return id === null ? [] : [id];
+    }))];
+    const starts: ProviderTimedStart[] = [];
+    for (const tournamentId of ids) {
+      const groups = await this.client.getAllPages(this.paths.teeTimes, { tournament_id: tournamentId, round_number: 1 }, pgaTeeGroupListSchema);
+      const start = toFirstTeeTime(tournamentId, groups);
+      if (start !== null) starts.push(start);
+    }
+    return starts;
   }
 
   /** A tournament with its field and each golfer's world ranking; null when the vendor has no such tournament. */

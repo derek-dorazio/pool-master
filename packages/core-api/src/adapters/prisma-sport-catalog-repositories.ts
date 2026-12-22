@@ -9,6 +9,7 @@
  * every extension at once, mapped by those adapters' own mappers.
  */
 
+import { SPORT_LEAGUE_ORDER } from './sport-league-order';
 import { PrismaSlotProviderMatchType, type Prisma } from '@prisma/client';
 import { dayOnlySlotsDueInBand, seasonSlotStartingWithinWhere, sportEventSlotDueWhere } from './prisma-season-slot-started';
 import { slotLockedWhere } from './prisma-lock';
@@ -225,7 +226,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(filters.sportId !== undefined && { sportId: filters.sportId }),
       },
       include: SYNC_PROVIDER_SELECT,
-      orderBy: { name: 'asc' },
+      orderBy: SPORT_LEAGUE_ORDER,
     });
     return rows.map(toSportLeague);
   }
@@ -317,6 +318,9 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       await tx.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: id } });
+      // A Season's admin overrides (its stated schedule, #2644) restrict its delete, so they go
+      // before the league's cascade takes the Season.
+      await tx.adminOverride.deleteMany({ where: { sportLeagueSeason: { sportLeagueId: id } } });
       // Every league's favorite of it goes with it, by the favorites' cascade (#2709).
       await tx.sportLeague.delete({ where: { id } });
       return uses;
@@ -1915,11 +1919,7 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
 }
 
 export class PrismaSportEventSlotParticipantValuationRepository implements SportEventSlotParticipantValuationRepository {
-  constructor(private readonly prisma: Db, private readonly locks: Pick<RowLocks, 'sportEvent'>) {}
-
-  async lockEventSets(sportEventId: string): Promise<void> {
-    await this.locks.sportEvent(sportEventId);
-  }
+  constructor(private readonly prisma: Db) {}
 
   async findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]> {
     return this.findBySlots([sportEventSlotId], setKind);

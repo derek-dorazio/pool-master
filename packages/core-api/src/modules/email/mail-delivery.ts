@@ -9,6 +9,7 @@ import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SystemEmailTemplateKey } from './system-email-templates';
 import { errorMessage } from '../../core/error-message';
+import { leavingTheProcess } from '../../core/outbound';
 
 export type MailDeliveryProviderName = 'smtp' | 'ses';
 
@@ -187,7 +188,12 @@ export class SmtpMailDeliveryProvider implements MailDeliveryProvider {
     });
   }
 
-  async send(message: MailDeliveryMessage): Promise<MailDeliveryResult> {
+  /** Leaves the process: refused inside a unit of work (#3005), before the transport is touched. */
+  send(message: MailDeliveryMessage): Promise<MailDeliveryResult> {
+    return leavingTheProcess('smtp.sendMail', () => this.submit(message));
+  }
+
+  private async submit(message: MailDeliveryMessage): Promise<MailDeliveryResult> {
     const recipients = [message.to];
     this.logger?.debug({
       action: 'mailDelivery.smtp.send.enter',
@@ -237,7 +243,12 @@ export class SesMailDeliveryProvider implements MailDeliveryProvider {
     this.client = client ?? new SESv2Client(sesClientConfig(config.ses));
   }
 
-  async send(message: MailDeliveryMessage, signal: AbortSignal): Promise<MailDeliveryResult> {
+  /** Leaves the process: refused inside a unit of work (#3005), before the client is touched. */
+  send(message: MailDeliveryMessage, signal: AbortSignal): Promise<MailDeliveryResult> {
+    return leavingTheProcess('ses.sendEmail', () => this.submit(message, signal));
+  }
+
+  private async submit(message: MailDeliveryMessage, signal: AbortSignal): Promise<MailDeliveryResult> {
     const recipients = [message.to];
     const configurationSetName = this.config.ses?.configurationSetName;
     this.logger?.debug({

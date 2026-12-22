@@ -1,4 +1,4 @@
-import { BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -157,6 +157,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'refresh-bracket-written-locks',
         'refresh-bracket-written-slot-tiebreakers',
       ],
+      GAMES_PLACED_PAST_SCORES_WINDOW: [
+        'sync-scores-of-late-placed-games',
+      ],
       GAME_DECIDED: [
         'rebuild-leaderboards-for-decided-game',
         'recheck-event-reminders-for-decided-game',
@@ -222,6 +225,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       SPORT_LEAGUE_SEASON_CREATED: [
         'sync-created-season',
+      ],
+      SEASON_SCHEDULE_STATE_CHANGED: [
+        'crown-season-cups',
       ],
       ENTRY_REMINDER_HOURS_CHANGED: [
         'recheck-all-reminders',
@@ -575,6 +581,22 @@ describe('Cup crowning handlers (#2036)', () => {
     expect(crownSlotCups.when?.(slotMoved(SeasonSlotStatus.IN_PROGRESS))).toBe(false);
   });
 
+  it('a Season stated complete queues one crowning run over its all-slots cups, held to one waiting per Season and scoped to its sports league; a schedule cleared or stated incomplete queues none (#2644)', async () => {
+    const crownSeasonCups = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SCHEDULE_STATE_CHANGED.find((handler) => handler.key === 'crown-season-cups'), 'handler');
+    const stated = (from: SeasonScheduleState | null, to: SeasonScheduleState | null) => ({ type: DomainEventType.SEASON_SCHEDULE_STATE_CHANGED, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1', from, to, changedAt: SETTLE_AT } as const);
+
+    expect(crownSeasonCups.when?.(stated(null, SeasonScheduleState.COMPLETE))).toBe(true);
+    expect(crownSeasonCups.when?.(stated(SeasonScheduleState.INCOMPLETE, SeasonScheduleState.COMPLETE))).toBe(true);
+    expect(await crownSeasonCups.jobs(stated(null, SeasonScheduleState.COMPLETE), context())).toEqual([expect.objectContaining({
+      type: BackgroundJobType.CROWN_DUE_CUPS,
+      payload: { of: 'SEASON', sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' },
+      dedupeKey: 'CROWN_DUE_CUPS:SEASON:season-1',
+      sportLeagueId: 'league-1',
+      subject: { kind: BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON, id: 'season-1' },
+    })]);
+    expect(crownSeasonCups.when?.(stated(SeasonScheduleState.COMPLETE, null))).toBe(false);
+    expect(crownSeasonCups.when?.(stated(null, SeasonScheduleState.INCOMPLETE))).toBe(false);
+  });
 });
 
 describe('SPORT_EVENT_RESCHEDULED handlers', () => {
@@ -673,6 +695,27 @@ describe('SPORT_EVENT_BRACKET_WRITTEN handlers', () => {
       job(BackgroundJobType.REFRESH_EVENT_LOCKS),
       job(BackgroundJobType.REFRESH_SLOT_TIEBREAKERS),
     ]);
+  });
+});
+
+describe('GAMES_PLACED_PAST_SCORES_WINDOW handlers (#3278)', () => {
+  const [sync] = DOMAIN_EVENT_HANDLERS.GAMES_PLACED_PAST_SCORES_WINDOW;
+  const sportEventId = '00000000-0000-4000-8000-000000000003';
+
+  it('queues one scores sync of the event a feed placed Games of after their scores window, so their scores are read at once, when the clock starts its scores provider\'s syncs', async () => {
+    const placed = { type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId, scoresSyncStart: ProviderSyncStart.SCHEDULED } as const;
+
+    expect(sync.when?.(placed) ?? true).toBe(true);
+    expect(await sync.jobs(placed, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
+      type: BackgroundJobType.SYNC_EVENT_SCORES,
+      payload: { of: 'OWN_RUN', sportEventId },
+    })]);
+  });
+
+  it('queues no scores sync for an event whose scores provider\'s syncs start on load, which reads its scores when its document is loaded', () => {
+    const placed = { type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId, scoresSyncStart: ProviderSyncStart.ON_LOAD } as const;
+
+    expect(sync.when?.(placed)).toBe(false);
   });
 });
 
@@ -907,6 +950,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
       '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
+      '| `GAMES_PLACED_PAST_SCORES_WINDOW` | `sync-scores-of-late-placed-games` | `SYNC_EVENT_SCORES` |',
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
       '| `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |',
@@ -939,6 +983,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
       '| `SETTLED_SLOT_CORRECTED` | `resettle-corrected-slot` | `RESETTLE_SLOT_CONTESTS` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
+      '| `SEASON_SCHEDULE_STATE_CHANGED` | `crown-season-cups` | `CROWN_DUE_CUPS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       '| `LEAGUE_CHAMPIONSHIP_YEAR_CLOSED` | `send-year-in-review` | `YEAR_IN_REVIEW_EMAILS` |',
       '| `LEAGUE_MEMBER_JOINED` | `tell-member-joined` | `LEAGUE_MEMBER_JOINED_EMAIL` |',
@@ -947,7 +992,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

@@ -25,6 +25,7 @@ import type { SportLeagueService } from '../sport-catalog/sport-league-service';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportLeagueSetupChecksService } from '../sport-catalog/sport-league-setup-checks';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
+import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
 
@@ -60,13 +61,15 @@ export interface SportLeaguesModuleOptions {
   /** The one setup checks read (#3303). */
   sportLeagueSetupChecksService: SportLeagueSetupChecksService;
   seasonAdminService: SeasonAdminService;
+  /** The one owner of whether a Season's schedule is complete (#2644). */
+  seasonScheduleStateService: SeasonScheduleStateService;
   providerIdentityMappingService: ProviderIdentityMappingService;
 }
 
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   const lists = opts.sportLeagueListCache;
-  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, systemClock);
+  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, opts.seasonScheduleStateService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A ranking write changes the participants every event of the sport league shows on its field
@@ -168,7 +171,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
         + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
         + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). '
-        + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520). Root admin only.',
+        + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520), its `details` a `ClutchCardsRunningDetails` naming them (#3557). Root admin only.',
       operationId: 'updateSportLeague',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('UpdateSportLeagueRequest'),
@@ -183,7 +186,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'Choose the provider some of a sport league\'s syncs read',
       description: 'The one writer of which provider league each of a sport league\'s syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). '
-        + 'Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league\'s open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). '
+        + 'Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY, its `details` a `ProviderSwitchNotReadyDetails` with the preview\'s state, blockers and stranded Clutch Cards (#3557) (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league\'s open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). '
         + 'A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league\'s syncs read a provider now. Root admin only.',
       operationId: 'selectSyncProviders',
       params: SPORT_LEAGUE_PARAMS,
@@ -397,6 +400,44 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 201: schemaRef('AddedSportLeagueSeasonProviderIdResponse'), ...errors(400, 401, 403, 404, 409) },
     },
     handler: handler.addSeasonProviderId,
+  });
+
+  // The screen is the front-end phase's (#3504): until then a root admin calls these.
+  const scheduleNoScreen = { decision: '#2644', why: 'A root admin states a Season\'s schedule complete by calling the API until the Sports page shows it.', until: '#3504' } as const;
+
+  fastify.get('/:sportLeagueId/seasons/:sportLeagueSeasonId/schedule-state', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: scheduleNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'Read whether a Season\'s schedule is complete',
+      description: 'Whether the Season\'s schedule is complete (#2644): every slot it will play has its Season slot. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE, '
+        + 'since a Season\'s slots can be made as its feed names them. A feed that states it writes it; for every other league a root admin states it (setSportLeagueSeasonScheduleState), a fill the feed\'s own value replaces. '
+        + 'Answers the value (null while no source has said), the standing override holding a root admin\'s entry, and what stating it complete would do: the open all-slots cups of the Season in every league, and its real slots not finished yet. '
+        + '404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league. Root admin only.',
+      operationId: 'getSportLeagueSeasonScheduleState',
+      params: SPORT_LEAGUE_SEASON_PARAMS,
+      response: { 200: schemaRef('SeasonScheduleStateResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.getSeasonScheduleState,
+  });
+
+  fastify.put('/:sportLeagueId/seasons/:sportLeagueSeasonId/schedule-state', {
+    ...write,
+    noScreen: scheduleNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'State a Season\'s schedule complete',
+      description: 'A root admin states the Season\'s schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. '
+        + 'Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did, the same consequence getSportLeagueSeasonScheduleState offered. '
+        + 'Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. '
+        + '404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only.',
+      operationId: 'setSportLeagueSeasonScheduleState',
+      params: SPORT_LEAGUE_SEASON_PARAMS,
+      body: schemaRef('SetSeasonScheduleStateRequest'),
+      response: { 200: schemaRef('SetSeasonScheduleStateResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.setSeasonScheduleState,
   });
 
   fastify.get('/:sportLeagueId/events/overview', {

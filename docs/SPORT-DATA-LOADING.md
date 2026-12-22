@@ -124,6 +124,21 @@ roster row in the event's Season, or one the roster has on another team. An even
 rows at all (the league has no active Clutch Card template, or the roster sync has not filled its
 Season) is one line in the report.
 
+**A test data roster.** A site with no feed for the league, such as a local stack or the CI
+browser job, has no roster sync to put the roster players on the Season, so no Clutch Card is
+offered there and no event has player rows. A league whose file has a `testDataRoster` gets them
+through the test data provider instead (#3225), with the same admin calls a root admin makes for a
+league with no feed (*Setting a league up, once* in
+[PROVIDER-DOCUMENT-LOADING.md](PROVIDER-DOCUMENT-LOADING.md)). The run turns on the test data
+provider's player stats, makes its provider league with the `providerLeagueCode` and timing the
+file gives, turns the league's syncs on with it and writes the identity mappings, sets the Season's
+teams from the file's teams, and loads a `ROSTER` document of the roster players. Each roster player
+then needs a `position`: a code of one of the league's positions, since the roster keeps only
+players of a position a field keeps. All of this happens before any event's field, so each field
+write adds the event's player rows, the players are rated (at their position's baseline when they
+have played no Game yet), and the release builds the Clutch Card's player tiers through the usual
+jobs. A league whose roster syncs from a feed (QA's) keeps that sync, and the report says so.
+
 **Released as it loads.** Each league's first new test event is released; the ones after it
 are set up whole and left drafts (*A few "Test-" events at a time* below). When no active
 player has a tier yet, the event's tiers are assigned by the field's ranking; when none has a

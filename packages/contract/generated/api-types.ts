@@ -535,7 +535,7 @@ export interface paths {
         get?: never;
         /**
          * Update the league's championship settings
-         * @description Allows a commissioner to set an active league's championship name, points profile and championship profile (#841, #2035) in one request. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. 400 CUP_CUSTOM_POINTS_INVALID when neither or both are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_SETTINGS (root admins too). Changing hallOfLameVisible also needs RECORD_BOOK, the same 403 otherwise. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Allows a commissioner to set an active league's championship name, points profile and championship profile (#841, #2035) in one request. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. 400 CUP_CUSTOM_POINTS_INVALID when neither or both are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_SETTINGS (root admins too). Changing hallOfLameVisible also needs RECORD_BOOK, the same 403 otherwise. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["updateLeagueCupSettings"];
         post?: never;
@@ -675,7 +675,7 @@ export interface paths {
         get?: never;
         /**
          * Turn the league championship and the league's cups on or off
-         * @description Allows a commissioner to turn an active league's championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Allows a commissioner to turn an active league's championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF with `details` a `PlanFeatureRefusalDetails`. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["updateLeagueFeatureSwitches"];
         post?: never;
@@ -1083,26 +1083,6 @@ export interface paths {
          *     **League commissioners and root admins only (#219).** Squad owners may invite and remove co-owners on their own squad, but ending a squad also ends its owners' league memberships, so it is league administration rather than squad management. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["inactivateLeagueSquad"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leagues/{id}/squads/{squadId}/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add or reactivate a squad owner
-         * @description Adds an owner to the squad or reactivates an existing inactive owner membership for an active squad owner, league commissioner, or root admin. 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Who may call: SQUAD_ACTOR, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
-         */
-        post: operations["addSquadOwner"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1718,29 +1698,9 @@ export interface paths {
         };
         /**
          * List a season's cups
-         * @description The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. Standings are worked out from the contests' frozen places: a squad scores from its best entry on the league's points profile. A cup shows once `isShown`. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. Standings are worked out from the contests' frozen places: a squad scores from its best entry on the league's points profile. A cup shows once `isShown`. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listCups"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leagues/{id}/cups/seasons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the seasons with cups
-         * @description The seasons in which the league has a contest a cup lists (drafts left out), newest first: with the championship's years, the years the Championships page offers. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
-         */
-        get: operations["listCupSeasons"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1758,7 +1718,7 @@ export interface paths {
         };
         /**
          * Project a cup from its live contests
-         * @description An open cup's standings if every live contest it counts ended now: each scores from its leaderboard's places as they stand, on top of the contests already counted. A live contest whose picks are not revealed yet, or a squares contest, ranks nobody. Nothing is stored. 409 CUP_CROWNED for a crowned cup, whose standings are final; 404 CUP_NOT_FOUND for a cup that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description An open cup's standings if every live contest it counts ended now: each scores from its leaderboard's places as they stand, on top of the contests already counted. A live contest whose picks are not revealed yet, or a squares contest, ranks nobody. Nothing is stored. 409 CUP_CROWNED for a crowned cup, whose standings are final; 404 CUP_NOT_FOUND for a cup that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getCupProjection"];
         put?: never;
@@ -1778,29 +1738,9 @@ export interface paths {
         };
         /**
          * Get a squad's cup points
-         * @description One squad's points in one of the league's cups, counted contest by counted contest, in the order they went final, with the cup's id and name. 404 CUP_NOT_FOUND for a cup that is not the league's, SQUAD_NOT_FOUND for a squad that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description One squad's points in one of the league's cups, counted contest by counted contest, in the order they went final, with the cup's id and name. 404 CUP_NOT_FOUND for a cup that is not the league's, SQUAD_NOT_FOUND for a squad that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getCupSquadPoints"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/leagues/{id}/championship/": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List championship years
-         * @description Every year the league has a counted contest in, newest first, with the squads in 1st: the champions of a year that is over, the leaders of the current one. Years with no counted contest are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CHAMPIONSHIP, PAST_YEARS (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
-         */
-        get: operations["listChampionshipYears"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1858,7 +1798,7 @@ export interface paths {
         };
         /**
          * Get a championship year
-         * @description One year of the league championship: every counted contest of every sport in the championship year (its Season's year, however late it went final), each squad scoring from its best entry with the points it earned at settlement. Standings with the finish matrix, and the medal tiles. A year with no counted contest answers every active squad at 0. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CHAMPIONSHIP, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description One year of the league championship: every counted contest of every sport in the championship year (its Season's year, however late it went final), each squad scoring from its best entry with the points it earned at settlement. Standings with the finish matrix, and the medal tiles. A year with no counted contest answers every active squad at 0. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CHAMPIONSHIP, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getChampionship"];
         put?: never;
@@ -1878,7 +1818,7 @@ export interface paths {
         };
         /**
          * Get the All years summary
-         * @description Every year the league has a counted championship contest or a cup in, newest first: the championship's champions (its leaders for the current year) and each cup of that season with its champions (its leaders while open). Tiles for the most championships won (years over only) and the most cups won (crowned cups only), ties naming every squad. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has ALL_TIME_SUMMARY (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Every year the league has a counted championship contest or a cup in, newest first: the championship's champions (its leaders for the current year) and each cup of that season with its champions (its leaders while open). Tiles for the most championships won (years over only) and the most cups won (crowned cups only), ties naming every squad. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has ALL_TIME_SUMMARY (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getHistorySummary"];
         put?: never;
@@ -1898,7 +1838,7 @@ export interface paths {
         };
         /**
          * List the perpetual trophies
-         * @description The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listPerpetualTrophies"];
         put?: never;
@@ -1918,7 +1858,7 @@ export interface paths {
         };
         /**
          * List the record book
-         * @description The league's record book, worked out on read from its counted contest finishes and its championships of years over: most championships, the longest run of championships in consecutive years, most contest wins in a year and of all time, the longest run of contests on the podium, and the biggest field won; then the Hall of Lame (most 2nds, 4ths and last places, the longest drought), unless the league hides it. Each names every holder on a tie and the next best. Contests not counted and cancelled ones are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has RECORD_BOOK (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The league's record book, worked out on read from its counted contest finishes and its championships of years over: most championships, the longest run of championships in consecutive years, most contest wins in a year and of all time, the longest run of contests on the podium, and the biggest field won; then the Hall of Lame (most 2nds, 4ths and last places, the longest drought), unless the league hides it. Each names every holder on a tie and the next best. Contests not counted and cancelled ones are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has RECORD_BOOK (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listRecords"];
         put?: never;
@@ -1938,7 +1878,7 @@ export interface paths {
         };
         /**
          * Get a squad's history
-         * @description A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as `listPerpetualTrophies` names the plates), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as `listPerpetualTrophies` names the plates), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getSquadHistory"];
         put?: never;
@@ -1958,7 +1898,7 @@ export interface paths {
         };
         /**
          * Get a squad's history in each recurring contest
-         * @description A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getSquadRecurringContests"];
         put?: never;
@@ -1978,7 +1918,7 @@ export interface paths {
         };
         /**
          * Get a squad's year
-         * @description One squad's year for its squad page: its row of the league championship (place, points, gap to 1st, movement, finish matrix row) and its row of each cup of the season with that year, read through the same services as the Championship and Points race tabs. Its contests are `listContestResults` with its squadId. The championship row is null while the league's plan lacks CHAMPIONSHIP, and the cup rows empty while it lacks CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description One squad's year for its squad page: its row of the league championship (place, points, gap to 1st, movement, finish matrix row) and its row of each cup of the season with that year, read through the same services as the Championship and Points race tabs. Its contests are `listContestResults` with its squadId. The championship row is null while the league's plan lacks CHAMPIONSHIP, and the cup rows empty while it lacks CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getSquadYear"];
         put?: never;
@@ -3153,7 +3093,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport league
-         * @description The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520), its `details` a `ClutchCardsRunningDetails` naming them (#3557). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateSportLeague"];
         trace?: never;
@@ -3208,7 +3148,7 @@ export interface paths {
         get?: never;
         /**
          * Choose the provider some of a sport league's syncs read
-         * @description The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY, its `details` a `ProviderSwitchNotReadyDetails` with the preview's state, blockers and stranded Clutch Cards (#3557) (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["selectSyncProviders"];
         post?: never;
@@ -3436,6 +3376,30 @@ export interface paths {
          * @description Writes a Season's id at one of the league's provider leagues that has none for it (#2596), as the admin enters it from that provider's feed: a Season added with createSportLeagueSeason has an id at the selected provider league only, and re-mapping onto another provider league raises a REMAP_MAPPING_MISSING ERROR for it, which holds the switch, until its id there is entered. Written once. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league, PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 409 PROVIDER_SEASON_ID_SET when the Season has an id there already, PROVIDER_SEASON_ID_TAKEN when another Season of the league has that id there. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["addSportLeagueSeasonProviderId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/schedule-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read whether a Season's schedule is complete
+         * @description Whether the Season's schedule is complete (#2644): every slot it will play has its Season slot. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE, since a Season's slots can be made as its feed names them. A feed that states it writes it; for every other league a root admin states it (setSportLeagueSeasonScheduleState), a fill the feed's own value replaces. Answers the value (null while no source has said), the standing override holding a root admin's entry, and what stating it complete would do: the open all-slots cups of the Season in every league, and its real slots not finished yet. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league. Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["getSportLeagueSeasonScheduleState"];
+        /**
+         * State a Season's schedule complete
+         * @description A root admin states the Season's schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did, the same consequence getSportLeagueSeasonScheduleState offered. Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        put: operations["setSportLeagueSeasonScheduleState"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4089,7 +4053,7 @@ export interface paths {
         head?: never;
         /**
          * Change a provider's settings
-         * @description The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. 409 PROVIDER_CLUTCH_CARD_RUNNING when hasPlayerStats is false while a sport league whose box scores sync reads the provider has a Clutch Card not yet finished, which would then score, rate and tier nothing: the message names each league and its contests, and nothing is saved. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. 409 PROVIDER_CLUTCH_CARD_RUNNING when hasPlayerStats is false while a sport league whose box scores sync reads the provider has a Clutch Card not yet finished, which would then score, rate and tier nothing: its `details` a `ClutchCardsRunningDetails` naming each contest and its sport league (#3557), and nothing is saved. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderSettings"];
         trace?: never;
@@ -6921,14 +6885,6 @@ export interface components {
              */
             iconKey?: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
         };
-        /** @description Request payload for adding a user to a squad. */
-        AddSquadMemberRequest: {
-            /**
-             * Format: uuid
-             * @description User to add as an owner of the team.
-             */
-            userId: string;
-        };
         /** @description What one place earns on a points profile. */
         PointsProfilePlaceDto: {
             /** @description The finishing place, 1 best. */
@@ -7254,45 +7210,6 @@ export interface components {
                     }[];
                 }[];
             };
-        };
-        /** @description One year of the league championship, with who won or leads it. */
-        ChampionshipYearDto: {
-            year: number;
-            /** @description True once the league's year is closed (#2021). */
-            isOver: boolean;
-            /** @description The squads in 1st, several on a tie: the champions once the year is over, the leaders before. */
-            leaders: {
-                /** Format: uuid */
-                squadId: string;
-                /** @description The squad's current name. */
-                squadName: string;
-                /**
-                 * @description The squad's built-in team icon.
-                 * @enum {string}
-                 */
-                squadIconKey: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
-            }[];
-        };
-        /** @description The league championship's years. */
-        ChampionshipYearListResponse: {
-            /** @description Every year with a counted contest, newest first; years with none are left out. */
-            years: {
-                year: number;
-                /** @description True once the league's year is closed (#2021). */
-                isOver: boolean;
-                /** @description The squads in 1st, several on a tie: the champions once the year is over, the leaders before. */
-                leaders: {
-                    /** Format: uuid */
-                    squadId: string;
-                    /** @description The squad's current name. */
-                    squadName: string;
-                    /**
-                     * @description The squad's built-in team icon.
-                     * @enum {string}
-                     */
-                    squadIconKey: "CAPTAIN_SMILE_SUNSET" | "CAPTAIN_SMILE_FIELD" | "CAPTAIN_SMILE_OCEAN" | "CAPTAIN_SMILE_MIDNIGHT" | "CAPTAIN_SMILE_CANDY" | "CAPTAIN_WINK_SUNSET" | "CAPTAIN_WINK_FIELD" | "CAPTAIN_WINK_OCEAN" | "CAPTAIN_WINK_MIDNIGHT" | "CAPTAIN_WINK_CANDY" | "CHAMPION_BEARD_SUNSET" | "CHAMPION_BEARD_FIELD" | "CHAMPION_BEARD_OCEAN" | "CHAMPION_BEARD_MIDNIGHT" | "CHAMPION_BEARD_CANDY" | "MAVERICK_MASK_SUNSET" | "MAVERICK_MASK_FIELD" | "MAVERICK_MASK_OCEAN" | "MAVERICK_MASK_MIDNIGHT" | "MAVERICK_MASK_CANDY" | "STARFACE_SUNSET" | "STARFACE_FIELD" | "STARFACE_OCEAN" | "STARFACE_MIDNIGHT" | "STARFACE_CANDY" | "HELMET_STRIPE_SUNSET" | "HELMET_STRIPE_FIELD" | "HELMET_STRIPE_OCEAN" | "HELMET_STRIPE_MIDNIGHT" | "HELMET_STRIPE_CANDY" | "HELMET_BOLT_SUNSET" | "HELMET_BOLT_FIELD" | "HELMET_BOLT_OCEAN" | "HELMET_BOLT_MIDNIGHT" | "HELMET_BOLT_CANDY" | "HELMET_HORN_SUNSET" | "HELMET_HORN_FIELD" | "HELMET_HORN_OCEAN" | "HELMET_HORN_MIDNIGHT" | "HELMET_HORN_CANDY" | "HELMET_WING_SUNSET" | "HELMET_WING_FIELD" | "HELMET_WING_OCEAN" | "HELMET_WING_MIDNIGHT" | "HELMET_WING_CANDY" | "HELMET_GRID_SUNSET" | "HELMET_GRID_FIELD" | "HELMET_GRID_OCEAN" | "HELMET_GRID_MIDNIGHT" | "HELMET_GRID_CANDY" | "GOLF_BAG_SUNSET" | "GOLF_BAG_FIELD" | "GOLF_BAG_OCEAN" | "GOLF_BAG_MIDNIGHT" | "GOLF_BAG_CANDY" | "WHISTLE_BADGE_SUNSET" | "WHISTLE_BADGE_FIELD" | "WHISTLE_BADGE_OCEAN" | "WHISTLE_BADGE_MIDNIGHT" | "WHISTLE_BADGE_CANDY" | "STOPWATCH_BADGE_SUNSET" | "STOPWATCH_BADGE_FIELD" | "STOPWATCH_BADGE_OCEAN" | "STOPWATCH_BADGE_MIDNIGHT" | "STOPWATCH_BADGE_CANDY" | "MEGAPHONE_SUNSET" | "MEGAPHONE_FIELD" | "MEGAPHONE_OCEAN" | "MEGAPHONE_MIDNIGHT" | "MEGAPHONE_CANDY" | "FOAM_FINGER_SUNSET" | "FOAM_FINGER_FIELD" | "FOAM_FINGER_OCEAN" | "FOAM_FINGER_MIDNIGHT" | "FOAM_FINGER_CANDY" | "BULL_HEAD_SUNSET" | "BULL_HEAD_FIELD" | "BULL_HEAD_OCEAN" | "BULL_HEAD_MIDNIGHT" | "BULL_HEAD_CANDY" | "LUCKY_DUCK_SUNSET" | "LUCKY_DUCK_FIELD" | "LUCKY_DUCK_OCEAN" | "LUCKY_DUCK_MIDNIGHT" | "LUCKY_DUCK_CANDY" | "TURBO_TURTLE_SUNSET" | "TURBO_TURTLE_FIELD" | "TURBO_TURTLE_OCEAN" | "TURBO_TURTLE_MIDNIGHT" | "TURBO_TURTLE_CANDY" | "FIRE_PIZZA_SUNSET" | "FIRE_PIZZA_FIELD" | "FIRE_PIZZA_OCEAN" | "FIRE_PIZZA_MIDNIGHT" | "FIRE_PIZZA_CANDY" | "BANANA_BAT_SUNSET" | "BANANA_BAT_FIELD" | "BANANA_BAT_OCEAN" | "BANANA_BAT_MIDNIGHT" | "BANANA_BAT_CANDY";
-                }[];
-            }[];
         };
         /** @description A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final. */
         ChampionshipClosingSlotDto: {
@@ -11819,12 +11736,12 @@ export interface components {
                          * @description The finding kind the warning is about.
                          * @enum {string}
                          */
-                        code: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                        code: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                         /**
                          * @description The domain refusal's code behind the warning, worded by error.<CODE>: for a refused games slate, e.g. BRACKET_INVALID. Null when the warning has no refusal behind it.
                          * @enum {string|null}
                          */
-                        reasonCode: "ACCOUNT_DELETE_CONFIRMATION_MISMATCH" | "ACCOUNT_DELETE_DEPENDENCIES_EXIST" | "ACCOUNT_DELETE_REQUIRES_INACTIVE" | "ACCOUNT_EMAIL_TAKEN" | "ACCOUNT_LAST_ROOT_ADMIN" | "ACCOUNT_STATUS_CHANGED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_USERNAME_TAKEN" | "ACTIVITY_JOB_NOT_FAILED" | "ACTIVITY_JOB_NOT_FOUND" | "ACTIVITY_WINDOW_INVALID" | "ADMIN_OVERRIDE_ACTION_NOT_OFFERED" | "ADMIN_OVERRIDE_NOTE_REQUIRED" | "ADMIN_OVERRIDE_NOT_FOUND" | "ADMIN_OVERRIDE_REMOVE_TO_CLEAR" | "ADMIN_OVERRIDE_SAME_AS_FEED" | "ADMIN_OVERRIDE_YEAR_CLOSED" | "AUTH_ACCESS_TOKEN_INVALID" | "AUTH_CSRF_INVALID" | "AUTH_SESSION_REQUIRED" | "BAD_REQUEST" | "BOX_SCORE_GAME_NOT_FOUND" | "BOX_SCORE_PLAYER_NOT_IN_LEAGUE" | "BOX_SCORE_TEAM_NOT_IN_GAME" | "BRACKET_INVALID" | "BRACKET_MATCH_NOT_FOUND" | "BRACKET_NOT_RESEEDED" | "BRACKET_ROUND_ALREADY_PLAYED" | "BRACKET_ROUND_NOT_FINISHED" | "BRACKET_SEATS_SET_IN_FUTURE" | "BRACKET_SEAT_FED_BY_PLAY_IN" | "BRACKET_SEAT_GROUP_FIXED" | "BRACKET_SEAT_GROUP_REQUIRED" | "BRACKET_SEAT_GROUP_SEED_TAKEN" | "BRACKET_SEAT_NOT_IN_SLOT" | "BRACKET_SEAT_TEAM_NOT_IN_GROUP" | "BRACKET_SEAT_TEAM_NOT_IN_SEASON" | "BRACKET_SEAT_TEAM_TAKEN" | "BRACKET_SEED_GROUP_UNKNOWN" | "BUSY_TRY_AGAIN" | "CHAMPIONSHIP_PROFILE_NOT_FOUND" | "CHAMPIONSHIP_YEAR_CLOSED" | "CLIENT_LOG_BATCH_TOO_LARGE" | "CLIENT_LOG_RATE_LIMITED" | "CONTEST_ALREADY_RUNNING" | "CONTEST_BRACKET_SINGLE_EVENT" | "CONTEST_BUDGET_FIELD_OUT_OF_RANGE" | "CONTEST_BUDGET_SALARY_CAP_MISMATCH" | "CONTEST_BUDGET_UNFILLABLE" | "CONTEST_CLUTCH_CARD_NOT_OFFERED" | "CONTEST_CLUTCH_CARD_SINGLE_EVENT" | "CONTEST_CONFIGURATION_INVALID" | "CONTEST_CONFIGURATION_LOCKED" | "CONTEST_CONFIGURATION_REQUIRED" | "CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS" | "CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT" | "CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED" | "CONTEST_CONFIG_TEMPLATE_NOT_FOUND" | "CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS" | "CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT" | "CONTEST_COVERAGE_NO_LISTED_SLOT" | "CONTEST_COVERAGE_SLOT_NOT_CHOSEN" | "CONTEST_COVERAGE_SLOT_NOT_COVERABLE" | "CONTEST_DELETE_STATUS_INVALID" | "CONTEST_DRAW_ALREADY_RUN" | "CONTEST_DRAW_ENTRIES_CHANGED" | "CONTEST_DRAW_FIELD_OUT_OF_RANGE" | "CONTEST_DRAW_FIELD_TOO_SMALL" | "CONTEST_DRAW_NOT_OPEN" | "CONTEST_DRAW_NO_ENTRIES" | "CONTEST_DRAW_SINGLE_EVENT" | "CONTEST_ENTRY_FIELD_NOT_LOADED" | "CONTEST_ENTRY_LIMIT_FIXED" | "CONTEST_ENTRY_LIMIT_REACHED" | "CONTEST_ENTRY_LOCKED" | "CONTEST_ENTRY_NAME_DUPLICATE" | "CONTEST_ENTRY_NOT_FOUND" | "CONTEST_EVENTS_LEAGUE_MISMATCH" | "CONTEST_EVENTS_LOCKED" | "CONTEST_EVENTS_SEASON_MISMATCH" | "CONTEST_EVENT_ALREADY_STARTED" | "CONTEST_EVENT_GAME_UNDECIDED" | "CONTEST_EVENT_HAS_NO_GAMES" | "CONTEST_EVENT_NOT_A_BRACKET" | "CONTEST_EVENT_NOT_IN_CONTEST" | "CONTEST_EVENT_NOT_PRICED" | "CONTEST_EVENT_REQUIRED" | "CONTEST_EVENT_SPREAD_MISSING" | "CONTEST_EXPANSION_BAND_UNAVAILABLE" | "CONTEST_EXPANSION_CLOSED" | "CONTEST_EXPANSION_NOT_ABOVE_CAP" | "CONTEST_FIELD_NOT_DECIDED" | "CONTEST_FIRST_GAME_STARTED" | "CONTEST_FORMAT_MISMATCH" | "CONTEST_FORMAT_NOT_ALLOWED" | "CONTEST_FULL" | "CONTEST_LEADERBOARD_PICKS_HIDDEN" | "CONTEST_LEADERBOARD_SCORING_MISMATCH" | "CONTEST_NOT_DRAFT" | "CONTEST_NOT_FOUND" | "CONTEST_NOT_RANDOM_DRAW" | "CONTEST_PICKS_NOT_TIERED" | "CONTEST_RULES_CONTEST_TYPE_MISMATCH" | "CONTEST_SAME_FORMAT_RUNNING" | "CONTEST_SCORING_DEFINITION_NOT_ALLOWED" | "CONTEST_SLOT_NOT_IN_CONTEST" | "CONTEST_SPREAD_NOT_OFFERED" | "CONTEST_SQUARES_GAME_INVALID" | "CONTEST_SQUARES_GAME_REQUIRED" | "CONTEST_SQUARES_GAME_STARTED" | "CONTEST_SQUARES_SINGLE_EVENT" | "CONTEST_TIEBREAKER_NOT_TAKEN" | "CONTEST_TIEBREAKER_OUT_OF_RANGE" | "CONTEST_TIER_FIELD_OUT_OF_RANGE" | "CUP_CROWNED" | "CUP_CUSTOM_POINTS_INVALID" | "CUP_NOT_FOUND" | "EMAIL_CHANGE_UNDO_ADDRESS_TAKEN" | "EMAIL_CHANGE_UNDO_LINK_INVALID" | "EMAIL_CHANGE_UNDO_RATE_LIMITED" | "EMAIL_EVENT_UNVERIFIED" | "EMAIL_UNSUBSCRIBE_LINK_INVALID" | "ENTRY_ACCESS_DENIED" | "ENTRY_COMPLETE" | "ENTRY_LINEUP_INCOMPLETE" | "ENTRY_OVER_BUDGET" | "EVENT_HAS_CONTESTS" | "EVENT_NOT_FOUND" | "EVENT_NOT_LINKED" | "EVENT_PAGE_NOT_FOUND" | "EVENT_PARTICIPANT_HAS_PICKS" | "EVENT_PARTICIPANT_IN_BRACKET" | "EVENT_PARTICIPANT_NOT_FOUND" | "EVENT_ROUNDS_FROM_SLOTS" | "EVENT_SCORING_FAMILY_MISMATCH" | "EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS" | "EVENT_SYNC_KIND_UNAVAILABLE" | "FIELD_HAS_NO_ORDER" | "FIELD_ROW_VALUE_FROM_FEED" | "FST_ERR_VALIDATION" | "GAME_KICKOFF_FED" | "GAME_KICKOFF_GAME_NOT_FOUND" | "GAME_KICKOFF_TEST_EVENT" | "GAME_NOT_UNDER_WAY" | "INTERNAL_ERROR" | "INVALID_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "INVALID_REFRESH_TOKEN" | "LEAGUE_ALREADY_ACTIVE" | "LEAGUE_ALREADY_INACTIVE" | "LEAGUE_ALREADY_MEMBER" | "LEAGUE_CODE_CONFLICT" | "LEAGUE_CODE_RESERVED" | "LEAGUE_DELETE_CONFIRMATION_MISMATCH" | "LEAGUE_DELETE_REQUIRES_INACTIVE" | "LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE" | "LEAGUE_FEATURE_SWITCHED_OFF" | "LEAGUE_INACTIVE" | "LEAGUE_INVITATION_ALREADY_ACCEPTED" | "LEAGUE_INVITATION_EMAIL_MISMATCH" | "LEAGUE_INVITATION_EXHAUSTED" | "LEAGUE_INVITATION_EXPIRED" | "LEAGUE_INVITATION_NOT_CANCELLABLE" | "LEAGUE_INVITATION_NOT_FOUND" | "LEAGUE_INVITATION_NOT_RESENDABLE" | "LEAGUE_INVITATION_REVOKED" | "LEAGUE_LAST_COMMISSIONER_REQUIRED" | "LEAGUE_MEMBERSHIP_INACTIVE" | "LEAGUE_MEMBERSHIP_REQUIRED" | "LEAGUE_MEMBER_ALREADY_INACTIVE" | "LEAGUE_MEMBER_INACTIVE" | "LEAGUE_MEMBER_NOT_FOUND" | "LEAGUE_MEMBER_ROLE_UNCHANGED" | "LEAGUE_NOT_FOUND" | "LEAGUE_PERMISSION_DENIED" | "LEAGUE_PLAN_CHANGED" | "LEAGUE_PLAN_NOT_AVAILABLE" | "LOCALE_UNKNOWN" | "MATCH_ALREADY_PLAYED" | "MATCH_CANCELLED" | "MATCH_IN_BRACKET" | "MATCH_PERIOD_INVALID" | "MATCH_RESULT_INVALID" | "MATCH_SIDES_NOT_SET" | "MATCH_SPREAD_LOCKED" | "MATCH_SPREAD_REQUIRED" | "PARTICIPANT_FEED_ID_REQUIRED" | "PARTICIPANT_FEED_ID_TAKEN" | "PARTICIPANT_IN_USE" | "PARTICIPANT_NOT_FOUND" | "PARTICIPANT_NOT_IN_EVENT" | "PARTICIPANT_NOT_SELECTABLE" | "PARTICIPANT_UNAVAILABLE" | "PASSWORD_CONFIRMATION_MISMATCH" | "PASSWORD_RESET_LINK_INVALID" | "PASSWORD_RESET_RATE_LIMITED" | "PAYMENTS_CHECKOUT_UNAVAILABLE" | "PICK_EM_RANKED_TOP_N_UNAVAILABLE" | "PICK_FED_SIDE_BY_SEAT" | "PICK_SEAT_NOT_FED" | "PLAN_FEATURE_NOT_INCLUDED" | "PLAN_SPORTS_LEAGUE_LIMIT_REACHED" | "PLATFORM_PRICING_PROFILE_CODE_TAKEN" | "PLATFORM_PRICING_PROFILE_INVALID" | "PLATFORM_PRICING_PROFILE_IN_USE" | "PLATFORM_PRICING_PROFILE_NAME_TAKEN" | "PLATFORM_PRICING_PROFILE_NOT_FOUND" | "PLATFORM_RATING_PROFILE_NOT_FOUND" | "PLATFORM_SCORING_PROFILE_NOT_FOUND" | "PLATFORM_TIER_PROFILE_CODE_TAKEN" | "PLATFORM_TIER_PROFILE_INVALID" | "PLATFORM_TIER_PROFILE_IN_USE" | "PLATFORM_TIER_PROFILE_NAME_TAKEN" | "PLATFORM_TIER_PROFILE_NOT_FOUND" | "PLAYER_TIER_PROFILE_NOT_BY_RATING" | "PLAY_IN_DECIDED" | "PLAY_IN_LINK_CYCLE" | "PLAY_IN_LINK_LISTED_TWICE" | "PLAY_IN_LINK_MATCH_NOT_IN_SLOT" | "PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND" | "PLAY_IN_LINK_SEAT_TAKEN" | "PLAY_IN_LINK_SIDE_NOT_OPEN" | "PLAY_IN_LINK_SLOT_NOT_PLAY_IN" | "PLAY_IN_LINK_TARGET_INVALID" | "PLAY_IN_LINK_TARGET_TAKEN" | "POINTS_PROFILE_NOT_ALLOWED" | "PREDICTION_CONFIDENCE_INVALID" | "PREDICTION_ENTRY_ELIMINATED" | "PREDICTION_GAME_NOT_FOUND" | "PREDICTION_GAME_NOT_IN_SLATE" | "PREDICTION_GAME_STARTED" | "PREDICTION_ONE_PICK_REQUIRED" | "PREDICTION_SLATE_NOT_SET" | "PREDICTION_TEAM_ALREADY_USED" | "PREDICTION_TEAM_NOT_IN_GAME" | "PREDICTION_TIEBREAKER_MISSING" | "PREDICTION_WEEK_INCOMPLETE" | "PRICE_MISSING" | "PRICING_CONFIG_INVALID" | "PROFILE_FIRST_SOURCES_DIFFER" | "PROVIDER_CLUTCH_CARD_RUNNING" | "PROVIDER_DOCUMENT_EVENT_REQUIRED" | "PROVIDER_DOCUMENT_IS_THE_SAMPLE" | "PROVIDER_DOCUMENT_NOTHING_TO_SYNC" | "PROVIDER_DOCUMENT_NOT_LOADED" | "PROVIDER_DOCUMENT_SCOPE_NOT_NAMED" | "PROVIDER_DOCUMENT_SCOPE_UNKNOWN" | "PROVIDER_DOCUMENT_SHAPE_VERSION" | "PROVIDER_DOCUMENT_UNREADABLE" | "PROVIDER_LEAGUES_NOT_ADDABLE" | "PROVIDER_LEAGUE_CODE_TAKEN" | "PROVIDER_LEAGUE_DISABLED" | "PROVIDER_LEAGUE_NOT_FOUND" | "PROVIDER_LEAGUE_REFUSED" | "PROVIDER_LEAGUE_UNKNOWN" | "PROVIDER_NAMES_ITS_OWN_VALUES" | "PROVIDER_NOT_CALLED" | "PROVIDER_NOT_FOUND" | "PROVIDER_PLAYOFF_SEEDS_NOT_SENT" | "PROVIDER_REMAP_KINDS_DIFFER" | "PROVIDER_REMAP_NOT_A_SWITCH" | "PROVIDER_SEASON_ID_SET" | "PROVIDER_SEASON_ID_TAKEN" | "PROVIDER_SPORT_MISMATCH" | "PROVIDER_SWITCH_NOT_READY" | "PROVIDER_TAKES_NO_DOCUMENTS" | "PROVIDER_WEBHOOK_SECRET_MISSING" | "PROVIDER_WEBHOOK_UNVERIFIED" | "RACE_RESULT_FIELD_INCOMPLETE" | "RACE_RESULT_POSITIONS_INVALID" | "RACE_RESULT_ROWS_INVALID" | "RATE_LIMITED" | "REASSIGN_TARGET_TIER_NOT_FOUND" | "ROOT_ADMIN_ACCESS_REQUIRED" | "ROUND_BEYOND_SCHEDULE" | "ROUND_NOT_FOUND" | "ROUND_SCORE_ROWS_UNRESOLVED" | "ROUND_THRU_BEYOND_HOLES" | "ROUND_VALUES_REQUIRED" | "SEARCH_TERM_REQUIRED" | "SEASON_DATES_INVALID" | "SEASON_EXISTS" | "SEASON_NOT_AFTER_LATEST" | "SEASON_OVERLAPS" | "SEASON_SLOTS_NOT_ONE_SEASON" | "SEASON_SLOT_GAME_NOT_IN_FEED" | "SEASON_SLOT_LOCK_PASSED" | "SEASON_SLOT_NOT_COMPLETED" | "SEASON_SLOT_NOT_CURRENT" | "SEASON_SLOT_NOT_FOUND" | "SEASON_SLOT_NOT_TEST" | "SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED" | "SEASON_SLOT_TAKEN" | "SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES" | "SEASON_SLOT_TAKES_NO_WINDOW" | "SEASON_SLOT_WINDOW_INVALID" | "SEASON_SLOT_WINDOW_LOCKED" | "SEASON_SLOT_WINDOW_OVERLAPS" | "SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE" | "SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE" | "SEASON_TEAM_LISTED_TWICE" | "SEASON_TEAM_NOT_IN_LEAGUE" | "SEED_GROUP_LISTED_TWICE" | "SEED_GROUP_NOT_IN_COMPETITION" | "SEED_GROUP_NOT_NAMED_PER_SEASON" | "SELECTION_DEALT_BY_DRAW" | "SETTINGS_CONFLICT" | "SETTINGS_GROUP_NOT_FOUND" | "SETTINGS_INVALID" | "SETTINGS_KEY_MISMATCH" | "SIGN_IN_RATE_LIMITED" | "SIGN_UP_RATE_LIMITED" | "SLOT_COMPETITION_NOT_IN_SEASON" | "SLOT_DEFINITION_NOT_FOUND" | "SLOT_HOLDS_NO_TIER_SET" | "SLOT_NAME_PATTERN_TAKEN" | "SPORT_EVENT_BRACKET_LOCKED" | "SPORT_EVENT_FIELD_NOT_LOADED" | "SPORT_EVENT_FILTER_REQUIRED" | "SPORT_EVENT_GAMES_LOCKED" | "SPORT_EVENT_HAS_NO_SLOT" | "SPORT_EVENT_NOT_BRACKET" | "SPORT_EVENT_NOT_DRAFT" | "SPORT_EVENT_NOT_FOUND" | "SPORT_EVENT_NOT_READY" | "SPORT_EVENT_NOT_RELEASED" | "SPORT_EVENT_NOT_TEST_DATA" | "SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED" | "SPORT_EVENT_SEEDS_FROM_SEATS" | "SPORT_EVENT_SEEDS_LOCKED" | "SPORT_EVENT_SLOT_NOT_FOUND" | "SPORT_EVENT_TAKES_NO_SCORES" | "SPORT_EVENT_TIERS_LOCKED" | "SPORT_LEAGUE_CLUTCH_CARD_RUNNING" | "SPORT_LEAGUE_HAS_NO_SEASON" | "SPORT_LEAGUE_IN_USE" | "SPORT_LEAGUE_NOT_FOUND" | "SPORT_LEAGUE_NOT_SYNCED" | "SPORT_LEAGUE_SEASON_NOT_FOUND" | "SPORT_LEAGUE_SEASON_NOT_MAPPED" | "SPORT_PROVIDER_NOT_FOUND" | "SQUAD_DELETE_HAS_RESULTS" | "SQUAD_DELETE_REQUIRES_INACTIVE" | "SQUAD_ID_REQUIRED" | "SQUAD_INACTIVE" | "SQUAD_MEMBERSHIP_CONFLICT" | "SQUAD_NAME_REQUIRED" | "SQUAD_NAME_TAKEN" | "SQUAD_NOT_FOUND" | "SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS" | "SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED" | "SQUAD_OWNER_INVITATION_DUPLICATE" | "SQUAD_OWNER_INVITATION_EMAIL_MISMATCH" | "SQUAD_OWNER_INVITATION_EXPIRED" | "SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT" | "SQUAD_OWNER_INVITATION_NOT_FOUND" | "SQUAD_OWNER_INVITATION_NOT_PENDING" | "SQUAD_OWNER_INVITATION_REVOKED" | "SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS" | "SQUAD_OWNER_REPLACE_SELF_FORBIDDEN" | "SQUAD_OWNER_REQUIRED" | "SQUAD_OWNER_RESOLUTION_FAILED" | "SQUAD_OWNER_SCOPE_FORBIDDEN" | "SQUARES_ALREADY_DRAWN" | "SQUARES_BOX_LIMIT_REACHED" | "SQUARES_BOX_NOT_CLAIMED" | "SQUARES_BOX_TAKEN" | "SQUARES_CLAIMING_CLOSED" | "SQUARES_DRAW_CLOSED" | "SYNC_FINDING_ACTION_NOT_OFFERED" | "SYNC_FINDING_NOT_FOUND" | "SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE" | "SYNC_FINDING_STATUS_CHANGED" | "SYNC_FINDING_WAIVE_NOTE_REQUIRED" | "SYNC_KIND_NOT_OFFERED" | "SYNC_PROVIDER_EVENTS_REQUIRED" | "SYNC_RUN_NOT_FOUND" | "SYSTEM_EMAIL_NOT_SENT" | "TEST_DATA_NOT_ALLOWED" | "TEST_PARTICIPANT_FEED_ID" | "TEST_PARTICIPANT_NOT_ON_TEST_SLOT" | "TEST_SERIES_GAME_INVALID" | "TEST_SLOT_ENDS_BEFORE_START" | "TEST_SLOT_LABEL_TAKEN" | "TIEBREAKER_GAME_NOT_ELIGIBLE" | "TIEBREAKER_GAME_NOT_IN_SLOT" | "TIEBREAKER_GAME_STARTED" | "TIER_MISSING" | "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS" | "TIER_SIZE_NOT_FOR_RANGES" | "TIME_ZONE_UNKNOWN" | "UNKNOWN_TIER_KEY" | "USER_NOT_FOUND" | "USER_READ_FORBIDDEN" | "USER_WRITE_FORBIDDEN" | null;
+                        reasonCode: "ACCOUNT_DELETE_CONFIRMATION_MISMATCH" | "ACCOUNT_DELETE_DEPENDENCIES_EXIST" | "ACCOUNT_DELETE_REQUIRES_INACTIVE" | "ACCOUNT_EMAIL_TAKEN" | "ACCOUNT_LAST_ROOT_ADMIN" | "ACCOUNT_STATUS_CHANGED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_USERNAME_TAKEN" | "ACTIVITY_JOB_NOT_FAILED" | "ACTIVITY_JOB_NOT_FOUND" | "ACTIVITY_WINDOW_INVALID" | "ADMIN_OVERRIDE_ACTION_NOT_OFFERED" | "ADMIN_OVERRIDE_NOTE_REQUIRED" | "ADMIN_OVERRIDE_NOT_FOUND" | "ADMIN_OVERRIDE_REMOVE_TO_CLEAR" | "ADMIN_OVERRIDE_SAME_AS_FEED" | "ADMIN_OVERRIDE_YEAR_CLOSED" | "AUTH_ACCESS_TOKEN_INVALID" | "AUTH_CSRF_INVALID" | "AUTH_SESSION_REQUIRED" | "BAD_REQUEST" | "BOX_SCORE_GAME_NOT_FOUND" | "BOX_SCORE_PLAYER_NOT_IN_LEAGUE" | "BOX_SCORE_TEAM_NOT_IN_GAME" | "BRACKET_INVALID" | "BRACKET_MATCH_NOT_FOUND" | "BRACKET_NOT_RESEEDED" | "BRACKET_ROUND_ALREADY_PLAYED" | "BRACKET_ROUND_NOT_FINISHED" | "BRACKET_SEATS_SET_IN_FUTURE" | "BRACKET_SEAT_FED_BY_PLAY_IN" | "BRACKET_SEAT_GROUP_FIXED" | "BRACKET_SEAT_GROUP_REQUIRED" | "BRACKET_SEAT_GROUP_SEED_TAKEN" | "BRACKET_SEAT_NOT_IN_SLOT" | "BRACKET_SEAT_TEAM_NOT_IN_GROUP" | "BRACKET_SEAT_TEAM_NOT_IN_SEASON" | "BRACKET_SEAT_TEAM_TAKEN" | "BRACKET_SEED_GROUP_UNKNOWN" | "BUSY_TRY_AGAIN" | "CHAMPIONSHIP_PROFILE_NOT_FOUND" | "CHAMPIONSHIP_YEAR_CLOSED" | "CLIENT_LOG_BATCH_TOO_LARGE" | "CLIENT_LOG_RATE_LIMITED" | "CONTEST_ALREADY_RUNNING" | "CONTEST_BRACKET_SINGLE_EVENT" | "CONTEST_BUDGET_FIELD_OUT_OF_RANGE" | "CONTEST_BUDGET_SALARY_CAP_MISMATCH" | "CONTEST_BUDGET_UNFILLABLE" | "CONTEST_CLUTCH_CARD_NOT_OFFERED" | "CONTEST_CLUTCH_CARD_SINGLE_EVENT" | "CONTEST_CONFIGURATION_INVALID" | "CONTEST_CONFIGURATION_LOCKED" | "CONTEST_CONFIGURATION_REQUIRED" | "CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS" | "CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT" | "CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED" | "CONTEST_CONFIG_TEMPLATE_NOT_FOUND" | "CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS" | "CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT" | "CONTEST_COVERAGE_NO_LISTED_SLOT" | "CONTEST_COVERAGE_SLOT_NOT_CHOSEN" | "CONTEST_COVERAGE_SLOT_NOT_COVERABLE" | "CONTEST_DELETE_STATUS_INVALID" | "CONTEST_DRAW_ALREADY_RUN" | "CONTEST_DRAW_ENTRIES_CHANGED" | "CONTEST_DRAW_FIELD_OUT_OF_RANGE" | "CONTEST_DRAW_FIELD_TOO_SMALL" | "CONTEST_DRAW_NOT_OPEN" | "CONTEST_DRAW_NO_ENTRIES" | "CONTEST_DRAW_SINGLE_EVENT" | "CONTEST_ENTRY_FIELD_NOT_LOADED" | "CONTEST_ENTRY_LIMIT_FIXED" | "CONTEST_ENTRY_LIMIT_REACHED" | "CONTEST_ENTRY_LOCKED" | "CONTEST_ENTRY_NAME_DUPLICATE" | "CONTEST_ENTRY_NOT_FOUND" | "CONTEST_EVENTS_LEAGUE_MISMATCH" | "CONTEST_EVENTS_LOCKED" | "CONTEST_EVENTS_SEASON_MISMATCH" | "CONTEST_EVENT_ALREADY_STARTED" | "CONTEST_EVENT_GAME_UNDECIDED" | "CONTEST_EVENT_HAS_NO_GAMES" | "CONTEST_EVENT_NOT_A_BRACKET" | "CONTEST_EVENT_NOT_IN_CONTEST" | "CONTEST_EVENT_NOT_PRICED" | "CONTEST_EVENT_REQUIRED" | "CONTEST_EVENT_SPREAD_MISSING" | "CONTEST_EXPANSION_BAND_UNAVAILABLE" | "CONTEST_EXPANSION_CLOSED" | "CONTEST_EXPANSION_NOT_ABOVE_CAP" | "CONTEST_FIELD_NOT_DECIDED" | "CONTEST_FIRST_GAME_STARTED" | "CONTEST_FORMAT_MISMATCH" | "CONTEST_FORMAT_NOT_ALLOWED" | "CONTEST_FULL" | "CONTEST_LEADERBOARD_PICKS_HIDDEN" | "CONTEST_LEADERBOARD_SCORING_MISMATCH" | "CONTEST_NOT_DRAFT" | "CONTEST_NOT_FOUND" | "CONTEST_NOT_RANDOM_DRAW" | "CONTEST_PICKS_NOT_TIERED" | "CONTEST_RULES_CONTEST_TYPE_MISMATCH" | "CONTEST_SAME_FORMAT_RUNNING" | "CONTEST_SCORING_DEFINITION_NOT_ALLOWED" | "CONTEST_SLOT_NOT_IN_CONTEST" | "CONTEST_SPREAD_NOT_OFFERED" | "CONTEST_SQUARES_GAME_INVALID" | "CONTEST_SQUARES_GAME_REQUIRED" | "CONTEST_SQUARES_GAME_STARTED" | "CONTEST_SQUARES_SINGLE_EVENT" | "CONTEST_TIEBREAKER_NOT_TAKEN" | "CONTEST_TIEBREAKER_OUT_OF_RANGE" | "CONTEST_TIER_FIELD_OUT_OF_RANGE" | "CUP_CROWNED" | "CUP_CUSTOM_POINTS_INVALID" | "CUP_NOT_FOUND" | "EMAIL_CHANGE_UNDO_ADDRESS_TAKEN" | "EMAIL_CHANGE_UNDO_LINK_INVALID" | "EMAIL_CHANGE_UNDO_RATE_LIMITED" | "EMAIL_EVENT_UNVERIFIED" | "EMAIL_UNSUBSCRIBE_LINK_INVALID" | "ENTRY_ACCESS_DENIED" | "ENTRY_COMPLETE" | "ENTRY_LINEUP_INCOMPLETE" | "ENTRY_OVER_BUDGET" | "EVENT_HAS_CONTESTS" | "EVENT_NOT_FOUND" | "EVENT_NOT_LINKED" | "EVENT_PAGE_NOT_FOUND" | "EVENT_PARTICIPANT_HAS_PICKS" | "EVENT_PARTICIPANT_IN_BRACKET" | "EVENT_PARTICIPANT_NOT_FOUND" | "EVENT_ROUNDS_FROM_SLOTS" | "EVENT_SCORING_FAMILY_MISMATCH" | "EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS" | "EVENT_SYNC_KIND_UNAVAILABLE" | "FIELD_HAS_NO_ORDER" | "FIELD_ROW_VALUE_FROM_FEED" | "FST_ERR_VALIDATION" | "GAME_KICKOFF_FED" | "GAME_KICKOFF_GAME_NOT_FOUND" | "GAME_KICKOFF_TEST_EVENT" | "GAME_NOT_UNDER_WAY" | "INTERNAL_ERROR" | "INVALID_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "INVALID_REFRESH_TOKEN" | "LEAGUE_ALREADY_ACTIVE" | "LEAGUE_ALREADY_INACTIVE" | "LEAGUE_ALREADY_MEMBER" | "LEAGUE_CODE_CONFLICT" | "LEAGUE_CODE_RESERVED" | "LEAGUE_DELETE_CONFIRMATION_MISMATCH" | "LEAGUE_DELETE_REQUIRES_INACTIVE" | "LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE" | "LEAGUE_FEATURE_SWITCHED_OFF" | "LEAGUE_INACTIVE" | "LEAGUE_INVITATION_ALREADY_ACCEPTED" | "LEAGUE_INVITATION_EMAIL_MISMATCH" | "LEAGUE_INVITATION_EXHAUSTED" | "LEAGUE_INVITATION_EXPIRED" | "LEAGUE_INVITATION_NOT_CANCELLABLE" | "LEAGUE_INVITATION_NOT_FOUND" | "LEAGUE_INVITATION_NOT_RESENDABLE" | "LEAGUE_INVITATION_REVOKED" | "LEAGUE_LAST_COMMISSIONER_REQUIRED" | "LEAGUE_MEMBERSHIP_INACTIVE" | "LEAGUE_MEMBERSHIP_REQUIRED" | "LEAGUE_MEMBER_ALREADY_INACTIVE" | "LEAGUE_MEMBER_INACTIVE" | "LEAGUE_MEMBER_NOT_FOUND" | "LEAGUE_MEMBER_ROLE_UNCHANGED" | "LEAGUE_NOT_FOUND" | "LEAGUE_PERMISSION_DENIED" | "LEAGUE_PLAN_CHANGED" | "LEAGUE_PLAN_NOT_AVAILABLE" | "LOCALE_UNKNOWN" | "MATCH_ALREADY_PLAYED" | "MATCH_CANCELLED" | "MATCH_IN_BRACKET" | "MATCH_PERIOD_INVALID" | "MATCH_RESULT_INVALID" | "MATCH_SIDES_NOT_SET" | "MATCH_SPREAD_LOCKED" | "MATCH_SPREAD_REQUIRED" | "OUTBOUND_CALL_IN_UNIT_OF_WORK" | "PARTICIPANT_FEED_ID_REQUIRED" | "PARTICIPANT_FEED_ID_TAKEN" | "PARTICIPANT_IN_USE" | "PARTICIPANT_NOT_FOUND" | "PARTICIPANT_NOT_IN_EVENT" | "PARTICIPANT_NOT_SELECTABLE" | "PARTICIPANT_UNAVAILABLE" | "PASSWORD_CONFIRMATION_MISMATCH" | "PASSWORD_RESET_LINK_INVALID" | "PASSWORD_RESET_RATE_LIMITED" | "PAYMENTS_CHECKOUT_UNAVAILABLE" | "PICK_EM_RANKED_TOP_N_UNAVAILABLE" | "PICK_FED_SIDE_BY_SEAT" | "PICK_SEAT_NOT_FED" | "PLAN_FEATURE_NOT_INCLUDED" | "PLAN_SPORTS_LEAGUE_LIMIT_REACHED" | "PLATFORM_PRICING_PROFILE_CODE_TAKEN" | "PLATFORM_PRICING_PROFILE_INVALID" | "PLATFORM_PRICING_PROFILE_IN_USE" | "PLATFORM_PRICING_PROFILE_NAME_TAKEN" | "PLATFORM_PRICING_PROFILE_NOT_FOUND" | "PLATFORM_RATING_PROFILE_NOT_FOUND" | "PLATFORM_SCORING_PROFILE_NOT_FOUND" | "PLATFORM_TIER_PROFILE_CODE_TAKEN" | "PLATFORM_TIER_PROFILE_INVALID" | "PLATFORM_TIER_PROFILE_IN_USE" | "PLATFORM_TIER_PROFILE_NAME_TAKEN" | "PLATFORM_TIER_PROFILE_NOT_FOUND" | "PLAYER_TIER_PROFILE_NOT_BY_RATING" | "PLAY_IN_DECIDED" | "PLAY_IN_LINK_CYCLE" | "PLAY_IN_LINK_LISTED_TWICE" | "PLAY_IN_LINK_MATCH_NOT_IN_SLOT" | "PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND" | "PLAY_IN_LINK_SEAT_TAKEN" | "PLAY_IN_LINK_SIDE_NOT_OPEN" | "PLAY_IN_LINK_SLOT_NOT_PLAY_IN" | "PLAY_IN_LINK_TARGET_INVALID" | "PLAY_IN_LINK_TARGET_TAKEN" | "POINTS_PROFILE_NOT_ALLOWED" | "PREDICTION_CONFIDENCE_INVALID" | "PREDICTION_ENTRY_ELIMINATED" | "PREDICTION_GAME_NOT_FOUND" | "PREDICTION_GAME_NOT_IN_SLATE" | "PREDICTION_GAME_STARTED" | "PREDICTION_ONE_PICK_REQUIRED" | "PREDICTION_SLATE_NOT_SET" | "PREDICTION_TEAM_ALREADY_USED" | "PREDICTION_TEAM_NOT_IN_GAME" | "PREDICTION_TIEBREAKER_MISSING" | "PREDICTION_WEEK_INCOMPLETE" | "PRICE_MISSING" | "PRICING_CONFIG_INVALID" | "PROFILE_FIRST_SOURCES_DIFFER" | "PROVIDER_CLUTCH_CARD_RUNNING" | "PROVIDER_DOCUMENT_EVENT_REQUIRED" | "PROVIDER_DOCUMENT_IS_THE_SAMPLE" | "PROVIDER_DOCUMENT_NOTHING_TO_SYNC" | "PROVIDER_DOCUMENT_NOT_LOADED" | "PROVIDER_DOCUMENT_SCOPE_NOT_NAMED" | "PROVIDER_DOCUMENT_SCOPE_UNKNOWN" | "PROVIDER_DOCUMENT_SHAPE_VERSION" | "PROVIDER_DOCUMENT_UNREADABLE" | "PROVIDER_LEAGUES_NOT_ADDABLE" | "PROVIDER_LEAGUE_CODE_TAKEN" | "PROVIDER_LEAGUE_DISABLED" | "PROVIDER_LEAGUE_NOT_FOUND" | "PROVIDER_LEAGUE_REFUSED" | "PROVIDER_LEAGUE_UNKNOWN" | "PROVIDER_NAMES_ITS_OWN_VALUES" | "PROVIDER_NOT_CALLED" | "PROVIDER_NOT_FOUND" | "PROVIDER_PLAYOFF_SEEDS_NOT_SENT" | "PROVIDER_REMAP_KINDS_DIFFER" | "PROVIDER_REMAP_NOT_A_SWITCH" | "PROVIDER_SEASON_ID_SET" | "PROVIDER_SEASON_ID_TAKEN" | "PROVIDER_SPORT_MISMATCH" | "PROVIDER_SWITCH_NOT_READY" | "PROVIDER_TAKES_NO_DOCUMENTS" | "PROVIDER_WEBHOOK_SECRET_MISSING" | "PROVIDER_WEBHOOK_UNVERIFIED" | "RACE_RESULT_FIELD_INCOMPLETE" | "RACE_RESULT_POSITIONS_INVALID" | "RACE_RESULT_ROWS_INVALID" | "RATE_LIMITED" | "REASSIGN_TARGET_TIER_NOT_FOUND" | "ROOT_ADMIN_ACCESS_REQUIRED" | "ROUND_BEYOND_SCHEDULE" | "ROUND_NOT_FOUND" | "ROUND_SCORE_ROWS_UNRESOLVED" | "ROUND_THRU_BEYOND_HOLES" | "ROUND_VALUES_REQUIRED" | "SEARCH_TERM_REQUIRED" | "SEASON_DATES_INVALID" | "SEASON_EXISTS" | "SEASON_NOT_AFTER_LATEST" | "SEASON_OVERLAPS" | "SEASON_SCHEDULE_STATE_FED" | "SEASON_SLOTS_NOT_ONE_SEASON" | "SEASON_SLOT_GAME_NOT_IN_FEED" | "SEASON_SLOT_LOCK_PASSED" | "SEASON_SLOT_NOT_COMPLETED" | "SEASON_SLOT_NOT_CURRENT" | "SEASON_SLOT_NOT_FOUND" | "SEASON_SLOT_NOT_TEST" | "SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED" | "SEASON_SLOT_TAKEN" | "SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES" | "SEASON_SLOT_TAKES_NO_WINDOW" | "SEASON_SLOT_WINDOW_INVALID" | "SEASON_SLOT_WINDOW_LOCKED" | "SEASON_SLOT_WINDOW_OVERLAPS" | "SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE" | "SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE" | "SEASON_TEAM_LISTED_TWICE" | "SEASON_TEAM_NOT_IN_LEAGUE" | "SEED_GROUP_LISTED_TWICE" | "SEED_GROUP_NOT_IN_COMPETITION" | "SEED_GROUP_NOT_NAMED_PER_SEASON" | "SELECTION_DEALT_BY_DRAW" | "SETTINGS_CONFLICT" | "SETTINGS_GROUP_NOT_FOUND" | "SETTINGS_INVALID" | "SETTINGS_KEY_MISMATCH" | "SIGN_IN_RATE_LIMITED" | "SIGN_UP_RATE_LIMITED" | "SLOT_COMPETITION_NOT_IN_SEASON" | "SLOT_DEFINITION_NOT_FOUND" | "SLOT_HOLDS_NO_TIER_SET" | "SLOT_NAME_PATTERN_TAKEN" | "SPORT_EVENT_BRACKET_LOCKED" | "SPORT_EVENT_FIELD_NOT_LOADED" | "SPORT_EVENT_FILTER_REQUIRED" | "SPORT_EVENT_GAMES_LOCKED" | "SPORT_EVENT_HAS_NO_SLOT" | "SPORT_EVENT_NOT_BRACKET" | "SPORT_EVENT_NOT_DRAFT" | "SPORT_EVENT_NOT_FOUND" | "SPORT_EVENT_NOT_READY" | "SPORT_EVENT_NOT_RELEASED" | "SPORT_EVENT_NOT_TEST_DATA" | "SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED" | "SPORT_EVENT_SEEDS_FROM_SEATS" | "SPORT_EVENT_SEEDS_LOCKED" | "SPORT_EVENT_SLOT_NOT_FOUND" | "SPORT_EVENT_TAKES_NO_SCORES" | "SPORT_EVENT_TIERS_LOCKED" | "SPORT_LEAGUE_CLUTCH_CARD_RUNNING" | "SPORT_LEAGUE_HAS_NO_SEASON" | "SPORT_LEAGUE_IN_USE" | "SPORT_LEAGUE_NOT_FOUND" | "SPORT_LEAGUE_NOT_SYNCED" | "SPORT_LEAGUE_SEASON_NOT_FOUND" | "SPORT_LEAGUE_SEASON_NOT_MAPPED" | "SPORT_PROVIDER_NOT_FOUND" | "SQUAD_DELETE_HAS_RESULTS" | "SQUAD_DELETE_REQUIRES_INACTIVE" | "SQUAD_ID_REQUIRED" | "SQUAD_INACTIVE" | "SQUAD_MEMBERSHIP_CONFLICT" | "SQUAD_NAME_REQUIRED" | "SQUAD_NAME_TAKEN" | "SQUAD_NOT_FOUND" | "SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS" | "SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED" | "SQUAD_OWNER_INVITATION_DUPLICATE" | "SQUAD_OWNER_INVITATION_EMAIL_MISMATCH" | "SQUAD_OWNER_INVITATION_EXPIRED" | "SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT" | "SQUAD_OWNER_INVITATION_NOT_FOUND" | "SQUAD_OWNER_INVITATION_NOT_PENDING" | "SQUAD_OWNER_INVITATION_REVOKED" | "SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS" | "SQUAD_OWNER_REPLACE_SELF_FORBIDDEN" | "SQUAD_OWNER_REQUIRED" | "SQUAD_OWNER_RESOLUTION_FAILED" | "SQUAD_OWNER_SCOPE_FORBIDDEN" | "SQUARES_ALREADY_DRAWN" | "SQUARES_BOX_LIMIT_REACHED" | "SQUARES_BOX_NOT_CLAIMED" | "SQUARES_BOX_TAKEN" | "SQUARES_CLAIMING_CLOSED" | "SQUARES_DRAW_CLOSED" | "SYNC_FINDING_ACTION_NOT_OFFERED" | "SYNC_FINDING_NOT_FOUND" | "SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE" | "SYNC_FINDING_STATUS_CHANGED" | "SYNC_FINDING_WAIVE_NOTE_REQUIRED" | "SYNC_KIND_NOT_OFFERED" | "SYNC_PROVIDER_EVENTS_REQUIRED" | "SYNC_RUN_NOT_FOUND" | "SYSTEM_EMAIL_NOT_SENT" | "TEST_DATA_NOT_ALLOWED" | "TEST_PARTICIPANT_FEED_ID" | "TEST_PARTICIPANT_NOT_ON_TEST_SLOT" | "TEST_SERIES_GAME_INVALID" | "TEST_SLOT_ENDS_BEFORE_START" | "TEST_SLOT_LABEL_TAKEN" | "TIEBREAKER_GAME_NOT_ELIGIBLE" | "TIEBREAKER_GAME_NOT_IN_SLOT" | "TIEBREAKER_GAME_STARTED" | "TIER_MISSING" | "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS" | "TIER_SIZE_NOT_FOR_RANGES" | "TIME_ZONE_UNKNOWN" | "UNKNOWN_TIER_KEY" | "USER_NOT_FOUND" | "USER_READ_FORBIDDEN" | "USER_WRITE_FORBIDDEN" | "WRITE_OUTSIDE_UNIT_OF_WORK" | null;
                         /** @description Audit text as the run recorded it, for investigation only; never shown as the warning's wording. */
                         message: string;
                     }[];
@@ -12053,6 +11970,14 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+        } | {
+            /** @enum {string} */
+            fact: "SEASON_SCHEDULE_STATE";
+            /**
+             * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+             * @enum {string}
+             */
+            scheduleState: "INCOMPLETE" | "COMPLETE";
         };
         /** @description Where the override's value is, by the kind of row it is keyed by. */
         AdminOverrideWhereDto: {
@@ -12096,6 +12021,19 @@ export interface components {
              * @description The field row (SportEventParticipantDto id) whose fact it is.
              */
             sportEventParticipantId: string;
+        } | {
+            /** @enum {string} */
+            subject: "SEASON";
+            /**
+             * Format: uuid
+             * @description The Season's sport league.
+             */
+            sportLeagueId: string;
+            /**
+             * Format: uuid
+             * @description The Season (SportLeagueSeasonDto id) whose fact it is.
+             */
+            sportLeagueSeasonId: string;
         };
         /** @description Where the override's value is, by the kind of row it is keyed by. */
         AdminOverrideNamedWhereDto: {
@@ -12175,6 +12113,19 @@ export interface components {
              * @description The field row (SportEventParticipantDto id) whose fact it is.
              */
             sportEventParticipantId: string;
+        } | {
+            /** @enum {string} */
+            subject: "SEASON";
+            /** @description The Season whose fact it is, with its name: where its value is seen and changed. */
+            sportLeagueSeason: {
+                /**
+                 * Format: uuid
+                 * @description The Season (SportLeagueSeasonDto id).
+                 */
+                id: string;
+                /** @description The Season's name ("2026"). */
+                name: string;
+            };
         };
         /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
         AdminOverrideConsequenceDto: ({
@@ -12244,6 +12195,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | {
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             };
             /**
              * Format: date-time
@@ -12339,6 +12298,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
             automaticResettle: {
@@ -12454,6 +12421,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | {
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             };
         } | {
             /** @enum {string} */
@@ -12517,6 +12492,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | {
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             };
             /** @description What the fact holds now, the feed's value; null for none. */
             replaces: ({
@@ -12577,6 +12560,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
             automaticResettle: {
@@ -12612,7 +12603,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -12665,6 +12656,19 @@ export interface components {
                  * @description The field row (SportEventParticipantDto id) whose fact it is.
                  */
                 sportEventParticipantId: string;
+            } | {
+                /** @enum {string} */
+                subject: "SEASON";
+                /**
+                 * Format: uuid
+                 * @description The Season's sport league.
+                 */
+                sportLeagueId: string;
+                /**
+                 * Format: uuid
+                 * @description The Season (SportLeagueSeasonDto id) whose fact it is.
+                 */
+                sportLeagueSeasonId: string;
             };
             /** @description Why the root admin entered it. */
             note: string;
@@ -12739,6 +12743,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
             heldFeedValue: ({
@@ -12799,6 +12811,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /**
              * Format: date-time
@@ -12874,6 +12894,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /**
              * @description Why it closed; null while it stands.
@@ -12939,6 +12967,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
             actions: (({
@@ -13008,6 +13044,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | {
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 };
                 /**
                  * Format: date-time
@@ -13103,6 +13147,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -13218,6 +13270,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | {
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 };
             } | {
                 /** @enum {string} */
@@ -13281,6 +13341,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | {
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 };
                 /** @description What the fact holds now, the feed's value; null for none. */
                 replaces: ({
@@ -13341,6 +13409,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -13381,7 +13457,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -13434,6 +13510,19 @@ export interface components {
                      * @description The field row (SportEventParticipantDto id) whose fact it is.
                      */
                     sportEventParticipantId: string;
+                } | {
+                    /** @enum {string} */
+                    subject: "SEASON";
+                    /**
+                     * Format: uuid
+                     * @description The Season's sport league.
+                     */
+                    sportLeagueId: string;
+                    /**
+                     * Format: uuid
+                     * @description The Season (SportLeagueSeasonDto id) whose fact it is.
+                     */
+                    sportLeagueSeasonId: string;
                 };
                 /** @description Why the root admin entered it. */
                 note: string;
@@ -13508,6 +13597,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
                 heldFeedValue: ({
@@ -13568,6 +13665,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /**
                  * Format: date-time
@@ -13643,6 +13748,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /**
                  * @description Why it closed; null while it stands.
@@ -13708,6 +13821,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
                 actions: (({
@@ -13777,6 +13898,14 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    } | {
+                        /** @enum {string} */
+                        fact: "SEASON_SCHEDULE_STATE";
+                        /**
+                         * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                         * @enum {string}
+                         */
+                        scheduleState: "INCOMPLETE" | "COMPLETE";
                     };
                     /**
                      * Format: date-time
@@ -13872,6 +14001,14 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "SEASON_SCHEDULE_STATE";
+                        /**
+                         * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                         * @enum {string}
+                         */
+                        scheduleState: "INCOMPLETE" | "COMPLETE";
                     } | null);
                     /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                     automaticResettle: {
@@ -13987,6 +14124,14 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    } | {
+                        /** @enum {string} */
+                        fact: "SEASON_SCHEDULE_STATE";
+                        /**
+                         * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                         * @enum {string}
+                         */
+                        scheduleState: "INCOMPLETE" | "COMPLETE";
                     };
                 } | {
                     /** @enum {string} */
@@ -14050,6 +14195,14 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    } | {
+                        /** @enum {string} */
+                        fact: "SEASON_SCHEDULE_STATE";
+                        /**
+                         * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                         * @enum {string}
+                         */
+                        scheduleState: "INCOMPLETE" | "COMPLETE";
                     };
                     /** @description What the fact holds now, the feed's value; null for none. */
                     replaces: ({
@@ -14110,6 +14263,14 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "SEASON_SCHEDULE_STATE";
+                        /**
+                         * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                         * @enum {string}
+                         */
+                        scheduleState: "INCOMPLETE" | "COMPLETE";
                     } | null);
                     /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                     automaticResettle: {
@@ -14152,7 +14313,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -14163,7 +14324,7 @@ export interface components {
              * @enum {string}
              */
             status: "OPEN" | "KEPT_OVER_FEED";
-            /** @description The sport league of its event. */
+            /** @description The sport league of its event or Season. */
             sportLeague: {
                 /** Format: uuid */
                 id: string;
@@ -14251,6 +14412,19 @@ export interface components {
                  * @description The field row (SportEventParticipantDto id) whose fact it is.
                  */
                 sportEventParticipantId: string;
+            } | {
+                /** @enum {string} */
+                subject: "SEASON";
+                /** @description The Season whose fact it is, with its name: where its value is seen and changed. */
+                sportLeagueSeason: {
+                    /**
+                     * Format: uuid
+                     * @description The Season (SportLeagueSeasonDto id).
+                     */
+                    id: string;
+                    /** @description The Season's name ("2026"). */
+                    name: string;
+                };
             };
             /** @description Why the root admin entered it. */
             note: string;
@@ -14325,6 +14499,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
             heldFeedValue: ({
@@ -14385,6 +14567,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /**
              * Format: date-time
@@ -14450,6 +14640,14 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "SEASON_SCHEDULE_STATE";
+                /**
+                 * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                 * @enum {string}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE";
             } | null);
             /**
              * Format: uuid
@@ -14475,7 +14673,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -14486,7 +14684,7 @@ export interface components {
                  * @enum {string}
                  */
                 status: "OPEN" | "KEPT_OVER_FEED";
-                /** @description The sport league of its event. */
+                /** @description The sport league of its event or Season. */
                 sportLeague: {
                     /** Format: uuid */
                     id: string;
@@ -14574,6 +14772,19 @@ export interface components {
                      * @description The field row (SportEventParticipantDto id) whose fact it is.
                      */
                     sportEventParticipantId: string;
+                } | {
+                    /** @enum {string} */
+                    subject: "SEASON";
+                    /** @description The Season whose fact it is, with its name: where its value is seen and changed. */
+                    sportLeagueSeason: {
+                        /**
+                         * Format: uuid
+                         * @description The Season (SportLeagueSeasonDto id).
+                         */
+                        id: string;
+                        /** @description The Season's name ("2026"). */
+                        name: string;
+                    };
                 };
                 /** @description Why the root admin entered it. */
                 note: string;
@@ -14648,6 +14859,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
                 heldFeedValue: ({
@@ -14708,6 +14927,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /**
                  * Format: date-time
@@ -14773,6 +15000,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /**
                  * Format: uuid
@@ -14798,11 +15033,62 @@ export interface components {
              * @description The override the action was taken on.
              */
             adminOverrideId: string;
-            /**
-             * Format: uuid
-             * @description Its event: what a screen reads again.
-             */
-            sportEventId: string;
+            /** @description Where its value is: what a screen reads again (its event, or its Season). */
+            where: {
+                /** @enum {string} */
+                subject: "GAME_SIDE";
+                /**
+                 * Format: uuid
+                 * @description The event its row is in.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The Game whose side it is about.
+                 */
+                gameId: string;
+                /** @description Which side of the Game. */
+                sideNumber: number;
+            } | {
+                /** @enum {string} */
+                subject: "GAME";
+                /**
+                 * Format: uuid
+                 * @description The event its row is in.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The Game whose fact it is.
+                 */
+                gameId: string;
+            } | {
+                /** @enum {string} */
+                subject: "FIELD_ROW";
+                /**
+                 * Format: uuid
+                 * @description The event its row is in.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: uuid
+                 * @description The field row (SportEventParticipantDto id) whose fact it is.
+                 */
+                sportEventParticipantId: string;
+            } | {
+                /** @enum {string} */
+                subject: "SEASON";
+                /**
+                 * Format: uuid
+                 * @description The Season's sport league.
+                 */
+                sportLeagueId: string;
+                /**
+                 * Format: uuid
+                 * @description The Season (SportLeagueSeasonDto id) whose fact it is.
+                 */
+                sportLeagueSeasonId: string;
+            };
             /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
             consequence: ({
                 /** @enum {string} */
@@ -14871,6 +15157,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | {
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 };
                 /**
                  * Format: date-time
@@ -14966,6 +15260,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -15081,6 +15383,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | {
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 };
             } | {
                 /** @enum {string} */
@@ -15144,6 +15454,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | {
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 };
                 /** @description What the fact holds now, the feed's value; null for none. */
                 replaces: ({
@@ -15204,6 +15522,14 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "SEASON_SCHEDULE_STATE";
+                    /**
+                     * @description COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
+                     * @enum {string}
+                     */
+                    scheduleState: "INCOMPLETE" | "COMPLETE";
                 } | null);
                 /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -15244,6 +15570,23 @@ export interface components {
                  */
                 dueAt: string;
             } | null;
+        };
+        /** @description A Clutch Card not yet final that a change would leave unable to score, rate or tier its players. */
+        StrandedClutchCardDto: {
+            /**
+             * Format: uuid
+             * @description The contest (ContestDto id).
+             */
+            contestId: string;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The sport league it is played in.
+             */
+            sportLeagueId: string;
+            /** @description That sport league's name. */
+            sportLeagueName: string;
         };
         /** @description A sport the platform runs contests on. */
         SportDto: {
@@ -15526,7 +15869,7 @@ export interface components {
              * @description The fact it holds; a sync the change moves writes it.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
             /** @description Where the override's value is, by the kind of row it is keyed by. */
             where: {
                 /** @enum {string} */
@@ -15605,6 +15948,19 @@ export interface components {
                  * @description The field row (SportEventParticipantDto id) whose fact it is.
                  */
                 sportEventParticipantId: string;
+            } | {
+                /** @enum {string} */
+                subject: "SEASON";
+                /** @description The Season whose fact it is, with its name: where its value is seen and changed. */
+                sportLeagueSeason: {
+                    /**
+                     * Format: uuid
+                     * @description The Season (SportLeagueSeasonDto id).
+                     */
+                    id: string;
+                    /** @description The Season's name ("2026"). */
+                    name: string;
+                };
             };
             /**
              * @description What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
@@ -15660,7 +16016,7 @@ export interface components {
                 /** @description How many ranked teams its games count. */
                 rankedTopN: number;
             }[];
-            /** @description The Clutch Cards not yet final that would lose the player stats they need, the box scores provider sending none after the change (blocker CLUTCH_CARD_RUNNING), by name. */
+            /** @description The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name. */
             strandedClutchCards: {
                 /**
                  * Format: uuid
@@ -15669,7 +16025,16 @@ export interface components {
                 contestId: string;
                 /** @description Its name. */
                 name: string;
+                /**
+                 * Format: uuid
+                 * @description The sport league it is played in.
+                 */
+                sportLeagueId: string;
+                /** @description That sport league's name. */
+                sportLeagueName: string;
             }[];
+            /** @description How many such Clutch Cards there are in all, those listed included. */
+            strandedClutchCardTotal: number;
             /** @description Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now. */
             remapOffered: boolean;
             /** @description The standing admin overrides of facts a switching sync writes; empty when nothing switches. */
@@ -15683,7 +16048,7 @@ export interface components {
                  * @description The fact it holds; a sync the change moves writes it.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                 /** @description Where the override's value is, by the kind of row it is keyed by. */
                 where: {
                     /** @enum {string} */
@@ -15762,6 +16127,19 @@ export interface components {
                      * @description The field row (SportEventParticipantDto id) whose fact it is.
                      */
                     sportEventParticipantId: string;
+                } | {
+                    /** @enum {string} */
+                    subject: "SEASON";
+                    /** @description The Season whose fact it is, with its name: where its value is seen and changed. */
+                    sportLeagueSeason: {
+                        /**
+                         * Format: uuid
+                         * @description The Season (SportLeagueSeasonDto id).
+                         */
+                        id: string;
+                        /** @description The Season's name ("2026"). */
+                        name: string;
+                    };
                 };
                 /**
                  * @description What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
@@ -16130,6 +16508,17 @@ export interface components {
             providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA" | null;
             /** @description That provider's name, so no reader looks it up by id (#1999). Null when none syncs it. */
             providerName: string | null;
+            /** @description Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider"). */
+            syncProviders: {
+                /** @enum {string} */
+                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @enum {string} */
+                providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                /** @description The provider's name, so no reader looks it up by code. */
+                providerName: string;
+            }[];
+            /** @description True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them. */
+            hasOneSyncProvider: boolean;
             /** @description On: offered to customers and synced. Off: hidden and not synced. */
             isActive: boolean;
             /**
@@ -16244,6 +16633,11 @@ export interface components {
              * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
              */
             nextEventStartsAt: string | null;
+            /**
+             * @description How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+             * @enum {string|null}
+             */
+            nextEventStartsAtPrecision: "DATE" | "DATE_TIME" | null;
             /** @description Its events, past and upcoming, cancelled ones included. */
             eventCount: number;
         };
@@ -16267,6 +16661,17 @@ export interface components {
                 providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA" | null;
                 /** @description That provider's name, so no reader looks it up by id (#1999). Null when none syncs it. */
                 providerName: string | null;
+                /** @description Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider"). */
+                syncProviders: {
+                    /** @enum {string} */
+                    kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                    /** @enum {string} */
+                    providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                    /** @description The provider's name, so no reader looks it up by code. */
+                    providerName: string;
+                }[];
+                /** @description True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them. */
+                hasOneSyncProvider: boolean;
                 /** @description On: offered to customers and synced. Off: hidden and not synced. */
                 isActive: boolean;
                 /**
@@ -16381,6 +16786,11 @@ export interface components {
                  * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
                  */
                 nextEventStartsAt: string | null;
+                /**
+                 * @description How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+                 * @enum {string|null}
+                 */
+                nextEventStartsAtPrecision: "DATE" | "DATE_TIME" | null;
                 /** @description Its events, past and upcoming, cancelled ones included. */
                 eventCount: number;
             }[];
@@ -18319,6 +18729,63 @@ export interface components {
              */
             endsAt?: string;
         };
+        /** @description What stating a Season's schedule complete does (#2644), in numbers a screen words. */
+        SeasonScheduleCompleteConsequenceDto: {
+            /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
+            openCupCount: number;
+            /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
+            unfinishedSlotCount: number;
+        };
+        /** @description Whether a Season's schedule is complete, who stated it, and what stating it complete would do. */
+        SeasonScheduleStateResponse: {
+            /**
+             * @description COMPLETE when the Season's schedule is final; INCOMPLETE while its feed says more is to be announced; null while no source has said.
+             * @enum {string|null}
+             */
+            scheduleState: "INCOMPLETE" | "COMPLETE" | null;
+            /**
+             * Format: uuid
+             * @description The standing override that holds it (getAdminOverride): a root admin's entry. Null where the value, if any, is the feed's. Removing the override clears it.
+             */
+            adminOverrideId: string | null;
+            /** @description What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, or the feed states INCOMPLETE. */
+            completeConsequence: {
+                /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
+                openCupCount: number;
+                /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
+                unfinishedSlotCount: number;
+            } | null;
+        };
+        /** @description A root admin states a Season's schedule complete (#2644). */
+        SetSeasonScheduleStateRequest: {
+            /**
+             * @description COMPLETE: the only value a root admin enters. Undo is removeAdminOverride.
+             * @enum {string}
+             */
+            scheduleState: "COMPLETE";
+            /** @description Why: where the league published its whole schedule. Kept with the override. */
+            note: string;
+        };
+        /** @description A Season stated complete by a root admin. */
+        SetSeasonScheduleStateResponse: {
+            /**
+             * @description COMPLETE: the only value a root admin enters.
+             * @enum {string}
+             */
+            scheduleState: "COMPLETE";
+            /**
+             * Format: uuid
+             * @description The override the entry opened (getAdminOverride).
+             */
+            adminOverrideId: string;
+            /** @description What stating it complete did: the same answer getSportLeagueSeasonScheduleState offered before it. */
+            consequence: {
+                /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
+                openCupCount: number;
+                /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
+                unfinishedSlotCount: number;
+            };
+        };
         /** @description A root admin adds the league's next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league's definitions. */
         CreateSportLeagueSeasonRequest: {
             /** @description What screens call it ("2028-29", "2028"), as the league names it: typed by the admin, never built from another Season's. */
@@ -18878,6 +19345,11 @@ export interface components {
             }[];
             /** @description How many of its slots need dates (needsDates), across its competitions. */
             slotsNeedingDates: number;
+            /**
+             * @description Whether its schedule is complete (#2644): COMPLETE when every slot it will play has its Season slot, INCOMPLETE while more is to be announced, null while neither its feed nor a root admin has said. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE. getSportLeagueSeasonScheduleState reads it with who stated it.
+             * @enum {string|null}
+             */
+            scheduleState: "INCOMPLETE" | "COMPLETE" | null;
         };
         /** @description A sport league's Seasons. */
         SportLeagueSeasonListResponse: {
@@ -19043,6 +19515,11 @@ export interface components {
                 }[];
                 /** @description How many of its slots need dates (needsDates), across its competitions. */
                 slotsNeedingDates: number;
+                /**
+                 * @description Whether its schedule is complete (#2644): COMPLETE when every slot it will play has its Season slot, INCOMPLETE while more is to be announced, null while neither its feed nor a root admin has said. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE. getSportLeagueSeasonScheduleState reads it with who stated it.
+                 * @enum {string|null}
+                 */
+                scheduleState: "INCOMPLETE" | "COMPLETE" | null;
             }[];
         };
         /** @description Re-ranks participants of the sport league. */
@@ -34757,7 +35234,7 @@ export interface components {
              * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
              * @enum {string}
              */
-            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+            kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
             /**
              * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
              * @enum {string}
@@ -34871,7 +35348,7 @@ export interface components {
                  * @description Which fact the override is of.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
             } | null;
             /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
             competition: {
@@ -34910,8 +35387,36 @@ export interface components {
             } | null;
             /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
             needsAction: boolean;
-            /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+            /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+            /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+            kickoffGame: {
+                /**
+                 * Format: uuid
+                 * @description The Game: what enterGameKickoff is called with.
+                 */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Its event: what enterGameKickoff is called with.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: date-time
+                 * @description Its kickoff now; null when the feed sent none.
+                 */
+                kickoff: string | null;
+                /**
+                 * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                 * @enum {string|null}
+                 */
+                kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                /**
+                 * Format: uuid
+                 * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                 */
+                kickoffOverrideId: string | null;
+            } | null;
         };
         /** @description A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to. */
         ProviderSyncFindingSlotChoiceDto: {
@@ -34969,7 +35474,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -35083,7 +35588,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -35122,8 +35627,36 @@ export interface components {
                 } | null;
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                kickoffGame: {
+                    /**
+                     * Format: uuid
+                     * @description The Game: what enterGameKickoff is called with.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Its event: what enterGameKickoff is called with.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: date-time
+                     * @description Its kickoff now; null when the feed sent none.
+                     */
+                    kickoff: string | null;
+                    /**
+                     * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                     * @enum {string|null}
+                     */
+                    kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                    /**
+                     * Format: uuid
+                     * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                     */
+                    kickoffOverrideId: string | null;
+                } | null;
             }[];
         };
         /** @description One sync finding. */
@@ -35136,7 +35669,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -35250,7 +35783,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -35289,8 +35822,36 @@ export interface components {
                 } | null;
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                kickoffGame: {
+                    /**
+                     * Format: uuid
+                     * @description The Game: what enterGameKickoff is called with.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Its event: what enterGameKickoff is called with.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: date-time
+                     * @description Its kickoff now; null when the feed sent none.
+                     */
+                    kickoff: string | null;
+                    /**
+                     * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                     * @enum {string|null}
+                     */
+                    kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                    /**
+                     * Format: uuid
+                     * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                     */
+                    kickoffOverrideId: string | null;
+                } | null;
             };
         };
         /** @description The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read. */
@@ -35414,7 +35975,7 @@ export interface components {
                  * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                  * @enum {string}
                  */
-                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                 /**
                  * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                  * @enum {string}
@@ -35528,7 +36089,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -35567,8 +36128,36 @@ export interface components {
                 } | null;
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                kickoffGame: {
+                    /**
+                     * Format: uuid
+                     * @description The Game: what enterGameKickoff is called with.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Its event: what enterGameKickoff is called with.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: date-time
+                     * @description Its kickoff now; null when the feed sent none.
+                     */
+                    kickoff: string | null;
+                    /**
+                     * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                     * @enum {string|null}
+                     */
+                    kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                    /**
+                     * Format: uuid
+                     * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                     */
+                    kickoffOverrideId: string | null;
+                } | null;
             }[];
         };
         SeasonSlotGamesResponse: {
@@ -35625,7 +36214,7 @@ export interface components {
                      * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                      * @enum {string}
                      */
-                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                     /**
                      * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                      * @enum {string}
@@ -35739,7 +36328,7 @@ export interface components {
                          * @description Which fact the override is of.
                          * @enum {string}
                          */
-                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                     } | null;
                     /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                     competition: {
@@ -35778,8 +36367,36 @@ export interface components {
                     } | null;
                     /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                     needsAction: boolean;
-                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                    kickoffGame: {
+                        /**
+                         * Format: uuid
+                         * @description The Game: what enterGameKickoff is called with.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description Its event: what enterGameKickoff is called with.
+                         */
+                        sportEventId: string;
+                        /**
+                         * Format: date-time
+                         * @description Its kickoff now; null when the feed sent none.
+                         */
+                        kickoff: string | null;
+                        /**
+                         * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                         * @enum {string|null}
+                         */
+                        kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                        /**
+                         * Format: uuid
+                         * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                         */
+                        kickoffOverrideId: string | null;
+                    } | null;
                 }[];
             };
         };
@@ -36173,11 +36790,6 @@ export interface components {
             /** @description The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one. */
             championshipYear: number;
         };
-        /** @description The championship years in which a league has cups. */
-        CupSeasonListResponse: {
-            /** @description Championship years with a cup to show, newest first; empty before the league has a contest. */
-            championshipYears: number[];
-        };
         /** @description One squad's place in a cup. Every active squad has a row, at 0 points until it places; a crowned cup's rows are frozen at crowning. */
         CupStandingRowDto: {
             /** Format: uuid */
@@ -36290,11 +36902,11 @@ export interface components {
             crownedAt: string | null;
             /** @description Whether screens show it: once a contest has counted in it. A cup is made with its first counted contest, before that contest is final. */
             isShown: boolean;
-            /** @description Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it. */
+            /** @description Whether its season is behind it: crowned, or which slots it covers is known (an all-slots cup's Season stated complete, a listed-slots cup's listed slots all made), every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it. */
             isOver: boolean;
             /**
              * Format: date-time
-             * @description When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot's end is unknown.
+             * @description When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, while a covered slot's end is unknown, and while which slots it covers is not known (an all-slots cup's Season not yet stated complete).
              */
             expectedCrowningAt: string | null;
             /** @description Crowned within the last week: League Home and the Trophy case say who won it. */
@@ -36420,11 +37032,11 @@ export interface components {
                 crownedAt: string | null;
                 /** @description Whether screens show it: once a contest has counted in it. A cup is made with its first counted contest, before that contest is final. */
                 isShown: boolean;
-                /** @description Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it. */
+                /** @description Whether its season is behind it: crowned, or which slots it covers is known (an all-slots cup's Season stated complete, a listed-slots cup's listed slots all made), every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it. */
                 isOver: boolean;
                 /**
                  * Format: date-time
-                 * @description When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot's end is unknown.
+                 * @description When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, while a covered slot's end is unknown, and while which slots it covers is not known (an all-slots cup's Season not yet stated complete).
                  */
                 expectedCrowningAt: string | null;
                 /** @description Crowned within the last week: League Home and the Trophy case say who won it. */
@@ -42154,7 +42766,7 @@ export interface components {
                      * @description START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
                      * @enum {string}
                      */
-                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                     /**
                      * @description Its status as read, which a waive sends as seenStatus (#3022).
                      * @enum {string}
@@ -42215,7 +42827,7 @@ export interface components {
                          * @description START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.
                          * @enum {string}
                          */
-                        kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                        kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                         /**
                          * @description Its status as read, which a waive sends as seenStatus (#3022).
                          * @enum {string}
@@ -42394,7 +43006,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 2;
+            shapeVersion: 3;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -42452,6 +43064,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */
@@ -42530,6 +43147,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */
@@ -42611,6 +43233,11 @@ export interface components {
                 /** @description The two teams by the provider's ids, home first. */
                 readonly teams: (string)[];
             }[];
+            /**
+             * @description Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.
+             * @enum {string}
+             */
+            scheduleState?: "INCOMPLETE" | "COMPLETE";
         } | {
             /** @enum {string} */
             kind: "FIELD";
@@ -42618,7 +43245,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 2;
+            shapeVersion: 3;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -42676,6 +43303,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */
@@ -42841,6 +43473,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */
@@ -43225,6 +43862,65 @@ export interface components {
                 err?: unknown;
             }[];
         };
+        /** @description The details of 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF. */
+        PlanFeatureRefusalDetails: {
+            /**
+             * @description The feature the league's plan lacks, or its commissioners switched off.
+             * @enum {string}
+             */
+            feature: "EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK";
+        };
+        /** @description The details of 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards not yet final that the refused change would leave unable to score, rate or tier their players. */
+        ClutchCardsRunningDetails: {
+            /** @description The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name. */
+            strandedClutchCards: {
+                /**
+                 * Format: uuid
+                 * @description The contest (ContestDto id).
+                 */
+                contestId: string;
+                /** @description Its name. */
+                name: string;
+                /**
+                 * Format: uuid
+                 * @description The sport league it is played in.
+                 */
+                sportLeagueId: string;
+                /** @description That sport league's name. */
+                sportLeagueName: string;
+            }[];
+            /** @description How many such Clutch Cards there are in all, those listed included. */
+            strandedClutchCardTotal: number;
+        };
+        /** @description The details of 409 PROVIDER_SWITCH_NOT_READY: the state and blockers of the change, and the Clutch Cards it would strand (blocker CLUTCH_CARD_RUNNING), as its preview answers them. */
+        ProviderSwitchNotReadyDetails: {
+            /**
+             * @description CHECKING: the re-map onto the new provider league is queued or running; BLOCKED: `blockers` hold it back.
+             * @enum {string}
+             */
+            state: "READY" | "CHECKING" | "BLOCKED";
+            /** @description What holds the change back, each with its fix as its display string; empty while CHECKING. */
+            blockers: ("REMAP_NOT_FINISHED" | "OPEN_ERROR_FINDINGS" | "RANKED_POLL_TOO_SHORT" | "CLUTCH_CARD_RUNNING")[];
+            /** @description The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name. */
+            strandedClutchCards: {
+                /**
+                 * Format: uuid
+                 * @description The contest (ContestDto id).
+                 */
+                contestId: string;
+                /** @description Its name. */
+                name: string;
+                /**
+                 * Format: uuid
+                 * @description The sport league it is played in.
+                 */
+                sportLeagueId: string;
+                /** @description That sport league's name. */
+                sportLeagueName: string;
+            }[];
+            /** @description How many such Clutch Cards there are in all, those listed included. */
+            strandedClutchCardTotal: number;
+        };
         /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
         ErrorEnvelope: {
             /** @description Error payload object. */
@@ -43265,7 +43961,7 @@ export interface components {
                      * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
                      * @enum {string}
                      */
-                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "ROSTER_PLAYER_POSITION_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "EVENT_ROUND_NOT_SCORED" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
                     /**
                      * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
                      * @enum {string}
@@ -43379,7 +44075,7 @@ export interface components {
                          * @description Which fact the override is of.
                          * @enum {string}
                          */
-                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
                     } | null;
                     /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                     competition: {
@@ -43418,8 +44114,36 @@ export interface components {
                     } | null;
                     /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                     needsAction: boolean;
-                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                    kickoffGame: {
+                        /**
+                         * Format: uuid
+                         * @description The Game: what enterGameKickoff is called with.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description Its event: what enterGameKickoff is called with.
+                         */
+                        sportEventId: string;
+                        /**
+                         * Format: date-time
+                         * @description Its kickoff now; null when the feed sent none.
+                         */
+                        kickoff: string | null;
+                        /**
+                         * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                         * @enum {string|null}
+                         */
+                        kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                        /**
+                         * Format: uuid
+                         * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                         */
+                        kickoffOverrideId: string | null;
+                    } | null;
                 } | null;
                 /** @description The failed job as its Activity row, with canRetry (retryActivityJob) and canClose (closeActivityJob); null for a sync finding. */
                 failedJob: {
@@ -47279,78 +48003,6 @@ export interface operations {
             };
         };
     };
-    addSquadOwner: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                squadId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddSquadMemberRequest"];
-            };
-        };
-        responses: {
-            /** @description Single squad-membership response. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SquadMembershipResponse"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     removeSquadOwner: {
         parameters: {
             query?: never;
@@ -49601,55 +50253,6 @@ export interface operations {
             };
         };
     };
-    listCupSeasons: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The championship years in which a league has cups. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CupSeasonListResponse"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
     getCupProjection: {
         parameters: {
             query?: never;
@@ -49760,55 +50363,6 @@ export interface operations {
             };
             /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-        };
-    };
-    listChampionshipYears: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The league championship's years. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChampionshipYearListResponse"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorEnvelope"];
-                };
-            };
-            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -56240,6 +56794,146 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AddedSportLeagueSeasonProviderIdResponse"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getSportLeagueSeasonScheduleState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+                sportLeagueSeasonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether a Season's schedule is complete, who stated it, and what stating it complete would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonScheduleStateResponse"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    setSportLeagueSeasonScheduleState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+                sportLeagueSeasonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetSeasonScheduleStateRequest"];
+            };
+        };
+        responses: {
+            /** @description A Season stated complete by a root admin. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetSeasonScheduleStateResponse"];
                 };
             };
             /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */

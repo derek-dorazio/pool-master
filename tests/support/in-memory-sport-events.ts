@@ -44,10 +44,11 @@ import type {
   PlatformPricingProfileRepository,
   PlayerRatingRepository,
   PlatformTierProfileRepository,
+  ScopeLocks,
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, ProviderSyncStart, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -158,6 +159,11 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
 /** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
 export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
   held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
+};
+
+/** One process, no other writer: an event's row lock has nothing to wait for (#3555, #3506). */
+export const UNCONTENDED_SCOPE_LOCKS: { scopeLocks: ScopeLocks } = {
+  scopeLocks: { lock: async () => undefined, lockEach: async () => undefined },
 };
 
 /** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
@@ -326,7 +332,7 @@ export class InMemorySportEvents {
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
           startsAtPrecision: slot.startsAtPrecision,
-          endsAt: slot.endsAt,
+          endsAt: slot.endsAt, endsAtPrecision: slot.endsAt === null ? null : StartPrecision.DATE_TIME,
           status: slot.status,
           // As the migrations set the definitions: a tournament ranks a field, every other slot is a meeting.
           matchFormat: this.slotMatchFormats.get(slot.id) ?? (slot.slotKind === SlotKind.TOURNAMENT ? MatchFormat.FIELD : MatchFormat.HEAD_TO_HEAD),
@@ -487,7 +493,7 @@ export class InMemorySportEvents {
       startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED',
       autoLifecycleEnabled: true, ...sportPlay(overrides.sport ?? Sport.GOLF),
       // Every sync kind reads the event's provider, as a league whose syncs all read one does (#3288).
-      kindSyncProviders: overrides.syncProviderCode === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerCode: overrides.syncProviderCode })),
+      kindSyncProviders: overrides.syncProviderCode === undefined ? [] : Object.values(ProviderSyncKind).map((syncKind) => ({ syncKind, providerCode: overrides.syncProviderCode, syncStart: ProviderSyncStart.SCHEDULED })),
       ...overrides,
       championshipYear: 0,
     });
@@ -1133,8 +1139,6 @@ export class InMemorySportEvents {
       }
     };
     return {
-      // A lock: one process has no other writer to wait for.
-      lockEventSets: async () => undefined,
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
       assignTiers: async (slot, assignments) => place(slot, assignments),

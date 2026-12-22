@@ -29,13 +29,13 @@ export class SeasonSlotDatesService {
    */
   async refreshFromGames(sportEventIds: readonly string[]): Promise<BackgroundJobOutcome> {
     const slots = await this.deps.seasons.findEventSlotKickoffs(sportEventIds);
-    const slotDates: Array<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }> = [];
+    const slotDates: Array<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }> = [];
     for (const slot of slots) {
       const dates = slotDatesFromKickoffs(slot.kickoffs);
       if (dates === null) continue;
       const change = slotDatesChange(slot, dates);
       if (change?.kind !== 'MOVE') continue;
-      slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt });
+      slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision });
     }
     if (slotDates.length === 0) return { changedCount: 0 };
     await this.deps.seasons.recordSyncedSlots({ eventSlots: [], slotDates, confirmedWindows: [] });

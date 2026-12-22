@@ -18,6 +18,7 @@ import type {
   SeasonSlotStartTiming,
   SlotWindow,
   SeasonSlotStatus,
+  SeasonScheduleState,
   SportEventStatusMove,
   CompetitionFormat,
   CompetitionFieldSource,
@@ -141,7 +142,8 @@ export interface SportLeagueRepository {
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**
-   * Ordered by name.
+   * In the platform's sport league order: the sport's display order, then the league's own
+   * (unordered ones after), then name (#3140, #3222). Template reads list leagues in the same order.
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
@@ -934,14 +936,6 @@ export interface PriceAssignment {
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
 export interface SportEventSlotParticipantValuationRepository {
-  /**
-   * Takes the event's row lock (#3506, the lock #3501 adds), first in a unit of work that writes
-   * any of the event's tier sets: the field sync's valuation, the auto-assign buttons, a tier
-   * replace and the hand tier save. Each then reads what it decides on under the lock, so a sync
-   * never writes over a hand placement made since its read, nor onto an event released since. The
-   * field grid's save takes the same lock (#3501). Holds only inside a unit of work.
-   */
-  lockEventSets(sportEventId: string): Promise<void>;
   /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
@@ -1020,6 +1014,12 @@ export interface SportLeagueOverviewLeague {
   syncProviderCode: ProviderCode | null;
   /** That provider's name (#1999). */
   syncProviderName: string | null;
+  /** The provider mapping each synced kind reads (#3288), as `syncProviderOf` takes them. */
+  syncProviders: SportLeagueSyncKindProvider[];
+  /** Whether its roster sync runs, by the condition its Syncs card reads (#3478). */
+  syncsRoster: boolean;
+  /** Whether its box score sync runs, by the condition its Syncs card reads (#3478). */
+  readsBoxScores: boolean;
   isActive: boolean;
 }
 
@@ -1050,6 +1050,7 @@ export interface SportLeagueHeldEvent {
 
 /** Everything the overview is computed from, read in a fixed number of grouped queries. */
 export interface SportLeagueOverviewFacts {
+  /** In the platform's sport league order (#3222): the overview lists them as read. */
   leagues: SportLeagueOverviewLeague[];
   /** The sport leagues with any sync run kept: one with none has not synced yet. */
   leaguesWithSyncRuns: Set<string>;
@@ -1063,9 +1064,10 @@ export interface SportLeagueOverviewFacts {
   /**
    * Each sport league's next start (#2977): the earliest start among its Season slots still to
    * come, a synced slot SCHEDULED whose posted start is after `now` and a test slot by its event
-   * not yet started and not cancelled; absent when none.
+   * not yet started and not cancelled; absent when none. With its precision (#3599): a day-only
+   * start is its day's 00:00 UTC, never a time.
    */
-  nextEventStarts: Map<string, Date>;
+  nextEventStarts: Map<string, StartWithPrecision>;
   /**
    * Each sport league's OPEN sync findings, per severity (#1999); a league with none has no entry.
    * A failed sync whose run is kept is left out, since the Sync chip lists it with its run.
@@ -1373,11 +1375,48 @@ export interface CoverableSeasonSlotRow {
   startsAt: Date | null;
 }
 
+/**
+ * A Season's schedule state (#2644) as a root admin's entry reads it: the Season's name and state,
+ * and how many of its real slots have not finished (neither completed nor cancelled). `season` is
+ * null when the league has no such Season.
+ */
+export interface SeasonScheduleStateFacts {
+  season: {
+    name: string;
+    scheduleState: SeasonScheduleState | null;
+    /** Its real slots (test slots left out) that are neither completed nor cancelled. */
+    unfinishedSlotCount: number;
+  } | null;
+}
+
+/**
+ * One write of a Season's schedule state (#2644), by its one owner (`SeasonScheduleStateService`):
+ * who writes it, when, and what the write does to the standing override of the value (a feed's
+ * write only). Null clears it: a removed fill.
+ */
+export interface SeasonScheduleStateWrite {
+  sportLeagueSeasonId: string;
+  scheduleState: SeasonScheduleState | null;
+  enterableFacts: EnterableFactsWrite;
+}
+
 export interface SportLeagueSeasonRepository {
   /**
    * The league's Seasons, each with its id at the given provider mapping (null where the Season
    * has none), in date order. One read.
    */
+  /**
+   * A Season's schedule state and its unfinished real slots (#2644); null for an unknown league.
+   * A fixed number of reads.
+   */
+  findScheduleStateFacts(sportLeagueId: string, sportLeagueSeasonId: string): Promise<SeasonScheduleStateFacts | null>;
+  /** The schedule state of each of these Seasons, by id (#2644): one read, however many; an unknown id is left out. */
+  findScheduleStates(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonScheduleState | null>>;
+  /**
+   * The one write of a Season's schedule state (#2644): the column, the override effects of a feed's
+   * write, and `jobs`, in one transaction.
+   */
+  writeScheduleState(write: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
   findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null>;
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
@@ -1630,6 +1669,8 @@ export interface EventSlotKickoffs {
   /** How precise `startsAt` is (#3097); null exactly when it is. */
   startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
+  /** How precise `endsAt` is (#3570); null exactly when it is. */
+  endsAtPrecision: StartPrecision | null;
   status: SeasonSlotStatus;
   /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
   kickoffs: readonly (StartWithPrecision | null)[];
@@ -1683,7 +1724,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }
@@ -1804,15 +1845,17 @@ export interface ClutchCardOfferingReader {
   /**
    * A profile edit's check (#3520): holds the league's row `FOR NO KEY UPDATE` in the caller's unit of work,
    * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
-   * (`UNFINISHED_CONTEST_STATUSES`), by name. A player-pick contest being created waits for the
-   * edit, and then reads the league as the edit left it.
+   * (`UNFINISHED_CONTEST_STATUSES`), the first `STRANDED_CLUTCH_CARDS_NAMED` by name with how many
+   * there are. A player-pick contest being created waits for the edit, and then reads the league as
+   * the edit left it.
    */
-  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContests>;
   /**
-   * The same contests read with no hold (#3536): for a preview, which writes nothing. A change that
-   * writes holds the league first (`holdUnfinishedPlayerPickContests`).
+   * The same contests of the leagues asked about, read with no hold (#3536): for a preview, which
+   * writes nothing, and for a refusal once its leagues are held. A change that writes holds the
+   * league first (`holdUnfinishedPlayerPickContests`).
    */
-  findUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  findUnfinishedPlayerPickContests(sportLeagueIds: readonly string[]): Promise<UnfinishedPlayerPickContests>;
   /**
    * A sync change's hold on the player stats flag of the provider it moves the box scores sync to
    * (#3536): the provider's row `FOR SHARE`, taken before the sport league's
@@ -1824,20 +1867,30 @@ export interface ClutchCardOfferingReader {
    * Turning a provider's player stats off (#3536): holds the provider's row `FOR NO KEY UPDATE`,
    * then the row of each sport league whose box scores sync reads one of its provider leagues, in
    * id order (`architecture-rules.md` §5), then answers each such league, as the Clutch Card offer
-   * judges it, with its player-pick contests not yet finished.
+   * judges it, with how many player-pick contests it has not yet finished.
    */
   holdLeaguesReadingStatsFrom(providerId: string): Promise<StatsReadingLeague[]>;
 }
 
-/** A sport league whose box scores sync reads a provider, with its unfinished player-pick contests (#3536). */
+/** A sport league whose box scores sync reads a provider, with how many player-pick contests it has not yet finished (#3536). */
 export interface StatsReadingLeague extends ClutchCardLeague {
   id: string;
   name: string;
-  unfinished: UnfinishedPlayerPickContest[];
+  unfinishedCount: number;
 }
 
-/** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */
+/**
+ * Player-pick contests not yet finished (#3557): the first `STRANDED_CLUTCH_CARDS_NAMED` by name,
+ * and how many there are in all.
+ */
+export interface UnfinishedPlayerPickContests {
+  contests: UnfinishedPlayerPickContest[];
+  total: number;
+}
+
 export interface UnfinishedPlayerPickContest {
   id: string;
   name: string;
+  sportLeagueId: string;
+  sportLeagueName: string;
 }

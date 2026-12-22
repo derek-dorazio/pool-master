@@ -129,7 +129,7 @@ describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
 
     // One joined statement; the events have their own names, so none is read for a week event's.
     expect(statements).toHaveLength(1);
-    expect(result.map((each) => [each.id, each.status, each.where, each.sportEventName.name, each.sportLeague.id, each.lastSyncRunId, each.openFindingId])).toEqual([
+    expect(result.map((each) => [each.id, each.status, each.where, 'sportEventName' in each.named ? each.named.sportEventName.name : null, each.sportLeague.id, each.lastSyncRunId, each.openFindingId])).toEqual([
       [correction.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: first.gameId, sideNumber: 2 }, 'Standing Open', tourLeagueId, latest.runId, latest.findingId],
       [fill.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME, sportEventId: elsewhere.event.id, gameId: theirs.gameId }, 'Standing Open', other.id, null, null],
       [kept.id, AdminOverrideStatus.KEPT_OVER_FEED, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: second.gameId, sideNumber: 1 }, 'Standing Open', tourLeagueId, resolved.runId, null],
@@ -144,7 +144,7 @@ describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
 });
 
 // The one read a feed's write step makes, under its event's lock in the unit that writes (#3501).
-describe('PrismaAdminOverrideRepository.standingOverridesToWrite and lockScope (#3501)', () => {
+describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope locks (#3501, #3555)', () => {
   const eventScope = (sportEventId: string) => ({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
   const sideScoreOf = (sideResultId: string): AdminOverrideKey => ({ fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: sideResultId });
 
@@ -187,16 +187,23 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and lockScope (
     expect(statements.filter(({ sql }) => sql.includes('FOR NO KEY UPDATE'))).toHaveLength(1);
   });
 
-  it('locks the event\'s row until the unit of work ends [Cases: an event\'s scope; an event that is gone, locking nothing and refusing nothing]', async () => {
-    const tour = await eventWithGames(1);
-    const lockedElsewhere = () => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${tour.event.id}::uuid FOR NO KEY UPDATE NOWAIT`);
+  it('locks the event\'s row until the unit of work ends [Cases: an event\'s scope; several events\' scopes at once; an event that is gone, locking nothing and refusing nothing]', async () => {
+    const [tour, other] = [await eventWithGames(1), await eventWithGames(1)];
+    const scopeLocks = () => integrationAdapters().scopeLocks;
+    const lockedElsewhere = (sportEventId: string) => getPrisma().$transaction(async (tx) => tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE NOWAIT`);
 
     await asWriteRoute(async () => {
-      await overrides().lockScope(eventScope(tour.event.id));
-      await expect(lockedElsewhere()).rejects.toThrow();
+      await scopeLocks().lock(eventScope(tour.event.id));
+      await expect(lockedElsewhere(tour.event.id)).rejects.toThrow();
+      await expect(lockedElsewhere(other.event.id)).resolves.toHaveLength(1);
     });
-    await expect(lockedElsewhere()).resolves.toHaveLength(1);
-    await expect(asWriteRoute(() => overrides().lockScope(eventScope(randomUUID())))).resolves.toBeUndefined();
+    await asWriteRoute(async () => {
+      await scopeLocks().lockEach(AdminOverrideLockScope.SPORT_EVENT, [other.event.id, tour.event.id]);
+      await expect(lockedElsewhere(tour.event.id)).rejects.toThrow();
+      await expect(lockedElsewhere(other.event.id)).rejects.toThrow();
+    });
+    await expect(lockedElsewhere(tour.event.id)).resolves.toHaveLength(1);
+    await expect(asWriteRoute(() => scopeLocks().lock(eventScope(randomUUID())))).resolves.toBeUndefined();
   });
 });
 
@@ -216,7 +223,7 @@ describe('GET /api/v1/admin-overrides/standing (#3283)', () => {
 
     expect(res.statusCode).toBe(200);
     const { standingOverrides } = zStandingAdminOverridesResponse.parse(res.json());
-    expect(standingOverrides.map(({ id, where, value }) => [id, where.sportEvent.id, value])).toEqual([
+    expect(standingOverrides.map(({ id, where, value }) => [id, 'sportEvent' in where ? where.sportEvent.id : null, value])).toEqual([
       [kickoff.id, event.id, { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME }],
       [periods.id, event.id, { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }, { kind: PeriodKind.REGULAR, periodNumber: 2, score: 10 }] }],
       [ranking.id, event.id, { fact: AdminOverrideFact.FIELD_ROW_RANKING, ranking: 5 }],
@@ -255,7 +262,7 @@ describe('GET /api/v1/admin-overrides/standing (#3283)', () => {
       rowsShown: (res) => {
         expect(res.statusCode).toBe(200);
         const rows = zStandingAdminOverridesResponse.parse(res.json()).standingOverrides;
-        expect(rows.some((row) => row.where.sportEvent.weekName?.weekNumber === 1)).toBe(true);
+        expect(rows.some((row) => 'sportEvent' in row.where && row.where.sportEvent.weekName?.weekNumber === 1)).toBe(true);
         return rows.length;
       },
     });

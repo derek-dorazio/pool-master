@@ -253,6 +253,35 @@ describe('the slots each synced league plays next', () => {
     expect(slots.map((slot) => slot.sportEventId)).toEqual([tomorrow.id]);
   });
 
+  it("names a timed slot at 02:00 UTC as next ahead of a New York slot whose start came as that day only, since the day-only slot is due at its local midnight, not at its stored 00:00 UTC (#3537)", async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await linkedEventStarting(league, new Date('2027-05-03T16:00:00Z'), at(3 * 24 * HOUR));
+    await dateSyncedSlot(prisma, await seasonSlotOf(dayOnly), { startsAt: new Date('2027-05-03T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: at(3 * 24 * HOUR) });
+    const timed = await linkedEventStarting(league, new Date('2027-05-03T02:00:00Z'));
+
+    const { result: slots, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW }));
+
+    expect(slots.map((slot) => slot.sportEventId)).toEqual([timed.id]);
+    // The day-only slots near now, each league's earliest start of each precision, then those slots
+    // joined to their event and their league's time zone: three, however many leagues and slots.
+    expect(statements).toHaveLength(3);
+  });
+
+  it("names a New York day-only slot as next when its local midnight comes before the next timed slot, though its stored 00:00 UTC is later than nothing else (#3537)", async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await linkedEventStarting(league, new Date('2027-05-03T16:00:00Z'), at(3 * 24 * HOUR));
+    await dateSyncedSlot(prisma, await seasonSlotOf(dayOnly), { startsAt: new Date('2027-05-03T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: at(3 * 24 * HOUR) });
+    await linkedEventStarting(league, new Date('2027-05-03T06:00:00Z'));
+
+    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
+
+    expect(slots.map((slot) => slot.sportEventId)).toEqual([dayOnly.id]);
+  });
+
   it('names a slot the feed calls under way before its posted start as the next one, since it has not started (#3010)', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
@@ -295,8 +324,8 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
     const { result, statements } = await recordStatements(() => read([league]));
 
     expect(result).toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-3 * HOUR) }]);
-    // The day-only slots near now, then the slots in progress with their leagues' time zones (season, league).
-    expect(statements).toHaveLength(4);
+    // The day-only starts and the day-only ends near now, then the slots in progress with their leagues' time zones (season, league).
+    expect(statements).toHaveLength(5);
   });
 
   it("counts a slot whose start came as a day only from its day's local midnight in its league's time zone, though its status is still scheduled, and not one whose day has not begun there (#3097)", async () => {
@@ -319,6 +348,26 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
       [newYork.sportLeagueId, new Date('2027-05-01T04:00:00Z')],
       [tokyo.sportLeagueId, new Date('2027-05-01T15:00:00Z')],
     ]));
+  });
+
+  it("counts a slot whose end came as a day only until that day ends in its league's time zone, not from 00:00 UTC, and not one whose day has ended there (#3570)", async () => {
+    const prisma = getPrisma();
+    const STARTED = new Date('2027-04-29T12:00:00Z');
+    const endingOn = async (timeZone: string, day: string) => {
+      const league = await syncedLeague();
+      await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone } });
+      const tournament = await linkedEventStarting(league, at(-3 * HOUR), at(2 * 24 * HOUR));
+      await dateSyncedSlot(prisma, await seasonSlotOf(tournament), { startsAt: STARTED, endsAt: new Date(`${day}T00:00:00Z`), endsAtPrecision: StartPrecision.DATE });
+      return league;
+    };
+    // At 18:00 UTC on 1 May: New York's 1 May ends at 04:00 UTC on the 2nd, Tokyo's ended at 15:00 UTC, New York's 30 April ended at 04:00 UTC.
+    const newYork = await endingOn('America/New_York', '2027-05-01');
+    const tokyo = await endingOn('Asia/Tokyo', '2027-05-01');
+    const yesterday = await endingOn('America/New_York', '2027-04-30');
+
+    const inProgress = await read([newYork, tokyo, yesterday]);
+
+    expect(inProgress).toEqual([{ sportLeagueId: newYork.sportLeagueId, inProgressSince: STARTED }]);
   });
 
   it('reads nothing, sending no statement, when the check names no league', async () => {
@@ -736,7 +785,7 @@ async function mapGame(gameId: string, externalId: string): Promise<void> {
 }
 
 describe('the Games that may be overdue (#2013)', () => {
-  it('reads a synced event\'s Game still scheduled, in progress or postponed that started before the overdue wait, with its provider id, though the event is found by its slots, and none finished, moved, recent or of a test event', async () => {
+  it('reads a synced event\'s Game still scheduled, in progress or postponed that started before the overdue wait, with its provider id and when it was placed (#3278), though the event is found by its slots, and none finished, moved, recent or of a test event', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const event = await linkedEventStarting(league, at(-30 * HOUR));
@@ -756,9 +805,9 @@ describe('the Games that may be overdue (#2013)', () => {
     const { result: games, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [league], now: NOW }));
 
     expect(games).toEqual(expect.arrayContaining([
-      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.SCHEDULED, latestStart: late.scheduledDate, providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'bdl-late' }] },
-      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.IN_PROGRESS, latestStart: playing.scheduledDate, providerGameIds: [] },
-      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.POSTPONED, latestStart: postponed.scheduledDate, providerGameIds: [] },
+      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.SCHEDULED, latestStart: late.scheduledDate, placedAt: late.createdAt, providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'bdl-late' }] },
+      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.IN_PROGRESS, latestStart: playing.scheduledDate, placedAt: playing.createdAt, providerGameIds: [] },
+      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.POSTPONED, latestStart: postponed.scheduledDate, placedAt: postponed.createdAt, providerGameIds: [] },
     ]));
     expect(games).toHaveLength(3);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findOverdueGames' })))).resolves.toEqual([]);
@@ -913,6 +962,25 @@ describe('the Games that may be overdue (#2013)', () => {
     advance(60_000);
     await syncTick.tick();
     expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'bdl-overdue' })]);
+  });
+
+  it('waits from when a Game was placed, not from its kickoff, before calling a Game the feed placed days after it was played overdue: none at its placing, GAME_OVERDUE once the wait has run from it (#3278)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const event = await linkedEventStarting(league, at(-10 * 24 * HOUR));
+    const game = await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: at(-10 * 24 * HOUR) });
+    await mapGame(game.id, 'bdl-placed-late');
+    // The feed placed it just now, ten days after its kickoff.
+    await prisma.sportEventRoundMatchGame.update({ where: { id: game.id }, data: { createdAt: NOW } });
+    const { syncTick, advance } = await realTick();
+
+    await syncTick.tick();
+    const atPlacing = await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId);
+    advance(OVERDUE_AFTER_MS + 60_000);
+    await syncTick.tick();
+
+    expect(atPlacing).toEqual([]);
+    expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, providerValue: 'bdl-placed-late' })]);
   });
 
   it('raises NO_PROVIDER_LIVE_SCORES on an event in play the provider has said nothing about for its own provider league\'s quiet wait, read with the league for a provider league written after the app started, and leaves an event it has just heard from alone (#2686, #3384)', async () => {
@@ -1240,8 +1308,8 @@ describe('the covered Season slots past their start with no Games (#2383, #3064)
       { sportLeagueId: league.sportLeagueId, seasonSlotId: started.seasonSlotId, startsAt: at(-2 * HOUR), endsAt: at(HOUR) },
     ]));
     expect(slots).toHaveLength(3);
-    // The day-only slots near now, then the covered slots.
-    expect(statements).toHaveLength(2);
+    // The day-only slots near now, then the covered slots with their leagues' time zones for their ends (season, league, #3570).
+    expect(statements).toHaveLength(4);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutGames' })))).resolves.toEqual([]);
   });
 
@@ -1612,6 +1680,7 @@ describe('the Games past a timed kickoff (#3068)', () => {
       sportLeagueId: league.sportLeagueId,
       status: MatchStatus.SCHEDULED,
       kickoff: { at: at(-HOUR), precision: StartPrecision.DATE_TIME },
+      placedAt: late.createdAt,
       providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'late-1' }],
     }]);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findGamesPastKickoff' })))).resolves.toEqual([]);

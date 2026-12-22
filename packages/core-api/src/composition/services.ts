@@ -44,12 +44,13 @@ import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-o
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
+export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     sportEvents: adapters.sportEvents,
     tiers: adapters.sportEventSlotTiers,
     valuations: adapters.sportEventSlotParticipantValuations,
+    scopeLocks: adapters.scopeLocks,
     field: adapters.sportEventParticipants,
     matches: adapters.sportEventRoundMatches,
     participants: adapters.participants,
@@ -239,11 +240,13 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
  * Findings rows share, built from the repositories alone, so the findings service can take it.
  * Build it once in the composition root and hand the same one to both.
  */
-export function buildAdminOverrideOffers(adapters: Adapters): AdminOverrideOffers {
+export function buildAdminOverrideOffers(adapters: Adapters, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants })),
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, seasons: adapters.sportLeagueSeasons })),
     resettles: adapters.contestResettles,
+    startGames: adapters.upcomingStarts,
+    now,
   });
 }
 

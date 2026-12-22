@@ -14,6 +14,7 @@ import { type ProviderCode, JobErrorType, type ProviderConnection } from '@poolm
 import type { Clock } from '../../../../core/clock';
 import { z } from 'zod';
 import { errorMessage } from '../../../../core/error-message';
+import { leavingTheProcess } from '../../../../core/outbound';
 import type { ProviderPayloadRecorder } from '../provider-payload-recorder';
 import { jobErrorTypeOf, jobErrorTypeOfStatus } from '../../../background-jobs/job-error-type';
 import { ProviderCallPolicy, ProviderFailureKind, type ProviderCallFailure, type ProviderRateLimitObserver } from '../../core/provider-call-policy';
@@ -198,8 +199,9 @@ export class BalldontlieClient {
     return search ? `${path}?${search}` : path;
   }
 
+  /** Leaves the process: refused inside a unit of work (#3005), before any try or rate-limit wait. */
   private request(pathAndQuery: string): Promise<unknown> {
-    return this.options.policy.execute(() => this.attempt(pathAndQuery), this.options.connection.requestsPerMinute);
+    return leavingTheProcess('balldontlie.get', () => this.options.policy.execute(() => this.attempt(pathAndQuery), this.options.connection.requestsPerMinute));
   }
 
   /** One try: the parsed body, or the error that says what kind of failure it was. */

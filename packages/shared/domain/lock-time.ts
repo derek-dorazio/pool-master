@@ -10,7 +10,7 @@ import { calendarDayIn, wallClockInstant } from './calendar-weeks';
 import { LockSource, LockSourceOrder, SeasonSlotStatus, StartPrecision } from '@poolmaster/contract';
 
 const MINUTE_MS = 60 * 1000;
-/** A day of 24 hours in milliseconds: a unit, for a band or a wait, never a calendar day (`dayOnlyStartDay` gives those). */
+/** A day of 24 hours in milliseconds: a unit, for a band or a wait, never a calendar day (`dayOnlyDay` gives those). */
 export const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** A sport league's lock profile, as the lock rule reads it (`PlatformLockProfile`). */
@@ -46,29 +46,42 @@ export function lockStartOf(start: { at: Date; precision: StartPrecision }): Loc
     : { kind: LockSource.START_TIME, startsAt: start.at };
 }
 
-/** The calendar day a day-only start names, in the sport league's time zone: from its local midnight to the next. */
-export interface StartDay {
+/** The calendar day a day-only start or end names, in the sport league's time zone: from its local midnight to the next. */
+export interface DayOnlyDay {
   begins: Date;
   ends: Date;
+  /**
+   * The same calendar day in any zone (#2781): from its first midnight on Earth (UTC+14) to its last
+   * day's end (UTC-12). A feed dates an event by its venue's calendar, whose zone is not the league's,
+   * so a moment of its play on that date lies inside this span, wherever it is played.
+   */
+  anywhere: { begins: Date; ends: Date };
 }
 
 /**
  * The most a zone's day begins or ends away from the same day in UTC (UTC+14 to UTC-12). A database
- * read cannot work out each row's zone, so it takes a day-only start this much either side of its
- * stored day and narrows each row by `dayOnlyStartDay` (#3097, #3098).
+ * read cannot work out each row's zone, so it takes a day-only start or end this much either side of
+ * its stored day and narrows each row by `dayOnlyDay` (#3097, #3098, #3570).
  */
-export const DAY_ONLY_START_BAND_MS = 14 * 60 * MINUTE_MS;
+export const DAY_ONLY_BAND_MS = 14 * 60 * MINUTE_MS;
+
+/** How long after the same day in UTC the westernmost zone's day ends (UTC-12). */
+const WESTERNMOST_OFFSET_MS = 12 * 60 * MINUTE_MS;
 
 /**
- * The one owner of a day-only start's day (#3097, #3098): a start fed as a day only
+ * The one owner of a day-only day (#3097, #3098, #3570): a start or end fed as a day only
  * (`StartPrecision.DATE`) is stored at 00:00 UTC of that calendar day, and means that day as the sport
  * league's calendar reads it, as the lock does. Every reader of when such a day begins or ends (a
- * slot due to start, the scores window, the overdue wait) asks here; nothing reads the stored instant
- * as a time. It never says play has started: a day only says when play may start.
+ * slot due to start, the scores window, the overdue wait, a slot's end) asks here; nothing reads the
+ * stored instant as a time. It never says play has started: a day only says when play may start.
  */
-export function dayOnlyStartDay(startsOn: Date, timeZone: string): StartDay {
-  const day = calendarDayIn(startsOn, 'UTC');
-  return { begins: wallClockInstant(day, timeZone), ends: wallClockInstant(day + DAY_MS, timeZone) };
+export function dayOnlyDay(storedDay: Date, timeZone: string): DayOnlyDay {
+  const day = calendarDayIn(storedDay, 'UTC');
+  return {
+    begins: wallClockInstant(day, timeZone),
+    ends: wallClockInstant(day + DAY_MS, timeZone),
+    anywhere: { begins: new Date(day - DAY_ONLY_BAND_MS), ends: new Date(day + DAY_MS + WESTERNMOST_OFFSET_MS) },
+  };
 }
 
 /**

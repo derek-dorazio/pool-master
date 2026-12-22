@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { ProviderCode, SeasonScheduleState, StartPrecision } from '@poolmaster/shared/domain';
 import {
   ProviderSeasonScheduleError,
   ProviderSeasonScheduleReader,
@@ -251,6 +251,36 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
   });
 });
 
+describe('ProviderSeasonScheduleReader.listTimedStarts (#2781)', () => {
+  const pga = () => prismaOf(leagueRow('pga'));
+  const TEE_TIME = { code: '40', startsAt: new Date('2027-04-08T11:40:00Z') };
+
+  it('asks the league\'s events provider for the timed starts of the codes, for its provider league and the provider\'s Season id', async () => {
+    const getTimedStarts = jest.fn().mockResolvedValue([TEE_TIME]);
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getTimedStarts });
+
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(provider)).listTimedStarts('pga', SYNCED_PROVIDER, '2027', ['40'])).resolves.toEqual([TEE_TIME]);
+    expect(getTimedStarts).toHaveBeenCalledWith('GOLF', ['40'], { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2027' });
+  });
+
+  it('reads nothing, not even the league, for no codes or for a provider that times nothing', async () => {
+    const reads = pga();
+    const timing = buildProvider({ providerCode: SYNCED_PROVIDER, getTimedStarts: jest.fn().mockResolvedValue([TEE_TIME]) });
+    const untimed = buildProvider({ providerCode: SYNCED_PROVIDER, getTimedStarts: undefined });
+
+    await expect(new ProviderSeasonScheduleReader(reads, registryWith(timing)).listTimedStarts('pga', SYNCED_PROVIDER, '2027', [])).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(reads, registryWith(untimed)).listTimedStarts('pga', SYNCED_PROVIDER, '2027', ['40'])).resolves.toEqual([]);
+    expect(reads.findFeedSource).not.toHaveBeenCalled();
+  });
+
+  it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the tee-time read', async () => {
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getTimedStarts: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'PGA TOUR', 401)) });
+
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(refused)).listTimedStarts('pga', SYNCED_PROVIDER, '2027', ['40']))
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+  });
+});
+
 describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: 'FOOTBALL', participantType: 'TEAM' });
   const prisma = (row: SportLeagueFeedSource | null = nflLeague) => (prismaOf(row));
@@ -303,6 +333,27 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
     await expect(new ProviderSeasonScheduleReader(prisma(null), registryWith(refused)).listPlayoffSeeds('nope', '2026'))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('ProviderSeasonScheduleReader.readSeasonScheduleState (#2644)', () => {
+  const pga = () => prismaOf(leagueRow('pga'));
+
+  it('asks the league\'s events provider whether the Season\'s schedule is complete, for its provider league and the provider\'s Season id', async () => {
+    const getSeasonScheduleState = jest.fn().mockResolvedValue(SeasonScheduleState.COMPLETE);
+    const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonScheduleState });
+
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(provider)).readSeasonScheduleState('pga', '2027')).resolves.toBe(SeasonScheduleState.COMPLETE);
+    expect(getSeasonScheduleState).toHaveBeenCalledWith('GOLF', { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2027' });
+  });
+
+  it('reads no state from a provider that states none, and refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the read', async () => {
+    const silent = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonScheduleState: undefined });
+    const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonScheduleState: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'PGA TOUR', 401)) });
+
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(silent)).readSeasonScheduleState('pga', '2027')).resolves.toBeNull();
+    await expect(new ProviderSeasonScheduleReader(pga(), registryWith(refused)).readSeasonScheduleState('pga', '2027'))
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
   });
 });
 

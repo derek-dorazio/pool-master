@@ -27,14 +27,16 @@ const CROWNING: CupCrowning = {
 
 
 /**
- * A crowning service whose cups are `counting` (by contest) and `covering` (by slot), due when
+ * A crowning service whose cups are `counting` (by contest), `covering` (by slot) and `ofSeason`
+ * (the open all-slots cups of a Season whose schedule was stated complete), due when
  * listed in `due`, and held by a contest when named in `held`. `missing` cups count the contest
  * only once `ensureCups` has made them. `stored` cups are the ones a cup's own run finds by id;
  * `queued` collects what a slot's run puts on the queue, one insert per entry.
  */
-function build({ counting = [], covering = [], stored = [], due = [], lostRace = [], held = {}, missing = [], now = NOW }: {
-  counting?: Cup[]; covering?: Cup[]; stored?: Cup[]; due?: string[]; lostRace?: string[]; held?: Record<string, CupCrowningHold>; missing?: Cup[]; now?: Date;
+function build({ counting = [], covering = [], ofSeason = [], stored = [], due = [], lostRace = [], outOfDate = {}, held = {}, missing = [], now = NOW }: {
+  counting?: Cup[]; covering?: Cup[]; ofSeason?: Cup[]; stored?: Cup[]; due?: string[]; lostRace?: string[]; outOfDate?: Record<string, number>; held?: Record<string, CupCrowningHold>; missing?: Cup[]; now?: Date;
 }) {
+  const worked: string[] = [];
   const queued: Array<readonly BackgroundJobRequest[]> = [];
   const ensured: string[] = [];
   const resolved: string[] = [];
@@ -43,18 +45,22 @@ function build({ counting = [], covering = [], stored = [], due = [], lostRace =
   const deps: CupCrowningServiceDeps = {
     cups: {
       crown: async (cupId, crowning) => {
-        if (lostRace.includes(cupId)) return null;
+        if (lostRace.includes(cupId)) return { status: 'notCrowned' };
+        // A cup listed in `outOfDate` finds a team of its standings deleted that many times.
+        const left = outOfDate[cupId] ?? 0;
+        if (left > 0) { outOfDate[cupId] = left - 1; return { status: 'standingsOutOfDate' }; }
         crowned.push({ cupId, crownedAt: crowning.crownedAt, pointsProfileId: crowning.pointsProfileId });
-        return cup(cupId, CupStatus.CROWNED);
+        return { status: 'crowned', cup: cup(cupId, CupStatus.CROWNED) };
       },
       findById: async (cupId) => stored.find((row) => row.id === cupId) ?? null,
     },
     standings: {
       ensureCups: async (contestId) => { ensured.push(contestId); },
-      crowningOf: async (of) => (due.includes(of.id) ? CROWNING : null),
+      crowningOf: async (of) => { worked.push(of.id); return due.includes(of.id) ? CROWNING : null; },
       crowningHoldOf: async (of) => held[of.id] ?? null,
       cupsCountingContest: async () => [...counting, ...(ensured.length > 0 ? missing : [])],
       openCupsCoveringSlot: async () => covering,
+      openAllSlotsCupsOfSeason: async () => ofSeason,
     },
     findings: {
       raise: async (findings) => { raised.push(...findings); },
@@ -69,7 +75,7 @@ function build({ counting = [], covering = [], stored = [], due = [], lostRace =
     await service.crownDueCups(payload),
     async (requests) => { queued.push(requests); return requests.length; },
   );
-  return { service: { crownDueCups, flagCrownedCupCorrection: service.flagCrownedCupCorrection.bind(service) }, crowned, raised, ensured, resolved, queued };
+  return { service: { crownDueCups, flagCrownedCupCorrection: service.flagCrownedCupCorrection.bind(service) }, crowned, raised, ensured, resolved, queued, worked };
 }
 
 describe('crowning the cups a final contest counts (#2036)', () => {
@@ -107,6 +113,22 @@ describe('crowning the cups a final contest counts (#2036)', () => {
     await expect(service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' })).resolves.toEqual({ changedCount: 0 });
     expect(crowned).toEqual([]);
   });
+
+  it('works the standings out again and crowns the cup, when a team they named was deleted before the crowning took its teams (#3592)', async () => {
+    const { service, crowned, worked } = build({ counting: [cup('shrunk')], due: ['shrunk'], outOfDate: { shrunk: 1 } });
+
+    await expect(service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' })).resolves.toEqual({ changedCount: 1 });
+    expect(worked).toEqual(['shrunk', 'shrunk']);
+    expect(crowned.map((row) => row.cupId)).toEqual(['shrunk']);
+  });
+
+  it('crowns nothing after two passes when both find a team of the standings deleted, leaving the cup to its next run (#3592)', async () => {
+    const { service, crowned, worked } = build({ counting: [cup('churning')], due: ['churning'], outOfDate: { churning: 99 } });
+
+    await expect(service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' })).resolves.toEqual({ changedCount: 0 });
+    expect(worked).toEqual(['churning', 'churning']);
+    expect(crowned).toEqual([]);
+  });
 });
 
 describe('crowning the cups a finished slot covers (#2036)', () => {
@@ -127,6 +149,28 @@ describe('crowning the cups a finished slot covers (#2036)', () => {
     const { service, queued } = build({});
 
     await expect(service.crownDueCups(SLOT_RUN)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(queued).toEqual([]);
+  });
+});
+
+describe('crowning the all-slots cups of a Season stated complete (#2644)', () => {
+  const SEASON_RUN = { of: CrownDueCupsOf.SEASON, sportLeagueId: 'pga', sportLeagueSeasonId: 'season-2026' } as const;
+
+  it('crowns no cup itself and queues one crowning run per open all-slots cup of the Season, deduped per cup, in one insert', async () => {
+    const { service, crowned, queued } = build({ ofSeason: [cup('ours'), cup('theirs')], due: ['ours', 'theirs'] });
+
+    await expect(service.crownDueCups(SEASON_RUN)).resolves.toEqual({ changedCount: 2 });
+    expect(crowned).toEqual([]);
+    expect(queued).toEqual([[
+      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'ours' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:ours', start: { trigger: JobTrigger.SCHEDULE } },
+      { type: BackgroundJobType.CROWN_DUE_CUPS, payload: { of: CrownDueCupsOf.CUP, sportLeagueId: 'pga', cupId: 'theirs' }, dedupeKey: 'CROWN_DUE_CUPS:CUP:theirs', start: { trigger: JobTrigger.SCHEDULE } },
+    ]]);
+  });
+
+  it('queues nothing, and leaves no job row, when the Season has no open all-slots cup', async () => {
+    const { service, queued } = build({});
+
+    await expect(service.crownDueCups(SEASON_RUN)).resolves.toBe(DISCARD_BACKGROUND_JOB);
     expect(queued).toEqual([]);
   });
 });

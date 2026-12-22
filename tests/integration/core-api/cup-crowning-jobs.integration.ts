@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, ContestType, CupStatus, ProviderSyncFindingKind, ScoringDefinition, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestType, CupStatus, ProviderSyncFindingKind, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { CupCrowningService } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
@@ -28,8 +28,10 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   endJobAnswer,
+  getApp,
 } from '../helpers';
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
+import { rowLocksOver } from '../../support/lock-code';
 
 const YEAR = 2026;
 /** When the cups' one real slot starts. */
@@ -44,26 +46,29 @@ beforeEach(() => cleanupTestData());
 
 /**
  * A sport league of its own whose Season has one real slot, finished, and `leagues` office leagues
- * each with an open Season cup on it and no contest, so every cup is due to crown.
+ * each with an open Season cup on it and no contest. The Season cup covers every slot, so it is
+ * due to crown only once its Season's schedule is complete (#2644): set up as stated unless
+ * `scheduleStated` is false.
  */
-async function finishedSlotWithCups(leagues: number) {
+async function finishedSlotWithCups(leagues: number, { scheduleStated = true }: { scheduleStated?: boolean } = {}) {
   const prisma = getPrisma();
   const sportLeague = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Crowning ${randomUUID().slice(0, 8)}`, championshipYear: YEAR });
   const { currentSeasonId } = await prisma.sportLeague.findUniqueOrThrow({ where: { id: sportLeague.id }, select: { currentSeasonId: true } });
   if (currentSeasonId === null) throw new Error('fixture: the sport league has no current Season');
+  if (scheduleStated) await prisma.sportLeagueSeason.update({ where: { id: currentSeasonId }, data: { scheduleState: SeasonScheduleState.COMPLETE } });
   // A real slot: a cup never waits on a test one.
   const seasonSlotId = await testSlotIdIn(prisma, sportLeague.id, currentSeasonId, SLOT_STARTS_AT, new Date(Date.UTC(YEAR, 3, 12)), false);
   // The slot finished, as a root admin's move completes it.
   await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
   const cupDefinitionId = await ensureSeasonCupDefinition(sportLeague.id, prisma);
-  const cups = new PrismaCupRepository(getAppPrisma());
+  const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const cupIds: string[] = [];
   for (let index = 0; index < leagues; index += 1) {
     const suffix = randomUUID().slice(0, 6).toUpperCase();
     const league = await prisma.league.create({ data: { cupName: 'Crown Cup', leagueCode: `CR${suffix}`, name: `Crown League ${suffix}` } });
     cupIds.push((await cups.ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId })).id);
   }
-  return { sportLeagueId: sportLeague.id, seasonSlotId, cupIds };
+  return { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, seasonSlotId, cupIds };
 }
 
 /**
@@ -126,12 +131,12 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
 
   it('reads the covering cups and queues their jobs in the same statements for one league\'s cup as for three', async () => {
     // The slot's run only reads the covering cups and queues their jobs: nothing it does crowns or raises.
-    const cups = new PrismaCupRepository(getAppPrisma());
+    const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const notOnTheSlotRun = () => Promise.reject(new Error('the slot\'s run neither crowns a cup nor raises a finding'));
     const service = new CupCrowningService({
       now: () => new Date(),
       cups,
-      standings: { openCupsCoveringSlot: (seasonSlotId) => cups.findOpenCupsCoveringSlot(seasonSlotId), ensureCups: notOnTheSlotRun, crowningOf: notOnTheSlotRun, crowningHoldOf: notOnTheSlotRun, cupsCountingContest: notOnTheSlotRun },
+      standings: { openCupsCoveringSlot: (seasonSlotId) => cups.findOpenCupsCoveringSlot(seasonSlotId), openAllSlotsCupsOfSeason: notOnTheSlotRun, ensureCups: notOnTheSlotRun, crowningOf: notOnTheSlotRun, crowningHoldOf: notOnTheSlotRun, cupsCountingContest: notOnTheSlotRun },
       findings: { raise: notOnTheSlotRun, resolveOfCup: notOnTheSlotRun },
       jobs: integrationBackgroundJobs().queue,
     });
@@ -175,5 +180,33 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     await expect(prisma.cup.findMany({ where: { id: { in: otherCupIds } }, select: { id: true, status: true, crownedAt: true }, orderBy: { id: 'asc' } })).resolves.toEqual(othersBefore);
     const otherJobsAfter = await cupJobsOf(sportLeagueId);
     expect(otherCupIds.map((cupId) => otherJobsAfter.get(cupId))).toEqual(otherJobsBefore);
+  });
+});
+
+describe('an all-slots cup whose Season\'s schedule is not yet stated complete (#2644)', () => {
+  it('does not crown an all-slots cup whose Season has one finished slot and no stated schedule, and crowns it once a root admin states the schedule complete', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, sportLeagueSeasonId, seasonSlotId, cupIds: [cupId] } = await finishedSlotWithCups(1, { scheduleStated: false });
+
+    // Its one slot so far finished: more of the Season may still be announced, so the cup waits.
+    await finishSlotJob(sportLeagueId, seasonSlotId);
+    await expect(prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { status: true } })).resolves.toEqual({ status: CupStatus.OPEN });
+
+    // A root admin states the schedule complete through the API, and the jobs it queued run.
+    const admin = await createTestUser({ isRootAdmin: true });
+    const res = await getApp().inject({
+      method: 'PUT',
+      url: `/api/v1/sport-leagues/${sportLeagueId}/seasons/${sportLeagueSeasonId}/schedule-state`,
+      headers: admin.headers,
+      payload: { scheduleState: SeasonScheduleState.COMPLETE, note: 'The tour published its last event.' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ scheduleState: SeasonScheduleState.COMPLETE, consequence: { openCupCount: 1, unfinishedSlotCount: 0 } });
+    await drainBackgroundJobs();
+
+    await expect(prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { status: true } })).resolves.toEqual({ status: CupStatus.CROWNED });
+    await expect(prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { scheduleState: true } })).resolves.toEqual({ scheduleState: SeasonScheduleState.COMPLETE });
+    await expect(prisma.adminOverride.findMany({ where: { sportLeagueSeasonId }, select: { fact: true, status: true, enteredByUserId: true } }))
+      .resolves.toEqual([{ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, status: AdminOverrideStatus.OPEN, enteredByUserId: admin.user.id }]);
   });
 });

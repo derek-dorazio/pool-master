@@ -107,6 +107,8 @@ async function leagueWithSeasons(seasonCount: number) {
     const championshipYear = 2026 - index;
     for (const sportLeagueId of SPORT_LEAGUES.keys()) {
       await cups.ensure({ leagueId: LEAGUE, championshipYear, sportLeagueId, cupDefinitionId: seasonCupDefinition(sportLeagueId).id });
+      // Each Season's schedule is stated complete (#2644): its Season cup covers every slot.
+      cups.stateScheduleComplete(sportLeagueId, championshipYear);
       const oldest = index === seasonCount - 1;
       const contests: Array<[day: number, places: Array<[squadId: string, position: number]>]> = [
         [1, [['eagles', 1], ['birdies', 1], ['bogeys', 3], ...(oldest ? [['albatross', 4] as [string, number]] : [])]],
@@ -146,6 +148,7 @@ async function leagueWithSeasons(seasonCount: number) {
   }
   const quietYear = 2026 - seasonCount;
   await cups.ensure({ leagueId: LEAGUE, championshipYear: quietYear, sportLeagueId: 'pga', cupDefinitionId: seasonCupDefinition('pga').id });
+  cups.stateScheduleComplete('pga', quietYear);
   const quietAt = new Date(Date.UTC(quietYear, 5, 1, 20));
   cups.contests.push({
     leagueId: LEAGUE,

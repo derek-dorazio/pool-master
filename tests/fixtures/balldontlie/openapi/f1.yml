@@ -1,5 +1,5 @@
 # Vendored copy of BALLDONTLIE's published Formula 1 OpenAPI document, unchanged below this header.
-# Source: https://www.balldontlie.io/openapi/f1.yml, fetched 2026-11-27 (sha256 be9af6760f90a519171d74a1cf8477f05eaa254bf434816a56b1d051f1c97f65).
+# Source: https://www.balldontlie.io/openapi/f1.yml, fetched 2026-12-22 (sha256 16d14bd46b001cfc77eb10eb432d567cca195b1aafa1c9d8142f494348725f03).
 # The contract tests hold the adapter to it. Refresh it with `npm run balldontlie:contract-check -- --update-spec`.
 openapi: 3.1.0
 info:
@@ -414,6 +414,19 @@ components:
           type: boolean
           nullable: true
           description: Whether the driver retired from the session. Null when unknown.
+        race_time:
+          type: [string, "null"]
+          example: "1:27:36.635"
+          description: Published total race time in H:MM:SS.mmm, including published time penalties where available. Null when unavailable or classifications conflict, and for non-Race sessions. This is not the sum of lap times.
+        gap_to_leader:
+          type: [string, "null"]
+          example: "+1.672"
+          description: Published race gap. Seconds have three decimal places; positive values prefixed with + mean behind the winner, whose gap is 0.000. Lap gaps use +1 Lap or +2 Laps. Null when unavailable or classifications conflict, and for non-Race sessions.
+        classification_status:
+          type: [string, "null"]
+          enum: [finished, lapped, dnf, dns, dsq, null]
+          example: finished
+          description: Race classification status. Disqualified (dsq), did not start (dns), and did not finish (dnf) take precedence, in that order, over lapped or finished. A lap deficit alone does not mean dnf. Null when unavailable or classifications conflict, and for non-Race sessions.
     F1SessionWeather:
       type: object
       properties:
@@ -865,7 +878,7 @@ paths:
   /f1/v1/session_results:
     get:
       summary: Get F1 session results
-      description: Retrieve Formula 1 session results (finishing positions, laps completed, etc.) with optional filtering. Requires PAID tier or higher.
+      description: Retrieve Formula 1 session results, including nullable published race times, gaps and classification status. Published corrections update existing results while preserving IDs; completed races are refreshed for corrections during the following 14 days. Older results can also be corrected, but automatic refresh beyond that window is not guaranteed. Requires PAID tier or higher.
       tags:
         - F1
       parameters:

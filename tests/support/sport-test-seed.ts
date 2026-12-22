@@ -48,11 +48,21 @@ export function tagBoxScores(league: SportDataLeague, tagged: (key: string) => s
   for (const event of league.events) for (const box of event.boxScores ?? []) for (const line of box.lines) line.player = tagged(line.player);
 }
 
+/**
+ * The league without its test data roster (#3225): the loader would turn on the shared league's
+ * syncs from the test data provider for the rest of the run, and serve its Clutch Card to every
+ * other suite. A suite loading a seed file into a league other suites read drops it.
+ */
+export function withoutTestDataRoster(league: SportDataLeague): void {
+  delete league.testDataRoster;
+}
+
 /** The file without its box scores (#2031): for a suite whose games have no results, which box scores need. */
 export function withoutBoxScores(file: SportDataFile): void {
   file.scope.contents = file.scope.contents.filter((content) => content !== SportDataContent.BOX_SCORES);
   for (const league of file.sportLeagues) {
     delete league.rosterPlayers;
+    withoutTestDataRoster(league);
     for (const event of league.events) delete event.boxScores;
   }
 }
@@ -86,6 +96,7 @@ export function oneEventOf(fileName: string, leagueName: string, eventName: stri
     }
     league.events = [event];
     tagBoxScores(league, tagged);
+    withoutTestDataRoster(league);
     file.sportLeagues = [league];
     file.scope.sportLeagues = [league.name];
     if (options.withoutResults === true) withoutBoxScores(file);

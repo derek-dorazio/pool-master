@@ -1,19 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import { calledVia, viaAdmin, adminStart } from '../../support/in-memory-background-jobs';
 import { bracketInput, editInput, homeAwayOf, MatchSide, sideNumberOfMatchSide, type HomeAwayBracketInput, withHomeAway } from '../../support/match-sides';
 import { TEST_DATA_SOURCE } from '../../support/fed-facts';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
 import type { ContestRepository } from '@poolmaster/shared/db';
-import { HomeAway, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { HomeAway, ProviderCode, ProviderSyncStart, isAtPlace, matchIsNeutralSite, MatchStatus, SlotKind, SlotPairing, Sport, SportEventStatus, SportEventParticipantStatus, StartPrecision } from '@poolmaster/shared/domain';
 import {
   findBracketProblems,
   SportEventBracketService,
   type BracketMatchInput,
+  type FeedBracketLoad,
 } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_BRACKET_SEATS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob, eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 
 // A bracket's rules against an in-memory store: what loading refuses, what a match edit may
@@ -23,8 +26,10 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 const NOW = new Date('2027-03-01T12:00:00.000Z');
 const TEAMS = ['Duke', 'Vermont', 'Houston', 'Texas'] as const;
 
-function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, picks = NO_PICKS_ON_EVENT, pairing = SlotPairing.FIXED, firstSlotKind = SlotKind.SEMIFINAL }: {
+function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, picks = NO_PICKS_ON_EVENT, pairing = SlotPairing.FIXED, firstSlotKind = SlotKind.SEMIFINAL, syncProviderCode }: {
   sport?: Sport;
+  /** The provider every sync kind of the event's league reads (#3278 reads its scores provider); a synced event's id is a uuid, as a sync job's payload needs. */
+  syncProviderCode?: ProviderCode;
   status?: SportEventStatus;
   picks?: typeof NO_PICKS_ON_EVENT;
   /** How the semifinals' slot pairs its winners in the final: RESEEDED places them by seed (#2006, #1926). */
@@ -35,7 +40,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   const store = new InMemorySportEvents();
   const sportRow = store.addSport(sport);
   const sportLeague = store.addSportLeague(sportRow.id, 'NCAA Men\'s Basketball');
-  const event = store.addEvent({ sportLeagueId: sportLeague.id, sport, status });
+  const event = store.addEvent({ sportLeagueId: sportLeague.id, sport, status, ...(syncProviderCode === undefined ? {} : { syncProviderCode, id: randomUUID() }) });
   // The semifinals and the final, each round in a slot of its own (#2006).
   const [semifinal, final] = store.addRoundSlots(event.id, [{ slotKind: firstSlotKind, pairing }, { slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED }]);
   void store.addRounds(event.id, [
@@ -49,7 +54,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   let sequence = 0;
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
-  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
+  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -483,7 +488,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -736,5 +741,61 @@ describe('SportEventBracketService.addRoundMatches (#2241)', () => {
 
     await expect(context.service.addRoundMatches(context.event.id, [game(3, context.duke.id, context.texas.id)]))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 already holds a bracket\'s matches') });
+  });
+});
+
+describe('SportEventBracketService: Games a feed places past their scores window (#3278)', () => {
+  const TEN_DAYS_AGO = new Date(NOW.getTime() - 10 * 24 * 60 * 60 * 1000);
+  const game = (matchNumber: number, home: string, away: string, scheduledDate: Date | null, scheduledDatePrecision: StartPrecision = StartPrecision.DATE_TIME): BracketMatchInput =>
+    ({ ...bracketInput({ matchNumber, roundNumber: 1, homeSportEventParticipantId: home, awaySportEventParticipantId: away, isNeutralSite: true, scheduledDate, advancesTo: null }), scheduledDatePrecision });
+  const fed = (matches: readonly BracketMatchInput[]): FeedBracketLoad => ({ providerCode: ProviderCode.BALLDONTLIE, matches: matches.map((match, index) => ({ ...match, gameOneExternalId: `feed-${String(index + 1)}` })) });
+  const placedLate = (context: ReturnType<typeof setup>) => context.domainEvents.committed.filter((event) => event.type === DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW);
+
+  it('says the feed placed Games past their scores window, with its scores provider\'s sync start, when a feed\'s load writes a game whose kickoff is behind the window', async () => {
+    const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK, syncProviderCode: ProviderCode.BALLDONTLIE });
+
+    await context.service.addRoundMatches(context.event.id, fed([game(1, context.duke.id, context.vermont.id, TEN_DAYS_AGO), game(2, context.houston.id, context.texas.id, NOW)]));
+
+    expect(placedLate(context)).toEqual([{ type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId: context.event.id, scoresSyncStart: ProviderSyncStart.SCHEDULED }]);
+  });
+
+  it('says nothing for a feed\'s games still within the window: a timed kickoff under four hours ago, or a day-only kickoff on today, whose day has not ended', async () => {
+    const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK, syncProviderCode: ProviderCode.BALLDONTLIE });
+
+    await context.service.addRoundMatches(context.event.id, fed([
+      game(1, context.duke.id, context.vermont.id, new Date('2027-03-01T08:30:00.000Z')),
+      game(2, context.houston.id, context.texas.id, new Date('2027-03-01T00:00:00.000Z'), StartPrecision.DATE),
+    ]));
+
+    expect(placedLate(context)).toEqual([]);
+  });
+
+  it('says so for a timed kickoff just over four hours ago, the window\'s edge', async () => {
+    const context = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK, syncProviderCode: ProviderCode.BALLDONTLIE });
+
+    await context.service.addRoundMatches(context.event.id, fed([game(1, context.duke.id, context.vermont.id, new Date('2027-03-01T07:59:00.000Z'))]));
+
+    expect(placedLate(context)).toHaveLength(1);
+  });
+
+  it('says nothing for an admin\'s load, nor for an event no provider reads the scores of', async () => {
+    const admin = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK, syncProviderCode: ProviderCode.BALLDONTLIE });
+    const unsynced = setup({ status: SportEventStatus.SCHEDULED, firstSlotKind: SlotKind.WEEK });
+
+    await admin.service.addRoundMatches(admin.event.id, [game(1, admin.duke.id, admin.vermont.id, TEN_DAYS_AGO)]);
+    await unsynced.service.addRoundMatches(unsynced.event.id, fed([game(1, unsynced.duke.id, unsynced.vermont.id, TEN_DAYS_AGO)]));
+
+    expect(placedLate(admin)).toEqual([]);
+    expect(placedLate(unsynced)).toEqual([]);
+  });
+
+  it('says nothing for a draft bracket a feed reloads after its start, which takes no scores until it is released', async () => {
+    const context = setup({ syncProviderCode: ProviderCode.BALLDONTLIE });
+    const bracket = onSides(bracketOf(context)).map((match) => ({ ...match, scheduledDate: TEN_DAYS_AGO }));
+
+    await context.service.loadBracket(context.event.id, fed(bracket));
+
+    expect(context.store.matchRows).toHaveLength(3);
+    expect(placedLate(context)).toEqual([]);
   });
 });

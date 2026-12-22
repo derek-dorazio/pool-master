@@ -7,24 +7,26 @@ import type {
   AdminOverrideScope,
   AdminOverrideSubject,
   AdminOverrideKey,
+  AdminOverrideNamedLocation,
   BackgroundJobStarter,
-  EventName,
   Sport,
   StandingAdminOverride,
 } from '../domain';
 
-/** A standing override, and the name of the event its subject is in (its location names the event). */
-export type StandingAdminOverrideOfEvent = StandingAdminOverride & {
-  /** The event's shown name (#2314). */
-  sportEventName: EventName;
+/**
+ * A standing override, with what a list names its place by (#2644): the shown name of the event its
+ * subject is in (#2314), or the Season's name for a Season's own fact.
+ */
+export type NamedStandingAdminOverride = StandingAdminOverride & {
+  named: AdminOverrideNamedLocation;
 };
 
 /**
  * A standing override as the list of every one reads it (#3283): where it is, who entered it, and
  * the sync run and the open finding a row links out to.
  */
-export type ListedStandingAdminOverride = StandingAdminOverrideOfEvent & {
-  /** The sport league of its event, and what a link to one of its events names the sport by. */
+export type ListedStandingAdminOverride = NamedStandingAdminOverride & {
+  /** The sport league of its event or Season, and what a link to one of its events names the sport by. */
   sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
   /** Who entered it, named as screens name a person; null when that account is gone. */
   enteredBy: BackgroundJobStarter | null;
@@ -73,14 +75,8 @@ export interface AdminOverrideRepository {
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /**
-   * Takes the lock of the scope (#3501): a root admin's action on an override takes it before it
-   * reads the fact, so a feed's write step of the same scope waits for it, and it for that step.
-   * It is held to the end of the open unit of work; with none open it throws.
-   */
-  lockScope(scope: AdminOverrideScope): Promise<void>;
-  /**
-   * The standing overrides of these facts on every row in the scope, read under the scope's lock
-   * (#3501): what a feed's write step reads, in the unit of work that then writes, so no admin's
+   * The standing overrides of these facts on every row in the scope, read under the scope's lock,
+   * which it takes itself through the scope locks (`ScopeLocks`, #3501, #3555): what a feed's write step reads, in the unit of work that then writes, so no admin's
    * action can come between its read and its write. With no unit of work open it throws.
    */
   standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
@@ -103,10 +99,10 @@ export interface AdminOverrideRepository {
   overridesOnGames(gameIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /**
    * The standing overrides of these facts on any row of a sport league's events (a Game, a side of
-   * one, a field row), each with its event's name (#3288): what a change of the provider of the syncs that write those facts
-   * reaches. Oldest entry first.
+   * one, a field row) or on one of its Seasons, each named by its event or Season (#3288, #2644):
+   * what a change of the provider of the syncs that write those facts reaches. Oldest entry first.
    */
-  standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverrideOfEvent[]>;
+  standingOverridesOfLeague(sportLeagueId: string, facts: readonly AdminOverrideFact[]): Promise<NamedStandingAdminOverride[]>;
   /**
    * Every standing override (OPEN or KEPT_OVER_FEED) of every fact in every league, oldest entry
    * first (#3283): what a root admin holds by hand. One read, however many.

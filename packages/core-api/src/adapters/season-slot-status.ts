@@ -82,13 +82,20 @@ type WithStartPrecision<T> = Omit<T, 'startsAt' | 'startsAtPrecision'> & (
   | { readonly startsAt: null; readonly startsAtPrecision: null }
 );
 
+/** An end and its precision written together or not at all (#3570), as `WithStartPrecision` does for the start. */
+type WithEndPrecision<T> = Omit<T, 'endsAt' | 'endsAtPrecision'> & (
+  | { readonly endsAt?: never; readonly endsAtPrecision?: never }
+  | { readonly endsAt: Date; readonly endsAtPrecision: StartPrecision }
+  | { readonly endsAt: null; readonly endsAtPrecision: null }
+);
+
 /** A write of a Season slot's columns other than its status and its window status. */
-export type SeasonSlotColumns = WithStartPrecision<WithoutSlotStatuses<Prisma.SportLeagueSeasonCompetitionSlotUncheckedUpdateManyInput>>;
+export type SeasonSlotColumns = WithEndPrecision<WithStartPrecision<WithoutSlotStatuses<Prisma.SportLeagueSeasonCompetitionSlotUncheckedUpdateManyInput>>>;
 
 /** Creates one Season slot in its first status (the column's default), and its window in any status. Answers it as `select` picks it. */
 export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
   db: RepositoryClient | RepositoryTransactionClient,
-  data: WithStartPrecision<WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>>,
+  data: WithEndPrecision<WithStartPrecision<WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>>>,
   select: S,
 ) {
   return db.sportLeagueSeasonCompetitionSlot.create({ data, select });

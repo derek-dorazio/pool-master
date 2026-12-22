@@ -662,7 +662,7 @@ describe('sport data bracket', () => {
   });
 
   /** The bracket test seed with box scores: two players of each first-round match, one on each side. */
-  function boxScoreTestSeed(): BracketFile & { sportLeagues: Array<{ players?: Array<Record<string, unknown>>; rosterPlayers?: unknown[]; events: Array<{ boxScores?: Array<{ roundNumber: number; matchNumber: number; gameNumber: number; lines: Array<{ player: string; stats: Record<string, number> }> }> }> }> } {
+  function boxScoreTestSeed(): BracketFile & { sportLeagues: Array<{ players?: Array<Record<string, unknown>>; rosterPlayers?: unknown[]; testDataRoster?: unknown; events: Array<{ boxScores?: Array<{ roundNumber: number; matchNumber: number; gameNumber: number; lines: Array<{ player: string; stats: Record<string, number> }> }> }> }> } {
     const file = bracketTestSeed() as ReturnType<typeof boxScoreTestSeed>;
     file.scope.contents = [...file.scope.contents, 'BOX_SCORES'];
     const rosterPlayer = (key: string, team: string) => ({ key, feedIds: { BALLDONTLIE: key.length.toString() + key.charCodeAt(5).toString() }, name: key, countryCode: 'US', team });
@@ -709,6 +709,28 @@ describe('sport data bracket', () => {
     (file.sportLeagues[0].events[0].boxScores ?? [])[0].lines.push({ player: 'p-houston-1', stats: { POINTS: 4 } });
 
     expect(problemsOf(file)).toEqual(['NCAA Men, Tournament: the box score of round 1 match 1, game 1 names p-houston-1, whose team ncaa-houston plays neither side of the match.']);
+  });
+
+  it('reads a test data roster, the provider league a site with no roster sync takes the roster players through, once every roster player has a position', () => {
+    const file = boxScoreTestSeed();
+    for (const player of file.sportLeagues[0].rosterPlayers as Array<Record<string, unknown>>) player['position'] = 'G';
+    file.sportLeagues[0].testDataRoster = { providerLeagueCode: 'ncaab', quietAfterMinutes: 90, typicalGameMinutes: 150, statCorrectionHours: 48 };
+
+    const league = parseSportDataFile(file).sportLeagues[0];
+
+    expect(league.testDataRoster).toEqual({ providerLeagueCode: 'ncaab', quietAfterMinutes: 90, typicalGameMinutes: 150, statCorrectionHours: 48 });
+    expect(league.rosterPlayers?.map((player) => player.position)).toEqual(['G', 'G', 'G']);
+  });
+
+  it('refuses a test data roster with a roster player of no position, whom the roster would leave off, or with no roster players at all', () => {
+    const unplaced = boxScoreTestSeed();
+    unplaced.sportLeagues[0].testDataRoster = { providerLeagueCode: 'ncaab', quietAfterMinutes: 90, typicalGameMinutes: 150, statCorrectionHours: 48 };
+    (unplaced.sportLeagues[0].rosterPlayers as Array<Record<string, unknown>>)[0]['position'] = 'G';
+    expect(problemsOf(unplaced)).toEqual(['NCAA Men: has a test data roster, but roster players p-vermont-1, p-houston-1 have no position.']);
+
+    unplaced.sportLeagues[0].rosterPlayers = [];
+    unplaced.sportLeagues[0].events[0].boxScores = [];
+    expect(problemsOf(unplaced)).toEqual(['NCAA Men: has a test data roster, but no roster players.']);
   });
 
   it('refuses box scores the scope leaves out, BOX_SCORES without RESULTS, a match the event lacks, and one with no result', () => {

@@ -18,8 +18,8 @@ const postseasonSlate = {
 describe('regularSeasonPlays', () => {
   it('makes each game a regular-season play with no week, starting and ending at its start, with its teams and its id', () => {
     expect(regularSeasonPlays(games)).toEqual([
-      { place: reg(), startsAt: games[0].startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: games[0].startsAt, teams: ['1', '2'], gameIds: ['7'] },
-      { place: reg(), startsAt: games[1].startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: games[1].startsAt, teams: ['3', '4'], gameIds: ['8'] },
+      { place: reg(), startsAt: games[0].startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: games[0].startsAt, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['1', '2'], gameIds: ['7'] },
+      { place: reg(), startsAt: games[1].startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: games[1].startsAt, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['3', '4'], gameIds: ['8'] },
     ]);
   });
 });

@@ -29,7 +29,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
 function seasonWith(slots: Slot[]): SportLeagueSeasonDto {
   return {
     id: 's2026', name: '2026', championshipYear: 2026, startsAt: '2026-01-01T00:00:00.000Z', endsAt: '2026-12-31T23:59:59.999Z',
-    isCurrent: true, providerMappings: [], slotsNeedingDates: 0,
+    isCurrent: true, providerMappings: [], slotsNeedingDates: 0, scheduleState: null,
     phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', competitions: [{
       id: 'sc-bowls', sportLeagueCompetitionId: 'c-bowls', code: 'BOWLS', orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null, slots, slotsNeedingDates: 0,
     }] }],
@@ -41,7 +41,7 @@ const UNPLACED: ProviderSyncFindingDto = {
   sportLeague: { id: 'league-1', name: 'NCAAF', sport: 'FOOTBALL', sportUrlSegment: 'football' }, sportEvent: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
   providerValue: '2026', providerValueName: null, providerSeasonPlace: null, syncKind: null, participant: null, seasonSlot: null, cup: null, competition: null, adminOverride: null, reason: null, reasonCount: null, waiveNote: null,
   firstSeenAt: '2026-12-01T12:00:00.000Z', lastSeenAt: '2026-12-03T12:00:00.000Z', seenCount: 3,
-  statusChangedAt: '2026-12-01T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'],
+  statusChangedAt: '2026-12-01T12:00:00.000Z', statusChangedBy: null, needsAction: true, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null,
 };
 
 function games(overrides: Partial<SeasonSlotGamesDto> = {}): SeasonSlotGamesDto {

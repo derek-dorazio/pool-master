@@ -40,7 +40,7 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   type SportLeagueProviderMapping,
   findingSubjectOfPlace,
   samePlace,
-  type ProviderPlace } from '@poolmaster/shared/domain';
+  type ProviderPlace, type SeasonScheduleState } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
@@ -55,13 +55,14 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { eventSyncJob, EventSyncOf } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderSyncRunLedger } from '../ingestion/persistence/provider-sync-run-ledger';
-import { summarizeSyncWriteRows, syncChangedRows, syncWriteStats, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
+import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, syncChangedRows, syncWriteStats, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
 import { seasonTeamIdsOfGames } from '../ingestion/persistence/season-teams';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';
 import type { SlotStatusService } from './slot-status-service';
+import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { CoveredEventUnlisted, ProviderEventsKeptCurrent, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
 import { tellSettledEventStartJob } from './settled-start-job';
 
@@ -82,7 +83,9 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 export interface LeagueEventsSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
-  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>;
+  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>;
+  /** Whether each read Season's schedule is complete, as its feed states it (#2644), against a root admin's fill. */
+  seasonScheduleStates: Pick<SeasonScheduleStateService, 'fromFeed'>;
   /** The first games its calendar-week competitions date their weeks from (#2142), read before its Seasons. */
   firstGames: Pick<SeasonFirstGameRead, 'readFirstGames'>;
   /** The calendar-week slots a short player rating window still needs Games from (#2030, 26.4): each gets an unreleased event. */
@@ -92,7 +95,7 @@ export interface LeagueEventsSyncOptions {
   /** Each read Season's team list, from the league's teams that its games name (#2182, 10h.2c.3, #2907). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams' | 'hasSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'resolveOfLeagueOfProvider' | 'resolveOfLeagueOfProviderNotSeenSince' | 'resolveValuesOfProvider' | 'resolveValuesWithoutEventOfProvider' | 'resolveSlotsOfProvider' | 'resolveSeasonValueOfProviderExceptSlots' | 'resolveSeasonEventsOfProviderExceptValues' | 'escalateOfProvider'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'resolveOfLeagueOfProvider' | 'resolveOfLeagueOfProviderNotSeenSince' | 'resolveValuesOfProvider' | 'resolveValuesWithoutEventOfProvider' | 'resolveSlotsOfProvider' | 'resolveSeasonValueOfProviderExceptSlots' | 'resolveSeasonEventsOfProviderExceptValues' | 'escalateOfProvider' | 'raiseOverrideFlags' | 'resolveOfClosedOverrides'>;
   /** Writes the job's run (#2617), and fails the runs an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
   runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'recordProgress' | 'completeRun' | 'failRun'>;
   /** Builds the jobs the run answers with its outcome, and a root admin's Sync now, which its route starts (#3152). */
@@ -340,9 +343,10 @@ export class LeagueEventsSync {
   ): Promise<SeasonSync> {
     const { providerCode, providerRowId, sportLeagueProviderMappingId } = provider;
     const providerRow = providerRowOf(provider);
-    const [slate, weekPlays] = await Promise.all([
+    const [slate, weekPlays, scheduleState] = await Promise.all([
       this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId),
       this.ratingWeekPlays(sportLeagueId, season.providerSeasonId, ratingWeek),
+      this.options.seasonSchedule.readSeasonScheduleState(sportLeagueId, season.providerSeasonId),
     ]);
     const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
     // The Season's teams before its events: its seats are set from them and its conference slots
@@ -354,6 +358,7 @@ export class LeagueEventsSync {
     const seasonTeams = await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
+      timedStarts: (codes) => this.options.seasonSchedule.listTimedStarts(sportLeagueId, providerCode, season.providerSeasonId, codes),
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
     });
     if (imported.unmatched.length > 0) await this.options.findings.raiseOfProvider(providerRow, imported.unmatched.map((value) => ({
@@ -419,8 +424,12 @@ export class LeagueEventsSync {
       providerValueName: null,
     })));
     await this.checkCoveredEventsListed(sportLeagueId, providerRow, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
+    // Whether the Season's schedule is whole, as the feed states it (#2644), written after its events
+    // are, so a document's new events have their slots before its COMPLETE can crown a cup.
+    const scheduleRows = await this.writeScheduleState(sportLeagueId, season, providerCode, scheduleState);
     const rows = [
       ...seasonTeams.rows,
+      ...scheduleRows,
       ...createdEventRows(providerCode, imported.created),
       ...updated.map((change): SyncWriteDetailRow => ({
         ...eventRow(providerCode, change.sportEventId, change.name),
@@ -441,6 +450,30 @@ export class LeagueEventsSync {
       })),
     ];
     return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows, settledStartEventIds };
+  }
+
+  /**
+   * The Season's schedule state as the feed states it (#2644), through its one owner: a root admin's
+   * fill it agrees with or replaces closes, and a replaced one is flagged. Answers the change row of
+   * the override it met; none where no override stood or the feed did not say.
+   */
+  private async writeScheduleState(sportLeagueId: string, season: SyncableSportLeagueSeason & { providerSeasonId: string }, providerCode: ProviderCode, incoming: SeasonScheduleState | null): Promise<SyncWriteDetailRow[]> {
+    const written = await this.options.seasonScheduleStates.fromFeed({ sportLeagueId, sportLeagueSeasonId: season.id }, incoming, { kind: 'FEED', providerCode });
+    if (written?.override == null) return [];
+    const { id, outcome } = written.override;
+    if (outcome.flag !== null) await this.options.findings.raiseOverrideFlags({ sportLeagueId, sportEventId: null, flags: [{ overrideId: id, flag: outcome.flag }] });
+    if (outcome.effect?.effect === 'CLOSE') await this.options.findings.resolveOfClosedOverrides([id]);
+    return [{
+      id,
+      entityType: SyncWriteSubject.ADMIN_OVERRIDE,
+      providerCode,
+      externalId: season.providerSeasonId,
+      internalId: season.id,
+      name: season.name,
+      before: { scheduleState: written.from },
+      after: { scheduleState: incoming },
+      disposition: OVERRIDE_DISPOSITIONS[outcome.decision],
+    }];
   }
 
   /**
@@ -507,7 +540,10 @@ export class LeagueEventsSync {
    * only the newest, so a week the feed never finishes (a postponed game), which stays named until
    * a root admin completes or cancels its slot, holds up no other week. Their games started long
    * ago, so no scheduled sync reads them: the sync tick reads the next slot's field and the scores
-   * of Games due now.
+   * of Games due now. The field sync's load says it placed Games past the scores window
+   * (GAMES_PLACED_PAST_SCORES_WINDOW, #3278), which reads the week's scores at once; the scores
+   * sync queued here is the read for a week whose Games are already placed, or a retry after one
+   * that left the week unfinished, and joins one waiting.
    */
   private ratingWeekJobs(ratingWeeks: readonly RatingWeekSlot[]): BackgroundJobRequest[] {
     return ratingWeeks.flatMap((week) => (week.event === null ? [] : [eventSyncJob(

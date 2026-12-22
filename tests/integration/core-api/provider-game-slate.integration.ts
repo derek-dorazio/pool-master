@@ -7,7 +7,7 @@ import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, Pris
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationLockTimes, integrationSportEventServices, providerRowIdOf, asRootAdminRequest, integrationAdapters, viaRootAdminWriteRoute } from '../helpers';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -347,6 +347,38 @@ describe('Provider game slate (#1728)', () => {
       [SyncWriteDisposition.DELETED, 'g2', new Date(KICKOFF.getTime() + 3 * HOUR).toISOString()],
     ]));
     expect(dropped.writeDiagnostics.summary).toMatchObject({ created: 1, deleted: 2 });
+  });
+
+  describe('a Game the feed still lists keeps its row across slate loads (#3278)', () => {
+    /** Each Game of the event by its provider game id: its row id and when the row was made. */
+    const gameRows = async (sportEventId: string) => Object.fromEntries((await getPrisma().sportEventRoundMatchGame.findMany({
+      where: { sportEventId },
+      select: { id: true, createdAt: true, providerMappings: { select: { externalId: true } } },
+    })).map((row) => [row.providerMappings.map((mapping) => mapping.externalId).join(','), { id: row.id, createdAt: row.createdAt.toISOString() }]));
+
+    it.each([
+      ['a draft week, the same slate again', SportEventStatus.DRAFT, 'same'],
+      ['a draft week, a kickoff moved', SportEventStatus.DRAFT, 'moved'],
+      ['a released week, the same slate again', SportEventStatus.SCHEDULED, 'same'],
+      ['a released week, a game added', SportEventStatus.SCHEDULED, 'added'],
+      ['a released week, a kickoff moved', SportEventStatus.SCHEDULED, 'moved'],
+    // A draft week the feed adds a game to while none is played is placed again whole: its Games are
+    // new rows, which rating-window-events states as the rule (#3278).
+    ] as const)('%s', async (_case, status, change) => {
+      const { event, externalId, game } = await syncedWeek();
+      const { providerGames } = integrationSportEventServices();
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      await sync([game('g1', 'Bears', 'Lions', 0)]);
+      await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status } });
+      const before = await gameRows(event.id);
+
+      const again = change === 'same' ? [game('g1', 'Bears', 'Lions', 0)]
+        : change === 'added' ? [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 3)]
+          : [game('g1', 'Bears', 'Lions', 2)];
+      await sync(again);
+
+      expect((await gameRows(event.id))['g1']).toEqual(before['g1']);
+    });
   });
 
   describe('a root admin\'s kickoff on a synced Game (#3281)', () => {
@@ -739,7 +771,7 @@ describe('Provider game slate (#1728)', () => {
     });
     const final = (matchSide: MatchSide) => ({ roundNumber: 3, matchNumber: 1, sideNumber: sideNumberOfMatchSide(matchSide) });
     const { providerGames, bracket } = integrationSportEventServices();
-    await asRootAdminRequest(() => bracket.loadBracket(event.id, [
+    await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, [
       slot(1, 1, 2, 7), slot(2, 1, 3, 6), slot(3, 1, 4, 5),
       // Each round numbers its games from 1 (#2161).
       slot(1, 2, 1, null, final(MatchSide.HOME)), slot(2, 2, null, null, final(MatchSide.AWAY)),
@@ -818,7 +850,7 @@ describe('Provider game slate (#1728)', () => {
       sideNumber: sideNumberOfMatchSide(matchSide), sportEventParticipantId: rowId, homeAway: neutral ? HomeAway.NONE : matchSide === MatchSide.HOME ? HomeAway.HOME : HomeAway.AWAY,
     });
     const { providerGames, bracket } = integrationSportEventServices();
-    await asRootAdminRequest(() => bracket.loadBracket(event.id, [
+    await viaRootAdminWriteRoute(() => bracket.loadBracket(event.id, [
       { matchNumber: 1, roundNumber: 1, sides: [side(rowOf('AFC', 1), MatchSide.HOME, false), side(rowOf('AFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('AFC') ?? null },
       { matchNumber: 2, roundNumber: 1, sides: [side(rowOf('NFC', 1), MatchSide.HOME, false), side(rowOf('NFC', 3), MatchSide.AWAY, false)], isNeutralSite: false, scheduledDate: KICKOFF, advancesTo: null, seedGroupId: groupOf.get('NFC') ?? null },
       { matchNumber: 1, roundNumber: 2, sides: [side(null, MatchSide.HOME, true), side(null, MatchSide.AWAY, true)], isNeutralSite: true, scheduledDate: null, advancesTo: null, seedGroupId: null },

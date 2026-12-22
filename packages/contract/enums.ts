@@ -364,6 +364,24 @@ export const SeasonSlotStatusOrder = explicitOrder<SeasonSlotStatus>({
 });
 
 /**
+ * Whether a Season's schedule is complete (#2644): every slot the Season will play has its Season
+ * slot. Stated by a feed that says it (the push provider's EVENTS document) or entered by a root
+ * admin; never worked out from slot definitions, counts or dates. Null on the Season while no source
+ * has said. An all-slots cup crowns only once its Season is COMPLETE.
+ */
+export const SeasonScheduleState = {
+  /** More of the Season's schedule is still to be announced. */
+  INCOMPLETE: 'INCOMPLETE',
+  /** The Season's schedule is final: no slot will be added. */
+  COMPLETE: 'COMPLETE',
+} as const;
+export type SeasonScheduleState = (typeof SeasonScheduleState)[keyof typeof SeasonScheduleState];
+export const SeasonScheduleStateOrder = explicitOrder<SeasonScheduleState>({
+  [SeasonScheduleState.INCOMPLETE]: 0,
+  [SeasonScheduleState.COMPLETE]: 1,
+});
+
+/**
  * Whether a Season slot's date window (#2012) is the schedule's published dates or a best guess,
  * loaded while the shape is known and the games are not. In the order a window moves through them.
  */
@@ -1835,6 +1853,14 @@ export const ProviderSyncFindingKind = {
    */
   ROSTER_PLAYER_TEAMS_UNSTATED: 'ROSTER_PLAYER_TEAMS_UNSTATED',
   /**
+   * A roster lists a player on a team with no position (#2930): the feed sends none. The roster
+   * keeps a player only at a position the league maps, and a position is never guessed, so the
+   * player is left off the roster. WARNING, one per league and player. Subject: league, Provider
+   * and the player's feed id in providerValue, with the feed's name for them. It resolves on the
+   * first roster sync that gives the player a position, or no longer lists them.
+   */
+  ROSTER_PLAYER_POSITION_UNSTATED: 'ROSTER_PLAYER_POSITION_UNSTATED',
+  /**
    * A Season with no team rows whose teams no game the events sync read names (#2907): a team gets
    * its Season row only from a game of the Season, so the Season has no teams for its seats and
    * conference slots. Its slate names none yet (a series league before its playoffs) and the
@@ -2137,6 +2163,12 @@ export const ProviderSyncFindingAction = {
   /** Rate the league's players again (PLAYER_RATING_HISTORY_MISSING): queues its rating job. */
   RERUN_RATINGS: 'RERUN_RATINGS',
   /**
+   * Enter the kickoff of the finding's Game (#3497), the root admin's fill Upcoming starts offers
+   * (#3066): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest Game.
+   * The finding names the Game (`kickoffGame`) only while the Game can be filled.
+   */
+  ENTER_KICKOFF: 'ENTER_KICKOFF',
+  /**
    * Settle the finding's COMPLETED slot again (18.B, domain-model-concepts §4 *Not in the model*), for a result, a box score or the
    * slot itself changed after it completed: the confirm says how many contests it reaches (#3300), and the
    * Re-settle resolves the finding once every one is settled again.
@@ -2165,14 +2197,15 @@ export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingA
   [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS]: 2,
   [ProviderSyncFindingAction.COMPLETE_SLOT]: 3,
   [ProviderSyncFindingAction.RERUN_RATINGS]: 4,
-  [ProviderSyncFindingAction.RESETTLE]: 5,
-  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 6,
-  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 7,
-  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 8,
-  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 9,
-  [ProviderSyncFindingAction.RESOLVE]: 10,
-  [ProviderSyncFindingAction.WAIVE]: 11,
-  [ProviderSyncFindingAction.REOPEN]: 12,
+  [ProviderSyncFindingAction.ENTER_KICKOFF]: 5,
+  [ProviderSyncFindingAction.RESETTLE]: 6,
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 7,
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 8,
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 9,
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 10,
+  [ProviderSyncFindingAction.RESOLVE]: 11,
+  [ProviderSyncFindingAction.WAIVE]: 12,
+  [ProviderSyncFindingAction.REOPEN]: 13,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */
@@ -3656,6 +3689,8 @@ export const BackgroundJobSubjectKind = {
   GAME: 'GAME',
   /** A cup (`Cup`). */
   CUP: 'CUP',
+  /** A sport league's Season (`SportLeagueSeason`). */
+  SPORT_LEAGUE_SEASON: 'SPORT_LEAGUE_SEASON',
 } as const;
 export type BackgroundJobSubjectKind = (typeof BackgroundJobSubjectKind)[keyof typeof BackgroundJobSubjectKind];
 /** The order the values are declared in. */
@@ -3666,6 +3701,7 @@ export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectK
   [BackgroundJobSubjectKind.SPORT_LEAGUE]: 3,
   [BackgroundJobSubjectKind.GAME]: 4,
   [BackgroundJobSubjectKind.CUP]: 5,
+  [BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON]: 6,
 });
 
 /** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */
@@ -4292,6 +4328,8 @@ export const AdminOverrideFact = {
   FIELD_ROW_ODDS_TO_WIN: 'FIELD_ROW_ODDS_TO_WIN',
   /** A field row's status in the event: active, withdrawn and the rest (#3286). The subject is the field row. */
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
+  /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
+  SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4303,6 +4341,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_SEED]: 4,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 7,
 });
 
 /**
@@ -4316,6 +4355,8 @@ export const AdminOverrideSubject = {
   GAME_SIDE: 'GAME_SIDE',
   /** One row of an event's field: its ranking, seed, odds and status. */
   FIELD_ROW: 'FIELD_ROW',
+  /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
+  SEASON: 'SEASON',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4323,6 +4364,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME]: 0,
   [AdminOverrideSubject.GAME_SIDE]: 1,
   [AdminOverrideSubject.FIELD_ROW]: 2,
+  [AdminOverrideSubject.SEASON]: 3,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

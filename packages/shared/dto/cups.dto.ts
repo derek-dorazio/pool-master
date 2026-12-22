@@ -30,11 +30,6 @@ export const ListCupsQuerySchema = z.object({
 }).describe('Which season\'s cups to list.');
 export type ListCupsQuery = z.infer<typeof ListCupsQuerySchema>;
 
-export const CupSeasonListResponseSchema = z.object({
-  championshipYears: z.array(z.number().int()).describe('Championship years with a cup to show, newest first; empty before the league has a contest.'),
-}).describe('The championship years in which a league has cups.');
-export type CupSeasonListResponse = z.infer<typeof CupSeasonListResponseSchema>;
-
 export const CupStandingRowDtoSchema = z.object({
   squadId: z.uuid(),
   squadName: z.string().describe('The squad\'s current name.'),
@@ -83,8 +78,8 @@ export const CupDtoSchema = z.object({
   status: z.enum(CupStatus).describe('OPEN while its standings are worked out on read; CROWNED once it crowned on its own, its standings frozen.'),
   crownedAt: DateTimeSchema.nullable().describe('When it was crowned (instant); null while open.'),
   isShown: z.boolean().describe('Whether screens show it: once a contest has counted in it. A cup is made with its first counted contest, before that contest is final.'),
-  isOver: z.boolean().describe('Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it.'),
-  expectedCrowningAt: DateTimeSchema.nullable().describe('When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot\'s end is unknown.'),
+  isOver: z.boolean().describe('Whether its season is behind it: crowned, or which slots it covers is known (an all-slots cup\'s Season stated complete, a listed-slots cup\'s listed slots all made), every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it.'),
+  expectedCrowningAt: DateTimeSchema.nullable().describe('When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, while a covered slot\'s end is unknown, and while which slots it covers is not known (an all-slots cup\'s Season not yet stated complete).'),
   isRecentlyCrowned: z.boolean().describe('Crowned within the last week: League Home and the Trophy case say who won it.'),
   expectedCrowningEvent: z.object(EVENT_NAME_FIELDS).nullable().describe('The name of the event that plays its last covered slot ("Tour Championship"), a week event\'s by its parts (#2314); null with no expected crowning, or before that event is made.'),
   standings: z.array(CupStandingRowDtoSchema).describe('Best first; squads sharing a place in name order.'),
@@ -153,7 +148,6 @@ export const CupProjectionResponseSchema = z.object({
 export type CupProjectionResponse = z.infer<typeof CupProjectionResponseSchema>;
 
 registerSchema('ListCupsQuery', ListCupsQuerySchema);
-registerSchema('CupSeasonListResponse', CupSeasonListResponseSchema);
 registerSchema('CupStandingRowDto', CupStandingRowDtoSchema);
 registerSchema('CupWinnerDto', CupWinnerDtoSchema);
 registerSchema('CupContestRowDto', CupContestRowDtoSchema);

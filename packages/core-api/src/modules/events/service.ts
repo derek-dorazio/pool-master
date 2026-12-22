@@ -70,6 +70,10 @@ import {
   type SportLeagueSeasonSlot,
   eventGroupOf,
   slotDatesChange,
+  playKeepingTimedStart,
+  timedStartCodes,
+  withTimedStart,
+  type ProviderTimedStart,
   sportVocabulary,
   type SlotNamePattern,
   type SyncSeasonSlot,
@@ -580,6 +584,11 @@ export class SportEventService {
      * games have started, so its Games can count in the window. Empty or absent for none.
      */
     ratingSlotIds?: ReadonlySet<string>;
+    /**
+     * The provider's timed starts for the slots it names by these codes (#2781): asked once, only
+     * for the codes `timedStartCodes` gives, and absent where the sync reads none.
+     */
+    timedStarts?: (codes: readonly string[]) => Promise<readonly ProviderTimedStart[]>;
   }): Promise<ProviderSeasonImport> {
     const { sportLeague } = await this.resolveSportLeague(input.sportLeagueId);
     const now = this.now();
@@ -600,7 +609,15 @@ export class SportEventService {
     const scored = new Set<CompetitionFormat>(scoredFormats);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
     const slots = named.slots;
-    const providerEvents = await this.placeByBracket(input, slots);
+    // A day-only slot's start from its provider's first timed start (#2781): asked only for the
+    // field window's slots not yet due. The slot's dates are written below, by the one writer.
+    const codes = input.timedStarts === undefined ? [] : timedStartCodes(slots, sportLeague.timeZone, now);
+    const timed = new Map((codes.length === 0 || input.timedStarts === undefined ? [] : await input.timedStarts(codes)).map(({ code, startsAt }) => [code, startsAt]));
+    const timedEvents = timed.size === 0 ? input.providerEvents : input.providerEvents.map((providerEvent) => ({
+      ...providerEvent,
+      providerSlots: providerEvent.providerSlots.map((play) => withTimedStart(play, timed)),
+    }));
+    const providerEvents = await this.placeByBracket({ ...input, providerEvents: timedEvents }, slots);
     // A provider event's games can reach several competitions, each with its own event (#2154).
     const linkedIdsByExternalId = new Map<string, string[]>();
     for (const event of linkedEvents) {
@@ -672,12 +689,12 @@ export class SportEventService {
         placed.push({ ...play, eventName: name });
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
-        const change = slotDatesChange(slot, play);
+        const change = slotDatesChange(slot, playKeepingTimedStart(slot, play, sportLeague.timeZone));
         // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
         if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.set(slot.seasonSlotId, { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId });
         // A slot with a placed Game is dated from its Games alone (#2689, `SeasonSlotDatesService`).
         if (change?.kind === 'MOVE' && !slot.datedByGames) {
-          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt });
+          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision });
           // Its locks and tiebreakers follow the new dates (#3078).
           if (slot.sportEventId !== null) rescheduledEvents.add(slot.sportEventId);
         }

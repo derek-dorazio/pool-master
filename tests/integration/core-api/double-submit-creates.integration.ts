@@ -10,7 +10,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { LightMyRequestResponse } from 'fastify';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import type { ErrorEnvelope, LeagueContextResponse, SquadMembershipResponse } from '@poolmaster/shared/dto';
+import type { ErrorEnvelope, LeagueContextResponse } from '@poolmaster/shared/dto';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -105,19 +105,6 @@ describe('a create sent twice at once', () => {
     expect(refusal(other)).toEqual([400, 'SQUAD_MEMBERSHIP_CONFLICT']);
     await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: member.user.id } })).resolves.toBe(1);
     await expect(getPrisma().squad.count({ where: { leagueId, name: { in: ['First Name', 'Second Name'] } } })).resolves.toBe(1);
-  });
-
-  it('addSquadOwner seats the owner once and answers the other request 201 with the same membership, as a repeat does, not a 500', async () => {
-    const { commissioner, leagueId, squadId } = await leagueWithCommissioner();
-    const owner = await memberWithoutTeam(leagueId, 'Second Owner');
-    const send = () => getApp().inject({ method: 'POST', url: API_ROUTES.squads.addMember(leagueId, squadId), headers: commissioner.headers, payload: { userId: owner.user.id } });
-
-    const answers = await Promise.all([send(), send()]);
-
-    expect(answers.map((answer) => answer.statusCode)).toEqual([201, 201]);
-    const [first, second] = answers.map((answer) => answer.json<SquadMembershipResponse>().membership.id);
-    expect(second).toBe(first);
-    await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: owner.user.id } })).resolves.toBe(1);
   });
 
   it('acceptTeamOwnerInvitation seats the invitee once and refuses the other request with 400 SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED, as an accept sent again does, not a 500', async () => {

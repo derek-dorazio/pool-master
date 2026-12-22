@@ -11,7 +11,7 @@
  * leaves it scheduled, so it is overdue instead.
  */
 import { MatchStatus, StartPrecision } from '@poolmaster/contract';
-import { dayOnlyStartDay } from './lock-time';
+import { dayOnlyDay } from './lock-time';
 import type { StartWithPrecision } from './slot-matching';
 
 /** How long after its expected end a Game's missing result counts as overdue: 4 hours (Derek, 2026-11-18). */
@@ -25,33 +25,36 @@ const AWAITING_RESULT_STATUSES: readonly MatchStatus[] = [MatchStatus.SCHEDULED,
 /**
  * When a Game's kickoff lets play begin (#3098): a timed kickoff is one instant; a kickoff the feed
  * sent as a day only may be played at any time in that day, from its local midnight to the next in
- * the sport league's time zone (`dayOnlyStartDay`, the day's one owner). The scores window, the
+ * the sport league's time zone (`dayOnlyDay`, the day's one owner). The scores window, the
  * overdue wait and when play got under way all read a kickoff through this.
  */
 export function gameStartSpan(kickoff: StartWithPrecision, timeZone: string): { earliest: Date; latest: Date } {
   if (kickoff.precision !== StartPrecision.DATE) return { earliest: kickoff.at, latest: kickoff.at };
-  const day = dayOnlyStartDay(kickoff.at, timeZone);
+  const day = dayOnlyDay(kickoff.at, timeZone);
   return { earliest: day.begins, latest: day.ends };
 }
 
 /**
- * One Game as the overdue check reads it: its status, and the latest its play may have begun
+ * One Game as the overdue check reads it: its status, the latest its play may have begun
  * (`gameStartSpan`'s latest: a timed kickoff, or a day-only kickoff's day's end, #3098), or null with
- * no kickoff.
+ * no kickoff, and when the Game was placed (its row's creation, #3278).
  */
 export interface OverdueGameFacts {
   status: MatchStatus;
   latestStart: Date | null;
+  placedAt: Date;
 }
 
 /**
- * When the Game should have ended, or null while it is not overdue at `now`: its scheduled start
- * plus `typicalGameMinutes`, once that is more than OVERDUE_AFTER_MS behind `now` and the Game is
- * still scheduled or in progress. How late it is runs from the time this returns.
+ * When the Game's wait for its result began, or null while it is not overdue at `now`: its scheduled
+ * start plus `typicalGameMinutes`, or when it was placed if that is later (#3278: a feed that places
+ * a Game after it was played gives its scores read the whole wait), once that is more than
+ * OVERDUE_AFTER_MS behind `now` and the Game is still scheduled or in progress. How late it is runs
+ * from the time this returns.
  */
 export function gameOverdueExpectedEnd(game: OverdueGameFacts, typicalGameMinutes: number, now: Date): Date | null {
   if (!AWAITING_RESULT_STATUSES.includes(game.status) || game.latestStart === null) return null;
-  const expectedEnd = new Date(game.latestStart.getTime() + typicalGameMinutes * MINUTE_MS);
+  const expectedEnd = new Date(Math.max(game.latestStart.getTime() + typicalGameMinutes * MINUTE_MS, game.placedAt.getTime()));
   return now.getTime() - expectedEnd.getTime() > OVERDUE_AFTER_MS ? expectedEnd : null;
 }
 

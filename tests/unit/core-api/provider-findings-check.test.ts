@@ -19,6 +19,8 @@ import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-da
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
 const at = (offsetMs: number) => new Date(NOW.getTime() + offsetMs);
+/** When a Game was placed long before it was due: GAME_OVERDUE's wait runs from its expected end (#3278). */
+const PLACED_EARLY = at(-30 * 24 * 60 * 60 * 1000);
 /** The next-start grace and the watch horizon (#3063): a day, and two. */
 const NEXT_START_GRACE_MS = minutes(24 * 60);
 const START_WATCH_HORIZON_MS = minutes(48 * 60);
@@ -247,6 +249,7 @@ describe('ProviderFindingsCheck', () => {
       sportLeagueId,
       status: MatchStatus.SCHEDULED,
       latestStart: at(-endedAgoMs - minutes(TYPICAL_GAME_MINUTES)),
+      placedAt: PLACED_EARLY,
       providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId }],
       ...overrides,
     });
@@ -589,6 +592,7 @@ describe('ProviderFindingsCheck', () => {
       sportLeagueId,
       status: MatchStatus.SCHEDULED,
       kickoff: { at: at(kickoffOffsetMs), precision },
+      placedAt: PLACED_EARLY,
       providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId }],
     });
 
@@ -877,7 +881,7 @@ describe('ProviderFindingsCheck', () => {
       const newcomer = league();
       const overdue: OverdueGameView = {
         sportEventId: randomUUID(), sportLeagueId: newcomer.id, status: MatchStatus.SCHEDULED,
-        latestStart: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'newcomer-late' }],
+        latestStart: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), placedAt: PLACED_EARLY, providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'newcomer-late' }],
       };
       // The run reads both leagues as synced: the newcomer's sync began after the tick that queued it.
       const { run, findings, dueWork } = checkOf({ leagues: [nfl, newcomer], overdue: [overdue] });
@@ -908,7 +912,7 @@ describe('ProviderFindingsCheck', () => {
       const nfl = league();
       const game: OverdueGameView = {
         sportEventId: randomUUID(), sportLeagueId: nfl.id, status: MatchStatus.SCHEDULED,
-        latestStart: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'late' }],
+        latestStart: at(-OVERDUE_AFTER_MS - minutes(5) - minutes(TYPICAL_GAME_MINUTES)), placedAt: PLACED_EARLY, providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'late' }],
       };
       let opened = 0;
       // The findings service dedupes per subject: a finding open already opens none.
