@@ -535,7 +535,8 @@
     "listChampionshipYears": "epic #3017: #3206: the championship calendar's offeredYears",
     "listCupSeasons": "epic #3017: #3206: the championship calendar's offeredYears",
     "ChampionshipYearListResponse": "epic #3017: #3206: the championship calendar's offeredYears",
-    "CupSeasonListResponse": "epic #3017: #3206: the championship calendar's offeredYears"
+    "CupSeasonListResponse": "epic #3017: #3206: the championship calendar's offeredYears",
+    "compareSportLeagues": "epic #3017: #3222: SPORT_LEAGUE_ORDER, the one sport league order the adapters hold"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
