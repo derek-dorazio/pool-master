@@ -47,7 +47,7 @@ function sportLeague(overrides: Partial<SportLeague> = {}): SportLeague {
 }
 
 /** A provider league the test's providers list: its id, its sport and whether it and its provider are on. */
-interface TestProviderLeague { id: string; code: string; sport: Sport; isEnabled?: boolean; providerEnabled?: boolean }
+interface TestProviderLeague { id: string; code: string; sport: Sport; isEnabled?: boolean; providerEnabled?: boolean; hasPlayerStats?: boolean }
 
 /**
  * The providers for the test: the provider leagues their rows list, and which provider leagues the
@@ -55,7 +55,7 @@ interface TestProviderLeague { id: string; code: string; sport: Sport; isEnabled
  */
 function registeredProviders(readLeagues: Partial<Record<ProviderCode, readonly string[]>>, leagues: TestProviderLeague[] = []): SportDataProviderLookup {
   const withProvider = (league: TestProviderLeague) => ({
-    provider: { id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true },
+    provider: { id: 'provider-balldontlie', code: ProviderCode.BALLDONTLIE, name: 'BALLDONTLIE', isEnabled: league.providerEnabled ?? true, hasPlayerStats: league.hasPlayerStats ?? false },
     league: { id: league.id, name: league.code.toUpperCase(), code: league.code, sport: league.sport, isEnabled: league.isEnabled ?? true },
   });
   const findLeague = (providerLeagueId: string) => {
@@ -95,7 +95,7 @@ function buildService(overrides: {
   remapRuns?: { findLatestRemap: jest.Mock };
   polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
-  clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock };
+  clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock; findUnfinishedPlayerPickContests?: jest.Mock; holdStatsProviderOf?: jest.Mock };
 } = {}) {
   const deps = {
     now: () => new Date(),
@@ -146,7 +146,11 @@ function buildService(overrides: {
     // No admin override stands on the league's Games unless a test says so.
     overrides: overrides.overrides ?? { standingOverridesOfLeague: jest.fn().mockResolvedValue([]) },
     // No Clutch Card is set up, open or live, unless a test says so.
-    clutchCards: overrides.clutchCards ?? { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue([]) },
+    clutchCards: {
+      findUnfinishedPlayerPickContests: overrides.clutchCards?.findUnfinishedPlayerPickContests ?? overrides.clutchCards?.holdUnfinishedPlayerPickContests ?? jest.fn().mockResolvedValue([]),
+      holdUnfinishedPlayerPickContests: overrides.clutchCards?.holdUnfinishedPlayerPickContests ?? jest.fn().mockResolvedValue([]),
+      holdStatsProviderOf: overrides.clutchCards?.holdStatsProviderOf ?? jest.fn().mockResolvedValue(undefined),
+    },
   };
   return { service: new SportLeagueService(deps), deps };
 }
@@ -606,6 +610,71 @@ describe('SportLeagueService — event sync', () => {
     const covers = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), polls: { findUnfinishedRankedContests, findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(25) } });
     await covers.service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' });
     expect(covers.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
+  });
+
+  describe('a running Clutch Card keeps its box scores\' player stats (#3536)', () => {
+    /** Provider leagues for the Clutch Card cases: one whose provider sends player stats, one whose provider does not. */
+    const statsLeagues: TestProviderLeague[] = [
+      { id: 'pl-pga-stats', code: 'pga', sport: Sport.GOLF, hasPlayerStats: true },
+      { id: 'pl-pga-plain', code: 'pga', sport: Sport.GOLF, hasPlayerStats: false },
+    ];
+    const statsProviders = registeredProviders({ [ProviderCode.BALLDONTLIE]: ['pga'] }, statsLeagues);
+    /** A league offering the Clutch Card: every sync from a provider sending player stats, and all three profiles named. */
+    const offering = () => ({ findById: jest.fn().mockResolvedValue(sportLeague({
+      platformScoringProfileId: 'scoring-profile-1',
+      platformRatingProfileId: 'rating-standard',
+      playerPlatformTierProfileId: 'clutch-card-stars',
+      syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-pga-stats', providerHasPlayerStats: true }),
+    })),
+    // The league offers a player-pick contest, so a provider league offers it box scores.
+    findSyncKindOffer: jest.fn().mockResolvedValue({ namesPositions: false, offersPlayerPicks: true }) });
+    const running = [{ id: 'contest-clutch', name: 'Masters Clutch Card' }];
+    const withCards = (unfinished: Array<{ id: string; name: string }>) => buildService({
+      providers: statsProviders,
+      sports: golfSport,
+      sportLeagues: offering(),
+      clutchCards: { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue(unfinished), findUnfinishedPlayerPickContests: jest.fn().mockResolvedValue(unfinished) },
+    });
+
+    it('refuses with 409 PROVIDER_SWITCH_NOT_READY (CLUTCH_CARD_RUNNING) a box scores switch to a provider with no player stats while a Clutch Card is unfinished, and the preview lists it', async () => {
+      const { service, deps } = withCards(running);
+
+      const preview = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.BOX_SCORES], providerLeagueId: 'pl-pga-plain' });
+      expect(preview).toMatchObject({ state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING], strandedClutchCards: running });
+      await expect(service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.BOX_SCORES], providerLeagueId: 'pl-pga-plain' }))
+        .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409, message: expect.stringContaining('Masters Clutch Card') });
+      expect(deps.clutchCards.holdStatsProviderOf).toHaveBeenCalledWith('pl-pga-plain');
+      expect(deps.clutchCards.holdUnfinishedPlayerPickContests).toHaveBeenCalledWith('sl-pga');
+      expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
+    });
+
+    it('refuses turning the box scores sync off while a Clutch Card is unfinished the same way', async () => {
+      const { service, deps } = withCards(running);
+
+      const preview = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.BOX_SCORES], providerLeagueId: null });
+      expect(preview).toMatchObject({ state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING], strandedClutchCards: running });
+      await expect(service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.BOX_SCORES], providerLeagueId: null }))
+        .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+      expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
+    });
+
+    it('takes a box scores switch to another provider that sends player stats while a Clutch Card runs, and any switch on a league with none unfinished', async () => {
+      const keeps = withCards(running);
+      await keeps.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.BOX_SCORES], providerLeagueId: 'pl-pga-stats' });
+      expect(keeps.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
+
+      const none = withCards([]);
+      await none.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.BOX_SCORES], providerLeagueId: null });
+      expect(none.deps.sportLeagues.setSyncProviders).toHaveBeenCalled();
+    });
+
+    it('holds the league for the check only when the change writes the box scores sync', async () => {
+      const { service, deps } = withCards(running);
+
+      await service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga-plain' }).catch(() => undefined);
+      expect(deps.clutchCards.holdUnfinishedPlayerPickContests).not.toHaveBeenCalled();
+      expect(deps.clutchCards.holdStatsProviderOf).not.toHaveBeenCalled();
+    });
   });
 
   it('closes no provider\'s warnings on a switch that leaves another sync reading its provider league, and closes them on a move of every sync to another league of the same provider, since the old one raised them', async () => {

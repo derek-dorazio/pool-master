@@ -12,9 +12,9 @@
  *   (a later round has started). A golfer still in it with a score keeps their live to-par
  *   untouched until the event completes, so a round suspended overnight is never penalised.
  *
- * Only the event's rounds (its Round rows, #2008) are scored (#375), and of those only the rounds
- * the feed did not call off (their FIELD Game CANCELLED, #3359): a called-off round counts for
- * nobody, whoever played some of it.
+ * Only the event's rounds (its Round rows, #2008, read by number, #3523) are scored (#375), and of
+ * those only the rounds the feed did not call off (their FIELD Match CANCELLED, #3359): a
+ * called-off round counts for nobody, whoever played some of it.
  */
 import {
   type ContestScoringSettings,
@@ -42,9 +42,9 @@ export function unplayedRoundToParOf(scoring: ContestScoringSettings): number | 
 }
 
 /** What unplayed-round scoring reads off the event. */
-export type UnplayedRoundScoringEvent = Pick<SportEvent, 'roundCount' | 'status' | 'slotDefinitions'> & {
-  /** The event's rounds the feed called off (#3359), as `FieldScoringEvent` carries them. */
-  cancelledRoundNumbers: readonly number[];
+export type UnplayedRoundScoringEvent = Pick<SportEvent, 'status' | 'slotDefinitions'> & {
+  /** The event's Round rows and which the feed called off (#3359, #3523), as `FieldScoringEvent` carries them. */
+  rounds: ReadonlyArray<{ roundNumber: number; calledOff: boolean }>;
 };
 
 /**
@@ -117,19 +117,22 @@ export function buildUnplayedRoundContext(
       highestStartedRound = Math.max(highestStartedRound, round.roundNumber);
     }
   }
-  // An event with no rounds yet scores only the rounds the field has played. Otherwise its rounds
-  // are scheduled but for those the feed called off (#3359): their Game is CANCELLED, read with
-  // the event, whether the call came before anyone teed off or part way through the round. A
+  // An event with no Round rows scores only the rounds the field has played. Otherwise its rounds
+  // are its Round rows (#3523) but for those the feed called off (#3359): their FIELD Match is
+  // CANCELLED, whether the call came before anyone teed off or part way through the round. A
   // completed event also leaves out a round its field never reached that the feed neither scored
-  // nor called off (a shortened event, or a feed gap): it counts for nobody, as before (#2384).
+  // nor called off (a shortened event, or a feed gap): it counts for nobody (#2384), and the
+  // provider findings check raises it for an admin (#3523).
   const eventComplete = event.status === SportEventStatus.COMPLETED;
-  const cancelled = new Set(event.cancelledRoundNumbers);
-  const roundsHeld = event.roundCount === 0
-    ? highestStartedRound
-    : eventComplete ? Math.min(event.roundCount, highestStartedRound) : event.roundCount;
+  const cancelled = new Set(event.rounds.filter((round) => round.calledOff).map((round) => round.roundNumber));
+  const scheduledRoundNumbers = event.rounds.length === 0
+    ? Array.from({ length: highestStartedRound }, (_, index) => index + 1)
+    : event.rounds
+      .filter((round) => !round.calledOff && (!eventComplete || round.roundNumber <= highestStartedRound))
+      .map((round) => round.roundNumber)
+      .sort((left, right) => left - right);
   return {
-    scheduledRoundNumbers: Array.from({ length: roundsHeld }, (_, index) => index + 1)
-      .filter((roundNumber) => !cancelled.has(roundNumber)),
+    scheduledRoundNumbers,
     cancelledRoundNumbers: cancelled,
     highestStartedRound,
     eventComplete,

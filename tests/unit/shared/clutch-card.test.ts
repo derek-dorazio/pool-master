@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { CLUTCH_CARD_STATS_SYNC, ContestType, editTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
+import { CLUTCH_CARD_STATS_SYNC, ContestType, changeTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
 
 // Which leagues offer the Clutch Card (#2030), and which templates the create flow and the
 // template list offer for it.
@@ -25,7 +25,7 @@ describe('offersClutchCard', () => {
   });
 });
 
-describe('editTakesClutchCardAway (#3520)', () => {
+describe('changeTakesClutchCardAway (#3520, #3536)', () => {
   /** A league offering it: its box scores' provider sends player stats. */
   const league = (hasPlayerStats: boolean, profiles = OFFERING) => ({
     ...profiles,
@@ -34,19 +34,40 @@ describe('editTakesClutchCardAway (#3520)', () => {
 
   it('takes it away when the edit clears any of the three profiles of a league that offers it', () => {
     expect([
-      editTakesClutchCardAway(league(true), { platformScoringProfileId: null }),
-      editTakesClutchCardAway(league(true), { platformRatingProfileId: null }),
-      editTakesClutchCardAway(league(true), { playerPlatformTierProfileId: null }),
+      changeTakesClutchCardAway(league(true), { profiles: { platformScoringProfileId: null } }),
+      changeTakesClutchCardAway(league(true), { profiles: { platformRatingProfileId: null } }),
+      changeTakesClutchCardAway(league(true), { profiles: { playerPlatformTierProfileId: null } }),
     ]).toEqual([true, true, true]);
   });
 
   it('does not when the edit swaps a profile for another, leaves the profiles alone, or the league did not offer it before', () => {
     expect([
-      editTakesClutchCardAway(league(true), { platformRatingProfileId: 'rating-other' }),
-      editTakesClutchCardAway(league(true), {}),
-      editTakesClutchCardAway(league(false), { platformRatingProfileId: null }),
-      editTakesClutchCardAway(league(true, { ...OFFERING, playerPlatformTierProfileId: null }), { platformRatingProfileId: null }),
+      changeTakesClutchCardAway(league(true), { profiles: { platformRatingProfileId: 'rating-other' } }),
+      changeTakesClutchCardAway(league(true), { profiles: {} }),
+      changeTakesClutchCardAway(league(false), { profiles: { platformRatingProfileId: null } }),
+      changeTakesClutchCardAway(league(true, { ...OFFERING, playerPlatformTierProfileId: null }), { profiles: { platformRatingProfileId: null } }),
     ]).toEqual([false, false, false, false]);
+  });
+});
+
+describe('changeTakesClutchCardAway, by the box scores provider (#3536)', () => {
+  const league = (hasPlayerStats: boolean) => ({
+    ...OFFERING,
+    syncProviders: [{ syncKind: CLUTCH_CARD_STATS_SYNC, mapping: { providerHasPlayerStats: hasPlayerStats } }],
+  });
+
+  it('takes it away when the box scores provider after the change sends no player stats, or there is none', () => {
+    expect([
+      changeTakesClutchCardAway(league(true), { statsProvider: { hasPlayerStats: false } }),
+      changeTakesClutchCardAway(league(true), { statsProvider: null }),
+    ]).toEqual([true, true]);
+  });
+
+  it('does not when the new provider sends player stats too, or the league did not offer it before', () => {
+    expect([
+      changeTakesClutchCardAway(league(true), { statsProvider: { hasPlayerStats: true } }),
+      changeTakesClutchCardAway(league(false), { statsProvider: null }),
+    ]).toEqual([false, false]);
   });
 });
 

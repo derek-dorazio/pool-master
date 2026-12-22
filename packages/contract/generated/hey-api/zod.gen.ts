@@ -7337,6 +7337,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'FEED_DISAGREES_WITH_OVERRIDE',
                     'ADMIN_FILL_REPLACED',
                     'PROVIDER_LOAD_OVERDUE',
+                    'EVENT_ROUND_NOT_SCORED',
                     'PERIOD_SCORES_DISAGREE',
                     'CUP_CHANGED_AFTER_CROWNING',
                     'CUP_WAITING_ON_CONTEST',
@@ -7593,6 +7594,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'PRICE_MISSING',
                     'PRICING_CONFIG_INVALID',
                     'PROFILE_FIRST_SOURCES_DIFFER',
+                    'PROVIDER_CLUTCH_CARD_RUNNING',
                     'PROVIDER_DOCUMENT_EVENT_REQUIRED',
                     'PROVIDER_DOCUMENT_IS_THE_SAMPLE',
                     'PROVIDER_DOCUMENT_NOTHING_TO_SYNC',
@@ -10348,13 +10350,18 @@ export const zSyncProviderChangeDto = z.object({
     blockers: z.array(z.enum([
         'REMAP_NOT_FINISHED',
         'OPEN_ERROR_FINDINGS',
-        'RANKED_POLL_TOO_SHORT'
+        'RANKED_POLL_TOO_SHORT',
+        'CLUTCH_CARD_RUNNING'
     ])),
     openErrorFindings: z.int().gte(0).lte(9007199254740991),
     strandedRankedContests: z.array(z.object({
         contestId: z.uuid(),
         name: z.string(),
         rankedTopN: z.int().gte(1).lte(9007199254740991)
+    })),
+    strandedClutchCards: z.array(z.object({
+        contestId: z.uuid(),
+        name: z.string()
     })),
     remapOffered: z.boolean(),
     overrides: z.array(z.object({
@@ -23835,6 +23842,7 @@ export const zProviderSyncFindingDto = z.object({
         'FEED_DISAGREES_WITH_OVERRIDE',
         'ADMIN_FILL_REPLACED',
         'PROVIDER_LOAD_OVERDUE',
+        'EVENT_ROUND_NOT_SCORED',
         'PERIOD_SCORES_DISAGREE',
         'CUP_CHANGED_AFTER_CROWNING',
         'CUP_WAITING_ON_CONTEST',
@@ -23906,7 +23914,8 @@ export const zProviderSyncFindingDto = z.object({
         'GAME_SHARED',
         'GAME_NONE_ON_DAY',
         'GAME_AMBIGUOUS_ON_DAY',
-        'SLOT_GAME_NOT_MATCHED'
+        'SLOT_GAME_NOT_MATCHED',
+        'ROUNDS_NOT_SCORED'
     ]).nullable(),
     reasonCount: z.int().gte(0).lte(9007199254740991).nullable(),
     providerSeasonPlace: z.object({
@@ -24127,6 +24136,7 @@ export const zProviderSyncFindingListResponse = z.object({
             'FEED_DISAGREES_WITH_OVERRIDE',
             'ADMIN_FILL_REPLACED',
             'PROVIDER_LOAD_OVERDUE',
+            'EVENT_ROUND_NOT_SCORED',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -24198,7 +24208,8 @@ export const zProviderSyncFindingListResponse = z.object({
             'GAME_SHARED',
             'GAME_NONE_ON_DAY',
             'GAME_AMBIGUOUS_ON_DAY',
-            'SLOT_GAME_NOT_MATCHED'
+            'SLOT_GAME_NOT_MATCHED',
+            'ROUNDS_NOT_SCORED'
         ]).nullable(),
         reasonCount: z.int().gte(0).lte(9007199254740991).nullable(),
         providerSeasonPlace: z.object({
@@ -24365,6 +24376,7 @@ export const zProviderSyncFindingResponse = z.object({
             'FEED_DISAGREES_WITH_OVERRIDE',
             'ADMIN_FILL_REPLACED',
             'PROVIDER_LOAD_OVERDUE',
+            'EVENT_ROUND_NOT_SCORED',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -24436,7 +24448,8 @@ export const zProviderSyncFindingResponse = z.object({
             'GAME_SHARED',
             'GAME_NONE_ON_DAY',
             'GAME_AMBIGUOUS_ON_DAY',
-            'SLOT_GAME_NOT_MATCHED'
+            'SLOT_GAME_NOT_MATCHED',
+            'ROUNDS_NOT_SCORED'
         ]).nullable(),
         reasonCount: z.int().gte(0).lte(9007199254740991).nullable(),
         providerSeasonPlace: z.object({
@@ -24676,6 +24689,7 @@ export const zSeasonSlotGamesDto = z.object({
             'FEED_DISAGREES_WITH_OVERRIDE',
             'ADMIN_FILL_REPLACED',
             'PROVIDER_LOAD_OVERDUE',
+            'EVENT_ROUND_NOT_SCORED',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -24747,7 +24761,8 @@ export const zSeasonSlotGamesDto = z.object({
             'GAME_SHARED',
             'GAME_NONE_ON_DAY',
             'GAME_AMBIGUOUS_ON_DAY',
-            'SLOT_GAME_NOT_MATCHED'
+            'SLOT_GAME_NOT_MATCHED',
+            'ROUNDS_NOT_SCORED'
         ]).nullable(),
         reasonCount: z.int().gte(0).lte(9007199254740991).nullable(),
         providerSeasonPlace: z.object({
@@ -24927,6 +24942,7 @@ export const zSeasonSlotGamesResponse = z.object({
                 'FEED_DISAGREES_WITH_OVERRIDE',
                 'ADMIN_FILL_REPLACED',
                 'PROVIDER_LOAD_OVERDUE',
+                'EVENT_ROUND_NOT_SCORED',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -24998,7 +25014,8 @@ export const zSeasonSlotGamesResponse = z.object({
                 'GAME_SHARED',
                 'GAME_NONE_ON_DAY',
                 'GAME_AMBIGUOUS_ON_DAY',
-                'SLOT_GAME_NOT_MATCHED'
+                'SLOT_GAME_NOT_MATCHED',
+                'ROUNDS_NOT_SCORED'
             ]).nullable(),
             reasonCount: z.int().gte(0).lte(9007199254740991).nullable(),
             providerSeasonPlace: z.object({
@@ -33705,6 +33722,7 @@ export const zUpcomingStartsResponse = z.object({
                 'FEED_DISAGREES_WITH_OVERRIDE',
                 'ADMIN_FILL_REPLACED',
                 'PROVIDER_LOAD_OVERDUE',
+                'EVENT_ROUND_NOT_SCORED',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -33825,6 +33843,7 @@ export const zUpcomingStartsResponse = z.object({
                     'FEED_DISAGREES_WITH_OVERRIDE',
                     'ADMIN_FILL_REPLACED',
                     'PROVIDER_LOAD_OVERDUE',
+                    'EVENT_ROUND_NOT_SCORED',
                     'PERIOD_SCORES_DISAGREE',
                     'CUP_CHANGED_AFTER_CROWNING',
                     'CUP_WAITING_ON_CONTEST',
@@ -34630,6 +34649,7 @@ export const zFindingsListResponse = z.object({
                 'FEED_DISAGREES_WITH_OVERRIDE',
                 'ADMIN_FILL_REPLACED',
                 'PROVIDER_LOAD_OVERDUE',
+                'EVENT_ROUND_NOT_SCORED',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -34701,7 +34721,8 @@ export const zFindingsListResponse = z.object({
                 'GAME_SHARED',
                 'GAME_NONE_ON_DAY',
                 'GAME_AMBIGUOUS_ON_DAY',
-                'SLOT_GAME_NOT_MATCHED'
+                'SLOT_GAME_NOT_MATCHED',
+                'ROUNDS_NOT_SCORED'
             ]).nullable(),
             reasonCount: z.int().gte(0).lte(9007199254740991).nullable(),
             providerSeasonPlace: z.object({

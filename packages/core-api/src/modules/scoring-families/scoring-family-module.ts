@@ -36,22 +36,26 @@ import type {
   SportEventRoundRepository,
   SportLeagueSeasonRepository,
   AdminOverrideRepository,
+  FieldRound,
 } from '@poolmaster/shared/db';
 
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
 export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
 
-/** What scoring a field reads off its event, before the rounds the feed called off are read for it. */
-export type FieldScoringEventRead = ScoringFamilyEvent & Pick<SportEvent, 'roundCount' | 'status' | 'slotDefinitions'>;
+/** What scoring a field reads off its event, before its rounds are read for it. */
+export type FieldScoringEventRead = ScoringFamilyEvent & Pick<SportEvent, 'status' | 'slotDefinitions'>;
+
+/** One of the event's rounds as scoring reads it: its number, and whether the feed called it off (#3359). */
+export type FieldScoringRound = Pick<FieldRound, 'roundNumber' | 'calledOff'>;
 
 /**
- * What scoring a field reads off its event: with the rounds the feed called off (#3359), read for
- * scoring alone (`FieldGameRepository.findCalledOffRounds`), so no other event read pays for them.
- * Only `scoreContestField` builds one from a read event.
+ * What scoring a field reads off its event: with its rounds (#3523), each saying whether the feed
+ * called it off (#3359), read for scoring alone (`FieldGameRepository.findFieldRounds`), so no
+ * other event read pays for them. Only `scoreContestField` builds one from a read event.
  */
 export type FieldScoringEvent = FieldScoringEventRead & {
-  /** The event's rounds the feed called off: each Round whose FIELD Match is CANCELLED. */
-  cancelledRoundNumbers: readonly number[];
+  /** The event's Round rows, by round number; none for an event that plays no FIELD round. */
+  rounds: readonly FieldScoringRound[];
 };
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */

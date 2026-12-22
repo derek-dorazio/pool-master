@@ -469,6 +469,7 @@ export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProv
     blockers: [...change.blockers],
     openErrorFindings: change.openErrorFindings,
     strandedRankedContests: change.strandedRankedContests.map(({ id, name, rankedTopN }) => ({ contestId: id, name, rankedTopN })),
+    strandedClutchCards: change.strandedClutchCards.map(({ id, name }) => ({ contestId: id, name })),
     remapOffered: change.remapOffered,
     overrides: change.overrides.map(({ adminOverrideId, fact, named, outcome, newProviderValue }) => ({
       adminOverrideId, fact, where: toAdminOverrideNamedWhereDto(named), outcome, newProviderValue,

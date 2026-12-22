@@ -753,7 +753,11 @@ must be RATING (422 `PLAYER_TIER_PROFILE_NOT_BY_RATING`). While one of a league'
 not yet finished, an edit that leaves the league no longer offering the Clutch Card (clearing its
 scoring, rating or player tier profile) is refused with 409 `SPORT_LEAGUE_CLUTCH_CARD_RUNNING`
 (#3520): its next round could neither rate nor tier the players. The edit and a new Clutch Card
-both hold the sport league's row, so one waits for the other. Mounted at `/api/v1/rating-profiles`, root admin only, with the root
+both hold the sport league's row, so one waits for the other. The same Clutch Card holds the
+league's box scores sync to a provider that sends player stats (#3536): a change of that sync to
+a provider sending none, or turning it off, is BLOCKED with `CLUTCH_CARD_RUNNING` (409
+`PROVIDER_SWITCH_NOT_READY`, the preview listing the cards as `strandedClutchCards`), and turning
+a provider's player stats off while such a card reads them is 409 `PROVIDER_CLUTCH_CARD_RUNNING`. Mounted at `/api/v1/rating-profiles`, root admin only, with the root
 admin rate limit (A10). Manage › Sports › Profiles lists them, each row opening its view and Edit.
 
 | Operation | Role | Notes |
