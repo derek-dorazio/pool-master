@@ -7722,6 +7722,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'SYNC_FINDING_ACTION_NOT_OFFERED',
                     'SYNC_FINDING_NOT_FOUND',
                     'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE',
+                    'SYNC_FINDING_STATUS_CHANGED',
                     'SYNC_FINDING_WAIVE_NOTE_REQUIRED',
                     'SYNC_KIND_NOT_OFFERED',
                     'SYNC_PROVIDER_EVENTS_REQUIRED',
