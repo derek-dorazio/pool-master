@@ -271,10 +271,11 @@ describe('providerSyncFindingActions for an unmapped value of a provider that na
     ProviderSyncFindingKind.CONFERENCE_UNMAPPED,
     ProviderSyncFindingKind.DIVISION_UNMAPPED,
     ProviderSyncFindingKind.SEED_GROUP_UNMAPPED,
+    ProviderSyncFindingKind.POSITION_UNMAPPED,
   ];
   const provider = (namesOurKeys: boolean) => ({ id: 'provider-1', name: 'A provider', namesOurKeys });
 
-  it('offers writing the league\'s identity mappings first on an OPEN unmapped slot value, conference, division or seed group, and on no other kind', () => {
+  it('offers writing the league\'s identity mappings first on an OPEN unmapped slot value, conference, division, seed group or position code, and on no other kind', () => {
     const offering = Object.values(ProviderSyncFindingKind)
       .filter((kind) => providerSyncFindingActions({ kind, status: ProviderSyncFindingStatus.OPEN, provider: provider(true) })[0] === ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS);
 

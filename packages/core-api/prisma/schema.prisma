@@ -836,6 +836,7 @@ enum PrismaProviderSyncFindingKind {
   CONFERENCE_UNMAPPED
   DIVISION_UNMAPPED
   SEED_GROUP_UNMAPPED
+  POSITION_UNMAPPED
   CONFERENCE_TEAMS_MISSING
   PROVIDER_PLAN_HAS_NO_STATS
   BOX_SCORE_PLAYER_NOT_IN_GAME
@@ -5851,8 +5852,10 @@ model SportLeagueProviderMapping {
 }
 
 /// One of a sport league's playing positions (#2001): the NFL's
-/// QB or K, the NBA's G. Timeless, one set per league, set by migration. Only a field-eligible position's
-/// players are kept on a Season's roster; the roster sync drops the rest while reading.
+/// QB or K, the NBA's G. Timeless, one set per league, set by migration. Every position a feed
+/// sends is a row (#3602), the ones no field picks with `isFieldEligible` false. Only a
+/// field-eligible position's players are kept on a Season's roster; the roster sync drops the rest
+/// while reading.
 /// Definitive for: a sport league's playing position, whether it can be picked, and its baseline rating.
 model SportLeaguePosition {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -5886,28 +5889,36 @@ model SportLeaguePosition {
   @@map("sport_league_positions")
 }
 
-/// A provider's code for one of a sport league's positions (#2001): BALLDONTLIE's NFL
-/// `position_abbreviation` QB. Inclusion only: a code with no row is not one of the league's
-/// positions. Several codes may name one position. Set by migration.
-/// Definitive for: none, a provider mapping of SportLeaguePosition.
+/// A provider's position code for a sport league (#2001, #3602): BALLDONTLIE's NFL
+/// `position_abbreviation` QB. Every code the feed sends has a row: one that names a position of
+/// the league, pickable or not (a cornerback is a position no field picks), or the feed's own
+/// spelling of no position ("NA"). A code with no row is unknown, and a roster sync raises
+/// POSITION_UNMAPPED for it. Several codes may name one position. Set by migration.
+/// Definitive for: what a provider's position code means for the league.
 model SportLeaguePositionProviderMapping {
-  id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                           String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  sportLeagueId                String                            @map("sport_league_id") @db.Uuid
+  /// What the code means: NAMES_POSITION (then `sportLeaguePositionId` is the position) or
+  /// STATES_NO_POSITION (then it is null, and the player is read as one with no position). A
+  /// database check holds the position set exactly when the code names one.
+  /// Source: MIGRATION | ADMIN (identity mapping action, NAMES_POSITION only). Write: ONCE.
+  meaning                      PrismaPositionProviderCodeMeaning
+  /// The position the code names; null exactly when `meaning` is STATES_NO_POSITION.
   /// Source: FK (SportLeaguePosition). Write: ONCE.
-  sportLeaguePositionId        String   @map("sport_league_position_id") @db.Uuid
+  sportLeaguePositionId        String?                           @map("sport_league_position_id") @db.Uuid
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
-  sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
+  sportLeagueProviderMappingId String                            @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own code for the position, exactly as its feed or document sends it. For a
   /// provider that names our keys (`Provider.namesOurKeys`) it is the position's own code.
   /// Source: MIGRATION | ADMIN (identity mapping action). Write: ONCE.
-  providerCode                 String   @map("provider_code") @db.VarChar(50)
-  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  providerCode                 String                            @map("provider_code") @db.VarChar(50)
+  createdAt                    DateTime                          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                    DateTime                          @updatedAt @map("updated_at") @db.Timestamptz
 
   /// Both composite keys run through the sport league, so the position and the provider league
   /// mapping are always the same league's.
-  position                   SportLeaguePosition        @relation(fields: [sportLeagueId, sportLeaguePositionId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_position_provider_mappings_position_fkey")
+  position                   SportLeaguePosition?       @relation(fields: [sportLeagueId, sportLeaguePositionId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_position_provider_mappings_position_fkey")
   sportLeagueProviderMapping SportLeagueProviderMapping @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: Cascade, map: "sport_league_position_provider_mappings_provider_mapping_fkey")
 
   @@unique([sportLeagueProviderMappingId, providerCode])
@@ -6194,6 +6205,13 @@ enum PrismaSeasonSlotStatus {
   IN_PROGRESS
   COMPLETED
   CANCELLED
+}
+
+/// What a provider's position code means for its league (#3602). Mirrors the domain
+/// `PositionProviderCodeMeaning`.
+enum PrismaPositionProviderCodeMeaning {
+  NAMES_POSITION
+  STATES_NO_POSITION
 }
 
 /// How a provider's games are matched to a slot definition (#2002, plan §1 and §6): the code its

@@ -4,7 +4,7 @@
  */
 
 import type { RosteredPlayer, RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository } from '@poolmaster/shared/db';
-import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
+import { ParticipantStatus, ParticipantType, PositionProviderCodeMeaning, type ProviderCode } from '@poolmaster/shared/domain';
 import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { ourKeysMappingsOfLeague, ourKeysParticipantRows } from './prisma-sync-provider';
@@ -27,9 +27,14 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
   async findPositionCodes(sportLeagueProviderMappingId: string): Promise<RosterPositionCode[]> {
     const rows = await this.prisma.sportLeaguePositionProviderMapping.findMany({
       where: { sportLeagueProviderMappingId },
-      select: { providerCode: true, sportLeaguePositionId: true, position: { select: { isFieldEligible: true } } },
+      select: { providerCode: true, meaning: true, sportLeaguePositionId: true, position: { select: { isFieldEligible: true } } },
     });
-    return rows.map((row) => ({ providerCode: row.providerCode, sportLeaguePositionId: row.sportLeaguePositionId, isFieldEligible: row.position.isFieldEligible }));
+    return rows.map((row): RosterPositionCode => {
+      if (row.meaning === PositionProviderCodeMeaning.STATES_NO_POSITION) return { providerCode: row.providerCode, meaning: PositionProviderCodeMeaning.STATES_NO_POSITION };
+      // The database check holds the position set exactly when the code names one.
+      if (row.sportLeaguePositionId === null || row.position === null) throw new Error(`Position code ${row.providerCode} names a position but has none.`);
+      return { providerCode: row.providerCode, meaning: PositionProviderCodeMeaning.NAMES_POSITION, sportLeaguePositionId: row.sportLeaguePositionId, isFieldEligible: row.position.isFieldEligible };
+    });
   }
 
   async findRosterIds(input: {
