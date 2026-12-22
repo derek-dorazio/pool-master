@@ -67,6 +67,7 @@ import type {
   ProviderSyncFindingRepository,
   SlotStatusRepository,
   SlotTiebreakerRepository,
+  SportEventLocks,
   SportEventContestReader,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -110,6 +111,7 @@ export interface EventPorts {
   readonly providerSyncFindings: ProviderSyncFindingRepository;
   readonly slotStatuses: SlotStatusRepository;
   readonly slotTiebreakers: SlotTiebreakerRepository;
+  readonly sportEventLocks: SportEventLocks;
   readonly sportEventContests: SportEventContestReader;
   readonly sportEventParticipants: SportEventParticipantRepository;
   readonly sportEventRoundMatchGames: SportEventRoundMatchGameRepository;
@@ -214,7 +216,7 @@ export function createRaceResultService(
 
 /** An event's bracket of matches (#698), for an event whose sport plays one. */
 export function createSportEventBracketService(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'contestEntryRoundMatchPredictions' | 'contests' | 'slotTiebreakers' | 'sportEventLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEvents' | 'sportLeagueSeasons'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   logger?: FastifyBaseLogger,
 ): SportEventBracketService {
@@ -224,6 +226,7 @@ export function createSportEventBracketService(
     rounds: ports.sportEventRounds,
     field: ports.sportEventParticipants,
     matches: ports.sportEventRoundMatches,
+    eventLocks: ports.sportEventLocks,
     seats: ports.bracketSeats,
     predictions: ports.contestEntryRoundMatchPredictions,
     contests: ports.contests,
@@ -359,7 +362,7 @@ export function createSportEventParticipantService(
  * app's own, so they run on the same instance as every other transition, with its follow-ups.
  */
 export function createSportEventServices(
-  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contestLeaderboardSnapshots' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'bracketSeats' | 'clutchCardOfferings' | 'contestConfigTemplates' | 'contestEntryRoundMatchPredictions' | 'contestLeaderboardSnapshots' | 'contests' | 'emailMessages' | 'fieldGames' | 'gamePlayerStats' | 'participantProviderMappings' | 'participants' | 'platformPricingProfiles' | 'platformRatingProfiles' | 'platformScoringProfiles' | 'platformTierProfiles' | 'playerRatings' | 'pollRanks' | 'providerRemap' | 'providerSyncFindings' | 'slotStatuses' | 'slotTiebreakers' | 'sportEventContests' | 'sportEventLocks' | 'sportEventParticipants' | 'sportEventRoundMatchGames' | 'sportEventRoundMatches' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'sportLeagueSeasons' | 'sportLeagues' | 'sports'>,
   logger: FastifyBaseLogger | undefined,
   /** The app's one tier service (#3004): contests, selections and the event admin read tiers through it. */
   tiers: SportEventTierService,

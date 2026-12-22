@@ -44,6 +44,7 @@ import type {
   PlatformPricingProfileRepository,
   PlayerRatingRepository,
   PlatformTierProfileRepository,
+  SportEventLocks,
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -158,6 +159,11 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
 /** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
 export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
   held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
+};
+
+/** One process, no other writer: an event's row lock has nothing to wait for (#3555, #3506). */
+export const UNCONTENDED_EVENT_LOCKS: { eventLocks: Pick<SportEventLocks, 'lockEvent'> } = {
+  eventLocks: { lockEvent: async () => undefined },
 };
 
 /** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
@@ -1132,8 +1138,6 @@ export class InMemorySportEvents {
       }
     };
     return {
-      // A lock: one process has no other writer to wait for.
-      lockEventSets: async () => undefined,
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
       assignTiers: async (slot, assignments) => place(slot, assignments),

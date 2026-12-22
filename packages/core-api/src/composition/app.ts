@@ -376,6 +376,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const slotTiebreakers = new SlotTiebreakerService({
     now: now,
     slots: adapters.slotTiebreakers,
+    eventLocks: adapters.sportEventLocks,
     findings: syncFindings,
     domainEvents,
     logger: app.log,

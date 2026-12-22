@@ -68,6 +68,7 @@ import type {
   SlotNamePatternRepository,
   SlotStatusRepository,
   SlotTiebreakerRepository,
+  SportEventLocks,
   SportEventContestReader,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -154,6 +155,7 @@ import { PrismaAdminOverrideRepository } from '../adapters/prisma-admin-override
 import { PrismaSlotNamePatternRepository } from '../adapters/prisma-slot-name-pattern-repository';
 import { PrismaSlotStatusRepository } from '../adapters/prisma-slot-status-repository';
 import { PrismaSlotTiebreakerRepository } from '../adapters/prisma-slot-tiebreaker-repository';
+import { PrismaSportEventLocks } from '../adapters/prisma-sport-event-locks';
 import { PrismaSportRepository, PrismaSportLeagueRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportEventParticipantRepository, PrismaSportEventSlotTierRepository, PrismaSportEventSlotParticipantValuationRepository } from '../adapters/prisma-sport-catalog-repositories';
 import { PrismaSportEventContestReader } from '../adapters/prisma-sport-event-contest-reader';
 import { PrismaSportLeagueOverviewReader } from '../adapters/prisma-sport-league-overview-reader';
@@ -252,7 +254,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const sportEventRoundMatchGames: SportEventRoundMatchGameRepository = new PrismaSportEventRoundMatchGameRepository(prisma);
   const sportEventParticipants: SportEventParticipantRepository = new PrismaSportEventParticipantRepository(prisma);
   const sportEventSlotTiers: SportEventSlotTierRepository = new PrismaSportEventSlotTierRepository(prisma);
-  const sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository = new PrismaSportEventSlotParticipantValuationRepository(prisma, locks);
+  const sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository = new PrismaSportEventSlotParticipantValuationRepository(prisma);
   const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(prisma);
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(prisma);
@@ -260,6 +262,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma, locks);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(prisma);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
+  const sportEventLocks: SportEventLocks = new PrismaSportEventLocks(locks);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
   const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma, locks);
   const pollRanks: PollRankReader = new PrismaPollRankReader(prisma);
@@ -349,6 +352,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
     adminOverrides,
     slotStatuses,
     slotTiebreakers,
+    sportEventLocks,
     slotNamePatterns,
     clutchCardOfferings,
     pollRanks,

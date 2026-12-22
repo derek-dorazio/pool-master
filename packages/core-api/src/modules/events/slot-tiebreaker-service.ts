@@ -27,7 +27,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
+import type { SportEventLocks, SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerRuleWrite, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import {
   MatchStatus,
   ProviderSyncFindingKind,
@@ -45,6 +45,8 @@ import { SportEventError } from './errors';
 
 export interface SlotTiebreakerServiceDeps {
   slots: SlotTiebreakerRepository;
+  /** The events' row locks, taken before the slots are read (#3555). */
+  eventLocks: Pick<SportEventLocks, 'lockEvents'>;
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   now: Clock;
@@ -99,6 +101,9 @@ export class SlotTiebreakerService {
    * was cancelled or moved out of the slot. A single event is a set of one.
    */
   async refresh(sportEventIds: readonly string[]): Promise<SlotTiebreakerRefresh> {
+    // The events' rows first (#3555): a bracket load takes its event's before it reads and replaces
+    // the Games, so a slot is never pointed at a Game the load is removing, nor the two deadlocked.
+    await this.deps.eventLocks.lockEvents(sportEventIds);
     const now = this.now();
     const slots = await this.deps.slots.findBySportEvents(sportEventIds);
     const writes: RuleWrite[] = [];
@@ -142,6 +147,8 @@ export class SlotTiebreakerService {
    * game already chosen still records the choice.
    */
   async chooseTiebreakerGame(sportEventId: string, seasonSlotId: string, gameId: string, actorUserId: string): Promise<SlotTiebreakerView> {
+    // The event's row first, as `refresh` takes it (#3555).
+    await this.deps.eventLocks.lockEvents([sportEventId]);
     const now = this.now();
     const slots = await this.deps.slots.findBySportEvents([sportEventId]);
     const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);

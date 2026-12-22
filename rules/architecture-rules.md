@@ -1011,7 +1011,12 @@ when it answers and roll back together when it throws, so no failure leaves half
   (`RowLocks.leagueAndTeamsEnteredIn`, id order) before its contest's, for the same reason: its finishes
   name the league and those teams (#3547, #3556). A league's delete holds the league's row, then
   each of its teams `FOR UPDATE` (`RowLocks.squadForDelete`, id order), then its contests, as a
-  team's delete does (#3556).
+  team's delete does (#3556). A service takes the sport event's row through one port
+  (`SportEventLocks`, `FOR NO KEY UPDATE`, several events in one statement in id order), first in
+  its unit: a slot's tiebreaker write (the rule's refresh and a root admin's choice) and a bracket
+  load or added rounds take it before they read the slots or the Games, since one writes the Game
+  a slot names and the other deletes or adds Games (#3555), and the field valuation job and the
+  tier and price writes take it before they read the event (#3506).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

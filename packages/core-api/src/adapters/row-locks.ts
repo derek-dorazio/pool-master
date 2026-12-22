@@ -211,6 +211,16 @@ export class RowLocks {
   }
 
   /**
+   * Several sport events' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportEvent`
+   * takes one (#3555): a unit that writes many events' values at once, such as the slot
+   * tiebreaker refresh, takes them all before it reads, as `contestsAtOnce` takes contests.
+   */
+  async sportEventsAtOnce(sportEventIds: readonly string[]): Promise<void> {
+    if (sportEventIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "sport_events" WHERE id = ANY(${[...sportEventIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+  }
+
+  /**
    * The sport league's row, `FOR NO KEY UPDATE`: an edit of the profiles its Clutch Card offer reads
    * (#3520). It waits for a player-pick contest being created (`sportLeagueForClutchCardCreate`),
    * and leaves events, cups and other rows pointing at the league free to be written. Taken before

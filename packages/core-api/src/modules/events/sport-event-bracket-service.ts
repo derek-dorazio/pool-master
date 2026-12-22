@@ -37,6 +37,7 @@ import type {
   AdminOverrideRepository,
   HeldBracket,
   SlotTiebreakerRepository,
+  SportEventLocks,
   SportEventRoundMatchGameRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -392,6 +393,8 @@ export interface SportEventBracketServiceDeps {
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   field: SportEventParticipantRepository;
   matches: SportEventRoundMatchRepository;
+  /** The event's row lock, taken before a bracket load or added rounds read the Games (#3555). */
+  eventLocks: Pick<SportEventLocks, 'lockEvent'>;
   /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
   seats: Pick<BracketSeatRepository, 'findSeatsForEvent'>;
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
@@ -465,6 +468,9 @@ export class SportEventBracketService {
    */
   async loadBracket(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<LoadedBracket> {
     const matches = 'providerCode' in load ? load.matches : load;
+    // The event's row first (#3555): a slot's tiebreaker write takes it before it reads the slots,
+    // so the Games read and replaced here and the Game a slot names take turns.
+    await this.deps.eventLocks.lockEvent(sportEventId);
     const event = await this.requireBracketEvent(sportEventId);
     this.assertPairingsEditable(event);
     const [rounds, field] = await Promise.all([
@@ -550,6 +556,8 @@ export class SportEventBracketService {
    */
   async addRoundMatches(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<SportEventRoundMatch[]> {
     const matches = 'providerCode' in load ? load.matches : load;
+    // The event's row first, as `loadBracket` takes it (#3555).
+    await this.deps.eventLocks.lockEvent(sportEventId);
     const event = await this.requireBracketEvent(sportEventId);
     const [rounds, field, stored] = await Promise.all([
       this.deps.rounds.findBySportEvent(sportEventId),
