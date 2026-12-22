@@ -1,4 +1,5 @@
 import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
@@ -228,7 +229,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     });
     const a = task();
     const b = task();
-    const invitations = new InvitationService({ now: () => new Date(),
+    const invitations = calledVia(new InvitationService({ now: () => new Date(),
       invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
       memberships: a.memberships,
       leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
@@ -239,7 +240,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
       squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
       email: emailServiceInto(),
       invitationEmails: new PrismaInvitationEmailTransaction(getAppPrisma()),
-    });
+    }), viaMemberRequest);
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
     await request(() => b.memberships.inactivate(row.id));

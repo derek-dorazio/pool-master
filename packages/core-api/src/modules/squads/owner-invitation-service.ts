@@ -160,7 +160,7 @@ export class SquadOwnerInvitationService {
     // account is seated first and its invitation written already accepted, in one write (#2685:
     // writing it pending and then accepting it put the route over the per-request query budget).
     const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
-    const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
+    const { invitation } = await this.membershipTransaction.run(async (repos) => {
       // An existing account is seated now, so the league's row lock comes first: of the same
       // invitation sent twice at once, the second waits here, then finds the account a member in
       // `provisionOwnerOnSquad` and is refused as a repeat is (#2896). An address with no account
@@ -240,7 +240,7 @@ export class SquadOwnerInvitationService {
     // One transaction, so a failure part way never leaves the outgoing owner removed with no
     // invitation for their replacement, or the team inactive while it is being handed on.
     const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
-    const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
+    const { invitation } = await this.membershipTransaction.run(async (repos) => {
       // Takes the league's row lock first, so a replacement already under way commits before this
       // one reads on.
       await requireCommissionerLeft({
@@ -503,7 +503,7 @@ export class SquadOwnerInvitationService {
     // (`provisionOwnerOnSquad`), not read here first as well (#2926).
     // One transaction, so the user is seated on the team exactly when the invitation is accepted.
     const followUps = await this.joinFollowUps(invitation.leagueId, userId);
-    const { accepted, joined } = await this.membershipTransaction.run(async (repos) => {
+    const { accepted } = await this.membershipTransaction.run(async (repos) => {
       // The league's row lock first, then the invitation read again behind it: of the same accept
       // sent twice at once, both passed the pending check above, and the second waits here and
       // finds the invitation accepted, as an accept sent again afterwards does (#2926).
@@ -583,7 +583,6 @@ export class SquadOwnerInvitationService {
     }
   }
 
-  /** Seats `userId` on the squad, bringing them into the league; returns their league membership. */
   /**
    * A join's follow-ups (#3446), collected before its write: the commissioners' at-once email, for
    * the transaction to write once it knows the account joined. None when no account joins.
@@ -592,6 +591,7 @@ export class SquadOwnerInvitationService {
     return this.domainEvents.collectEach(userId === undefined ? [] : [{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId, userId }], (event) => event.userId);
   }
 
+  /** Seats `userId` on the squad, bringing them into the league; returns their league membership. */
   private async provisionOwnerOnSquad(
     repos: MembershipRepositories,
     leagueId: string,

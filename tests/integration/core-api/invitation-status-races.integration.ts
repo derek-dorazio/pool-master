@@ -9,6 +9,7 @@
  * the invitation while the other runs to the end, which is the window an unguarded write loses.
  */
 import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -134,7 +135,7 @@ async function ownerInvitation(leagueId: string, squadId: string, invitedBy: str
 
 function leagueInvitationService(invitations: PrismaLeagueInvitationRepository = new PrismaLeagueInvitationRepository(getAppPrisma())): InvitationService {
   const prisma = getAppPrisma();
-  return new InvitationService({ now: () => new Date(),
+  return calledVia(new InvitationService({ now: () => new Date(),
     invitations,
     memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
@@ -146,7 +147,7 @@ function leagueInvitationService(invitations: PrismaLeagueInvitationRepository =
     email: emailServiceInto(),
     invitationEmails: new PrismaInvitationEmailTransaction(prisma),
     appBaseUrl: 'https://app.example.test',
-  });
+  }), viaMemberRequest);
 }
 
 function ownerInvitationService(overrides: {
@@ -154,7 +155,7 @@ function ownerInvitationService(overrides: {
   membershipTransaction?: MembershipTransaction;
 } = {}): SquadOwnerInvitationService {
   const prisma = getAppPrisma();
-  return new SquadOwnerInvitationService({ now: () => new Date(),
+  return calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
     squadOwnerInvitations: overrides.invitations ?? new PrismaSquadOwnerInvitationRepository(prisma),
     leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
@@ -165,7 +166,7 @@ function ownerInvitationService(overrides: {
     membershipTransaction: overrides.membershipTransaction ?? new PrismaMembershipTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',
-  });
+  }), viaMemberRequest);
 }
 
 const activeLeagueMembers = (leagueId: string, userId: string) =>
