@@ -431,17 +431,17 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
   });
 
   /** A synced event whose feed sends Rory's round 1, with the root admin's PATCH of that round and the override actions. */
-  async function syncedRound(name: string) {
-    const { event, rory } = await createField(name, 1, false);
+  async function syncedRound(name: string, rounds = 1) {
+    const { event, rory } = await createField(name, rounds, false);
     const prisma = getPrisma();
     await prisma.participantProviderMapping.create({
       data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
     });
-    /** One score sync sending Rory's finished round. */
-    const tick = (strokes: number, scoreToPar: number) => publishLinked({
+    /** One score sync sending Rory's finished round 1, and any later rounds given. */
+    const tick = (strokes: number, scoreToPar: number, later: ReadonlyArray<{ round: number; strokes: number; scoreToPar: number }> = []) => publishLinked({
       category: 'GOLF',
       externalEventId: event.externalId,
-      rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' }],
+      rounds: [{ round: 1, strokes, scoreToPar }, ...later].map((round) => ({ participantExternalId: 'ext-rory', ...round, thru: 18, status: 'FINISHED' as const })),
     }, { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
     const admin = await createTestUser({ isRootAdmin: true });
     const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`, headers: admin.headers, payload });
@@ -512,6 +512,17 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     } finally {
       await selectSyncProvider(getPrisma(), event.sportLeagueId, null);
     }
+  });
+
+  it('totals a golfer the feed names from the round a correction holds, not the feed\'s, with the feed\'s other rounds', async () => {
+    const { rory, tick, patch } = await syncedRound('round-held-standing', 2);
+    await tick(70, -2);
+    expect((await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' })).statusCode).toBe(200);
+
+    await tick(71, -1, [{ round: 2, strokes: 68, scoreToPar: -4 }]);
+
+    await expect(getPrisma().sportEventParticipantStanding.findUniqueOrThrow({ where: { sportEventParticipantId: rory.sep.id } }))
+      .resolves.toMatchObject({ total: 69 + 68, scoreToPar: -3 - 4 });
   });
 
   it('keeps a kept correction\'s round while the feed sends the value it was kept against, and opens and flags it again, still held, when the feed sends a new value', async () => {
