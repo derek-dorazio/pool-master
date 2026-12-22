@@ -5,13 +5,13 @@
 import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository } from '@poolmaster/shared/db';
 import {
   AdminOverrideStatus,
-  AdminOverrideSubject,
   type AdminOverrideCloseReason,
   type AdminOverrideFact,
   type AdminOverrideKey,
   type AdminOverrideStoredValue,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
+import { factAt } from './standing-overrides';
 
 type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
 
@@ -39,11 +39,10 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
     const { subject } = entry;
     const opened: StandingAdminOverride = {
       id: `override-${String(this.rows.length + this.closed.length + 1)}`,
-      fact: subject.fact,
+      ...factAt(subject.fact, { sportEventId: this.eventOf(subject.subjectId), sportEventParticipantId: subject.subjectId }),
       kind: entry.kind,
       status: AdminOverrideStatus.OPEN,
       subjectId: subject.subjectId,
-      where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: this.eventOf(subject.subjectId), sportEventParticipantId: subject.subjectId },
       enteredByUserId: entry.enteredByUserId,
       enteredAt: entry.enteredAt,
       note: entry.note,
