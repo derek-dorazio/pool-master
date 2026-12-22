@@ -1,4 +1,5 @@
-import { type SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { EmailConfigSchema } from '@poolmaster/shared/dto';
 import {
   EMAIL_SETTINGS,
@@ -13,6 +14,7 @@ import {
   readMailDeliveryConfig,
   readSesEventsTopicArn,
 } from '../../../packages/core-api/src/modules/email';
+import { TRANSPORT_SEND_LIMIT_MS } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { fakeLogger } from '../../support/fake-logger';
 import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
@@ -398,6 +400,33 @@ describe('SMTP mail delivery provider', () => {
 
     await expect(provider.send(message)).rejects.toMatchObject({ cause: refusal });
     await expect(provider.send(message)).rejects.toBeInstanceOf(MailDeliveryError);
+  });
+
+  it('builds its own SES client with one attempt and connection and request limits inside the send limit, so a timed-out send is never retried inside one try', async () => {
+    const provider = new SesMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses', AWS_ACCESS_KEY_ID: 'key', AWS_SECRET_ACCESS_KEY: 'secret' }));
+    const client = provider['client'];
+    if (!(client instanceof SESv2Client)) throw new Error('expected the provider to build its own SES client');
+
+    expect(await client.config.maxAttempts()).toBe(1);
+    // The request handler resolves its options on its first request: one cut off before it is sent.
+    await expect(client.send(new SendEmailCommand({ Content: {} }), { abortSignal: AbortSignal.abort() })).rejects.toThrow();
+    const handler = client.config.requestHandler;
+    if (!(handler instanceof NodeHttpHandler)) throw new Error('expected the SES client to use the Node request handler');
+    const limits = handler.httpHandlerConfigs();
+    expect(limits.connectionTimeout).toBeGreaterThan(0);
+    expect(limits.connectionTimeout).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+    expect(limits.requestTimeout).toBeGreaterThan(0);
+    expect(limits.requestTimeout).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+  });
+
+  it('builds its own SMTP transport with connection, greeting and socket limits inside the send limit, since nodemailer takes no abort signal', () => {
+    const provider = new SmtpMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }));
+    const options = provider['transport'].options as SMTPTransport.Options;
+
+    for (const limit of [options.connectionTimeout, options.greetingTimeout, options.socketTimeout]) {
+      expect(limit).toBeGreaterThan(0);
+      expect(limit).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+    }
   });
 
   it('refuses a provider built without its own settings', () => {
