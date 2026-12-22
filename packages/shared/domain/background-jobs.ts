@@ -130,7 +130,6 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: BackgroundJobKind.EMAIL,
-  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.SETTLE_CONTEST]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: BackgroundJobKind.SETTLEMENT,
@@ -194,7 +193,6 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: false,
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: false,
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: false,
-  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: false,
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: false,
   [BackgroundJobType.SETTLE_CONTEST]: false,
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: false,
@@ -261,7 +259,6 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
-  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // A settle is queued once, by the slot or game it settles.
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.SETTLE_CONTEST]: BackgroundJobFinalFailure.NEEDS_ADMIN,

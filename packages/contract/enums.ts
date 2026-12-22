@@ -3324,7 +3324,6 @@ export const EmailTemplateKey = {
   /** A league's Premium preview period ends in 30, 7 or 1 days, for its commissioners (#986). */
   LEAGUE_PLAN_PREVIEW_ENDING: 'LEAGUE_PLAN_PREVIEW_ENDING',
   /** A postponement took a live contest back to open before the event's new start, for the league (#1808). */
-  CONTEST_REOPENED: 'CONTEST_REOPENED',
   /** A root admin re-settled a slot of a contest after a result was corrected, for the league's commissioners (18.B). */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
   /** A correction re-settled a slot by itself, or could not, for the root admins (#3060). */
@@ -3434,8 +3433,6 @@ export const BackgroundJobType = {
   CONTEST_SETTLED_EMAILS: 'CONTEST_SETTLED_EMAILS',
   /** Queues "New date" or "Event cancelled" (C6, C7) to the league of one contest on the event (#1458). */
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
-  /** Queues "Event postponed, picks are open again" to the league of one contest a postponement took back to open (#1808, #1910). */
-  CONTEST_REOPENED_EMAILS: 'CONTEST_REOPENED_EMAILS',
   /** Queues a settle job for each contest covering one Season slot that just completed or was cancelled (18.A). */
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
   /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */

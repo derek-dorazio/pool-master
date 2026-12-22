@@ -16,7 +16,6 @@ export const JOB_COMMITS_EACH_WRITE = {
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: false,
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: false,
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: false,
-  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: false,
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: false,
   [BackgroundJobType.SETTLE_CONTEST]: false,
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: false,
