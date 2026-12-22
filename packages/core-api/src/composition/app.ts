@@ -881,6 +881,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     registry,
     schedule: ingestionConfigService,
     documents: adapters.providerDocuments,
+    failedJobs: adapters.backgroundJobs,
     findings: syncFindings,
     logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
