@@ -23,7 +23,7 @@ import {
   SportLeagueSyncMode,
   type SportLeagueSyncProvider,
   SportLeagueSyncOffReason,
-  syncProviderOf, ProviderCode } from '@poolmaster/shared/domain';
+  syncProviderOf, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportEventPageFacts, SportEventPageFieldRow, SportLeagueEventFacts, SportLeaguePageEvent, SportLeaguePageLeague, SportLeaguePageParticipant, SportLeaguePageReader, SportLeaguePageRun } from '@poolmaster/shared/db';
 import {
   SportEventOverviewDtoSchema,
@@ -72,7 +72,7 @@ function pageEvent(overrides: Partial<SportLeaguePageEvent> = {}): SportLeaguePa
   return {
     id: 'e1', name: 'Opening Day', weekName: null, sportLeagueSeasonId: '6e1d2c3b-4a5f-4e6d-8c7b-9a0b1c2d3e4f', startDate: at('2027-04-20T17:00:00.000Z'), endDate: null,
     status: SportEventStatus.DRAFT, isTestData: false, releasedAt: null, lastReleaseCheck: null,
-    slots: [{ startsAt: at('2027-04-20T17:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED, isTestData: false }],
+    slots: [{ startsAt: at('2027-04-20T17:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.SCHEDULED, isTestData: false }],
     ...overrides,
   };
 }
@@ -227,8 +227,8 @@ describe('buildSportLeagueEvents', () => {
   });
 
   it('plans a draft whose first slot already started for its next slot to start less the window, and gives one with no slot ahead no date (#2049)', () => {
-    const started = { startsAt: at('2027-04-14T17:00:00.000Z'), status: SeasonSlotStatus.COMPLETED, isTestData: false };
-    const later = { startsAt: at('2027-04-25T17:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED, isTestData: false };
+    const started = { startsAt: at('2027-04-14T17:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.COMPLETED, isTestData: false };
+    const later = { startsAt: at('2027-04-25T17:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, status: SeasonSlotStatus.SCHEDULED, isTestData: false };
     const [withLater, allStarted] = buildSportLeagueEvents(eventFacts({
       events: [pageEvent({ slots: [started, later] }), pageEvent({ id: 'e2', slots: [started] })],
     }), NOW);

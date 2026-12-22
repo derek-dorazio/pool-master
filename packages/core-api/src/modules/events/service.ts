@@ -677,7 +677,7 @@ export class SportEventService {
         if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.set(slot.seasonSlotId, { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId });
         // A slot with a placed Game is dated from its Games alone (#2689, `SeasonSlotDatesService`).
         if (change?.kind === 'MOVE' && !slot.datedByGames) {
-          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
+          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt });
           // Its locks and tiebreakers follow the new dates (#3078).
           if (slot.sportEventId !== null) rescheduledEvents.add(slot.sportEventId);
         }

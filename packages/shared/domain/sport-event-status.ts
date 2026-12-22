@@ -1,4 +1,4 @@
-import { SeasonSlotStatus, SportEventStatus } from '@poolmaster/contract';
+import { SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -67,12 +67,20 @@ export function hasSportEventStarted(
   return startsAt <= now.getTime();
 }
 
-/** A Season slot as the "has it started" rule reads it: its status (only to leave out a cancelled one), its posted start (null before the sync places one), and whether it is test data. */
+/** A Season slot as the "has it started" rule reads it: its status, its posted start (null before the sync places one) and how precise it is, and whether it is test data. */
 export interface SeasonSlotStartTiming {
   status: SeasonSlotStatus;
   startsAt: Date | null;
+  startsAtPrecision: StartPrecision | null;
   isTestData: boolean;
 }
+
+/**
+ * The slot statuses that say a slot with a day-only start has started (#3097): its Matches are
+ * under way or over. A day with no time is a missing time (Derek 12-22, #3260), so the day alone
+ * never starts a slot; until a time arrives from the feed or a root admin, its play does.
+ */
+export const DAY_ONLY_SLOT_STARTED_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
 
 /**
  * The one rule for whether a Season slot has started (#2013, #2049, #3010), which a contest's
@@ -80,7 +88,9 @@ export interface SeasonSlotStartTiming {
  * start. A synced slot has started once, not cancelled, its posted start (`startsAt`, its first
  * game's scheduled start) has passed, however late the feed is; the feed's status never decides
  * it, so a slot the feed calls under way early has not started until its posted start. One with no
- * posted start yet is not scheduled, so it has not. The feed keeps `startsAt` current while a game
+ * posted start yet is not scheduled, so it has not. A posted start that is a day only (#3097) is a
+ * missing time: the day never starts the slot; it has started once its play is under way or over
+ * (`DAY_ONLY_SLOT_STARTED_STATUSES`), until a time arrives. The feed keeps `startsAt` current while a game
  * moves before it starts. A test slot is never scheduled by the sync and a root admin moves its
  * event by hand, so it goes by its event's timing. The reads that pick rows by it use the same rule
  * as Prisma filters (`prisma-season-slot-started.ts`).
@@ -92,6 +102,8 @@ export function hasSeasonSlotStarted(
 ): boolean {
   if (slot.isTestData) return hasSportEventStarted(event, now);
   if (slot.status === SeasonSlotStatus.CANCELLED || slot.startsAt === null) return false;
+  // A day-only start is a missing time (#3097): only the slot's own play starts it.
+  if (slot.startsAtPrecision === StartPrecision.DATE) return DAY_ONLY_SLOT_STARTED_STATUSES.includes(slot.status);
   return slot.startsAt.getTime() <= now.getTime();
 }
 

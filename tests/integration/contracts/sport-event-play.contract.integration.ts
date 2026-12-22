@@ -477,7 +477,7 @@ describeRepositoryContract<SportEventsWorld>(
         const [held] = (await w.events.findSlots([holder])).get(holder) ?? [];
         await w.seasonSlots.recordSyncedSlots({
           eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: held.id }],
-          slotDates: [{ seasonSlotId: free, startsAt: at(15), endsAt: at(16) }],
+          slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16) }],
           confirmedWindows: [],
         });
         const slots = await w.events.findSlots([event, holder]);

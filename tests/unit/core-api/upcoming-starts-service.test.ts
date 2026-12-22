@@ -21,7 +21,7 @@ const slotView = (overrides: Partial<UpcomingStartSlotView>): UpcomingStartSlotV
   name: 'Open',
   slotKind: SlotKind.TOURNAMENT,
   weekNumber: null,
-  startsAt: at(2 * HOUR),
+  startsAt: at(2 * HOUR), startsAtPrecision: StartPrecision.DATE_TIME,
   status: SeasonSlotStatus.SCHEDULED,
   event: { id: '00000000-0000-4000-8000-000000000003', name: { name: 'The Open', weekName: null }, status: SportEventStatus.SCHEDULED },
   placedByWindow: false,

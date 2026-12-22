@@ -63,7 +63,7 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
     endDate: new Date(Math.max(...times)),
     // A bracket game's place is the vendor's postseason round, First Four included; an undated game has no place in time yet.
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
-      ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]
+      ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date), precision: StartPrecision.DATE_TIME }]
       : []))).concat(listedPlays),
     teams: teamsNamedBy([...games.flatMap((game) => [game.home_team?.id, game.away_team?.id]), ...listed.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])]),
   };
@@ -95,7 +95,7 @@ function toNcaaListedGamePlays(league: NcaaTournamentLeague, games: readonly Nca
     const name = listedGameName(game);
     const startsAt = new Date(required(game.date, path, name, 'date'));
     const teams = listedTeamIds(league, game);
-    return teams === null ? [] : [{ place: null, startsAt, endsAt: startsAt, teams: [teams.homeExternalId, teams.awayExternalId], gameIds: [String(required(game.id, path, name, 'id'))] }];
+    return teams === null ? [] : [{ place: null, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: startsAt, teams: [teams.homeExternalId, teams.awayExternalId], gameIds: [String(required(game.id, path, name, 'id'))] }];
   });
 }
 

@@ -7,7 +7,7 @@
  * else is.
  */
 import { expect } from '@jest/globals';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -90,7 +90,7 @@ describe('the first-game read', () => {
     expect(await finding()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN, seasonSlotId: weeks[2027].get(1), providerId: null }]);
 
     const opener = new Date(new Date('2027-01-01T00:00:00Z').getTime() + 10 * DAY);
-    listed = [{ providerGameId: '1', startsAt: opener, completed: true, teams: ['home', 'away'] }];
+    listed = [{ providerGameId: '1', startsAt: opener, startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['home', 'away'] }];
     await expect(read.readFirstGames(league.id, mappingId ?? '')).resolves.toEqual(['RECORDED']);
     expect((await finding()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
     expect((await prisma.sportLeagueSeasonCompetition.findFirstOrThrow({ where: { sportLeagueSeasonId: current, firstGameAt: { not: null } } })).firstGameAt).toEqual(opener);

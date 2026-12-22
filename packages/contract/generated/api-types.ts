@@ -41671,7 +41671,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 1;
+            shapeVersion: 2;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -41719,6 +41719,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.
@@ -41792,6 +41797,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.
@@ -41869,6 +41879,11 @@ export interface components {
                  * @description ISO 8601 datetime string.
                  */
                 startsAt: string;
+                /**
+                 * @description DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                 * @enum {string}
+                 */
+                startsAtPrecision: "DATE" | "DATE_TIME";
                 completed: boolean;
                 /** @description The two teams by the provider's ids, home first. */
                 readonly teams: (string)[];
@@ -41880,7 +41895,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 1;
+            shapeVersion: 2;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -41928,6 +41943,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.
@@ -42088,6 +42108,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.

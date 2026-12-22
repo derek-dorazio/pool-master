@@ -49,7 +49,7 @@ export function toEplGamesEvent(sport: Sport, externalId: string, matches: reado
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
       const place = gamePlaceOf(EPL_MATCHES_ENDPOINT, match);
-      return place === null ? [] : [{ place, start: itemAt(times, index, 'match start') }];
+      return place === null ? [] : [{ place, start: itemAt(times, index, 'match start'), precision: StartPrecision.DATE_TIME }];
     })),
     teams: teamsNamedBy(matches.flatMap((match) => [match.home_team_id, match.away_team_id])),
   };

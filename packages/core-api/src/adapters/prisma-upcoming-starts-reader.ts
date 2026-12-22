@@ -44,6 +44,7 @@ const GAME_SELECT = {
 const SLOT_SELECT = {
   id: true,
   startsAt: true,
+  startsAtPrecision: true,
   status: true,
   definition: {
     select: {
@@ -145,6 +146,7 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
         slotKind: definition.slotKind,
         weekNumber: definition.weekNumber,
         startsAt: slot.startsAt,
+        startsAtPrecision: slot.startsAtPrecision,
         status: slot.status,
         event: event === null ? null : { id: event.id, name: eventNameIn(names, event.id), status: event.status },
         placedByWindow: selectedMappings.some((mapping) => placesByWindow(mapping.matchType)),

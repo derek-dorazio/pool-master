@@ -54,7 +54,7 @@ const EVENT_SELECT = {
   autoReleaseCheckedAt: true, autoReleaseOutcome: true, autoReleaseFailedChecks: true,
   // Its slots' timing: a draft's planned release is its next slot to start less the window
   // (#2049), and a test event is one on a test slot (#2004).
-  slots: { select: { seasonSlot: { select: { startsAt: true, status: true, isTestData: true } } } },
+  slots: { select: { seasonSlot: { select: { startsAt: true, startsAtPrecision: true, status: true, isTestData: true } } } },
 } as const;
 
 export class PrismaSportLeaguePageReader implements SportLeaguePageReader {

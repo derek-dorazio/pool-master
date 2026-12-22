@@ -1011,6 +1011,13 @@ posted start, so the same check watches the starts themselves, under the same ru
   after the end of its contest's last completed slot once no other covered slot with a start is still
   to play. A contest still playing an earlier round, or that has completed none, says nothing: no
   date is guessed.
+  A slot whose posted start is a day only (`startsAtPrecision` `DATE`, #3097: every Game it holds
+  came without a time, or a field event's feed sends only its first day) is missing its time too:
+  it is read with that day (`dayOnlyStart`) and raised 48 hours (`START_WATCH_HORIZON_MS`) before
+  it. Such a slot never starts by the clock (`hasSeasonSlotStarted`): it locks at its lock
+  profile's fallback time that day, and starts once its own status moves to under way or completed.
+  Until a root admin can fill a slot's start (#3498), a golf or race event with only a day goes
+  under way on the feed's status.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to

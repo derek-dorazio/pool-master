@@ -98,7 +98,7 @@ async function startTestSlotNow(tx: RepositoryTransactionClient, seasonSlotId: s
   if (slot === null) return;
   const { eventSlot } = slot;
   if (eventSlot === null) return;
-  await updateSeasonSlotsWhere(tx, { id: seasonSlotId, startsAt: { gt: startsNow } }, { startsAt: startsNow });
+  await updateSeasonSlotsWhere(tx, { id: seasonSlotId, startsAt: { gt: startsNow } }, { startsAt: startsNow, startsAtPrecision: PrismaStartPrecision.DATE_TIME });
   const matches = eventSlot.rounds.flatMap((round) => round.matches);
   const first = firstKickoffAhead([...matches, ...eventSlot.games], startsNow);
   if (first === null) return;

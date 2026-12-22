@@ -10,6 +10,7 @@ import type {
   ContestStatus,
   LockProfile,
   LockTime,
+  StartPrecision,
   StartWithPrecision,
   TierSetKind,
   SeasonSlotStartTiming,
@@ -1571,9 +1572,12 @@ export interface EventSlotKickoffs {
   sportEventId: string;
   seasonSlotId: string;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. */
+  startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
   status: SeasonSlotStatus;
-  kickoffs: readonly (Date | null)[];
+  /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
+  kickoffs: readonly (StartWithPrecision | null)[];
 }
 
 /** What a lock is worked out by for an event (`findEventLockRule`): its sport league's time zone and lock profile. */
@@ -1594,6 +1598,8 @@ export interface EventLockSlot {
   seasonSlotId: string;
   status: SeasonSlotStatus;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. A day-only start locks by the profile's fallback. */
+  startsAtPrecision: StartPrecision | null;
   windowStartsAt: Date | null;
   lock: LockTime | null;
   games: readonly EventLockGame[];
@@ -1622,7 +1628,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }

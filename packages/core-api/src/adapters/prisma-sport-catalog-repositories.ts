@@ -339,7 +339,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 }
 
 /** What the one "has this slot started" rule (`hasSeasonSlotStarted`) reads of a Season slot. */
-const SLOT_START_TIMING_SELECT = { startsAt: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+const SLOT_START_TIMING_SELECT = { startsAt: true, startsAtPrecision: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 /** What a non-root-admin list reads (#431): DRAFT events are the root admin's alone. */
 const RELEASED_ONLY: Prisma.SportEventWhereInput = { NOT: { status: SportEventStatus.DRAFT } };

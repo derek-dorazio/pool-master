@@ -259,6 +259,20 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
     expect(statements).toHaveLength(1);
   });
 
+  it('leaves out a slot whose start came as a day only that has passed while its status is still scheduled, and counts it once its status says it is under way', async () => {
+    const prisma = getPrisma();
+    const league = await syncedLeague();
+    const day = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate()));
+    const tournament = await linkedEventStarting(league, at(-3 * HOUR), at(2 * 24 * HOUR));
+    const seasonSlotId = await seasonSlotOf(tournament);
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(2 * 24 * HOUR) });
+
+    await expect(read([league])).resolves.toEqual([]);
+
+    await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.IN_PROGRESS, (await createTestUser({ isRootAdmin: true })).user.id);
+    await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: day }]);
+  });
+
   it('reads nothing, sending no statement, when the check names no league', async () => {
     const { result, statements } = await recordStatements(() => read([]));
 
@@ -1128,10 +1142,25 @@ describe('the covered Season slots with no posted start (#3064)', () => {
     expect(slots).toEqual([{
       sportLeagueId: league.sportLeagueId,
       seasonSlotId: roundTwo,
+      dayOnlyStart: null,
       windowStartsAt: null,
       coveringContests: [{ earlierSlots: [{ status: SeasonSlotStatus.COMPLETED, startsAt: at(-30 * HOUR), endsAt: at(-26 * HOUR) }] }],
     }]);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutStart' })))).resolves.toEqual([]);
+  });
+
+  it('reads a covered slot whose start came as a day only, with that day, as a slot still missing its time', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const day = new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate() + 3));
+    const tournament = await linkedEventStarting(league, at(3 * 24 * HOUR), at(4 * 24 * HOUR));
+    const seasonSlotId = await seasonSlotOf(tournament);
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(4 * 24 * HOUR) });
+    await contestOver([tournament.id]);
+
+    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findCoveredSlotsWithoutStart({ leagues: [league] });
+
+    expect(slots).toEqual([{ sportLeagueId: league.sportLeagueId, seasonSlotId, dayOnlyStart: day, windowStartsAt: null, coveringContests: [{ earlierSlots: [] }] }]);
   });
 
   it('reads nothing, sending no statement, when the tick names no league', async () => {

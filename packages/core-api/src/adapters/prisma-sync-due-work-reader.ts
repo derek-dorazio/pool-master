@@ -152,12 +152,15 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
         isTestData: false,
         status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
-        startsAt: null,
+        // No posted start, or one that is a day only: a missing time (#3097).
+        OR: [{ startsAt: null }, { startsAtPrecision: StartPrecision.DATE }],
         contestSlots: { some: { contest: ACTIVE_CONTEST } },
       },
       select: {
         id: true,
         sportLeagueId: true,
+        startsAt: true,
+        startsAtPrecision: true,
         windowStartsAt: true,
         contestSlots: {
           where: { contest: ACTIVE_CONTEST },
@@ -172,6 +175,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportLeagueId: slot.sportLeagueId,
       seasonSlotId: slot.id,
       windowStartsAt: slot.windowStartsAt,
+      dayOnlyStart: slot.startsAtPrecision === StartPrecision.DATE ? slot.startsAt : null,
       coveringContests: slot.contestSlots.map(({ contest }) => {
         const played = inPlayOrder(contest.seasonSlots);
         const place = played.findIndex(({ seasonSlot }) => seasonSlot.id === slot.id);

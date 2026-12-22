@@ -46,7 +46,7 @@ function toNflGamesEvent(sport: Sport, externalId: string, games: readonly NflGa
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const place = gamePlaceOf(NFL_GAMES_ENDPOINT, game);
-      return place === null ? [] : [{ place, start: itemAt(times, index, 'game start') }];
+      return place === null ? [] : [{ place, start: itemAt(times, index, 'game start'), precision: StartPrecision.DATE_TIME }];
     })),
     teams: teamsNamedBy(games.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])),
   };

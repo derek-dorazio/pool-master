@@ -60,7 +60,7 @@ export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: 
         ? [unplacedPlayOf(match, new Date(itemAt(times, index, 'match start')))] : [])),
       ...slotPlaysOf(matches.flatMap((match, index) => {
         const place = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
-        return place === null ? [] : [{ place, start: itemAt(times, index, 'match start') }];
+        return place === null ? [] : [{ place, start: itemAt(times, index, 'match start'), precision: StartPrecision.DATE_TIME }];
       })),
     ].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime()),
     teams: teamsNamedBy(matches.flatMap((match) => [match.home_team?.id, match.away_team?.id])),
@@ -73,6 +73,7 @@ function unplacedPlayOf(match: FifaMatch, startsAt: Date): ProviderSlotPlay {
   return {
     place: null,
     startsAt,
+    startsAtPrecision: StartPrecision.DATE_TIME,
     endsAt: startsAt,
     teams: [
       participantFeedId(required(match.home_team?.id, path, matchName(match), 'home team id')),

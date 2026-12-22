@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 /**
  * A league fed by loaded documents, with no vendor (test code, #3282): the LPGA Tour, which no
  * licensed feed serves, switched on and synced from a league of the provider that takes documents.
@@ -7,6 +8,7 @@
  * every row, and must never be asked for anything. See `season.season.ts` for what the suite
  * proves and `README.md` for how a run is built.
  */
+import { PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import {
   createProviderLeague,
   getContestLeaderboard,
@@ -79,18 +81,18 @@ test('a league with no licensed feed is set up, entered, played and settled from
   const { syncs } = await must(listSportLeagueSyncs({ client: run.admin, path: { sportLeagueId: league.id } }), 'Read the league\'s Syncs rows');
   expect(syncs.map((sync) => [sync.mode, sync.action])).toEqual(syncs.map(() => ['ON_LOAD', 'LOAD_DOCUMENT']));
 
-  const source = { shapeVersion: 1, providerCode: provider.code, providerLeagueCode: PROVIDER_LEAGUE_CODE } as const;
+  const source = { providerCode: provider.code, providerLeagueCode: PROVIDER_LEAGUE_CODE } as const;
   const tournamentAt = (start: Date) => {
     const startDate = start.toISOString();
     const endDate = new Date(start.getTime() + 2 * HOUR_MS).toISOString();
-    return { idKind: 'EVENT' as const, externalId: TOURNAMENT_ID, name: 'Season Suite Open', startDate, endDate, rounds: ROUNDS.length, providerSlots: [{ place: { matchType: 'PROVIDER_CODE' as const, code: slot.key }, startsAt: startDate, endsAt: endDate }] };
+    return { idKind: 'EVENT' as const, externalId: TOURNAMENT_ID, name: 'Season Suite Open', startDate, endDate, rounds: ROUNDS.length, providerSlots: [{ place: { matchType: 'PROVIDER_CODE' as const, code: slot.key }, startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }] };
   };
   const loadTournament = async (start: Date) => {
     const tournament = tournamentAt(start);
-    await load({ ...source, kind: 'EVENTS', providerSeasonId: String(year), events: [tournament] }, 'Load the Season\'s events');
+    await load({ ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: String(year), events: [tournament] }, 'Load the Season\'s events');
     // An event the sync could not place would show here, before the field is refused for want of it.
     expect((await openFindings(admin)).map((finding) => finding.kind)).toEqual([]);
-    await load({ ...source, kind: 'FIELD', eventReadId: TOURNAMENT_ID, event: { ...tournament, participants: GOLFERS.map((golfer) => ({ ...golfer, name: `${golfer.firstName} ${golfer.lastName}` })) } }, 'Load the tournament\'s field');
+    await load({ ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: TOURNAMENT_ID, event: { ...tournament, participants: GOLFERS.map((golfer) => ({ ...golfer, name: `${golfer.firstName} ${golfer.lastName}` })) } }, 'Load the tournament\'s field');
   };
 
   // A Season made on a provider whose syncs start on load queues no events sync and raises no
@@ -124,7 +126,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
   // The next documents bring the tournament forward to now, as a tournament moved earlier would be, then state it played and final.
   await loadTournament(new Date(Date.now() - 60_000));
   const scores: DocumentBody = {
-    ...source, kind: 'SCORES', eventReadId: TOURNAMENT_ID,
+    ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES, kind: 'SCORES', eventReadId: TOURNAMENT_ID,
     scores: {
       category: 'GOLF', externalEventId: TOURNAMENT_ID, final: true,
       rounds: GOLFERS.flatMap((golfer, index) => ROUNDS.map((round) => ({ participantExternalId: golfer.externalId, round, strokes: strokesOf(index), scoreToPar: strokesOf(index) - PAR, thru: 18, status: 'FINISHED' as const }))),
