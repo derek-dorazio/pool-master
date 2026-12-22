@@ -159,7 +159,10 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
   /**
    * The Games of other events the feed moved into this event's Games, each with the new Game that
    * will hold the provider id its Game held at the league's mapping (#3575); none whose id the
-   * reload does not place again, since the feed no longer lists that game here.
+   * reload does not place again, since the feed no longer lists that game here. Read before the
+   * write's transaction: a feed's reload runs in the field sync's unit of work under the event's
+   * lock (#3501), and the scores write that records a move into this event takes the same lock, so
+   * no move into it is recorded between this read and the write.
    */
   private async movedInRelinks(sportEventId: string, sportLeagueProviderMappingId: string, gameIdOf: ReadonlyMap<string, string>): Promise<Array<{ id: string; movedToGameId: string }>> {
     if (gameIdOf.size === 0) return [];
