@@ -1,3 +1,4 @@
+import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
@@ -234,7 +235,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
       joins: new PrismaLeagueJoinTransaction(getAppPrisma(), a.cache, rowLocksOver(getAppPrisma())),
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      memberJoined: { tellJoined: async () => undefined },
+      domainEvents: testDomainEvents(),
       squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
       email: emailServiceInto(),
       invitationEmails: new PrismaInvitationEmailTransaction(getAppPrisma()),

@@ -8,6 +8,7 @@
  * Each case fixes the overlap rather than hoping for it: one call is held just after its read of
  * the invitation while the other runs to the end, which is the window an unguarded write loses.
  */
+import { testDomainEvents } from '../../support/domain-events';
 import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -140,7 +141,7 @@ function leagueInvitationService(invitations: PrismaLeagueInvitationRepository =
     joins: new PrismaLeagueJoinTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     contests: { findOpenByLeague: async () => [] },
-    memberJoined: { tellJoined: async () => undefined },
+    domainEvents: testDomainEvents(),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     email: emailServiceInto(),
     invitationEmails: new PrismaInvitationEmailTransaction(prisma),
@@ -160,7 +161,7 @@ function ownerInvitationService(overrides: {
     squadMemberships: new PrismaSquadMembershipRepository(prisma),
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
-    memberJoined: { tellJoined: async () => undefined },
+    domainEvents: testDomainEvents(),
     membershipTransaction: overrides.membershipTransaction ?? new PrismaMembershipTransaction(prisma, leagueMembershipCache, rowLocksOver(prisma)),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',

@@ -1,3 +1,5 @@
+import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { buildUser } from '../../factories';
 import type {
   LeagueMembershipRepository,
@@ -29,7 +31,6 @@ import { emailServiceInto } from '../../support/email-service';
 import { commissionerActor, rootAdminActor } from '../../support/squad-actors';
 
 const APP_BASE_URL = 'https://app.example.test';
-const NOBODY_TOLD = { tellJoined: async () => undefined };
 
 function createMembershipRepo(
   overrides: Partial<LeagueMembershipRepository> = {},
@@ -186,7 +187,7 @@ describe('SquadOwnerInvitationService', () => {
     });
     // #202 step 3.6 — the email lookup goes through `UserRepository.findByEmail`.
     const users = fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-2', email: 'member@example.com' }) });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = calledVia(new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: createInvitationRepo(),
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -194,9 +195,9 @@ describe('SquadOwnerInvitationService', () => {
       users,
       leagues: createLeagues(),
       email: emailServiceInto(),
-      memberJoined: NOBODY_TOLD,
+      domainEvents: testDomainEvents(),
       appBaseUrl: APP_BASE_URL,
-    }));
+    })), viaMemberRequest);
 
     await expect(service.inviteOwner({
       leagueId: 'league-1',
@@ -230,7 +231,7 @@ describe('SquadOwnerInvitationService', () => {
     const squadMembershipRepo = createSquadMembershipRepo();
     // #202 step 3.6 — the email lookup goes through `UserRepository.findByEmail`.
     const users = fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'outside@example.com' }) });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = calledVia(new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -238,9 +239,9 @@ describe('SquadOwnerInvitationService', () => {
       users,
       leagues: createLeagues(),
       email: emailServiceInto(),
-      memberJoined: NOBODY_TOLD,
+      domainEvents: testDomainEvents(),
       appBaseUrl: APP_BASE_URL,
-    }));
+    })), viaMemberRequest);
 
     const result = await service.inviteOwner({
       leagueId: 'league-1',
@@ -290,7 +291,7 @@ describe('SquadOwnerInvitationService', () => {
       ...overrides.squadMemberships,
     });
     const invitationRepo = createInvitationRepo();
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = calledVia(new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -298,9 +299,9 @@ describe('SquadOwnerInvitationService', () => {
       users: fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'returning@example.com' }) }),
       leagues: createLeagues(),
       email: emailServiceInto(),
-      memberJoined: NOBODY_TOLD,
+      domainEvents: testDomainEvents(),
       appBaseUrl: APP_BASE_URL,
-    }));
+    })), viaMemberRequest);
     const invite = () => service.inviteOwner({ leagueId: 'league-1', squadId: 'squad-1', actor: commissionerActor('user-1'), email: 'returning@example.com' });
     return { invite, invitationRepo, squadMembershipRepo };
   }
@@ -363,7 +364,7 @@ describe('SquadOwnerInvitationService', () => {
       });
       return {
         invitationRepo,
-        service: new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
+        service: calledVia(new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
           squadOwnerInvitations: invitationRepo,
           leagueMemberships: createMembershipRepo(),
           squads: createSquadRepo(),
@@ -371,9 +372,9 @@ describe('SquadOwnerInvitationService', () => {
           users: fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue(options.existingUser ?? null) }),
           leagues: createLeagues(),
           email: emailServiceInto(),
-          memberJoined: NOBODY_TOLD,
+          domainEvents: testDomainEvents(),
           appBaseUrl: APP_BASE_URL,
-        })),
+        })), viaMemberRequest),
       };
     }
 
@@ -461,7 +462,7 @@ describe('SquadOwnerInvitationService', () => {
     const membershipRepo = createMembershipRepo({
       findByLeagueAndUser: jest.fn().mockResolvedValue(null),
     });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = calledVia(new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -469,9 +470,9 @@ describe('SquadOwnerInvitationService', () => {
       users: fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) }),
       leagues: createLeagues(),
       email: emailServiceInto(),
-      memberJoined: NOBODY_TOLD,
+      domainEvents: testDomainEvents(),
       appBaseUrl: APP_BASE_URL,
-    }));
+    })), viaMemberRequest);
 
     const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
@@ -502,7 +503,7 @@ describe('SquadOwnerInvitationService', () => {
         { ...BEER_BELLIES, id: 'squad-2', name: 'Weekend Hackers', isActive: false },
       ]),
     });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = calledVia(new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: createInvitationRepo({
         findByLeague: jest.fn().mockResolvedValue([
           invitation('invite-1', 'squad-1'),
@@ -516,9 +517,9 @@ describe('SquadOwnerInvitationService', () => {
       users: fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) }),
       leagues: createLeagues(),
       email: emailServiceInto(),
-      memberJoined: NOBODY_TOLD,
+      domainEvents: testDomainEvents(),
       appBaseUrl: APP_BASE_URL,
-    }));
+    })), viaMemberRequest);
 
     const result = await service.listInvitationsForViewer('league-1', rootAdminActor('root-admin-1'));
 
@@ -545,7 +546,7 @@ describe('SquadOwnerInvitationService', () => {
         updatedAt: new Date(),
       }),
     });
-    const service = new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
+    const service = calledVia(new SquadOwnerInvitationService(passThroughMembershipTransaction({ now: () => new Date(),
       squadOwnerInvitations: createInvitationRepo(),
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
@@ -586,9 +587,9 @@ describe('SquadOwnerInvitationService', () => {
       users: fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) }),
       leagues: createLeagues(),
       email: emailServiceInto(),
-      memberJoined: NOBODY_TOLD,
+      domainEvents: testDomainEvents(),
       appBaseUrl: APP_BASE_URL,
-    }));
+    })), viaMemberRequest);
 
     await expect(service.replaceOwner({
       leagueId: 'league-1',

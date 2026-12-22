@@ -1,3 +1,4 @@
+import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import type { MembershipRepositories } from '@poolmaster/shared/db';
 import {
@@ -84,7 +85,7 @@ function ownerInvitationService() {
     squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    memberJoined: { tellJoined: async () => undefined },
+    domainEvents: testDomainEvents(),
     membershipTransaction: new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
     email: emailServiceInto(),
     appBaseUrl: 'https://app.example.test',

@@ -4,11 +4,14 @@
  * statements however many leagues are due, and each job tells its own league's commissioners once.
  */
 import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import { API_ROUTES } from '@poolmaster/shared/api-routes';
+import type { LeagueContextResponse } from '@poolmaster/shared/dto';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createMemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, deliverQueuedIntegrationEmail, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps, integrationDueSweeps } from '../helpers';
+import { buildCreateLeaguePayload, cleanupTestData, createTestUser, deliverQueuedIntegrationEmail, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationEmailOutboxDeps, integrationDueSweeps } from '../helpers';
 import { seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
@@ -78,5 +81,56 @@ describe('New member joined, the next day (#2851)', () => {
     expect(first).toMatchObject({ changedCount: 4, result: { joins: 4 } });
     expect(second).toBe(DISCARD_BACKGROUND_JOB);
     await expect(getPrisma().emailMessage.count({ where: { templateKey: 'LEAGUE_MEMBER_JOINED', leagueId: league.id } })).resolves.toBe(1);
+  });
+});
+
+describe('New member joined, at once (#3446)', () => {
+  /** A league, its commissioner, an unlimited invite link and someone about to join by it. */
+  async function leagueWithLink() {
+    const commissioner = await createTestUser({ displayName: 'At Once Commissioner' });
+    const created = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload('At Once League') });
+    expect(created.statusCode).toBe(201);
+    const leagueId = created.json<LeagueContextResponse>().league.id;
+    const link = await getPrisma().leagueInvitation.create({
+      data: { leagueId, inviteCode: `ATONCE${randomUUID().replace(/-/g, '').slice(0, 12)}`, inviteType: 'LINK', maxUses: 0, invitedBy: commissioner.user.id, expiresAt: new Date(Date.now() + 86_400_000) },
+    });
+    const joiner = await createTestUser({ displayName: 'At Once Joiner' });
+    const accept = () => getApp().inject({ method: 'POST', url: API_ROUTES.invitations.accept, headers: joiner.headers, payload: { inviteCode: link.inviteCode } });
+    return { leagueId, joiner, accept };
+  }
+  const joinedNotices = (leagueId: string) => getPrisma().emailMessage.count({ where: { leagueId, templateKey: 'LEAGUE_MEMBER_JOINED' } });
+
+  it('commits a join whose at-once email write would fail, leaving the email to a job of its own queued with the join, which sends it when it runs', async () => {
+    const { leagueId, joiner, accept } = await leagueWithLink();
+    // The outbox refuses the joined email while the join runs: a real write failure inside the join's transaction.
+    await getPrisma().$executeRawUnsafe(`ALTER TABLE email_messages ADD CONSTRAINT test_refuses_member_joined CHECK (template_key <> 'LEAGUE_MEMBER_JOINED') NOT VALID`);
+    try {
+      const joined = await accept();
+
+      expect(joined.statusCode).toBe(201);
+      await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: joiner.user.id, status: 'ACTIVE' } })).resolves.toBe(1);
+      await expect(getPrisma().backgroundJob.count({ where: { type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { path: ['leagueId'], equals: leagueId } } })).resolves.toBe(1);
+      await expect(joinedNotices(leagueId)).resolves.toBe(0);
+    } finally {
+      await getPrisma().$executeRawUnsafe('ALTER TABLE email_messages DROP CONSTRAINT IF EXISTS test_refuses_member_joined');
+    }
+
+    await drainBackgroundJobs();
+
+    await expect(joinedNotices(leagueId)).resolves.toBe(1);
+  });
+
+  it('LEAGUE_MEMBER_JOINED_EMAIL [run-twice]: a join\'s at-once email run again sends its commissioners no second email and writes nothing', async () => {
+    const { notices } = memberJoinedNotices();
+    const { leagueId, joiner, accept } = await leagueWithLink();
+    expect((await accept()).statusCode).toBe(201);
+
+    const first = await notices.tellJoined(leagueId, joiner.user.id);
+    await deliverQueuedIntegrationEmail();
+    const second = await expectSecondRunWritesNothing(() => notices.tellJoined(leagueId, joiner.user.id));
+
+    expect(first).toEqual({ changedCount: 1, result: { joins: 1 } });
+    expect(second).toBe(DISCARD_BACKGROUND_JOB);
+    await expect(joinedNotices(leagueId)).resolves.toBe(1);
   });
 });

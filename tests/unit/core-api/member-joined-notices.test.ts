@@ -5,7 +5,7 @@
  * the emails recorded.
  */
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
-import { BackgroundJobStatus, BackgroundJobType, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, LeagueMembershipStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices, MemberJoinedNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
 import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
@@ -85,7 +85,7 @@ describe('MemberJoinedNotices', () => {
     const user = world.addUser({ firstName, lastName: 'Joiner' });
     const { membership } = world.addMember({ league: options.inLeague ?? league, user });
     const joined = world.tables.memberships.patch(membership.id, { joinedAt });
-    if (options.tell ?? true) await notices().service.tellJoined(joined);
+    if (options.tell ?? true) await notices().service.tellJoined(joined.leagueId, joined.userId);
     return { user, membership: joined };
   }
 
@@ -278,13 +278,14 @@ describe('MemberJoinedNotices', () => {
   it('never tells a join twice: one told at once because an earlier join committed after it is left out of the next-day email', async () => {
     const { service, sweep } = notices();
     for (const [index, name] of ['Ann', 'Ben'].entries()) {
-      await service.tellJoined((await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { tell: false })).membership);
+      const { membership } = await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { tell: false });
+      await service.tellJoined(membership.leagueId, membership.userId);
     }
     // Dee commits and is told while Cal, who joined a moment earlier, has not committed yet.
     const dee = await join('Dee', new Date(THURSDAY_MORNING.getTime() + 3 * MINUTE), { tell: false });
-    await service.tellJoined(dee.membership);
+    await service.tellJoined(league.id, dee.user.id);
     const cal = await join('Cal', new Date(THURSDAY_MORNING.getTime() + 2 * MINUTE), { tell: false });
-    await service.tellJoined(cal.membership);
+    await service.tellJoined(league.id, cal.user.id);
 
     await sweep(FRIDAY_OVERNIGHT);
 
@@ -317,7 +318,7 @@ describe('MemberJoinedNotices', () => {
       joins.push(await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { tell: false }));
     }
 
-    for (const { membership } of joins) await service.tellJoined(membership);
+    for (const { user } of joins) await service.tellJoined(league.id, user.id);
 
     expect(joinedEmails().map((row) => row.subject)).toEqual([
       'Ann Joiner joined Office Pool',
@@ -326,17 +327,46 @@ describe('MemberJoinedNotices', () => {
     ]);
   });
 
-  it('logs and swallows a failure to tell the commissioners, as the member has already joined', async () => {
-    const { service, logger } = notices({ membersReadFails: true });
-    const { membership } = await join('Ann', THURSDAY_MORNING, { tell: false });
+  it('throws a failure to tell the commissioners at once, failing the job alone for the runner to retry, rather than swallowing it (#3446)', async () => {
+    const { service } = notices({ membersReadFails: true });
+    const { user } = await join('Ann', THURSDAY_MORNING, { tell: false });
 
-    await expect(service.tellJoined(membership)).resolves.toBeUndefined();
+    await expect(service.tellJoined(league.id, user.id)).rejects.toThrow();
 
     expect(joinedEmails()).toHaveLength(0);
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'email.memberJoined.failed' }),
-      expect.any(String),
-    );
+  });
+
+  it('tells a join at once only once when its job runs again, and leaves no row the second time', async () => {
+    const { service } = notices();
+    const { user } = await join('Ann', THURSDAY_MORNING, { tell: false });
+
+    const first = await service.tellJoined(league.id, user.id);
+    const second = await service.tellJoined(league.id, user.id);
+
+    expect(first).toEqual({ changedCount: 1, result: { joins: 1 } });
+    expect(second).toBe(DISCARD_BACKGROUND_JOB);
+    expect(joinedEmails()).toHaveLength(1);
+  });
+
+  it('leaves no row, and tells nobody twice, when its job runs only after the next day email already listed the join as not told at once', async () => {
+    const joins = [];
+    for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
+      joins.push(await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { tell: false }));
+    }
+    await notices().sweep(FRIDAY_OVERNIGHT);
+    expect(nextDayEmails()).toHaveLength(1);
+
+    await expect(notices().service.tellJoined(league.id, expectDefined(joins[0]).user.id)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(joinedEmails()).toHaveLength(1);
+  });
+
+  it('leaves no row for a joiner who left again before the job ran', async () => {
+    const { service } = notices();
+    const { user, membership } = await join('Ann', THURSDAY_MORNING, { tell: false });
+    world.tables.memberships.patch(membership.id, { status: LeagueMembershipStatus.INACTIVE });
+
+    await expect(service.tellJoined(league.id, user.id)).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(joinedEmails()).toHaveLength(0);
   });
 
   it('fails a league\'s next day job for good when its email cannot be sent, logging it, with no runner retry: the next sweep is the retry', async () => {
@@ -385,7 +415,7 @@ describe('MemberJoinedNotices', () => {
     }
     world.tables.leagues.patch(league.id, { isActive: false });
 
-    await notices().service.tellJoined(expectDefined(joins[0]).membership);
+    await notices().service.tellJoined(league.id, expectDefined(joins[0]).user.id);
     await notices().sweep(FRIDAY_OVERNIGHT);
 
     expect(joinedEmails()).toHaveLength(0);

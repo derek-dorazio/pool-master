@@ -1,4 +1,6 @@
 import type { MembershipRepositories, MembershipTransaction } from '@poolmaster/shared/db';
+import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { PrismaLeagueMembershipRepository } from './prisma-league-membership-repository';
@@ -23,13 +25,18 @@ export class PrismaMembershipTransaction implements MembershipTransaction {
     private readonly locks: RowLocks,
   ) {}
 
-  async run<T>(work: (repos: MembershipRepositories) => Promise<T>): Promise<T> {
-    const run = () => this.cache.writing(() => this.prisma.$transaction(async (tx) => work({
-      leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
-      squads: new PrismaSquadRepository(tx, this.locks),
-      squadMemberships: new PrismaSquadMembershipRepository(tx),
-      squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(tx),
-    })));
+  async run<T>(work: (repos: MembershipRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T> {
+    const run = () => this.cache.writing(() => this.prisma.$transaction(async (tx) => {
+      const result = await work({
+        leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
+        squads: new PrismaSquadRepository(tx, this.locks),
+        squadMemberships: new PrismaSquadMembershipRepository(tx),
+        squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(tx),
+      });
+      // The jobs the outcome sets off, in its transaction (#3446).
+      if (jobsOf) await insertBackgroundJobs(tx, jobsOf(result));
+      return result;
+    }));
     return forgettingReads([ReadMemoKey.leagueMembership, ReadMemoKey.squad, ReadMemoKey.squadMembership], run);
   }
 }
