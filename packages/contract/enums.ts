@@ -3403,7 +3403,6 @@ export const BackgroundJobType = {
   CONTEST_SETTLED_EMAILS: 'CONTEST_SETTLED_EMAILS',
   /** Queues "New date" or "Event cancelled" (C6, C7) to the league of one contest on the event (#1458). */
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
-  /** Queues "Event postponed, picks are open again" to the league of one contest a postponement took back to open (#1808, #1910). */
   /** Queues a settle job for each contest covering one Season slot that just completed or was cancelled (18.A). */
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
   /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */

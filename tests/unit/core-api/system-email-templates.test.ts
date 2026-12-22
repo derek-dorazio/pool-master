@@ -1072,7 +1072,7 @@ describe('the email template registry', () => {
     });
   });
 
-  it('sends every email plan feature from one template, the weekly digest sharing "Coming up soon"\'s and "Picks are open again" "New contest open"\'s, so no email feature on the Plans page switches nothing', () => {
+  it('sends every email plan feature from one template, the weekly digest sharing "Coming up soon"\'s, so no email feature on the Plans page switches nothing', () => {
     const emailFeatures = Object.values(PlanFeature).filter((feature) => PLAN_FEATURE_GROUP[feature] === PlanFeatureGroup.EMAILS);
     const sentBy = Object.entries(EMAIL_TEMPLATES)
       .filter(([key]) => key !== 'EVENT_WEEKLY_DIGEST')
