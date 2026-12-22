@@ -512,7 +512,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork });
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, routeUnitOfWork);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -1107,6 +1107,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, {
       seasonSchedule,
+      unitOfWork: routeUnitOfWork,
       findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),

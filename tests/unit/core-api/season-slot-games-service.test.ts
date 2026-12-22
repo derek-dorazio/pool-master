@@ -3,6 +3,8 @@ import { ProviderEventIdKind, ProviderSeasonType, ProviderSyncFindingKind, seaso
 import type { ProviderSyncFindingLeagueValues, SeasonSlotGameChoices } from '@poolmaster/shared/db';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { reg } from '../../support/provider-places';
+import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
+import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 
 // A root admin's confirmed games on a Season slot (#2349), with the slot and the provider's feed as
 // test fakes: what is refused, and what the answer shows.
@@ -22,8 +24,11 @@ const choicesOf = (overrides: Partial<SeasonSlotGameChoices> = {}): SeasonSlotGa
 
 const play = (gameId: string, startsAt: string, place: ProviderPlace | null = null) => ({ place, startsAt: new Date(startsAt), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(startsAt), teams: ['sec-1', 'sec-2'], gameIds: [gameId] });
 
-function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: ProviderSyncFinding[] = []) {
+function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: ProviderSyncFinding[] = [], choicesOnRead?: SeasonSlotGameChoices) {
   const writes: unknown[] = [];
+  /** Whether a unit of work was open at each feed read and each write, in order (#3005). */
+  const inUnit: string[] = [];
+  let reads = 0;
   const findingReads: Array<readonly ProviderSyncFindingLeagueValues[]> = [];
   const service = new SeasonSlotGamesService({
     // Each finding with no action: which actions a finding offers is the findings service's own test.
@@ -35,19 +40,27 @@ function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: Provid
       },
     },
     seasons: {
-      findSlotGameChoices: async () => choices,
+      findSlotGameChoices: async () => {
+        reads += 1;
+        return reads > 1 && choicesOnRead !== undefined ? choicesOnRead : choices;
+      },
       setSlotGames: async (input) => {
+        inUnit.push(`write ${String(inUnitOfWork())}`);
         writes.push(input);
       },
     },
+    unitOfWork: routeUnitOfWorkOverADouble(),
     seasonSchedule: {
-      listSeasonEvents: async () => [{
-        externalId: 'slate', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'Slate', venue: null, startDate: new Date('2027-08-28T00:00:00Z'), endDate: null,
-        providerSlots: [play('army-navy', '2027-12-11T20:00:00Z', seasonPlace(ProviderSeasonType.WHOLE_SEASON, 16)), play('sec-title', '2027-12-04T21:00:00Z'), play('week-1', '2027-08-28T16:00:00Z', reg(1))],
-      }],
+      listSeasonEvents: async () => {
+        inUnit.push(`read ${String(inUnitOfWork())}`);
+        return [{
+          externalId: 'slate', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'Slate', venue: null, startDate: new Date('2027-08-28T00:00:00Z'), endDate: null,
+          providerSlots: [play('army-navy', '2027-12-11T20:00:00Z', seasonPlace(ProviderSeasonType.WHOLE_SEASON, 16)), play('sec-title', '2027-12-04T21:00:00Z'), play('week-1', '2027-08-28T16:00:00Z', reg(1))],
+        }];
+      },
     },
   });
-  return { service, writes, findingReads };
+  return { service, writes, findingReads, inUnit };
 }
 
 describe('SeasonSlotGamesService', () => {
@@ -105,6 +118,21 @@ describe('SeasonSlotGamesService', () => {
 
     expect(writes).toEqual([{ sportLeagueId: 'league', sportLeagueProviderMappingId: 'mapping', seasonSlotId: 'titles', externalIds: ['sec-title', 'army-navy'] }]);
     expect(view.games.map((game) => [game.gameId, game.seasonSlotId])).toEqual([['sec-title', 'titles'], ['army-navy', 'titles']]);
+  });
+
+  it('reads the Season\'s feed with no unit of work open, then writes the confirmation inside one (#3005)', async () => {
+    const { service, inUnit } = serviceOver(choicesOf());
+
+    await service.setSlotGames('titles', ['sec-title'], 'admin');
+
+    expect(inUnit).toEqual(['read false', 'write true']);
+  });
+
+  it('answers 503 BUSY_TRY_AGAIN, writing nothing, when the slot\'s provider Season changed while its feed was read', async () => {
+    const { service, writes } = serviceOver(choicesOf(), [], choicesOf({ provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: '2028' } }));
+
+    await expect(service.setSlotGames('titles', ['sec-title'], 'admin')).rejects.toMatchObject({ code: 'BUSY_TRY_AGAIN', statusCode: 503 });
+    expect(writes).toEqual([]);
   });
 
   it('refuses with 409 SPORT_EVENT_GAMES_LOCKED, writing nothing, once the event playing the slot is released', async () => {

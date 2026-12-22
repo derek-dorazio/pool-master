@@ -21,6 +21,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PublicReadPath } from './public-cache';
 import { errorMessage } from './error-message';
 import { afterCommit } from './unit-of-work';
+import { leavingTheProcess } from './outbound';
 
 type InvalidatorLogger = Pick<FastifyBaseLogger, 'info' | 'error'>;
 
@@ -106,13 +107,15 @@ export class CloudFrontInvalidator implements CdnInvalidator {
   private async send(paths: string[], round: 'first' | 'settled', mayRetry: boolean): Promise<void> {
     const { distributionId, client, logger } = this.options;
     try {
-      await client.send(new CreateInvalidationCommand({
+      // Leaves the process: refused inside a unit of work (#3005). It runs from a timer queued
+      // after the commit, so none is open; a refusal would be logged as a failed invalidation.
+      await leavingTheProcess('cloudfront.createInvalidation', () => client.send(new CreateInvalidationCommand({
         DistributionId: distributionId,
         InvalidationBatch: {
           CallerReference: randomUUID(),
           Paths: { Quantity: paths.length, Items: paths },
         },
-      }));
+      })));
       logger.info({ action: 'cdn.invalidate.sent', data: { paths, round } }, 'Invalidated public reads at CloudFront');
     } catch (err) {
       const tooMany = err instanceof Error && err.name === TOO_MANY_IN_PROGRESS;
