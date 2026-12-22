@@ -23,7 +23,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { mockFn } from '../../support/mock-fn';
 import { cleanupTestData, drainBackgroundJobs, getAppPrisma, integrationBackgroundJobs, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationContestService, integrationEventFieldCache, integrationEmailOutboxDeps, endJobAnswer } from '../helpers';
 import { expectJobQueuedAgainWritesNothing, expectSecondRunWritesNothing } from '../run-twice';
-import { feedCorrection, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
+import { correctResult, seasonPlayed, seasonResettled, seasonSettled } from '../season-of-two-weeks';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -79,7 +79,7 @@ describe('RESETTLE_SLOT_CONTESTS job, a correction after it ran', () => {
     const season = await seasonResettled();
     const correctedAt = new Date();
 
-    await feedCorrection(season.event.id, matchPlaceOf(season.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    await correctResult(season.event.id, matchPlaceOf(season.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
     await drainBackgroundJobs();
 
     const queued = await getPrisma().backgroundJob.findMany({
