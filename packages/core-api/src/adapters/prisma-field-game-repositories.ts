@@ -8,14 +8,15 @@
 
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { CalledOffRound, FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideStatus, HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
+import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
+import { AdminOverrideFact, AdminOverrideStatus, HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isTestEvent } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { readFieldMatchIds } from './field-match-read';
-import { FIELD_MATCH_WHERE } from './season-slot-select';
+import { FIELD_MATCH_WHERE, UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
+import { resolveEventRoundNotScoredIn } from './prisma-provider-sync-finding-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 type Tx = RepositoryTransactionClient;
@@ -70,17 +71,23 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
   }
 
   async hasUndecidedRounds(sportEventId: string): Promise<boolean> {
-    const decided = { some: { ...FIELD_MATCH_WHERE, status: { in: [...DECIDED_MATCH_STATUSES] } } };
-    return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, NOT: { matches: decided } }, select: { id: true } })) !== null;
+    return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, ...UNDECIDED_FIELD_ROUND_WHERE }, select: { id: true } })) !== null;
   }
 
-  async findCalledOffRounds(sportEventIds: readonly string[]): Promise<CalledOffRound[]> {
+  /** One statement: the rounds joined to their called-off FIELD Match, if any (`relationLoadStrategy: 'join'`). */
+  async findFieldRounds(sportEventIds: readonly string[]): Promise<FieldRound[]> {
     if (sportEventIds.length === 0) return [];
-    return this.prisma.sportEventRound.findMany({
-      where: { sportEventId: { in: [...new Set(sportEventIds)] }, matches: { some: { ...FIELD_MATCH_WHERE, status: MatchStatus.CANCELLED } } },
-      select: { sportEventId: true, roundNumber: true },
+    const rows = await this.prisma.sportEventRound.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId: { in: [...new Set(sportEventIds)] } },
+      select: {
+        sportEventId: true,
+        roundNumber: true,
+        matches: { where: { ...FIELD_MATCH_WHERE, status: MatchStatus.CANCELLED }, select: { id: true }, take: 1 },
+      },
       orderBy: [{ sportEventId: 'asc' }, { roundNumber: 'asc' }],
     });
+    return rows.map((row) => ({ sportEventId: row.sportEventId, roundNumber: row.roundNumber, calledOff: row.matches.length > 0 }));
   }
 
   async findStandings(sportEventId: string): Promise<FieldStanding[]> {
@@ -114,8 +121,11 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       sides: [...new Map(game.sides.map((side) => [side.sportEventParticipantId, side])).values()],
     }));
     await forgettingReads(ReadMemoKey.sportEventFieldResults, () => this.prisma.$transaction(async (tx) => {
+      // A test event never holds EVENT_ROUND_NOT_SCORED: the check reads only NOT_TEST_EVENT events.
+      let onTestEvent = false;
       if (games.length > 0) {
-        const rounds = await findOrCreateFieldMatches(tx, sportEventId, games);
+        const { rounds, testEvent } = await findOrCreateFieldMatches(tx, sportEventId, games);
+        onTestEvent = testEvent;
         for (const { match, game } of rounds) {
           // One status update per round written, never per competitor.
           await moveMatchStatus(tx, [match.id], matchStatusMoveTo(game.status));
@@ -134,6 +144,11 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished);
       }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
+      // A write that decides rounds (a score, a call-off) resolves the event's EVENT_ROUND_NOT_SCORED
+      // findings whose slot it left with none undecided (#3523), in this transaction: past the
+      // event's correction window nothing else does. A test event holds none (the check never
+      // reads one), so its writes send no resolve.
+      if ((games.length > 0 || apply.cancelUnfinished) && !onTestEvent) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
       await insertBackgroundJobs(tx, apply.jobs ?? []);
     }));
   }
@@ -142,15 +157,20 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
 /**
  * Each round's FIELD Match and its Game 1, in the order of `games`, created for a round that has
  * none yet: four statements at most. Ids are chosen here, so a new Match and Game go in one
- * insert each.
+ * insert each. Also answers whether the event is a test event.
  */
-async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[]): Promise<Array<{ match: FieldMatch; game: FieldGameWrite }>> {
+async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[]): Promise<{ rounds: Array<{ match: FieldMatch; game: FieldGameWrite }>; testEvent: boolean }> {
+  // One joined statement: the rounds, their first FIELD match with its Game 1 and sides, and their slot's test flag.
   const eventRounds = await tx.sportEventRound.findMany({
+    relationLoadStrategy: 'join',
     where: { sportEventId, roundNumber: { in: games.map((game) => game.roundNumber) } },
     select: {
       id: true,
       roundNumber: true,
       sportEventSlotId: true,
+      // The event's slots' test flags, read in the same statement, so isTestEvent decides the test
+      // event as NOT_TEST_EVENT does on the raise side: a test event's writes resolve no finding.
+      sportEvent: { select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } } } },
       matches: {
         where: FIELD_MATCH_WHERE,
         orderBy: { matchNumber: 'asc' },
@@ -194,7 +214,8 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
     await createMatches(tx, toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round.id) + 1, status: game.status })));
     await createGames(tx, toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })));
   }
-  return resolved;
+  const event = eventRounds[0]?.sportEvent;
+  return { rounds: resolved, testEvent: event !== undefined && isTestEvent(event.slots.map(({ seasonSlot }) => seasonSlot)) };
 }
 
 /**

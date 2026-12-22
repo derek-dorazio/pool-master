@@ -225,7 +225,6 @@ enum PrismaEmailTemplateKey {
   CONTEST_EXPANDED
   EMAIL_CHANGED
   LEAGUE_PLAN_PREVIEW_ENDING
-  CONTEST_REOPENED
   CONTEST_RESULTS_CORRECTED
   SLOT_RESETTLED_AUTOMATICALLY
 }
@@ -249,7 +248,6 @@ enum PrismaBackgroundJobType {
   CONTEST_EVENT_CHANGED_EMAILS
   SETTLE_GAME_CONTESTS
   REBUILD_LEADERBOARDS
-  CONTEST_REOPENED_EMAILS
   SYNC_LEAGUE_EVENTS
   RELEASE_SPORT_EVENT
   VALUE_SYNCED_FIELD
@@ -766,6 +764,7 @@ enum PrismaProviderSyncFindingReason {
   GAME_NONE_ON_DAY
   GAME_AMBIGUOUS_ON_DAY
   SLOT_GAME_NOT_MATCHED
+  ROUNDS_NOT_SCORED
 }
 
 /// Where a sync finding stands (#1999).
@@ -881,6 +880,7 @@ enum PrismaProviderSyncFindingKind {
   FEED_DISAGREES_WITH_OVERRIDE
   ADMIN_FILL_REPLACED
   PROVIDER_LOAD_OVERDUE
+  EVENT_ROUND_NOT_SCORED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -2195,8 +2195,8 @@ model EmailSubjectContestLockMoved {
   @@map("email_subject_contest_lock_moves")
 }
 
-/// An email about a contest's event as of one start (#2418): its cancellation, or its contest taking picks again until that start.
-/// Definitive for: which start of a contest's event a cancelled or reopened email to its recipient was about; the unique key says once.
+/// An email about a contest's event as of one start (#2418): its cancellation.
+/// Definitive for: which start of a contest's event a cancelled email to its recipient was about; the unique key says once.
 model EmailSubjectContestEventStart {
   /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId String                 @id @map("email_message_id") @db.Uuid
@@ -7524,7 +7524,8 @@ model ProviderSyncFinding {
   /// sentence in `providerValueName`. Not part of the subject; null for kinds that need none.
   /// Source: SYSTEM (the sync that raises it, again on each raise that gives one). Write: UPDATED.
   reason                   PrismaProviderSyncFindingReason?  @map("reason")
-  /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found); null otherwise.
+  /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found;
+  /// ROUNDS_NOT_SCORED: the rounds); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no

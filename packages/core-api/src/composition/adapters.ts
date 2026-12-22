@@ -252,7 +252,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const sportEventRoundMatchGames: SportEventRoundMatchGameRepository = new PrismaSportEventRoundMatchGameRepository(prisma);
   const sportEventParticipants: SportEventParticipantRepository = new PrismaSportEventParticipantRepository(prisma);
   const sportEventSlotTiers: SportEventSlotTierRepository = new PrismaSportEventSlotTierRepository(prisma);
-  const sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository = new PrismaSportEventSlotParticipantValuationRepository(prisma);
+  const sportEventSlotParticipantValuations: SportEventSlotParticipantValuationRepository = new PrismaSportEventSlotParticipantValuationRepository(prisma, locks);
   const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(prisma);
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(prisma);

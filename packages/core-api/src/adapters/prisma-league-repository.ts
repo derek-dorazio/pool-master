@@ -37,8 +37,15 @@ export class PrismaLeagueRepository implements LeagueRepository {
   async deleteLeagueCascade(id: string): Promise<boolean> {
     // The league's row first, and its status read behind it: an activation that committed first
     // is seen, and one that comes after waits for the delete (#3024). Then the contests' row locks,
-    // the order a random draw takes them in (#646): league before contest (architecture-rules §5).
+    // the order a random draw takes them in (#646): league, team, contest (architecture-rules §5).
+    // The teams' rows `FOR UPDATE` in id order before the contests (#3556): the team deletes below
+    // take them anyway, and a settlement holds its teams' key shares before its contest, so taking
+    // the teams after the contests could deadlock with one.
     if (await this.locks.league(id) !== LeagueStatus.INACTIVE) return false;
+    const squads = await this.prisma.squad.findMany({ where: { leagueId: id }, select: { id: true }, orderBy: { id: 'asc' } });
+    for (const squad of squads) {
+      await this.locks.squadForDelete(squad.id);
+    }
     const contests = await this.prisma.contest.findMany({ where: { leagueId: id }, select: { id: true } });
     await this.locks.contests(contests.map((contest) => contest.id));
     await this.prisma.contestEntryPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });

@@ -7,7 +7,6 @@ import { testDomainEvents } from '../../support/domain-events';
 import { fakeContestRepo } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 
-const STARTS_AT = new Date('2026-05-02T20:00:00.000Z');
 
 /**
  * Contests held by status, moved by a guarded write as the adapter makes it: only those still in
@@ -84,7 +83,7 @@ describe('ContestLifecycle.transition, one contest', () => {
     const { contests, written } = guardedContests({ 'contest-1': ContestStatus.OPEN });
     const { contestLifecycle } = lifecycle(contests);
 
-    await contestLifecycle.transition('contest-1', { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, startsAt: STARTS_AT, sportEventId: 'sport-event-1' });
+    await contestLifecycle.transition('contest-1', { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, sportEventId: 'sport-event-1' });
 
     expect(written[0]?.transition).not.toHaveProperty('sportEventId');
     expect(written[0]?.jobTypes).toEqual([BackgroundJobType.CONTEST_STARTED_EMAILS, BackgroundJobType.REBUILD_LEADERBOARDS]);
@@ -96,7 +95,7 @@ describe('ContestLifecycle.transitionAll, a guarded batch', () => {
     const { contests, written } = guardedContests({ a: ContestStatus.OPEN, b: ContestStatus.ACTIVE, c: ContestStatus.OPEN });
     const { queue, contestLifecycle } = lifecycle(contests);
 
-    const moved = await contestLifecycle.transitionAll(['a', 'b', 'c'], { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, startsAt: STARTS_AT, sportEventId: 'sport-event-1' });
+    const moved = await contestLifecycle.transitionAll(['a', 'b', 'c'], { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, sportEventId: 'sport-event-1' });
 
     expect(moved).toEqual(['a', 'c']);
     expect(written).toHaveLength(1);

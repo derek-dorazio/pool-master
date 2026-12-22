@@ -730,11 +730,6 @@ anything was told sends one email at the original time (no lock history is kept)
 week by week with two open weeks on one event shares one gap, so the second week's email waits for
 it; and a start the feed keeps moving is still raised to the root admin as `EVENT_START_FLAPPING`.
 
-Event postponed, picks are open again (`CONTEST_REOPENED`, #1808, #1910) has no case left: since
-#3078 a contest's lock is frozen once it passes, so nothing takes a live contest back to `OPEN`,
-and nothing queues its `CONTEST_REOPENED_EMAILS` job. A job left queued from before still runs and
-tells a contest still open to that start. The email and its job retire in #3105.
-
 Results corrected (`CONTEST_RESULTS_CORRECTED`, 18.B) goes when a Season slot is re-settled
 after a result in it was corrected, by itself (#3060) or by a root admin: each `RESETTLE_CONTEST` job writes one
 `CONTEST_RESULTS_CORRECTED_EMAILS` job as it sets `Contest.resettledAt`, and the job tells the

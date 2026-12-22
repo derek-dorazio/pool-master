@@ -2253,7 +2253,7 @@ describe('the sync jobs run twice over the same feed', () => {
       await integrationEventDetailWrite(getAppPrisma()).write(weekFiveDetail(externalId), { sportEventId, providerRowId: PROVIDER_ROW_ID });
       const [job] = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.VALUE_SYNCED_FIELD, sportEventId }, select: { payload: true } });
       const services = integrationSportEventServices(getAppPrisma());
-      const valuation = calledVia(new SyncedFieldValuationService({ sportEvents: new PrismaSportEventRepository(getAppPrisma()), tiers: services.tiers, findings: integrationSyncFindings(getAppPrisma()) }), viaJobHandler);
+      const valuation = calledVia(new SyncedFieldValuationService({ sportEvents: new PrismaSportEventRepository(getAppPrisma()), tiers: services.tiers, findings: integrationSyncFindings(getAppPrisma()) }), viaFieldSyncUnit);
       const payload = ValueSyncedFieldJobPayloadSchema.parse(job.payload);
 
       await valuation.run(payload);

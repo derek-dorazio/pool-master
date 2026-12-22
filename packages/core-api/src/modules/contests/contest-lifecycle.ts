@@ -20,7 +20,7 @@ import { DomainEventType, type ContestStatusChanged, type DomainEvents } from '.
  * which its follow-ups carry. The start is not stored: a contest's cutoff is computed from its
  * covered slots (#2015).
  */
-export type ContestStatusChange = ContestStatusMove & ContestStatusMoveTimes & Pick<ContestStatusChanged, 'sportEventId' | 'startsAt'>;
+export type ContestStatusChange = ContestStatusMove & ContestStatusMoveTimes & Pick<ContestStatusChanged, 'sportEventId'>;
 
 export class ContestLifecycle {
   constructor(
@@ -57,11 +57,10 @@ function statusChanged(contestId: string, change: ContestStatusChange): ContestS
     from: change.from,
     to: change.to,
     ...(change.sportEventId !== undefined && { sportEventId: change.sportEventId }),
-    ...(change.startsAt !== undefined && { startsAt: change.startsAt }),
   };
 }
 
 /** The write of a change: its move, its moments and its jobs, without the cause and due start the event carries. */
-function moveOf({ sportEventId: _cause, startsAt: _due, ...move }: ContestStatusChange, jobs: NonNullable<ContestStatusMoveWrite['jobs']>): ContestStatusMoveWrite {
+function moveOf({ sportEventId: _cause, ...move }: ContestStatusChange, jobs: NonNullable<ContestStatusMoveWrite['jobs']>): ContestStatusMoveWrite {
   return { ...move, jobs };
 }

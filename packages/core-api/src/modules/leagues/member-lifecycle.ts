@@ -58,7 +58,7 @@ export async function inactivateLeagueMemberUnit(
   }
 
   // Only while still ACTIVE: of two removals of one member at once, the second ends nothing.
-  if (!(await input.membershipRepo.inactivate(membership.id))) {
+  if (!(await input.membershipRepo.inactivate(membership))) {
     input.logger?.warn({
       action: 'leagueMemberLifecycle.inactivate.skipped',
       data: { leagueId: input.leagueId, userId: input.userId, reason: 'inactivated_meanwhile' },

@@ -95,8 +95,17 @@ export class MemberService {
           logger: this.logger,
         });
       }
-      return repos.leagueMemberships.changeRole(membership.id, input.newRole);
+      // Only while still ACTIVE, behind the league's membership lock (#3503): a leave or removal
+      // that won since the read above ends the membership first, and the role is not written.
+      return repos.leagueMemberships.changeRole(membership, input.newRole);
     });
+    if (!updatedMembership) {
+      this.logger?.warn({
+        action: 'leagueMember.changeRole.inactive',
+        data: { leagueId: input.leagueId, targetUserId: input.targetUserId, newRole: input.newRole, reason: 'inactivated_meanwhile' },
+      }, 'Cannot change role for a league member who left meanwhile');
+      throw new MemberOperationError('Cannot change the role of an inactive league member', 'LEAGUE_MEMBER_INACTIVE');
+    }
     this.logger?.info({
       action: 'leagueMember.changeRole.success',
       data: {

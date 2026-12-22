@@ -6,7 +6,7 @@ import { expect } from '@jest/globals';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -911,7 +911,7 @@ describe('an event\'s called-off rounds (#3359)', () => {
     await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventId: event.id, match: { sportEventRound: { roundNumber: 1 } } }, data: { status: MatchStatus.CANCELLED } });
     await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, data: { status: MatchStatus.CANCELLED } });
 
-    await expect(integrationAdapters().fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+    expect((await integrationAdapters().fieldGames.findFieldRounds([event.id])).filter((round) => round.calledOff)).toEqual([]);
   });
 });
 
@@ -1341,6 +1341,8 @@ describe('period scores from the feed (#2476)', () => {
         await selectSyncProvider(getPrisma(), sportLeagueId, mapping.id);
       };
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
+      /** Completes the event a month ago, past any correction window, so no sync of it runs again (set-up only). */
+      const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
 
       // An admin's action and the feed's write of the same event never interleave (#3501): the action
@@ -1365,7 +1367,7 @@ describe('period scores from the feed (#2476)', () => {
 
         const response = await act(admin, overrideId, 'removal');
 
-        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }]);
+        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }]);
         expect(response.statusCode).toBe(200);
         expect(response.json<AdminOverrideActionResponse>()).toEqual({ adminOverrideId: overrideId, sportEventId: event.id, consequence: before.actions[0], resettleQueued: null });
         expect([await pointsOf(HOME_SIDE), await pointsOf(AWAY_SIDE)]).toEqual([[], [0]]);
@@ -1377,15 +1379,16 @@ describe('period scores from the feed (#2476)', () => {
         expect((await act(admin, overrideId, 'removal')).json<{ error: { code: string } }>().error.code).toBe('ADMIN_OVERRIDE_ACTION_NOT_OFFERED');
       });
 
-      it('removes a correction by closing it, asking for the feed\'s scores sync and resolving its finding in the admin\'s name, so the feed\'s next set is written; refused whole on a league no provider syncs', async () => {
+      it('removes a correction by closing it, asking for the feed\'s scores sync and resolving its finding in the admin\'s name, so the feed\'s next set is written; not offered, and refused whole, on a league no provider syncs', async () => {
         const { event, admin, live, enter, pointsOf, overrides, overrideFindings } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
         expect((await enter(HOME_SIDE, [7])).statusCode).toBe(200);
         await live(quartersOf(FEED_ONE));
         const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
-        const before = await read(admin, overrideId);
+        const unsynced = await read(admin, overrideId);
         const notSynced = await act(admin, overrideId, 'removal');
         const afterRefusal = await overrides();
         await syncItsLeague(event.sportLeagueId);
+        const before = await read(admin, overrideId);
 
         const response = await act(admin, overrideId, 'removal');
         const heldUntilSync = await pointsOf(HOME_SIDE);
@@ -1394,11 +1397,12 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(scoresOf(before.heldFeedValue)).toEqual([3]);
         expect(before.periodsDifferingFromFeed).toEqual([{ kind: PeriodKind.REGULAR, periodNumber: 1 }]);
-        expect(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ clearsValue: false, automaticResettle: null });
+        expect(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ removal: AdminOverrideRemoval.SYNCS_FEED, automaticResettle: null });
         expect(response.statusCode).toBe(200);
         expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE));
-        // A league no provider syncs has no feed to bring the value back: the removal is refused whole.
-        expect([notSynced.statusCode, notSynced.json<{ error: { code: string } }>().error.code, afterRefusal]).toEqual([409, 'EVENT_NOT_LINKED', [standing(HOME_SIDE, 'CORRECTION', [3])]]);
+        // A league no provider syncs has no feed to bring the value back: Remove is not offered, and the removal is refused whole.
+        expect(consequenceOf(unsynced, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toBeUndefined();
+        expect([notSynced.statusCode, notSynced.json<{ error: { code: string } }>().error.code, afterRefusal]).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', [standing(HOME_SIDE, 'CORRECTION', [3])]]);
         expect(asked).toBe(1);
         expect(heldUntilSync).toEqual([7]);
         expect(await pointsOf(HOME_SIDE)).toEqual([3]);
@@ -1412,6 +1416,8 @@ describe('period scores from the feed (#2476)', () => {
         expect((await enter(HOME_SIDE, [7])).statusCode).toBe(200);
         await live(quartersOf(FEED_ONE));
         const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+        // A synced league's event: its feed can still bring the value back, so Remove is offered beside Keep.
+        await syncItsLeague(event.sportLeagueId);
         const offered = (await read(admin, overrideId)).actions.map((each) => each.action);
         const withoutNote = await act(admin, overrideId, 'keep', '  ');
 
@@ -1490,6 +1496,7 @@ describe('period scores from the feed (#2476)', () => {
         const contestId = await drawnSquaresOnGameOne(event.id, matches);
         await enterThreeQuarters();
         const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+        await syncItsLeague(event.sportLeagueId);
         const live = consequenceOf(await read(admin, overrideId), ProviderSyncFindingAction.REMOVE_OVERRIDE);
 
         await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
@@ -1497,14 +1504,13 @@ describe('period scores from the feed (#2476)', () => {
         const seasonSlotId = await slotOfGameOne(event.id, matches);
         const settled = await read(admin, overrideId);
         const preview = await getApp().inject({ method: 'GET', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/resettle`, headers: admin.headers });
-        await syncItsLeague(event.sportLeagueId);
         const removal = await act(admin, overrideId, 'removal');
 
         await expect(squaresOutcome(contestId)).resolves.toMatchObject({ status: ContestStatus.COMPLETED });
         expect(live).toMatchObject({ automaticResettle: null });
         expect(consequenceOf(settled, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toEqual({
           action: ProviderSyncFindingAction.REMOVE_OVERRIDE,
-          clearsValue: false,
+          removal: AdminOverrideRemoval.SYNCS_FEED,
           feedValue: expect.anything(),
           automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
         });
@@ -1514,6 +1520,59 @@ describe('period scores from the feed (#2476)', () => {
         expect(removal.statusCode).toBe(200);
         // A correction's value changes when the feed's sync writes it, which queues its Re-settle then: the removal leaves none waiting.
         expect(removal.json<AdminOverrideActionResponse>()).toMatchObject({ consequence: consequenceOf(settled, ProviderSyncFindingAction.REMOVE_OVERRIDE), resettleQueued: null });
+      });
+
+      it('removes a correction on an event past its sync window by writing the feed\'s set it held: offered with that set, when the feed sent it and the Re-settle it causes; the removal writes it, closes the override, resolves its finding and queues that Re-settle, asking for no sync (#3502)', async () => {
+        const { event, externalId, teamId, matches, admin, enterThreeQuarters, pointsOf, overrides, overrideFindings } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
+        const contestId = await drawnSquaresOnGameOne(event.id, matches);
+        await enterThreeQuarters();
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+        await publish(externalId, [finalWith(teamId, quartersOf([[3, 4], [7, 6], [14, 7], [6, 10]]))]);
+        await drainBackgroundJobs();
+        await syncItsLeague(event.sportLeagueId);
+        await pastItsSyncWindow(event.id);
+        const seasonSlotId = await slotOfGameOne(event.id, matches);
+        const heldAt = (await getPrisma().adminOverride.findUniqueOrThrow({ where: { id: overrideId }, select: { heldFeedValueAt: true } })).heldFeedValueAt;
+        const before = await read(admin, overrideId);
+
+        const removal = await act(admin, overrideId, 'removal');
+
+        await expect(squaresOutcome(contestId)).resolves.toMatchObject({ status: ContestStatus.COMPLETED });
+        const offered = consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        expect(scoresOf(before.heldFeedValue)).toEqual([3, 7, 14, 6]);
+        expect(offered).toEqual({
+          action: ProviderSyncFindingAction.REMOVE_OVERRIDE,
+          removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE,
+          feedValue: before.heldFeedValue,
+          feedValueAt: expectDefined(heldAt, 'when the feed sent the held set').toISOString(),
+          automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+        });
+        expect(removal.statusCode).toBe(200);
+        const answer = removal.json<AdminOverrideActionResponse>();
+        expect(answer.consequence).toEqual(offered);
+        expect(await pointsOf(HOME_SIDE)).toEqual([3, 7, 14, 6]);
+        expect((await overrides()).find((override) => override.side === HOME_SIDE)).toEqual({ side: HOME_SIDE, kind: 'CORRECTION', status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN', closed: ADMIN_HOME, held: [3, 7, 14, 6] });
+        expect((await overrideFindings()).filter(([side]) => side === HOME_SIDE)).toEqual([[HOME_SIDE, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingStatus.RESOLVED, expect.any(Number)]]);
+        expect(await scoreSyncsAsked(event.id)).toBe(0);
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        expect(queued).toEqual([{ runAt: new Date(expectDefined(answer.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
+      });
+
+      it('offers no Remove for a correction on an event past its sync window that holds no feed set, and refuses one 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, changing nothing (#3502)', async () => {
+        const { event, admin, enter, pointsOf, overrides } = await gameInPlay({ periodScores: quartersOf(FEED_ONE) });
+        expect((await enter(HOME_SIDE, [7])).statusCode).toBe(200);
+        await syncItsLeague(event.sportLeagueId);
+        await pastItsSyncWindow(event.id);
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+
+        const offered = (await read(admin, overrideId)).actions.map((each) => each.action);
+        const removal = await act(admin, overrideId, 'removal');
+
+        expect(offered).not.toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
+        expect([removal.statusCode, removal.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED']);
+        expect(await pointsOf(HOME_SIDE)).toEqual([7]);
+        expect(await overrides()).toEqual([standing(HOME_SIDE, 'CORRECTION')]);
+        expect(await scoreSyncsAsked(event.id)).toBe(0);
       });
 
       it('removes a fill on a Game whose squares contest settled with the automatic Re-settle its read named, counted as the slot\'s Re-settle preview counts, and answers that Re-settle queued at the waiting job\'s run time', async () => {
@@ -1532,7 +1591,7 @@ describe('period scores from the feed (#2476)', () => {
 
         const offered = consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE);
         expect(offered).toEqual({
-          action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null,
+          action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE,
           automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
         });
         expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
@@ -1618,13 +1677,16 @@ describe('period scores from the feed (#2476)', () => {
         expect((await enter(HOME_SIDE, [7])).statusCode).toBe(200);
         await live(quartersOf(FEED_ONE));
         const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+        await syncItsLeague(event.sportLeagueId);
 
         await expectFixedQueries({
           route: 'GET /api/v1/admin-overrides/{overrideId}',
           fixedBy: 'the actions an override offers, each a member of the finding action enum',
           call: () => getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers }),
           rowsShown: (response) => response.json<AdminOverrideResponse>().adminOverride.actions.length,
-          statements: 15,
+          // Two of them how a removal brings the feed's value back (#3502): the event's sync state, and
+          // the feed scope Sync now's check reads the provider and the event's id there by, each one joined statement.
+          statements: 17,
         });
       });
 
