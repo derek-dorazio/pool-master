@@ -364,6 +364,42 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     homeAway: sideNumber === 1 ? HomeAway.AWAY : HomeAway.HOME,
   });
 
+  it('makes a root admin\'s tiebreaker choice of a Game a bracket load is creating wait for the load\'s commit, then store that Game', async () => {
+    const { event, matchIds, slot } = await week('DRAFT');
+    const admin = await rootAdmin();
+    const before = new Set((await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true } })).map((game) => game.id));
+    const stored = await getPrisma().sportEventRoundMatch.findMany({ where: { id: { in: matchIds } }, include: { sides: true } });
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let wrote: (seen: { pid: number; gameIds: string[] }) => void = () => undefined;
+    const written = new Promise<{ pid: number; gameIds: string[] }>((resolve) => { wrote = resolve; });
+
+    // The real load, paused after its writes and before its commit, still holding what it took.
+    const loaded = asRootAdminRequest(() => asWriteRoute(async () => {
+      await integrationSportEventServices().bracket.loadBracket(event.id, stored.map((match) => ({
+        roundNumber: 1, matchNumber: match.matchNumber,
+        sides: [sideOf(match.sides, 1), sideOf(match.sides, 2)],
+        isNeutralSite: false, scheduledDate: SUNDAY_LATE, advancesTo: null,
+      })));
+      wrote(await getAppPrisma().$transaction(async (tx) => {
+        const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
+        const games = await tx.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true } });
+        return { pid, gameIds: games.map((game) => game.id) };
+      }));
+      await released;
+    }));
+    const { pid, gameIds } = await written;
+    const created = expectDefined(gameIds.find((id) => !before.has(id)), 'a Game the load created');
+
+    const chosen = asAdmin(admin.id)(() => service(SATURDAY).chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, created, admin.id));
+    await waitUntilBlockedBy(getPrisma(), pid);
+    release();
+    await loaded;
+    await chosen;
+
+    expect(await storedTiebreaker(slot.id)).toBe(created);
+  });
+
   it('makes a draft\'s bracket reload wait while a tiebreaker write holds the event, then land with the slot naming one of the event\'s Games', async () => {
     const { event, matchIds, slot } = await week('DRAFT');
     await service(SUNDAY_EARLY).refresh([event.id]);
