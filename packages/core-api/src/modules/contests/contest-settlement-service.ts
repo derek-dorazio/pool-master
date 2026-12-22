@@ -3,6 +3,7 @@ import type { Clock } from '../../core/clock';
 import type {
   ContestEntrySlotStandingRepository,
   ContestEntryStandingRepository,
+  ContestEntryRepository,
   ContestRepository,
   ContestSquaresRepository,
   SportEventRepository,
@@ -113,6 +114,8 @@ export interface ContestSettlementSummary {
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   predictions: BracketStandingsReadDeps['predictions'] & SurvivorStandingsReadDeps['predictions'];
   matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findByGameId'>;
+  /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
+  entries: BracketStandingsReadDeps['entries'] & Pick<ContestEntryRepository, 'lockEnteredTeams'>;
   sportEvents: SportEventRepository;
   contests: ContestRepository;
   standings: ContestEntryStandingRepository;
@@ -250,6 +253,7 @@ export class ContestSettlementService {
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
+    await this.lockTeams(contestId);
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
 
@@ -263,8 +267,19 @@ export class ContestSettlementService {
   async resettleContest(contestId: string, input: { seasonSlotId: string; settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest || contest.status === ContestStatus.DRAFT) return { contestId, ...NOTHING_SETTLED };
+    await this.lockTeams(contestId);
     if (contest.contestType === ContestType.SQUARES) return this.resettleSquares(contest, input.settleAt);
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
+  }
+
+  /**
+   * The key-share locks of the contest's teams, in id order, before anything of the contest is
+   * read for the settle or written (#3547). Its finish rows take them anyway; taken last, after the
+   * contest's standings, they met a team delete holding the team and waiting for the contest. A
+   * team deleted while this waited is gone with its entries, so the settle never sees it.
+   */
+  private async lockTeams(contestId: string): Promise<void> {
+    await this.deps.entries.lockEnteredTeams(contestId);
   }
 
   /**

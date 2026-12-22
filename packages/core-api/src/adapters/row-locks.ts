@@ -123,6 +123,18 @@ export class RowLocks {
     return rows.length > 0;
   }
 
+  /**
+   * The rows of the teams with an entry in the contest, `FOR KEY SHARE`, in id order (#3547): the
+   * locks a settlement's finish rows take on their teams anyway, taken before it touches the
+   * contest, so it holds the teams before the contest as the one order puts them
+   * (`architecture-rules.md` §5). A team's delete holds its row `FOR UPDATE` and then its
+   * contests', so either the settlement waits for the delete, which takes the team's entries with
+   * it, or the delete waits for the settlement.
+   */
+  async squadsEnteredIn(contestId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT s.id FROM "squads" s WHERE s.id IN (SELECT e.squad_id FROM "contest_entries" e WHERE e.contest_id = ${contestId}::uuid) ORDER BY s.id FOR KEY SHARE OF s`;
+  }
+
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */
   async leagueForMembership(leagueId: string): Promise<void> {
     await this.held().$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR NO KEY UPDATE`;
@@ -172,6 +184,25 @@ export class RowLocks {
   async sportEvent(sportEventId: string): Promise<boolean> {
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
     return locked.length > 0;
+  }
+
+  /**
+   * The sport league's row, `FOR NO KEY UPDATE`: an edit of the profiles its Clutch Card offer reads
+   * (#3520). It waits for a player-pick contest being created (`sportLeagueForClutchCardCreate`),
+   * and leaves events, cups and other rows pointing at the league free to be written. Taken before
+   * any Season, event, league, team or contest row (`architecture-rules.md` §5).
+   */
+  async sportLeagueForProfileEdit(sportLeagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The sport league's row, `FOR SHARE`: a player-pick contest being created reads the league's
+   * Clutch Card offer under it (#3520), so a profile edit waits until the contest is in. Two creates
+   * share it. Taken before the league's row the contest's plan cap locks (`architecture-rules.md` §5).
+   */
+  async sportLeagueForClutchCardCreate(sportLeagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR SHARE`;
   }
 
   /** The participant's row, `FOR UPDATE`; false when there is no such participant. */

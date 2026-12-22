@@ -1,7 +1,16 @@
+import { ProviderSyncKind } from '@poolmaster/contract';
 import type { ContestConfigTemplate } from './contest-management-types';
 import { PLAYER_PICK_CONTEST_TYPES } from './player-picks';
 import type { ProviderSettings } from './provider-settings';
-import type { SportLeague } from './sport-catalog-types';
+import { syncProviderOf, type SportLeague, type SportLeagueProviderMapping, type SportLeagueSyncKindProvider } from './sport-catalog-types';
+
+/** The sync whose provider's player stats the Clutch Card reads (`offersClutchCard`): the league's box scores. */
+export const CLUTCH_CARD_STATS_SYNC = ProviderSyncKind.BOX_SCORES;
+
+/** The league columns `offersClutchCard` reads: an edit naming none of them cannot change the offer. */
+export const CLUTCH_CARD_PROFILE_COLUMNS = ['platformScoringProfileId', 'platformRatingProfileId', 'playerPlatformTierProfileId'] as const;
+
+type ClutchCardProfiles = Pick<SportLeague, (typeof CLUTCH_CARD_PROFILE_COLUMNS)[number]>;
 
 /**
  * Whether a sport league offers the Clutch Card (#2030): its synced provider sends player box
@@ -12,13 +21,32 @@ import type { SportLeague } from './sport-catalog-types';
  * it, so a league that cannot score, rate or tier players never shows the card.
  */
 export function offersClutchCard(
-  league: Pick<SportLeague, 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>,
+  league: ClutchCardProfiles,
   provider: Pick<ProviderSettings, 'hasPlayerStats'> | null,
 ): boolean {
   return provider?.hasPlayerStats === true
     && league.platformScoringProfileId !== null
     && league.platformRatingProfileId !== null
     && league.playerPlatformTierProfileId !== null;
+}
+
+/**
+ * Whether an edit of a sport league's profiles takes the Clutch Card away (#3520): the league offers
+ * it now and would not with the edit, judged by `offersClutchCard` on the league as it would become.
+ * A league that did not offer it before may be repaired one profile at a time.
+ */
+export function editTakesClutchCardAway(
+  league: ClutchCardProfiles & { syncProviders: readonly SportLeagueSyncKindProvider<Pick<SportLeagueProviderMapping, 'providerHasPlayerStats'>>[] },
+  edit: Partial<ClutchCardProfiles>,
+): boolean {
+  const mapping = syncProviderOf(league, CLUTCH_CARD_STATS_SYNC);
+  const provider = mapping === null ? null : { hasPlayerStats: mapping.providerHasPlayerStats };
+  const after: ClutchCardProfiles = {
+    platformScoringProfileId: edit.platformScoringProfileId === undefined ? league.platformScoringProfileId : edit.platformScoringProfileId,
+    platformRatingProfileId: edit.platformRatingProfileId === undefined ? league.platformRatingProfileId : edit.platformRatingProfileId,
+    playerPlatformTierProfileId: edit.playerPlatformTierProfileId === undefined ? league.playerPlatformTierProfileId : edit.playerPlatformTierProfileId,
+  };
+  return offersClutchCard(league, provider) && !offersClutchCard(after, provider);
 }
 
 type OfferableTemplate = Pick<ContestConfigTemplate, 'contestType' | 'sportLeagueId'>;
