@@ -22,7 +22,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { holdContestLocks, waitUntilBlockedThrough } from '../contest-lock';
+import { holdContestLocks, holdTransaction, waitUntilBlockedThrough } from '../contest-lock';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -126,5 +126,23 @@ describe('A contest\'s settlement and the delete of its inactive league, at the 
     expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
     await expect(getPrisma().league.findUnique({ where: { id: league.id }, select: { id: true } })).resolves.toBeNull();
     await expect(getPrisma().squad.count({ where: { id: { in: teams.map((team) => team.id) } } })).resolves.toBe(0);
+  });
+
+  it('settles the contest without waiting while a seat write or status move holds its teams and a join holds its league, the league taken only by key share', async () => {
+    const { league, teams, contest } = await settleableContestInInactiveLeague();
+    // A team's seat writes and status moves hold it FOR NO KEY UPDATE (squadForSeats); a join holds the league the same way.
+    const holder = holdTransaction(getPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${league.id}::uuid FOR NO KEY UPDATE`;
+      for (const team of [...teams].sort((left, right) => left.id.localeCompare(right.id))) {
+        await tx.$queryRaw`SELECT id FROM "squads" WHERE id = ${team.id}::uuid FOR NO KEY UPDATE`;
+      }
+    });
+    await holder.ready;
+
+    try {
+      await expect(settleAsJob(contest.id)).resolves.toMatchObject({ completed: true });
+    } finally {
+      await holder.release();
+    }
   });
 });

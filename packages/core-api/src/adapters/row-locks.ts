@@ -143,9 +143,10 @@ export class RowLocks {
   }
 
   /**
-   * The rows of the teams with an entry in the contest, `FOR KEY SHARE`, in id order (#3547): the
-   * locks a settlement's finish rows take on their teams anyway, taken before it touches the
-   * contest, so it holds the teams before the contest as the one order puts them
+   * The contest's league's row, then the rows of the teams with an entry in the contest, all
+   * `FOR KEY SHARE`, the teams in id order (#3547, #3556): the locks a settlement's finish rows
+   * take on them anyway, taken before it touches the contest, so it holds them before the
+   * contest as the one order puts them
    * (`architecture-rules.md` §5). A team's delete holds its row `FOR UPDATE` and then its
    * contests', so either the settlement waits for the delete, which takes the team's entries with
    * it, or the delete waits for the settlement. The contest's league's row, `FOR KEY SHARE`, comes
@@ -153,7 +154,7 @@ export class RowLocks {
    * and then its teams, so the settlement waits for the delete there rather than holding a team
    * the delete needs.
    */
-  async squadsEnteredIn(contestId: string): Promise<void> {
+  async leagueAndTeamsEnteredIn(contestId: string): Promise<void> {
     await this.held().$queryRaw`SELECT l.id FROM "leagues" l WHERE l.id = (SELECT c.league_id FROM "contests" c WHERE c.id = ${contestId}::uuid) FOR KEY SHARE OF l`;
     await this.held().$queryRaw`SELECT s.id FROM "squads" s WHERE s.id IN (SELECT e.squad_id FROM "contest_entries" e WHERE e.contest_id = ${contestId}::uuid) ORDER BY s.id FOR KEY SHARE OF s`;
   }

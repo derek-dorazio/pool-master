@@ -991,11 +991,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   player-pick contest before it reads that offer (`FOR SHARE`, so creates in one league run
   together and only an edit waits), first in each unit (#3520). A foreign key takes a lock too: inserting a row takes a key-share lock
   on the row its foreign key names, so a unit that inserts a child under a later lock takes that
-  key-share lock itself, first, in this order. A new contest entry takes its team's
+  key-share lock itself, first, in this order: a unit that will insert rows naming a league or a
+  team (a finish, an entry, a draw's rows) takes those rows before its contest's or any other
+  later lock, or it meets that league's or team's delete head on (#3556). A new contest entry takes its team's
   (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the
   team and its contests rather than meeting it head on (#3532). Settling or re-settling a contest
   takes a key-share lock on its contest's league and then on every team entered in it
-  (`RowLocks.squadsEnteredIn`, id order) before its contest's, for the same reason: its finishes
+  (`RowLocks.leagueAndTeamsEnteredIn`, id order) before its contest's, for the same reason: its finishes
   name the league and those teams (#3547, #3556). A league's delete holds the league's row, then
   each of its teams `FOR UPDATE` (`RowLocks.squadForDelete`, id order), then its contests, as a
   team's delete does (#3556).
