@@ -14692,7 +14692,7 @@ export interface components {
                  */
                 state: "PASSED" | "FAILING" | "NOT_CHECKED";
                 /**
-                 * @description The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.
+                 * @description The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Once switched on, the action is the one the kind of the check's finding (findingId) names: ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates, OPEN_FINDING for every other kind. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.
                  * @enum {string|null}
                  */
                 action: "SWITCH_ON" | "CHOOSE_SYNC_PROVIDER" | "ADD_SEASON" | "SET_SLOT_DATES" | "OPEN_FINDING" | null;
@@ -14703,7 +14703,7 @@ export interface components {
                 actionTargetId: string | null;
                 /**
                  * Format: uuid
-                 * @description The finding the check is, the first seen of its open findings needing action (`getProviderSyncFinding`); null before switch-on and while none is open.
+                 * @description The finding the check is, the earliest seen of its open findings needing action across its kinds (`getProviderSyncFinding`); null before switch-on and while none is open.
                  */
                 findingId: string | null;
                 /** @description How many things it fails on: once switched on, its open findings needing action, each also counted in the league's Issues number; before switch-on, the slots needing dates for SLOTS_DATED and 1 for any other failing check. 0 while it passes or is not checked. */

@@ -102,12 +102,12 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     const where: Prisma.ProviderSyncFindingWhereInput = { sportLeagueId, status: ProviderSyncFindingStatus.OPEN, kind: { in: [...kinds] }, severity: { in: [...severities] } };
     const [counts, firsts] = await Promise.all([
       this.prisma.providerSyncFinding.groupBy({ by: ['kind'], where, _count: { _all: true }, orderBy: { kind: 'asc' } }),
-      this.prisma.providerSyncFinding.findMany({ where, distinct: ['kind'], orderBy: [{ kind: 'asc' }, { firstSeenAt: 'asc' }, { id: 'asc' }], select: { id: true, kind: true, seasonSlotId: true } }),
+      this.prisma.providerSyncFinding.findMany({ where, distinct: ['kind'], orderBy: [{ kind: 'asc' }, { firstSeenAt: 'asc' }, { id: 'asc' }], select: { id: true, kind: true, seasonSlotId: true, firstSeenAt: true } }),
     ]);
     const firstOf = new Map(firsts.map((first) => [first.kind, first]));
     return counts.flatMap((group) => {
       const first = firstOf.get(group.kind);
-      return first === undefined ? [] : [{ kind: group.kind, count: group._count._all, firstFindingId: first.id, firstSeasonSlotId: first.seasonSlotId }];
+      return first === undefined ? [] : [{ kind: group.kind, count: group._count._all, firstFindingId: first.id, firstSeasonSlotId: first.seasonSlotId, firstSeenAt: first.firstSeenAt }];
     });
   }
 

@@ -84,7 +84,7 @@ async function finding(sportLeagueId: string, kind: ProviderSyncFindingKind, ext
       kind, severity: extra.severity ?? ProviderSyncFindingSeverity.ERROR, sportLeagueId, providerId: provider.id, status: extra.status ?? ProviderSyncFindingStatus.OPEN,
       seasonSlotId: extra.seasonSlotId ?? null, syncKind, firstSeenAt: at, lastSeenAt: at, statusChangedAt: at,
     },
-    select: { id: true },
+    select: { id: true, firstSeenAt: true },
   });
 }
 
@@ -185,7 +185,7 @@ describe('PrismaProviderSyncFindingRepository.findOpenOfLeagueKinds', () => {
     await finding(other, ProviderSyncFindingKind.SYNC_FAILED);
 
     expect(await repository().findOpenOfLeagueKinds(league, setupCheckFindingKinds(), ACTION_NEEDED_SYNC_FINDING_SEVERITIES)).toEqual([
-      { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, count: 1, firstFindingId: first.id, firstSeasonSlotId: slotId },
+      { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, count: 1, firstFindingId: first.id, firstSeasonSlotId: slotId, firstSeenAt: first.firstSeenAt },
     ]);
     expect(await repository().findOpenOfLeagueKinds(league, [], ACTION_NEEDED_SYNC_FINDING_SEVERITIES)).toEqual([]);
   });

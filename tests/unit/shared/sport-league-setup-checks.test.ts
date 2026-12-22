@@ -81,7 +81,7 @@ describe('a sport league\'s setup checks before it is switched on', () => {
 });
 
 describe('a sport league\'s setup checks once it is switched on', () => {
-  const open = (kind: ProviderSyncFindingKind, count: number, firstSeasonSlotId: string | null = null) => ({ kind, count, firstFindingId: `finding-${kind}`, firstSeasonSlotId });
+  const open = (kind: ProviderSyncFindingKind, count: number, firstSeasonSlotId: string | null = null, firstSeenAt = new Date(NOW.getTime() - DAY)) => ({ kind, count, firstFindingId: `finding-${kind}`, firstSeasonSlotId, firstSeenAt });
 
   it('is each check\'s open findings, whatever its function would say: passing with none, failing with their count and the first as the finding it is', () => {
     const checks = sportLeagueSetupChecksOf(facts({
@@ -113,6 +113,52 @@ describe('a sport league\'s setup checks once it is switched on', () => {
       [SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.OPEN_FINDING, `finding-${ProviderSyncFindingKind.SYNC_FAILED}`],
       [SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.OPEN_FINDING, `finding-${ProviderSyncFindingKind.SLOT_DATES_NEEDED}`],
     ]);
+  });
+
+  it('names the earliest seen finding across a check\'s kinds as the finding it is, not the first kind by name', () => {
+    const v = sportLeagueSetupChecksOf(facts({
+      isActive: true,
+      openFindings: [
+        open(ProviderSyncFindingKind.CONFERENCE_UNMAPPED, 1, null, new Date(NOW.getTime() - DAY)),
+        open(ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, 1, null, new Date(NOW.getTime() - 3 * DAY)),
+      ],
+    }), NOW, LEAD_DAYS).find((check) => check.key === SportLeagueSetupCheckKey.SLOTS_MATCHED);
+
+    expect([v?.findingId, v?.actionTargetId, v?.failingCount]).toEqual([`finding-${ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED}`, `finding-${ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED}`, 2]);
+  });
+
+  it('offers OPEN_FINDING, not Add the next Season, for a Season known check failing only on a Season with no team rows from its provider', () => {
+    const v = verdicts(facts({ isActive: true, openFindings: [open(ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED, 1)] }));
+
+    expect(v[SportLeagueSetupCheckKey.SEASON_KNOWN]).toEqual([SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.OPEN_FINDING, `finding-${ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED}`]);
+  });
+
+  it('offers for each finding kind a check can show the action that fixes that kind: Add Season for a missing Season, slot dates for a slot needing them, and the finding itself for every other kind', () => {
+    const expected: Record<string, SportLeagueSetupAction> = {
+      [ProviderSyncFindingKind.SYNC_FAILED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.SEASON_MISSING]: SportLeagueSetupAction.ADD_SEASON,
+      [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.SLOT_NAME_UNMATCHED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.SLOT_NAME_AMBIGUOUS]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.SLOT_SEASON_COMPETITION_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.DIVISION_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: SportLeagueSetupAction.SET_SLOT_DATES,
+      [ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]: SportLeagueSetupAction.OPEN_FINDING,
+      [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: SportLeagueSetupAction.ADD_SEASON,
+    };
+    const offered = setupCheckFindingKinds().map((kind) => {
+      const failingCheck = sportLeagueSetupChecksOf(facts({ isActive: true, openFindings: [open(kind, 1, 'slot-7')] }), NOW, LEAD_DAYS).find((check) => check.state === SportLeagueSetupCheckState.FAILING);
+      return [kind, failingCheck?.action];
+    });
+
+    expect(Object.fromEntries(offered)).toEqual(expected);
   });
 
   it('gives each finding kind at most one check as its home', () => {

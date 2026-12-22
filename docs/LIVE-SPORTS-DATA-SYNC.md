@@ -1050,7 +1050,11 @@ is its home kinds' open findings that need action (ERROR or WARNING, as Issues c
 `findOpenOfLeagueKinds` in two statements), so the checks, Findings and Issues agree. Every kind is
 the home of one check at most (`setupCheckFindingKinds`); per-event, per-game and per-participant
 kinds are no setup check's. Every failing check carries one action (`SportLeagueSetupAction`), its
-target (the league, a Season slot or the finding) and how many things it fails on. A pushed league
+target (the league, a Season slot or the finding) and how many things it fails on. After switch-on
+the finding a check is, and its action, come from its earliest seen open finding across its kinds,
+and the action from that finding's kind (`SETUP_ACTION_OF_FINDING_KIND`, exhaustive over the homed
+kinds): ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates,
+and OPEN_FINDING, where the finding's own actions are, for every other kind. A pushed league
 and a fed one are judged the same way.
 
 **How precise a start is (#3068).** Each fed Match and Game start carries `scheduledDatePrecision`:

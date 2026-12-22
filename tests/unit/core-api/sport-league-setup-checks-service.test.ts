@@ -34,7 +34,7 @@ function season(mappingIds: string[], endsInDays: number): SportLeagueSeasonDeta
 
 function harness(league: SportLeague | null, seasons: SportLeagueSeasonDetail[] | null = []) {
   const readSeasons = jest.fn(async () => seasons);
-  const findOpenOfLeagueKinds = jest.fn<ProviderSyncFindingRepository['findOpenOfLeagueKinds']>(async () => [{ kind: ProviderSyncFindingKind.SEASON_MISSING, count: 2, firstFindingId: 'finding-1', firstSeasonSlotId: null }]);
+  const findOpenOfLeagueKinds = jest.fn<ProviderSyncFindingRepository['findOpenOfLeagueKinds']>(async () => [{ kind: ProviderSyncFindingKind.SEASON_MISSING, count: 2, firstFindingId: 'finding-1', firstSeasonSlotId: null, firstSeenAt: new Date('2027-01-01T00:00:00Z') }]);
   const service = new SportLeagueSetupChecksService({
     sportLeagues: { findById: async () => league },
     seasons: { readSeasons },

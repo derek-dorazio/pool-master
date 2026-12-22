@@ -45,6 +45,35 @@ const SETUP_CHECK_FINDING_KINDS = {
   [SportLeagueSetupCheckKey.NEXT_SEASON]: [ProviderSyncFindingKind.NEXT_SEASON_MISSING],
 } as const satisfies { readonly [Check in SportLeagueSetupCheckKey]: readonly ProviderSyncFindingKind[] };
 
+/** A finding kind that is a setup check's home. */
+type SetupCheckFindingKind = (typeof SETUP_CHECK_FINDING_KINDS)[SportLeagueSetupCheckKey][number];
+
+/**
+ * What a root admin does about a failing check, by the kind of the finding it is: the action that
+ * fixes that finding, never one the check's other kinds would want. Exhaustive over the homed kinds,
+ * so a kind does not get a home without its action. SET_SLOT_DATES targets the finding's slot, and
+ * falls back to opening the finding when it names none; ADD_SEASON targets the league.
+ */
+const SETUP_ACTION_OF_FINDING_KIND = {
+  [ProviderSyncFindingKind.SYNC_FAILED]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.SEASON_MISSING]: SportLeagueSetupAction.ADD_SEASON,
+  [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.SLOT_NAME_UNMATCHED]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.SLOT_NAME_AMBIGUOUS]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.SLOT_SEASON_COMPETITION_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.CONFERENCE_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.DIVISION_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.SEED_GROUP_UNMAPPED]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.SLOT_DATES_NEEDED]: SportLeagueSetupAction.SET_SLOT_DATES,
+  [ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON]: SportLeagueSetupAction.OPEN_FINDING,
+  [ProviderSyncFindingKind.NEXT_SEASON_MISSING]: SportLeagueSetupAction.ADD_SEASON,
+} as const satisfies { readonly [Kind in SetupCheckFindingKind]: SportLeagueSetupAction };
+
 /** Every finding kind that is a setup check's home: what the setup checks read asks for. */
 export function setupCheckFindingKinds(): ProviderSyncFindingKind[] {
   return Object.values(SETUP_CHECK_FINDING_KINDS).flat();
@@ -58,6 +87,8 @@ export interface SetupCheckOpenFindings {
   firstFindingId: string;
   /** The slot the first one is about; null for one about no slot. */
   firstSeasonSlotId: string | null;
+  /** When the first one was first seen: across a check's kinds, the earliest is the finding it is. */
+  firstSeenAt: Date;
 }
 
 /** One Season as the setup checks judge it. */
@@ -125,19 +156,22 @@ function verdictsBeforeSwitchOn(facts: SportLeagueSetupFacts, now: Date, nextSea
   };
 }
 
-/** The action a switched-on league's failing check offers, from its first open finding. */
-function actionOfFinding(check: SportLeagueSetupCheckKey, first: SetupCheckOpenFindings, sportLeagueId: string): ReturnType<typeof failing> {
-  switch (check) {
-    case SportLeagueSetupCheckKey.SEASON_KNOWN:
-    case SportLeagueSetupCheckKey.NEXT_SEASON:
-      return failing(SportLeagueSetupAction.ADD_SEASON, sportLeagueId);
-    case SportLeagueSetupCheckKey.SLOTS_DATED:
-      return first.firstSeasonSlotId === null ? failing(SportLeagueSetupAction.OPEN_FINDING, first.firstFindingId) : failing(SportLeagueSetupAction.SET_SLOT_DATES, first.firstSeasonSlotId);
-    case SportLeagueSetupCheckKey.SWITCHED_ON:
-    case SportLeagueSetupCheckKey.SYNC_PROVIDERS:
-    case SportLeagueSetupCheckKey.SLOTS_MATCHED:
-      return failing(SportLeagueSetupAction.OPEN_FINDING, first.firstFindingId);
+/** The action a switched-on league's failing check offers: the one its first seen finding's kind names. */
+function actionOfFinding(first: SetupCheckOpenFindings & { kind: SetupCheckFindingKind }, sportLeagueId: string): ReturnType<typeof failing> {
+  const action = SETUP_ACTION_OF_FINDING_KIND[first.kind];
+  switch (action) {
+    case SportLeagueSetupAction.ADD_SEASON:
+      return failing(action, sportLeagueId);
+    case SportLeagueSetupAction.SET_SLOT_DATES:
+      return first.firstSeasonSlotId === null ? failing(SportLeagueSetupAction.OPEN_FINDING, first.firstFindingId) : failing(action, first.firstSeasonSlotId);
+    case SportLeagueSetupAction.OPEN_FINDING:
+      return failing(action, first.firstFindingId);
   }
+}
+
+/** Whether a kind is one of these homed kinds: narrows an open findings entry to a homed kind. */
+function isOneOf<Kind extends ProviderSyncFindingKind>(kinds: readonly Kind[], kind: ProviderSyncFindingKind): kind is Kind {
+  return (kinds as readonly ProviderSyncFindingKind[]).includes(kind);
 }
 
 /**
@@ -148,10 +182,10 @@ export function sportLeagueSetupChecksOf(facts: SportLeagueSetupFacts, now: Date
   const before = facts.isActive ? null : verdictsBeforeSwitchOn(facts, now, nextSeasonLeadDays);
   return explicitOrderValues(SportLeagueSetupCheckKeyOrder).map((key): SportLeagueSetupCheck => {
     if (before !== null) return { failingCount: 0, key, ...before[key], findingId: null };
-    const kinds: readonly ProviderSyncFindingKind[] = SETUP_CHECK_FINDING_KINDS[key];
-    const open = facts.openFindings.filter((entry) => kinds.includes(entry.kind));
-    const first = open[0];
+    const kinds: readonly SetupCheckFindingKind[] = SETUP_CHECK_FINDING_KINDS[key];
+    const open = facts.openFindings.flatMap((entry) => (isOneOf(kinds, entry.kind) ? [{ ...entry, kind: entry.kind }] : []));
+    const first = open.reduce<(typeof open)[number] | undefined>((earliest, entry) => (earliest === undefined || entry.firstSeenAt < earliest.firstSeenAt ? entry : earliest), undefined);
     if (first === undefined) return { key, ...PASSED, findingId: null, failingCount: 0 };
-    return { key, ...actionOfFinding(key, first, facts.sportLeagueId), findingId: first.firstFindingId, failingCount: open.reduce((sum, entry) => sum + entry.count, 0) };
+    return { key, ...actionOfFinding(first, facts.sportLeagueId), findingId: first.firstFindingId, failingCount: open.reduce((sum, entry) => sum + entry.count, 0) };
   });
 }
