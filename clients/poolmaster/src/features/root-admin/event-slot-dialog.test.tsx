@@ -251,8 +251,8 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [
       // The choices are the API's (#3295): Owls holds seat 1, so seat 2 offers only Hawks.
-      { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: 'p-owls', choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }] },
-      { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-hawks', name: 'Hawks' }] },
+      { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, participantId: 'p-owls', choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] },
+      { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] },
     ],
   });
 
@@ -302,7 +302,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
     const slot = seats(true);
     getSeatsMock.mockImplementation(() => ({ data: { slot: {
       ...slot,
-      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', groupSetPerSeason: false, seed: 1, matchNumber: 2, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }] }],
+      seats: [...slot.seats, { id: 'seat-3', seedGroupId: 'east', groupSetPerSeason: false, seed: 1, matchNumber: 2, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] }],
     } } }));
     listTiebreakersMock.mockImplementation(() => ({ data: { slots: [] } }));
     renderDialog(SEMIFINAL);

@@ -23753,6 +23753,17 @@ export const zSeasonSlotSeatGroupDto = z.object({
 });
 
 /**
+ * A seat's choices with one seed group, on a seat whose group the Season sets.
+ */
+export const zSeasonSlotSeatGroupChoicesDto = z.object({
+    seedGroupId: z.uuid(),
+    choices: z.array(z.object({
+        participantId: z.uuid(),
+        name: z.string()
+    }))
+});
+
+/**
  * One seat of a Season slot.
  */
 export const zSeasonSlotSeatDto = z.object({
@@ -23766,6 +23777,13 @@ export const zSeasonSlotSeatDto = z.object({
     choices: z.array(z.object({
         participantId: z.uuid(),
         name: z.string()
+    })),
+    groupChoices: z.array(z.object({
+        seedGroupId: z.uuid(),
+        choices: z.array(z.object({
+            participantId: z.uuid(),
+            name: z.string()
+        }))
     }))
 });
 
@@ -23799,6 +23817,13 @@ export const zSeasonSlotBracketSeatsDto = z.object({
         choices: z.array(z.object({
             participantId: z.uuid(),
             name: z.string()
+        })),
+        groupChoices: z.array(z.object({
+            seedGroupId: z.uuid(),
+            choices: z.array(z.object({
+                participantId: z.uuid(),
+                name: z.string()
+            }))
         }))
     })),
     playInLinks: z.array(z.object({
@@ -23839,6 +23864,13 @@ export const zSeasonSlotBracketSeatsResponse = z.object({
             choices: z.array(z.object({
                 participantId: z.uuid(),
                 name: z.string()
+            })),
+            groupChoices: z.array(z.object({
+                seedGroupId: z.uuid(),
+                choices: z.array(z.object({
+                    participantId: z.uuid(),
+                    name: z.string()
+                }))
             }))
         })),
         playInLinks: z.array(z.object({

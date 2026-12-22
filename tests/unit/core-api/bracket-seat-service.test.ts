@@ -303,7 +303,7 @@ describe('BracketSeatService', () => {
       teams: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })),
       seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', groupSetPerSeason: false, seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null,
         // A league-wide group's seat, every seat empty: each offers every Season team (#3295).
-        choices: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })) })),
+        choices: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })), groupChoices: [] })),
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     });

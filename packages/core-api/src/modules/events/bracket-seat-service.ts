@@ -89,6 +89,8 @@ export interface SeasonSlotSeats {
     id: string; seedGroupId: string | null; groupSetPerSeason: boolean; seed: number | null; matchNumber: number | null; startingSideNumber: number | null; participantId: string | null;
     /** The teams it can take now (#3295): its group's teams that hold no other seat, and its own; none for a seat a play-in link fills. */
     choices: { participantId: string; name: string }[];
+    /** On a seat whose group the Season sets (#3363), each group's choices, which save with that group; empty on every other seat. */
+    groupChoices: { seedGroupId: string; choices: { participantId: string; name: string }[] }[];
   }[];
   /** Where the slot's play-in matches send their winners and losers this Season (10h.2f.2); empty for any other slot. */
   playInLinks: PlayInLink[];
@@ -458,6 +460,9 @@ function seedGroupNameProblem(groups: readonly SeasonSeedGroup[], names: readonl
   return null;
 }
 
+/** A team as a seat's choices name it. */
+const seatTeamOf = (team: { participantId: string; name: string }) => ({ participantId: team.participantId, name: team.name });
+
 function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   const groupOrder = new Map(data.seedGroups.map((group, index) => [group.id, index]));
   // A seat with no seed line (a First Four seat) sorts by its match and side.
@@ -477,7 +482,8 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
     providerSeeds: data.providerSeeds,
     seats: seats.map((seat) => ({ id: seat.seatId, seedGroupId: seat.seedGroupId, groupSetPerSeason: data.seasonGroupSeatIds.has(seat.seatId), seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.participantId,
-      choices: (choicesOf.get(seat.seatId) ?? []).map((team) => ({ participantId: team.participantId, name: team.name })),
+      choices: (choicesOf.get(seat.seatId)?.choices ?? []).map(seatTeamOf),
+      groupChoices: (choicesOf.get(seat.seatId)?.groupChoices ?? []).map((group) => ({ seedGroupId: group.seedGroupId, choices: group.choices.map(seatTeamOf) })),
     })),
     playInLinks: data.playInLinks.filter((link) => link.slotId === data.seasonSlotId),
   };
