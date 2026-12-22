@@ -764,7 +764,10 @@ In each field load's unit of work, after the field, `ProviderGameSlateService.sy
 two teams. Nothing loads while a team is missing from the field. A load a domain rule refuses (a
 `SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
 `GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
-load is not refused); any other failure fails the field sync, writing neither the field nor the
+load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning whose
+`reasonCode` is the refusal's `ApiErrorCode` (#3433; its `message` is audit text only), with the
+run's other warnings in its stored `jobPayload.warnings` (always a list), which the run's details
+read (`GET /ingestion/sync-runs/{syncRunId}`) answers; any other failure fails the field sync, writing neither the field nor the
 games, for the next sync to write both. Spreads stay the admin's. Each round with kickoffs starts
 at its earliest one.
 
@@ -1011,6 +1014,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   after the end of its contest's last completed slot once no other covered slot with a start is still
   to play. A contest still playing an earlier round, or that has completed none, says nothing: no
   date is guessed.
+  A slot whose posted start is a day only (`startsAtPrecision` `DATE`, #3097: every Game it holds
+  came without a time, or a field event's feed sends only its first day) is missing its time too:
+  it is read with that day (`dayOnlyStart`) and raised 48 hours (`START_WATCH_HORIZON_MS`) before
+  it. Such a slot never starts by the clock (`hasSeasonSlotStarted`): it locks at its lock
+  profile's fallback time that day, and starts once its own status moves to under way or completed.
+  Until a root admin can fill a slot's start (#3498), a golf or race event with only a day goes
+  under way on the feed's status.
+  It is **due** from the first moment of its day in the sport league's time zone (`isSeasonSlotDue`,
+  `seasonSlotDueAt`; the day's one owner is `dayOnlyStartDay`, which the lock reads too). Due is not
+  started: a due slot is passed over as the next to start (auto-release, the draft notice, the field
+  window), its event hears the feed's start notification, it counts as in progress for an overdue
+  document load (`PROVIDER_LOAD_OVERDUE`, from that midnight), and it is read as past its start with
+  no Games (`findCoveredSlotsWithoutGames`). The database reads take the day-only slots within 14
+  hours of now first (`dayOnlySlotsDueInBand`), since a row's zone decides whether its day has begun.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to

@@ -1109,6 +1109,7 @@ export const enUS = {
       CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'Premium preview ending emails',
       LEAGUE_MEMBER_JOINED_EMAILS: 'New member emails',
+      LEAGUE_MEMBER_JOINED_EMAIL: 'New member email',
       LEAGUE_COMMISSIONER_NOTICES: 'Commissioner emails',
       LEAGUE_COMMISSIONER_NOTICE: 'Commissioner email',
       SPORT_EVENT_LIVE_STANDINGS: 'Live standings (event)',

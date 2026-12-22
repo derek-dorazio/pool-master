@@ -977,9 +977,11 @@ when it answers and roll back together when it throws, so no failure leaves half
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
   lock a unit needs in this order, before its reads. A team's row lock (`RowLocks.squad`) is
   taken inside its seat writers and status moves (#3024), so a unit that also locks the league
-  takes the league first. A foreign key takes a lock too: inserting a contest entry takes a
-  key-share lock on its team after the contest's row lock, against this order, so it can meet a
-  team delete that holds the team and waits for its contests (#3532).
+  takes the league first. A foreign key takes a lock too: inserting a row takes a key-share lock
+  on the row its foreign key names, so a unit that inserts a child under a later lock takes that
+  key-share lock itself, first, in this order. A new contest entry takes its team's
+  (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the
+  team and its contests rather than meeting it head on (#3532).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

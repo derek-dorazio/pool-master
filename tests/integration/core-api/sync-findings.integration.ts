@@ -1035,7 +1035,7 @@ describe('the failed sync finding (#2092)', () => {
     });
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'failing-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, writeDiagnostics: emptySyncWriteDiagnostics(),
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },
@@ -1121,7 +1121,7 @@ describe('the failed sync finding (#2092)', () => {
 
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
-      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, writeDiagnostics: emptySyncWriteDiagnostics(),
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {}, warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
     });
     await ledger.executeFeedRun(await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
 

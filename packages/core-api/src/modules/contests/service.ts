@@ -39,6 +39,7 @@ import type {
   ContestLeaderboardSnapshotKey,
   ContestLeaderboardSnapshotRepository,
   BracketSeatRepository,
+  FieldGameRepository,
   GamePlayerScoreRepository,
   PollRankReader,
 } from '@poolmaster/shared/db';
@@ -269,6 +270,8 @@ export interface ContestServiceDeps {
   eventParticipants: EventFieldReads;
   /** The players' stored Game scores summed, which a Clutch Card ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
+  /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
+  fieldGames: Pick<FieldGameRepository, 'findCalledOffRounds'>;
   /** The set each event of a tiered or budget contest picks from (#2044), and its picks' tiers and prices in it (#3140). */
   tiers: Pick<SportEventTierService, 'tierSetSlots' | 'pickValuesForSportEvents'>;
   /** The league's plan caps (#947): how many entries a contest may hold. */
@@ -1771,6 +1774,11 @@ export class ContestService {
         'CONTEST_ENTRY_NAME_DUPLICATE',
       );
     });
+    // A root admin deleted the team after the checks above, while this entry waited on it (#3532).
+    if (result.status === 'squadGone') {
+      this.logger.warn({ contestId, userId, squadId: squad.id }, 'contest entry create team deleted');
+      throw new ContestEntryOperationError('Your team was deleted, so it can no longer enter this contest.', 'SQUAD_NOT_FOUND');
+    }
     if (result.status === 'squadLimitReached') {
       this.logger.warn({ contestId, userId, squadId: squad.id, maxEntriesPerSquad: result.entriesPerSquad }, 'contest entry create entry limit reached');
       throw new ContestEntryOperationError(

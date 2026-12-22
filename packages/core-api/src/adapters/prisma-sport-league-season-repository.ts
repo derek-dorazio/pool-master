@@ -34,7 +34,7 @@ import type {
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { ProviderSyncKind, gameKickoffOf, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -405,7 +405,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       row = await mayFailOnConstraint(() => this.prisma.$transaction(async (tx) => {
         const created = await createSeasonSlot(tx, {
           ...seasonSlotFromDefinition(definition, { sportLeagueId: input.sportLeagueId, sportLeagueSeasonId: input.sportLeagueSeasonId, sportLeagueSeasonCompetitionId: competition.id }),
+          // A root admin's test slot dates are times of day (#3097).
           startsAt: input.startsAt,
+          startsAtPrecision: StartPrecision.DATE_TIME,
           endsAt: input.endsAt,
           isTestData: true,
           label: input.label,
@@ -444,6 +446,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           } } },
         } } } },
         startsAt: true,
+        startsAtPrecision: true,
         endsAt: true,
         windowStartsAt: true,
         windowEndsAt: true,
@@ -494,6 +497,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         conferenceTeams: conferenceTeamsOf(row.seasonCompetition.competition.conference),
         confirmedGameIds: new Set(row.placedGames.map((game) => game.externalId)),
         startsAt: row.startsAt,
+        startsAtPrecision: row.startsAtPrecision,
         endsAt: row.endsAt,
         datedByGames: (row.eventSlot?.games.length ?? 0) > 0,
         status: row.status,
@@ -696,11 +700,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       where: { sportEventId: { in: [...sportEventIds] }, seasonSlot: { isTestData: false } },
       select: {
         sportEventId: true,
-        seasonSlot: { select: { id: true, startsAt: true, endsAt: true, status: true } },
+        seasonSlot: { select: { id: true, startsAt: true, startsAtPrecision: true, endsAt: true, status: true } },
         games: {
           // The Games `DATED_GAME_WHERE` counts, read through `gameKickoffOf`: the two must agree.
           where: { movedToGameId: null },
-          select: { gameNumber: true, scheduledDate: true, match: { select: { scheduledDate: true } } },
+          select: { gameNumber: true, scheduledDate: true, scheduledDatePrecision: true, match: { select: { scheduledDate: true, scheduledDatePrecision: true } } },
         },
       },
       orderBy: { id: 'asc' },
@@ -709,9 +713,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       sportEventId,
       seasonSlotId: seasonSlot.id,
       startsAt: seasonSlot.startsAt,
+      startsAtPrecision: seasonSlot.startsAtPrecision,
       endsAt: seasonSlot.endsAt,
       status: seasonSlot.status,
-      kickoffs: games.map((game) => gameKickoffOf(game, game.match)),
+      kickoffs: games.map((game) => gameKickoffWithPrecisionOf(game, game.match)),
     }));
   }
 
@@ -734,7 +739,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         sportLeague: { select: { timeZone: true, platformLockProfile: { select: { leadMinutes: true, fallbackDaysBefore: true, fallbackMinuteOfDay: true } } } },
         slots: {
           select: {
-            seasonSlot: { select: { id: true, status: true, startsAt: true, windowStartsAt: true, locksAt: true, lockSource: true } },
+            seasonSlot: { select: { id: true, status: true, startsAt: true, startsAtPrecision: true, windowStartsAt: true, locksAt: true, lockSource: true } },
             games: {
               select: { id: true, gameNumber: true, status: true, movedToGameId: true, scheduledDate: true, scheduledDatePrecision: true, locksAt: true, lockSource: true, match: { select: { scheduledDate: true, scheduledDatePrecision: true } } },
               orderBy: { id: 'asc' },
@@ -752,6 +757,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         seasonSlotId: seasonSlot.id,
         status: seasonSlot.status,
         startsAt: seasonSlot.startsAt,
+        startsAtPrecision: seasonSlot.startsAtPrecision,
         windowStartsAt: seasonSlot.windowStartsAt,
         lock: lockOf(seasonSlot),
         games: games.map((game) => ({
@@ -794,7 +800,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         skipDuplicates: true,
       })]),
       // One update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled (waits on #2836)
-      ...input.slotDates.map((change) => updateSeasonSlot(this.prisma, change.seasonSlotId, { startsAt: change.startsAt, endsAt: change.endsAt })),
+      ...input.slotDates.map((change) => updateSeasonSlot(this.prisma, change.seasonSlotId, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt })),
       ...(input.confirmedWindows.length === 0 ? [] : [moveSlotWindowStatus(this.prisma, input.confirmedWindows, CONFIRM_WINDOW)]),
     ]));
   }

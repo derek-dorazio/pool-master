@@ -1,5 +1,5 @@
 import { expectDefined } from '../../../support/expect-defined';
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { ncaafGameListSchema, ncaafTeamListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
@@ -45,7 +45,7 @@ describe('a college football season as one provider event', () => {
       endDate: new Date('2026-01-20T00:30:00.000Z'),
       teams: [...new Set(season2025.flatMap((game) => [String(game.home_team?.id), String(game.visitor_team?.id)]))],
       providerSlots: season2025.map((game) => ({
-        place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week), startsAt: new Date(game.date as string), endsAt: new Date(game.date as string), teams: [String(game.home_team?.id), String(game.visitor_team?.id)], gameIds: [String(game.id)],
+        place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week), startsAt: new Date(game.date as string), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(game.date as string), teams: [String(game.home_team?.id), String(game.visitor_team?.id)], gameIds: [String(game.id)],
       })),
     });
   });

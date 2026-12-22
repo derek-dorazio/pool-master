@@ -15,7 +15,7 @@ type SlateEvent = ProviderEventDetailSummary & { externalId: string };
 
 /** Each regular-season game as one play of the regular season, with its teams and its id. */
 export function regularSeasonPlays(games: readonly ProviderRegularSeasonGame[]): ProviderSlotPlay[] {
-  return games.map((game) => ({ place: REGULAR_SEASON_PLACE, startsAt: game.startsAt, endsAt: game.startsAt, teams: game.teams, gameIds: [game.providerGameId] }));
+  return games.map((game) => ({ place: REGULAR_SEASON_PLACE, startsAt: game.startsAt, startsAtPrecision: game.startsAtPrecision, endsAt: game.startsAt, teams: game.teams, gameIds: [game.providerGameId] }));
 }
 
 /**

@@ -10,6 +10,7 @@ import type {
   ContestStatus,
   LockProfile,
   LockTime,
+  StartPrecision,
   StartWithPrecision,
   TierSetKind,
   SeasonSlotStartTiming,
@@ -88,7 +89,8 @@ export interface SportLeagueFilters {
   sportId?: string;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+/** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
+export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -150,6 +152,12 @@ export interface SportLeagueRepository {
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
   update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /**
+   * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
+   * switch, not a lifecycle: nothing else moves it and nothing follows a move
+   * (`rules/domain-model-conventions-rules.md` §1 *Lifecycle*).
+   */
+  setActive(id: string, isActive: boolean): Promise<SportLeague>;
   /**
    * Writes which provider league each of `write.syncKinds` reads (#3288), in one transaction: the
    * mapping is made when missing, and each kind's row names it, or goes with a null provider league.
@@ -1055,6 +1063,8 @@ export interface SportLeaguePageLeague {
   id: string;
   sport: Sport;
   isActive: boolean;
+  /** The IANA time zone its calendar reads a day-only start's day in (#3097). */
+  timeZone: string;
   /** The provider mapping each synced kind reads (#3288), with its provider league as the Syncs card names it (#3282). */
   syncProviders: readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[];
   autoReleaseDaysBeforeStart: number | null;
@@ -1575,9 +1585,12 @@ export interface EventSlotKickoffs {
   sportEventId: string;
   seasonSlotId: string;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. */
+  startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
   status: SeasonSlotStatus;
-  kickoffs: readonly (Date | null)[];
+  /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
+  kickoffs: readonly (StartWithPrecision | null)[];
 }
 
 /** What a lock is worked out by for an event (`findEventLockRule`): its sport league's time zone and lock profile. */
@@ -1598,6 +1611,8 @@ export interface EventLockSlot {
   seasonSlotId: string;
   status: SeasonSlotStatus;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. A day-only start locks by the profile's fallback. */
+  startsAtPrecision: StartPrecision | null;
   windowStartsAt: Date | null;
   lock: LockTime | null;
   games: readonly EventLockGame[];
@@ -1626,7 +1641,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }

@@ -27,7 +27,7 @@ const SEASONS = [
   { id: 'season-2027', providerSeasonId: null },
 ];
 
-function stored(document: unknown, shapeVersion = 1) {
+function stored(document: { shapeVersion: number }, shapeVersion = document.shapeVersion) {
   return { id: 'doc-1', shapeVersion, document, loadedAt: LOADED_AT };
 }
 

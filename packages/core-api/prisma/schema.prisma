@@ -284,6 +284,7 @@ enum PrismaBackgroundJobType {
   CHECK_CHAMPIONSHIP_YEAR
   LEAGUE_PLAN_PREVIEW_ENDING_EMAILS
   LEAGUE_MEMBER_JOINED_EMAILS
+  LEAGUE_MEMBER_JOINED_EMAIL
   LEAGUE_COMMISSIONER_NOTICES
   SPORT_EVENT_LIVE_STANDINGS
   CONTEST_LIVE_STANDINGS
@@ -2628,6 +2629,8 @@ model SportLeague {
   /// there. Reference data, set by the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
   timeZone                    String                 @map("time_zone") @db.VarChar(64)
+  /// A root admin's switch, not a lifecycle: nothing else moves it and nothing follows a move
+  /// (#3024). Written only by `SportLeagueRepository.setActive`.
   /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
   isActive                    Boolean                @default(true) @map("is_active")
   /// The tier profile a new event of the sport league is tiered with (#1844): how many tiers it
@@ -3897,7 +3900,8 @@ model EventPage {
   /// Play's Coming up row). Lower comes first.
   /// Source: MIGRATION. Write: ONCE.
   displayOrder                 Int      @map("display_order")
-  /// False retires the page: its URL redirects to `redirectToPageId`, or says it has moved.
+  /// False retires the page: its URL redirects to `redirectToPageId`, or says it has moved. Set by
+  /// its migration; no route writes it (#3024).
   /// Source: MIGRATION. Write: ONCE.
   isActive                     Boolean  @default(true) @map("is_active")
   /// The page a retired page's URL now goes to; null when it has no successor.
@@ -6839,6 +6843,13 @@ model SportLeagueSeasonCompetitionSlot {
   /// events sync dates it from the provider's games for it.
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
+  /// How precise `startsAt` is (#3097): DATE_TIME for a time of day; DATE when the start it was
+  /// copied from is a day only (stored at 00:00 UTC of that day). A day-only start is a missing time
+  /// (Derek 12-22, #3260): START_TIME_MISSING flags it once its day is inside the start watch
+  /// horizon, the slot locks by its sports league's day-only fallback, and the day alone never
+  /// starts the slot (`hasSeasonSlotStarted`). Set exactly when `startsAt` is (database check).
+  /// Source: COMPUTED (with `startsAt`: its earliest Game's kickoff precision, or the feed's for its games) | ADMIN (a test slot's dates are DATE_TIME). Write: SYNCED.
+  startsAtPrecision              PrismaStartPrecision?   @map("starts_at_precision")
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// When entries and picks on the slot close (#3077, epic #3074): Poolmaster's lock, apart from
@@ -6932,6 +6943,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
   /// The go-live, draft and draw sweeps' slots whose lock has passed (#3078).
   @@index([locksAt], map: "sport_league_season_competition_slots_locks_at_idx")
+  @@index([startsAtPrecision, startsAt], map: "sport_league_season_competition_slots_precision_starts_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 
@@ -7350,9 +7362,14 @@ model ProviderSyncRun {
   /// The SYNC_FAILED findings that name this run as their latest failure (#2092).
   failedFindings ProviderSyncFinding[]
 
+  /// The runs in a time window: each provider's finished and failed counts since a moment
+  /// (countFinishedByProvider), and the retention sweeps' batches of runs older than the cut-off.
+  /// No read leads with the status: the (status, created at) index served only the deleted
+  /// sync-runs list's filter, and was dropped (#3002).
   @@index([createdAt(sort: Desc)])
+  /// The provider foreign key's index: deleting a provider checks it has no runs (Restrict). No
+  /// app read leads with the provider since the sync-runs list was deleted (#3002).
   @@index([providerId, createdAt(sort: Desc)])
-  @@index([status, createdAt(sort: Desc)])
   @@index([backgroundJobId])
   /// The Sports page's latest finished run of each sync kind per sport league (#1847).
   @@index([sportLeagueId, kind, createdAt(sort: Desc)])
