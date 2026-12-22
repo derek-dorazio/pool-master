@@ -34,6 +34,10 @@ import type {
   SportEventRoundRepository,
   SportLeagueSeasonRepository,
   EventLockRule,
+  AdminOverrideRepository,
+  HeldBracket,
+  SlotTiebreakerRepository,
+  SportEventRoundMatchGameRepository,
 } from '@poolmaster/shared/db';
 import {
   eventPlaysMatches,
@@ -66,6 +70,9 @@ import {
   type SquaresGameChoice,
   StartPrecision,
   MATCH_INITIAL_STATUS,
+  AdminOverrideFact,
+  AdminOverrideStatus,
+  AdminOverrideSubject,
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
@@ -74,6 +81,7 @@ import { DomainEventType, type DomainEvents } from '../domain-events';
 import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
 import { gameLockOf } from './lock-time-service';
+import { gamesHeldByOverrides } from '../admin-overrides/held-rows';
 
 /** Where a match's winner moves on to: the next match, by round and number, and the side it fills there. */
 export interface BracketAdvance extends MatchPlace {
@@ -161,11 +169,15 @@ function isFedSide(bracket: readonly SportEventRoundMatch[], matchId: string, si
 
 /** A match being created, on its sides (#2046), in side-number order. */
 /** Each side to write, its team set at its seat's time where it says one, else at `now` (10h.2d); an empty side at none. */
-function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>, now: Date): MatchSideWrite[] {
-  return match.sides.map(({ sideNumber, sportEventParticipantId, homeAway, teamSetAt }) => ({
-    sideNumber, sportEventParticipantId, homeAway, teamSetAt: sportEventParticipantId === null ? null : teamSetAt === undefined ? now : teamSetAt,
-  }))
-    .sort((left, right) => left.sideNumber - right.sideNumber);
+function sidesOfInput(match: Pick<BracketMatchInput, 'sides'> & MatchPlace, now: Date): readonly [MatchSideWrite, MatchSideWrite] {
+  const sideWrite = (sideNumber: number): MatchSideWrite => {
+    const side = match.sides.find((each) => each.sideNumber === sideNumber);
+    // Every load names side 1 and side 2 once each: the request schema, the feed slate and the seated bracket all build both.
+    if (side === undefined) throw new Error(`${describeSide(match, sideNumber)} is missing from the load.`);
+    const { sportEventParticipantId, homeAway, teamSetAt } = side;
+    return { sideNumber, sportEventParticipantId, homeAway, teamSetAt: sportEventParticipantId === null ? null : teamSetAt === undefined ? now : teamSetAt };
+  };
+  return [sideWrite(1), sideWrite(2)];
 }
 
 /** An edit, as the stored match's patch by side. */
@@ -359,6 +371,22 @@ function sameRoundCycles(matches: readonly BracketMatchInput[], byPlace: MatchPl
   });
 }
 
+/** A bracket as a load left it, and the matches it kept in place because something held them (#3500). */
+export interface LoadedBracket {
+  matches: SportEventRoundMatch[];
+  kept: HeldBracket['kept'];
+}
+
+/** A reload that holds nothing: every stored match goes, every new one takes a new id. */
+const NOTHING_HELD: HeldBracket = { kept: [], droppedOverrideIds: [], droppedTiebreakerSlotIds: [] };
+
+/** A match's Game 1, which every match has from the start. */
+function gameOneOf(match: SportEventRoundMatch): SportEventRoundMatch['games'][number] {
+  const game = match.games.find((each) => each.gameNumber === 1);
+  if (game === undefined) throw new Error(`Match ${match.id} has no Game 1.`);
+  return game;
+}
+
 export interface SportEventBracketServiceDeps {
   sportEvents: Pick<SportEventRepository, 'findById'>;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
@@ -374,6 +402,15 @@ export interface SportEventBracketServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** The event's lock rule, which each new Game's lock is worked out by before its insert (#3376). */
   seasons: Pick<SportLeagueSeasonRepository, 'findEventLockRule'>;
+  /**
+   * What a bracket reload keeps of the stored bracket (#3500): the overrides on its Games and their
+   * sides, the slots' tiebreaker Games, and each Game 1's provider id a feed's reload is matched by.
+   */
+  held: {
+    overrides: Pick<AdminOverrideRepository, 'overridesOnGames'>;
+    tiebreakers: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
+    games: Pick<SportEventRoundMatchGameRepository, 'findBySportEvent'>;
+  };
   newId?: () => string;
   now: Clock;
   logger?: FastifyBaseLogger;
@@ -404,7 +441,7 @@ export class SportEventBracketService {
    * competition (10h.2f), then loaded as `loadBracket` loads it. 422 BRACKET_SEED_GROUP_UNKNOWN for
    * a code the competition has no group for, naming each.
    */
-  async loadTestBracket(sportEventId: string, matches: readonly TestBracketMatchInput[]): Promise<SportEventRoundMatch[]> {
+  async loadTestBracket(sportEventId: string, matches: readonly TestBracketMatchInput[]): Promise<LoadedBracket> {
     const groups = matches.some((match) => (match.seedGroupCode ?? null) !== null) ? await this.deps.matches.findEventSeedGroups(sportEventId) : [];
     const idOfCode = new Map(groups.map((group) => [group.code, group.id]));
     const unknown = [...new Set(matches.flatMap((match) => (match.seedGroupCode == null || idOfCode.has(match.seedGroupCode) ? [] : [match.seedGroupCode])))];
@@ -422,8 +459,11 @@ export class SportEventBracketService {
    * whose Game 1s are written holding their games' provider ids (#3265). 409
    * SPORT_EVENT_BRACKET_LOCKED once the event is released; 422 BRACKET_INVALID with every problem
    * found when its shape is wrong. Each new Game is written with its lock (`gameLockOf`, #3376).
+   * A match whose Game or side an override holds, or whose Game is its slot's tiebreaker, and
+   * which the reload names again, is kept in place with its ids (#3500); one it no longer names is
+   * removed with its overrides, and its slot's tiebreaker choice is cleared, as named steps.
    */
-  async loadBracket(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<SportEventRoundMatch[]> {
+  async loadBracket(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<LoadedBracket> {
     const matches = 'providerCode' in load ? load.matches : load;
     const event = await this.requireBracketEvent(sportEventId);
     this.assertPairingsEditable(event);
@@ -443,12 +483,56 @@ export class SportEventBracketService {
       throw new SportEventError(`The bracket cannot be loaded: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
 
-    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId));
+    // Only a draft's bracket is reloaded (`assertPairingsEditable`), so a held match it no longer names may go.
+    const held = await this.heldOf(sportEventId, load);
+    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId), held.idOf);
     const rebuild = await this.gamesWrite(sportEventId);
-    await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs);
+    await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs, held.bracket);
     rebuild.queued();
-    this.deps.logger?.info({ sportEventId, matches: matches.length }, 'Loaded bracket');
-    return this.deps.matches.findBySportEvent(sportEventId);
+    this.deps.logger?.info({ sportEventId, matches: matches.length, kept: held.bracket.kept.length, droppedOverrides: held.bracket.droppedOverrideIds.length }, 'Loaded bracket');
+    return { matches: await this.deps.matches.findBySportEvent(sportEventId), kept: held.bracket.kept };
+  }
+
+  /**
+   * What a reload keeps of the stored bracket (#3500): each stored match an override (of any
+   * status) or its slot's tiebreaker choice holds is matched to the reload's match by its model
+   * keys alone (its Game 1's provider id where the feed's write names one, else its round and
+   * number) and kept with its ids. A held match the reload does not name goes, its overrides and
+   * its slot's tiebreaker choice removed first.
+   */
+  private async heldOf(sportEventId: string, load: readonly BracketMatchInput[] | FeedBracketLoad): Promise<{ bracket: HeldBracket; idOf: (place: MatchPlace) => string | undefined }> {
+    const stored = await this.deps.matches.findBySportEvent(sportEventId);
+    const gameIds = stored.flatMap((match) => match.games.map((game) => game.id));
+    const [byOverrides, slots] = await Promise.all([
+      gamesHeldByOverrides(this.deps.held.overrides, gameIds),
+      gameIds.length === 0 ? Promise.resolve([]) : this.deps.held.tiebreakers.findBySportEvents([sportEventId]),
+    ]);
+    const tiebreakerSlotOf = new Map(slots.flatMap((slot) => (slot.tiebreakerGameId === null ? [] : [[slot.tiebreakerGameId, slot.sportEventSlotId] as const])));
+    const heldMatches = stored.filter((match) => match.games.some((game) => byOverrides.held.has(game.id) || tiebreakerSlotOf.has(game.id)));
+    if (heldMatches.length === 0) return { bracket: NOTHING_HELD, idOf: () => undefined };
+    const inputs = 'providerCode' in load ? load.matches : load;
+    // Game 1's provider id at the load's provider, read only where the feed's write names one.
+    const externalIdOf = 'providerCode' in load && load.matches.some((match) => match.gameOneExternalId !== null)
+      ? new Map((await this.deps.held.games.findBySportEvent(sportEventId, load.providerCode)).flatMap(({ game, externalId }) => (externalId === null || game.gameNumber !== 1 ? [] : [[game.id, externalId] as const])))
+      : new Map<string, string>();
+    const keptAt = new MatchPlaceMap<SportEventRoundMatch>([]);
+    const taken = new Set<string>();
+    for (const input of inputs) {
+      const externalId = 'gameOneExternalId' in input ? input.gameOneExternalId : null;
+      const match = heldMatches.find((each) => !taken.has(each.id) && (externalId !== null
+        ? externalIdOf.get(gameOneOf(each).id) === externalId
+        : each.roundNumber === input.roundNumber && each.matchNumber === input.matchNumber));
+      if (match === undefined) continue;
+      taken.add(match.id);
+      keptAt.set(input, match);
+    }
+    const standingKickoff = new Set(byOverrides.overrides.flatMap((override) => (override.fact === AdminOverrideFact.GAME_KICKOFF && override.status !== AdminOverrideStatus.CLOSED ? [override.where.gameId] : [])));
+    const kept = heldMatches.filter((match) => taken.has(match.id)).map((match) => ({ id: match.id, gameOneId: gameOneOf(match).id, keepsKickoff: standingKickoff.has(gameOneOf(match).id) }));
+    const droppedGames = new Set(heldMatches.filter((match) => !taken.has(match.id)).flatMap((match) => match.games.map((game) => game.id)));
+    const droppedOverrideIds = byOverrides.overrides.flatMap((override) => (override.where.subject !== AdminOverrideSubject.FIELD_ROW && droppedGames.has(override.where.gameId) ? [override.id] : []));
+    const droppedTiebreakerSlotIds = [...tiebreakerSlotOf].flatMap(([gameId, slotId]) => (droppedGames.has(gameId) ? [slotId] : []));
+    if (droppedOverrideIds.length > 0) this.deps.logger?.warn({ sportEventId, droppedOverrideIds }, 'A bracket reload removed overrides of matches it no longer names');
+    return { bracket: { kept, droppedOverrideIds, droppedTiebreakerSlotIds }, idOf: (place) => keptAt.get(place)?.id };
   }
 
   /**
@@ -503,7 +587,8 @@ export class SportEventBracketService {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused new rounds with problems');
       throw new SportEventError(`The rounds cannot be added: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
-    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId));
+    // New matches only: every one takes a new id.
+    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId), () => undefined);
     const rebuild = await this.gamesWrite(sportEventId);
     await this.deps.matches.addMatches(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
@@ -512,9 +597,9 @@ export class SportEventBracketService {
   }
 
   /** A load as the repository writes it: an admin's matches, or a feed's with each Game 1's provider id (#3265). */
-  private bracketWrite(load: readonly BracketMatchInput[] | FeedBracketLoad, lockRule: EventLockRule): readonly SportEventRoundMatchWrite[] | { providerCode: ProviderCode; matches: FeedMatchWrite[] } {
-    if (!('providerCode' in load)) return this.matchWrites(load, lockRule).map(({ write }) => write);
-    return { providerCode: load.providerCode, matches: this.matchWrites(load.matches, lockRule).map(({ input, write }) => ({ ...write, gameOneExternalId: input.gameOneExternalId })) };
+  private bracketWrite(load: readonly BracketMatchInput[] | FeedBracketLoad, lockRule: EventLockRule, idOf: (place: MatchPlace) => string | undefined): readonly SportEventRoundMatchWrite[] | { providerCode: ProviderCode; matches: FeedMatchWrite[] } {
+    if (!('providerCode' in load)) return this.matchWrites(load, lockRule, idOf).map(({ write }) => write);
+    return { providerCode: load.providerCode, matches: this.matchWrites(load.matches, lockRule, idOf).map(({ input, write }) => ({ ...write, gameOneExternalId: input.gameOneExternalId })) };
   }
 
   /**
@@ -522,10 +607,11 @@ export class SportEventBracketService {
    * its Game 1's lock by the one lock rule (#3376), beside the input it was made from (so a feed
    * match's Game 1 provider id joins its own row).
    */
-  private matchWrites<Input extends BracketMatchInput>(matches: readonly Input[], lockRule: EventLockRule): Array<{ input: Input; write: SportEventRoundMatchWrite }> {
+  private matchWrites<Input extends BracketMatchInput>(matches: readonly Input[], lockRule: EventLockRule, idOf: (place: MatchPlace) => string | undefined): Array<{ input: Input; write: SportEventRoundMatchWrite }> {
     const newId = this.deps.newId ?? randomUUID;
     const now = this.deps.now();
-    const idByPlace = new MatchPlaceMap(matches.map((match) => [match, newId()] as const));
+    // A kept match's write carries its own id (#3500); every other match a new one.
+    const idByPlace = new MatchPlaceMap(matches.map((match) => [match, idOf(match) ?? newId()] as const));
     return matches.map((match) => {
       const scheduledDatePrecision = match.scheduledDate === null ? null : (match.scheduledDatePrecision ?? StartPrecision.DATE_TIME);
       const kickoff = match.scheduledDate === null || scheduledDatePrecision === null ? null : { at: match.scheduledDate, precision: scheduledDatePrecision };

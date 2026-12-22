@@ -21,7 +21,7 @@ import type {
   ReminderCheck,
   SeasonSlotOfSeason,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { type LeagueStatus, contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, SquadStatus, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -114,7 +114,7 @@ const COVERED_SEASON_SLOT_SELECT = {
 const CONTEST_INCLUDE = {
   sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } },
   // An inactive league's contests take no entries or pick changes (#2692): read with the contest.
-  league: { select: { isActive: true } },
+  league: { select: { status: true } },
   seasonSlots: {
     select: {
       id: true,
@@ -752,7 +752,7 @@ function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: 
 function mapToContest(row: {
   id: string;
   leagueId: string;
-  league: { isActive: boolean };
+  league: { status: LeagueStatus };
   sportLeagueSeasonId: string;
   championshipYear: number;
   sportLeagueSeason: { sportLeague: SportLeagueSportRow };
@@ -773,7 +773,7 @@ function mapToContest(row: {
   return {
     id: row.id,
     leagueId: row.leagueId,
-    leagueIsActive: row.league.isActive,
+    leagueStatus: row.league.status,
     // The covered slots' events, each once, in the order the slots are played.
     sportEventIds: [...new Set(seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
     coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),

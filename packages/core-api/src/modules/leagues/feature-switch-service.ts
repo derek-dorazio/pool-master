@@ -11,6 +11,7 @@ import type { LeagueFeatureSwitchRepository, LeagueRepository } from '@poolmaste
 import type { League } from '@poolmaster/shared/domain';
 import type { UpdateLeagueFeatureSwitchesRequest } from '@poolmaster/shared/dto';
 import { LeagueNotFoundError, LeagueOperationError } from './service';
+import { isActiveLeague } from '@poolmaster/shared/domain';
 
 export interface LeagueFeatureSwitchServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -31,7 +32,7 @@ export class LeagueFeatureSwitchService {
   async update(leagueId: string, switches: UpdateLeagueFeatureSwitchesRequest): Promise<League> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) throw new LeagueNotFoundError(leagueId);
-    if (!league.isActive) {
+    if (!isActiveLeague(league)) {
       this.deps.logger?.warn({ action: 'league.featureSwitches.inactive', data: { leagueId } }, 'Refused a switch change on an inactive league');
       throw new LeagueOperationError('Inactive leagues are read-only outside lifecycle actions', 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
     }

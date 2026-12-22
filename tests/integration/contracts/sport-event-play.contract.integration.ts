@@ -487,6 +487,20 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRepository.findSlotStartTiming', () => {
+      it('answers the event\'s league time zone and each slot\'s status and posted start, and null for an unknown event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(7) });
+        const [eventSlot] = (await w.events.findSlots([event])).get(event) ?? [];
+        expect(await w.events.findSlotStartTiming(event)).toEqual({
+          timeZone: 'UTC',
+          slots: [{ status: eventSlot.status, startsAt: at(7), startsAtPrecision: eventSlot.startsAtPrecision, isTestData: false }],
+        });
+        expect(await w.events.findSlotStartTiming(randomUUID())).toBeNull();
+      });
+    });
+
     describe('SportLeagueSeasonRepository.recordSyncedSlots', () => {
       it('[leaves-others] gives an event the slots it now plays, leaving a slot another event holds, and writes slots\' new dates', async () => {
         const w = world();

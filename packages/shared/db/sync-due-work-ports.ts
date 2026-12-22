@@ -4,7 +4,7 @@
  * Games there are.
  */
 
-import type { FieldWindowSlot, GameNotStartedFacts, MatchStatus, OverdueGameFacts, ProviderCode, ScoringFamily, SeasonSlotStatus, SlotPlayEndFacts, SlotWithoutStartFacts } from '../domain';
+import type { FieldWindowSlot, GameNotStartedFacts, MatchStatus, OverdueGameFacts, ProviderCode, ScoringFamily, SeasonSlotStatus, SlotPlayEndFacts, SlotWithoutStartFacts, StartWithPrecision } from '../domain';
 
 /** A synced league as the tick reads it: its id and the provider mapping its events are linked under. */
 export interface SyncedLeagueRef {
@@ -34,8 +34,10 @@ export interface BoxScoreGameView {
 export interface LiveEventView {
   sportEventId: string;
   sportLeagueId: string;
-  /** Its Games in play (`gameInPlayWhere`): each one's scheduled start, and whether it is played as a FIELD (a golf round, a race). */
-  games: ReadonlyArray<{ scheduledDate: Date | null; playedAsField: boolean }>;
+  /** Its sport league's time zone, which a day-only kickoff's day is read in (#3098). */
+  timeZone: string;
+  /** Its Games in play (`gameInPlayWhere`): each one's status, kickoff with its precision (`gameKickoffWithPrecisionOf`), and whether it is played as a FIELD (a golf round, a race). */
+  games: ReadonlyArray<{ status: MatchStatus; kickoff: StartWithPrecision | null; playedAsField: boolean }>;
   /** The latest webhook notification about the event or any of its Games; null before the first. */
   lastHeardAt: Date | null;
   /** When a completed scores sync of the event last changed something (#2094); null before the first. */

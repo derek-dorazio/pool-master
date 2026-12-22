@@ -3,11 +3,13 @@ import {
   ContestFormat,
   eventPlaysField,
   eventPlaysMatches,
+  eventPlaysOnlyRoundsOfGames,
   formatParticipantStatusLabel,
   isContestFormatValidForEvent,
   LEAGUE_PLAY_BY_SCORING_FAMILY,
   MatchFormat,
   ScoringFamily,
+  SlotKind,
 } from '@poolmaster/shared/domain';
 
 describe('Contest validity by whether the event plays matches', () => {
@@ -47,6 +49,30 @@ describe('Whether an event plays matches', () => {
       eventPlaysField({ slotDefinitions: [slot(MatchFormat.HEAD_TO_HEAD)] }),
       eventPlaysField({ slotDefinitions: [] }),
     ]).toEqual([false, false]);
+  });
+});
+
+describe('Whether an event plays only rounds of games (#3278)', () => {
+  const slot = (slotKind: SlotKind, matchFormat: MatchFormat = MatchFormat.HEAD_TO_HEAD) => ({ slotKind, matchFormat });
+
+  it('reads a week of games, or several, as only rounds of games', () => {
+    expect(eventPlaysOnlyRoundsOfGames({ slotDefinitions: [slot(SlotKind.WEEK), slot(SlotKind.WEEK)] })).toBe(true);
+  });
+
+  it('reads an event with any knockout round as not, even beside a week of games', () => {
+    expect([
+      eventPlaysOnlyRoundsOfGames({ slotDefinitions: [slot(SlotKind.FINAL)] }),
+      eventPlaysOnlyRoundsOfGames({ slotDefinitions: [slot(SlotKind.WEEK), slot(SlotKind.ROUND_OF_16)] }),
+      eventPlaysOnlyRoundsOfGames({ slotDefinitions: [slot(SlotKind.TOURNAMENT)] }),
+    ]).toEqual([false, false, false]);
+  });
+
+  it('reads a slot played as a field as no round of games', () => {
+    expect(eventPlaysOnlyRoundsOfGames({ slotDefinitions: [slot(SlotKind.WEEK, MatchFormat.FIELD)] })).toBe(false);
+  });
+
+  it('reads an event that covers no slot as not', () => {
+    expect(eventPlaysOnlyRoundsOfGames({ slotDefinitions: [] })).toBe(false);
   });
 });
 

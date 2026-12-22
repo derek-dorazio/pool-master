@@ -3647,7 +3647,7 @@ export const zLeagueDto = z.object({
     leagueCode: z.string(),
     name: z.string(),
     description: z.string().nullish(),
-    isActive: z.boolean(),
+    status: z.enum(['ACTIVE', 'INACTIVE']),
     iconKey: z.enum([
         'GOLF_FLAG',
         'GOLF_BALL',
@@ -3862,7 +3862,7 @@ export const zLeagueResponse = z.object({
         leagueCode: z.string(),
         name: z.string(),
         description: z.string().nullish(),
-        isActive: z.boolean(),
+        status: z.enum(['ACTIVE', 'INACTIVE']),
         iconKey: z.enum([
             'GOLF_FLAG',
             'GOLF_BALL',
@@ -3964,7 +3964,7 @@ export const zLeagueContextResponse = z.object({
         leagueCode: z.string(),
         name: z.string(),
         description: z.string().nullish(),
-        isActive: z.boolean(),
+        status: z.enum(['ACTIVE', 'INACTIVE']),
         iconKey: z.enum([
             'GOLF_FLAG',
             'GOLF_BALL',
@@ -4098,7 +4098,7 @@ export const zLeagueListResponse = z.object({
         leagueCode: z.string(),
         name: z.string(),
         description: z.string().nullish(),
-        isActive: z.boolean(),
+        status: z.enum(['ACTIVE', 'INACTIVE']),
         iconKey: z.enum([
             'GOLF_FLAG',
             'GOLF_BALL',
@@ -7684,6 +7684,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'SPORT_EVENT_SEEDS_FROM_SEATS',
                     'SPORT_EVENT_SEEDS_LOCKED',
                     'SPORT_EVENT_SLOT_NOT_FOUND',
+                    'SPORT_EVENT_TAKES_NO_SCORES',
                     'SPORT_EVENT_TIERS_LOCKED',
                     'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
                     'SPORT_LEAGUE_HAS_NO_SEASON',
@@ -33609,7 +33610,7 @@ export const zCustomerLeagueDto = z.object({
     id: z.uuid(),
     leagueCode: z.string(),
     name: z.string(),
-    isActive: z.boolean(),
+    status: z.enum(['ACTIVE', 'INACTIVE']),
     plan: z.enum([
         'FREE',
         'PRO',
@@ -33634,7 +33635,7 @@ export const zCustomerLeagueListResponse = z.object({
         id: z.uuid(),
         leagueCode: z.string(),
         name: z.string(),
-        isActive: z.boolean(),
+        status: z.enum(['ACTIVE', 'INACTIVE']),
         plan: z.enum([
             'FREE',
             'PRO',

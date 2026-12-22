@@ -1,4 +1,4 @@
-import { ContestStatus, formatContestRules, formatEntriesPerTeam, formatContestTypeName, ContestType, formatParticipantCount, type SportNoun, sportVocabulary } from '@poolmaster/contract';
+import { ContestStatus, formatContestRules, formatEntriesPerTeam, formatContestTypeName, ContestType, formatParticipantCount, type SportNoun, sportVocabulary, LeagueStatus } from '@poolmaster/contract';
 import { eventNameLabel, slotLabel, displayString } from '@poolmaster/contract/display-strings';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
@@ -193,7 +193,7 @@ export function ManageContestPage() {
           <LinkButton
             data-action="edit-rules"
             data-testid="manage-contest-edit"
-            isDisabled={!league.isActive}
+            isDisabled={league.status !== LeagueStatus.ACTIVE}
             size="sm"
             to={buildLeagueAdminContestEditPath(leagueCode, contest.id)}
             variant="secondary"
@@ -222,7 +222,7 @@ export function ManageContestPage() {
               <Button
                 data-action="change-event"
                 data-testid="manage-contest-change-event"
-                disabled={!league.isActive}
+                disabled={league.status !== LeagueStatus.ACTIVE}
                 onClick={() => setIsChangeEventOpen(true)}
                 size="sm"
                 variant="secondary"
@@ -261,7 +261,7 @@ export function ManageContestPage() {
                 <Button
                   data-action="change-box-limit"
                   data-testid="manage-contest-change-box-limit"
-                  disabled={!league.isActive}
+                  disabled={league.status !== LeagueStatus.ACTIVE}
                   onClick={() => setIsBoxLimitOpen(true)}
                   size="sm"
                   variant="secondary"
@@ -305,7 +305,7 @@ export function ManageContestPage() {
       <ContestExpansionSection
         canGrant={viewer.isRootAdmin}
         contestId={contest.id}
-        isLeagueActive={league.isActive}
+        isLeagueActive={league.status === LeagueStatus.ACTIVE}
         leagueId={league.id}
       />
 
@@ -327,7 +327,7 @@ export function ManageContestPage() {
               aside={(
                 <Button
                   data-testid="contest-delete"
-                  disabled={!league.isActive}
+                  disabled={league.status !== LeagueStatus.ACTIVE}
                   onClick={() => setIsDeleteOpen(true)}
                   variant="danger"
                 >

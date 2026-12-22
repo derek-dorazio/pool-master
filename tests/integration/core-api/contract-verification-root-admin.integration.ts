@@ -130,7 +130,7 @@ import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
-import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -804,7 +804,6 @@ describe('Contract verification (root admin)', () => {
         cupName: 'Test Cup', leagueCode: 'ADMINLIFE1',
         name: 'Root Admin Lifecycle League',
         description: 'Managed through contract verification.',
-        isActive: true,
         iconKey: 'TROPHY',
       },
     });
@@ -836,7 +835,7 @@ describe('Contract verification (root admin)', () => {
     expect(inactivateRes.statusCode).toBe(200);
     expect(LeagueResponseSchema.safeParse(inactivateRes.json()).success).toBe(true);
     expect(inactivateRes.json<LeagueResponse>().league.id).toBe(league.id);
-    expect(inactivateRes.json<LeagueResponse>().league.isActive).toBe(false);
+    expect(inactivateRes.json<LeagueResponse>().league.status).toBe(LeagueStatus.INACTIVE);
 
     const deleteRes = await getApp().inject({
       method: 'DELETE',

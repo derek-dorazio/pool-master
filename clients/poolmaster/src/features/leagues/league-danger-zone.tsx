@@ -1,4 +1,5 @@
 import { formText } from '@/features/shared/ui/form-text';
+import { LeagueStatus } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -34,7 +35,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
   const queryClient = useQueryClient();
   const [activeDialog, setActiveDialog] = useState<ActiveDialog>(null);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
-  const isInactive = !league.isActive;
+  const isInactive = league.status !== LeagueStatus.ACTIVE;
 
   const inactivateMutation = useInvalidatingMutation({
     mutationFn: async () => {

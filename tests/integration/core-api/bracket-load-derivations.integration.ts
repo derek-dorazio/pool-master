@@ -166,4 +166,93 @@ describe('PUT /api/v1/events/{eventId}/bracket', () => {
     expect(moved.locksAt).toEqual(new Date(kickoff.getTime() - LEAD));
     expect(await slotOf(event.id)).toEqual({ tiebreakerGameId: moved.id, seasonSlot: { locksAt: second.locksAt, lockSource: LockSource.START_TIME } });
   });
+
+  it("keeps a root admin's tiebreaker choice through a reload that adds a game: the chosen Game keeps its id and stays chosen by the admin (#3500)", async () => {
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 8, rounds: 1 });
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 3 }, startsAt));
+    await runningEveryBackgroundJob(async () => undefined);
+    const chosen = await gameOf(event.id, 2);
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    const choice = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: chosen.id } });
+    expect(choice.statusCode).toBe(200);
+
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 4 }, startsAt));
+    await runningEveryBackgroundJob(async () => undefined);
+
+    expect((await gameOf(event.id, 2)).id).toBe(chosen.id);
+    await expect(getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } }))
+      .resolves.toEqual({ tiebreakerGameId: chosen.id, tiebreakerGameChosenByUserId: rootAdmin.user.id });
+  });
+
+  it("removes a Game's overrides and clears its slot's tiebreaker choice when a reload drops the match, as a named step before the delete (#3500)", async () => {
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 6, rounds: 1 });
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 3 }, startsAt));
+    await runningEveryBackgroundJob(async () => undefined);
+    const dropped = await gameOf(event.id, 3);
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    expect((await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: dropped.id } })).statusCode).toBe(200);
+
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));
+
+    await expect(getPrisma().sportEventRoundMatchGame.count({ where: { id: dropped.id } })).resolves.toBe(0);
+    await expect(getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } }))
+      .resolves.toEqual({ tiebreakerGameId: null, tiebreakerGameChosenByUserId: null });
+  });
+
+  it('costs a fixed number of statements more for each match a reload keeps in place: the third held match adds what the second did (#3500)', async () => {
+    const counts = [];
+    for (const held of [0, 1, 2, 3]) {
+      const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 10, rounds: 1 });
+      await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 5 }, startsAt));
+      for (const matchNumber of [1, 2, 3].slice(0, held)) {
+        await getPrisma().adminOverride.create({ data: { fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', note: 'Held', enteredAt: new Date(), enteredByUserId: rootAdmin.user.id, sportEventRoundMatchGameId: (await gameOf(event.id, matchNumber)).id } });
+      }
+      const { statements } = await recordStatements(() => loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 5 }, startsAt)));
+      counts.push(statements.length);
+    }
+    // Holding any match adds a fixed few statements (the links cleared, the dropped overrides and slots); each held match then adds the same.
+    const [none = 0, one = 0, two = 0, three = 0] = counts;
+    expect(one).toBeGreaterThan(none);
+    expect(three - two).toBe(two - one);
+  });
+
+  it("keptMatchWrites and keptSideWrite [leaves-others]: a reload that swaps a held match's teams rewrites that match's two sides in place and leaves another event's match sides as they were (#3500)", async () => {
+    const neighbour = await draftEvent({ teams: 4, rounds: 1 });
+    await loadBracket(neighbour.event.id, neighbour.rootAdmin, roundsOfGames(neighbour.field, { rounds: 1, games: 2 }, neighbour.startsAt));
+    const sidesOf = (sportEventId: string) => getPrisma().sportEventRoundMatchSide.findMany({
+      where: { match: { sportEventId } },
+      select: { id: true, sideNumber: true, sportEventParticipantId: true, teamSetAt: true },
+      orderBy: { id: 'asc' },
+    });
+    const neighbourSides = await sidesOf(neighbour.event.id);
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 4, rounds: 1 });
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));
+    const held = await gameOf(event.id, 1);
+    await getPrisma().adminOverride.create({ data: { fact: 'GAME_KICKOFF', kind: 'FILL', note: 'Held', enteredAt: new Date(), sportEventRoundMatchGameId: held.id } });
+    const [first = '', second = '', ...rest] = field;
+
+    await loadBracket(event.id, rootAdmin, roundsOfGames([second, first, ...rest], { rounds: 1, games: 2 }, startsAt));
+
+    expect((await gameOf(event.id, 1)).id).toBe(held.id);
+    const heldSides = await getPrisma().sportEventRoundMatchSide.findMany({ where: { match: { sportEventId: event.id, matchNumber: 1 } }, select: { sideNumber: true, sportEventParticipantId: true }, orderBy: { sideNumber: 'asc' } });
+    expect(heldSides).toEqual([{ sideNumber: 1, sportEventParticipantId: first }, { sideNumber: 2, sportEventParticipantId: second }]);
+    await expect(sidesOf(neighbour.event.id)).resolves.toEqual(neighbourSides);
+  });
+
+  it("deletes an event whose Games and side results carry overrides, removing the overrides first as the named step, though their keys refuse a delete (#3500)", async () => {
+    const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 4, rounds: 1 });
+    await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 2 }, startsAt));
+    const game = await gameOf(event.id, 1);
+    const side = await getPrisma().sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { sportEventRoundMatchGameId: game.id }, select: { id: true } });
+    await getPrisma().adminOverride.createMany({ data: [
+      { fact: 'GAME_KICKOFF', kind: 'FILL', note: 'Held', enteredAt: new Date(), sportEventRoundMatchGameId: game.id },
+      { fact: 'GAME_SIDE_SCORE', kind: 'CORRECTION', note: 'Held', enteredAt: new Date(), sportEventRoundMatchGameSideResultId: side.id },
+    ] });
+    await expect(getPrisma().sportEventRoundMatchGame.delete({ where: { id: game.id } })).rejects.toThrow();
+
+    const deleted = await getApp().inject({ method: 'DELETE', url: `/api/v1/events/${event.id}`, headers: { authorization: `Bearer ${rootAdmin.accessToken}` } });
+
+    expect([deleted.statusCode, deleted.body]).toEqual([204, '']);
+    await expect(getPrisma().adminOverride.count({ where: { OR: [{ sportEventRoundMatchGameId: game.id }, { sportEventRoundMatchGameSideResultId: side.id }] } })).resolves.toBe(0);
+  });
 });

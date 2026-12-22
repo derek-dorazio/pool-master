@@ -1,4 +1,5 @@
 import type { APIRequestContext } from '@playwright/test';
+import { LeagueStatus } from '@poolmaster/contract';
 import type { SportLeagueSeasonListResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, expectOk, type AuthHeaders, type Log } from './admin-api';
 import type { AdminCredentials } from './admin-session';
@@ -99,11 +100,11 @@ export async function removeLeague(api: APIRequestContext, headers: AuthHeaders,
   if (!league.ok()) {
     throw new Error(`resolve failed: ${league.status()}`);
   }
-  const { league: { id: leagueId, isActive } } = (await league.json()) as {
-    league: { id: string; isActive: boolean };
+  const { league: { id: leagueId, status } } = (await league.json()) as {
+    league: { id: string; status: LeagueStatus };
   };
   // Delete requires an inactive league; a retry of teardown may find it already inactive.
-  if (isActive) {
+  if (status === LeagueStatus.ACTIVE) {
     await expectOk(api.post(`/api/v1/leagues/${leagueId}/inactivate`, { headers }), 'inactivate league');
   }
   await expectOk(

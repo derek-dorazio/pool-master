@@ -49,7 +49,7 @@ const newUser = (email: string, username: string) => ({
 async function league() {
   const leagues = new PrismaLeagueRepository(getPrisma(), rowLocksOver(getPrisma()));
   const { leagueCode } = buildCreateLeaguePayload('Taken Key League');
-  const created = await leagues.create({ leagueCode, name: 'Taken Key League', isActive: true, iconKey: LeagueIconKey.TROPHY, cupName: 'Taken Key Cup' });
+  const created = await leagues.create({ leagueCode, name: 'Taken Key League', iconKey: LeagueIconKey.TROPHY, cupName: 'Taken Key Cup' });
   const commissioner = await createTestUser({ displayName: 'Taken Commissioner' });
   await new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache, rowLocksOver(getPrisma())).create({ leagueId: created.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, joinedAt: new Date() });
   return { leagues, league: created, commissioner };
@@ -75,7 +75,7 @@ describe('a repository create that meets a held unique key', () => {
   it('PrismaLeagueRepository names LEAGUE_CODE for a code a league holds', async () => {
     const { leagues, league: held } = await league();
 
-    await expect(keyLostBy(() => leagues.create({ leagueCode: held.leagueCode, name: 'Second', isActive: true, iconKey: LeagueIconKey.TROPHY, cupName: 'Second Cup' })))
+    await expect(keyLostBy(() => leagues.create({ leagueCode: held.leagueCode, name: 'Second', iconKey: LeagueIconKey.TROPHY, cupName: 'Second Cup' })))
       .resolves.toBe(UniqueKey.LEAGUE_CODE);
   });
 

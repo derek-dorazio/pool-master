@@ -1,4 +1,4 @@
-import { LeaguePlan, LeaguePlanChangeReason } from '@poolmaster/shared/domain';
+import { LeagueStatus, LeaguePlan, LeaguePlanChangeReason } from '@poolmaster/shared/domain';
 import { leagueGiftEndsAt, LeaguePlanService, PREVIEW_PLAN, type LeaguePlanServiceDeps } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
@@ -132,7 +132,7 @@ describe('LeaguePlanService', () => {
 
   it('rejects a plan change for an inactive league, which is read-only, and logs nothing', async () => {
     const { world, service, commissioner } = setup();
-    const league = world.addLeague({ isActive: false });
+    const league = world.addLeague({ status: LeagueStatus.INACTIVE });
 
     const attempt = service.changePlan(league.id, LeaguePlan.FREE, commissioner);
 

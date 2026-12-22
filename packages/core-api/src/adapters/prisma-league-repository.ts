@@ -4,13 +4,13 @@
 
 import type { League as PrismaLeague, Prisma } from '@prisma/client';
 import type { LeagueCupSettings, LeagueDetails, LeagueRepository } from '@poolmaster/shared/db';
-import type { League, LeaguePlan } from '@poolmaster/shared/domain';
-import { LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, planOnGiftExtended } from '@poolmaster/shared/domain';
+import { LEAGUE_INITIAL_STATUS, LeagueMembershipStatus as MembershipStatus, LeaguePlanChangeReason, LeagueStatus, planOnGiftExtended, type League, type LeaguePlan, type LeagueStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import { deleteContestConfigurations } from './contest-configuration-delete';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import type { RowLocks } from './row-locks';
+import type { WithoutStatus } from './without-status';
 
 /** A league created at the same moment as another with its code names the code it lost (#2869). */
 const LEAGUE_UNIQUE_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_code'], key: UniqueKey.LEAGUE_CODE }];
@@ -34,8 +34,11 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return rows.map(mapToLeague);
   }
 
-  async deleteLeagueCascade(id: string): Promise<void> {
-    // The contests' row locks come first, the order a random draw takes them in (#646).
+  async deleteLeagueCascade(id: string): Promise<boolean> {
+    // The league's row first, and its status read behind it: an activation that committed first
+    // is seen, and one that comes after waits for the delete (#3024). Then the contests' row locks,
+    // the order a random draw takes them in (#646): league before contest (architecture-rules §5).
+    if (await this.locks.league(id) !== LeagueStatus.INACTIVE) return false;
     const contests = await this.prisma.contest.findMany({ where: { leagueId: id }, select: { id: true } });
     await this.locks.contests(contests.map((contest) => contest.id));
     await this.prisma.contestEntryPick.deleteMany({ where: { entry: { contest: { leagueId: id } } } });
@@ -47,7 +50,8 @@ export class PrismaLeagueRepository implements LeagueRepository {
     await this.prisma.squadMembership.deleteMany({ where: { leagueId: id } });
     await this.prisma.leagueMembership.deleteMany({ where: { leagueId: id } });
     await this.prisma.squad.deleteMany({ where: { leagueId: id } });
-    await this.prisma.league.delete({ where: { id }, select: { id: true } });
+    await forgettingReads(ReadMemoKey.league, () => this.prisma.league.delete({ where: { id }, select: { id: true } }));
+    return true;
   }
 
   async findByCode(code: string): Promise<League | null> {
@@ -59,7 +63,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
 
   async findActive(): Promise<League[]> {
     const rows = await this.prisma.league.findMany({
-      where: { isActive: true },
+      where: { status: LeagueStatus.ACTIVE },
       orderBy: { createdAt: 'asc' },
     });
     return rows.map(mapToLeague);
@@ -170,7 +174,7 @@ export class PrismaLeagueRepository implements LeagueRepository {
 
   async findPlansEndingBetween(after: Date, through: Date, leagueIds?: readonly string[]): Promise<League[]> {
     const rows = await this.prisma.league.findMany({
-      where: { isActive: true, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through }, ...(leagueIds === undefined ? {} : { id: { in: [...leagueIds] } }) },
+      where: { status: LeagueStatus.ACTIVE, plan: { not: 'FREE' }, planRenewsAt: { gt: after, lte: through }, ...(leagueIds === undefined ? {} : { id: { in: [...leagueIds] } }) },
       orderBy: [{ planRenewsAt: 'asc' }, { id: 'asc' }],
     });
     return rows.map(mapToLeague);
@@ -203,12 +207,23 @@ export class PrismaLeagueRepository implements LeagueRepository {
     return this.written(id, { name: details.name, description: details.description, iconKey: details.iconKey });
   }
 
-  async inactivate(id: string): Promise<League> {
-    return this.written(id, { isActive: false });
+  async inactivate(id: string): Promise<League | null> {
+    return this.moveStatus(id, { from: [LeagueStatus.ACTIVE], to: LeagueStatus.INACTIVE });
   }
 
-  async activate(id: string): Promise<League> {
-    return this.written(id, { isActive: true });
+  async activate(id: string): Promise<League | null> {
+    return this.moveStatus(id, { from: [LeagueStatus.INACTIVE], to: LeagueStatus.ACTIVE });
+  }
+
+  /**
+   * The one writer of a league's status: a declared move of `LEAGUE_STATUS_MOVES`, only while the
+   * league still has a status the move starts from. Null when it did not (another move won, or the
+   * league is gone); Postgres re-checks the status after waiting on a writer that held the row.
+   */
+  private async moveStatus(id: string, move: LeagueStatusMove): Promise<League | null> {
+    const [row] = await forgettingReads(ReadMemoKey.league, () =>
+      this.prisma.league.updateManyAndReturn({ where: { id, status: { in: [...move.from] } }, data: { status: move.to } }));
+    return row ? mapToLeague(row) : null;
   }
 
   private async written(id: string, data: Prisma.LeagueUncheckedUpdateManyInput): Promise<League> {
@@ -223,7 +238,7 @@ function mapToLeague(row: PrismaLeague): League {
     leagueCode: row.leagueCode,
     name: row.name,
     description: row.description ?? undefined,
-    isActive: row.isActive,
+    status: row.status,
     iconKey: row.iconKey,
     cupName: row.cupName,
     platformPointsProfileId: row.platformPointsProfileId,
@@ -262,10 +277,27 @@ export async function createLeagueRow(client: RepositoryClient | RepositoryTrans
       leagueCode: league.leagueCode,
       name: league.name,
       description: league.description ?? null,
-      isActive: league.isActive,
+      status: LEAGUE_INITIAL_STATUS,
       iconKey: league.iconKey,
       cupName: league.cupName,
     },
   }));
   return mapToLeague(row);
+}
+
+/**
+ * Writes one league's columns other than its status, which moves only through `moveStatus`
+ * (#3024, #3223). Answers the unsent statement, so a caller can put it in an array transaction.
+ */
+export function updateLeague(db: RepositoryClient | RepositoryTransactionClient, id: string, data: WithoutStatus<Prisma.LeagueUncheckedUpdateManyInput>): Prisma.PrismaPromise<{ id: string }> {
+  return db.league.update({ where: { id }, data, select: { id: true } });
+}
+
+/** Writes the columns other than the status of the leagues the caller's filter picks; answers the unsent statement. */
+export function updateLeaguesWhere(
+  db: RepositoryClient | RepositoryTransactionClient,
+  where: Prisma.LeagueWhereInput,
+  data: WithoutStatus<Prisma.LeagueUncheckedUpdateManyInput>,
+): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return db.league.updateMany({ where, data });
 }

@@ -26,7 +26,8 @@ function tierDefinitions(count: number) {
 async function setup(options: { status?: SportEventStatus; fieldSize?: number; tierCount?: number; pricing?: BudgetPricingProfile } = {}) {
   const store = new InMemorySportEvents();
   const league = options.pricing && store.addLeagueWithPlatformPricingProfile(options.pricing);
-  const event = store.addSlottedEvent({ status: options.status ?? SportEventStatus.DRAFT, providerRef: SYNCED, ...(league && { sportLeagueId: league.id }) });
+  // Its one slot starts in a month: a draft with a slot left to start is valued (#3278).
+  const event = store.addSlottedEvent({ status: options.status ?? SportEventStatus.DRAFT, startDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), providerRef: SYNCED, ...(league && { sportLeagueId: league.id }) });
   await store.addTiers(event.id, tierDefinitions(options.tierCount ?? 2));
   for (let index = 1; index <= (options.fieldSize ?? 4); index++) {
     // p-01 has the shortest odds.
@@ -292,6 +293,17 @@ describe('SyncedFieldValuationService.run — the VALUE_SYNCED_FIELD job', () =>
     await valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW });
 
     expect(findings.checkEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
+  });
+
+  it('values no draft whose every slot has started, before any later slot, and resolves its FIELD_HAS_NO_ORDER finding, since no contest can be made on it (#3278)', async () => {
+    const { store, event, valuation, findings } = await setup();
+    for (const row of store.field) Object.assign(row, { oddsToWin: null });
+    Object.assign(store.eventSlotOf(event.id), { startsAt: new Date(Date.now() - 60_000) });
+
+    expect(await valuation.value(event.id)).toEqual({ outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' });
+    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(findings.checkEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
+    expect(store.valuationRows).toEqual([]);
   });
 
   it('leaves the FIELD_HAS_NO_ORDER finding alone when the event is locked or gone, since neither says whether the field has an order', async () => {
