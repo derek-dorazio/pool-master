@@ -985,9 +985,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   delete, which must stop new rows naming the team, takes `FOR UPDATE`. The sport league's row is
   held by an edit of the profiles its Clutch Card offer reads (`FOR NO KEY UPDATE`) and by a new
   player-pick contest before it reads that offer (`FOR SHARE`, so creates in one league run
-  together and only an edit waits), first in each unit (#3520). A change of the provider a league's box scores sync reads holds it the same
-  way, after a share lock on the new provider's row; turning a provider's player stats off holds
-  the provider's row, then every sport league reading its box scores, in id order (#3536). A foreign key takes a lock too: inserting a row takes a key-share lock
+  together and only an edit waits), first in each unit (#3520). The Clutch Card offer also reads its box scores provider's player stats flag,
+  so the provider comes first (#3536), at these strengths: a reader of the flag (a change of the
+  provider a league's box scores sync reads) holds the provider's row `FOR SHARE`, so two such
+  changes on different leagues run together, then the sport league's `FOR NO KEY UPDATE`; its
+  writer (turning the flag off) holds the provider's row `FOR NO KEY UPDATE`, then every sport
+  league reading its box scores, in id order, `FOR NO KEY UPDATE`. Turning the flag on takes no
+  hold: it can only add the offer. A foreign key takes a lock too: inserting a row takes a key-share lock
   on the row its foreign key names, so a unit that inserts a child under a later lock takes that
   key-share lock itself, first, in this order. A new contest entry takes its team's
   (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the

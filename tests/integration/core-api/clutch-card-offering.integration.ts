@@ -270,4 +270,18 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
 
     expect(await change).toEqual({ hasPlayerStats: false });
   });
+
+  it('lets two box scores changes on different leagues reading the same provider run together: neither waits for the other', async () => {
+    const providerId = await balldontlieId();
+    const nfl = await getPrisma().providerLeague.findFirstOrThrow({ where: { code: 'nfl', providerId }, select: { id: true } });
+    // The first change, holding the provider as it does, in a transaction still open.
+    const first = holdTransaction(getAppPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT p.id FROM "providers" p JOIN "provider_leagues" pl ON pl.provider_id = p.id WHERE pl.id = ${nfl.id}::uuid FOR SHARE OF p`;
+    });
+    await first.ready;
+
+    // The second takes the same hold while the first still has it, and finishes.
+    await expect(asWriteRoute(() => reader().holdStatsProviderOf(nfl.id))).resolves.toBeUndefined();
+    await first.release();
+  });
 });

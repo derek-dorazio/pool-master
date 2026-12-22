@@ -73,6 +73,8 @@ export class ProviderSettingsService {
    * rate and tier nothing (#3536). That check holds the provider and those leagues first.
    */
   async updateProvider(providerId: string, updates: ProviderSettingsEdit): Promise<{ provider: ProviderSettings; webhookSecretSet: boolean }> {
+    // Only turning player stats off can take the Clutch Card away; turning them on can only add it,
+    // so it holds nothing (#3536). Do not add a hold for symmetry.
     if (updates.hasPlayerStats === false) await this.assertNoClutchCardStranded(providerId);
     if (updates.webhooksEnabled === true || updates.connection !== undefined) {
       const current = await this.deps.repository.findById(providerId);
