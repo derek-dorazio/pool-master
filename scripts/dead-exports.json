@@ -120,7 +120,7 @@
   "own:packages/core-api/src/modules/profiles/profile-service.ts": 1,
   "own:packages/core-api/src/modules/scoring-families/finish-position/race-result-service.ts": 1,
   "own:packages/core-api/src/modules/scoring-families/finish-position/score-runner.ts": 1,
-  "own:packages/core-api/src/modules/scoring-families/head-to-head/match-result-service.ts": 4,
+  "own:packages/core-api/src/modules/scoring-families/head-to-head/match-result-service.ts": 3,
   "own:packages/core-api/src/modules/scoring-families/head-to-head/survivor.ts": 1,
   "own:packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service.ts": 1,
   "own:packages/core-api/src/modules/selections/selection-engines/tiered.ts": 1,

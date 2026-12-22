@@ -29,7 +29,7 @@ import {
   matchIsNeutralSite,
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchDto, SportEventRoundMatchSideDto } from '@poolmaster/shared/dto/bracket.dto';
-import type { MatchResultInput, PeriodScoreInput } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import type { MatchResultInput } from '../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import type { BracketMatchEdit, BracketMatchInput } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { roundSlot } from './round-slots';
 
@@ -278,11 +278,6 @@ export function homeAwayResult({ winnerSide, homeScore, awayScore, homeShootoutS
     ],
     ...(ending !== undefined && { ending }),
   };
-}
-
-/** A period's running totals in the old home-and-away shape, as the result service takes them. */
-export function homeAwayPeriod({ homeScore, awayScore }: { homeScore: number; awayScore: number }): PeriodScoreInput {
-  return [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: homeScore }];
 }
 
 /** Puts a team on a stored match's home or away side, as a test arranging the store does. */

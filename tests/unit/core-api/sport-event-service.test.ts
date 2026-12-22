@@ -32,7 +32,7 @@ import { IngestionService } from '../../../packages/core-api/src/modules/ingesti
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
-import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/events/root-admin-period-entry';
+import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
@@ -1822,7 +1822,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         strokePlayResults: stubInstance(StrokePlayResultService, {}),
         raceResults: stubInstance(RaceResultService, {}),
         matchResults: stubInstance(MatchResultService, {}),
-        periodEntries: stubInstance(RootAdminPeriodEntry, {}),
+        sideLineEntries: stubInstance(GameSideLineEntry, {}),
         kickoffEntries: stubInstance(RootAdminKickoffEntry, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),

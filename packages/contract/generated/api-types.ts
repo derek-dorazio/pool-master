@@ -2973,7 +2973,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}": {
+    "/api/v1/events/{eventId}/games/{gameId}/sides/{sideNumber}/line": {
         parameters: {
             query?: never;
             header?: never;
@@ -2982,10 +2982,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Enter a game's score at the end of a period
-         * @description On a test event, the admin's own result path, and `note` is null. On a synced event (#2476, #3281), an admin's entry over the feed, which needs a `note` saying why: each side whose periods the entry changes takes an override, a fill where the feed had sent that side none and a correction where it had. The scores sync replaces a fill with the feed's own periods once it sends them, and leaves a correction standing, raising FEED_DISAGREES_WITH_OVERRIDE, until the feed's whole set for the side agrees or the admin removes it. The final score stays the feed's. Both sides' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID when the event's sport keeps no score by period, or for the last period or past it, whose score is the final result. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. 422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a synced Game already has that score on both sides. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * Save one side's line in a game: its periods, its final score, or both
+         * @description One side's periods of play and final score in one Game (#3284), saved together with one note, each left out keeping what is stored. The periods are the side's own points in each period, and replace the side's whole set; the final goes where the feed's goes (a decided single game's through its result, with every check of a result, the winner the one its scores name). Nothing is worked out from another value: a final the periods do not add up to is saved as sent. On a test event it is the admin's own result path, and `note` is null. On a synced event each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side's set of periods and its final each take their own override on the side, opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed's does. 400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, a period of regulation past the slot's count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game's final its result refuses. 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. 422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
-        put: operations["recordEventMatchPeriodScore"];
+        put: operations["saveGameSideLine"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10473,16 +10473,28 @@ export interface components {
              */
             ending?: "PLAYED" | "RETIREMENT" | "WALKOVER" | "DEFAULT";
         };
-        /** @description Both sides' score at the end of one period, as the scoreboard shows it. Neither may be below its score at an earlier period's end, or above its score at a later one's or its final score. */
-        RecordSportEventMatchPeriodScoreRequest: {
-            /** @description Side 1 and side 2, once each. */
-            sides: {
-                /** @description The side: 1 or 2. */
-                sideNumber: number;
-                /** @description The side's score at the end of the period, earlier periods included. */
+        /** @description One side's line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent. */
+        SaveGameSideLineRequest: {
+            /** @description The side's whole set of periods of play: it replaces the periods stored for the side, an empty set clearing them. Left out keeps what is stored. */
+            periodScores?: {
+                /**
+                 * @description REGULAR for a period of regulation, OVERTIME for one of overtime. A shoot-out goes with the final score.
+                 * @enum {string}
+                 */
+                kind: "REGULAR" | "OVERTIME";
+                /** @description The period's number within its kind. */
+                periodNumber: number;
+                /** @description The side's own points in that period, not a running total. */
                 score: number;
             }[];
-            /** @description Why the admin is entering the score. Required on a synced event, where the entry stands over the feed's periods; null on a test event. */
+            /** @description The side's final score. Left out keeps what is stored. */
+            final?: {
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
+            };
+            /** @description Why the admin is entering the line. Required on a synced event, where each value sent stands over the feed's; null on a test event. */
             note: string | null;
         };
         /** @description A root admin's kickoff for a synced Game whose feed has sent none, or its day only (#3066). */
@@ -12127,7 +12139,7 @@ export interface components {
              * @description The fact it holds; a sync the change moves writes it.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
             /** @description The event of the Game it is on, with its shown name. */
             sportEvent: {
                 /**
@@ -12219,7 +12231,7 @@ export interface components {
                  * @description The fact it holds; a sync the change moves writes it.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
                 /** @description The event of the Game it is on, with its shown name. */
                 sportEvent: {
                     /**
@@ -31366,7 +31378,7 @@ export interface components {
                  * @description Which fact the override is of.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
             } | null;
             /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
             competition: {
@@ -31578,7 +31590,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -31745,7 +31757,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -32016,7 +32028,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -32227,7 +32239,7 @@ export interface components {
                          * @description Which fact the override is of.
                          * @enum {string}
                          */
-                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
                     } | null;
                     /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                     competition: {
@@ -38511,6 +38523,13 @@ export interface components {
                 /** @description The side's points in the period. */
                 score: number;
             }[];
+        } | {
+            /** @enum {string} */
+            fact: "GAME_SIDE_SCORE";
+            /** @description The side's final score in the Game. */
+            score: number;
+            /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+            shootoutScore: number | null;
         };
         /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
         AdminOverrideConsequenceDto: {
@@ -38547,6 +38566,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
             automaticResettle: {
@@ -38602,6 +38628,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | {
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             };
         } | {
             /** @enum {string} */
@@ -38635,6 +38668,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | {
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             };
             /** @description What the fact holds now, the feed's value; null for none. */
             replaces: ({
@@ -38665,6 +38705,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
             automaticResettle: {
@@ -38700,7 +38747,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -38766,6 +38813,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
             heldFeedValue: ({
@@ -38796,6 +38850,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /**
              * Format: date-time
@@ -38841,6 +38902,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /**
              * @description Why it closed; null while it stands.
@@ -38876,6 +38944,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
             actions: ({
@@ -38912,6 +38987,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -38967,6 +39049,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 };
             } | {
                 /** @enum {string} */
@@ -39000,6 +39089,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 };
                 /** @description What the fact holds now, the feed's value; null for none. */
                 replaces: ({
@@ -39030,6 +39126,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -39070,7 +39173,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -39136,6 +39239,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
                 heldFeedValue: ({
@@ -39166,6 +39276,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /**
                  * Format: date-time
@@ -39211,6 +39328,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /**
                  * @description Why it closed; null while it stands.
@@ -39246,6 +39370,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
                 actions: ({
@@ -39282,6 +39413,13 @@ export interface components {
                             /** @description The side's points in the period. */
                             score: number;
                         }[];
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "GAME_SIDE_SCORE";
+                        /** @description The side's final score in the Game. */
+                        score: number;
+                        /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                        shootoutScore: number | null;
                     } | null);
                     /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
                     automaticResettle: {
@@ -39337,6 +39475,13 @@ export interface components {
                             /** @description The side's points in the period. */
                             score: number;
                         }[];
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_SIDE_SCORE";
+                        /** @description The side's final score in the Game. */
+                        score: number;
+                        /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                        shootoutScore: number | null;
                     };
                 } | {
                     /** @enum {string} */
@@ -39370,6 +39515,13 @@ export interface components {
                             /** @description The side's points in the period. */
                             score: number;
                         }[];
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_SIDE_SCORE";
+                        /** @description The side's final score in the Game. */
+                        score: number;
+                        /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                        shootoutScore: number | null;
                     };
                     /** @description What the fact holds now, the feed's value; null for none. */
                     replaces: ({
@@ -39400,6 +39552,13 @@ export interface components {
                             /** @description The side's points in the period. */
                             score: number;
                         }[];
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "GAME_SIDE_SCORE";
+                        /** @description The side's final score in the Game. */
+                        score: number;
+                        /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                        shootoutScore: number | null;
                     } | null);
                     /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                     automaticResettle: {
@@ -39442,7 +39601,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -39527,6 +39686,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
             heldFeedValue: ({
@@ -39557,6 +39723,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /**
              * Format: date-time
@@ -39592,6 +39765,13 @@ export interface components {
                     /** @description The side's points in the period. */
                     score: number;
                 }[];
+            } | null) | ({
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
             } | null);
             /**
              * Format: uuid
@@ -39617,7 +39797,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -39702,6 +39882,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
                 heldFeedValue: ({
@@ -39732,6 +39919,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /**
                  * Format: date-time
@@ -39767,6 +39961,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /**
                  * Format: uuid
@@ -39832,6 +40033,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -39887,6 +40095,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 };
             } | {
                 /** @enum {string} */
@@ -39920,6 +40135,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 };
                 /** @description What the fact holds now, the feed's value; null for none. */
                 replaces: ({
@@ -39950,6 +40172,13 @@ export interface components {
                         /** @description The side's points in the period. */
                         score: number;
                     }[];
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
                 } | null);
                 /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -52144,21 +52373,20 @@ export interface operations {
             };
         };
     };
-    recordEventMatchPeriodScore: {
+    saveGameSideLine: {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 eventId: string;
-                roundNumber: number;
-                matchNumber: number;
-                periodNumber: number;
+                gameId: string;
+                sideNumber: number;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RecordSportEventMatchPeriodScoreRequest"];
+                "application/json": components["schemas"]["SaveGameSideLineRequest"];
             };
         };
         responses: {

@@ -222,7 +222,7 @@ describeRepositoryContract<SportEventsWorld>(
           result: {
             id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt,
             outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
-            gameOne: { gameId, scores: [{ sideNumber: 1, score: 24, shootoutScore: null }, { sideNumber: 2, score: 17, shootoutScore: null }] },
+            gameOne: { gameId, scores: [{ sideNumber: 1, score: 24, shootoutScore: null }, { sideNumber: 2, score: 17, shootoutScore: null }], enterableFacts: FED_FACTS },
           },
           sideFills: [{ id: final, sideNumber: 1, sportEventParticipantId: rowOf('A'), teamSetAt: completedAt }],
           standings: [{ sportEventParticipantId: rowOf('B'), position: 3, displayPosition: 'T3', status: ParticipantStandingStatus.ELIMINATED, asOf: completedAt }],
@@ -245,7 +245,7 @@ describeRepositoryContract<SportEventsWorld>(
         const { semiOne, semiTwo } = await fourTeamBracket(w, event, rowOf);
         const gameId = (await matchOf(w, event, semiOne)).games[0].id;
         await w.matches.applyResult({
-          result: { id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2), outcomes: [], gameOne: { gameId, scores: [{ sideNumber: 1, score: 1, shootoutScore: 5 }, { sideNumber: 2, score: 1, shootoutScore: 4 }] } },
+          result: { id: semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2), outcomes: [], gameOne: { gameId, scores: [{ sideNumber: 1, score: 1, shootoutScore: 5 }, { sideNumber: 2, score: 1, shootoutScore: 4 }], enterableFacts: FED_FACTS } },
           sideFills: [], standings: [],
         });
         const period = (periodNumber: number, score: number) => ({ kind: PeriodKind.REGULAR, periodNumber, score });
@@ -344,7 +344,7 @@ describeRepositoryContract<SportEventsWorld>(
         await w.matches.replaceBracket(event, Object.values(matches));
         await w.matches.replaceBracket(other.event, [matchWrite(1, 1, [other.rowOf('A'), other.rowOf('B')], { scheduledDate: new Date(receivedAt.getTime() - HOUR) })]);
         const gameOf = async (id: string) => (await matchOf(w, event, id)).games[0].id;
-        const status = async (id: string, gameStatus: MatchStatus) => w.games.applySync({ enterableFacts: null,
+        const status = async (id: string, gameStatus: MatchStatus) => w.games.applySync({ enterableFacts: FED_FACTS,
           sportEventId: event, providerCode: null, created: [], mapped: [], moved: [], rescheduled: [], periods: [],
           scores: [{ id: await gameOf(id), sportEventRoundMatchId: id, status: gameStatus, completedAt: gameStatus === MatchStatus.COMPLETED ? receivedAt : null, sides: [] }],
         });

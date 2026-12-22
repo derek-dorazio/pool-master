@@ -108,7 +108,7 @@ describe('PrismaSportEventRoundMatchRepository.applyResult', () => {
       result: {
         id: mine.semiOne, status: MatchStatus.COMPLETED, ending: MatchEnding.PLAYED, completedAt: at(7.2),
         outcomes: [{ sideNumber: 1, outcome: MatchSideOutcome.WON }, { sideNumber: 2, outcome: MatchSideOutcome.LOST }],
-        gameOne: { gameId: game.id, scores: [{ sideNumber: 1, score: 2, shootoutScore: 4 }, { sideNumber: 2, score: 2, shootoutScore: 3 }] },
+        gameOne: { gameId: game.id, scores: [{ sideNumber: 1, score: 2, shootoutScore: 4 }, { sideNumber: 2, score: 2, shootoutScore: 3 }], enterableFacts: FED_FACTS },
       },
       sideFills: [{ id: mine.final, sideNumber: 1, sportEventParticipantId: mine.rowOf('A'), teamSetAt: at(7.2) }],
       standings: [{ sportEventParticipantId: mine.rowOf('B'), position: 3, displayPosition: 'T3', status: ParticipantStandingStatus.ELIMINATED, asOf: at(7.2) }],

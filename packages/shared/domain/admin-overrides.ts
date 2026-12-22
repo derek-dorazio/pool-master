@@ -17,12 +17,13 @@ export type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEvent
 
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
- * scores by that side's result in the Game. The database holds the same pairing by check
+ * scores and its final score by that side's result in the Game. The database holds the same pairing by check
  * constraints, and a data integration test holds this table against them.
  */
 export const ADMIN_OVERRIDE_SUBJECT_KEYS = {
   [AdminOverrideFact.GAME_KICKOFF]: 'sportEventRoundMatchGameId',
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 'sportEventRoundMatchGameSideResultId',
+  [AdminOverrideFact.GAME_SIDE_SCORE]: 'sportEventRoundMatchGameSideResultId',
 } as const satisfies { readonly [Fact in AdminOverrideFact]: AdminOverrideSubjectKey };
 
 /** One fact of one of our rows: what an override is about. */
@@ -35,6 +36,7 @@ export function adminOverrideSubjectOf(override: { fact: AdminOverrideFact; subj
   switch (override.fact) {
     case AdminOverrideFact.GAME_KICKOFF: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.GAME_PERIOD_SCORES: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.GAME_SIDE_SCORE: return { fact: override.fact, subjectId: override.subjectId };
   }
 }
 
@@ -44,7 +46,7 @@ export interface StandingAdminOverride {
   fact: AdminOverrideFact;
   kind: AdminOverrideKind;
   status: Exclude<AdminOverrideStatus, typeof AdminOverrideStatus.CLOSED>;
-  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores. */
+  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score. */
   subjectId: string;
   /** The Game the subject is, or is a side of: what a sync batch groups by. */
   gameId: string;

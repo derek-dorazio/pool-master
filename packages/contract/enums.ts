@@ -4103,12 +4103,15 @@ export const AdminOverrideFact = {
   GAME_KICKOFF: 'GAME_KICKOFF',
   /** One side's period scores in a Game, as one set. The subject is the Game side result. */
   GAME_PERIOD_SCORES: 'GAME_PERIOD_SCORES',
+  /** One side's final score in a Game, with its shoot-out kicks where a shoot-out settled it. The subject is the Game side result. */
+  GAME_SIDE_SCORE: 'GAME_SIDE_SCORE',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
 export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_KICKOFF]: 0,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
+  [AdminOverrideFact.GAME_SIDE_SCORE]: 2,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
