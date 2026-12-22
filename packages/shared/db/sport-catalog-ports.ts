@@ -141,7 +141,8 @@ export interface SportLeagueRepository {
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**
-   * Ordered by name.
+   * In the platform's sport league order: the sport's display order, then the league's own
+   * (unordered ones after), then name (#3140, #3222). Template reads list leagues in the same order.
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
