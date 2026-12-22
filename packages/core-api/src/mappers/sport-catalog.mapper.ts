@@ -29,8 +29,10 @@ import {
   type SportLeagueSyncs,
   slotNeedsDates,
   testEventSlotRefusal,
+  type UpcomingSportEvent,
 } from '@poolmaster/shared/domain';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
+import type { UpcomingSportEventDto } from '@poolmaster/shared/dto/events.dto';
 import type {
   SportDto,
   SportLeagueDto,
@@ -216,6 +218,18 @@ export function mapSportEventPlayerFieldRowToDto(row: SportEventPlayerFieldRow):
     teamName: row.teamName,
     positionCode: row.positionCode,
     tierNumber: row.tierNumber,
+  };
+}
+
+export function mapUpcomingSportEventToDto(event: UpcomingSportEvent): UpcomingSportEventDto {
+  return {
+    id: event.id,
+    name: event.name,
+    weekName: event.weekName,
+    sportLeagueId: event.sportLeagueId,
+    startsAt: event.startsAt.toISOString(),
+    startsAtPrecision: event.startsAtPrecision,
+    setupOpensAt: event.setupOpensAt?.toISOString() ?? null,
   };
 }
 

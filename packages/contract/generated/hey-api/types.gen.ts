@@ -19697,6 +19697,49 @@ export type SportEventListQuery = {
 };
 
 /**
+ * An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on sport league of the sport with a dated slot still to start.
+ */
+export type UpcomingSportEventDto = {
+    /**
+     * The event (SportEventDto), not yet open for contest set-up.
+     */
+    id: string;
+    /**
+     * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+     */
+    name: string | null;
+    /**
+     * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+     */
+    weekName: {
+        /**
+         * The event's sport league's name, such as "NFL". Data, never translated.
+         */
+        league: string;
+        /**
+         * The week's number in its phase, from 1.
+         */
+        weekNumber: number;
+    } | null;
+    /**
+     * Its sport league (SportLeagueDto).
+     */
+    sportLeagueId: string;
+    /**
+     * When its next slot to start starts, as its Season slot states it: a contest goes by its slots, never the event's own dates.
+     */
+    startsAt: string;
+    /**
+     * DATE_TIME for a time of day; DATE for a day only, read in the sport league's time zone, whose time a screen does not show.
+     */
+    startsAtPrecision: 'DATE' | 'DATE_TIME';
+    /**
+     * When contest set-up opens: its league's automatic release, its next slot's start less the league's release window. Null where a root admin releases it by hand, so the day is not known.
+     */
+    setupOpensAt: string | null;
+};
+
+/**
  * Sport events matching the filters.
  */
 export type SportEventListResponse = {
@@ -20378,6 +20421,48 @@ export type SportEventListResponse = {
          * When the event row was last updated.
          */
         updatedAt: string;
+    }>;
+    /**
+     * For a sport's list (`sport`) only: its events coming up but not yet open for contest set-up, soonest start first, which Create contest lists when none is open. Empty for every other list, and for a sport with none.
+     */
+    upcoming: Array<{
+        /**
+         * The event (SportEventDto), not yet open for contest set-up.
+         */
+        id: string;
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
+        /**
+         * Its sport league (SportLeagueDto).
+         */
+        sportLeagueId: string;
+        /**
+         * When its next slot to start starts, as its Season slot states it: a contest goes by its slots, never the event's own dates.
+         */
+        startsAt: string;
+        /**
+         * DATE_TIME for a time of day; DATE for a day only, read in the sport league's time zone, whose time a screen does not show.
+         */
+        startsAtPrecision: 'DATE' | 'DATE_TIME';
+        /**
+         * When contest set-up opens: its league's automatic release, its next slot's start less the league's release window. Null where a root admin releases it by hand, so the day is not known.
+         */
+        setupOpensAt: string | null;
     }>;
 };
 

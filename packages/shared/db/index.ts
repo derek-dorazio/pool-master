@@ -226,6 +226,7 @@ export type {
   SportEventEdit,
   SportLeagueFilters,
   SportLeagueHeldEvent,
+  SportLeagueDrafts,
   SportLeagueEventFacts,
   SportEventPageFacts,
   SportEventPageFieldRow,

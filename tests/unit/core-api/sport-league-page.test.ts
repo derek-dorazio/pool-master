@@ -375,6 +375,45 @@ describe('buildSportEventOverview', () => {
   });
 });
 
+describe('SportLeaguePageService.listUpcomingEvents (#3458)', () => {
+  const upcomingOf = (drafts: Awaited<ReturnType<SportLeaguePageReader['readUpcomingDrafts']>>) => new SportLeaguePageService({
+    documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, webhooks: { isOn: () => false },
+    reader: { ...makeReader([]), readUpcomingDrafts: () => Promise.resolve(drafts) },
+  }).listUpcomingEvents(Sport.BASEBALL);
+  const slot = (startsAt: string, startsAtPrecision: StartPrecision = StartPrecision.DATE_TIME, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) => ({ startsAt: at(startsAt), startsAtPrecision, status, isTestData: false });
+
+  it('lists each draft at its next slot to start, soonest first across leagues, with set-up opening at its league\'s automatic release', async () => {
+    const upcoming = await upcomingOf([
+      { league: league(), events: [pageEvent({ id: 'later', slots: [slot('2027-04-10T17:00:00.000Z', StartPrecision.DATE_TIME, SeasonSlotStatus.COMPLETED), slot('2027-05-01T17:00:00.000Z')] })] },
+      { league: league({ id: 'other', autoReleaseDaysBeforeStart: 3 }), events: [pageEvent({ id: 'sooner', slots: [slot('2027-04-20T00:00:00.000Z', StartPrecision.DATE)] })] },
+    ]);
+
+    expect(upcoming).toEqual([
+      { id: 'sooner', name: 'Opening Day', weekName: null, sportLeagueId: 'other', startsAt: at('2027-04-20T00:00:00.000Z'), startsAtPrecision: StartPrecision.DATE, setupOpensAt: expect.any(Date) },
+      { id: 'later', name: 'Opening Day', weekName: null, sportLeagueId: 'mlb', startsAt: at('2027-05-01T17:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, setupOpensAt: at('2027-04-24T17:00:00.000Z') },
+    ]);
+  });
+
+  it('gives no set-up date where a root admin releases the draft by hand: a test event, or a league with no release window', async () => {
+    const upcoming = await upcomingOf([
+      { league: league(), events: [pageEvent({ id: 'test', isTestData: true })] },
+      { league: league({ id: 'manual', autoReleaseDaysBeforeStart: null }), events: [pageEvent({ id: 'by-hand' })] },
+    ]);
+
+    expect(upcoming.map(({ id, setupOpensAt }) => [id, setupOpensAt])).toEqual([['by-hand', null], ['test', null]]);
+  });
+
+  it('leaves out a draft with no slot still to start that has a date, and answers empty with no draft', async () => {
+    const upcoming = await upcomingOf([{ league: league(), events: [
+      pageEvent({ id: 'undated', slots: [{ startsAt: null, startsAtPrecision: null, status: SeasonSlotStatus.SCHEDULED, isTestData: false }] }),
+      pageEvent({ id: 'started', slots: [slot('2027-04-14T17:00:00.000Z')] }),
+    ] }]);
+
+    expect(upcoming).toEqual([]);
+    await expect(upcomingOf([])).resolves.toEqual([]);
+  });
+});
+
 describe('SportLeaguePageService', () => {
   const participant = {
     id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', name: 'Aaron Judge', participantType: 'INDIVIDUAL' as const, shortName: null, nationality: 'USA',
@@ -513,5 +552,6 @@ function makeReader(participants: SportLeaguePageParticipant[] | null): SportLea
     readEventPageFacts: () => Promise.resolve(exists ? eventPageFacts() : null),
     readEventPlayerField: () => Promise.resolve(exists ? [] : null),
     readSeasons: () => Promise.resolve(exists ? [] : null),
+    readUpcomingDrafts: () => Promise.resolve([]),
   };
 }

@@ -13647,6 +13647,22 @@ export const zSportEventListQuery = z.object({
 });
 
 /**
+ * An event coming up that is not yet open for contest set-up (#3458): a draft of a switched-on sport league of the sport with a dated slot still to start.
+ */
+export const zUpcomingSportEventDto = z.object({
+    id: z.uuid(),
+    name: z.string().nullable(),
+    weekName: z.object({
+        league: z.string(),
+        weekNumber: z.int().gte(1).lte(9007199254740991)
+    }).nullable(),
+    sportLeagueId: z.uuid(),
+    startsAt: z.iso.datetime(),
+    startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
+    setupOpensAt: z.iso.datetime().nullable()
+});
+
+/**
  * Sport events matching the filters.
  */
 export const zSportEventListResponse = z.object({
@@ -14013,6 +14029,18 @@ export const zSportEventListResponse = z.object({
         syncKinds: z.array(z.enum(['FIELD', 'SCORES'])),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime()
+    })),
+    upcoming: z.array(z.object({
+        id: z.uuid(),
+        name: z.string().nullable(),
+        weekName: z.object({
+            league: z.string(),
+            weekNumber: z.int().gte(1).lte(9007199254740991)
+        }).nullable(),
+        sportLeagueId: z.uuid(),
+        startsAt: z.iso.datetime(),
+        startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
+        setupOpensAt: z.iso.datetime().nullable()
     }))
 });
 

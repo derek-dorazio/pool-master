@@ -1251,11 +1251,23 @@ export interface SportEventPageFacts {
   eventPagePath: string | null;
 }
 
+/** A sport league's DRAFT events, as Create contest's coming-up list reads them (#3458). */
+export interface SportLeagueDrafts {
+  league: SportLeaguePageLeague;
+  events: SportLeaguePageEvent[];
+}
+
 export interface SportLeaguePageReader {
   /** Null when the league does not exist. */
   readSyncFacts(sportLeagueId: string): Promise<SportLeagueSyncFacts | null>;
   /** Null when the league does not exist. */
   readEventFacts(sportLeagueId: string): Promise<SportLeagueEventFacts | null>;
+  /**
+   * Every switched-on sport league of the sport with its DRAFT events (#3458), the leagues in no
+   * order: what Create contest lists as coming up but not yet open for set-up. A fixed number of
+   * reads however many leagues and events.
+   */
+  readUpcomingDrafts(sport: Sport): Promise<SportLeagueDrafts[]>;
   /** Null when the league does not exist. */
   readParticipants(sportLeagueId: string): Promise<SportLeaguePageParticipant[] | null>;
   /**
