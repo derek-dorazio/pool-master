@@ -981,11 +981,15 @@ when it answers and roll back together when it throws, so no failure leaves half
   read (`RowLocks`), or writes guarded by the value it read, or both go through one owner writer.
   The same holds for a status a write checks before it writes. A read followed by an unconditional
   write is a defect. Where both take locks, they take them in the one order this section states.
-- **Row locks are taken in one order:** provider, sport league, Season, sport event, then league,
-  team, contest. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
+- **Row locks are taken in one order:** provider, sport league, Season, sport event, participant,
+  then league, team, contest. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
   needs two teams takes the lower id first). A unit of work that needs a later lock and then an
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
-  lock a unit needs in this order, before its reads. A team's row lock is taken inside its seat
+  lock a unit needs in this order, before its reads. A participant's row is the lock of an
+  override of its own facts (#3285): a root admin's entry or action takes its one participant, and
+  each feed writer of participants (an event's field, a Season's teams, a league's roster) takes
+  every existing participant it writes in one statement, in id order (`RowLocks.participantsForOverrides`,
+  `FOR NO KEY UPDATE`), after the event's row where it holds one. A team's row lock is taken inside its seat
   writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
   delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), and the league's membership lock inside
   the league membership writers (#3503), so a unit that seats an owner or ends a membership takes

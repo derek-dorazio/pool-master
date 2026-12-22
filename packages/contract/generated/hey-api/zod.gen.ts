@@ -6589,7 +6589,7 @@ export const zCreateParticipantRequest = z.object({
 });
 
 /**
- * Fields to change on a participant. Omitted fields keep their current values.
+ * Fields to change on a participant. Omitted fields keep their current values. A name, nationality or status sent is a root admin's correction (an AdminOverride) of what the feed writes, with the note saying why.
  */
 export const zUpdateParticipantRequest = z.object({
     name: z.string().min(1).max(500).optional(),
@@ -6603,7 +6603,8 @@ export const zUpdateParticipantRequest = z.object({
         'RETIRED',
         'SUSPENDED'
     ]).optional(),
-    ranking: z.int().gte(-9007199254740991).lte(9007199254740991).nullish()
+    ranking: z.int().gte(-9007199254740991).lte(9007199254740991).nullish(),
+    note: z.string().min(1).max(500).optional()
 });
 
 /**
@@ -7949,6 +7950,25 @@ export const zAdminOverrideValueDto = z.union([
     z.object({
         fact: z.enum(['SEASON_SCHEDULE_STATE']),
         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+    }),
+    z.object({
+        fact: z.enum(['PARTICIPANT_NAME']),
+        name: z.string(),
+        firstName: z.string().nullable(),
+        lastName: z.string().nullable()
+    }),
+    z.object({
+        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+        nationality: z.string()
+    }),
+    z.object({
+        fact: z.enum(['PARTICIPANT_STATUS']),
+        status: z.enum([
+            'ACTIVE',
+            'INACTIVE',
+            'RETIRED',
+            'SUSPENDED'
+        ])
     })
 ]);
 
@@ -7976,6 +7996,11 @@ export const zAdminOverrideWhereDto = z.union([
         subject: z.enum(['SEASON']),
         sportLeagueId: z.uuid(),
         sportLeagueSeasonId: z.uuid()
+    }),
+    z.object({
+        subject: z.enum(['PARTICIPANT']),
+        sportLeagueId: z.uuid(),
+        participantId: z.uuid()
     })
 ]);
 
@@ -8023,6 +8048,14 @@ export const zAdminOverrideNamedWhereDto = z.union([
     z.object({
         subject: z.enum(['SEASON']),
         sportLeagueSeason: z.object({
+            id: z.uuid(),
+            name: z.string()
+        })
+    }),
+    z.object({
+        subject: z.enum(['PARTICIPANT']),
+        sportLeagueId: z.uuid(),
+        participant: z.object({
             id: z.uuid(),
             name: z.string()
         })
@@ -8084,6 +8117,25 @@ export const zAdminOverrideConsequenceDto = z.union([
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ]),
             feedValueAt: z.iso.datetime(),
@@ -8149,6 +8201,25 @@ export const zAdminOverrideConsequenceDto = z.union([
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ]).nullable(),
             automaticResettle: z.object({
@@ -8166,6 +8237,21 @@ export const zAdminOverrideConsequenceDto = z.union([
         z.object({
             action: z.enum(['REMOVE_OVERRIDE']),
             removal: z.enum(['CLEARS_VALUE']),
+            automaticResettle: z.object({
+                seasonSlotId: z.uuid(),
+                resettles: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                }),
+                standsYearClosed: z.object({
+                    contests: z.int().gte(0).lte(9007199254740991),
+                    leagues: z.int().gte(0).lte(9007199254740991)
+                })
+            }).nullable()
+        }),
+        z.object({
+            action: z.enum(['REMOVE_OVERRIDE']),
+            removal: z.enum(['FEEDS_NEXT_WRITE']),
             automaticResettle: z.object({
                 seasonSlotId: z.uuid(),
                 resettles: z.object({
@@ -8228,6 +8314,25 @@ export const zAdminOverrideConsequenceDto = z.union([
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ])
     }),
@@ -8280,6 +8385,25 @@ export const zAdminOverrideConsequenceDto = z.union([
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]),
         replaces: z.union([
@@ -8329,6 +8453,25 @@ export const zAdminOverrideConsequenceDto = z.union([
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         automaticResettle: z.object({
@@ -8361,7 +8504,10 @@ export const zAdminOverrideDto = z.object({
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
         'FIELD_ROW_STATUS',
-        'SEASON_SCHEDULE_STATE'
+        'SEASON_SCHEDULE_STATE',
+        'PARTICIPANT_NAME',
+        'PARTICIPANT_NATIONALITY',
+        'PARTICIPANT_STATUS'
     ]),
     kind: z.enum(['FILL', 'CORRECTION']),
     status: z.enum([
@@ -8390,6 +8536,11 @@ export const zAdminOverrideDto = z.object({
             subject: z.enum(['SEASON']),
             sportLeagueId: z.uuid(),
             sportLeagueSeasonId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['PARTICIPANT']),
+            sportLeagueId: z.uuid(),
+            participantId: z.uuid()
         })
     ]),
     note: z.string(),
@@ -8445,6 +8596,25 @@ export const zAdminOverrideDto = z.object({
         z.object({
             fact: z.enum(['SEASON_SCHEDULE_STATE']),
             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NAME']),
+            name: z.string(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+            nationality: z.string()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_STATUS']),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ])
         })
     ]).nullable(),
     heldFeedValue: z.union([
@@ -8494,6 +8664,25 @@ export const zAdminOverrideDto = z.object({
         z.object({
             fact: z.enum(['SEASON_SCHEDULE_STATE']),
             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NAME']),
+            name: z.string(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+            nationality: z.string()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_STATUS']),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ])
         })
     ]).nullable(),
     heldFeedValueAt: z.iso.datetime().nullable(),
@@ -8552,6 +8741,25 @@ export const zAdminOverrideDto = z.object({
         z.object({
             fact: z.enum(['SEASON_SCHEDULE_STATE']),
             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NAME']),
+            name: z.string(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+            nationality: z.string()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_STATUS']),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ])
         })
     ]).nullable(),
     closeReason: z.enum([
@@ -8607,6 +8815,25 @@ export const zAdminOverrideDto = z.object({
         z.object({
             fact: z.enum(['SEASON_SCHEDULE_STATE']),
             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NAME']),
+            name: z.string(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+            nationality: z.string()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_STATUS']),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ])
         })
     ]).nullable(),
     actions: z.array(z.union([
@@ -8661,6 +8888,25 @@ export const zAdminOverrideDto = z.object({
                     z.object({
                         fact: z.enum(['SEASON_SCHEDULE_STATE']),
                         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NAME']),
+                        name: z.string(),
+                        firstName: z.string().nullable(),
+                        lastName: z.string().nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                        nationality: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'INACTIVE',
+                            'RETIRED',
+                            'SUSPENDED'
+                        ])
                     })
                 ]),
                 feedValueAt: z.iso.datetime(),
@@ -8726,6 +8972,25 @@ export const zAdminOverrideDto = z.object({
                     z.object({
                         fact: z.enum(['SEASON_SCHEDULE_STATE']),
                         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NAME']),
+                        name: z.string(),
+                        firstName: z.string().nullable(),
+                        lastName: z.string().nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                        nationality: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'INACTIVE',
+                            'RETIRED',
+                            'SUSPENDED'
+                        ])
                     })
                 ]).nullable(),
                 automaticResettle: z.object({
@@ -8743,6 +9008,21 @@ export const zAdminOverrideDto = z.object({
             z.object({
                 action: z.enum(['REMOVE_OVERRIDE']),
                 removal: z.enum(['CLEARS_VALUE']),
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
+            }),
+            z.object({
+                action: z.enum(['REMOVE_OVERRIDE']),
+                removal: z.enum(['FEEDS_NEXT_WRITE']),
                 automaticResettle: z.object({
                     seasonSlotId: z.uuid(),
                     resettles: z.object({
@@ -8805,6 +9085,25 @@ export const zAdminOverrideDto = z.object({
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ])
         }),
@@ -8857,6 +9156,25 @@ export const zAdminOverrideDto = z.object({
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ]),
             replaces: z.union([
@@ -8906,6 +9224,25 @@ export const zAdminOverrideDto = z.object({
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ]).nullable(),
             automaticResettle: z.object({
@@ -8941,7 +9278,10 @@ export const zAdminOverrideResponse = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
-            'SEASON_SCHEDULE_STATE'
+            'SEASON_SCHEDULE_STATE',
+            'PARTICIPANT_NAME',
+            'PARTICIPANT_NATIONALITY',
+            'PARTICIPANT_STATUS'
         ]),
         kind: z.enum(['FILL', 'CORRECTION']),
         status: z.enum([
@@ -8970,6 +9310,11 @@ export const zAdminOverrideResponse = z.object({
                 subject: z.enum(['SEASON']),
                 sportLeagueId: z.uuid(),
                 sportLeagueSeasonId: z.uuid()
+            }),
+            z.object({
+                subject: z.enum(['PARTICIPANT']),
+                sportLeagueId: z.uuid(),
+                participantId: z.uuid()
             })
         ]),
         note: z.string(),
@@ -9025,6 +9370,25 @@ export const zAdminOverrideResponse = z.object({
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         heldFeedValue: z.union([
@@ -9074,6 +9438,25 @@ export const zAdminOverrideResponse = z.object({
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         heldFeedValueAt: z.iso.datetime().nullable(),
@@ -9132,6 +9515,25 @@ export const zAdminOverrideResponse = z.object({
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         closeReason: z.enum([
@@ -9187,6 +9589,25 @@ export const zAdminOverrideResponse = z.object({
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         actions: z.array(z.union([
@@ -9241,6 +9662,25 @@ export const zAdminOverrideResponse = z.object({
                         z.object({
                             fact: z.enum(['SEASON_SCHEDULE_STATE']),
                             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                        }),
+                        z.object({
+                            fact: z.enum(['PARTICIPANT_NAME']),
+                            name: z.string(),
+                            firstName: z.string().nullable(),
+                            lastName: z.string().nullable()
+                        }),
+                        z.object({
+                            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                            nationality: z.string()
+                        }),
+                        z.object({
+                            fact: z.enum(['PARTICIPANT_STATUS']),
+                            status: z.enum([
+                                'ACTIVE',
+                                'INACTIVE',
+                                'RETIRED',
+                                'SUSPENDED'
+                            ])
                         })
                     ]),
                     feedValueAt: z.iso.datetime(),
@@ -9306,6 +9746,25 @@ export const zAdminOverrideResponse = z.object({
                         z.object({
                             fact: z.enum(['SEASON_SCHEDULE_STATE']),
                             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                        }),
+                        z.object({
+                            fact: z.enum(['PARTICIPANT_NAME']),
+                            name: z.string(),
+                            firstName: z.string().nullable(),
+                            lastName: z.string().nullable()
+                        }),
+                        z.object({
+                            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                            nationality: z.string()
+                        }),
+                        z.object({
+                            fact: z.enum(['PARTICIPANT_STATUS']),
+                            status: z.enum([
+                                'ACTIVE',
+                                'INACTIVE',
+                                'RETIRED',
+                                'SUSPENDED'
+                            ])
                         })
                     ]).nullable(),
                     automaticResettle: z.object({
@@ -9323,6 +9782,21 @@ export const zAdminOverrideResponse = z.object({
                 z.object({
                     action: z.enum(['REMOVE_OVERRIDE']),
                     removal: z.enum(['CLEARS_VALUE']),
+                    automaticResettle: z.object({
+                        seasonSlotId: z.uuid(),
+                        resettles: z.object({
+                            contests: z.int().gte(0).lte(9007199254740991),
+                            leagues: z.int().gte(0).lte(9007199254740991)
+                        }),
+                        standsYearClosed: z.object({
+                            contests: z.int().gte(0).lte(9007199254740991),
+                            leagues: z.int().gte(0).lte(9007199254740991)
+                        })
+                    }).nullable()
+                }),
+                z.object({
+                    action: z.enum(['REMOVE_OVERRIDE']),
+                    removal: z.enum(['FEEDS_NEXT_WRITE']),
                     automaticResettle: z.object({
                         seasonSlotId: z.uuid(),
                         resettles: z.object({
@@ -9385,6 +9859,25 @@ export const zAdminOverrideResponse = z.object({
                     z.object({
                         fact: z.enum(['SEASON_SCHEDULE_STATE']),
                         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NAME']),
+                        name: z.string(),
+                        firstName: z.string().nullable(),
+                        lastName: z.string().nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                        nationality: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'INACTIVE',
+                            'RETIRED',
+                            'SUSPENDED'
+                        ])
                     })
                 ])
             }),
@@ -9437,6 +9930,25 @@ export const zAdminOverrideResponse = z.object({
                     z.object({
                         fact: z.enum(['SEASON_SCHEDULE_STATE']),
                         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NAME']),
+                        name: z.string(),
+                        firstName: z.string().nullable(),
+                        lastName: z.string().nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                        nationality: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'INACTIVE',
+                            'RETIRED',
+                            'SUSPENDED'
+                        ])
                     })
                 ]),
                 replaces: z.union([
@@ -9486,6 +9998,25 @@ export const zAdminOverrideResponse = z.object({
                     z.object({
                         fact: z.enum(['SEASON_SCHEDULE_STATE']),
                         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NAME']),
+                        name: z.string(),
+                        firstName: z.string().nullable(),
+                        lastName: z.string().nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                        nationality: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'INACTIVE',
+                            'RETIRED',
+                            'SUSPENDED'
+                        ])
                     })
                 ]).nullable(),
                 automaticResettle: z.object({
@@ -9521,7 +10052,10 @@ export const zStandingAdminOverrideDto = z.object({
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
         'FIELD_ROW_STATUS',
-        'SEASON_SCHEDULE_STATE'
+        'SEASON_SCHEDULE_STATE',
+        'PARTICIPANT_NAME',
+        'PARTICIPANT_NATIONALITY',
+        'PARTICIPANT_STATUS'
     ]),
     kind: z.enum(['FILL', 'CORRECTION']),
     status: z.enum(['OPEN', 'KEPT_OVER_FEED']),
@@ -9587,6 +10121,14 @@ export const zStandingAdminOverrideDto = z.object({
                 id: z.uuid(),
                 name: z.string()
             })
+        }),
+        z.object({
+            subject: z.enum(['PARTICIPANT']),
+            sportLeagueId: z.uuid(),
+            participant: z.object({
+                id: z.uuid(),
+                name: z.string()
+            })
         })
     ]),
     note: z.string(),
@@ -9642,6 +10184,25 @@ export const zStandingAdminOverrideDto = z.object({
         z.object({
             fact: z.enum(['SEASON_SCHEDULE_STATE']),
             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NAME']),
+            name: z.string(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+            nationality: z.string()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_STATUS']),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ])
         })
     ]).nullable(),
     heldFeedValue: z.union([
@@ -9691,6 +10252,25 @@ export const zStandingAdminOverrideDto = z.object({
         z.object({
             fact: z.enum(['SEASON_SCHEDULE_STATE']),
             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NAME']),
+            name: z.string(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+            nationality: z.string()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_STATUS']),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ])
         })
     ]).nullable(),
     heldFeedValueAt: z.iso.datetime().nullable(),
@@ -9741,6 +10321,25 @@ export const zStandingAdminOverrideDto = z.object({
         z.object({
             fact: z.enum(['SEASON_SCHEDULE_STATE']),
             scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NAME']),
+            name: z.string(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_NATIONALITY']),
+            nationality: z.string()
+        }),
+        z.object({
+            fact: z.enum(['PARTICIPANT_STATUS']),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ])
         })
     ]).nullable(),
     lastSyncRunId: z.uuid().nullable(),
@@ -9761,7 +10360,10 @@ export const zStandingAdminOverridesResponse = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
-            'SEASON_SCHEDULE_STATE'
+            'SEASON_SCHEDULE_STATE',
+            'PARTICIPANT_NAME',
+            'PARTICIPANT_NATIONALITY',
+            'PARTICIPANT_STATUS'
         ]),
         kind: z.enum(['FILL', 'CORRECTION']),
         status: z.enum(['OPEN', 'KEPT_OVER_FEED']),
@@ -9827,6 +10429,14 @@ export const zStandingAdminOverridesResponse = z.object({
                     id: z.uuid(),
                     name: z.string()
                 })
+            }),
+            z.object({
+                subject: z.enum(['PARTICIPANT']),
+                sportLeagueId: z.uuid(),
+                participant: z.object({
+                    id: z.uuid(),
+                    name: z.string()
+                })
             })
         ]),
         note: z.string(),
@@ -9882,6 +10492,25 @@ export const zStandingAdminOverridesResponse = z.object({
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         heldFeedValue: z.union([
@@ -9931,6 +10560,25 @@ export const zStandingAdminOverridesResponse = z.object({
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         heldFeedValueAt: z.iso.datetime().nullable(),
@@ -9981,6 +10629,25 @@ export const zStandingAdminOverridesResponse = z.object({
             z.object({
                 fact: z.enum(['SEASON_SCHEDULE_STATE']),
                 scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NAME']),
+                name: z.string(),
+                firstName: z.string().nullable(),
+                lastName: z.string().nullable()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                nationality: z.string()
+            }),
+            z.object({
+                fact: z.enum(['PARTICIPANT_STATUS']),
+                status: z.enum([
+                    'ACTIVE',
+                    'INACTIVE',
+                    'RETIRED',
+                    'SUSPENDED'
+                ])
             })
         ]).nullable(),
         lastSyncRunId: z.uuid().nullable(),
@@ -10021,6 +10688,11 @@ export const zAdminOverrideActionResponse = z.object({
             subject: z.enum(['SEASON']),
             sportLeagueId: z.uuid(),
             sportLeagueSeasonId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['PARTICIPANT']),
+            sportLeagueId: z.uuid(),
+            participantId: z.uuid()
         })
     ]),
     consequence: z.union([
@@ -10075,6 +10747,25 @@ export const zAdminOverrideActionResponse = z.object({
                     z.object({
                         fact: z.enum(['SEASON_SCHEDULE_STATE']),
                         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NAME']),
+                        name: z.string(),
+                        firstName: z.string().nullable(),
+                        lastName: z.string().nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                        nationality: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'INACTIVE',
+                            'RETIRED',
+                            'SUSPENDED'
+                        ])
                     })
                 ]),
                 feedValueAt: z.iso.datetime(),
@@ -10140,6 +10831,25 @@ export const zAdminOverrideActionResponse = z.object({
                     z.object({
                         fact: z.enum(['SEASON_SCHEDULE_STATE']),
                         scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NAME']),
+                        name: z.string(),
+                        firstName: z.string().nullable(),
+                        lastName: z.string().nullable()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                        nationality: z.string()
+                    }),
+                    z.object({
+                        fact: z.enum(['PARTICIPANT_STATUS']),
+                        status: z.enum([
+                            'ACTIVE',
+                            'INACTIVE',
+                            'RETIRED',
+                            'SUSPENDED'
+                        ])
                     })
                 ]).nullable(),
                 automaticResettle: z.object({
@@ -10157,6 +10867,21 @@ export const zAdminOverrideActionResponse = z.object({
             z.object({
                 action: z.enum(['REMOVE_OVERRIDE']),
                 removal: z.enum(['CLEARS_VALUE']),
+                automaticResettle: z.object({
+                    seasonSlotId: z.uuid(),
+                    resettles: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    }),
+                    standsYearClosed: z.object({
+                        contests: z.int().gte(0).lte(9007199254740991),
+                        leagues: z.int().gte(0).lte(9007199254740991)
+                    })
+                }).nullable()
+            }),
+            z.object({
+                action: z.enum(['REMOVE_OVERRIDE']),
+                removal: z.enum(['FEEDS_NEXT_WRITE']),
                 automaticResettle: z.object({
                     seasonSlotId: z.uuid(),
                     resettles: z.object({
@@ -10219,6 +10944,25 @@ export const zAdminOverrideActionResponse = z.object({
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ])
         }),
@@ -10271,6 +11015,25 @@ export const zAdminOverrideActionResponse = z.object({
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ]),
             replaces: z.union([
@@ -10320,6 +11083,25 @@ export const zAdminOverrideActionResponse = z.object({
                 z.object({
                     fact: z.enum(['SEASON_SCHEDULE_STATE']),
                     scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NAME']),
+                    name: z.string(),
+                    firstName: z.string().nullable(),
+                    lastName: z.string().nullable()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_NATIONALITY']),
+                    nationality: z.string()
+                }),
+                z.object({
+                    fact: z.enum(['PARTICIPANT_STATUS']),
+                    status: z.enum([
+                        'ACTIVE',
+                        'INACTIVE',
+                        'RETIRED',
+                        'SUSPENDED'
+                    ])
                 })
             ]).nullable(),
             automaticResettle: z.object({
@@ -10564,7 +11346,10 @@ export const zSyncProviderChangeOverrideDto = z.object({
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
         'FIELD_ROW_STATUS',
-        'SEASON_SCHEDULE_STATE'
+        'SEASON_SCHEDULE_STATE',
+        'PARTICIPANT_NAME',
+        'PARTICIPANT_NATIONALITY',
+        'PARTICIPANT_STATUS'
     ]),
     where: z.union([
         z.object({
@@ -10607,6 +11392,14 @@ export const zSyncProviderChangeOverrideDto = z.object({
         z.object({
             subject: z.enum(['SEASON']),
             sportLeagueSeason: z.object({
+                id: z.uuid(),
+                name: z.string()
+            })
+        }),
+        z.object({
+            subject: z.enum(['PARTICIPANT']),
+            sportLeagueId: z.uuid(),
+            participant: z.object({
                 id: z.uuid(),
                 name: z.string()
             })
@@ -10693,7 +11486,10 @@ export const zSyncProviderChangeDto = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
-            'SEASON_SCHEDULE_STATE'
+            'SEASON_SCHEDULE_STATE',
+            'PARTICIPANT_NAME',
+            'PARTICIPANT_NATIONALITY',
+            'PARTICIPANT_STATUS'
         ]),
         where: z.union([
             z.object({
@@ -10736,6 +11532,14 @@ export const zSyncProviderChangeDto = z.object({
             z.object({
                 subject: z.enum(['SEASON']),
                 sportLeagueSeason: z.object({
+                    id: z.uuid(),
+                    name: z.string()
+                })
+            }),
+            z.object({
+                subject: z.enum(['PARTICIPANT']),
+                sportLeagueId: z.uuid(),
+                participant: z.object({
                     id: z.uuid(),
                     name: z.string()
                 })
@@ -24286,7 +25090,10 @@ export const zProviderSyncFindingDto = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
-            'SEASON_SCHEDULE_STATE'
+            'SEASON_SCHEDULE_STATE',
+            'PARTICIPANT_NAME',
+            'PARTICIPANT_NATIONALITY',
+            'PARTICIPANT_STATUS'
         ])
     }).nullable(),
     competition: z.object({
@@ -24580,7 +25387,10 @@ export const zProviderSyncFindingListResponse = z.object({
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
                 'FIELD_ROW_STATUS',
-                'SEASON_SCHEDULE_STATE'
+                'SEASON_SCHEDULE_STATE',
+                'PARTICIPANT_NAME',
+                'PARTICIPANT_NATIONALITY',
+                'PARTICIPANT_STATUS'
             ])
         }).nullable(),
         competition: z.object({
@@ -24820,7 +25630,10 @@ export const zProviderSyncFindingResponse = z.object({
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
                 'FIELD_ROW_STATUS',
-                'SEASON_SCHEDULE_STATE'
+                'SEASON_SCHEDULE_STATE',
+                'PARTICIPANT_NAME',
+                'PARTICIPANT_NATIONALITY',
+                'PARTICIPANT_STATUS'
             ])
         }).nullable(),
         competition: z.object({
@@ -25133,7 +25946,10 @@ export const zSeasonSlotGamesDto = z.object({
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
                 'FIELD_ROW_STATUS',
-                'SEASON_SCHEDULE_STATE'
+                'SEASON_SCHEDULE_STATE',
+                'PARTICIPANT_NAME',
+                'PARTICIPANT_NATIONALITY',
+                'PARTICIPANT_STATUS'
             ])
         }).nullable(),
         competition: z.object({
@@ -25386,7 +26202,10 @@ export const zSeasonSlotGamesResponse = z.object({
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',
                     'FIELD_ROW_STATUS',
-                    'SEASON_SCHEDULE_STATE'
+                    'SEASON_SCHEDULE_STATE',
+                    'PARTICIPANT_NAME',
+                    'PARTICIPANT_NATIONALITY',
+                    'PARTICIPANT_STATUS'
                 ])
             }).nullable(),
             competition: z.object({
@@ -35090,7 +35909,10 @@ export const zFindingsListResponse = z.object({
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',
                     'FIELD_ROW_STATUS',
-                    'SEASON_SCHEDULE_STATE'
+                    'SEASON_SCHEDULE_STATE',
+                    'PARTICIPANT_NAME',
+                    'PARTICIPANT_NATIONALITY',
+                    'PARTICIPANT_STATUS'
                 ])
             }).nullable(),
             competition: z.object({

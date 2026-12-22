@@ -668,6 +668,7 @@ export class InMemorySportEvents {
     return {
       findById: unexercised('ParticipantRepository.findById'),
       refreshFedParticipants: unexercised('ParticipantRepository.refreshFedParticipants'),
+      writeFacts: unexercised('ParticipantRepository.writeFacts'),
       addFedParticipants: unexercised('ParticipantRepository.addFedParticipants'),
       findByIds: async (ids) => this.participants.filter((row) => ids.includes(row.id)).sort((left, right) => compareText(left.name, right.name)),
       search: async () => [...this.participants],

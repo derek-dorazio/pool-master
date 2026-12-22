@@ -4315,6 +4315,12 @@ export const AdminOverrideFact = {
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
+  /** A participant's name, with its first and last names, as one value (#3285): the feed writes the three together. The subject is the participant. */
+  PARTICIPANT_NAME: 'PARTICIPANT_NAME',
+  /** A participant's nationality (#3285). The subject is the participant. */
+  PARTICIPANT_NATIONALITY: 'PARTICIPANT_NATIONALITY',
+  /** A participant's status in its sport league: active or inactive (#3285); not a field row's status in an event. The subject is the participant. */
+  PARTICIPANT_STATUS: 'PARTICIPANT_STATUS',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4327,6 +4333,9 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 7,
+  [AdminOverrideFact.PARTICIPANT_NAME]: 8,
+  [AdminOverrideFact.PARTICIPANT_NATIONALITY]: 9,
+  [AdminOverrideFact.PARTICIPANT_STATUS]: 10,
 });
 
 /**
@@ -4342,6 +4351,8 @@ export const AdminOverrideSubject = {
   FIELD_ROW: 'FIELD_ROW',
   /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
   SEASON: 'SEASON',
+  /** A sport league's participant (#3285): its name, nationality and status. In no event and no Season. */
+  PARTICIPANT: 'PARTICIPANT',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4350,6 +4361,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME_SIDE]: 1,
   [AdminOverrideSubject.FIELD_ROW]: 2,
   [AdminOverrideSubject.SEASON]: 3,
+  [AdminOverrideSubject.PARTICIPANT]: 4,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
@@ -4413,6 +4425,11 @@ export const AdminOverrideRemoval = {
   SYNCS_FEED: 'SYNCS_FEED',
   /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
   WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
+  /**
+   * A correction of a fact no sync can be queued for (a participant's own fact, #3285), holding no
+   * feed value: the value stays until the feed's next write of the fact, by a sync selected for the league.
+   */
+  FEEDS_NEXT_WRITE: 'FEEDS_NEXT_WRITE',
 } as const;
 export type AdminOverrideRemoval = (typeof AdminOverrideRemoval)[keyof typeof AdminOverrideRemoval];
 /** The order the values are declared in. */
@@ -4420,4 +4437,5 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.CLEARS_VALUE]: 0,
   [AdminOverrideRemoval.SYNCS_FEED]: 1,
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
+  [AdminOverrideRemoval.FEEDS_NEXT_WRITE]: 3,
 });

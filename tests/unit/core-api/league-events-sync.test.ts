@@ -192,6 +192,7 @@ function build(options: {
     ratingWindow: { windowSlotsNeeded: async () => options.ratingWeeks ?? [] },
     slotStatuses,
     seasonTeams,
+    unitOfWork: passThroughUnitOfWork,
     sportEvents,
     findings,
     runLedger: new ProviderSyncRunLedger(syncRuns, options.ownClock ? () => new Date() : () => now, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),

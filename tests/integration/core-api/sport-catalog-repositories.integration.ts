@@ -900,13 +900,13 @@ describe('ParticipantRepository — search and matching', () => {
       abbreviation: 'ABG',
       status: 'ACTIVE',
     });
-    const updated = await participants.edit(created.id, { name: 'Ludvig Åberg', status: 'INACTIVE' });
+    const updated = await participants.edit(created.id, { ranking: 3 });
 
     expect(updated).toEqual(expect.objectContaining({
       id: created.id,
-      name: 'Ludvig Åberg',
-      status: 'INACTIVE',
-      ranking: 12,
+      name: 'Ludvig Aberg',
+      status: 'ACTIVE',
+      ranking: 3,
       nationality: 'SWE',
       abbreviation: 'ABG',
     }));
@@ -924,25 +924,24 @@ describe('ParticipantRepository — search and matching', () => {
     expect((await participants.search('  ', { sportLeagueId: league })).map((participant) => participant.id)).toEqual([active.id, retired.id]);
   });
 
-  it('edits every field it is given and reads the participant back as saved', async () => {
+  it('edits the short name and ranking it is given, and writes the facts an override may hold only through writeFacts, reading the participant back as saved', async () => {
     const sport = await golfSport();
     const participants = new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const created = await participants.create({
       sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false,
     });
 
-    const updated = await participants.edit(created.id, {
-      name: 'New Name',
-      firstName: 'New',
-      lastName: 'Name',
-      shortName: 'N. Name',
-      nationality: 'USA',
-      status: 'INACTIVE',
+    await participants.edit(created.id, { shortName: 'N. Name', ranking: 4 });
+    await participants.writeFacts({
+      participantId: created.id,
+      values: { name: 'New Name', firstName: 'New', lastName: 'Name', nationality: 'USA', status: 'INACTIVE' },
+      enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-05-01T00:00:00.000Z'), overrideEffects: [] },
     });
+    const updated = await participants.findById(created.id);
 
     expect(updated).toEqual(expect.objectContaining({
       name: 'New Name', firstName: 'New', lastName: 'Name', shortName: 'N. Name', nationality: 'USA',
-      status: 'INACTIVE',
+      status: 'INACTIVE', ranking: 4,
     }));
     await expect(participants.findById(created.id)).resolves.toEqual(updated);
   });

@@ -143,6 +143,17 @@ describe('AdminOverrideConfirm', () => {
     expect(consequence).not.toHaveTextContent('the feed is asked for this event now');
   });
 
+  it('says a removed correction of a participant\'s name with no feed value held stays until the feed next writes it, naming no time', async () => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'PARTICIPANT_NAME', kind: 'CORRECTION', where: { subject: 'PARTICIPANT', sportLeagueId: 'league-1', participantId: 'participant-1' }, value: { fact: 'PARTICIPANT_NAME', name: 'Ludvig Åberg', firstName: 'Ludvig', lastName: 'Åberg' }, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'FEEDS_NEXT_WRITE' as const, automaticResettle: null }] }),
+    });
+    openConfirm('REMOVE_OVERRIDE');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('Your correction is closed. Your value stays until the feed next writes it, which can\'t be asked for now.');
+    expect(consequence).not.toHaveTextContent(/sent .*2026/);
+  });
+
   it.each([
     [{ fact: 'FIELD_ROW_RANKING' as const, ranking: 7 }, { fact: 'FIELD_ROW_RANKING' as const, ranking: 3 }, 'Your value 7 is written back over the feed\'s 3 as a correction'],
     [{ fact: 'FIELD_ROW_SEED' as const, seedNumber: 4 }, { fact: 'FIELD_ROW_SEED' as const, seedNumber: 1 }, 'Your value 4 is written back over the feed\'s 1 as a correction'],

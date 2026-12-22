@@ -18755,10 +18755,19 @@
             ],
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "note": {
+            "description": "Why the name, nationality or status is corrected (#3285): required when any of them is sent, as each is a root admin's correction of the fed value, held over the feed until it agrees or the correction is removed.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "x-transform": [
+              "trim"
+            ]
           }
         },
         "additionalProperties": false,
-        "description": "Fields to change on a participant. Omitted fields keep their current values."
+        "description": "Fields to change on a participant. Omitted fields keep their current values. A name, nationality or status sent is a root admin's correction (an AdminOverride) of what the feed writes, with the note saying why."
       },
       "EventSyncRequest": {
         "type": "object",
@@ -22259,6 +22268,91 @@
             ],
             "additionalProperties": false,
             "description": "Whether a Season's schedule is complete."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "enum": [
+                  "PARTICIPANT_NAME"
+                ]
+              },
+              "name": {
+                "type": "string",
+                "description": "The participant's name as screens show it."
+              },
+              "firstName": {
+                "description": "Its first name, where it is a person who has one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastName": {
+                "description": "Its last name, where it is a person who has one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "fact",
+              "name",
+              "firstName",
+              "lastName"
+            ],
+            "additionalProperties": false,
+            "description": "A participant's name with its first and last names, as one value (#3285)."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "enum": [
+                  "PARTICIPANT_NATIONALITY"
+                ]
+              },
+              "nationality": {
+                "type": "string",
+                "description": "The participant's nationality or country code."
+              }
+            },
+            "required": [
+              "fact",
+              "nationality"
+            ],
+            "additionalProperties": false,
+            "description": "A participant's nationality (#3285)."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "enum": [
+                  "PARTICIPANT_STATUS"
+                ]
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE",
+                  "RETIRED",
+                  "SUSPENDED"
+                ],
+                "description": "The participant's status in its sport league."
+              }
+            },
+            "required": [
+              "fact",
+              "status"
+            ],
+            "additionalProperties": false,
+            "description": "A participant's status in its sport league (#3285)."
           }
         ]
       },
@@ -22383,6 +22477,34 @@
             ],
             "additionalProperties": false,
             "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "PARTICIPANT"
+                ]
+              },
+              "sportLeagueId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The participant's sport league."
+              },
+              "participantId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The participant (ParticipantDto id) whose fact it is."
+              }
+            },
+            "required": [
+              "subject",
+              "sportLeagueId",
+              "participantId"
+            ],
+            "additionalProperties": false,
+            "description": "A participant's own fact: its name, nationality or status. It is in no event."
           }
         ]
       },
@@ -22645,6 +22767,49 @@
             ],
             "additionalProperties": false,
             "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "PARTICIPANT"
+                ]
+              },
+              "sportLeagueId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The participant's sport league."
+              },
+              "participant": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The participant (ParticipantDto id)."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "The participant whose fact it is, with its name: where its value is seen and changed."
+              }
+            },
+            "required": [
+              "subject",
+              "sportLeagueId",
+              "participant"
+            ],
+            "additionalProperties": false,
+            "description": "A participant's own fact: its name, nationality or status. It is in no event."
           }
         ]
       },
@@ -22908,6 +23073,91 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NAME"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The participant's name as screens show it."
+                          },
+                          "firstName": {
+                            "description": "Its first name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastName": {
+                            "description": "Its last name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "name",
+                          "firstName",
+                          "lastName"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's name with its first and last names, as one value (#3285)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NATIONALITY"
+                            ]
+                          },
+                          "nationality": {
+                            "type": "string",
+                            "description": "The participant's nationality or country code."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "nationality"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's nationality (#3285)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_STATUS"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "RETIRED",
+                              "SUSPENDED"
+                            ],
+                            "description": "The participant's status in its sport league."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "status"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's status in its sport league (#3285)."
                       }
                     ]
                   },
@@ -23270,6 +23520,100 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NAME"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The participant's name as screens show it."
+                          },
+                          "firstName": {
+                            "description": "Its first name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastName": {
+                            "description": "Its last name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "name",
+                          "firstName",
+                          "lastName"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's name with its first and last names, as one value (#3285)."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NATIONALITY"
+                            ]
+                          },
+                          "nationality": {
+                            "type": "string",
+                            "description": "The participant's nationality or country code."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "nationality"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's nationality (#3285)."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_STATUS"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "RETIRED",
+                              "SUSPENDED"
+                            ],
+                            "description": "The participant's status in its sport league."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "status"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's status in its sport league (#3285)."
                       }
                     ]
                   },
@@ -23366,6 +23710,96 @@
                   },
                   "automaticResettle": {
                     "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "seasonSlotId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                      },
+                      "resettles": {
+                        "type": "object",
+                        "properties": {
+                          "contests": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many contests."
+                          },
+                          "leagues": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many leagues those contests are in."
+                          }
+                        },
+                        "required": [
+                          "contests",
+                          "leagues"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                      },
+                      "standsYearClosed": {
+                        "type": "object",
+                        "properties": {
+                          "contests": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many contests."
+                          },
+                          "leagues": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "How many leagues those contests are in."
+                          }
+                        },
+                        "required": [
+                          "contests",
+                          "leagues"
+                        ],
+                        "additionalProperties": false,
+                        "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                      }
+                    },
+                    "required": [
+                      "seasonSlotId",
+                      "resettles",
+                      "standsYearClosed"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "removal",
+                  "automaticResettle"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "REMOVE_OVERRIDE"
+                    ]
+                  },
+                  "removal": {
+                    "type": "string",
+                    "enum": [
+                      "FEEDS_NEXT_WRITE"
+                    ],
+                    "description": "A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known."
+                  },
+                  "automaticResettle": {
+                    "description": "The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.",
                     "type": [
                       "object",
                       "null"
@@ -23687,6 +24121,91 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NAME"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      },
+                      "firstName": {
+                        "description": "Its first name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastName": {
+                        "description": "Its last name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "name",
+                      "firstName",
+                      "lastName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's name with its first and last names, as one value (#3285)."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NATIONALITY"
+                        ]
+                      },
+                      "nationality": {
+                        "type": "string",
+                        "description": "The participant's nationality or country code."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "nationality"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's nationality (#3285)."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_STATUS"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE",
+                          "RETIRED",
+                          "SUSPENDED"
+                        ],
+                        "description": "The participant's status in its sport league."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "status"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's status in its sport league (#3285)."
                   }
                 ]
               }
@@ -23944,6 +24463,91 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NAME"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      },
+                      "firstName": {
+                        "description": "Its first name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastName": {
+                        "description": "Its last name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "name",
+                      "firstName",
+                      "lastName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's name with its first and last names, as one value (#3285)."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NATIONALITY"
+                        ]
+                      },
+                      "nationality": {
+                        "type": "string",
+                        "description": "The participant's nationality or country code."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "nationality"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's nationality (#3285)."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_STATUS"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE",
+                          "RETIRED",
+                          "SUSPENDED"
+                        ],
+                        "description": "The participant's status in its sport league."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "status"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's status in its sport league (#3285)."
                   }
                 ]
               },
@@ -24209,6 +24813,100 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NAME"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      },
+                      "firstName": {
+                        "description": "Its first name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastName": {
+                        "description": "Its last name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "name",
+                      "firstName",
+                      "lastName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's name with its first and last names, as one value (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NATIONALITY"
+                        ]
+                      },
+                      "nationality": {
+                        "type": "string",
+                        "description": "The participant's nationality or country code."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "nationality"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's nationality (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_STATUS"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE",
+                          "RETIRED",
+                          "SUSPENDED"
+                        ],
+                        "description": "The participant's status in its sport league."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "status"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's status in its sport league (#3285)."
                   }
                 ]
               },
@@ -24321,7 +25019,10 @@
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
               "FIELD_ROW_STATUS",
-              "SEASON_SCHEDULE_STATE"
+              "SEASON_SCHEDULE_STATE",
+              "PARTICIPANT_NAME",
+              "PARTICIPANT_NATIONALITY",
+              "PARTICIPANT_STATUS"
             ],
             "description": "Which fact it overrides."
           },
@@ -24463,6 +25164,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The participant's sport league."
+                  },
+                  "participantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The participant (ParticipantDto id) whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "participantId"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's own fact: its name, nationality or status. It is in no event."
               }
             ]
           },
@@ -24759,6 +25488,100 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NAME"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  },
+                  "firstName": {
+                    "description": "Its first name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastName": {
+                    "description": "Its last name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fact",
+                  "name",
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's name with its first and last names, as one value (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NATIONALITY"
+                    ]
+                  },
+                  "nationality": {
+                    "type": "string",
+                    "description": "The participant's nationality or country code."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "nationality"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's nationality (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_STATUS"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "The participant's status in its sport league."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's status in its sport league (#3285)."
               }
             ]
           },
@@ -25024,6 +25847,100 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NAME"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  },
+                  "firstName": {
+                    "description": "Its first name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastName": {
+                    "description": "Its last name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fact",
+                  "name",
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's name with its first and last names, as one value (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NATIONALITY"
+                    ]
+                  },
+                  "nationality": {
+                    "type": "string",
+                    "description": "The participant's nationality or country code."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "nationality"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's nationality (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_STATUS"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "The participant's status in its sport league."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's status in its sport league (#3285)."
               }
             ]
           },
@@ -25326,6 +26243,100 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NAME"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  },
+                  "firstName": {
+                    "description": "Its first name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastName": {
+                    "description": "Its last name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fact",
+                  "name",
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's name with its first and last names, as one value (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NATIONALITY"
+                    ]
+                  },
+                  "nationality": {
+                    "type": "string",
+                    "description": "The participant's nationality or country code."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "nationality"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's nationality (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_STATUS"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "The participant's status in its sport league."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's status in its sport league (#3285)."
               }
             ]
           },
@@ -25605,6 +26616,100 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NAME"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  },
+                  "firstName": {
+                    "description": "Its first name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastName": {
+                    "description": "Its last name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fact",
+                  "name",
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's name with its first and last names, as one value (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NATIONALITY"
+                    ]
+                  },
+                  "nationality": {
+                    "type": "string",
+                    "description": "The participant's nationality or country code."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "nationality"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's nationality (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_STATUS"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "The participant's status in its sport league."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's status in its sport league (#3285)."
               }
             ]
           },
@@ -25870,6 +26975,91 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NAME"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The participant's name as screens show it."
+                                },
+                                "firstName": {
+                                  "description": "Its first name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "lastName": {
+                                  "description": "Its last name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "name",
+                                "firstName",
+                                "lastName"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's name with its first and last names, as one value (#3285)."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NATIONALITY"
+                                  ]
+                                },
+                                "nationality": {
+                                  "type": "string",
+                                  "description": "The participant's nationality or country code."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "nationality"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's nationality (#3285)."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_STATUS"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ACTIVE",
+                                    "INACTIVE",
+                                    "RETIRED",
+                                    "SUSPENDED"
+                                  ],
+                                  "description": "The participant's status in its sport league."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "status"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's status in its sport league (#3285)."
                             }
                           ]
                         },
@@ -26232,6 +27422,100 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NAME"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The participant's name as screens show it."
+                                },
+                                "firstName": {
+                                  "description": "Its first name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "lastName": {
+                                  "description": "Its last name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "name",
+                                "firstName",
+                                "lastName"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's name with its first and last names, as one value (#3285)."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NATIONALITY"
+                                  ]
+                                },
+                                "nationality": {
+                                  "type": "string",
+                                  "description": "The participant's nationality or country code."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "nationality"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's nationality (#3285)."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_STATUS"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ACTIVE",
+                                    "INACTIVE",
+                                    "RETIRED",
+                                    "SUSPENDED"
+                                  ],
+                                  "description": "The participant's status in its sport league."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "status"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's status in its sport league (#3285)."
                             }
                           ]
                         },
@@ -26328,6 +27612,96 @@
                         },
                         "automaticResettle": {
                           "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "seasonSlotId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                            },
+                            "resettles": {
+                              "type": "object",
+                              "properties": {
+                                "contests": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many contests."
+                                },
+                                "leagues": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many leagues those contests are in."
+                                }
+                              },
+                              "required": [
+                                "contests",
+                                "leagues"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                            },
+                            "standsYearClosed": {
+                              "type": "object",
+                              "properties": {
+                                "contests": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many contests."
+                                },
+                                "leagues": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many leagues those contests are in."
+                                }
+                              },
+                              "required": [
+                                "contests",
+                                "leagues"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                            }
+                          },
+                          "required": [
+                            "seasonSlotId",
+                            "resettles",
+                            "standsYearClosed"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "action",
+                        "removal",
+                        "automaticResettle"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "action": {
+                          "type": "string",
+                          "enum": [
+                            "REMOVE_OVERRIDE"
+                          ]
+                        },
+                        "removal": {
+                          "type": "string",
+                          "enum": [
+                            "FEEDS_NEXT_WRITE"
+                          ],
+                          "description": "A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known."
+                        },
+                        "automaticResettle": {
+                          "description": "The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.",
                           "type": [
                             "object",
                             "null"
@@ -26649,6 +28023,91 @@
                           ],
                           "additionalProperties": false,
                           "description": "Whether a Season's schedule is complete."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_NAME"
+                              ]
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The participant's name as screens show it."
+                            },
+                            "firstName": {
+                              "description": "Its first name, where it is a person who has one.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastName": {
+                              "description": "Its last name, where it is a person who has one.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "name",
+                            "firstName",
+                            "lastName"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's name with its first and last names, as one value (#3285)."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_NATIONALITY"
+                              ]
+                            },
+                            "nationality": {
+                              "type": "string",
+                              "description": "The participant's nationality or country code."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "nationality"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's nationality (#3285)."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_STATUS"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ACTIVE",
+                                "INACTIVE",
+                                "RETIRED",
+                                "SUSPENDED"
+                              ],
+                              "description": "The participant's status in its sport league."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "status"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's status in its sport league (#3285)."
                         }
                       ]
                     }
@@ -26906,6 +28365,91 @@
                           ],
                           "additionalProperties": false,
                           "description": "Whether a Season's schedule is complete."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_NAME"
+                              ]
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The participant's name as screens show it."
+                            },
+                            "firstName": {
+                              "description": "Its first name, where it is a person who has one.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastName": {
+                              "description": "Its last name, where it is a person who has one.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "name",
+                            "firstName",
+                            "lastName"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's name with its first and last names, as one value (#3285)."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_NATIONALITY"
+                              ]
+                            },
+                            "nationality": {
+                              "type": "string",
+                              "description": "The participant's nationality or country code."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "nationality"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's nationality (#3285)."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_STATUS"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ACTIVE",
+                                "INACTIVE",
+                                "RETIRED",
+                                "SUSPENDED"
+                              ],
+                              "description": "The participant's status in its sport league."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "status"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's status in its sport league (#3285)."
                         }
                       ]
                     },
@@ -27171,6 +28715,100 @@
                           ],
                           "additionalProperties": false,
                           "description": "Whether a Season's schedule is complete."
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_NAME"
+                              ]
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The participant's name as screens show it."
+                            },
+                            "firstName": {
+                              "description": "Its first name, where it is a person who has one.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lastName": {
+                              "description": "Its last name, where it is a person who has one.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "name",
+                            "firstName",
+                            "lastName"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's name with its first and last names, as one value (#3285)."
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_NATIONALITY"
+                              ]
+                            },
+                            "nationality": {
+                              "type": "string",
+                              "description": "The participant's nationality or country code."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "nationality"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's nationality (#3285)."
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "PARTICIPANT_STATUS"
+                              ]
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "ACTIVE",
+                                "INACTIVE",
+                                "RETIRED",
+                                "SUSPENDED"
+                              ],
+                              "description": "The participant's status in its sport league."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "status"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A participant's status in its sport league (#3285)."
                         }
                       ]
                     },
@@ -27315,7 +28953,10 @@
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
                   "FIELD_ROW_STATUS",
-                  "SEASON_SCHEDULE_STATE"
+                  "SEASON_SCHEDULE_STATE",
+                  "PARTICIPANT_NAME",
+                  "PARTICIPANT_NATIONALITY",
+                  "PARTICIPANT_STATUS"
                 ],
                 "description": "Which fact it overrides."
               },
@@ -27457,6 +29098,34 @@
                     ],
                     "additionalProperties": false,
                     "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT"
+                        ]
+                      },
+                      "sportLeagueId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The participant's sport league."
+                      },
+                      "participantId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The participant (ParticipantDto id) whose fact it is."
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "sportLeagueId",
+                      "participantId"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's own fact: its name, nationality or status. It is in no event."
                   }
                 ]
               },
@@ -27753,6 +29422,100 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NAME"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      },
+                      "firstName": {
+                        "description": "Its first name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastName": {
+                        "description": "Its last name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "name",
+                      "firstName",
+                      "lastName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's name with its first and last names, as one value (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NATIONALITY"
+                        ]
+                      },
+                      "nationality": {
+                        "type": "string",
+                        "description": "The participant's nationality or country code."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "nationality"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's nationality (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_STATUS"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE",
+                          "RETIRED",
+                          "SUSPENDED"
+                        ],
+                        "description": "The participant's status in its sport league."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "status"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's status in its sport league (#3285)."
                   }
                 ]
               },
@@ -28018,6 +29781,100 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NAME"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      },
+                      "firstName": {
+                        "description": "Its first name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastName": {
+                        "description": "Its last name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "name",
+                      "firstName",
+                      "lastName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's name with its first and last names, as one value (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NATIONALITY"
+                        ]
+                      },
+                      "nationality": {
+                        "type": "string",
+                        "description": "The participant's nationality or country code."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "nationality"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's nationality (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_STATUS"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE",
+                          "RETIRED",
+                          "SUSPENDED"
+                        ],
+                        "description": "The participant's status in its sport league."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "status"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's status in its sport league (#3285)."
                   }
                 ]
               },
@@ -28320,6 +30177,100 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NAME"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      },
+                      "firstName": {
+                        "description": "Its first name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastName": {
+                        "description": "Its last name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "name",
+                      "firstName",
+                      "lastName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's name with its first and last names, as one value (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NATIONALITY"
+                        ]
+                      },
+                      "nationality": {
+                        "type": "string",
+                        "description": "The participant's nationality or country code."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "nationality"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's nationality (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_STATUS"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE",
+                          "RETIRED",
+                          "SUSPENDED"
+                        ],
+                        "description": "The participant's status in its sport league."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "status"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's status in its sport league (#3285)."
                   }
                 ]
               },
@@ -28599,6 +30550,100 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NAME"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      },
+                      "firstName": {
+                        "description": "Its first name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "lastName": {
+                        "description": "Its last name, where it is a person who has one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "name",
+                      "firstName",
+                      "lastName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's name with its first and last names, as one value (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_NATIONALITY"
+                        ]
+                      },
+                      "nationality": {
+                        "type": "string",
+                        "description": "The participant's nationality or country code."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "nationality"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's nationality (#3285)."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "PARTICIPANT_STATUS"
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE",
+                          "RETIRED",
+                          "SUSPENDED"
+                        ],
+                        "description": "The participant's status in its sport league."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "status"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A participant's status in its sport league (#3285)."
                   }
                 ]
               },
@@ -28864,6 +30909,91 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Whether a Season's schedule is complete."
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "PARTICIPANT_NAME"
+                                      ]
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "description": "The participant's name as screens show it."
+                                    },
+                                    "firstName": {
+                                      "description": "Its first name, where it is a person who has one.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "lastName": {
+                                      "description": "Its last name, where it is a person who has one.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "name",
+                                    "firstName",
+                                    "lastName"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A participant's name with its first and last names, as one value (#3285)."
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "PARTICIPANT_NATIONALITY"
+                                      ]
+                                    },
+                                    "nationality": {
+                                      "type": "string",
+                                      "description": "The participant's nationality or country code."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "nationality"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A participant's nationality (#3285)."
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "PARTICIPANT_STATUS"
+                                      ]
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "ACTIVE",
+                                        "INACTIVE",
+                                        "RETIRED",
+                                        "SUSPENDED"
+                                      ],
+                                      "description": "The participant's status in its sport league."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "status"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A participant's status in its sport league (#3285)."
                                 }
                               ]
                             },
@@ -29226,6 +31356,100 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Whether a Season's schedule is complete."
+                                },
+                                {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "PARTICIPANT_NAME"
+                                      ]
+                                    },
+                                    "name": {
+                                      "type": "string",
+                                      "description": "The participant's name as screens show it."
+                                    },
+                                    "firstName": {
+                                      "description": "Its first name, where it is a person who has one.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "lastName": {
+                                      "description": "Its last name, where it is a person who has one.",
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "name",
+                                    "firstName",
+                                    "lastName"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A participant's name with its first and last names, as one value (#3285)."
+                                },
+                                {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "PARTICIPANT_NATIONALITY"
+                                      ]
+                                    },
+                                    "nationality": {
+                                      "type": "string",
+                                      "description": "The participant's nationality or country code."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "nationality"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A participant's nationality (#3285)."
+                                },
+                                {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "PARTICIPANT_STATUS"
+                                      ]
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "ACTIVE",
+                                        "INACTIVE",
+                                        "RETIRED",
+                                        "SUSPENDED"
+                                      ],
+                                      "description": "The participant's status in its sport league."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "status"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A participant's status in its sport league (#3285)."
                                 }
                               ]
                             },
@@ -29322,6 +31546,96 @@
                             },
                             "automaticResettle": {
                               "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "seasonSlotId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                                },
+                                "resettles": {
+                                  "type": "object",
+                                  "properties": {
+                                    "contests": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many contests."
+                                    },
+                                    "leagues": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many leagues those contests are in."
+                                    }
+                                  },
+                                  "required": [
+                                    "contests",
+                                    "leagues"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                                },
+                                "standsYearClosed": {
+                                  "type": "object",
+                                  "properties": {
+                                    "contests": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many contests."
+                                    },
+                                    "leagues": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 9007199254740991,
+                                      "description": "How many leagues those contests are in."
+                                    }
+                                  },
+                                  "required": [
+                                    "contests",
+                                    "leagues"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                                }
+                              },
+                              "required": [
+                                "seasonSlotId",
+                                "resettles",
+                                "standsYearClosed"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": [
+                            "action",
+                            "removal",
+                            "automaticResettle"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "action": {
+                              "type": "string",
+                              "enum": [
+                                "REMOVE_OVERRIDE"
+                              ]
+                            },
+                            "removal": {
+                              "type": "string",
+                              "enum": [
+                                "FEEDS_NEXT_WRITE"
+                              ],
+                              "description": "A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known."
+                            },
+                            "automaticResettle": {
+                              "description": "The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.",
                               "type": [
                                 "object",
                                 "null"
@@ -29643,6 +31957,91 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NAME"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The participant's name as screens show it."
+                                },
+                                "firstName": {
+                                  "description": "Its first name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "lastName": {
+                                  "description": "Its last name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "name",
+                                "firstName",
+                                "lastName"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's name with its first and last names, as one value (#3285)."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NATIONALITY"
+                                  ]
+                                },
+                                "nationality": {
+                                  "type": "string",
+                                  "description": "The participant's nationality or country code."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "nationality"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's nationality (#3285)."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_STATUS"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ACTIVE",
+                                    "INACTIVE",
+                                    "RETIRED",
+                                    "SUSPENDED"
+                                  ],
+                                  "description": "The participant's status in its sport league."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "status"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's status in its sport league (#3285)."
                             }
                           ]
                         }
@@ -29900,6 +32299,91 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NAME"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The participant's name as screens show it."
+                                },
+                                "firstName": {
+                                  "description": "Its first name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "lastName": {
+                                  "description": "Its last name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "name",
+                                "firstName",
+                                "lastName"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's name with its first and last names, as one value (#3285)."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NATIONALITY"
+                                  ]
+                                },
+                                "nationality": {
+                                  "type": "string",
+                                  "description": "The participant's nationality or country code."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "nationality"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's nationality (#3285)."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_STATUS"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ACTIVE",
+                                    "INACTIVE",
+                                    "RETIRED",
+                                    "SUSPENDED"
+                                  ],
+                                  "description": "The participant's status in its sport league."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "status"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's status in its sport league (#3285)."
                             }
                           ]
                         },
@@ -30165,6 +32649,100 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NAME"
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The participant's name as screens show it."
+                                },
+                                "firstName": {
+                                  "description": "Its first name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "lastName": {
+                                  "description": "Its last name, where it is a person who has one.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "name",
+                                "firstName",
+                                "lastName"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's name with its first and last names, as one value (#3285)."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_NATIONALITY"
+                                  ]
+                                },
+                                "nationality": {
+                                  "type": "string",
+                                  "description": "The participant's nationality or country code."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "nationality"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's nationality (#3285)."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "PARTICIPANT_STATUS"
+                                  ]
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ACTIVE",
+                                    "INACTIVE",
+                                    "RETIRED",
+                                    "SUSPENDED"
+                                  ],
+                                  "description": "The participant's status in its sport league."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "status"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A participant's status in its sport league (#3285)."
                             }
                           ]
                         },
@@ -30314,7 +32892,10 @@
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
               "FIELD_ROW_STATUS",
-              "SEASON_SCHEDULE_STATE"
+              "SEASON_SCHEDULE_STATE",
+              "PARTICIPANT_NAME",
+              "PARTICIPANT_NATIONALITY",
+              "PARTICIPANT_STATUS"
             ],
             "description": "Which fact it overrides."
           },
@@ -30633,6 +33214,49 @@
                 ],
                 "additionalProperties": false,
                 "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The participant's sport league."
+                  },
+                  "participant": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The participant (ParticipantDto id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The participant whose fact it is, with its name: where its value is seen and changed."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "participant"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's own fact: its name, nationality or status. It is in no event."
               }
             ]
           },
@@ -30929,6 +33553,100 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NAME"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  },
+                  "firstName": {
+                    "description": "Its first name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastName": {
+                    "description": "Its last name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fact",
+                  "name",
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's name with its first and last names, as one value (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NATIONALITY"
+                    ]
+                  },
+                  "nationality": {
+                    "type": "string",
+                    "description": "The participant's nationality or country code."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "nationality"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's nationality (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_STATUS"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "The participant's status in its sport league."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's status in its sport league (#3285)."
               }
             ]
           },
@@ -31194,6 +33912,100 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NAME"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  },
+                  "firstName": {
+                    "description": "Its first name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastName": {
+                    "description": "Its last name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fact",
+                  "name",
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's name with its first and last names, as one value (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NATIONALITY"
+                    ]
+                  },
+                  "nationality": {
+                    "type": "string",
+                    "description": "The participant's nationality or country code."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "nationality"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's nationality (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_STATUS"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "The participant's status in its sport league."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's status in its sport league (#3285)."
               }
             ]
           },
@@ -31467,6 +34279,100 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NAME"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The participant's name as screens show it."
+                  },
+                  "firstName": {
+                    "description": "Its first name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "lastName": {
+                    "description": "Its last name, where it is a person who has one.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fact",
+                  "name",
+                  "firstName",
+                  "lastName"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's name with its first and last names, as one value (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_NATIONALITY"
+                    ]
+                  },
+                  "nationality": {
+                    "type": "string",
+                    "description": "The participant's nationality or country code."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "nationality"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's nationality (#3285)."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT_STATUS"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "The participant's status in its sport league."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "status"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's status in its sport league (#3285)."
               }
             ]
           },
@@ -31530,7 +34436,10 @@
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
                     "FIELD_ROW_STATUS",
-                    "SEASON_SCHEDULE_STATE"
+                    "SEASON_SCHEDULE_STATE",
+                    "PARTICIPANT_NAME",
+                    "PARTICIPANT_NATIONALITY",
+                    "PARTICIPANT_STATUS"
                   ],
                   "description": "Which fact it overrides."
                 },
@@ -31849,6 +34758,49 @@
                       ],
                       "additionalProperties": false,
                       "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT"
+                          ]
+                        },
+                        "sportLeagueId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The participant's sport league."
+                        },
+                        "participant": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The participant (ParticipantDto id)."
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The participant's name as screens show it."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The participant whose fact it is, with its name: where its value is seen and changed."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportLeagueId",
+                        "participant"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's own fact: its name, nationality or status. It is in no event."
                     }
                   ]
                 },
@@ -32145,6 +35097,100 @@
                       ],
                       "additionalProperties": false,
                       "description": "Whether a Season's schedule is complete."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_NAME"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The participant's name as screens show it."
+                        },
+                        "firstName": {
+                          "description": "Its first name, where it is a person who has one.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lastName": {
+                          "description": "Its last name, where it is a person who has one.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "name",
+                        "firstName",
+                        "lastName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's name with its first and last names, as one value (#3285)."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_NATIONALITY"
+                          ]
+                        },
+                        "nationality": {
+                          "type": "string",
+                          "description": "The participant's nationality or country code."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "nationality"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's nationality (#3285)."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_STATUS"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "RETIRED",
+                            "SUSPENDED"
+                          ],
+                          "description": "The participant's status in its sport league."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "status"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's status in its sport league (#3285)."
                     }
                   ]
                 },
@@ -32410,6 +35456,100 @@
                       ],
                       "additionalProperties": false,
                       "description": "Whether a Season's schedule is complete."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_NAME"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The participant's name as screens show it."
+                        },
+                        "firstName": {
+                          "description": "Its first name, where it is a person who has one.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lastName": {
+                          "description": "Its last name, where it is a person who has one.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "name",
+                        "firstName",
+                        "lastName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's name with its first and last names, as one value (#3285)."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_NATIONALITY"
+                          ]
+                        },
+                        "nationality": {
+                          "type": "string",
+                          "description": "The participant's nationality or country code."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "nationality"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's nationality (#3285)."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_STATUS"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "RETIRED",
+                            "SUSPENDED"
+                          ],
+                          "description": "The participant's status in its sport league."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "status"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's status in its sport league (#3285)."
                     }
                   ]
                 },
@@ -32683,6 +35823,100 @@
                       ],
                       "additionalProperties": false,
                       "description": "Whether a Season's schedule is complete."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_NAME"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The participant's name as screens show it."
+                        },
+                        "firstName": {
+                          "description": "Its first name, where it is a person who has one.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "lastName": {
+                          "description": "Its last name, where it is a person who has one.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "name",
+                        "firstName",
+                        "lastName"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's name with its first and last names, as one value (#3285)."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_NATIONALITY"
+                          ]
+                        },
+                        "nationality": {
+                          "type": "string",
+                          "description": "The participant's nationality or country code."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "nationality"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's nationality (#3285)."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT_STATUS"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE",
+                            "RETIRED",
+                            "SUSPENDED"
+                          ],
+                          "description": "The participant's status in its sport league."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "status"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's status in its sport league (#3285)."
                     }
                   ]
                 },
@@ -32880,6 +36114,34 @@
                 ],
                 "additionalProperties": false,
                 "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The participant's sport league."
+                  },
+                  "participantId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The participant (ParticipantDto id) whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "participantId"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's own fact: its name, nationality or status. It is in no event."
               }
             ]
           },
@@ -33143,6 +36405,91 @@
                             ],
                             "additionalProperties": false,
                             "description": "Whether a Season's schedule is complete."
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "PARTICIPANT_NAME"
+                                ]
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "The participant's name as screens show it."
+                              },
+                              "firstName": {
+                                "description": "Its first name, where it is a person who has one.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastName": {
+                                "description": "Its last name, where it is a person who has one.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "name",
+                              "firstName",
+                              "lastName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A participant's name with its first and last names, as one value (#3285)."
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "PARTICIPANT_NATIONALITY"
+                                ]
+                              },
+                              "nationality": {
+                                "type": "string",
+                                "description": "The participant's nationality or country code."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "nationality"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A participant's nationality (#3285)."
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "PARTICIPANT_STATUS"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "ACTIVE",
+                                  "INACTIVE",
+                                  "RETIRED",
+                                  "SUSPENDED"
+                                ],
+                                "description": "The participant's status in its sport league."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "status"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A participant's status in its sport league (#3285)."
                           }
                         ]
                       },
@@ -33505,6 +36852,100 @@
                             ],
                             "additionalProperties": false,
                             "description": "Whether a Season's schedule is complete."
+                          },
+                          {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "PARTICIPANT_NAME"
+                                ]
+                              },
+                              "name": {
+                                "type": "string",
+                                "description": "The participant's name as screens show it."
+                              },
+                              "firstName": {
+                                "description": "Its first name, where it is a person who has one.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastName": {
+                                "description": "Its last name, where it is a person who has one.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "name",
+                              "firstName",
+                              "lastName"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A participant's name with its first and last names, as one value (#3285)."
+                          },
+                          {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "PARTICIPANT_NATIONALITY"
+                                ]
+                              },
+                              "nationality": {
+                                "type": "string",
+                                "description": "The participant's nationality or country code."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "nationality"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A participant's nationality (#3285)."
+                          },
+                          {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "PARTICIPANT_STATUS"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "ACTIVE",
+                                  "INACTIVE",
+                                  "RETIRED",
+                                  "SUSPENDED"
+                                ],
+                                "description": "The participant's status in its sport league."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "status"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A participant's status in its sport league (#3285)."
                           }
                         ]
                       },
@@ -33601,6 +37042,96 @@
                       },
                       "automaticResettle": {
                         "description": "The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "seasonSlotId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                          },
+                          "resettles": {
+                            "type": "object",
+                            "properties": {
+                              "contests": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many contests."
+                              },
+                              "leagues": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many leagues those contests are in."
+                              }
+                            },
+                            "required": [
+                              "contests",
+                              "leagues"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                          },
+                          "standsYearClosed": {
+                            "type": "object",
+                            "properties": {
+                              "contests": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many contests."
+                              },
+                              "leagues": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many leagues those contests are in."
+                              }
+                            },
+                            "required": [
+                              "contests",
+                              "leagues"
+                            ],
+                            "additionalProperties": false,
+                            "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                          }
+                        },
+                        "required": [
+                          "seasonSlotId",
+                          "resettles",
+                          "standsYearClosed"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "removal",
+                      "automaticResettle"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {
+                        "type": "string",
+                        "enum": [
+                          "REMOVE_OVERRIDE"
+                        ]
+                      },
+                      "removal": {
+                        "type": "string",
+                        "enum": [
+                          "FEEDS_NEXT_WRITE"
+                        ],
+                        "description": "A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known."
+                      },
+                      "automaticResettle": {
+                        "description": "The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.",
                         "type": [
                           "object",
                           "null"
@@ -33922,6 +37453,91 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NAME"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The participant's name as screens show it."
+                          },
+                          "firstName": {
+                            "description": "Its first name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastName": {
+                            "description": "Its last name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "name",
+                          "firstName",
+                          "lastName"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's name with its first and last names, as one value (#3285)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NATIONALITY"
+                            ]
+                          },
+                          "nationality": {
+                            "type": "string",
+                            "description": "The participant's nationality or country code."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "nationality"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's nationality (#3285)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_STATUS"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "RETIRED",
+                              "SUSPENDED"
+                            ],
+                            "description": "The participant's status in its sport league."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "status"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's status in its sport league (#3285)."
                       }
                     ]
                   }
@@ -34179,6 +37795,91 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NAME"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The participant's name as screens show it."
+                          },
+                          "firstName": {
+                            "description": "Its first name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastName": {
+                            "description": "Its last name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "name",
+                          "firstName",
+                          "lastName"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's name with its first and last names, as one value (#3285)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NATIONALITY"
+                            ]
+                          },
+                          "nationality": {
+                            "type": "string",
+                            "description": "The participant's nationality or country code."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "nationality"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's nationality (#3285)."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_STATUS"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "RETIRED",
+                              "SUSPENDED"
+                            ],
+                            "description": "The participant's status in its sport league."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "status"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's status in its sport league (#3285)."
                       }
                     ]
                   },
@@ -34444,6 +38145,100 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NAME"
+                            ]
+                          },
+                          "name": {
+                            "type": "string",
+                            "description": "The participant's name as screens show it."
+                          },
+                          "firstName": {
+                            "description": "Its first name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "lastName": {
+                            "description": "Its last name, where it is a person who has one.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "name",
+                          "firstName",
+                          "lastName"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's name with its first and last names, as one value (#3285)."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_NATIONALITY"
+                            ]
+                          },
+                          "nationality": {
+                            "type": "string",
+                            "description": "The participant's nationality or country code."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "nationality"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's nationality (#3285)."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "PARTICIPANT_STATUS"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE",
+                              "RETIRED",
+                              "SUSPENDED"
+                            ],
+                            "description": "The participant's status in its sport league."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "status"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A participant's status in its sport league (#3285)."
                       }
                     ]
                   },
@@ -35231,7 +39026,10 @@
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
               "FIELD_ROW_STATUS",
-              "SEASON_SCHEDULE_STATE"
+              "SEASON_SCHEDULE_STATE",
+              "PARTICIPANT_NAME",
+              "PARTICIPANT_NATIONALITY",
+              "PARTICIPANT_STATUS"
             ],
             "description": "The fact it holds; a sync the change moves writes it."
           },
@@ -35494,6 +39292,49 @@
                 ],
                 "additionalProperties": false,
                 "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "PARTICIPANT"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The participant's sport league."
+                  },
+                  "participant": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The participant (ParticipantDto id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The participant's name as screens show it."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The participant whose fact it is, with its name: where its value is seen and changed."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "participant"
+                ],
+                "additionalProperties": false,
+                "description": "A participant's own fact: its name, nationality or status. It is in no event."
               }
             ]
           },
@@ -35718,7 +39559,10 @@
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
                     "FIELD_ROW_STATUS",
-                    "SEASON_SCHEDULE_STATE"
+                    "SEASON_SCHEDULE_STATE",
+                    "PARTICIPANT_NAME",
+                    "PARTICIPANT_NATIONALITY",
+                    "PARTICIPANT_STATUS"
                   ],
                   "description": "The fact it holds; a sync the change moves writes it."
                 },
@@ -35981,6 +39825,49 @@
                       ],
                       "additionalProperties": false,
                       "description": "A Season's own fact: whether its schedule is complete. It is in no event."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "PARTICIPANT"
+                          ]
+                        },
+                        "sportLeagueId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The participant's sport league."
+                        },
+                        "participant": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The participant (ParticipantDto id)."
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The participant's name as screens show it."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The participant whose fact it is, with its name: where its value is seen and changed."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportLeagueId",
+                        "participant"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A participant's own fact: its name, nationality or status. It is in no event."
                     }
                   ]
                 },
@@ -95119,7 +99006,10 @@
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
                   "FIELD_ROW_STATUS",
-                  "SEASON_SCHEDULE_STATE"
+                  "SEASON_SCHEDULE_STATE",
+                  "PARTICIPANT_NAME",
+                  "PARTICIPANT_NATIONALITY",
+                  "PARTICIPANT_STATUS"
                 ],
                 "description": "Which fact the override is of."
               }
@@ -95885,7 +99775,10 @@
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
                         "FIELD_ROW_STATUS",
-                        "SEASON_SCHEDULE_STATE"
+                        "SEASON_SCHEDULE_STATE",
+                        "PARTICIPANT_NAME",
+                        "PARTICIPANT_NATIONALITY",
+                        "PARTICIPANT_STATUS"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -96504,7 +100397,10 @@
                       "FIELD_ROW_SEED",
                       "FIELD_ROW_ODDS_TO_WIN",
                       "FIELD_ROW_STATUS",
-                      "SEASON_SCHEDULE_STATE"
+                      "SEASON_SCHEDULE_STATE",
+                      "PARTICIPANT_NAME",
+                      "PARTICIPANT_NATIONALITY",
+                      "PARTICIPANT_STATUS"
                     ],
                     "description": "Which fact the override is of."
                   }
@@ -97398,7 +101294,10 @@
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
                         "FIELD_ROW_STATUS",
-                        "SEASON_SCHEDULE_STATE"
+                        "SEASON_SCHEDULE_STATE",
+                        "PARTICIPANT_NAME",
+                        "PARTICIPANT_NATIONALITY",
+                        "PARTICIPANT_STATUS"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -98123,7 +102022,10 @@
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
                             "FIELD_ROW_STATUS",
-                            "SEASON_SCHEDULE_STATE"
+                            "SEASON_SCHEDULE_STATE",
+                            "PARTICIPANT_NAME",
+                            "PARTICIPANT_NATIONALITY",
+                            "PARTICIPANT_STATUS"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -126744,7 +130646,10 @@
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
                             "FIELD_ROW_STATUS",
-                            "SEASON_SCHEDULE_STATE"
+                            "SEASON_SCHEDULE_STATE",
+                            "PARTICIPANT_NAME",
+                            "PARTICIPANT_NATIONALITY",
+                            "PARTICIPANT_STATUS"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -147350,7 +151255,7 @@
         "tags": [
           "Participants"
         ],
-        "description": "Updates mutable participant fields such as display metadata and identifiers. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Updates a participant. Its short name and ranking are written as sent. Its name (with first and last names), nationality and status are a root admin's corrections of what the feed writes (#3285): each sent value that differs is recorded as an AdminOverride on the participant with the note, and the feed's differing value is held out until it agrees or the override is removed (removeAdminOverride). 422 ADMIN_OVERRIDE_NOTE_REQUIRED when a name, nationality or status is sent without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every one sent is the value the participant already holds, and nothing is written. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -147411,6 +151316,26 @@
             }
           },
           "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
             "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
             "content": {
               "application/json": {

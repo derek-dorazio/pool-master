@@ -5,8 +5,9 @@
  * is stood in for. No mocks of the database.
  */
 import { expect } from '@jest/globals';
+import { zAdminOverrideActionResponse, zAdminOverrideResponse, zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { randomUUID } from 'node:crypto';
-import { JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, JobTrigger, ParticipantType, eventDatesFromSlots, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { PrismaParticipantProviderMappingRepository } from '../../../packages/core-api/src/adapters/prisma-participant-provider-mapping-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
@@ -20,9 +21,12 @@ import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectDefined } from '../../support/expect-defined';
-import { cleanupTestData, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationRosterParticipants } from '../helpers';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { rowLocksOver } from '../../support/lock-code';
+
+/** A roster write that met no standing override of a player's name (#3285). */
+const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -62,6 +66,8 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     resolveOfLeague: stored.resolveOfLeague.bind(stored),
     resolveOfProviderExceptValues: stored.resolveOfProviderExceptValues.bind(stored),
     playersHeldForMapping: stored.playersHeldForMapping.bind(stored),
+    raiseOverrideFlags: stored.raiseOverrideFlags.bind(stored),
+    resolveOfClosedOverrides: stored.resolveOfClosedOverrides.bind(stored),
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     checkRunOutcome: jest.fn(async () => undefined),
   };
@@ -72,6 +78,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     rosterSource: { listSeasonRoster: async () => roster() },
     rosters: new PrismaSportLeagueRosterRepository(prisma, rowLocksOver(prisma)),
+    ...integrationRosterParticipants(prisma),
     findings,
     runLedger: new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
     domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
@@ -169,6 +176,92 @@ describe('the roster sync', () => {
     expect(rows[0].lastSeenAt).toEqual(wentz.lastSeenAt);
     expect(rows[1].lastSeenAt.getTime()).toBeGreaterThanOrEqual(wentz.lastSeenAt.getTime());
     await expect(getPrisma().participant.count({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL } })).resolves.toBe(2);
+  });
+
+  describe('a root admin\'s correction of a player\'s name meets the roster sync (#3285)', () => {
+    /** A league whose roster sync has written Patrick Mahomes once, then his name corrected by a root admin. */
+    async function correctedPlayer() {
+      const { league } = await rosteredLeague();
+      let roster: ProviderRosterPlayer[] = [{ externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }];
+      const { run } = rosterSync(() => roster);
+      await run(league.id);
+      const prisma = getPrisma();
+      const player = await prisma.participant.findFirstOrThrow({ where: { sportLeagueId: league.id, participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+      const rootAdmin = await createTestUser({ isRootAdmin: true });
+      const admin = rootAdmin.user;
+      await prisma.participant.update({ where: { id: player.id }, data: { name: 'Patrick Mahomes II', firstName: 'Patrick', lastName: 'Mahomes' } });
+      const override = await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: player.id, kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'His full name.' }, select: { id: true } });
+      const listing = (name: string) => { roster = [{ ...roster[0], name }]; };
+      const nameOf = () => prisma.participant.findUniqueOrThrow({ where: { id: player.id }, select: { name: true, firstName: true, lastName: true } });
+      const overrideOf = () => prisma.adminOverride.findUniqueOrThrow({ where: { id: override.id }, select: { status: true, closeReason: true, heldFeedValue: true } });
+      const flagged = () => prisma.providerSyncFinding.count({ where: { adminOverrideId: override.id, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN } });
+      const remove = () => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${override.id}/removal`, headers: rootAdmin.headers, payload: {} });
+      return { run: () => run(league.id), listing, nameOf, overrideOf, flagged, remove };
+    }
+
+    it('[by-admin] removes the correction holding the roster\'s name by writing that name now, as the feed\'s, closing it as released with its finding', async () => {
+      const { run, nameOf, overrideOf, flagged, remove } = await correctedPlayer();
+      await run();
+
+      const removed = await remove();
+
+      expect(removed.statusCode).toBe(200);
+      expect(zAdminOverrideActionResponse.parse(removed.json()).consequence).toMatchObject({ removal: 'WRITES_HELD_FEED_VALUE', feedValue: { fact: 'PARTICIPANT_NAME', name: 'Patrick Mahomes', firstName: 'Patrick', lastName: 'Mahomes' } });
+      await expect(nameOf()).resolves.toEqual({ name: 'Patrick Mahomes', firstName: 'Patrick', lastName: 'Mahomes' });
+      await expect(overrideOf()).resolves.toMatchObject({ status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN' });
+      await expect(flagged()).resolves.toBe(0);
+    });
+
+    it('[by-admin] removes the correction, holding no feed name, by leaving the admin\'s name for the roster sync\'s next run, which writes the feed\'s name and holds nothing', async () => {
+      const { run, nameOf, overrideOf, remove } = await correctedPlayer();
+
+      const removed = await remove();
+      const nameAfterRemoval = await nameOf();
+      await run();
+
+      expect(removed.statusCode).toBe(200);
+      expect(zAdminOverrideActionResponse.parse(removed.json()).consequence).toMatchObject({ removal: 'FEEDS_NEXT_WRITE' });
+      expect(nameAfterRemoval).toEqual({ name: 'Patrick Mahomes II', firstName: 'Patrick', lastName: 'Mahomes' });
+      await expect(nameOf()).resolves.toEqual({ name: 'Patrick Mahomes', firstName: 'Patrick', lastName: 'Mahomes' });
+      await expect(overrideOf()).resolves.toMatchObject({ status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN', heldFeedValue: null });
+    });
+
+    it('[by-admin] offers no Remove for a correction of a participant in a league no sync of participants reads a provider for, holding no feed value, and refuses it 409', async () => {
+      const prisma = getPrisma();
+      const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Unsynced ${randomUUID().slice(0, 8)}`, championshipYear: 2025 });
+      const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Hand Team', participantType: ParticipantType.TEAM }, select: { id: true } });
+      const rootAdmin = await createTestUser({ isRootAdmin: true });
+      const override = await prisma.adminOverride.create({ data: { fact: AdminOverrideFact.PARTICIPANT_NAME, participantId: team.id, kind: AdminOverrideKind.CORRECTION, enteredByUserId: rootAdmin.user.id, enteredAt: new Date('2026-10-01T12:00:00.000Z'), note: 'Its own name.' }, select: { id: true } });
+
+      const read = await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${override.id}`, headers: rootAdmin.headers });
+      const removed = await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${override.id}/removal`, headers: rootAdmin.headers, payload: {} });
+
+      expect(read.statusCode).toBe(200);
+      expect(zAdminOverrideResponse.parse(read.json()).adminOverride.actions.map(({ action }) => action)).not.toContain('REMOVE_OVERRIDE');
+      expect([removed.statusCode, zErrorEnvelope.parse(removed.json()).error.code]).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED']);
+    });
+
+    it('[by-sync] holds the correction against the name the roster lists: the player keeps the admin\'s name, the feed\'s is held with the first and last names the row holds, and flagged once', async () => {
+      const { run, nameOf, overrideOf, flagged } = await correctedPlayer();
+
+      await run();
+      await run();
+
+      await expect(nameOf()).resolves.toEqual({ name: 'Patrick Mahomes II', firstName: 'Patrick', lastName: 'Mahomes' });
+      await expect(overrideOf()).resolves.toEqual({ status: 'OPEN', closeReason: null, heldFeedValue: { name: 'Patrick Mahomes', firstName: 'Patrick', lastName: 'Mahomes' } });
+      await expect(flagged()).resolves.toBe(1);
+    });
+
+    it('[by-sync] closes the correction as agreed once the roster lists the same name, flagging nothing', async () => {
+      const { run, listing, nameOf, overrideOf, flagged } = await correctedPlayer();
+      listing('Patrick Mahomes II');
+
+      await run();
+
+      await expect(nameOf()).resolves.toEqual({ name: 'Patrick Mahomes II', firstName: 'Patrick', lastName: 'Mahomes' });
+      await expect(overrideOf()).resolves.toMatchObject({ status: 'CLOSED', closeReason: 'FEED_AGREED' });
+      await expect(flagged()).resolves.toBe(0);
+    });
   });
 
   it('records on its run a change row for each player created, renamed or left unmatched, and none for a player seen unchanged', async () => {
@@ -301,7 +394,7 @@ describe('the roster sync', () => {
       sportLeagueSeasonId: seasonId,
       providerId,
       newPlayers: [],
-      renamedPlayers: [],
+      renamedPlayers: [], enterableFacts: FEED_NAMES_NO_OVERRIDES,
       newRows: [{ participantId: player.id, seasonTeamId: earlierChiefs.id, sportLeaguePositionId: position.id }],
       movedRows: [],
       seenPlayerIds: [player.id],

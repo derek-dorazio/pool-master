@@ -2673,7 +2673,7 @@ export const getParticipant = <ThrowOnError extends boolean = true>(options: Opt
 /**
  * Update a participant
  *
- * Updates mutable participant fields such as display metadata and identifiers. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * Updates a participant. Its short name and ranking are written as sent. Its name (with first and last names), nationality and status are a root admin's corrections of what the feed writes (#3285): each sent value that differs is recorded as an AdminOverride on the participant with the note, and the feed's differing value is held out until it agrees or the override is removed (removeAdminOverride). 422 ADMIN_OVERRIDE_NOTE_REQUIRED when a name, nationality or status is sent without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every one sent is the value the participant already holds, and nothing is written. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const updateParticipant = <ThrowOnError extends boolean = true>(options: Options<UpdateParticipantData, ThrowOnError>): RequestResult<UpdateParticipantResponses, UpdateParticipantErrors, ThrowOnError> => (options.client ?? client).patch<UpdateParticipantResponses, UpdateParticipantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

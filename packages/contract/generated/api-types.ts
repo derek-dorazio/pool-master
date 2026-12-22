@@ -3861,7 +3861,7 @@ export interface paths {
         head?: never;
         /**
          * Update a participant
-         * @description Updates mutable participant fields such as display metadata and identifiers. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Updates a participant. Its short name and ranking are written as sent. Its name (with first and last names), nationality and status are a root admin's corrections of what the feed writes (#3285): each sent value that differs is recorded as an AdminOverride on the participant with the note, and the feed's differing value is held out until it agrees or the override is removed (removeAdminOverride). 422 ADMIN_OVERRIDE_NOTE_REQUIRED when a name, nationality or status is sent without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED when every one sent is the value the participant already holds, and nothing is written. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateParticipant"];
         trace?: never;
@@ -10958,7 +10958,7 @@ export interface components {
             /** @description A test participant (QA only), for a test event's field: it joins only a test slot's event, never takes a feed id (422 TEST_PARTICIPANT_FEED_ID), and no roster or sync lists it. The one participant a provider-synced league takes without a feed id. False when omitted. */
             isTestData?: boolean;
         };
-        /** @description Fields to change on a participant. Omitted fields keep their current values. */
+        /** @description Fields to change on a participant. Omitted fields keep their current values. A name, nationality or status sent is a root admin's correction (an AdminOverride) of what the feed writes, with the note saying why. */
         UpdateParticipantRequest: {
             /** @description Primary participant display name. */
             name?: string;
@@ -10977,6 +10977,8 @@ export interface components {
             status?: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             /** @description Rank in the sport league; null unranks. */
             ranking?: number | null;
+            /** @description Why the name, nationality or status is corrected (#3285): required when any of them is sent, as each is a root admin's correction of the fed value, held over the feed until it agrees or the correction is removed. */
+            note?: string;
         };
         /** @description A manual event sync request. */
         EventSyncRequest: {
@@ -12057,6 +12059,28 @@ export interface components {
              * @enum {string}
              */
             scheduleState: "INCOMPLETE" | "COMPLETE";
+        } | {
+            /** @enum {string} */
+            fact: "PARTICIPANT_NAME";
+            /** @description The participant's name as screens show it. */
+            name: string;
+            /** @description Its first name, where it is a person who has one. */
+            firstName: string | null;
+            /** @description Its last name, where it is a person who has one. */
+            lastName: string | null;
+        } | {
+            /** @enum {string} */
+            fact: "PARTICIPANT_NATIONALITY";
+            /** @description The participant's nationality or country code. */
+            nationality: string;
+        } | {
+            /** @enum {string} */
+            fact: "PARTICIPANT_STATUS";
+            /**
+             * @description The participant's status in its sport league.
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
         };
         /** @description Where the override's value is, by the kind of row it is keyed by. */
         AdminOverrideWhereDto: {
@@ -12113,6 +12137,19 @@ export interface components {
              * @description The Season (SportLeagueSeasonDto id) whose fact it is.
              */
             sportLeagueSeasonId: string;
+        } | {
+            /** @enum {string} */
+            subject: "PARTICIPANT";
+            /**
+             * Format: uuid
+             * @description The participant's sport league.
+             */
+            sportLeagueId: string;
+            /**
+             * Format: uuid
+             * @description The participant (ParticipantDto id) whose fact it is.
+             */
+            participantId: string;
         };
         /** @description Where the override's value is, by the kind of row it is keyed by. */
         AdminOverrideNamedWhereDto: {
@@ -12205,6 +12242,24 @@ export interface components {
                 /** @description The Season's name ("2026"). */
                 name: string;
             };
+        } | {
+            /** @enum {string} */
+            subject: "PARTICIPANT";
+            /**
+             * Format: uuid
+             * @description The participant's sport league.
+             */
+            sportLeagueId: string;
+            /** @description The participant whose fact it is, with its name: where its value is seen and changed. */
+            participant: {
+                /**
+                 * Format: uuid
+                 * @description The participant (ParticipantDto id).
+                 */
+                id: string;
+                /** @description The participant's name as screens show it. */
+                name: string;
+            };
         };
         /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
         AdminOverrideConsequenceDto: ({
@@ -12282,6 +12337,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             };
             /**
              * Format: date-time
@@ -12385,6 +12462,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
             automaticResettle: {
@@ -12417,6 +12516,36 @@ export interface components {
              */
             removal: "CLEARS_VALUE";
             /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+            automaticResettle: {
+                /**
+                 * Format: uuid
+                 * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+            } | null;
+        } | {
+            /** @enum {string} */
+            action: "REMOVE_OVERRIDE";
+            /**
+             * @description A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+             * @enum {string}
+             */
+            removal: "FEEDS_NEXT_WRITE";
+            /** @description The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value. */
             automaticResettle: {
                 /**
                  * Format: uuid
@@ -12508,6 +12637,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             };
         } | {
             /** @enum {string} */
@@ -12579,6 +12730,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | {
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             };
             /** @description What the fact holds now, the feed's value; null for none. */
             replaces: ({
@@ -12647,6 +12820,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
             automaticResettle: {
@@ -12682,7 +12877,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -12748,6 +12943,19 @@ export interface components {
                  * @description The Season (SportLeagueSeasonDto id) whose fact it is.
                  */
                 sportLeagueSeasonId: string;
+            } | {
+                /** @enum {string} */
+                subject: "PARTICIPANT";
+                /**
+                 * Format: uuid
+                 * @description The participant's sport league.
+                 */
+                sportLeagueId: string;
+                /**
+                 * Format: uuid
+                 * @description The participant (ParticipantDto id) whose fact it is.
+                 */
+                participantId: string;
             };
             /** @description Why the root admin entered it. */
             note: string;
@@ -12830,6 +13038,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
             heldFeedValue: ({
@@ -12898,6 +13128,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /**
              * Format: date-time
@@ -12981,6 +13233,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /**
              * @description Why it closed; null while it stands.
@@ -13054,6 +13328,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
             actions: (({
@@ -13131,6 +13427,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 };
                 /**
                  * Format: date-time
@@ -13234,6 +13552,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -13266,6 +13606,36 @@ export interface components {
                  */
                 removal: "CLEARS_VALUE";
                 /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+                automaticResettle: {
+                    /**
+                     * Format: uuid
+                     * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                     */
+                    seasonSlotId: string;
+                    /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                    resettles: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                    /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                    standsYearClosed: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                } | null;
+            } | {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /**
+                 * @description A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+                 * @enum {string}
+                 */
+                removal: "FEEDS_NEXT_WRITE";
+                /** @description The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
                     /**
                      * Format: uuid
@@ -13357,6 +13727,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 };
             } | {
                 /** @enum {string} */
@@ -13428,6 +13820,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 };
                 /** @description What the fact holds now, the feed's value; null for none. */
                 replaces: ({
@@ -13496,6 +13910,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -13536,7 +13972,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -13602,6 +14038,19 @@ export interface components {
                      * @description The Season (SportLeagueSeasonDto id) whose fact it is.
                      */
                     sportLeagueSeasonId: string;
+                } | {
+                    /** @enum {string} */
+                    subject: "PARTICIPANT";
+                    /**
+                     * Format: uuid
+                     * @description The participant's sport league.
+                     */
+                    sportLeagueId: string;
+                    /**
+                     * Format: uuid
+                     * @description The participant (ParticipantDto id) whose fact it is.
+                     */
+                    participantId: string;
                 };
                 /** @description Why the root admin entered it. */
                 note: string;
@@ -13684,6 +14133,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
                 heldFeedValue: ({
@@ -13752,6 +14223,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /**
                  * Format: date-time
@@ -13835,6 +14328,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /**
                  * @description Why it closed; null while it stands.
@@ -13908,6 +14423,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
                 actions: (({
@@ -13985,6 +14522,28 @@ export interface components {
                          * @enum {string}
                          */
                         scheduleState: "INCOMPLETE" | "COMPLETE";
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NAME";
+                        /** @description The participant's name as screens show it. */
+                        name: string;
+                        /** @description Its first name, where it is a person who has one. */
+                        firstName: string | null;
+                        /** @description Its last name, where it is a person who has one. */
+                        lastName: string | null;
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NATIONALITY";
+                        /** @description The participant's nationality or country code. */
+                        nationality: string;
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_STATUS";
+                        /**
+                         * @description The participant's status in its sport league.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                     };
                     /**
                      * Format: date-time
@@ -14088,6 +14647,28 @@ export interface components {
                          * @enum {string}
                          */
                         scheduleState: "INCOMPLETE" | "COMPLETE";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NAME";
+                        /** @description The participant's name as screens show it. */
+                        name: string;
+                        /** @description Its first name, where it is a person who has one. */
+                        firstName: string | null;
+                        /** @description Its last name, where it is a person who has one. */
+                        lastName: string | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NATIONALITY";
+                        /** @description The participant's nationality or country code. */
+                        nationality: string;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_STATUS";
+                        /**
+                         * @description The participant's status in its sport league.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                     } | null);
                     /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                     automaticResettle: {
@@ -14120,6 +14701,36 @@ export interface components {
                      */
                     removal: "CLEARS_VALUE";
                     /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+                    automaticResettle: {
+                        /**
+                         * Format: uuid
+                         * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                         */
+                        seasonSlotId: string;
+                        /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                        resettles: {
+                            /** @description How many contests. */
+                            contests: number;
+                            /** @description How many leagues those contests are in. */
+                            leagues: number;
+                        };
+                        /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                        standsYearClosed: {
+                            /** @description How many contests. */
+                            contests: number;
+                            /** @description How many leagues those contests are in. */
+                            leagues: number;
+                        };
+                    } | null;
+                } | {
+                    /** @enum {string} */
+                    action: "REMOVE_OVERRIDE";
+                    /**
+                     * @description A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+                     * @enum {string}
+                     */
+                    removal: "FEEDS_NEXT_WRITE";
+                    /** @description The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value. */
                     automaticResettle: {
                         /**
                          * Format: uuid
@@ -14211,6 +14822,28 @@ export interface components {
                          * @enum {string}
                          */
                         scheduleState: "INCOMPLETE" | "COMPLETE";
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NAME";
+                        /** @description The participant's name as screens show it. */
+                        name: string;
+                        /** @description Its first name, where it is a person who has one. */
+                        firstName: string | null;
+                        /** @description Its last name, where it is a person who has one. */
+                        lastName: string | null;
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NATIONALITY";
+                        /** @description The participant's nationality or country code. */
+                        nationality: string;
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_STATUS";
+                        /**
+                         * @description The participant's status in its sport league.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                     };
                 } | {
                     /** @enum {string} */
@@ -14282,6 +14915,28 @@ export interface components {
                          * @enum {string}
                          */
                         scheduleState: "INCOMPLETE" | "COMPLETE";
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NAME";
+                        /** @description The participant's name as screens show it. */
+                        name: string;
+                        /** @description Its first name, where it is a person who has one. */
+                        firstName: string | null;
+                        /** @description Its last name, where it is a person who has one. */
+                        lastName: string | null;
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NATIONALITY";
+                        /** @description The participant's nationality or country code. */
+                        nationality: string;
+                    } | {
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_STATUS";
+                        /**
+                         * @description The participant's status in its sport league.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                     };
                     /** @description What the fact holds now, the feed's value; null for none. */
                     replaces: ({
@@ -14350,6 +15005,28 @@ export interface components {
                          * @enum {string}
                          */
                         scheduleState: "INCOMPLETE" | "COMPLETE";
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NAME";
+                        /** @description The participant's name as screens show it. */
+                        name: string;
+                        /** @description Its first name, where it is a person who has one. */
+                        firstName: string | null;
+                        /** @description Its last name, where it is a person who has one. */
+                        lastName: string | null;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_NATIONALITY";
+                        /** @description The participant's nationality or country code. */
+                        nationality: string;
+                    } | null) | ({
+                        /** @enum {string} */
+                        fact: "PARTICIPANT_STATUS";
+                        /**
+                         * @description The participant's status in its sport league.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                     } | null);
                     /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                     automaticResettle: {
@@ -14392,7 +15069,7 @@ export interface components {
              * @description Which fact it overrides.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
             /**
              * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
              * @enum {string}
@@ -14504,6 +15181,24 @@ export interface components {
                     /** @description The Season's name ("2026"). */
                     name: string;
                 };
+            } | {
+                /** @enum {string} */
+                subject: "PARTICIPANT";
+                /**
+                 * Format: uuid
+                 * @description The participant's sport league.
+                 */
+                sportLeagueId: string;
+                /** @description The participant whose fact it is, with its name: where its value is seen and changed. */
+                participant: {
+                    /**
+                     * Format: uuid
+                     * @description The participant (ParticipantDto id).
+                     */
+                    id: string;
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                };
             };
             /** @description Why the root admin entered it. */
             note: string;
@@ -14586,6 +15281,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
             heldFeedValue: ({
@@ -14654,6 +15371,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /**
              * Format: date-time
@@ -14727,6 +15466,28 @@ export interface components {
                  * @enum {string}
                  */
                 scheduleState: "INCOMPLETE" | "COMPLETE";
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NAME";
+                /** @description The participant's name as screens show it. */
+                name: string;
+                /** @description Its first name, where it is a person who has one. */
+                firstName: string | null;
+                /** @description Its last name, where it is a person who has one. */
+                lastName: string | null;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_NATIONALITY";
+                /** @description The participant's nationality or country code. */
+                nationality: string;
+            } | null) | ({
+                /** @enum {string} */
+                fact: "PARTICIPANT_STATUS";
+                /**
+                 * @description The participant's status in its sport league.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             } | null);
             /**
              * Format: uuid
@@ -14752,7 +15513,7 @@ export interface components {
                  * @description Which fact it overrides.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                 /**
                  * @description FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
                  * @enum {string}
@@ -14864,6 +15625,24 @@ export interface components {
                         /** @description The Season's name ("2026"). */
                         name: string;
                     };
+                } | {
+                    /** @enum {string} */
+                    subject: "PARTICIPANT";
+                    /**
+                     * Format: uuid
+                     * @description The participant's sport league.
+                     */
+                    sportLeagueId: string;
+                    /** @description The participant whose fact it is, with its name: where its value is seen and changed. */
+                    participant: {
+                        /**
+                         * Format: uuid
+                         * @description The participant (ParticipantDto id).
+                         */
+                        id: string;
+                        /** @description The participant's name as screens show it. */
+                        name: string;
+                    };
                 };
                 /** @description Why the root admin entered it. */
                 note: string;
@@ -14946,6 +15725,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /** @description What the feed last said while the correction held it out; null until a sync holds one out. */
                 heldFeedValue: ({
@@ -15014,6 +15815,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /**
                  * Format: date-time
@@ -15087,6 +15910,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /**
                  * Format: uuid
@@ -15167,6 +16012,19 @@ export interface components {
                  * @description The Season (SportLeagueSeasonDto id) whose fact it is.
                  */
                 sportLeagueSeasonId: string;
+            } | {
+                /** @enum {string} */
+                subject: "PARTICIPANT";
+                /**
+                 * Format: uuid
+                 * @description The participant's sport league.
+                 */
+                sportLeagueId: string;
+                /**
+                 * Format: uuid
+                 * @description The participant (ParticipantDto id) whose fact it is.
+                 */
+                participantId: string;
             };
             /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
             consequence: ({
@@ -15244,6 +16102,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 };
                 /**
                  * Format: date-time
@@ -15347,6 +16227,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -15379,6 +16281,36 @@ export interface components {
                  */
                 removal: "CLEARS_VALUE";
                 /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+                automaticResettle: {
+                    /**
+                     * Format: uuid
+                     * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                     */
+                    seasonSlotId: string;
+                    /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                    resettles: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                    /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                    standsYearClosed: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                } | null;
+            } | {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /**
+                 * @description A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+                 * @enum {string}
+                 */
+                removal: "FEEDS_NEXT_WRITE";
+                /** @description The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
                     /**
                      * Format: uuid
@@ -15470,6 +16402,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 };
             } | {
                 /** @enum {string} */
@@ -15541,6 +16495,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | {
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 };
                 /** @description What the fact holds now, the feed's value; null for none. */
                 replaces: ({
@@ -15609,6 +16585,28 @@ export interface components {
                      * @enum {string}
                      */
                     scheduleState: "INCOMPLETE" | "COMPLETE";
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NAME";
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                    /** @description Its first name, where it is a person who has one. */
+                    firstName: string | null;
+                    /** @description Its last name, where it is a person who has one. */
+                    lastName: string | null;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_NATIONALITY";
+                    /** @description The participant's nationality or country code. */
+                    nationality: string;
+                } | null) | ({
+                    /** @enum {string} */
+                    fact: "PARTICIPANT_STATUS";
+                    /**
+                     * @description The participant's status in its sport league.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
                 } | null);
                 /** @description The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value. */
                 automaticResettle: {
@@ -15931,7 +16929,7 @@ export interface components {
              * @description The fact it holds; a sync the change moves writes it.
              * @enum {string}
              */
-            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+            fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
             /** @description Where the override's value is, by the kind of row it is keyed by. */
             where: {
                 /** @enum {string} */
@@ -16023,6 +17021,24 @@ export interface components {
                     /** @description The Season's name ("2026"). */
                     name: string;
                 };
+            } | {
+                /** @enum {string} */
+                subject: "PARTICIPANT";
+                /**
+                 * Format: uuid
+                 * @description The participant's sport league.
+                 */
+                sportLeagueId: string;
+                /** @description The participant whose fact it is, with its name: where its value is seen and changed. */
+                participant: {
+                    /**
+                     * Format: uuid
+                     * @description The participant (ParticipantDto id).
+                     */
+                    id: string;
+                    /** @description The participant's name as screens show it. */
+                    name: string;
+                };
             };
             /**
              * @description What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
@@ -16101,7 +17117,7 @@ export interface components {
                  * @description The fact it holds; a sync the change moves writes it.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                 /** @description Where the override's value is, by the kind of row it is keyed by. */
                 where: {
                     /** @enum {string} */
@@ -16191,6 +17207,24 @@ export interface components {
                          */
                         id: string;
                         /** @description The Season's name ("2026"). */
+                        name: string;
+                    };
+                } | {
+                    /** @enum {string} */
+                    subject: "PARTICIPANT";
+                    /**
+                     * Format: uuid
+                     * @description The participant's sport league.
+                     */
+                    sportLeagueId: string;
+                    /** @description The participant whose fact it is, with its name: where its value is seen and changed. */
+                    participant: {
+                        /**
+                         * Format: uuid
+                         * @description The participant (ParticipantDto id).
+                         */
+                        id: string;
+                        /** @description The participant's name as screens show it. */
                         name: string;
                     };
                 };
@@ -35369,7 +36403,7 @@ export interface components {
                  * @description Which fact the override is of.
                  * @enum {string}
                  */
-                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
             } | null;
             /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
             competition: {
@@ -35581,7 +36615,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -35748,7 +36782,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -36026,7 +37060,7 @@ export interface components {
                      * @description Which fact the override is of.
                      * @enum {string}
                      */
-                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                    fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                 } | null;
                 /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                 competition: {
@@ -36237,7 +37271,7 @@ export interface components {
                          * @description Which fact the override is of.
                          * @enum {string}
                          */
-                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                     } | null;
                     /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                     competition: {
@@ -43877,7 +44911,7 @@ export interface components {
                          * @description Which fact the override is of.
                          * @enum {string}
                          */
-                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE";
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS" | "SEASON_SCHEDULE_STATE" | "PARTICIPANT_NAME" | "PARTICIPANT_NATIONALITY" | "PARTICIPANT_STATUS";
                     } | null;
                     /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
                     competition: {
@@ -58235,6 +59269,24 @@ export interface operations {
             };
             /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

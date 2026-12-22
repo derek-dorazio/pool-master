@@ -14,17 +14,22 @@ const PARTICIPANT = { id: 'participant-1', sportLeagueId: 'league-1', name: 'Sco
 /** A root admin writes participants and their mappings through the admin routes (#3414). */
 const ADMIN_ROUTES = viaAdmin();
 
+
+/** No name, nationality or status is entered by these edits: the entries of those are `participant-fact-entries`' tests. */
+const noFactEntries = () => ({ enter: jest.fn().mockResolvedValue(undefined) });
+const ADMIN = { userId: 'admin-1', note: null };
+
 describe('ParticipantService reads', () => {
   it('reads a participant by id straight from the store', async () => {
     const participants = fakeParticipantRepo({ findById: jest.fn().mockResolvedValue(PARTICIPANT) });
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries()), ADMIN_ROUTES);
 
     await expect(service.findById('participant-1')).resolves.toBe(PARTICIPANT);
   });
 
   it('searches with an empty query when none is given, so the filters alone narrow the list', async () => {
     const participants = fakeParticipantRepo({ search: jest.fn().mockResolvedValue([PARTICIPANT]) });
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.search({ filters: { sportLeagueId: 'league-1' } })).resolves.toEqual([PARTICIPANT]);
     expect(participants.search).toHaveBeenCalledWith('', { sportLeagueId: 'league-1' });
@@ -33,7 +38,7 @@ describe('ParticipantService reads', () => {
   it('lists a participant\'s provider mappings', async () => {
     const mapping = { participantId: 'participant-1', providerId: 'feed', externalId: 'ext-9' };
     const mappings = fakeParticipantProviderMappingRepo({ findByParticipant: jest.fn().mockResolvedValue([mapping]) });
-    const service = calledVia(new ParticipantService(fakeParticipantRepo(), mappings, testDomainEvents(), () => new Date()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(fakeParticipantRepo(), mappings, testDomainEvents(), () => new Date(), noFactEntries()), ADMIN_ROUTES);
 
     await expect(service.getProviderMappings('participant-1')).resolves.toEqual([mapping]);
   });
@@ -41,7 +46,7 @@ describe('ParticipantService reads', () => {
   it('lists the feed ids one provider has mapped among one sport league\'s participants', async () => {
     const mapping = { participantId: 'participant-1', providerId: 'feed', externalId: 'ext-9' };
     const mappings = fakeParticipantProviderMappingRepo({ findByProviderAndSportLeague: jest.fn().mockResolvedValue([mapping]) });
-    const service = calledVia(new ParticipantService(fakeParticipantRepo(), mappings, testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(fakeParticipantRepo(), mappings, testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.listSportLeagueProviderMappings('feed', 'league-1')).resolves.toEqual([mapping]);
     expect(mappings.findByProviderAndSportLeague).toHaveBeenCalledWith('feed', 'league-1');
@@ -49,15 +54,18 @@ describe('ParticipantService reads', () => {
 });
 
 describe('ParticipantService writes', () => {
-  it('updates an existing participant with exactly the fields given', async () => {
+  it('writes the short name and ranking as sent, and enters the name as a correction rather than writing it over the feed', async () => {
     const participants = fakeParticipantRepo({
       findById: jest.fn().mockResolvedValue(PARTICIPANT),
-      edit: jest.fn().mockResolvedValue({ ...PARTICIPANT, name: 'S. Scheffler' }),
+      edit: jest.fn().mockResolvedValue({ ...PARTICIPANT, shortName: 'Scheffler' }),
     });
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const factEntries = noFactEntries();
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), factEntries, fakeLogger()), ADMIN_ROUTES);
+    const admin = { userId: 'admin-1', note: 'Feed misspells it' };
 
-    await expect(service.update('participant-1', { name: 'S. Scheffler' })).resolves.toMatchObject({ name: 'S. Scheffler' });
-    expect(participants.edit).toHaveBeenCalledWith('participant-1', { name: 'S. Scheffler' });
+    await expect(service.update('participant-1', { name: 'S. Scheffler', shortName: 'Scheffler', ranking: 1 }, admin)).resolves.toMatchObject({ shortName: 'Scheffler' });
+    expect(participants.edit).toHaveBeenCalledWith('participant-1', { shortName: 'Scheffler', ranking: 1 });
+    expect(factEntries.enter).toHaveBeenCalledWith('participant-1', { name: 'S. Scheffler' }, admin);
   });
 
   it('logs and rethrows a store failure on update rather than reporting success', async () => {
@@ -66,16 +74,16 @@ describe('ParticipantService writes', () => {
       findById: jest.fn().mockResolvedValue(PARTICIPANT),
       edit: jest.fn().mockRejectedValue(new Error('constraint violated')),
     });
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), logger), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries(), logger), ADMIN_ROUTES);
 
-    await expect(service.update('participant-1', { name: 'x' })).rejects.toThrow('constraint violated');
+    await expect(service.update('participant-1', { shortName: 'x' }, ADMIN)).rejects.toThrow('constraint violated');
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'participants.update.failed' }), expect.any(String));
   });
 
   it('logs and rethrows a store failure on create rather than reporting success', async () => {
     const logger = fakeLogger();
     const participants = fakeParticipantRepo({ create: jest.fn().mockRejectedValue(new Error('duplicate')) });
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), logger), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries(), logger), ADMIN_ROUTES);
 
     await expect(service.create({ sportLeagueId: 'league-1', name: 'x', participantType: 'INDIVIDUAL' }))
       .rejects.toThrow('duplicate');
@@ -86,7 +94,7 @@ describe('ParticipantService writes', () => {
 describe('ParticipantService delete (#1400)', () => {
   it('deletes a participant no event field holds', async () => {
     const participants = fakeParticipantRepo();
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.delete('participant-1')).resolves.toBeUndefined();
 
@@ -95,14 +103,14 @@ describe('ParticipantService delete (#1400)', () => {
 
   it('refuses with 409 PARTICIPANT_IN_USE when the locked count finds them on an event field', async () => {
     const participants = fakeParticipantRepo({ deleteUnlessOnAField: jest.fn().mockResolvedValue(2) });
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.delete('participant-1')).rejects.toMatchObject({ code: 'PARTICIPANT_IN_USE', statusCode: 409 });
   });
 
   it('answers 404 PARTICIPANT_NOT_FOUND for an unknown participant', async () => {
     const participants = fakeParticipantRepo({ deleteUnlessOnAField: jest.fn().mockResolvedValue(null) });
-    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, fakeParticipantProviderMappingRepo(), testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.delete('participant-9')).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
   });
@@ -119,7 +127,7 @@ describe('ParticipantService create in a provider-synced sport league (#2096)', 
   function syncedService(syncProvider: ProviderRowRef | null = SYNC_PROVIDER) {
     const participants = fakeParticipantRepo();
     const mappings = fakeParticipantProviderMappingRepo({ findSyncProvider: jest.fn().mockResolvedValue(syncProvider) });
-    return { service: calledVia(new ParticipantService(participants, mappings, testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES), participants };
+    return { service: calledVia(new ParticipantService(participants, mappings, testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES), participants };
   }
 
   it('refuses a participant with no feed id with 409 PARTICIPANT_FEED_ID_REQUIRED, writing nothing', async () => {
@@ -178,7 +186,7 @@ describe('ParticipantService create in a provider-synced sport league (#2096)', 
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND for a sport league that does not exist', async () => {
     const mappings = fakeParticipantProviderMappingRepo({ findSyncProvider: jest.fn().mockResolvedValue(undefined) });
-    const service = calledVia(new ParticipantService(fakeParticipantRepo(), mappings, testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(fakeParticipantRepo(), mappings, testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.create(NEW_PLAYER)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
@@ -186,7 +194,7 @@ describe('ParticipantService create in a provider-synced sport league (#2096)', 
   it('refuses to bind a feed id to a test participant with 422 TEST_PARTICIPANT_FEED_ID, binding nothing', async () => {
     const participants = fakeParticipantRepo({ findById: jest.fn().mockResolvedValue({ ...PARTICIPANT, isTestData: true }) });
     const mappings = fakeParticipantProviderMappingRepo();
-    const service = calledVia(new ParticipantService(participants, mappings, testDomainEvents(), () => new Date(), fakeLogger()), ADMIN_ROUTES);
+    const service = calledVia(new ParticipantService(participants, mappings, testDomainEvents(), () => new Date(), noFactEntries(), fakeLogger()), ADMIN_ROUTES);
 
     await expect(service.bindProviderMapping('participant-1', SYNC_PROVIDER_ROW_ID, 'player-41')).rejects.toMatchObject({ code: 'TEST_PARTICIPANT_FEED_ID', statusCode: 422 });
     expect(mappings.bind).not.toHaveBeenCalled();

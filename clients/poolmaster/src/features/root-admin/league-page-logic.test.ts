@@ -6,7 +6,7 @@ import { defaultSeasonId } from './league-event-columns';
 import { isSyncedLeague, LEAGUE_PAGE_TABS } from './league-page-context';
 import { failedJobCount } from './use-activity';
 import { leagueParticipantColumnIds } from './league-participant-columns';
-import { editableParticipantFields, participantUpdateBody, participantValuesOf } from './league-participant-form';
+import { editableParticipantFields, participantSaveCorrects, participantUpdateBody, participantValuesOf } from './league-participant-form';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { syncProvidersFixture } from './sport-test-fixtures';
 
@@ -106,6 +106,15 @@ describe('participant dialog form', () => {
     expect(participantUpdateBody(current, { ...current, ranking: '' })).toEqual({ ranking: null });
     expect(participantUpdateBody(current, { ...current, ranking: '3' })).toEqual({ ranking: 3 });
     expect(participantUpdateBody(current, current)).toEqual({});
+  });
+
+  it('sends the note with a changed name or country, a correction of the feed\'s value, and none with a short name or rank alone', () => {
+    const current = participantValuesOf(participant({ nationality: 'USA' }));
+
+    expect(participantSaveCorrects(current, { ...current, nationality: 'CAN' })).toBe(true);
+    expect(participantUpdateBody(current, { ...current, nationality: 'CAN', note: 'Plays for Canada.' })).toEqual({ nationality: 'CAN', note: 'Plays for Canada.' });
+    expect(participantSaveCorrects(current, { ...current, ranking: '4', note: 'Ignored.' })).toBe(false);
+    expect(participantUpdateBody(current, { ...current, ranking: '4', note: 'Ignored.' })).toEqual({ ranking: 4 });
   });
 });
 

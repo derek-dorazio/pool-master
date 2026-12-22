@@ -7,6 +7,7 @@ import {
   formatDateTimeDisplay,
   Input,
   showToast,
+  Textarea,
   useDisplayPreferences,
   type Fact,
 } from '@/features/shared/ui';
@@ -16,16 +17,18 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import {
   editableParticipantFields,
+  participantSaveCorrects,
   participantSchema,
   participantUpdateBody,
   participantValuesOf,
+  type ParticipantField,
   type ParticipantValues,
 } from './league-participant-form';
 import { leagueParticipantOverviewReads } from './use-sport-league-page';
 
 const logger = getLogger().child({ feature: 'root-admin-league-page' });
 
-const FIELD_LABELS: Record<keyof ParticipantValues, string> = {
+const FIELD_LABELS: Record<ParticipantField, string> = {
   name: 'Name',
   shortName: 'Short name',
   nationality: 'Country',
@@ -51,6 +54,8 @@ export function LeagueParticipantDialog({
   const current = participantValuesOf(participant);
   const form = useForm<ParticipantValues>({ resolver: zodResolver(participantSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
+  // A changed name or country is a correction of what the feed writes, held over it, and says why.
+  const corrects = participantSaveCorrects(current, form.watch());
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: async (values: ParticipantValues) => {
@@ -88,7 +93,7 @@ export function LeagueParticipantDialog({
     <DetailEditModal
       editLabel="Change name, short name, country and rank"
       {...dialog.modalProps(saveMutation)}
-      canSave={form.formState.isValid && form.formState.isDirty}
+      canSave={form.formState.isValid && form.formState.isDirty && (!corrects || form.watch('note').trim() !== '')}
       errorFallback="We could not save this participant."
       facts={facts}
       saveLabel="Save participant"
@@ -106,6 +111,11 @@ export function LeagueParticipantDialog({
             />
           </FormField>
         ))}
+        {corrects ? (
+          <FormField error={form.formState.errors.note?.message} label="Why you are correcting it">
+            <Textarea data-testid="root-admin-league-participant-note-input" {...form.register('note')} />
+          </FormField>
+        ) : null}
       </div>
     </DetailEditModal>
   );

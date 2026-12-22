@@ -8354,7 +8354,7 @@ export type CreateParticipantRequest = {
 };
 
 /**
- * Fields to change on a participant. Omitted fields keep their current values.
+ * Fields to change on a participant. Omitted fields keep their current values. A name, nationality or status sent is a root admin's correction (an AdminOverride) of what the feed writes, with the note saying why.
  */
 export type UpdateParticipantRequest = {
     /**
@@ -8385,6 +8385,10 @@ export type UpdateParticipantRequest = {
      * Rank in the sport league; null unranks.
      */
     ranking?: number | null;
+    /**
+     * Why the name, nationality or status is corrected (#3285): required when any of them is sent, as each is a root admin's correction of the fed value, held over the feed until it agrees or the correction is removed.
+     */
+    note?: string;
 };
 
 /**
@@ -9809,6 +9813,32 @@ export type AdminOverrideValueDto = {
      * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
      */
     scheduleState: 'INCOMPLETE' | 'COMPLETE';
+} | {
+    fact: 'PARTICIPANT_NAME';
+    /**
+     * The participant's name as screens show it.
+     */
+    name: string;
+    /**
+     * Its first name, where it is a person who has one.
+     */
+    firstName: string | null;
+    /**
+     * Its last name, where it is a person who has one.
+     */
+    lastName: string | null;
+} | {
+    fact: 'PARTICIPANT_NATIONALITY';
+    /**
+     * The participant's nationality or country code.
+     */
+    nationality: string;
+} | {
+    fact: 'PARTICIPANT_STATUS';
+    /**
+     * The participant's status in its sport league.
+     */
+    status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
 };
 
 /**
@@ -9858,6 +9888,16 @@ export type AdminOverrideWhereDto = {
      * The Season (SportLeagueSeasonDto id) whose fact it is.
      */
     sportLeagueSeasonId: string;
+} | {
+    subject: 'PARTICIPANT';
+    /**
+     * The participant's sport league.
+     */
+    sportLeagueId: string;
+    /**
+     * The participant (ParticipantDto id) whose fact it is.
+     */
+    participantId: string;
 };
 
 /**
@@ -9978,6 +10018,25 @@ export type AdminOverrideNamedWhereDto = {
          */
         name: string;
     };
+} | {
+    subject: 'PARTICIPANT';
+    /**
+     * The participant's sport league.
+     */
+    sportLeagueId: string;
+    /**
+     * The participant whose fact it is, with its name: where its value is seen and changed.
+     */
+    participant: {
+        /**
+         * The participant (ParticipantDto id).
+         */
+        id: string;
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+    };
 };
 
 /**
@@ -10061,6 +10120,32 @@ export type AdminOverrideConsequenceDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     };
     /**
      * When the feed sent feedValue.
@@ -10179,6 +10264,32 @@ export type AdminOverrideConsequenceDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -10223,6 +10334,47 @@ export type AdminOverrideConsequenceDto = {
     removal: 'CLEARS_VALUE';
     /**
      * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+     */
+    automaticResettle: {
+        /**
+         * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+    } | null;
+} | {
+    action: 'REMOVE_OVERRIDE';
+    /**
+     * A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+     */
+    removal: 'FEEDS_NEXT_WRITE';
+    /**
+     * The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.
      */
     automaticResettle: {
         /**
@@ -10330,6 +10482,32 @@ export type AdminOverrideConsequenceDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     };
 } | {
     action: 'PUT_VALUE_BACK';
@@ -10405,6 +10583,32 @@ export type AdminOverrideConsequenceDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     };
     /**
      * What the fact holds now, the feed's value; null for none.
@@ -10478,6 +10682,32 @@ export type AdminOverrideConsequenceDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -10526,7 +10756,7 @@ export type AdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -10582,6 +10812,16 @@ export type AdminOverrideDto = {
          * The Season (SportLeagueSeasonDto id) whose fact it is.
          */
         sportLeagueSeasonId: string;
+    } | {
+        subject: 'PARTICIPANT';
+        /**
+         * The participant's sport league.
+         */
+        sportLeagueId: string;
+        /**
+         * The participant (ParticipantDto id) whose fact it is.
+         */
+        participantId: string;
     };
     /**
      * Why the root admin entered it.
@@ -10673,6 +10913,32 @@ export type AdminOverrideDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -10746,6 +11012,32 @@ export type AdminOverrideDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * When the feed first sent the value now held out; null with heldFeedValue.
@@ -10836,6 +11128,32 @@ export type AdminOverrideDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * Why it closed; null while it stands.
@@ -10913,6 +11231,32 @@ export type AdminOverrideDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
@@ -10995,6 +11339,32 @@ export type AdminOverrideDto = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         };
         /**
          * When the feed sent feedValue.
@@ -11113,6 +11483,32 @@ export type AdminOverrideDto = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -11157,6 +11553,47 @@ export type AdminOverrideDto = {
         removal: 'CLEARS_VALUE';
         /**
          * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+         */
+        removal: 'FEEDS_NEXT_WRITE';
+        /**
+         * The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**
@@ -11264,6 +11701,32 @@ export type AdminOverrideDto = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         };
     } | {
         action: 'PUT_VALUE_BACK';
@@ -11339,6 +11802,32 @@ export type AdminOverrideDto = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         };
         /**
          * What the fact holds now, the feed's value; null for none.
@@ -11412,6 +11901,32 @@ export type AdminOverrideDto = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -11469,7 +11984,7 @@ export type AdminOverrideResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -11525,6 +12040,16 @@ export type AdminOverrideResponse = {
              * The Season (SportLeagueSeasonDto id) whose fact it is.
              */
             sportLeagueSeasonId: string;
+        } | {
+            subject: 'PARTICIPANT';
+            /**
+             * The participant's sport league.
+             */
+            sportLeagueId: string;
+            /**
+             * The participant (ParticipantDto id) whose fact it is.
+             */
+            participantId: string;
         };
         /**
          * Why the root admin entered it.
@@ -11616,6 +12141,32 @@ export type AdminOverrideResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -11689,6 +12240,32 @@ export type AdminOverrideResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * When the feed first sent the value now held out; null with heldFeedValue.
@@ -11779,6 +12356,32 @@ export type AdminOverrideResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * Why it closed; null while it stands.
@@ -11856,6 +12459,32 @@ export type AdminOverrideResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
@@ -11938,6 +12567,32 @@ export type AdminOverrideResponse = {
                  * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
                  */
                 scheduleState: 'INCOMPLETE' | 'COMPLETE';
+            } | {
+                fact: 'PARTICIPANT_NAME';
+                /**
+                 * The participant's name as screens show it.
+                 */
+                name: string;
+                /**
+                 * Its first name, where it is a person who has one.
+                 */
+                firstName: string | null;
+                /**
+                 * Its last name, where it is a person who has one.
+                 */
+                lastName: string | null;
+            } | {
+                fact: 'PARTICIPANT_NATIONALITY';
+                /**
+                 * The participant's nationality or country code.
+                 */
+                nationality: string;
+            } | {
+                fact: 'PARTICIPANT_STATUS';
+                /**
+                 * The participant's status in its sport league.
+                 */
+                status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             };
             /**
              * When the feed sent feedValue.
@@ -12056,6 +12711,32 @@ export type AdminOverrideResponse = {
                  * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
                  */
                 scheduleState: 'INCOMPLETE' | 'COMPLETE';
+            } | null | {
+                fact: 'PARTICIPANT_NAME';
+                /**
+                 * The participant's name as screens show it.
+                 */
+                name: string;
+                /**
+                 * Its first name, where it is a person who has one.
+                 */
+                firstName: string | null;
+                /**
+                 * Its last name, where it is a person who has one.
+                 */
+                lastName: string | null;
+            } | null | {
+                fact: 'PARTICIPANT_NATIONALITY';
+                /**
+                 * The participant's nationality or country code.
+                 */
+                nationality: string;
+            } | null | {
+                fact: 'PARTICIPANT_STATUS';
+                /**
+                 * The participant's status in its sport league.
+                 */
+                status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             } | null;
             /**
              * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -12100,6 +12781,47 @@ export type AdminOverrideResponse = {
             removal: 'CLEARS_VALUE';
             /**
              * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+             */
+            automaticResettle: {
+                /**
+                 * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /**
+                 * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+                 */
+                resettles: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+                /**
+                 * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+                 */
+                standsYearClosed: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+            } | null;
+        } | {
+            action: 'REMOVE_OVERRIDE';
+            /**
+             * A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+             */
+            removal: 'FEEDS_NEXT_WRITE';
+            /**
+             * The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.
              */
             automaticResettle: {
                 /**
@@ -12207,6 +12929,32 @@ export type AdminOverrideResponse = {
                  * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
                  */
                 scheduleState: 'INCOMPLETE' | 'COMPLETE';
+            } | {
+                fact: 'PARTICIPANT_NAME';
+                /**
+                 * The participant's name as screens show it.
+                 */
+                name: string;
+                /**
+                 * Its first name, where it is a person who has one.
+                 */
+                firstName: string | null;
+                /**
+                 * Its last name, where it is a person who has one.
+                 */
+                lastName: string | null;
+            } | {
+                fact: 'PARTICIPANT_NATIONALITY';
+                /**
+                 * The participant's nationality or country code.
+                 */
+                nationality: string;
+            } | {
+                fact: 'PARTICIPANT_STATUS';
+                /**
+                 * The participant's status in its sport league.
+                 */
+                status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             };
         } | {
             action: 'PUT_VALUE_BACK';
@@ -12282,6 +13030,32 @@ export type AdminOverrideResponse = {
                  * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
                  */
                 scheduleState: 'INCOMPLETE' | 'COMPLETE';
+            } | {
+                fact: 'PARTICIPANT_NAME';
+                /**
+                 * The participant's name as screens show it.
+                 */
+                name: string;
+                /**
+                 * Its first name, where it is a person who has one.
+                 */
+                firstName: string | null;
+                /**
+                 * Its last name, where it is a person who has one.
+                 */
+                lastName: string | null;
+            } | {
+                fact: 'PARTICIPANT_NATIONALITY';
+                /**
+                 * The participant's nationality or country code.
+                 */
+                nationality: string;
+            } | {
+                fact: 'PARTICIPANT_STATUS';
+                /**
+                 * The participant's status in its sport league.
+                 */
+                status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             };
             /**
              * What the fact holds now, the feed's value; null for none.
@@ -12355,6 +13129,32 @@ export type AdminOverrideResponse = {
                  * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
                  */
                 scheduleState: 'INCOMPLETE' | 'COMPLETE';
+            } | null | {
+                fact: 'PARTICIPANT_NAME';
+                /**
+                 * The participant's name as screens show it.
+                 */
+                name: string;
+                /**
+                 * Its first name, where it is a person who has one.
+                 */
+                firstName: string | null;
+                /**
+                 * Its last name, where it is a person who has one.
+                 */
+                lastName: string | null;
+            } | null | {
+                fact: 'PARTICIPANT_NATIONALITY';
+                /**
+                 * The participant's nationality or country code.
+                 */
+                nationality: string;
+            } | null | {
+                fact: 'PARTICIPANT_STATUS';
+                /**
+                 * The participant's status in its sport league.
+                 */
+                status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             } | null;
             /**
              * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -12412,7 +13212,7 @@ export type StandingAdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -12551,6 +13351,25 @@ export type StandingAdminOverrideDto = {
              */
             name: string;
         };
+    } | {
+        subject: 'PARTICIPANT';
+        /**
+         * The participant's sport league.
+         */
+        sportLeagueId: string;
+        /**
+         * The participant whose fact it is, with its name: where its value is seen and changed.
+         */
+        participant: {
+            /**
+             * The participant (ParticipantDto id).
+             */
+            id: string;
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+        };
     };
     /**
      * Why the root admin entered it.
@@ -12642,6 +13461,32 @@ export type StandingAdminOverrideDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -12715,6 +13560,32 @@ export type StandingAdminOverrideDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * When the feed first sent the value now held out; null with heldFeedValue.
@@ -12792,6 +13663,32 @@ export type StandingAdminOverrideDto = {
          * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
          */
         scheduleState: 'INCOMPLETE' | 'COMPLETE';
+    } | null | {
+        fact: 'PARTICIPANT_NAME';
+        /**
+         * The participant's name as screens show it.
+         */
+        name: string;
+        /**
+         * Its first name, where it is a person who has one.
+         */
+        firstName: string | null;
+        /**
+         * Its last name, where it is a person who has one.
+         */
+        lastName: string | null;
+    } | null | {
+        fact: 'PARTICIPANT_NATIONALITY';
+        /**
+         * The participant's nationality or country code.
+         */
+        nationality: string;
+    } | null | {
+        fact: 'PARTICIPANT_STATUS';
+        /**
+         * The participant's status in its sport league.
+         */
+        status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     } | null;
     /**
      * The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
@@ -12818,7 +13715,7 @@ export type StandingAdminOverridesResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -12957,6 +13854,25 @@ export type StandingAdminOverridesResponse = {
                  */
                 name: string;
             };
+        } | {
+            subject: 'PARTICIPANT';
+            /**
+             * The participant's sport league.
+             */
+            sportLeagueId: string;
+            /**
+             * The participant whose fact it is, with its name: where its value is seen and changed.
+             */
+            participant: {
+                /**
+                 * The participant (ParticipantDto id).
+                 */
+                id: string;
+                /**
+                 * The participant's name as screens show it.
+                 */
+                name: string;
+            };
         };
         /**
          * Why the root admin entered it.
@@ -13048,6 +13964,32 @@ export type StandingAdminOverridesResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * What the feed last said while the correction held it out; null until a sync holds one out.
@@ -13121,6 +14063,32 @@ export type StandingAdminOverridesResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * When the feed first sent the value now held out; null with heldFeedValue.
@@ -13198,6 +14166,32 @@ export type StandingAdminOverridesResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * The latest sync run that raised a finding about it, the run that last met it with a different value (getProviderSyncRun); null when none has.
@@ -13275,6 +14269,16 @@ export type AdminOverrideActionResponse = {
          * The Season (SportLeagueSeasonDto id) whose fact it is.
          */
         sportLeagueSeasonId: string;
+    } | {
+        subject: 'PARTICIPANT';
+        /**
+         * The participant's sport league.
+         */
+        sportLeagueId: string;
+        /**
+         * The participant (ParticipantDto id) whose fact it is.
+         */
+        participantId: string;
     };
     /**
      * What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it.
@@ -13357,6 +14361,32 @@ export type AdminOverrideActionResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         };
         /**
          * When the feed sent feedValue.
@@ -13475,6 +14505,32 @@ export type AdminOverrideActionResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
@@ -13519,6 +14575,47 @@ export type AdminOverrideActionResponse = {
         removal: 'CLEARS_VALUE';
         /**
          * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * A correction of a fact no sync can be queued for (a participant's name, nationality or status), with no feed value held: the value stays until the feed's next write of it, by a sync selected for the league. No time is known.
+         */
+        removal: 'FEEDS_NEXT_WRITE';
+        /**
+         * The automatic Re-settle that follows once the feed writes its value. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**
@@ -13626,6 +14723,32 @@ export type AdminOverrideActionResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         };
     } | {
         action: 'PUT_VALUE_BACK';
@@ -13701,6 +14824,32 @@ export type AdminOverrideActionResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         };
         /**
          * What the fact holds now, the feed's value; null for none.
@@ -13774,6 +14923,32 @@ export type AdminOverrideActionResponse = {
              * COMPLETE when the Season's schedule is final; INCOMPLETE while more is to be announced.
              */
             scheduleState: 'INCOMPLETE' | 'COMPLETE';
+        } | null | {
+            fact: 'PARTICIPANT_NAME';
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+            /**
+             * Its first name, where it is a person who has one.
+             */
+            firstName: string | null;
+            /**
+             * Its last name, where it is a person who has one.
+             */
+            lastName: string | null;
+        } | null | {
+            fact: 'PARTICIPANT_NATIONALITY';
+            /**
+             * The participant's nationality or country code.
+             */
+            nationality: string;
+        } | null | {
+            fact: 'PARTICIPANT_STATUS';
+            /**
+             * The participant's status in its sport league.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         } | null;
         /**
          * The automatic Re-settle the value written back is followed by. Null where no contest has settled on the value.
@@ -14158,7 +15333,7 @@ export type SyncProviderChangeOverrideDto = {
     /**
      * The fact it holds; a sync the change moves writes it.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
     /**
      * Where the override's value is, by the kind of row it is keyed by.
      */
@@ -14277,6 +15452,25 @@ export type SyncProviderChangeOverrideDto = {
              */
             name: string;
         };
+    } | {
+        subject: 'PARTICIPANT';
+        /**
+         * The participant's sport league.
+         */
+        sportLeagueId: string;
+        /**
+         * The participant whose fact it is, with its name: where its value is seen and changed.
+         */
+        participant: {
+            /**
+             * The participant (ParticipantDto id).
+             */
+            id: string;
+            /**
+             * The participant's name as screens show it.
+             */
+            name: string;
+        };
     };
     /**
      * What the first sync from the new provider does to it, by the override's kind: a fill gives way to its first full value, a correction is kept and a differing value held out.
@@ -14383,7 +15577,7 @@ export type SyncProviderChangeDto = {
         /**
          * The fact it holds; a sync the change moves writes it.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
         /**
          * Where the override's value is, by the kind of row it is keyed by.
          */
@@ -14499,6 +15693,25 @@ export type SyncProviderChangeDto = {
                 id: string;
                 /**
                  * The Season's name ("2026").
+                 */
+                name: string;
+            };
+        } | {
+            subject: 'PARTICIPANT';
+            /**
+             * The participant's sport league.
+             */
+            sportLeagueId: string;
+            /**
+             * The participant whose fact it is, with its name: where its value is seen and changed.
+             */
+            participant: {
+                /**
+                 * The participant (ParticipantDto id).
+                 */
+                id: string;
+                /**
+                 * The participant's name as screens show it.
                  */
                 name: string;
             };
@@ -40969,7 +42182,7 @@ export type ProviderSyncFindingDto = {
         /**
          * Which fact the override is of.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
     } | null;
     /**
      * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -41245,7 +42458,7 @@ export type ProviderSyncFindingListResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -41456,7 +42669,7 @@ export type ProviderSyncFindingResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -41822,7 +43035,7 @@ export type SeasonSlotGamesDto = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -42088,7 +43301,7 @@ export type SeasonSlotGamesResponse = {
                 /**
                  * Which fact the override is of.
                  */
-                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
             } | null;
             /**
              * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -52907,7 +54120,7 @@ export type FindingsListResponse = {
                 /**
                  * Which fact the override is of.
                  */
-                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE';
+                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS' | 'SEASON_SCHEDULE_STATE' | 'PARTICIPANT_NAME' | 'PARTICIPANT_NATIONALITY' | 'PARTICIPANT_STATUS';
             } | null;
             /**
              * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -63218,6 +64431,14 @@ export type UpdateParticipantErrors = {
      * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
     404: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
+     */
+    422: ErrorEnvelope;
     /**
      * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */

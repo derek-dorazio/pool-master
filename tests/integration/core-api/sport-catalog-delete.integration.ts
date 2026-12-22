@@ -228,5 +228,5 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
  * definitions and every league's favorite of it go with it by cascade (#2010, #2709).
  */
 const SPORT_LEAGUE_DELETE_STATEMENTS = 16;
-/** One transaction: begin, its lock limit, lock the participant, count their field rows, provider identities, the participant, commit. */
-const PARTICIPANT_DELETE_STATEMENTS = 7;
+/** One transaction: begin, its lock limit, lock the participant, count their field rows, the overrides of its own facts (#3285), provider identities, the participant, commit. */
+const PARTICIPANT_DELETE_STATEMENTS = 8;

@@ -13,6 +13,7 @@ import {
   ProviderSyncFindingStatus,
   SeasonScheduleState,
   SportEventParticipantStatus,
+  ParticipantStatus,
   StartPrecision,
   type AdminOverrideRecord,
   type AdminOverrideKey,
@@ -98,6 +99,10 @@ function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePer
       [AdminOverrideFact.FIELD_ROW_STATUS]: reading('status', SportEventParticipantStatus.ACTIVE, false),
       // A Season's stated schedule settles nothing either.
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: reading('schedule', SeasonScheduleState.COMPLETE, false),
+      // Nor does a participant's own fact.
+      [AdminOverrideFact.PARTICIPANT_NAME]: reading('name', { name: 'Pat Doe', firstName: 'Pat', lastName: 'Doe' }, false),
+      [AdminOverrideFact.PARTICIPANT_NATIONALITY]: reading('nationality', 'USA', false),
+      [AdminOverrideFact.PARTICIPANT_STATUS]: reading('participant status', ParticipantStatus.ACTIVE, false),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {

@@ -1470,6 +1470,30 @@ No licensed feed states it; a root admin states it complete through
 `setSportLeagueSeasonScheduleState`, and removing that fill clears it. An all-slots cup crowns only
 once its Season's schedule is complete.
 
+**A participant's own facts (#3285).** A participant's name (`PARTICIPANT_NAME`, one value of its
+name with its first and last names), its nationality (`PARTICIPANT_NATIONALITY`) and its status
+(`PARTICIPANT_STATUS`, `Participant.status`, not a field row's) take a correction only; each is
+keyed by the participant (`participantId`, subject `PARTICIPANT`), so its `where` names the league
+and the participant and no event. Three syncs write them, each at its own scope: the field sync
+(an event's field), the events sync (a Season's teams, `persistSeasonTeams`) and the roster sync
+(the league's players). Nothing is common to those scopes but the participants' rows, so each
+writer locks the existing participants it is about to write, in one statement in id order
+(`RowLocks.participantsForOverrides`), reads their standing overrides and their values under that
+lock (`participants/participant-fact-overrides.ts`), decides each with `decideAutoWrite`, and
+writes, all in its unit of work; a new participant has nothing to lock. A value the feed does not
+state this run (a nationality it leaves out, a status it does not send) changes nothing. The
+roster states a player's name alone, so the name it is decided with keeps the first and last
+names the row holds. The league's row is not taken: a Clutch Card's create and a profile edit
+hold it, and a feed's write of the league's participants never waits on them.
+
+A root admin enters these through the participant's own edit (`updateParticipant`, with a
+`note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): each changed value is a correction of the
+fed value, under the participant's row lock, and an edit that changes nothing is 409
+`ADMIN_OVERRIDE_SAME_AS_FEED`. Short name and ranking stay plain edits. No sync can be queued for
+a participant, so removing a correction writes the feed's value it held at once, where it holds
+one; otherwise the value is left to the feed's next write of the participant, offered only while
+a sync that writes participants is selected for the league.
+
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the
 match does not have yet is created. Two candidate matches map nothing until a later sync

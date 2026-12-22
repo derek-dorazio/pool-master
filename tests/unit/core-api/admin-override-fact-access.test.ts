@@ -24,12 +24,13 @@ import {
   type SportEventParticipant,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
-import type { AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
+import { AdminOverrideFeedReturn, type AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import type { SlotStatusState, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { createAdminOverrideFactAccesses } from '../../../packages/core-api/src/modules/events/admin-override-fact-access';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
+import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 
@@ -88,6 +89,7 @@ function setup() {
   // Season season-1 is stated complete; any other Season is unstated.
   const findScheduleStates = jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, id === 'season-1' ? SeasonScheduleState.COMPLETE : null] as const)));
   const writeByAdmin = jest.fn(async () => undefined);
+  const writeFacts = jest.fn(async (..._input: unknown[]) => undefined);
   const accesses = createAdminOverrideFactAccesses({
     derivations: recordingDerivations(),
     matches: { findBySportEvent, findBySportEvents },
@@ -101,6 +103,10 @@ function setup() {
     field: { writeNumberValue, writeStatus, requireEvent },
     seasons: { findScheduleStates },
     seasonSchedule: { writeByAdmin },
+    participants: { findByIds: jest.fn(async () => []) },
+    participantFacts: { writeFacts },
+    // league-1 reads BALLDONTLIE for its roster sync and nothing for its field or events syncs; any other league reads nothing.
+    sportLeagues: { findById: jest.fn(async (id: string) => buildSportLeague({ id, syncProviders: id === 'league-1' ? [{ syncKind: ProviderSyncKind.ROSTER, mapping: buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE }) }] : [] })) },
   });
   const base: Omit<AdminOverrideRecord, 'where'> = {
     id: 'override-1',
@@ -141,7 +147,12 @@ function setup() {
     ...base, subjectId: sportLeagueSeasonId, ...overrides, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE,
     where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId },
   });
-  return { accesses, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
+  /** A correction of a participant's own fact (participant-1 of league-1 unless named). */
+  const atParticipant = <Fact extends typeof AdminOverrideFact.PARTICIPANT_NAME | typeof AdminOverrideFact.PARTICIPANT_STATUS>(fact: Fact, sportLeagueId = 'league-1'): AdminOverrideRecord<Fact> => ({
+    ...base, kind: AdminOverrideKind.CORRECTION, subjectId: 'participant-1', fact,
+    where: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId, participantId: 'participant-1' },
+  });
+  return { accesses, atParticipant, writeFacts, atSeason, findScheduleStates, writeByAdmin, atGame, atSide, atSideFinal, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, saveSideFinal, findBySportEvent, findBySportEvents, slotsOf, squaresOn, findByIds, writeNumberValue, writeStatus, requireEvent, event };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -245,7 +256,7 @@ describe('a side\'s period scores, for the override actions', () => {
 
     expect([...settled].map(([id, slot]) => [id, slot?.seasonSlotId ?? null])).toEqual([['override-1', match.slot.seasonSlotId], ['override-2', null]]);
     expect([findBySportEvents.mock.calls.length, squaresOn.mock.calls.length, slotsOf.mock.calls.length]).toEqual([1, 1, 1]);
-    expect(accesses[AdminOverrideFact.GAME_PERIOD_SCORES].feed?.syncKinds).toEqual([ProviderSyncKind.SCORES]);
+    expect(accesses[AdminOverrideFact.GAME_PERIOD_SCORES].feed?.returns).toMatchObject({ by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES] });
   });
 });
 
@@ -291,7 +302,7 @@ describe('an Event Field row\'s ranking, seed, odds and status, for the override
     expect(requireEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(writeStatus.mock.calls).toEqual([[event, FIELD_ROW.id, SportEventParticipantStatus.ACTIVE, ADMIN, AT]]);
     await expect(status.write(atFieldRow(AdminOverrideFact.FIELD_ROW_STATUS), null, ADMIN, AT)).rejects.toThrow(/override-1 of a field row's status was asked to clear it/);
-    expect(status.feed?.syncKinds).toEqual([ProviderSyncKind.FIELD]);
+    expect(status.feed?.returns).toMatchObject({ by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.FIELD] });
 
     await status.feed?.write(atFieldRow(AdminOverrideFact.FIELD_ROW_STATUS), SportEventParticipantStatus.WITHDRAWN, FEED, AT);
 
@@ -375,7 +386,7 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
     const settled = await accesses[AdminOverrideFact.GAME_SIDE_SCORE].settledSlotsOf([atSideFinal(1)]);
 
     expect([...settled].map(([id, slot]) => [id, slot?.seasonSlotId ?? null])).toEqual([['override-1', match.slot.seasonSlotId]]);
-    expect(accesses[AdminOverrideFact.GAME_SIDE_SCORE].feed?.syncKinds).toEqual([ProviderSyncKind.SCORES]);
+    expect(accesses[AdminOverrideFact.GAME_SIDE_SCORE].feed?.returns).toMatchObject({ by: AdminOverrideFeedReturn.EVENT_SYNC, syncKinds: [ProviderSyncKind.SCORES] });
   });
 });
 
@@ -408,5 +419,27 @@ describe('a Season\'s stated schedule, for the override actions (#2644)', () => 
     expect(writeByAdmin.mock.calls).toEqual([[where, null, ADMIN, AT], [where, SeasonScheduleState.COMPLETE, ADMIN, AT]]);
     expect([...(await schedule.settledSlotsOf([atSeason()]))]).toEqual([['override-1', null]]);
     expect(schedule.feed).toBeNull();
+  });
+});
+
+describe('a participant\'s own facts (#3285)', () => {
+  it('declare that their feed value comes back by the feed\'s next write, read by the provider the league selects for a sync that writes participants, and none where the league selects none', async () => {
+    const { accesses, atParticipant } = setup();
+    const returns = accesses[AdminOverrideFact.PARTICIPANT_NAME].feed?.returns;
+
+    if (returns?.by !== AdminOverrideFeedReturn.NEXT_FEED_WRITE) throw new Error('A participant\'s name is written back by the feed\'s next write.');
+    await expect(returns.selectedProviderOf(atParticipant(AdminOverrideFact.PARTICIPANT_NAME))).resolves.toBe(ProviderCode.BALLDONTLIE);
+    await expect(returns.selectedProviderOf(atParticipant(AdminOverrideFact.PARTICIPANT_NAME, 'league-unsynced'))).resolves.toBeNull();
+  });
+
+  it('write the feed\'s held name back through the participants\' one writer, as the feed\'s, and refuse to clear a name or a status', async () => {
+    const { accesses, atParticipant, writeFacts } = setup();
+    const name = { name: 'Ludvig Aberg', firstName: 'Ludvig', lastName: 'Aberg' };
+
+    await accesses[AdminOverrideFact.PARTICIPANT_NAME].feed?.write(atParticipant(AdminOverrideFact.PARTICIPANT_NAME), name, FEED, AT);
+
+    expect(writeFacts.mock.calls).toEqual([['participant-1', name, FEED, AT]]);
+    await expect(accesses[AdminOverrideFact.PARTICIPANT_NAME].write(atParticipant(AdminOverrideFact.PARTICIPANT_NAME), null, ADMIN, AT)).rejects.toThrow(/participant's name was asked to clear it/);
+    await expect(accesses[AdminOverrideFact.PARTICIPANT_STATUS].write(atParticipant(AdminOverrideFact.PARTICIPANT_STATUS), null, ADMIN, AT)).rejects.toThrow(/participant's status was asked to clear it/);
   });
 });

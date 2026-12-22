@@ -43,7 +43,7 @@ import { providerRowOf, type ProviderCode, type ProviderRowRef,
   type ProviderPlace } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason, UnitOfWork } from '@poolmaster/shared/db';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -91,6 +91,12 @@ export interface LeagueEventsSyncOptions {
   slotStatuses: Pick<SlotStatusService, 'cancelUnplayedWeek'>;
   /** Each read Season's team list, from the league's teams that its games name (#2182, 10h.2c.3, #2907). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams' | 'hasSeasonTeams'>;
+  /**
+   * The Season's teams' write step, one unit of work of its own (#3285): it locks the teams'
+   * participant rows to decide their names against a root admin's corrections, and no lock is held
+   * across the provider reads around it.
+   */
+  unitOfWork: Pick<UnitOfWork, 'run'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfProvider' | 'resolveOfLeagueOfProvider' | 'resolveOfLeagueOfProviderNotSeenSince' | 'resolveValuesOfProvider' | 'resolveValuesWithoutEventOfProvider' | 'resolveSlotsOfProvider' | 'resolveSeasonValueOfProviderExceptSlots' | 'resolveSeasonEventsOfProviderExceptValues' | 'escalateOfProvider'>;
   /** Writes the job's run (#2617), and fails the runs an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
@@ -351,7 +357,7 @@ export class LeagueEventsSync {
       ...slate.map((event) => ({ teams: event.teams ?? [] })),
       ...weekPlays.map((play) => ({ teams: play.teams ?? [] })),
     ]);
-    const seasonTeams = await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
+    const seasonTeams = await this.options.unitOfWork.run(() => this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing }));
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
       timedStarts: (codes) => this.options.seasonSchedule.listTimedStarts(sportLeagueId, providerCode, season.providerSeasonId, codes),

@@ -107,7 +107,7 @@ describe('toAdminOverrideResponse', () => {
     });
   });
 
-  it('answers removing a correction past its event\'s sync window with the feed value it writes and when the feed sent it, and a fill\'s removal with neither (#3502)', () => {
+  it('answers removing a correction past its event\'s sync window with the feed value it writes and when the feed sent it, and a fill\'s removal, or one left to the feed\'s next write, with neither (#3502, #3285)', () => {
     const override = record({ heldFeedValue: quarters(3, 3, 14), heldFeedValueAt: HELD_AT });
     const actionsOf = (consequence: AdminOverrideRemovalConsequence) => toAdminOverrideResponse({ override, value: quarters(7, 3, 14), consequences: [consequence], yearClosed: false }).adminOverride.actions;
 
@@ -116,6 +116,10 @@ describe('toAdminOverrideResponse', () => {
     ]);
     expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null })).toEqual([
       { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null },
+    ]);
+    // A correction left to the feed's next write (#3285) carries neither a value nor a time either.
+    expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null })).toEqual([
+      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.FEEDS_NEXT_WRITE, automaticResettle: null },
     ]);
   });
 

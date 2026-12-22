@@ -7,6 +7,7 @@ import type { RosteredPlayer, RosterIds, RosterPositionCode, RosterWrite, SportL
 import { ParticipantStatus, ParticipantType, type ProviderCode } from '@poolmaster/shared/domain';
 import { createParticipants, updateParticipant } from './prisma-participant-repository';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { ourKeysMappingsOfLeague, ourKeysParticipantRows } from './prisma-sync-provider';
 import type { RowLocks } from './row-locks';
 import type { RepositoryClient } from '../core/repository-client';
@@ -126,5 +127,7 @@ export class PrismaSportLeagueRosterRepository implements SportLeagueRosterRepos
       }),
       backgroundJobsInsert(this.prisma, write.jobs),
     ]);
+    // What the names did to the standing overrides of them (#3285), in the caller's unit of work with the names.
+    await applyAdminOverrideSyncEffects(this.prisma, write.enterableFacts.overrideEffects, write.enterableFacts.at);
   }
 }

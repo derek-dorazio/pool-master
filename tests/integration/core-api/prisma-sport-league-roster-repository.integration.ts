@@ -1,3 +1,4 @@
+import { ProviderCode } from '@poolmaster/shared/domain';
 /**
  * The roster sync's write (#2025) against real Postgres: a traded player's Season row moves to their
  * new team and position, and another player's row is left as it was. No mocks.
@@ -12,6 +13,9 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { rowLocksOver } from '../../support/lock-code';
+
+/** A roster write that met no standing override of a player's name (#3285). */
+const FEED_NAMES_NO_OVERRIDES = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, at: new Date('2026-10-05T00:00:00Z'), overrideEffects: [] } as const;
 
 const leagues: string[] = [];
 beforeAll(() => setupIntegrationTests());
@@ -51,7 +55,7 @@ describe('PrismaSportLeagueRosterRepository.applyRoster', () => {
 
     await new PrismaSportLeagueRosterRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).applyRoster({
       sportLeagueId, sportLeagueSeasonId, providerId: BALLDONTLIE_TEST_PROVIDER_ID,
-      newPlayers: [], renamedPlayers: [], newRows: [],
+      newPlayers: [], renamedPlayers: [], enterableFacts: FEED_NAMES_NO_OVERRIDES, newRows: [],
       movedRows: [{ participantId: traded.id, seasonTeamId: toRow.id, sportLeaguePositionId: forward.id }],
       seenPlayerIds: [traded.id], seenAt, jobs: [],
     });

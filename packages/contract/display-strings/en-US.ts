@@ -441,12 +441,16 @@ export const enUS = {
       FIELD_ROW_ODDS_TO_WIN: 'Odds to win',
       FIELD_ROW_STATUS: 'Field status',
       SEASON_SCHEDULE_STATE: 'Schedule complete',
+      PARTICIPANT_NAME: 'Name',
+      PARTICIPANT_NATIONALITY: 'Nationality',
+      PARTICIPANT_STATUS: 'Status',
     },
     AdminOverrideSubject: {
       GAME: 'Game',
       GAME_SIDE: 'Game side',
       FIELD_ROW: 'Event Field row',
       SEASON: 'Season',
+      PARTICIPANT: 'Participant',
     },
     AdminOverrideKind: {
       FILL: 'Fill',
@@ -467,6 +471,7 @@ export const enUS = {
       CLEARS_VALUE: 'Clears the value',
       SYNCS_FEED: 'Syncs the feed',
       WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
+      FEEDS_NEXT_WRITE: 'Waits for the feed\'s next write',
     },
     ProviderSyncFindingKind: {
       PROVIDER_RATE_LIMITED: 'Provider rate limiting',

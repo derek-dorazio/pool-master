@@ -107,8 +107,7 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders, integrationSportEventServices, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationAdminSlotStatuses, integrationSlotResettles, integrationEventsModuleServices, integrationParticipantService,
   integrationEventFieldCache,
-  integrationAdapters,
-} from '../helpers';
+  integrationAdapters, integrationJobUnitOfWork } from '../helpers';
 import type {
   ProviderPayloadCapture,
   ProviderPayloadDiagnostics,
@@ -347,6 +346,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.rows)),
+    unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date(), undefined, integrationSyncFindings(getAppPrisma(), providerRows.rows)),
     jobs: backgroundJobs.queue,

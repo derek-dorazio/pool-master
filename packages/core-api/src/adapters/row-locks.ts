@@ -272,6 +272,23 @@ export class RowLocks {
     await this.held().$queryRaw`SELECT p.id FROM "providers" p JOIN "provider_leagues" pl ON pl.provider_id = p.id WHERE pl.id = ${providerLeagueId}::uuid FOR SHARE OF p`;
   }
 
+  /**
+   * The participants' rows, `FOR NO KEY UPDATE`, in id order, in one statement (#3285): the lock
+   * of an override of a participant's own fact (its name, nationality or status). A root admin's
+   * entry or action on such a fact takes its one participant; each feed writer of participants (an
+   * event's field, a Season's teams, a league's roster) takes every existing participant it is
+   * about to write, in the unit of work that writes, so the two never interleave and two writers
+   * of overlapping participants cannot each hold one the other waits for. `NO KEY` leaves rows that
+   * name a participant (a field row, a roster row) free to be inserted meanwhile. Taken after the
+   * sport event's row and before any league's, team's or contest's (`architecture-rules.md` §5).
+   * Answers the ids it locked: a participant that is gone is not among them.
+   */
+  async participantsForOverrides(participantIds: readonly string[]): Promise<string[]> {
+    if (participantIds.length === 0) return [];
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "participants" WHERE id = ANY(${[...new Set(participantIds)]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+    return rows.map((row) => row.id);
+  }
+
   /** The participant's row, `FOR UPDATE`; false when there is no such participant. */
   async participant(participantId: string): Promise<boolean> {
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "participants" WHERE id = ${participantId}::uuid FOR UPDATE`;

@@ -8,6 +8,7 @@ import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 const NAME_MAX = requestMaxLength(zUpdateParticipantRequest.shape.name.unwrap());
 const SHORT_NAME_MAX = requestMaxLength(zUpdateParticipantRequest.shape.shortName.unwrap());
 const NATIONALITY_MAX = requestMaxLength(zUpdateParticipantRequest.shape.nationality.unwrap());
+const NOTE_MAX = requestMaxLength(zUpdateParticipantRequest.shape.note.unwrap());
 
 /** What the participant dialog's form accepts. Its bounds are the participant write's own. */
 export const participantSchema = z.object({
@@ -15,6 +16,7 @@ export const participantSchema = z.object({
   shortName: formText().max(SHORT_NAME_MAX),
   nationality: formText().max(NATIONALITY_MAX, `Use a country code of up to ${String(NATIONALITY_MAX)} letters`),
   ranking: formText().refine((value) => value === '' || /^\d+$/.test(value), 'Enter a whole number, or leave it empty for unranked'),
+  note: formText().max(NOTE_MAX),
 });
 
 export type ParticipantValues = z.infer<typeof participantSchema>;
@@ -26,23 +28,39 @@ export function participantValuesOf(participant: SportLeagueParticipantOverviewD
     shortName: participant.shortName ?? '',
     nationality: participant.nationality ?? '',
     ranking: participant.ranking === null ? '' : String(participant.ranking),
+    note: '',
   };
 }
 
+/** The fields whose change is a root admin's correction of what the feed writes. */
+const CORRECTED_FIELDS = ['name', 'nationality'] as const;
+
 /**
- * The fields a root admin may change: what the feed does not send (short name, country, rank),
- * and on a participant added by hand its name too, since no sync keeps it. A player's team and
- * position are their roster row's, which the roster sync writes.
+ * Whether the save corrects what the feed writes (a name or a country): the API then holds it as
+ * a root admin's correction, which needs a note saying why.
  */
-export function editableParticipantFields(participant: Pick<SportLeagueParticipantOverviewDto, 'addedBy'>): (keyof ParticipantValues)[] {
-  const always: (keyof ParticipantValues)[] = ['shortName', 'nationality', 'ranking'];
+export function participantSaveCorrects(current: ParticipantValues, values: ParticipantValues): boolean {
+  return CORRECTED_FIELDS.some((key) => values[key] !== current[key]);
+}
+
+/** A field of the participant itself, as the dialog edits it: everything but the note. */
+export type ParticipantField = Exclude<keyof ParticipantValues, 'note'>;
+
+/**
+ * The fields a root admin may change: short name, country (a correction of the feed's, with a
+ * note) and rank, and on a participant added by hand its name too. A player's team and position
+ * are their roster row's, which the roster sync writes.
+ */
+export function editableParticipantFields(participant: Pick<SportLeagueParticipantOverviewDto, 'addedBy'>): ParticipantField[] {
+  const always: ParticipantField[] = ['shortName', 'nationality', 'ranking'];
   return participant.addedBy === ParticipantAddedBy.ADMIN ? ['name', ...always] : always;
 }
 
-/** Only the changed fields, so a save never overwrites what a sync wrote since the dialog opened. */
+/** Only the changed fields, so a save never overwrites what a sync wrote since the dialog opened, with the note for a correction. */
 export function participantUpdateBody(current: ParticipantValues, values: ParticipantValues): UpdateParticipantData['body'] {
   const changed = (key: keyof ParticipantValues) => values[key] !== current[key];
   return {
+    ...(participantSaveCorrects(current, values) && { note: values.note }),
     ...(changed('name') && { name: values.name }),
     ...(changed('shortName') && { shortName: values.shortName }),
     ...(changed('nationality') && { nationality: values.nationality }),
