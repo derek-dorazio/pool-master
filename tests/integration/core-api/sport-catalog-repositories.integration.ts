@@ -5,7 +5,7 @@ import {
   createTestUser,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, integrationTiers } from '../helpers';
+  teardownIntegrationTests, integrationTiers, asJobUnit } from '../helpers';
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
@@ -1332,7 +1332,7 @@ describe('SportEvent core repositories', () => {
     ]);
     const [before, after] = await (async () => {
       const first = await read();
-      await integrationTiers().valueSyncedField(expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id) ?? undefined, 'event'));
+      await asJobUnit(() => integrationTiers().valueSyncedField(event.id));
       return [first, await read()] as const;
     })().finally(() => getPrisma().contestConfigTemplate.deleteMany({ where: { id: template.id } }));
 
@@ -1379,7 +1379,7 @@ describe('SportEvent core repositories', () => {
     ]);
     const [before, after] = await (async () => {
       const first = await read();
-      await integrationTiers().valueSyncedField(expectDefined(await new PrismaSportEventRepository(getAppPrisma()).findById(event.id) ?? undefined, 'event'));
+      await asJobUnit(() => integrationTiers().valueSyncedField(event.id));
       return [first, await read()] as const;
     })().finally(() => getPrisma().contestConfigTemplate.deleteMany({ where: { id: template.id } }));
 

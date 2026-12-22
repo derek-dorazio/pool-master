@@ -115,7 +115,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   predictions: BracketStandingsReadDeps['predictions'] & SurvivorStandingsReadDeps['predictions'];
   matches: BracketStandingsReadDeps['matches'] & SurvivorStandingsReadDeps['matches'] & Pick<SportEventRoundMatchRepository, 'findByGameId'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
-  entries: BracketStandingsReadDeps['entries'] & Pick<ContestEntryRepository, 'lockEnteredTeams'>;
+  entries: BracketStandingsReadDeps['entries'] & Pick<ContestEntryRepository, 'lockLeagueAndEnteredTeams'>;
   sportEvents: SportEventRepository;
   contests: ContestRepository;
   standings: ContestEntryStandingRepository;
@@ -279,7 +279,7 @@ export class ContestSettlementService {
    * team deleted while this waited is gone with its entries, so the settle never sees it.
    */
   private async lockTeams(contestId: string): Promise<void> {
-    await this.deps.entries.lockEnteredTeams(contestId);
+    await this.deps.entries.lockLeagueAndEnteredTeams(contestId);
   }
 
   /**

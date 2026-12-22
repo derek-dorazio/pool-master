@@ -4,7 +4,6 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SyncedFieldValuationService, type FieldValuationOutcome } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import type { SyncedFieldValuation } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
@@ -104,7 +103,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       ratings: store.ratingRepo(),
     });
 
-    const outcome = await watched.valueSyncedField(expectDefined(await store.sportEventRepo().findById(event.id)));
+    const outcome = await watched.valueSyncedField(event.id);
 
     expect(outcome).toMatchObject({ tiers: { result: 'UNCHANGED', tierCount: 2 }, prices: { result: 'UNCHANGED', pricedCount: 4 } });
     expect(assignTiers).not.toHaveBeenCalled();
@@ -321,7 +320,7 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
   function runOf(outcome: FieldValuationOutcome) {
     const service = calledVia(new SyncedFieldValuationService({
       sportEvents: { findById: async (id: string) => (id === 'e' ? { id, sportLeagueId: 'league' } as SportEvent : null) },
-      tiers: { valueSyncedField: async () => outcome as SyncedFieldValuation },
+      tiers: { valueSyncedField: async () => outcome },
       findings: { checkEvent: async () => undefined },
     }), viaJobHandler);
     return service.run({ sportEventId: 'e', provider: PROVIDER_ROW });

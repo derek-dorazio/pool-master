@@ -195,3 +195,15 @@ export interface TestDataFactSource {
 export type EnterableFactsWrite =
   | { source: Extract<FactSource, { kind: 'FEED' }>; at: Date; overrideEffects: readonly AdminOverrideSyncEffect[] }
   | { source: Exclude<FactSource, { kind: 'FEED' }>; at: Date; overrideEffects: readonly [] };
+
+/** A feed's source: the provider whose value is written. */
+export type FeedFactSource = Extract<FactSource, { kind: 'FEED' }>;
+
+/**
+ * A write of enterable facts that meets no standing override, so has no effect on one: a root
+ * admin's entry (whose override the entry writes itself), a test event's, or the feed's value a
+ * removed correction held out (#3502), written once the override has closed.
+ */
+export function unheldFactsWriteOf(source: FactSource, at: Date): EnterableFactsWrite {
+  return source.kind === 'FEED' ? { source, at, overrideEffects: [] } : { source, at, overrideEffects: [] };
+}

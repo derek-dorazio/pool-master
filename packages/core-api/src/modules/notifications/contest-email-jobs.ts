@@ -2,8 +2,7 @@
  * The contest emails built by background jobs rather than in the request that caused them:
  * "Contest is live" (E1) as a contest goes live and "Final results" (F1 to F3) as it completes
  * (#1387), both written with the contest's status move, and an event on the contest
- * moved or cancelled (C6, C7; #1458), written after the event's change, and "Event postponed, picks are open again"
- * as a postponement reopens a contest (#1808), written with its move. Each job reads what it
+ * moved or cancelled (C6, C7; #1458), written after the event's change. Each job reads what it
  * needs again and queues the emails exactly as the request once did.
  *
  * A job that throws is retried. Each email's outbox idempotency key is the contest (and for E1
@@ -21,11 +20,9 @@ import { areContestEntriesOpen, areEventPicksOpen, contestPickWindows, pickWindo
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../contests/final-standings';
 import type { ContestNotices, ToldLockMove, ToldSportEventChange } from './contest-notices';
-import { contestClosesAt } from './contest-summary';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
   ContestEventChangedEmailsJobPayload,
-  ContestReopenedEmailsJobPayload,
   ContestResultsCorrectedEmailsJobPayload,
   ContestSettledEmailsJobPayload,
   ContestStartedEmailsJobPayload,
@@ -35,7 +32,7 @@ export interface ContestEmailJobDeps {
   contests: Pick<ContestRepository, 'findById'>;
   sportEvents: Pick<SportEventRepository, 'findById'>;
   finalStandings: FinalStandingsReadDeps;
-  /** The event's games, for a squares grid's cutoff: a reopened contest is checked against its computed start (#2015). */
+  /** The event's games, where they decide a contest's pick windows (`pickWindowsReadMatches`). */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   /** The event's slots and their tiebreaker games, for whether a replaced tiebreaker game still stands (#3112). */
   slots: Pick<SlotTiebreakerRepository, 'findBySportEvents'>;
@@ -46,9 +43,9 @@ export interface ContestEmailJobDeps {
   messages: Pick<EmailMessageRepository, 'findLastToldStartOfContest' | 'findLastToldLockOfContest'>;
   /** EMAIL_CONFIG as it stands: how long a lock moved again after a lock-moved email waits to be told (#1735's gap, #3440). */
   readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>;
-  notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
+  notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestResultsCorrected'>;
   logger?: FastifyBaseLogger;
-  /** The clock a reopened contest's close is judged at (`contestClosesAt`); the real one by default. */
+  /** The clock the jobs judge locks and corrections at; the real one by default. */
   now: Clock;
 }
 
@@ -63,9 +60,7 @@ export class ContestEmailJobs {
 
   /**
    * E1 for one contest that went live for one event. A contest no longer live by the time the job
-   * runs has nothing to announce (#3112): it already finished, and its final results say so. (Since
-   * #3078 a passed lock is frozen, so no contest moves back to OPEN; only a job queued before then
-   * could still find one reopened.)
+   * runs has nothing to announce (#3112): it already finished, and its final results say so.
    */
   async contestStarted(payload: ContestStartedEmailsJobPayload): Promise<BackgroundJobOutcome> {
     const [contest, sportEvent] = await Promise.all([
@@ -140,29 +135,6 @@ export class ContestEmailJobs {
       return NOTHING_SENT;
     }
     return { changedCount: await this.deps.notices.contestEventChanged(contest, sportEvent, told) };
-  }
-
-  /**
-   * "Event postponed, picks are open again" for one contest a postponement reopened. A contest that is live again,
-   * or open to another start (its cutoff computed again, #2015), by the time the job runs has nothing to say: picks closed, or a
-   * later reopen queued its own job.
-   */
-  async contestReopened(payload: ContestReopenedEmailsJobPayload): Promise<BackgroundJobOutcome> {
-    const [contest, sportEvent] = await Promise.all([
-      this.deps.contests.findById(payload.contestId),
-      this.deps.sportEvents.findById(payload.sportEventId),
-    ]);
-    if (!contest || !sportEvent) {
-      this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because its contest or event is gone');
-      return NOTHING_SENT;
-    }
-    const rules = contest.status === ContestStatus.OPEN ? (await this.deps.finalStandings.configurations.findByContest(contest.id))?.rules : undefined;
-    const closesAt = rules === undefined ? null : await contestClosesAt(this.deps, contest, rules, sportEvent);
-    if (closesAt?.getTime() !== new Date(payload.startsAt).getTime()) {
-      this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because the contest is no longer open to that start');
-      return NOTHING_SENT;
-    }
-    return { changedCount: await this.deps.notices.contestReopened(contest, sportEvent, payload) };
   }
 
   /**

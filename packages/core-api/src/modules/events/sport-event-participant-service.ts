@@ -24,7 +24,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
-  AdminFieldFactsWrite,
   AdminOverrideRepository,
   ContestLeaderboardSnapshotRepository,
   ParticipantRepository,
@@ -54,6 +53,7 @@ import {
   sideOfParticipant,
   TierSetKind,
   onlyOne,
+  unheldFactsWriteOf,
 } from '@poolmaster/shared/domain';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -327,7 +327,7 @@ export class SportEventParticipantService implements EventFieldReads {
       await this.deps.field.updateMany({ enterableFacts: null, entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: {}, ...valuationOf(sportEventParticipantId, price) })) }, rebuild.jobs);
     } else {
       await this.deps.field.updateMany({
-        enterableFacts: handWriteOf(source, at),
+        enterableFacts: unheldFactsWriteOf(source, at),
         entries: updates.map(({ sportEventParticipantId, price }) => ({ id: sportEventParticipantId, updates: patchOf(changedOf.get(sportEventParticipantId) ?? []), ...valuationOf(sportEventParticipantId, price) })),
       }, rebuild.jobs);
     }
@@ -415,9 +415,9 @@ export class SportEventParticipantService implements EventFieldReads {
    * event's boards; a draft's players follow their team. What `setStatus` and an override's actions
    * write a status with (#3286).
    */
-  async writeStatus(event: SportEvent, rowId: string, toStatus: SportEventParticipantStatus, source: HandSource, at: Date): Promise<void> {
+  async writeStatus(event: SportEvent, rowId: string, toStatus: SportEventParticipantStatus, source: FactSource, at: Date): Promise<void> {
     const rebuild = await this.rebuild(event.id);
-    await this.deps.field.updateMany({ enterableFacts: handWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, rebuild.jobs);
+    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: { status: toStatus } }] }, rebuild.jobs);
     rebuild.queued();
     await this.followRoster(event);
   }
@@ -429,7 +429,7 @@ export class SportEventParticipantService implements EventFieldReads {
    */
   async writeNumberValue(sportEventId: string, rowId: string, column: FieldRowNumberColumn, value: number | null, source: Extract<FactSource, { kind: 'ADMIN' }>, at: Date): Promise<void> {
     const rebuild = await this.rebuild(sportEventId);
-    await this.deps.field.updateMany({ enterableFacts: handWriteOf(source, at), entries: [{ id: rowId, updates: patchOf([{ column, entered: value }]) }] }, rebuild.jobs);
+    await this.deps.field.updateMany({ enterableFacts: unheldFactsWriteOf(source, at), entries: [{ id: rowId, updates: patchOf([{ column, entered: value }]) }] }, rebuild.jobs);
     rebuild.queued();
   }
 
@@ -641,7 +641,3 @@ export class SportEventParticipantService implements EventFieldReads {
   }
 }
 
-/** A hand write's enterable facts: who writes them and when; a hand write meets no override, so it has no effect on one. */
-function handWriteOf(source: HandSource, at: Date): AdminFieldFactsWrite {
-  return { source, at, overrideEffects: [] };
-}

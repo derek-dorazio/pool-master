@@ -155,8 +155,8 @@ function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, column: FieldRo
       return { value: found === undefined ? null : numberOf(column)(found.row), settledSlot: () => Promise.resolve(null) };
     },
     write: (override, value, source, at) => deps.field.writeNumberValue(override.where.sportEventId, override.where.sportEventParticipantId, column, value, source, at),
-    // A fill is never held against the feed, so its removal waits on no sync.
-    syncKinds: [],
+    // A fill is never held against the feed: its removal clears it.
+    feed: null,
   };
 }
 
@@ -174,8 +174,8 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         const { match, game } = await gameOf(deps, override);
         await writeAdminGameKickoff(deps, { sportEventId: override.where.sportEventId, match, game }, kickoff, source, at);
       },
-      // A kickoff comes with its league's game slate, which no event's Sync now runs; it is fill-only, so no removal waits on the feed.
-      syncKinds: [],
+      // A kickoff comes with its league's game slate, which no event's Sync now runs; it is fill-only, so its removal clears it.
+      feed: null,
     },
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
       ...reads[AdminOverrideFact.GAME_PERIOD_SCORES],
@@ -187,7 +187,13 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         // The side's periods of play as a whole; its shoot-out is the final's, and the write keeps it.
         await deps.results.saveSidePeriodScores(where.sportEventId, where.gameId, where.sideNumber, periods ?? [], source);
       },
-      syncKinds: [ProviderSyncKind.SCORES],
+      // A removed correction brings the feed's scores back with the event's score sync, or as the scores the correction held out.
+      feed: {
+        syncKinds: [ProviderSyncKind.SCORES],
+        write: async ({ where }, periods, source) => {
+          await deps.results.saveSidePeriodScores(where.sportEventId, where.gameId, where.sideNumber, periods, source);
+        },
+      },
     },
     [AdminOverrideFact.GAME_SIDE_SCORE]: {
       ...reads[AdminOverrideFact.GAME_SIDE_SCORE],
@@ -198,7 +204,12 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       write: async ({ where }, final, source) => {
         await deps.results.saveSideFinal(where.sportEventId, where.gameId, where.sideNumber, final, source);
       },
-      syncKinds: [ProviderSyncKind.SCORES],
+      feed: {
+        syncKinds: [ProviderSyncKind.SCORES],
+        write: async ({ where }, final, source) => {
+          await deps.results.saveSideFinal(where.sportEventId, where.gameId, where.sideNumber, final, source);
+        },
+      },
     },
     [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumberAccess(deps, 'ranking'),
     [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumberAccess(deps, 'seedNumber'),
@@ -215,8 +226,13 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         if (status === null) throw new Error(`Admin override ${id} of a field row's status was asked to clear it.`);
         await deps.field.writeStatus(await deps.field.requireEvent(where.sportEventId), where.sportEventParticipantId, status, source, at);
       },
-      // A removed correction brings the feed's status back with the event's field sync.
-      syncKinds: [ProviderSyncKind.FIELD],
+      // A removed correction brings the feed's status back with the event's field sync, or as the status the correction held out.
+      feed: {
+        syncKinds: [ProviderSyncKind.FIELD],
+        write: async ({ where }, status, source, at) => {
+          await deps.field.writeStatus(await deps.field.requireEvent(where.sportEventId), where.sportEventParticipantId, status, source, at);
+        },
+      },
     },
   };
 }

@@ -170,7 +170,6 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       CONTEST_STATUS_CHANGED: [
         'tell-league-contest-started',
-        'tell-league-contest-reopened',
         'tell-league-contest-settled',
         'rebuild-moved-contest-leaderboards',
         'crown-contest-cups',
@@ -273,7 +272,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
     const declaredContest = new Set(DOMAIN_EVENT_HANDLERS.CONTEST_STATUS_CHANGED.flatMap((handler) => handler.queues));
     for (const from of Object.values(ContestStatus)) {
       for (const to of Object.values(ContestStatus)) {
-        const jobs = (await events.collect(contestChanged([from], to, { startsAt: START }))).jobs;
+        const jobs = (await events.collect(contestChanged([from], to))).jobs;
         for (const type of typesOf(jobs)) expect(declaredContest).toContain(type);
       }
     }
@@ -745,21 +744,6 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
     }]);
   });
 
-  it('tells the league its picks are open again for a live contest a postponement reopened, with the start they close at', async () => {
-    const reopened = handler('tell-league-contest-reopened');
-    const event = contestChanged([ContestStatus.ACTIVE], ContestStatus.OPEN, { startsAt: START });
-
-    expect(reopened.when?.(event)).toBe(true);
-    expect(await reopened.jobs(event, context())).toEqual([{
-      type: BackgroundJobType.CONTEST_REOPENED_EMAILS,
-      payload: { contestId: 'contest-1', sportEventId: 'sport-event-1', startsAt: START.toISOString() },
-      sportEventId: 'sport-event-1',
-      runAt: undefined,
-      start: TEST_JOB_START,
-      dedupeKey: `CONTEST_REOPENED_EMAILS:contest-1:sport-event-1:reopened-${START.toISOString()}`,
-    }]);
-  });
-
   it('tells the league its final results for a contest settlement completed, from any status it settles from', async () => {
     const settled = handler('tell-league-contest-settled');
     const event = contestChanged([ContestStatus.OPEN, ContestStatus.ACTIVE], ContestStatus.COMPLETED, { sportEventId: undefined });
@@ -806,18 +790,13 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
   it('runs exactly one email handler for each move it tells, none for a move it does not, and the boards\' rebuild for every move', () => {
     const rebuild = 'rebuild-moved-contest-leaderboards';
     expect(told(contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE))).toEqual(['tell-league-contest-started', rebuild]);
-    expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.OPEN, { startsAt: START }))).toEqual(['tell-league-contest-reopened', rebuild, 'time-opened-contest-go-live']);
     expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.COMPLETED))).toEqual(['tell-league-contest-settled', rebuild, 'crown-contest-cups']);
     expect(told(contestChanged([ContestStatus.DRAFT], ContestStatus.ACTIVE))).toEqual([rebuild]);
   });
 
-  it('fails the move of a contest that went live or reopened without the event that moved it, rather than queue an email naming none', () => {
+  it('fails the move of a contest that went live without the event that moved it, rather than queue an email naming none', () => {
     expect(() => handler('tell-league-contest-started').jobs(contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE, { sportEventId: undefined }), context()))
       .toThrow('without the sport event that moved it');
-    expect(() => handler('tell-league-contest-reopened').jobs(contestChanged([ContestStatus.ACTIVE], ContestStatus.OPEN, { sportEventId: undefined, startsAt: START }), context()))
-      .toThrow('without the sport event that moved it');
-    expect(() => handler('tell-league-contest-reopened').jobs(contestChanged([ContestStatus.ACTIVE], ContestStatus.OPEN), context()))
-      .toThrow('without the start its picks close at again');
   });
 
   it('reads nothing: collecting the moves of many contests at once costs no read per contest', async () => {
@@ -934,7 +913,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `MATCH_GAME_DECIDED` | `settle-decided-game-contests` | `SETTLE_GAME_CONTESTS` |',
       '| `CONTEST_ENTRY_SLOT_STATUS_CHANGED` | `rebuild-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-started` | `CONTEST_STARTED_EMAILS` |',
-      '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-reopened` | `CONTEST_REOPENED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-settled` | `CONTEST_SETTLED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `rebuild-moved-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `crown-contest-cups` | `CROWN_DUE_CUPS` |',

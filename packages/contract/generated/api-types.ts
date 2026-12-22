@@ -4525,7 +4525,7 @@ export interface paths {
         put?: never;
         /**
          * Remove a root admin override
-         * @description Removes a standing override. A fill's value is cleared, and the feed's next run writes whatever it states. A correction's value stays until the feed's sync writes the feed's: that sync is queued here, as Sync now queues it, so its refusals apply (409 EVENT_NOT_LINKED and the others of submitEventSync). The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. 404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when the override does not offer the action now (getAdminOverride lists what it offers). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Removes a standing override, as its REMOVE_OVERRIDE consequence says (removal): CLEARS_VALUE, a fill's value is cleared and the feed's next run writes whatever it states; SYNCS_FEED, a correction's value stays until the feed's sync writes the feed's, and that sync is queued here as Sync now queues it, offered only while Sync now would run it; WRITES_HELD_FEED_VALUE, where the event's sync would not run, the feed's value the correction held out is written now as that feed's value and its automatic Re-settle queued. A correction whose event's sync would not run and that holds no feed value is not offered removal. The override closes carrying what it held, and its open FEED_DISAGREES_WITH_OVERRIDE finding resolves. Answers what it did. 404 ADMIN_OVERRIDE_NOT_FOUND. 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED when the override does not offer the action now (getAdminOverride lists what it offers). 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest its settled slot reaches is in a closed championship year. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["removeAdminOverride"];
         delete?: never;
@@ -5415,7 +5415,7 @@ export interface components {
          * @description A system email template.
          * @enum {string}
          */
-        EmailTemplateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
+        EmailTemplateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
         /** @description Whether and how system email is sent. */
         EmailConfig: {
             /** @description Whether any system email is sent. Off: every email is skipped and logged. */
@@ -5456,8 +5456,6 @@ export interface components {
                 CONTEST_RESULTS: boolean;
                 /** @description Whether this email is sent. */
                 CONTEST_EVENT_CHANGED: boolean;
-                /** @description Whether this email is sent. */
-                CONTEST_REOPENED: boolean;
                 /** @description Whether this email is sent. */
                 CONTEST_RESULTS_CORRECTED: boolean;
                 /** @description Whether this email is sent. */
@@ -12179,12 +12177,110 @@ export interface components {
             sportEventParticipantId: string;
         };
         /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
-        AdminOverrideConsequenceDto: {
+        AdminOverrideConsequenceDto: ({
             /** @enum {string} */
             action: "REMOVE_OVERRIDE";
-            /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-            clearsValue: boolean;
-            /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+            /**
+             * @description A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
+             * @enum {string}
+             */
+            removal: "WRITES_HELD_FEED_VALUE";
+            /** @description The feed's value written now: what the feed last said against the correction. */
+            feedValue: {
+                /** @enum {string} */
+                fact: "GAME_KICKOFF";
+                /**
+                 * Format: date-time
+                 * @description The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * @description Whether the kickoff is a time of day or a day only.
+                 * @enum {string}
+                 */
+                precision: "DATE" | "DATE_TIME";
+            } | {
+                /** @enum {string} */
+                fact: "GAME_PERIOD_SCORES";
+                /** @description The side's points in each period, in the order played. */
+                periods: {
+                    /**
+                     * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     * @enum {string}
+                     */
+                    kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                    /** @description The period's number within its kind. */
+                    periodNumber: number;
+                    /** @description The side's points in the period. */
+                    score: number;
+                }[];
+            } | {
+                /** @enum {string} */
+                fact: "GAME_SIDE_SCORE";
+                /** @description The side's final score in the Game. */
+                score: number;
+                /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                shootoutScore: number | null;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_RANKING";
+                /** @description The field row's ranking in its event (1 is best). */
+                ranking: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_SEED";
+                /** @description The field row's seed in its event. */
+                seedNumber: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_ODDS_TO_WIN";
+                /** @description The field row's odds to win its event. */
+                oddsToWin: number;
+            } | {
+                /** @enum {string} */
+                fact: "FIELD_ROW_STATUS";
+                /**
+                 * @description The field row's status in its event.
+                 * @enum {string}
+                 */
+                status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+            };
+            /**
+             * Format: date-time
+             * @description When the feed sent feedValue.
+             */
+            feedValueAt: string;
+            /** @description The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value. */
+            automaticResettle: {
+                /**
+                 * Format: uuid
+                 * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+            } | null;
+        } | {
+            /** @enum {string} */
+            action: "REMOVE_OVERRIDE";
+            /**
+             * @description A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+             * @enum {string}
+             */
+            removal: "SYNCS_FEED";
+            /** @description What the feed last said against the correction; null where no sync has held a value out. */
             feedValue: ({
                 /** @enum {string} */
                 fact: "GAME_KICKOFF";
@@ -12244,7 +12340,7 @@ export interface components {
                  */
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
             } | null);
-            /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
+            /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
             automaticResettle: {
                 /**
                  * Format: uuid
@@ -12267,6 +12363,36 @@ export interface components {
                 };
             } | null;
         } | {
+            /** @enum {string} */
+            action: "REMOVE_OVERRIDE";
+            /**
+             * @description A fill: its value is cleared, and the feed's next run writes whatever it states.
+             * @enum {string}
+             */
+            removal: "CLEARS_VALUE";
+            /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+            automaticResettle: {
+                /**
+                 * Format: uuid
+                 * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+            } | null;
+        }) | {
             /** @enum {string} */
             action: "KEEP_OVERRIDE";
             /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
@@ -12815,12 +12941,110 @@ export interface components {
                 status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
             } | null);
             /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
-            actions: ({
+            actions: (({
                 /** @enum {string} */
                 action: "REMOVE_OVERRIDE";
-                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-                clearsValue: boolean;
-                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                /**
+                 * @description A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
+                 * @enum {string}
+                 */
+                removal: "WRITES_HELD_FEED_VALUE";
+                /** @description The feed's value written now: what the feed last said against the correction. */
+                feedValue: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                };
+                /**
+                 * Format: date-time
+                 * @description When the feed sent feedValue.
+                 */
+                feedValueAt: string;
+                /** @description The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value. */
+                automaticResettle: {
+                    /**
+                     * Format: uuid
+                     * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                     */
+                    seasonSlotId: string;
+                    /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                    resettles: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                    /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                    standsYearClosed: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                } | null;
+            } | {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /**
+                 * @description A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+                 * @enum {string}
+                 */
+                removal: "SYNCS_FEED";
+                /** @description What the feed last said against the correction; null where no sync has held a value out. */
                 feedValue: ({
                     /** @enum {string} */
                     fact: "GAME_KICKOFF";
@@ -12880,7 +13104,7 @@ export interface components {
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                 } | null);
-                /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
+                /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
                     /**
                      * Format: uuid
@@ -12903,6 +13127,36 @@ export interface components {
                     };
                 } | null;
             } | {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /**
+                 * @description A fill: its value is cleared, and the feed's next run writes whatever it states.
+                 * @enum {string}
+                 */
+                removal: "CLEARS_VALUE";
+                /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+                automaticResettle: {
+                    /**
+                     * Format: uuid
+                     * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                     */
+                    seasonSlotId: string;
+                    /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                    resettles: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                    /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                    standsYearClosed: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                } | null;
+            }) | {
                 /** @enum {string} */
                 action: "KEEP_OVERRIDE";
                 /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
@@ -13456,12 +13710,110 @@ export interface components {
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                 } | null);
                 /** @description Each action it offers now with what it would do, in the order to offer them. Empty for an override nothing can be done with. */
-                actions: ({
+                actions: (({
                     /** @enum {string} */
                     action: "REMOVE_OVERRIDE";
-                    /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-                    clearsValue: boolean;
-                    /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                    /**
+                     * @description A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
+                     * @enum {string}
+                     */
+                    removal: "WRITES_HELD_FEED_VALUE";
+                    /** @description The feed's value written now: what the feed last said against the correction. */
+                    feedValue: {
+                        /** @enum {string} */
+                        fact: "GAME_KICKOFF";
+                        /**
+                         * Format: date-time
+                         * @description The Game's kickoff.
+                         */
+                        kickoff: string;
+                        /**
+                         * @description Whether the kickoff is a time of day or a day only.
+                         * @enum {string}
+                         */
+                        precision: "DATE" | "DATE_TIME";
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_PERIOD_SCORES";
+                        /** @description The side's points in each period, in the order played. */
+                        periods: {
+                            /**
+                             * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                             * @enum {string}
+                             */
+                            kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                            /** @description The period's number within its kind. */
+                            periodNumber: number;
+                            /** @description The side's points in the period. */
+                            score: number;
+                        }[];
+                    } | {
+                        /** @enum {string} */
+                        fact: "GAME_SIDE_SCORE";
+                        /** @description The side's final score in the Game. */
+                        score: number;
+                        /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                        shootoutScore: number | null;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_RANKING";
+                        /** @description The field row's ranking in its event (1 is best). */
+                        ranking: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_SEED";
+                        /** @description The field row's seed in its event. */
+                        seedNumber: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_ODDS_TO_WIN";
+                        /** @description The field row's odds to win its event. */
+                        oddsToWin: number;
+                    } | {
+                        /** @enum {string} */
+                        fact: "FIELD_ROW_STATUS";
+                        /**
+                         * @description The field row's status in its event.
+                         * @enum {string}
+                         */
+                        status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                    };
+                    /**
+                     * Format: date-time
+                     * @description When the feed sent feedValue.
+                     */
+                    feedValueAt: string;
+                    /** @description The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value. */
+                    automaticResettle: {
+                        /**
+                         * Format: uuid
+                         * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                         */
+                        seasonSlotId: string;
+                        /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                        resettles: {
+                            /** @description How many contests. */
+                            contests: number;
+                            /** @description How many leagues those contests are in. */
+                            leagues: number;
+                        };
+                        /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                        standsYearClosed: {
+                            /** @description How many contests. */
+                            contests: number;
+                            /** @description How many leagues those contests are in. */
+                            leagues: number;
+                        };
+                    } | null;
+                } | {
+                    /** @enum {string} */
+                    action: "REMOVE_OVERRIDE";
+                    /**
+                     * @description A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+                     * @enum {string}
+                     */
+                    removal: "SYNCS_FEED";
+                    /** @description What the feed last said against the correction; null where no sync has held a value out. */
                     feedValue: ({
                         /** @enum {string} */
                         fact: "GAME_KICKOFF";
@@ -13521,7 +13873,7 @@ export interface components {
                          */
                         status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                     } | null);
-                    /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
+                    /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                     automaticResettle: {
                         /**
                          * Format: uuid
@@ -13544,6 +13896,36 @@ export interface components {
                         };
                     } | null;
                 } | {
+                    /** @enum {string} */
+                    action: "REMOVE_OVERRIDE";
+                    /**
+                     * @description A fill: its value is cleared, and the feed's next run writes whatever it states.
+                     * @enum {string}
+                     */
+                    removal: "CLEARS_VALUE";
+                    /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+                    automaticResettle: {
+                        /**
+                         * Format: uuid
+                         * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                         */
+                        seasonSlotId: string;
+                        /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                        resettles: {
+                            /** @description How many contests. */
+                            contests: number;
+                            /** @description How many leagues those contests are in. */
+                            leagues: number;
+                        };
+                        /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                        standsYearClosed: {
+                            /** @description How many contests. */
+                            contests: number;
+                            /** @description How many leagues those contests are in. */
+                            leagues: number;
+                        };
+                    } | null;
+                }) | {
                     /** @enum {string} */
                     action: "KEEP_OVERRIDE";
                     /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
@@ -14422,12 +14804,110 @@ export interface components {
              */
             sportEventId: string;
             /** @description What one action on an override does, by the action's code: the answer a confirm shows before the action and the action sends after it. */
-            consequence: {
+            consequence: ({
                 /** @enum {string} */
                 action: "REMOVE_OVERRIDE";
-                /** @description True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's. */
-                clearsValue: boolean;
-                /** @description What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for. */
+                /**
+                 * @description A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
+                 * @enum {string}
+                 */
+                removal: "WRITES_HELD_FEED_VALUE";
+                /** @description The feed's value written now: what the feed last said against the correction. */
+                feedValue: {
+                    /** @enum {string} */
+                    fact: "GAME_KICKOFF";
+                    /**
+                     * Format: date-time
+                     * @description The Game's kickoff.
+                     */
+                    kickoff: string;
+                    /**
+                     * @description Whether the kickoff is a time of day or a day only.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_PERIOD_SCORES";
+                    /** @description The side's points in each period, in the order played. */
+                    periods: {
+                        /**
+                         * @description REGULAR for a period of regulation, OVERTIME for one of overtime.
+                         * @enum {string}
+                         */
+                        kind: "REGULAR" | "OVERTIME" | "SHOOTOUT";
+                        /** @description The period's number within its kind. */
+                        periodNumber: number;
+                        /** @description The side's points in the period. */
+                        score: number;
+                    }[];
+                } | {
+                    /** @enum {string} */
+                    fact: "GAME_SIDE_SCORE";
+                    /** @description The side's final score in the Game. */
+                    score: number;
+                    /** @description The kicks the side scored in the shoot-out that settled a level Game; null where none did. */
+                    shootoutScore: number | null;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_RANKING";
+                    /** @description The field row's ranking in its event (1 is best). */
+                    ranking: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_SEED";
+                    /** @description The field row's seed in its event. */
+                    seedNumber: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_ODDS_TO_WIN";
+                    /** @description The field row's odds to win its event. */
+                    oddsToWin: number;
+                } | {
+                    /** @enum {string} */
+                    fact: "FIELD_ROW_STATUS";
+                    /**
+                     * @description The field row's status in its event.
+                     * @enum {string}
+                     */
+                    status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
+                };
+                /**
+                 * Format: date-time
+                 * @description When the feed sent feedValue.
+                 */
+                feedValueAt: string;
+                /** @description The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value. */
+                automaticResettle: {
+                    /**
+                     * Format: uuid
+                     * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                     */
+                    seasonSlotId: string;
+                    /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                    resettles: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                    /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                    standsYearClosed: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                } | null;
+            } | {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /**
+                 * @description A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+                 * @enum {string}
+                 */
+                removal: "SYNCS_FEED";
+                /** @description What the feed last said against the correction; null where no sync has held a value out. */
                 feedValue: ({
                     /** @enum {string} */
                     fact: "GAME_KICKOFF";
@@ -14487,7 +14967,7 @@ export interface components {
                      */
                     status: "ACTIVE" | "WITHDRAWN" | "ELIMINATED" | "DISQUALIFIED";
                 } | null);
-                /** @description The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value. */
+                /** @description The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value. */
                 automaticResettle: {
                     /**
                      * Format: uuid
@@ -14510,6 +14990,36 @@ export interface components {
                     };
                 } | null;
             } | {
+                /** @enum {string} */
+                action: "REMOVE_OVERRIDE";
+                /**
+                 * @description A fill: its value is cleared, and the feed's next run writes whatever it states.
+                 * @enum {string}
+                 */
+                removal: "CLEARS_VALUE";
+                /** @description The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value. */
+                automaticResettle: {
+                    /**
+                     * Format: uuid
+                     * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                     */
+                    seasonSlotId: string;
+                    /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                    resettles: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                    /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                    standsYearClosed: {
+                        /** @description How many contests. */
+                        contests: number;
+                        /** @description How many leagues those contests are in. */
+                        leagues: number;
+                    };
+                } | null;
+            }) | {
                 /** @enum {string} */
                 action: "KEEP_OVERRIDE";
                 /** @description The feed's value the correction is kept over: the sync stays quiet until the feed sends another. */
@@ -14721,7 +15231,7 @@ export interface components {
                 /** @enum {string} */
                 action: "ACKNOWLEDGE_REPLACED_FILL";
             };
-            /** @description The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction, whose value changes when the feed's sync writes it. */
+            /** @description The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction the feed's sync then writes, whose value changes when the sync writes it. */
             resettleQueued: {
                 /**
                  * Format: uuid
@@ -29462,7 +29972,7 @@ export interface components {
              * @description The system email, by its template key.
              * @enum {string}
              */
-            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
+            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             /**
              * @description The plan feature a league needs to get this email, or null for an email every league gets (account, membership and root admin email).
              * @enum {string|null}
@@ -29499,7 +30009,7 @@ export interface components {
                  * @description The system email, by its template key.
                  * @enum {string}
                  */
-                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
+                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
                 /**
                  * @description The plan feature a league needs to get this email, or null for an email every league gets (account, membership and root admin email).
                  * @enum {string|null}
@@ -29535,7 +30045,7 @@ export interface components {
              * @description The system email, by its template key.
              * @enum {string}
              */
-            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
+            templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             /** @description The subject it was sent with. */
             subject: string;
             /** @description The HTML it was sent with, exactly. Show it in a sandboxed frame: it is a whole email document. */
@@ -29898,8 +30408,6 @@ export interface components {
                     /** @description Whether this email is sent. */
                     CONTEST_EVENT_CHANGED: boolean;
                     /** @description Whether this email is sent. */
-                    CONTEST_REOPENED: boolean;
-                    /** @description Whether this email is sent. */
                     CONTEST_RESULTS_CORRECTED: boolean;
                     /** @description Whether this email is sent. */
                     EVENT_COMING_UP: boolean;
@@ -29963,8 +30471,6 @@ export interface components {
                     CONTEST_RESULTS: boolean;
                     /** @description Whether this email is sent. */
                     CONTEST_EVENT_CHANGED: boolean;
-                    /** @description Whether this email is sent. */
-                    CONTEST_REOPENED: boolean;
                     /** @description Whether this email is sent. */
                     CONTEST_RESULTS_CORRECTED: boolean;
                     /** @description Whether this email is sent. */
@@ -30754,8 +31260,6 @@ export interface components {
                         /** @description Whether this email is sent. */
                         CONTEST_EVENT_CHANGED: boolean;
                         /** @description Whether this email is sent. */
-                        CONTEST_REOPENED: boolean;
-                        /** @description Whether this email is sent. */
                         CONTEST_RESULTS_CORRECTED: boolean;
                         /** @description Whether this email is sent. */
                         EVENT_COMING_UP: boolean;
@@ -30819,8 +31323,6 @@ export interface components {
                         CONTEST_RESULTS: boolean;
                         /** @description Whether this email is sent. */
                         CONTEST_EVENT_CHANGED: boolean;
-                        /** @description Whether this email is sent. */
-                        CONTEST_REOPENED: boolean;
                         /** @description Whether this email is sent. */
                         CONTEST_RESULTS_CORRECTED: boolean;
                         /** @description Whether this email is sent. */
@@ -31453,8 +31955,6 @@ export interface components {
                     /** @description Whether this email is sent. */
                     CONTEST_EVENT_CHANGED: boolean;
                     /** @description Whether this email is sent. */
-                    CONTEST_REOPENED: boolean;
-                    /** @description Whether this email is sent. */
                     CONTEST_RESULTS_CORRECTED: boolean;
                     /** @description Whether this email is sent. */
                     EVENT_COMING_UP: boolean;
@@ -32001,8 +32501,6 @@ export interface components {
                     /** @description Whether this email is sent. */
                     CONTEST_EVENT_CHANGED: boolean;
                     /** @description Whether this email is sent. */
-                    CONTEST_REOPENED: boolean;
-                    /** @description Whether this email is sent. */
                     CONTEST_RESULTS_CORRECTED: boolean;
                     /** @description Whether this email is sent. */
                     EVENT_COMING_UP: boolean;
@@ -32066,8 +32564,6 @@ export interface components {
                     CONTEST_RESULTS: boolean;
                     /** @description Whether this email is sent. */
                     CONTEST_EVENT_CHANGED: boolean;
-                    /** @description Whether this email is sent. */
-                    CONTEST_REOPENED: boolean;
                     /** @description Whether this email is sent. */
                     CONTEST_RESULTS_CORRECTED: boolean;
                     /** @description Whether this email is sent. */
@@ -32829,8 +33325,6 @@ export interface components {
                         /** @description Whether this email is sent. */
                         CONTEST_EVENT_CHANGED: boolean;
                         /** @description Whether this email is sent. */
-                        CONTEST_REOPENED: boolean;
-                        /** @description Whether this email is sent. */
                         CONTEST_RESULTS_CORRECTED: boolean;
                         /** @description Whether this email is sent. */
                         EVENT_COMING_UP: boolean;
@@ -32894,8 +33388,6 @@ export interface components {
                         CONTEST_RESULTS: boolean;
                         /** @description Whether this email is sent. */
                         CONTEST_EVENT_CHANGED: boolean;
-                        /** @description Whether this email is sent. */
-                        CONTEST_REOPENED: boolean;
                         /** @description Whether this email is sent. */
                         CONTEST_RESULTS_CORRECTED: boolean;
                         /** @description Whether this email is sent. */
@@ -41200,7 +41692,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -41341,7 +41833,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -41454,7 +41946,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -42937,7 +43429,7 @@ export interface components {
                      * @description The job's handler. Its kind follows from it.
                      * @enum {string}
                      */
-                    type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
+                    type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
                     /**
                      * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                      * @enum {string}
@@ -57780,7 +58272,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
+                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             };
             cookie?: never;
         };
@@ -57847,7 +58339,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_REOPENED" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
+                templateKey: "LEAGUE_MEMBER_INVITE" | "LEAGUE_JOIN_SUCCESS" | "SQUAD_OWNER_INVITE" | "SQUAD_OWNER_ADDED" | "CONTEST_ENTRY_COMPLETED" | "CONTEST_STARTED_SUMMARY" | "CONTEST_ENTRY_REMINDER" | "CONTEST_OPENED" | "CONTEST_STANDINGS" | "CONTEST_RESULTS" | "CONTEST_EVENT_CHANGED" | "EVENT_COMING_UP" | "EVENT_READY_FOR_CONTESTS" | "CONTEST_NOT_OPEN" | "EVENT_STILL_DRAFT" | "PASSWORD_RESET" | "PASSWORD_CHANGED" | "EMAIL_CHANGED" | "EMAIL_TEST" | "YEAR_IN_REVIEW" | "EVENT_WEEKLY_DIGEST" | "LEAGUE_MEMBER_JOINED" | "CONTEST_EXPANDED" | "LEAGUE_PLAN_PREVIEW_ENDING" | "CONTEST_RESULTS_CORRECTED" | "SLOT_RESETTLED_AUTOMATICALLY";
             };
             cookie?: never;
         };

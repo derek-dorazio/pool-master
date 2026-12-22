@@ -3324,7 +3324,6 @@ export const EmailTemplateKey = {
   /** A league's Premium preview period ends in 30, 7 or 1 days, for its commissioners (#986). */
   LEAGUE_PLAN_PREVIEW_ENDING: 'LEAGUE_PLAN_PREVIEW_ENDING',
   /** A postponement took a live contest back to open before the event's new start, for the league (#1808). */
-  CONTEST_REOPENED: 'CONTEST_REOPENED',
   /** A root admin re-settled a slot of a contest after a result was corrected, for the league's commissioners (18.B). */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
   /** A correction re-settled a slot by itself, or could not, for the root admins (#3060). */
@@ -3434,8 +3433,6 @@ export const BackgroundJobType = {
   CONTEST_SETTLED_EMAILS: 'CONTEST_SETTLED_EMAILS',
   /** Queues "New date" or "Event cancelled" (C6, C7) to the league of one contest on the event (#1458). */
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
-  /** Queues "Event postponed, picks are open again" to the league of one contest a postponement took back to open (#1808, #1910). */
-  CONTEST_REOPENED_EMAILS: 'CONTEST_REOPENED_EMAILS',
   /** Queues a settle job for each contest covering one Season slot that just completed or was cancelled (18.A). */
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
   /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */
@@ -4376,4 +4373,24 @@ export const AdminOverrideCloseReasonOrder = explicitOrder<AdminOverrideCloseRea
   [AdminOverrideCloseReason.FEED_AGREED]: 1,
   [AdminOverrideCloseReason.RELEASED_BY_ADMIN]: 2,
   [AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN]: 3,
+});
+
+/**
+ * How removing an override brings the feed's value back (#3502): the one answer the read offers
+ * Remove with and the removal takes.
+ */
+export const AdminOverrideRemoval = {
+  /** A fill: its value is cleared, and the feed's next run writes whatever it states. */
+  CLEARS_VALUE: 'CLEARS_VALUE',
+  /** A correction on an event that can still be synced: the feed's sync of the event is queued, and writes the feed's value. */
+  SYNCS_FEED: 'SYNCS_FEED',
+  /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
+  WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
+} as const;
+export type AdminOverrideRemoval = (typeof AdminOverrideRemoval)[keyof typeof AdminOverrideRemoval];
+/** The order the values are declared in. */
+export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
+  [AdminOverrideRemoval.CLEARS_VALUE]: 0,
+  [AdminOverrideRemoval.SYNCS_FEED]: 1,
+  [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
 });

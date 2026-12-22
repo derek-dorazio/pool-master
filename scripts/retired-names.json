@@ -526,6 +526,12 @@
     "findSyncProviderId": "epic #3004: #3421: ParticipantProviderMappingRepository.findSyncProvider (a ProviderRowRef)",
     "checkEventOfProvider": "epic #3004: #3421: ProviderSyncFindingService.checkEvent, which takes a ProviderRowRef",
     "SPORT_EVENT_SEEDS_FROM_FEED": "epic #3280: #3286: an AdminOverride FILL on the field row's seed, through the one writer (FIELD_ROW_VALUE_FROM_FEED when the feed states it)",
+    "CONTEST_REOPENED_EMAILS": "epic #3074: #3105: none: a passed lock is frozen, so no live contest reopens and nothing is told",
+    "contestReopened": "epic #3074: #3105: none: no live contest reopens since #3078",
+    "contestReopenedEmailsJob": "epic #3074: #3105: none: no live contest reopens since #3078",
+    "tellLeagueContestReopenedHandler": "epic #3074: #3105: none: no live contest reopens since #3078",
+    "ContestReopenedEmailsJobPayload": "epic #3074: #3105: none: no live contest reopens since #3078",
+    "ContestReopenedEmailData": "epic #3074: #3105: none: the CONTEST_REOPENED email is removed",
     "compareSportLeagues": "epic #3017: #3222: SPORT_LEAGUE_ORDER, the one sport league order the adapters hold"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
@@ -1053,5 +1059,11 @@
   "findSyncProviderId": 0,
   "checkEventOfProvider": 0,
   "SPORT_EVENT_SEEDS_FROM_FEED": 0,
+  "CONTEST_REOPENED_EMAILS": 0,
+  "contestReopened": 0,
+  "contestReopenedEmailsJob": 0,
+  "tellLeagueContestReopenedHandler": 0,
+  "ContestReopenedEmailsJobPayload": 0,
+  "ContestReopenedEmailData": 0,
   "compareSportLeagues": 0
 }
