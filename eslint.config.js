@@ -664,10 +664,12 @@ export default tseslint.config(
   {
     // #1927: no year worked out from a date and no table of facts keyed by league, sport or
     // Season (rules/domain-model-conventions-rules.md §17). The frozen sport registry, the
-    // scoring families and the display strings are exempt; tests build dates and per-sport
-    // fixtures freely.
+    // scoring families and the display strings are exempt; so is core-api's calendar module
+    // beside the one Clock (#3155), which moves a given date by months or years and never
+    // reads today; tests build dates and per-sport fixtures freely.
     files: ['packages/core-api/src/**/*.ts', 'packages/shared/**/*.ts', 'packages/contract/**/*.ts', 'clients/poolmaster/src/**/*.{ts,tsx}'],
     ignores: [
+      'packages/core-api/src/core/calendar.ts',
       'packages/shared/domain/sports/**',
       'packages/core-api/src/modules/scoring-families/**',
       'packages/contract/display-strings/**',

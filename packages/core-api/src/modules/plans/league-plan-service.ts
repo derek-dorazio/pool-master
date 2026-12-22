@@ -15,6 +15,7 @@
  */
 
 import type { Clock } from '../../core/clock';
+import { addCalendarMonths } from '../../core/calendar';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
 import { isActiveLeague, giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
@@ -119,7 +120,7 @@ export class LeaguePlanService {
    */
   async extendRenewal(leagueId: string, months: number, changedById: string): Promise<League> {
     const { leagues, logger } = this.deps;
-    const renewsAt = addMonths(this.now(), months);
+    const renewsAt = addCalendarMonths(this.now(), months);
     logger?.debug({ action: 'leaguePlan.extend.enter', data: { leagueId, months } }, 'Extending league plan renewal');
     const updated = await leagues.extendPlanRenewal(leagueId, { renewsAt, changedById, giftPlan: PREVIEW_PLAN });
     if (!updated) {
@@ -137,7 +138,7 @@ export class LeaguePlanService {
   async extendRunningRenewals(months: number, changedById: string): Promise<{ extendedCount: number; renewsAt: Date }> {
     const { leagues, logger } = this.deps;
     const now = this.now();
-    const renewsAt = addMonths(now, months);
+    const renewsAt = addCalendarMonths(now, months);
     logger?.debug({ action: 'leaguePlan.extendAll.enter', data: { months } }, 'Extending every running plan renewal');
     const extendedCount = await leagues.extendRunningPlanRenewals({ renewsAt, now, changedById, giftPlan: PREVIEW_PLAN });
     logger?.info({
@@ -159,18 +160,4 @@ export class LeaguePlanService {
   private now(): Date {
     return this.deps.now();
   }
-}
-
-/**
- * `date` plus whole calendar months, in UTC, held at the month's last day when the day doesn't
- * exist there (Aug 31 + 6 is Feb 28), as Postgres adds the six months a new league is gifted.
- */
-function addMonths(date: Date, months: number): Date {
-  const moved = new Date(date);
-  moved.setUTCDate(1);
-  moved.setUTCMonth(moved.getUTCMonth() + months);
-  // poolmaster-allow-clock-year: the last day of a month for billing dates, not a season
-  const lastDay = new Date(Date.UTC(moved.getUTCFullYear(), moved.getUTCMonth() + 1, 0)).getUTCDate();
-  moved.setUTCDate(Math.min(date.getUTCDate(), lastDay));
-  return moved;
 }
