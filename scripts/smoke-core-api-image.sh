@@ -35,6 +35,9 @@ docker run --detach --name "$CONTAINER" --network host \
   -e DATABASE_URL="$DATABASE_URL" \
   -e POOLMASTER_ENVIRONMENT=ci \
   -e JWT_SECRET="$(openssl rand -hex 32)" \
+  -e FIRST_ROOT_ADMIN_EMAIL=smoke-admin@smoke.invalid \
+  -e FIRST_ROOT_ADMIN_USERNAME=smoke-admin \
+  -e FIRST_ROOT_ADMIN_PASSWORD="$(openssl rand -hex 16)" \
   -e PORT="$PORT" \
   -e AUTO_START_SCHEDULER=false \
   "$IMAGE" > /dev/null

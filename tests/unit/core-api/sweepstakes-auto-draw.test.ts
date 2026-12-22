@@ -43,13 +43,13 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
 }
 
 describe('SweepstakesAutoDrawScheduler', () => {
-  it('asks for the Sweepstakes whose covered slot locked within the last five minutes, and queues one job each, none more while they wait (#3078)', async () => {
+  it('asks for the undrawn Sweepstakes whose covered slot has locked by now, however long ago, and queues one job each, none more while they wait (#3078, #3107)', async () => {
     const draws = autoDraws(['contest-1', 'contest-2'], async () => ({ outcome: 'drawn', sportEvent: EVENT }));
 
     await draws.scheduler.runSweep();
     await draws.scheduler.runSweep();
 
-    expect(draws.findSweepstakesDueForDraw).toHaveBeenCalledWith({ lockedAfter: new Date(NOW.getTime() - 5 * 60_000), now: NOW });
+    expect(draws.findSweepstakesDueForDraw).toHaveBeenCalledWith(NOW);
     expect(draws.drawJobs().map((row) => row.payload)).toEqual([{ contestId: 'contest-1' }, { contestId: 'contest-2' }]);
   });
 
@@ -77,7 +77,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
     }
   });
 
-  it('reads the real clock when given none, asking for locks passed in the five minutes up to now', async () => {
+  it('reads the real clock when given none, asking for locks passed by now', async () => {
     const findSweepstakesDueForDraw = mockFn<ContestRepository['findSweepstakesDueForDraw']>(async () => []);
     const scheduler = runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ sweeps, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
@@ -89,9 +89,8 @@ describe('SweepstakesAutoDrawScheduler', () => {
 
     await scheduler.runSweep();
 
-    const [{ lockedAfter, now }] = expectDefined(findSweepstakesDueForDraw.mock.calls[0]);
+    const [now] = expectDefined(findSweepstakesDueForDraw.mock.calls[0]);
     expect(now.getTime()).toBeGreaterThanOrEqual(before);
-    expect(now.getTime() - lockedAfter.getTime()).toBe(5 * 60_000);
   });
 
   it('queues nothing when no Sweepstakes is due', async () => {

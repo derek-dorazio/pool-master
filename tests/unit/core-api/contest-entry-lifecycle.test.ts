@@ -54,11 +54,12 @@ function capturingMail(): MailDeliveryProvider & { sent: Array<{ to: string; sub
   const sent: Array<{ to: string; subject: string; text: string }> = [];
   return {
     sent,
+    providerName: 'smtp',
     send: async (message) => {
       sent.push({ to: message.to, subject: message.subject, text: message.text });
-      return { messageId: `message-${sent.length}` };
+      return { provider: 'smtp', messageId: `message-${sent.length}` };
     },
-  } as MailDeliveryProvider & { sent: typeof sent };
+  };
 }
 
 describe('ContestService entries — entering a contest', () => {
