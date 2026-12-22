@@ -199,20 +199,21 @@ describe('PUT /api/v1/events/{eventId}/bracket', () => {
       .resolves.toEqual({ tiebreakerGameId: null, tiebreakerGameChosenByUserId: null });
   });
 
-  it('costs a fixed number of statements more for each match a reload keeps in place: holding two costs twice what holding one adds (#3500)', async () => {
+  it('costs a fixed number of statements more for each match a reload keeps in place: the third held match adds what the second did (#3500)', async () => {
     const counts = [];
-    for (const held of [0, 1, 2]) {
-      const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 6, rounds: 1 });
-      await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 3 }, startsAt));
-      for (const matchNumber of [1, 2].slice(0, held)) {
+    for (const held of [0, 1, 2, 3]) {
+      const { event, field, startsAt, rootAdmin } = await draftEvent({ teams: 10, rounds: 1 });
+      await loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 5 }, startsAt));
+      for (const matchNumber of [1, 2, 3].slice(0, held)) {
         await getPrisma().adminOverride.create({ data: { fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', note: 'Held', enteredAt: new Date(), enteredByUserId: rootAdmin.user.id, sportEventRoundMatchGameId: (await gameOf(event.id, matchNumber)).id } });
       }
-      const { statements } = await recordStatements(() => loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 3 }, startsAt)));
+      const { statements } = await recordStatements(() => loadBracket(event.id, rootAdmin, roundsOfGames(field, { rounds: 1, games: 5 }, startsAt)));
       counts.push(statements.length);
     }
-    const [none = 0, one = 0, two = 0] = counts;
+    // Holding any match adds a fixed few statements (the links cleared, the dropped overrides and slots); each held match then adds the same.
+    const [none = 0, one = 0, two = 0, three = 0] = counts;
     expect(one).toBeGreaterThan(none);
-    expect(two - one).toBe(one - none);
+    expect(three - two).toBe(two - one);
   });
 
   it("deletes an event whose Games and side results carry overrides, removing the overrides first as the named step, though their keys refuse a delete (#3500)", async () => {
@@ -226,9 +227,9 @@ describe('PUT /api/v1/events/{eventId}/bracket', () => {
     ] });
     await expect(getPrisma().sportEventRoundMatchGame.delete({ where: { id: game.id } })).rejects.toThrow();
 
-    const deleted = await getApp().inject({ method: 'DELETE', url: `/api/v1/events/${event.id}`, headers: rootAdmin.headers });
+    const deleted = await getApp().inject({ method: 'DELETE', url: `/api/v1/events/${event.id}`, headers: { authorization: `Bearer ${rootAdmin.accessToken}` } });
 
-    expect(deleted.statusCode).toBe(204);
+    expect([deleted.statusCode, deleted.body]).toEqual([204, '']);
     await expect(getPrisma().adminOverride.count({ where: { OR: [{ sportEventRoundMatchGameId: game.id }, { sportEventRoundMatchGameSideResultId: side.id }] } })).resolves.toBe(0);
   });
 });

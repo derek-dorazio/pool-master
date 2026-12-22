@@ -176,13 +176,13 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    */
   async overridesOnGames(gameIds: readonly string[]): Promise<AdminOverrideRecord[]> {
     if (gameIds.length === 0) return [];
-    const rows = await this.prisma.adminOverride.findMany({
-      where: { OR: [{ sportEventRoundMatchGameId: { in: [...gameIds] } }, { sideResult: { sportEventRoundMatchGameId: { in: [...gameIds] } } }] },
-      select: RECORD_SELECT,
-      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
-      relationLoadStrategy: 'join',
-    });
-    return rows.map(toRecord);
+    // Two reads, each by its own index: an OR across the side result join reads the table whole.
+    const read = (where: Prisma.AdminOverrideWhereInput) => this.prisma.adminOverride.findMany({ where, select: RECORD_SELECT, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }], relationLoadStrategy: 'join' });
+    const [onGames, onSides] = await Promise.all([
+      read({ sportEventRoundMatchGameId: { in: [...gameIds] } }),
+      read({ sideResult: { sportEventRoundMatchGameId: { in: [...gameIds] } } }),
+    ]);
+    return [...onGames, ...onSides].sort((a, b) => a.enteredAt.getTime() - b.enteredAt.getTime() || a.id.localeCompare(b.id)).map(toRecord);
   }
 
   /**

@@ -808,7 +808,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
     return [
       // The overrides of its Games, their sides and its field rows before those rows (#3499, #3500):
       // their keys refuse a delete that leaves them.
-      this.prisma.adminOverride.deleteMany({ where: { OR: [{ game: { sportEventId: id } }, { sideResult: { game: { sportEventId: id } } }, { fieldRow: { sportEventId: id } }] } }),
+      // One delete per subject, each by its own index: an OR across the three joins reads the table whole.
+      this.prisma.adminOverride.deleteMany({ where: { game: { sportEventId: id } } }),
+      this.prisma.adminOverride.deleteMany({ where: { sideResult: { game: { sportEventId: id } } } }),
+      this.prisma.adminOverride.deleteMany({ where: { fieldRow: { sportEventId: id } } }),
       // The bracket first: its matches name field rows and rounds.
       this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId: id } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: field }),

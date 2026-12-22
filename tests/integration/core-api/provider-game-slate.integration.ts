@@ -521,13 +521,18 @@ describe('Provider game slate (#1728)', () => {
       const other = game('g2', 'Packers', 'Vikings', 3);
       const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
       await sync([untimed, other]);
-      const gameOf = (externalGameId: string) => getPrisma().sportEventRoundMatchGame.findFirst({
-        where: { sportEventId: event.id, providerMappings: { some: { externalId: externalGameId } } },
-        select: { id: true, scheduledDate: true },
-      });
+      /** The Game the feed's id names, with its match's kickoff, as the week's screens read it. */
+      const gameOf = async (externalGameId: string) => {
+        const row = await getPrisma().sportEventRoundMatchGame.findFirst({
+          where: { sportEventId: event.id, providerMappings: { some: { externalId: externalGameId } } },
+          select: { id: true, match: { select: { scheduledDate: true } } },
+        });
+        return row === null ? null : { id: row.id, scheduledDate: row.match.scheduledDate };
+      };
       const held = expectDefined(await gameOf('g1'));
       const entry = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${held.id}/kickoff`, headers: admin.headers, payload: { kickoff: entered.toISOString(), note: 'The league published it.' } });
       expect(entry.statusCode).toBe(200);
+      expect(await gameOf('g1')).toEqual({ id: held.id, scheduledDate: entered });
       const overrides = async () => (await getPrisma().adminOverride.findMany({
         where: { fact: AdminOverrideFact.GAME_KICKOFF, enteredByUserId: admin.user.id },
         select: { sportEventRoundMatchGameId: true, kind: true, status: true, closeReason: true },
