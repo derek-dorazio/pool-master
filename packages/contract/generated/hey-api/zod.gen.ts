@@ -34894,6 +34894,7 @@ export const zFindingsListResponse = z.object({
                     'GAME_KICKOFF',
                     'GAME_PERIOD_SCORES',
                     'GAME_SIDE_SCORE',
+                    'STROKE_PLAY_ROUND',
                     'FIELD_ROW_RANKING',
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',

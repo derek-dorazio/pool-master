@@ -646,6 +646,13 @@ export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(
 export const viaFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK));
 
 /**
+ * A score sync's write as the score publisher runs it: inside the batch's one unit of work, where a
+ * golf round write takes its event's lock before it reads the standing round overrides (#3501).
+ * For a test that calls `persistRoundUpdatesForSportEvent` itself.
+ */
+export const viaScoreSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK));
+
+/**
  * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
  * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
  * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it
@@ -658,7 +665,7 @@ function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): S
     ...services,
     sportEvents: calledVia(services.sportEvents, { importProviderSeason: viaJobHandler, keepProviderEventsCurrent: viaJobHandler, tellSettledStart: viaJobHandler, autoReleaseEvent: viaJobHandler }),
     matchResults: calledVia(services.matchResults, { recordResult: viaJobHandler }),
-    strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
+    strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),
     // A seat write runs in its route's unit of work, and a seated field follows its seats in the

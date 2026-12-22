@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { FieldSideResult } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
@@ -34,7 +34,10 @@ function entry({ isTest = false, stored = true }: { isTest?: boolean; stored?: b
     else results[index] = after;
   });
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; note: string }> = [];
+  // Each step in order: the event's lock, and each read of the round, so a test can see the lock comes first.
+  const steps: string[] = [];
   const overrides = {
+    lockScope: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.sportEventId}`); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => null,
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(AdminOverrideFact.STROKE_PLAY_ROUND) }); },
     closeByAdmin: async (_id: string, _close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => true,
@@ -42,12 +45,12 @@ function entry({ isTest = false, stored = true }: { isTest?: boolean; stored?: b
   const golfRoundEntry = new GolfRoundEntry({
     sportEvents: { isTestEvent: async () => isTest },
     rounds: { updateRoundScore },
-    fieldGames: { findResults: async () => results },
+    fieldGames: { findResults: async () => { steps.push('read rounds'); return results; } },
     overrides,
     entries: new AdminOverrideEntries({ overrides }),
     now: () => NOW,
   });
-  return { golfRoundEntry, updateRoundScore, opened, results };
+  return { golfRoundEntry, updateRoundScore, opened, results, steps };
 }
 
 describe('GolfRoundEntry', () => {
@@ -58,6 +61,15 @@ describe('GolfRoundEntry', () => {
 
     expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { kind: 'ADMIN', userId: 'admin-1', note: NOTE });
     expect(opened).toEqual([expect.objectContaining({ subject: { fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: 'side-result-1' }, kind: AdminOverrideKind.CORRECTION, enteredByUserId: 'admin-1', note: NOTE })]);
+  });
+
+  it('takes the event\'s lock before it reads the golfer\'s round on a synced event, so the score sync\'s write never comes between the read and the entry', async () => {
+    const { golfRoundEntry, steps } = entry();
+
+    await golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE });
+
+    expect(steps[0]).toBe(`lock SPORT_EVENT ${EVENT_ID}`);
+    expect(steps.slice(1)).toEqual(['read rounds', 'read rounds']);
   });
 
   it('opens a FILL override on the side result the write makes for a round the feed never sent', async () => {

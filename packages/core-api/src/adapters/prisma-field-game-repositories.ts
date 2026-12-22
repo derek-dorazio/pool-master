@@ -9,7 +9,7 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { CalledOffRound, FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideStatus, HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
@@ -213,8 +213,9 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
 
 /**
  * Every round's new sides, then its named side results deleted and inserted again, except a side result
- * an override holds (#3500): its key refuses the delete, so it is written in place, its score left as
- * stored while a final-score override stands on it. Three statements with none held; with any, one
+ * an override holds (#3500): its key refuses the delete, so it is written in place with the values sent.
+ * Whether the feed's value is written over an override is the writer's decision (`decideAutoWrite`,
+ * #3284), never this adapter's. Three statements with none held; with any, one
  * read of the held rows and one more per held row.
  */
 async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyArray<{ match: FieldMatch; game: FieldGameWrite }>, now: Date): Promise<void> {
@@ -257,15 +258,16 @@ async function writeSideResults(tx: Tx, sportEventId: string, rounds: ReadonlyAr
   const heldResults = results.filter((result) => !insertedSides.has(result.sideId));
   const held = await tx.sportEventRoundMatchGameSideResult.findMany({
     where: { sportEventRoundMatchGameId: { in: heldResults.map(({ match }) => match.gameId) }, sportEventRoundMatchSideId: { in: heldResults.map((result) => result.sideId) } },
-    select: { id: true, sportEventRoundMatchSideId: true, adminOverrides: { where: { fact: AdminOverrideFact.GAME_SIDE_SCORE, status: { not: AdminOverrideStatus.CLOSED } }, select: { id: true } } },
+    select: { id: true, sportEventRoundMatchSideId: true },
   });
   // A field round's match has one Game, so a side has one result in it: the side's id is the key.
   const heldBySide = new Map(held.map((row) => [row.sportEventRoundMatchSideId, row]));
   for (const result of heldResults) {
     const row = heldBySide.get(result.sideId);
     if (row === undefined) continue;
-    const { score, ...rest } = columnsOf(result.side);
-    // A side result an override holds, a few at most, each written in place.
-    await updateSideResult(tx, row.id, row.adminOverrides.length > 0 ? rest : { score, ...rest });
+    // A side result an override holds, a few at most, each written in place with what the writer
+    // sent: the writer decided the round against its override (`decideAutoWrite`) and sends only a
+    // round that decision writes.
+    await updateSideResult(tx, row.id, columnsOf(result.side));
   }
 }

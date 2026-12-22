@@ -410,7 +410,7 @@ describe('StrokePlayResultService — provider sync', () => {
   /** A feed's round 1 for Ana, then a root admin's override standing on it with her round as the admin left it (#3284). */
   async function overriddenRoundSetup(kind: AdminOverrideKind, admin: { strokes: number; scoreToPar: number }) {
     const standing: StandingAdminOverride[] = [];
-    const sync = await syncSetup({ standingOverridesOn: (_subject, ids) => Promise.resolve(standing.filter((each) => ids.includes(each.subjectId))) });
+    const sync = await syncSetup({ standingOverridesToWrite: (_scope, facts) => Promise.resolve(standing.filter((each) => facts.includes(each.fact))) });
     await sync.store.addRounds(sync.event.id, fourRounds);
     await sync.service.persistRoundUpdatesForSportEvent(sync.event.id, [update('ext-ana', 1, -2)], ProviderCode.BALLDONTLIE);
     const side = expectDefined(sync.store.fieldSideRows.find((each) => each.sportEventParticipantId === sync.anaEntry.id && each.roundNumber === 1));

@@ -22,7 +22,7 @@
 
 import { type ProviderCode,
   AdminOverrideFact,
-  AdminOverrideSubject,
+  type StandingAdminOverride,
   compareScores,
   GameSideStatus,
   latestParticipantRound,
@@ -64,6 +64,7 @@ import type { ScoringFamilyEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../../admin-overrides/fact-policies';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 
 export class StrokePlayResultError extends Error {
@@ -143,7 +144,7 @@ export interface StrokePlayResultServiceDeps {
   mappings: ParticipantProviderMappingRepository;
   fieldGames: FieldGameRepository;
   /** The standing overrides of the rounds a feed write meets (#3284): read once per write. */
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesOn'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /**
    * Whether an event of this sport keeps golf round scores, by its sport's scoring family. The
    * admin corrections refuse any other event rather than write golf results onto it.
@@ -334,6 +335,10 @@ export class StrokePlayResultService {
     // repeats it on every tick after; only its first call is news.
     const feedFinal = (final || cancelled) && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
     if (writes.length === 0 && !feedFinal && !cancelled) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], overrideFlags: [], closedOverrideIds: [] };
+    // The feed's write reads the rounds' standing overrides before the stored rounds, under the event's lock in the
+    // batch's unit of work (#3501): no root admin's entry comes between this read, the stored
+    // rounds read next, and the write. One read, however many golfers.
+    const standingRounds = feed === undefined ? [] : await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.STROKE_PLAY_ROUND], { sportEventId });
     const [stored, standings] = await Promise.all([
       this.deps.fieldGames.findResults(sportEventId),
       this.deps.fieldGames.findStandings(sportEventId),
@@ -341,7 +346,7 @@ export class StrokePlayResultService {
     const storedByKey = new Map(stored.map((result) => [roundKey(result.sportEventParticipantId, result.roundNumber), result]));
 
     const sideWrites = writes.map((write) => ({ write, side: sideWriteOf(write), before: storedByKey.get(roundKey(write.sportEventParticipantId, write.round.roundNumber)) }));
-    const decided = feed === undefined ? NO_OVERRIDES_MET : await this.decideOverriddenRounds(sideWrites, feed.providerCode);
+    const decided = feed === undefined ? NO_OVERRIDES_MET : this.decideOverriddenRounds(sideWrites, standingRounds, feed.providerCode);
     const planned = sideWrites.filter(({ before }) => before === undefined || !decided.heldOut.has(before.sideResultId)).map(({ write, side, before }) => (
       { write, side, before, disposition: before === undefined ? 'CREATED' as const : sameSide(before, side) ? 'UNCHANGED' as const : 'UPDATED' as const }
     ));
@@ -425,13 +430,11 @@ export class StrokePlayResultService {
   /**
    * The feed's rounds that a root admin's override stands on (#3284; rules/domain-model-conventions-rules.md
    * §17 *A fed value and an admin's override*), each decided by `decideAutoWrite` against the round as
-   * stored: the standing overrides of the stored rounds in one read. A round the decision keeps, or
+   * stored: `standing` is the event's standing round overrides, read under its lock. A round the decision keeps, or
    * whose override closes as agreed, is held out of the write; what each decision does to its
    * override rides the write, and its flag and change row go back to the publisher.
    */
-  private async decideOverriddenRounds(writes: ReadonlyArray<{ write: RoundWrite & { participantExternalId?: string }; side: FieldSideWrite; before: FieldSideResult | undefined }>, providerCode: ProviderCode): Promise<OverridesMet> {
-    const stored = writes.flatMap(({ before }) => (before === undefined ? [] : [before.sideResultId]));
-    const standing = (await this.deps.overrides.standingOverridesOn(AdminOverrideSubject.GAME_SIDE, stored)).filter((override) => override.fact === AdminOverrideFact.STROKE_PLAY_ROUND);
+  private decideOverriddenRounds(writes: ReadonlyArray<{ write: RoundWrite & { participantExternalId?: string }; side: FieldSideWrite; before: FieldSideResult | undefined }>, standing: readonly StandingAdminOverride[], providerCode: ProviderCode): OverridesMet {
     if (standing.length === 0) return NO_OVERRIDES_MET;
     const met: OverridesMet = { heldOut: new Set(), effects: [], flags: [], rows: [] };
     for (const { write, side, before } of writes) {

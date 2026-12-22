@@ -26,7 +26,7 @@ export interface GolfRoundEntryDeps {
   /** The golfer's round as it stands before the entry, and its side result after. */
   fieldGames: Pick<FieldGameRepository, 'findResults'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
-  entries: Pick<AdminOverrideEntries, 'record'>;
+  entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -44,6 +44,8 @@ export class GolfRoundEntry {
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round entered on a synced event needs a note saying why.');
     if (source.kind === 'TEST_DATA') return this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);
 
+    // The event's lock first, before the round is read (#3501): the score sync's write waits for the entry, or the entry for it.
+    const lock = await this.deps.entries.lockFor([AdminOverrideFact.STROKE_PLAY_ROUND], { sportEventId });
     const resultOf = async () => (await this.deps.fieldGames.findResults(sportEventId))
       .find((result) => result.sportEventParticipantId === sportEventParticipantId && result.roundNumber === roundNumber);
     const before = await resultOf();
@@ -71,7 +73,7 @@ export class GolfRoundEntry {
     // a row an override holds keeps its id), and the write makes one where the golfer had none.
     const sideResultId = (await resultOf())?.sideResultId;
     if (sideResultId === undefined) throw new Error(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId} after it was saved.`);
-    await this.deps.entries.record(adminOverrideKeyOf({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: sideResultId }), decision, source, this.deps.now());
+    await this.deps.entries.record(lock, adminOverrideKeyOf({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: sideResultId }), decision, source, this.deps.now());
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a golfer\'s round on a synced event; the feed leaves it to the admin');
   }
 }

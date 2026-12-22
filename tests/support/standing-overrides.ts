@@ -55,4 +55,4 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
 }
 
 /** An override store with no standing override on anything: a write decides as with no admin entry. */
-export const NO_STANDING_OVERRIDES: Pick<AdminOverrideRepository, 'standingOverridesOn'> = { standingOverridesOn: () => Promise.resolve([]) };
+export const NO_STANDING_OVERRIDES: Pick<AdminOverrideRepository, 'standingOverridesToWrite'> = { standingOverridesToWrite: () => Promise.resolve([]) };
