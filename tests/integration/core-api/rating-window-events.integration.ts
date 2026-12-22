@@ -381,7 +381,7 @@ describe('the events sync\'s rating-window events', () => {
     expect(event.status).toBe(SportEventStatus.DRAFT);
     const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, event.sportLeagueSeasonId);
     expect(unfilled.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
-    const overdue = await new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId }], now: NOW });
+    const overdue = await new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId ?? '' }], now: NOW });
     expect(overdue.filter((game) => game.sportEventId === sportEventId)).toEqual([]);
     // Nothing a member sees: no email, and no job but the rating's own follow-ups of a completed slot.
     expect(await getPrisma().emailMessage.count()).toBe(emailsBefore);

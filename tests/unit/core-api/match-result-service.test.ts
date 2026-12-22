@@ -473,10 +473,27 @@ describe('MatchResultService.recordResult', () => {
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 9 }, homeWins)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses (409 SPORT_EVENT_NOT_RELEASED) a draft, whose pairings can still change', async () => {
+  it('refuses (409 SPORT_EVENT_NOT_RELEASED) a draft bracket, whose pairings can still change', async () => {
     const { service, event } = await setup({ status: SportEventStatus.DRAFT });
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+  });
+
+  it('writes the feed\'s result on a draft week of games, whose pairings are the feed\'s own games, while an admin\'s entry on it is still refused (409 SPORT_EVENT_NOT_RELEASED) (#3278)', async () => {
+    const { service, event } = await week();
+    event.status = SportEventStatus.DRAFT;
+    event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, slotKind: SlotKind.WEEK }));
+
+    const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
+
+    expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 80, awayScore: 70 });
+    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 2 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+  });
+
+  it('refuses (422 EVENT_SYNC_KIND_UNAVAILABLE) the feed\'s result on an event that takes no scores now, such as a cancelled one (#3278)', async () => {
+    const { service, event } = await setup({ status: SportEventStatus.CANCELLED });
+
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 });
   });
 
   it('refuses (422 SPORT_EVENT_NOT_BRACKET) an event whose sport is not played as a bracket, and 404 EVENT_NOT_FOUND an unknown event', async () => {
