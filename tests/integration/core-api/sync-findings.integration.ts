@@ -573,7 +573,7 @@ describe('the sync findings table, edge cases', () => {
     await expect(repository.setStatus(finding.id, { ...change, changedByUserId: randomUUID() })).rejects.toMatchObject({ code: 'P2003' });
   });
 
-  it('moves a finding from the status the admin saw, and leaves one the sync moved since as the sync left it, answering null (#3022)', async () => {
+  it('PrismaProviderSyncFindingRepository.setStatus [leaves-others]: moves a finding from the status the admin saw, and leaves one the sync moved since as the sync left it, answering null (#3022)', async () => {
     const league = await golfLeague();
     const provider = await balldontlie();
     const repository = new PrismaProviderSyncFindingRepository(getPrisma());
