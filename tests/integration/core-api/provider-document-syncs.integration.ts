@@ -11,6 +11,7 @@ import { buildProviderAdapters } from '../../../packages/core-api/src/modules/in
 import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
 import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { recordStatements, statementCounts } from '../statement-log';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
@@ -863,6 +864,16 @@ describe('what started the jobs a root admin\'s request queues (#3152)', () => {
   });
 });
 
+/**
+ * What stating a Season's schedule adds to an events sync (#2644): the Season's lock and its state's
+ * read, the standing-override read, and the write of its state.
+ */
+const PINNED_SCHEDULE_STATEMENTS = new Map<string, number>([
+  ['SELECT admin_overrides', 1],
+  ['SELECT sport_league_seasons', 2],
+  ['UPDATE sport_league_seasons', 1],
+]);
+
 describe('a Season\'s schedule its EVENTS document states (#2644)', () => {
   /** The league's Season's stated schedule, its standing and closed overrides of it, and their findings. */
   async function scheduleOf(league: { sportLeagueId: string; sportLeagueSeasonId: string }) {
@@ -899,6 +910,30 @@ describe('a Season\'s schedule its EVENTS document states (#2644)', () => {
     expect([unsaid.scheduleState, complete.scheduleState, (await scheduleOf(league)).scheduleState]).toEqual([null, SeasonScheduleState.COMPLETE, SeasonScheduleState.INCOMPLETE]);
     expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SEASON_SCHEDULE_STATE_FED']);
     expect((await scheduleOf(league)).overrides).toEqual([]);
+  });
+
+  it('[by-sync] adds to the events sync only its Season\'s lock, its standing-override read and its one write, however many events the document lists', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    /** What a load of `events` tournaments sends to the Season and override tables, for a document that states `scheduleState` or says nothing. */
+    const scheduleStatements = async (events: number, scheduleState?: SeasonScheduleState) => {
+      const providerLeague = await documentLeague(admin.headers);
+      await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
+      const { events: document } = tournamentDocuments(providerLeague.code, 'open', 'open');
+      const listed = Array.from({ length: events }, (_unused, index) => ({ ...document.events[0], externalId: `open-${String(index)}`, name: `Open ${String(index)}` }));
+      const { statements } = await recordStatements(() => load({ ...document, events: listed, ...(scheduleState !== undefined && { scheduleState }) }, admin.headers));
+      return new Map(statementCounts(statements).filter(([target]) => / (sport_league_seasons|admin_overrides)$/.test(target)));
+    };
+    /** What stating the schedule added to the same load, per verb and table. */
+    const added = async (events: number) => {
+      const [stated, unsaid] = [await scheduleStatements(events, SeasonScheduleState.COMPLETE), await scheduleStatements(events)];
+      return new Map([...stated].map(([target, count]) => [target, count - (unsaid.get(target) ?? 0)] as const).filter(([, count]) => count !== 0));
+    };
+
+    const [one, three] = [await added(1), await added(3)];
+
+    // No more for more events: the Season's lock and reads, then the write of its state.
+    expect(three).toEqual(one);
+    expect(one).toEqual(PINNED_SCHEDULE_STATEMENTS);
   });
 
   it('closes a root admin\'s COMPLETE as stated when the document agrees, and replaces one the document says is INCOMPLETE, raising ADMIN_FILL_REPLACED about it with no event', async () => {
