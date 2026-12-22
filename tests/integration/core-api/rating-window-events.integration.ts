@@ -46,6 +46,7 @@ import { timed } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
 import { fakeLogger } from '../../support/fake-logger';
 import type { FastifyBaseLogger } from 'fastify';
+import { expectSecondRunWritesNothing } from '../run-twice';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -398,6 +399,18 @@ describe('the events sync\'s rating-window events', () => {
       .filter((game) => game.sportEventId === sportEventId && gameOverdueExpectedEnd(game, TYPICAL_GAME_MINUTES, now) !== null);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS - MINUTE))).toEqual([]);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS + MINUTE))).toHaveLength(3);
+  });
+
+  it('[run-twice] the scores read a late load queues, run again on the week its first run completed, writes nothing (#3278)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const games = busyWeekOf(week);
+    const { sportEventId } = await busyWeekEvent(games);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+    await providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
+    const finals = [{ game: games[0], scores: [101, 99] as const }, { game: games[1], scores: [88, 90] as const }, { game: games[2], scores: [95, 97] as const }];
+    await publishFinals(sportEventId, finals);
+
+    await expectSecondRunWritesNothing(() => publishFinals(sportEventId, finals));
   });
 
   it('keeps a draft week\'s finished Games and their final scores when the feed adds a game to it, adding the game as a new mapped match (#3265)', async () => {
