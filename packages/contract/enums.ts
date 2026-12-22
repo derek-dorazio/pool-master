@@ -4143,7 +4143,7 @@ export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof Ad
 export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME]: 0,
   [AdminOverrideSubject.GAME_SIDE]: 1,
-  [AdminOverrideSubject.FIELD_ROW]: 3,
+  [AdminOverrideSubject.FIELD_ROW]: 2,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

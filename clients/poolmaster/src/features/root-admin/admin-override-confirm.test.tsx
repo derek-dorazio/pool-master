@@ -122,7 +122,9 @@ describe('AdminOverrideConfirm', () => {
     [{ fact: 'FIELD_ROW_SEED' as const, seedNumber: 4 }, { fact: 'FIELD_ROW_SEED' as const, seedNumber: 1 }, 'Your value 4 is written back over the feed\'s 1 as a correction'],
     [{ fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 25 }, { fact: 'FIELD_ROW_ODDS_TO_WIN' as const, oddsToWin: 40 }, 'Your value 25 is written back over the feed\'s 40 as a correction'],
     [{ fact: 'FIELD_ROW_STATUS' as const, status: 'ACTIVE' as const }, { fact: 'FIELD_ROW_STATUS' as const, status: 'WITHDRAWN' as const }, 'Your value Active is written back over the feed\'s Withdrawn as a correction'],
-  ])('shows an Event Field row\'s %o in its own words when it is put back over the feed\'s', async (valueBecomes, replaces, sentence) => {
+  // Wording only: the API offers putting a value back for the status alone (ranking, seed and odds
+  // are fills, never corrected), but every fact's value is worded the same way wherever it shows.
+  ])('words an Event Field row\'s %o as itself in a consequence that names it (status is the one put back for real)', async (valueBecomes, replaces, sentence) => {
     const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes, replaces, automaticResettle: null };
     mocks.getAdminOverride.mockResolvedValue({
       data: override({ fact: valueBecomes.fact, where: { subject: 'FIELD_ROW', sportEventId: 'event-1', sportEventParticipantId: 'row-1' }, value: null, status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: valueBecomes, actions: [putBack] }),
