@@ -284,4 +284,30 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
     await expect(asWriteRoute(() => reader().holdStatsProviderOf(nfl.id))).resolves.toBeUndefined();
     await first.release();
   });
+
+  it('makes a box scores turn-off through the API wait for a Clutch Card being created, then refuse it (409 PROVIDER_SWITCH_NOT_READY, CLUTCH_CARD_RUNNING) and leave the sync', async () => {
+    await setProviderPlayerStats(true);
+    const own = await league({ scoring: true, playerTiers: true });
+    const { sportEventId, leagueId } = await eventAndLeague(own);
+    const rootAdmin = await createTestUser({ displayName: 'Box Scores Switcher Waiting', isRootAdmin: true });
+    // The create's own read, holding the league as it does, in a transaction still open.
+    const create = holdTransaction(getAppPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${own}::uuid FOR SHARE`;
+    });
+    const pid = await create.ready;
+
+    const turnOff = getApp().inject({ method: 'PUT', url: `/api/v1/sport-leagues/${own}/sync-providers`, headers: rootAdmin.headers, payload: { syncKinds: ['BOX_SCORES'], providerLeagueId: null } });
+    await waitUntilBlockedBy(getPrisma(), pid);
+    await create.release(async (tx) => tx.contest.create({
+      data: { leagueId, name: 'Created while the switch waited', contestType: ContestType.CLUTCH_CARD, status: ContestStatus.DRAFT, ...(await contestOnEvents(getPrisma(), [sportEventId])) },
+      select: { id: true },
+    }));
+
+    const response = await turnOff;
+    const { error } = zErrorEnvelope.parse(response.json());
+    expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
+    expect(error.message).toContain('CLUTCH_CARD_RUNNING');
+    expect(error.message).toContain('Created while the switch waited');
+    expect(await getPrisma().sportLeagueSyncProvider.count({ where: { sportLeagueId: own, syncKind: 'BOX_SCORES' } })).toBe(1);
+  });
 });
