@@ -199,7 +199,7 @@ const SyncProviderChangeRankedContestDtoSchema = z.object({
 }).describe('A ranked pick\'em contest not yet final that a provider change would leave waiting for a poll that never comes.');
 
 /** A Clutch Card not yet final that a change would leave with no player stats, ratings or tiers (#3536). */
-export const StrandedClutchCardDtoSchema = z.object({
+const StrandedClutchCardDtoSchema = z.object({
   contestId: z.uuid().describe('The contest (ContestDto id).'),
   name: z.string().describe('Its name.'),
 }).describe('A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.');
