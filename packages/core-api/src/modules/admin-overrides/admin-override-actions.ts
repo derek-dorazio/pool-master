@@ -18,10 +18,12 @@ import {
   AdminOverrideKind,
   AdminOverrideRemoval,
   eventFeedRef,
+  eventLocationOf,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   type AdminOverrideConsequence,
   type AdminOverrideFactAt,
+  type AdminOverrideLocation,
   type AdminOverrideRecord,
   type AdminOverrideRemovalConsequence,
   type AdminOverrideStoredValue,
@@ -188,6 +190,7 @@ export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFact
     [AdminOverrideFact.FIELD_ROW_SEED]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], reads[AdminOverrideFact.FIELD_ROW_SEED]),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], reads[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
     [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], reads[AdminOverrideFact.FIELD_ROW_STATUS]),
+    [AdminOverrideFact.SEASON_SCHEDULE_STATE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE], reads[AdminOverrideFact.SEASON_SCHEDULE_STATE]),
   };
 }
 
@@ -201,6 +204,7 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredF
     [AdminOverrideFact.FIELD_ROW_SEED]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], accesses[AdminOverrideFact.FIELD_ROW_SEED]),
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
     [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], accesses[AdminOverrideFact.FIELD_ROW_STATUS]),
+    [AdminOverrideFact.SEASON_SCHEDULE_STATE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE], accesses[AdminOverrideFact.SEASON_SCHEDULE_STATE]),
   };
 }
 
@@ -225,11 +229,12 @@ export interface StandingAdminOverrideView {
   value: AdminOverrideStoredValue | null;
 }
 
-/** What an action answers: the override it acted on, its event to re-read by, and what it did. */
+/** What an action answers: the override it acted on, where its value is (to re-read by), and what it did. */
 export interface AdminOverrideActionResult {
   adminOverrideId: string;
   fact: AdminOverrideFact;
-  sportEventId: string;
+  /** Where its value is: its event's row, or its Season (#2644). */
+  where: AdminOverrideLocation;
   consequence: AdminOverrideConsequence;
   /** The automatic Re-settle the change left waiting, and when it is due; null where the action wrote no change to a settled result. */
   resettleQueued: QueuedResettle | null;
@@ -300,7 +305,7 @@ export class AdminOverrideActions {
         await fact.write(override, null, { kind: 'ADMIN', userId: admin.userId, note: override.note }, at);
         break;
       case AdminOverrideRemoval.SYNCS_FEED:
-        await this.deps.sync.syncSportEvent(override.where.sportEventId, feedOf(fact, override).syncKinds, admin.userId, admin.email);
+        await this.deps.sync.syncSportEvent(syncedEventOf(override), feedOf(fact, override).syncKinds, admin.userId, admin.email);
         break;
       case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
         // Written once the override has closed, so the feed's value meets no standing override.
@@ -396,10 +401,13 @@ export class AdminOverrideActions {
     const action = ProviderSyncFindingAction.REMOVE_OVERRIDE;
     if (override.kind === AdminOverrideKind.FILL) return { action, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle };
     const { feed } = storedFactAccessOf(this.deps.facts, override);
-    const event = await this.deps.events.findSyncState(override.where.sportEventId);
-    if (feed === null || event === null) return null;
+    // A fact no feed writes back (a Season's stated schedule, #2644) is only ever a fill, cleared above.
+    const atEvent = eventLocationOf(override.where);
+    if (feed === null || atEvent === null) return null;
+    const event = await this.deps.events.findSyncState(atEvent.sportEventId);
+    if (event === null) return null;
     // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
-    if ((await this.deps.sync.eventSyncCheckOf({ ...event, id: override.where.sportEventId }, feed.syncKinds)).runs) {
+    if ((await this.deps.sync.eventSyncCheckOf({ ...event, id: atEvent.sportEventId }, feed.syncKinds)).runs) {
       return { action, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: override.heldFeedValue, automaticResettle };
     }
     const provider = eventFeedRef(event, feed.syncKinds[0]);
@@ -459,6 +467,13 @@ function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction):
   return new AdminOverrideError(`Admin override ${override.id} does not offer ${action} now.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
 }
 
+/** The event whose sync brings a removed correction's feed value back: only an event's fact is synced back, so any other place is a mistake. */
+function syncedEventOf(override: AdminOverrideRecord): string {
+  const atEvent = eventLocationOf(override.where);
+  if (atEvent === null) throw new Error(`Admin override ${override.id} is not at an event, so no event sync brings its feed value back.`);
+  return atEvent.sportEventId;
+}
+
 function resultOf(override: AdminOverrideRecord, consequence: AdminOverrideConsequence, resettleQueued: QueuedResettle | null): AdminOverrideActionResult {
-  return { adminOverrideId: override.id, fact: override.fact, sportEventId: override.where.sportEventId, consequence, resettleQueued };
+  return { adminOverrideId: override.id, fact: override.fact, where: override.where, consequence, resettleQueued };
 }

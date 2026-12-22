@@ -1461,6 +1461,15 @@ status. A test event's own writes need no note and open no override. A player ro
 its team's row and is not entered (404 `EVENT_PARTICIPANT_NOT_FOUND`). Removing a status correction
 queues the event's field sync; removing a fill clears the value.
 
+**A Season's stated schedule (#2644).** Whether a Season's schedule is complete
+(`SportLeagueSeason.scheduleState`, `SEASON_SCHEDULE_STATE`) is a fact of the Season itself: its
+override is keyed by the Season (`sportLeagueSeasonId`, subject `SEASON`), the first subject with
+no event, so its `where` names the league and Season and an action on it queues no event sync. The
+fact is a fill only, and its lock is the Season's row (the EVENTS sync's scope for a Season fact).
+No licensed feed states it; a root admin states it complete through
+`setSportLeagueSeasonScheduleState`, and removing that fill clears it. An all-slots cup crowns only
+once its Season's schedule is complete.
+
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the
 match does not have yet is created. Two candidate matches map nothing until a later sync

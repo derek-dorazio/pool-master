@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -54,6 +54,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: number;
   /** A field row's status in its event. */
   [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
+  /** Whether a Season's schedule is complete (#2644). */
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: SeasonScheduleState;
 }
 
 /** One fact's policy, codec and equality. */
@@ -167,6 +169,21 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
   fromStored: (stored, overrideId) => readStored(z.enum(SportEventParticipantStatus), AdminOverrideFact.FIELD_ROW_STATUS, stored, overrideId),
 };
 
+/**
+ * Whether a Season's schedule is complete (#2644): written by the events sync from a provider that
+ * states it, a fill when a root admin enters it. The sync writes it at Season level, apart from its
+ * events' writes, so its lock is the Season's row. Any stated value is a full one.
+ */
+const seasonScheduleState: AdminOverrideFactPolicy<SeasonScheduleState> = {
+  policy: AdminOverridePolicy.FILL,
+  syncKind: ProviderSyncKind.EVENTS,
+  lockScope: AdminOverrideLockScope.SEASON,
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(z.enum(SeasonScheduleState), AdminOverrideFact.SEASON_SCHEDULE_STATE, stored, overrideId),
+};
+
 /** The one table: every enterable fact, exhaustively. */
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
@@ -177,6 +194,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   // Odds are a decimal (two places): the number, never its spelling.
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
   [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: seasonScheduleState,
 };
 
 /** The facts the syncs of these kinds write: a change of their provider reaches these facts' standing overrides (#3288). */
