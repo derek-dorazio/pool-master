@@ -18,7 +18,7 @@ import { type ProviderCode,
   type SportLeagueSyncIssueItem,
   compareEventNames } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
+import type { FindingsService } from '../ingestion/findings/findings-service';
 import type {
   ProviderSyncFindingLeagueCount,
   ProviderSyncFindingOpenCount,
@@ -31,7 +31,7 @@ export class SportLeagueOverviewService {
   constructor(private readonly deps: {
     reader: SportLeagueOverviewReader;
     /** The one count of findings needing action (#3303): a league's Issues number is its entry there, never counted here. */
-    findings: Pick<ProviderSyncFindingService, 'countNeedingAction'>;
+    findings: Pick<FindingsService, 'countNeedingAction'>;
     now: Clock;
   }) {}
 

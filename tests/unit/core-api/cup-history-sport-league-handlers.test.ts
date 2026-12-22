@@ -248,7 +248,7 @@ describe('sport league handlers', () => {
     })),
   } satisfies Partial<SportLeagueService>;
   const overviews = new SportLeagueOverviewService({
-    findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) },
+    findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) },
     reader: {
       readFacts: async () => ({
         leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true }],

@@ -4323,7 +4323,7 @@ export interface paths {
         };
         /**
          * Count sync findings that need an action
-         * @description The findings that need a root admin's action now, those listProviderSyncFindings marks needsAction (OPEN, ERROR or WARNING): the total is the Findings menu's count (#3308), and each sport league's share is its Issues number on the Sports page (#3303), so the two always agree. One read. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Findings rows that need a root admin's action now, those listFindings marks needsAction: the sync findings OPEN as an ERROR or WARNING, and the background jobs that failed for good and need a root admin (#3309). The total is the Findings menu's count (#3308), and each sport league's share is its Issues number on the Sports page (#3303), so they always agree; a failed job about no league counts in withoutSportLeague. One read. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["countProviderSyncFindings"];
         put?: never;
@@ -4448,6 +4448,26 @@ export interface paths {
          * @description An OPEN SLOT_NAME_UNMATCHED finding's fix, "link to existing" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no "create new": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, SLOT_NAME_PATTERN_TAKEN when the name already places a tournament, or SYNC_FINDING_STATUS_CHANGED when a sync moved the finding while the link was written (#3022). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["linkProviderSyncFindingSlot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ingestion/findings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Findings
+         * @description Every Findings row in one order (#3309): errors first, then warnings, then information only, each most recently seen first. A row is a sync finding with the actions it offers (as listProviderSyncFindings has it), or a background job of a type whose failure needs a root admin that failed for good and is still open, as its Activity row with Retry (retryActivityJob) and Close (closeActivityJob). A failed job leaves once it is run again, once a newer job of the same type and subject succeeds, or once it is closed. countProviderSyncFindings counts the rows marked needsAction. Nothing pages it. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        get: operations["listFindings"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4628,6 +4648,26 @@ export interface paths {
          * @description Queues a FAILED job again (#2432): due now, its tries reset so it gets the runner's automatic retries once more, with its own payload, trigger and starter unchanged. Its last error stays until its next try. Every job type may be run again, as the runner already re-runs a failed try with the same payload. The job answers as its Activity row; canRetry on a row says whether this route takes it. A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND. Who may call: ROOT_ADMIN. More than 20 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["retryActivityJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/activity/jobs/{jobId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a failed background job without running it again
+         * @description Closes a FAILED job (#3309): its failure is known and needs nothing more, so it leaves Findings. The job becomes CLOSED, which is final, and records the root admin who closed it and when; nothing runs. The job answers as its Activity row; canClose on a row says whether this route takes it. A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND. Who may call: ROOT_ADMIN. More than 20 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         */
+        post: operations["closeActivityJob"];
         delete?: never;
         options?: never;
         head?: never;
@@ -34741,15 +34781,17 @@ export interface components {
         };
         /** @description The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read. */
         ProviderSyncFindingCountsResponse: {
-            /** @description How many findings need a root admin's action now, across every sport league: those listProviderSyncFindings marks needsAction. */
+            /** @description How many Findings rows need a root admin's action now, across every sport league: those listFindings marks needsAction, the sync findings that do and every job that failed for good and needs a root admin (#3309). */
             needsAction: number;
-            /** @description Each sport league with at least one, by id; one with none is left out. Their counts add up to needsAction (#3303). */
+            /** @description Each sport league with at least one, by id; one with none is left out. Their counts and withoutSportLeague add up to needsAction (#3303). */
             sportLeagues: {
                 /** Format: uuid */
                 sportLeagueId: string;
-                /** @description Its findings that need an action: the same number as its SportLeagueOverviewDto.issueCount. */
+                /** @description Its rows that need an action: the same number as its SportLeagueOverviewDto.issueCount. */
                 count: number;
             }[];
+            /** @description The failed jobs needing action about no sport league, such as one contest's settle (#3309): in needsAction, in no league's count. */
+            withoutSportLeague: number;
         };
         /** @description A root admin resolving, waiving or reopening a finding. */
         ChangeProviderSyncFindingStatusRequest: {
@@ -41146,7 +41188,7 @@ export interface components {
              * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
              * @enum {string}
              */
-            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+            status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CLOSED";
             /**
              * Format: uuid
              * @description The sport league a whole-league job is about, such as its events sync; null for a job on one event.
@@ -41230,6 +41272,13 @@ export interface components {
             syncRunIds: string[];
             /** @description Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again. */
             canRetry: boolean;
+            /** @description Whether a root admin may close it without running it again with closeActivityJob (#3309): true for a FAILED job. */
+            canClose: boolean;
+            /**
+             * Format: date-time
+             * @description When a root admin CLOSED it; null unless CLOSED.
+             */
+            closedAt: string | null;
         };
         /** @description Filters over Activity. A queue-time window bounds it; nothing pages it. */
         ActivityListQuery: {
@@ -41280,7 +41329,7 @@ export interface components {
                  * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
                  * @enum {string}
                  */
-                status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+                status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CLOSED";
                 /**
                  * Format: uuid
                  * @description The sport league a whole-league job is about, such as its events sync; null for a job on one event.
@@ -41364,6 +41413,13 @@ export interface components {
                 syncRunIds: string[];
                 /** @description Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again. */
                 canRetry: boolean;
+                /** @description Whether a root admin may close it without running it again with closeActivityJob (#3309): true for a FAILED job. */
+                canClose: boolean;
+                /**
+                 * Format: date-time
+                 * @description When a root admin CLOSED it; null unless CLOSED.
+                 */
+                closedAt: string | null;
             }[];
         };
         /** @description One background job, as Activity shows it. */
@@ -41386,7 +41442,7 @@ export interface components {
                  * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
                  * @enum {string}
                  */
-                status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED";
+                status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CLOSED";
                 /**
                  * Format: uuid
                  * @description The sport league a whole-league job is about, such as its events sync; null for a job on one event.
@@ -41470,6 +41526,13 @@ export interface components {
                 syncRunIds: string[];
                 /** @description Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again. */
                 canRetry: boolean;
+                /** @description Whether a root admin may close it without running it again with closeActivityJob (#3309): true for a FAILED job. */
+                canClose: boolean;
+                /**
+                 * Format: date-time
+                 * @description When a root admin CLOSED it; null unless CLOSED.
+                 */
+                closedAt: string | null;
             };
         };
         /** @description One background job, by its id. */
@@ -42653,6 +42716,302 @@ export interface components {
                 /** @description Optional structured details for client-specific handling or diagnostics. */
                 details?: unknown;
             };
+        };
+        /** @description Every Findings row: errors first, then warnings, then information only, each most recently seen first (#3308, #3309). The sync findings kept, and the background jobs of a type whose failure needs a root admin that failed for good and are still open: not since run again, done by a newer job of the same type and subject, or closed. Nothing pages it. */
+        FindingsListResponse: {
+            rows: {
+                /**
+                 * @description Where the row comes from: a sync finding (`finding`), or a background job that failed for good and needs a root admin (`failedJob`, #3309).
+                 * @enum {string}
+                 */
+                source: "SYNC_FINDING" | "FAILED_JOB";
+                /**
+                 * @description How serious it is: a sync finding's own severity; ERROR for a failed job.
+                 * @enum {string}
+                 */
+                severity: "ERROR" | "WARNING" | "INFO";
+                /** @description Whether it needs a root admin's action now: a sync finding's needsAction, and true for every failed job here. countProviderSyncFindings counts these. */
+                needsAction: boolean;
+                /**
+                 * Format: date-time
+                 * @description When it was last seen: a sync finding's lastSeenAt, or when the job failed.
+                 */
+                at: string;
+                /** @description The sync finding, with the actions it offers; null for a failed job. */
+                finding: {
+                    /** Format: uuid */
+                    id: string;
+                    /**
+                     * @description What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync).
+                     * @enum {string}
+                     */
+                    kind: "PROVIDER_RATE_LIMITED" | "UNMAPPED_PARTICIPANT" | "WEBHOOK_SECRET_MISSING" | "SEASON_MISSING" | "NO_PROVIDER_PARTICIPANTS" | "NO_PROVIDER_LIVE_SCORES" | "GAMES_NOT_SYNCED" | "SLOT_VALUE_UNMAPPED" | "PROVIDER_LEAGUE_UNKNOWN" | "SLOT_NAME_UNMATCHED" | "SLOT_NAME_AMBIGUOUS" | "SLOT_SEASON_COMPETITION_MISSING" | "SLOT_OUTSIDE_SEASON" | "GAMES_UNPLACED" | "SLOT_DATES_NEEDED" | "FIELD_HAS_NO_ORDER" | "GAME_UNKNOWN" | "GAME_ID_REISSUED" | "GAME_MOVED" | "TIEBREAKER_GAME_REPLACED" | "FIELD_TEAM_WITHOUT_GAME" | "SYNC_FAILED" | "CONFERENCE_UNMAPPED" | "DIVISION_UNMAPPED" | "SEED_GROUP_UNMAPPED" | "CONFERENCE_TEAMS_MISSING" | "PROVIDER_PLAN_HAS_NO_STATS" | "BOX_SCORE_PLAYER_NOT_IN_GAME" | "GAME_OVERDUE" | "FIELD_CONTEST_CANNOT_OPEN" | "GAME_POSTPONED_NO_DATE" | "SLOT_CHANGED_AFTER_COMPLETED" | "STATS_CHANGED_AFTER_SETTLEMENT" | "FINAL_BOX_SCORE_MISSING" | "BRACKET_SEATS_EMPTY" | "BRACKET_SEATS_UNREADABLE" | "PLAYER_RATING_HISTORY_MISSING" | "GAME_PLACEMENT_CONFLICT" | "THIRD_PLACE_SOURCE_MISMATCH" | "GAME_MATCH_AMBIGUOUS" | "RESULT_CHANGED_AFTER_SETTLEMENT" | "EVENT_ROUNDS_UNLISTED" | "SLOT_HAS_NO_GAMES" | "CHAMPION_UNDETERMINED" | "CHAMPION_CHANGED" | "EVENT_FORMAT_NOT_SCORED" | "COVERED_EVENT_UNLISTED" | "EVENT_NAME_MISSING" | "ROSTER_TEAM_NOT_IN_SEASON" | "ROSTER_PLAYER_TEAMS_UNSTATED" | "SEASON_TEAMS_UNSOURCED" | "START_TIME_MISSING" | "GAME_KICKOFF_MISSING" | "SLOT_GAMES_NOT_PLACED_AT_START" | "GAME_NOT_STARTED_AT_KICKOFF" | "SLOT_NOT_SETTLED" | "NEXT_SEASON_MISSING" | "FEED_DISAGREES_WITH_OVERRIDE" | "ADMIN_FILL_REPLACED" | "PROVIDER_LOAD_OVERDUE" | "PERIOD_SCORES_DISAGREE" | "CUP_CHANGED_AFTER_CROWNING" | "CUP_WAITING_ON_CONTEST" | "FIRST_GAME_NOT_FOUND" | "REMAP_MAPPING_MISSING" | "REMAP_GAME_UNMATCHED" | "REMAP_PLAYER_UNMATCHED" | "EVENT_START_FLAPPING" | "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST" | "SWEEPSTAKES_CANNOT_DRAW" | "CONTEST_NOT_LIVE_AT_SETTLE";
+                    /**
+                     * @description ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.
+                     * @enum {string}
+                     */
+                    severity: "ERROR" | "WARNING" | "INFO";
+                    /**
+                     * @description OPEN until it is RESOLVED (an admin fixed it; a missing webhook secret also resolves once it is set) or WAIVED (an admin accepted it, with a note). A waived finding stays waived when the sync sees it again; a resolved one opens again.
+                     * @enum {string}
+                     */
+                    status: "OPEN" | "RESOLVED" | "WAIVED";
+                    /** @description The sport league it is about: every finding has one. */
+                    sportLeague: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** @enum {string} */
+                        sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
+                        /** @description The URL segment of its sport: what a link to one of its events names the sport by. */
+                        sportUrlSegment: string;
+                    };
+                    /** @description The event it is about; null when its kind names none. */
+                    sportEvent: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    } | null;
+                    /** @description The Provider it is about; null when its kind names none. */
+                    provider: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                    } | null;
+                    /** @description What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT's participant id as the feed sent it, or a SLOT_NAME_ finding's normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`. */
+                    providerValue: string | null;
+                    /** @description The feed's own name for that value, when it sent one. */
+                    providerValueName: string | null;
+                    /**
+                     * @description Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed's own name. A client shows the code and its message beside the feed value. Null where the kind says it all.
+                     * @enum {string|null}
+                     */
+                    reason: "POSITION_NOT_AT_TARGET" | "CONFERENCE_NOT_AT_TARGET" | "DIVISION_NOT_AT_TARGET" | "SEASON_NOT_AT_TARGET" | "SLOT_NOT_AT_TARGET" | "SEED_GROUP_NOT_AT_TARGET" | "SCORED_FORMAT_NOT_AT_TARGET" | "SESSION_TYPE_NOT_AT_TARGET" | "TEAM_NOT_AT_TARGET" | "EVENT_NOT_AT_TARGET" | "PLAYER_NOT_AT_TARGET" | "GAME_TEAM_ID_MISSING" | "GAME_DATE_MISSING" | "GAME_SHARED" | "GAME_NONE_ON_DAY" | "GAME_AMBIGUOUS_ON_DAY" | "SLOT_GAME_NOT_MATCHED" | null;
+                    /** @description How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise. */
+                    reasonCount: number | null;
+                    /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
+                    providerSeasonPlace: {
+                        /**
+                         * @description The part of its season the feed put the games in.
+                         * @enum {string}
+                         */
+                        seasonType: "REGULAR_SEASON" | "PLAY_IN" | "POSTSEASON" | "WHOLE_SEASON";
+                        /** @description The feed's own week or round within that season type; null where it places the games by season type alone (a play-in). */
+                        place: number | null;
+                    } | null;
+                    /**
+                     * @description The sync a SYNC_FAILED finding is about: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES); null for every other kind.
+                     * @enum {string|null}
+                     */
+                    syncKind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES" | null;
+                    /** @description Our own participant it is about: the team of a PLAYER_RATING_HISTORY_MISSING or ROSTER_TEAM_NOT_IN_SEASON finding; null for every other kind. */
+                    participant: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                    } | null;
+                    /** @description Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind. */
+                    seasonSlot: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind. */
+                        name: string | null;
+                        /**
+                         * @description What kind of slot it is, for the word a screen shows when it has no name.
+                         * @enum {string}
+                         */
+                        slotKind: "WEEK" | "PLAY_IN" | "ROUND_OF_64" | "ROUND_OF_32" | "ROUND_OF_16" | "QUARTERFINAL" | "SEMIFINAL" | "THIRD_PLACE" | "FINAL" | "TOURNAMENT";
+                        /** @description For a WEEK slot, its week; null otherwise. */
+                        weekNumber: number | null;
+                    } | null;
+                    /** @description Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind. */
+                    cup: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The name of the league whose cup it is. */
+                        leagueName: string;
+                        /** @description The championship year of the cup's Season. */
+                        championshipYear: number;
+                        /**
+                         * @description Which name the cup goes by, as the cup screens word it.
+                         * @enum {string}
+                         */
+                        nameKind: "SEASON" | "CLUTCH" | "MARGIN" | "MAJORS" | "GRAND_SLAM" | "NAMED";
+                        /** @description A NAMED cup's own name; null for every other name kind. */
+                        properName: string | null;
+                    } | null;
+                    /** @description The root admin override it is about, for FEED_DISAGREES_WITH_OVERRIDE and ADMIN_FILL_REPLACED; null for every other kind. */
+                    adminOverride: {
+                        /**
+                         * Format: uuid
+                         * @description The override (AdminOverrideDto.id): what its actions are taken on.
+                         */
+                        id: string;
+                        /**
+                         * @description Which fact the override is of.
+                         * @enum {string}
+                         */
+                        fact: "GAME_KICKOFF" | "GAME_PERIOD_SCORES" | "GAME_SIDE_SCORE" | "FIELD_ROW_RANKING" | "FIELD_ROW_SEED" | "FIELD_ROW_ODDS_TO_WIN" | "FIELD_ROW_STATUS";
+                    } | null;
+                    /** @description The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind. */
+                    competition: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The competition's key in its league, such as REGULAR or CFP; nothing parses it. */
+                        code: string;
+                        /** @description The league's own proper name for it (College Football Playoff); null: screens show its code. */
+                        name: string | null;
+                    } | null;
+                    /** @description Why it was waived; set only while WAIVED. */
+                    waiveNote: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When the sync first raised it.
+                     */
+                    firstSeenAt: string;
+                    /**
+                     * Format: date-time
+                     * @description When the sync last raised it.
+                     */
+                    lastSeenAt: string;
+                    /** @description How many sync passes have raised it. */
+                    seenCount: number;
+                    /**
+                     * Format: date-time
+                     * @description When its status was last set.
+                     */
+                    statusChangedAt: string;
+                    /** @description The root admin who last set its status; null when the sync did, or that account was deleted. */
+                    statusChangedBy: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description Their name, for display. */
+                        displayName: string;
+                    } | null;
+                    /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
+                    needsAction: boolean;
+                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                } | null;
+                /** @description The failed job as its Activity row, with canRetry (retryActivityJob) and canClose (closeActivityJob); null for a sync finding. */
+                failedJob: {
+                    /** Format: uuid */
+                    id: string;
+                    /**
+                     * @description The job's handler. Its kind follows from it.
+                     * @enum {string}
+                     */
+                    type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "SETTLE_GAME_CONTEST" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "VALUE_SYNCED_FIELD" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "REFRESH_SEASON_SLOT_DATES" | "REFRESH_EVENT_LOCKS" | "SYNC_LEAGUE_ROSTER" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "YEAR_IN_REVIEW_EMAILS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD" | "RECHECK_ALL_REMINDERS" | "CONTEST_ENTRY_REMINDERS" | "SWEEPSTAKES_DRAW_RECEIPTS" | "CHECK_CHAMPIONSHIP_YEAR" | "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAILS" | "LEAGUE_MEMBER_JOINED_EMAIL" | "LEAGUE_COMMISSIONER_NOTICES" | "LEAGUE_COMMISSIONER_NOTICE" | "SPORT_EVENT_LIVE_STANDINGS" | "CONTEST_LIVE_STANDINGS" | "CONTEST_STANDINGS_MOMENT" | "SPORT_EVENT_STILL_DRAFT_EMAILS" | "DRAW_SWEEPSTAKES" | "CHECK_PROVIDER_FINDINGS" | "REOPEN_VOIDED_ENTRY_WEEKS" | "TELL_SETTLED_EVENT_START" | "MOVE_ENDED_PLANS_TO_FREE";
+                    /**
+                     * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
+                     * @enum {string}
+                     */
+                    kind: "SYNC" | "EMAIL" | "SETTLEMENT" | "RELEASE" | "LEADERBOARD" | "STATUS" | "CHAMPIONSHIP" | "PLAYERS" | "DRAW" | "PICKS";
+                    /**
+                     * @description QUEUED waits for its run time, RUNNING is claimed, SUCCEEDED finished, FAILED will not run again.
+                     * @enum {string}
+                     */
+                    status: "QUEUED" | "RUNNING" | "SUCCEEDED" | "FAILED" | "CLOSED";
+                    /**
+                     * Format: uuid
+                     * @description The sport league a whole-league job is about, such as its events sync; null for a job on one event.
+                     */
+                    sportLeagueId: string | null;
+                    /**
+                     * Format: uuid
+                     * @description The event the job is about; null when it is about none.
+                     */
+                    sportEventId: string | null;
+                    /** @description The sport league the job is about, for display: its own league, or for a job on an event, the event's league. Null when it is about neither. */
+                    sportLeague: {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                    } | null;
+                    /** @description The event the job is about, for display; null when it is about none. */
+                    sportEvent: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                    } | null;
+                    /** @description Tries so far, counting one in progress. */
+                    attempts: number;
+                    /**
+                     * Format: date-time
+                     * @description When it is or was due: first queued, or retried after a failed try.
+                     */
+                    runAt: string;
+                    /**
+                     * Format: date-time
+                     * @description When it was queued.
+                     */
+                    createdAt: string;
+                    /**
+                     * Format: date-time
+                     * @description When it SUCCEEDED or FAILED.
+                     */
+                    completedAt: string | null;
+                    /** @description The error of its last failed try. */
+                    lastError: string | null;
+                    /**
+                     * @description What started a job or sync run: a SCHEDULE, the provider's WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league's COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board's rebuild). A person's trigger is the role the route requires, not their highest role. A sync run has its job's.
+                     * @enum {string}
+                     */
+                    trigger: "SCHEDULE" | "WEBHOOK" | "ADMIN" | "COMMISSIONER" | "SYSTEM";
+                    /** @description The person whose request started an ADMIN or COMMISSIONER job; null for any other trigger, or when that account was deleted. */
+                    startedBy: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description Their name, for display. */
+                        displayName: string;
+                    } | null;
+                    /**
+                     * Format: date-time
+                     * @description When its latest try started; null until it is first claimed.
+                     */
+                    startedAt: string | null;
+                    /** @description How long its latest try took, in whole seconds, from startedAt to completedAt; null until it SUCCEEDED or FAILED. */
+                    durationSeconds: number | null;
+                    /** @description How many rows a SUCCEEDED job created or changed: events, field participants, contests settled, boards rebuilt, emails queued. Null until it succeeds. */
+                    changedCount: number | null;
+                    /**
+                     * @description Why it did not do its work: set with lastError on a failed try (kept while it waits to be retried, and once FAILED), and on a SUCCEEDED job that was held back, such as a release whose checks failed (CHECK_FAILED). Null otherwise.
+                     * @enum {string|null}
+                     */
+                    errorType: "RATE_LIMITED" | "TIMEOUT" | "PROVIDER_ERROR" | "BAD_DATA" | "CHECK_FAILED" | "OTHER" | null;
+                    /** @description What its handler reported it did, once SUCCEEDED; null when it reported nothing. An events sync reports its created, updated and skipped counts and its run. */
+                    result: {
+                        [key: string]: unknown;
+                    } | null;
+                    /** @description The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts. */
+                    syncRunIds: string[];
+                    /** @description Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again. */
+                    canRetry: boolean;
+                    /** @description Whether a root admin may close it without running it again with closeActivityJob (#3309): true for a FAILED job. */
+                    canClose: boolean;
+                    /**
+                     * Format: date-time
+                     * @description When a root admin CLOSED it; null unless CLOSED.
+                     */
+                    closedAt: string | null;
+                } | null;
+            }[];
         };
     };
     responses: never;
@@ -58944,6 +59303,53 @@ export interface operations {
             };
         };
     };
+    listFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every Findings row: errors first, then warnings, then information only, each most recently seen first (#3308, #3309). The sync findings kept, and the background jobs of a type whose failure needs a root admin that failed for good and are still open: not since run again, done by a newer job of the same type and subject, or closed. Nothing pages it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     listStandingAdminOverrides: {
         parameters: {
             query?: never;
@@ -59483,6 +59889,73 @@ export interface operations {
         };
     };
     retryActivityJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One background job, as Activity shows it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityJobResponse"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    closeActivityJob: {
         parameters: {
             query?: never;
             header?: never;

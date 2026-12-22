@@ -271,7 +271,7 @@ describe('background job table (#1440)', () => {
     ].sort((a, b) => byScope(a).localeCompare(byScope(b))));
   });
 
-  it('nightly retention deletes every job finished over 30 days ago, succeeded or failed, keeping newer and unfinished ones (#1819)', async () => {
+  it('nightly retention deletes every job finished over 30 days ago, succeeded, closed or failed of a type its next run replaces, keeping newer and unfinished ones and an open failure that needs a root admin however old (#1819, #3309)', async () => {
     const now = new Date();
     const ago = (days: number) => new Date(now.getTime() - days * DAY_MS);
     const rows = {
@@ -280,6 +280,8 @@ describe('background job table (#1440)', () => {
       failedLongAgo: { status: BackgroundJobStatus.FAILED, completedAt: ago(31) },
       failedLastWeek: { status: BackgroundJobStatus.FAILED, completedAt: ago(8) },
       queuedOld: { status: BackgroundJobStatus.QUEUED, completedAt: null },
+      needsAdminFailedLongAgo: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, status: BackgroundJobStatus.FAILED, completedAt: ago(90) },
+      closedLongAgo: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, status: BackgroundJobStatus.CLOSED, completedAt: ago(40), closedAt: ago(31) },
     };
     for (const [eventId, row] of Object.entries(rows)) {
       await getPrisma().backgroundJob.create({
@@ -287,11 +289,11 @@ describe('background job table (#1440)', () => {
       });
     }
 
-    await expect(new BackgroundJobRetention(repository()).purge(now)).resolves.toBe(2);
+    await expect(new BackgroundJobRetention(repository()).purge(now)).resolves.toBe(3);
 
     const kept = await getPrisma().backgroundJob.findMany({ select: { payload: true } });
     expect(kept.map((row) => labelOfEvent.get((row.payload as { sportEventId: string }).sportEventId) ?? '').sort((a, b) => a.localeCompare(b)))
-      .toEqual(['failedLastWeek', 'queuedOld', 'succeededRecently']);
+      .toEqual(['failedLastWeek', 'needsAdminFailedLongAgo', 'queuedOld', 'succeededRecently']);
   });
 
   it('keeps one Activity row for each change in an event\'s release hold: three sweeps holding it for the same checks leave one row, a changed hold a second, the release a third (#1865)', async () => {
