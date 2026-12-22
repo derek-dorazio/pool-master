@@ -131,6 +131,24 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
     expect(await toldEmails()).toHaveLength(sent.length * 2);
   });
 
+  it('tells a move to an earlier deadline inside the notice gap at once, since held it could pass before the gap ends (#3471)', async () => {
+    const { week } = await openPoolOnWeek();
+    const { locks, emailJobs, runner } = app();
+
+    await moveWeek(week.event.id, DAY);
+    await locks.refreshEventLocks([week.event.id]);
+    const [first] = await lockJobs();
+    const job = expectDefined(first);
+    await runner.drain();
+    const sent = await toldEmails();
+
+    await moveWeek(week.event.id, -2 * DAY);
+    await locks.refreshEventLocks([week.event.id]);
+    const earlier = expectDefined((await lockJobs()).find(({ id }) => id !== job.id));
+    expect(await emailJobs.contestEventChanged(earlier.payload, { jobId: earlier.id })).not.toBeInstanceOf(RunAgainLater);
+    expect(await toldEmails()).toHaveLength(sent.length * 2);
+  });
+
   it('tells nothing for a window the contest does not have, a contest no longer open, an event cancelled or finished, or a lock already passed, and no event moved email while picks are open', async () => {
     const { week, contest } = await openPoolOnWeek();
     const { emailJobs } = app();
