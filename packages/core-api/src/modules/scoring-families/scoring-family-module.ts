@@ -42,7 +42,7 @@ import type {
 export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
 
 /** What scoring a field reads off its event. */
-export type FieldScoringEvent = ScoringFamilyEvent & Pick<SportEvent, 'roundCount' | 'status' | 'slotDefinitions'>;
+export type FieldScoringEvent = ScoringFamilyEvent & Pick<SportEvent, 'roundCount' | 'cancelledRoundNumbers' | 'status' | 'slotDefinitions'>;
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {

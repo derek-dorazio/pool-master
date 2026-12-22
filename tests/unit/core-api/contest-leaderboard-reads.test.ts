@@ -296,6 +296,41 @@ describe('contest scoring of unplayed rounds', () => {
     expect(missed).toMatchObject({ score: 8, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [2] } });
   });
 
+  it('charges no golfer for a round the feed called off part way through: a golfer who never teed off in round 3 scores rounds 1 and 2 alone (#3359)', () => {
+    const startedThird = golfer('sep-started', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 71, -1], [3, 'IN_PROGRESS', 33, -1]]);
+    const neverTeedOff = golfer('sep-waiting', 'COMPLETE', [[1, 'COMPLETED', 72, 0], [2, 'COMPLETED', 72, 0]]);
+
+    const [, waiting] = toParticipantScores(field(startedThird, neverTeedOff), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED, cancelledRoundNumbers: [3, 4] }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(waiting).toMatchObject({ score: 0, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('drops the strokes a golfer had in a round the feed called off part way through, so their score is the rounds they finished (#3359)', () => {
+    const startedThird = golfer('sep-started', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 71, -1], [3, 'IN_PROGRESS', 33, -1]]);
+
+    const [started] = toParticipantScores(field(startedThird), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED, cancelledRoundNumbers: [3, 4] }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(started).toMatchObject({ score: -3, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('charges a cut golfer nothing for the rounds the feed called off while the event is still being closed out (#3359)', () => {
+    const cut = golfer('sep-cut', 'ELIMINATED', [[1, 'COMPLETED', 72, 0], [2, 'MISSED_CUT', 74, 2]]);
+
+    const [score] = toParticipantScores(field(cut), scoringEvent({ roundCount: 4, cancelledRoundNumbers: [3, 4] }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(score).toMatchObject({ score: 2, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+  });
+
+  it('keeps scoring no round of a completed tournament that the feed neither scored nor called off: round 4 counts for nobody (#3359)', () => {
+    const playedThree = golfer('sep-three', 'COMPLETE', [[1, 'COMPLETED', 70, -2], [2, 'COMPLETED', 70, -2], [3, 'COMPLETED', 70, -2]]);
+    const missedThird = golfer('sep-two', 'COMPLETE', [[1, 'COMPLETED', 72, 0], [2, 'COMPLETED', 72, 0]]);
+
+    const [three, two] = toParticipantScores(field(playedThree, missedThird), scoringEvent({ roundCount: 4, status: SportEventStatus.COMPLETED }), GOLF_SCORING, { slotDefinitionIds: ['def-tournament'] });
+
+    expect(three).toMatchObject({ score: -6, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [] } });
+    expect(two).toMatchObject({ score: 8, detail: { scoringFamily: 'STROKE_PLAY', unplayedRoundNumbers: [3] } });
+  });
+
   it('counts a last round with every hole its slot gives a round scored as played when the event completes before its status flips', () => {
     const lastGroup = golfer('sep-last', 'IN_PROGRESS', [
       [1, 'COMPLETED', 70, -2],
@@ -369,8 +404,8 @@ function field(...golfers: SportEventParticipantView[]): SportEventParticipantVi
   return golfers;
 }
 
-function scoringEvent(event: { roundCount: number; status?: SportEventStatus }): FieldScoringEvent {
+function scoringEvent(event: { roundCount: number; status?: SportEventStatus; cancelledRoundNumbers?: number[] }): FieldScoringEvent {
   // A tournament's rounds are played in its one slot, of 18 holes a round.
   const slotDefinitions = [{ id: 'slot-masters', slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: { unit: PeriodUnit.HOLE, count: 18 }, matchFormat: MatchFormat.FIELD }];
-  return { sport: Sport.GOLF, scoringFamily: ScoringFamily.STROKE_PLAY, status: SportEventStatus.IN_PROGRESS, slotDefinitions, ...event };
+  return { sport: Sport.GOLF, scoringFamily: ScoringFamily.STROKE_PLAY, status: SportEventStatus.IN_PROGRESS, slotDefinitions, cancelledRoundNumbers: [], ...event };
 }

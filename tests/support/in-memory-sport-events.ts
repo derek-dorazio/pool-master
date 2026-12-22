@@ -472,7 +472,7 @@ export class InMemorySportEvents {
    * Pass `sportLeagueId` (and `sportLeagueSeasonId`, `slotDefinitions`) to place it on a real one;
    * its championship year is its Season's.
    */
-  addEvent({ providerRef, ...overrides }: Partial<Omit<SportEvent, 'roundCount'>> & { providerRef?: ProviderEventRef } = {}): SportEvent {
+  addEvent({ providerRef, ...overrides }: Partial<Omit<SportEvent, 'roundCount' | 'cancelledRoundNumbers'>> & { providerRef?: ProviderEventRef } = {}): SportEvent {
     const event = stamp({
       id: this.id('event'), providerMappings: providerRef === undefined ? [] : [providerMappingOf(providerRef)], sport: 'GOLF', sportUrlSegment: 'golf', name: 'Open', weekName: null,
       slotDefinitions: sportEventSlots(overrides.sport ?? Sport.GOLF), sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: UNPLACED_SPORT_LEAGUE_ID,
@@ -484,10 +484,15 @@ export class InMemorySportEvents {
       championshipYear: 0,
     });
     event.championshipYear = overrides.championshipYear ?? this.seasonYears.get(event.sportLeagueSeasonId) ?? IN_MEMORY_SEASON_YEAR;
-    // Its round count is its Round rows, read with it (#2008), as the adapter's count does.
-    const counted = Object.defineProperty(event, 'roundCount', {
-      enumerable: true,
-      get: () => this.roundRows.filter((round) => round.sportEventId === event.id).length,
+    // Its round count is its Round rows, read with it (#2008), as the adapter's count does; and its
+    // called-off rounds those whose FIELD Game is CANCELLED (#3359), as the adapter reads them.
+    const rounds = () => this.roundRows.filter((round) => round.sportEventId === event.id).sort((left, right) => left.roundNumber - right.roundNumber);
+    const counted = Object.defineProperties(event, {
+      roundCount: { enumerable: true, get: () => rounds().length },
+      cancelledRoundNumbers: {
+        enumerable: true,
+        get: () => rounds().filter((round) => this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED).map((round) => round.roundNumber),
+      },
     }) as SportEvent;
     this.events.push(counted);
     return counted;

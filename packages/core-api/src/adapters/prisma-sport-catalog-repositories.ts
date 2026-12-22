@@ -69,7 +69,6 @@ import type {
   TierSetTemplateListing,
   AutoReleaseCheck,
   BackgroundJobRequest,
-  MatchStatus,
   ProviderEventScope,
   RoundResultFacts,
   RoundResultGroup,
@@ -86,7 +85,7 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat, ContestStatus, ProviderCode, SyncKindOffer
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, PLAYER_PICK_CONTEST_TYPES, CompetitionFieldSource, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, previousSeasonIds, ProviderSyncKind, slotPeriodsOf, slotTierLayoutOf, SportEventParticipantStatus, seatsHoldingRelease, SPORT_EVENT_INITIAL_STATUS, SportEventStatus, ValuationSource, soleItem, itemAt, MatchStatus } from '@poolmaster/shared/domain';
 import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-placement';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
@@ -99,7 +98,7 @@ import { FEED_SYNC_PROVIDERS_SELECT, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, ourKeys
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { eventSyncedByProvider, eventSyncedByProviders, SYNCED_LEAGUE } from './prisma-synced-event';
-import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
+import { COVERS_TEST_SLOT, FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
@@ -2060,11 +2059,21 @@ const SPORT_EVENT_INCLUDE = {
   // The slot definitions it covers (#2010): where contest templates are offered on it; and whether
   // each is a test slot, which makes it a test event (#2074), read by event rather than counted.
   slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { id: true, key: true, slotKind: true, weekNumber: true, canEndTied: true, matchFormat: true, periodUnit: true, periodCount: true, ...SLOT_PLACE_SELECT } } } } } },
-  // Its round count (#2008): its Round rows' ids, read by event, so the count is theirs. Not a
+  // Its round count (#2008): its Round rows, read by event, so the count is theirs. Not a
   // relation `_count`, which groups every row of sport_event_rounds and joins the groups back,
-  // reading the whole round table on every event read.
-  roundSchedule: { select: { id: true } },
+  // reading the whole round table on every event read. With each FIELD round's Game status, so the
+  // rounds the feed called off are read with it (#3359); a bracket round's matches are not FIELD.
+  roundSchedule: {
+    select: { roundNumber: true, matches: { where: FIELD_MATCH_WHERE, select: { games: { select: { status: true } } } } },
+    orderBy: { roundNumber: 'asc' },
+  },
 } as const;
+
+/** A round the feed called off (#3359): it has a FIELD Game, and every one it has is CANCELLED. */
+function isCancelledFieldRound(round: { matches: { games: { status: MatchStatus }[] }[] }): boolean {
+  const games = round.matches.flatMap((match) => match.games);
+  return games.length > 0 && games.every((game) => game.status === MatchStatus.CANCELLED);
+}
 
 function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_EVENT_INCLUDE }>): SportEvent {
   // A test event is no provider's to sync (#2338), whether or not its league is synced.
@@ -2085,6 +2094,7 @@ function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_E
     endDate: row.endDate ?? undefined,
     status: row.status,
     roundCount: row.roundSchedule.length,
+    cancelledRoundNumbers: row.roundSchedule.filter(isCancelledFieldRound).map((round) => round.roundNumber),
     slotDefinitions: row.slots
       .map(({ seasonSlot: { definition } }) => ({ ...definition, ...slotPlaceOf(definition) }))
       .sort(compareCoveredSlots)

@@ -12,7 +12,9 @@
  *   (a later round has started). A golfer still in it with a score keeps their live to-par
  *   untouched until the event completes, so a round suspended overnight is never penalised.
  *
- * Only the event's rounds (its Round rows, #2008) are scored (#375).
+ * Only the event's rounds (its Round rows, #2008) are scored (#375), and of those only the rounds
+ * the feed did not call off (their FIELD Game CANCELLED, #3359): a called-off round counts for
+ * nobody, whoever played some of it.
  */
 import {
   type ContestScoringSettings,
@@ -42,7 +44,7 @@ export function unplayedRoundToParOf(scoring: ContestScoringSettings): number | 
 /** What unplayed-round scoring reads off the event. */
 export type UnplayedRoundScoringEvent = Pick<
   SportEvent,
-  'roundCount' | 'status' | 'slotDefinitions'
+  'roundCount' | 'cancelledRoundNumbers' | 'status' | 'slotDefinitions'
 >;
 
 /**
@@ -90,7 +92,10 @@ export function isOutOfEvent(row: SportEventParticipantView): boolean {
 
 /** The field-wide facts every golfer's score is read against, computed once per field. */
 export interface UnplayedRoundContext {
+  /** The rounds a golfer is scored over: the event's rounds the feed did not call off. */
   scheduledRoundNumbers: number[];
+  /** The event's rounds the feed called off (#3359): no golfer's strokes or penalty in one count. */
+  cancelledRoundNumbers: ReadonlySet<number>;
   /** The highest round any golfer has a score for; rounds below it the field has moved past. */
   highestStartedRound: number;
   eventComplete: boolean;
@@ -112,15 +117,20 @@ export function buildUnplayedRoundContext(
       highestStartedRound = Math.max(highestStartedRound, round.roundNumber);
     }
   }
-  // An event with no rounds yet scores only the rounds the field has played. A completed event
-  // scores only the rounds its field reached: a round the feed called off before anyone played it
-  // counts for nobody (#2384), however many the event scheduled.
+  // An event with no rounds yet scores only the rounds the field has played. Otherwise its rounds
+  // are scheduled but for those the feed called off (#3359): their Game is CANCELLED, read with
+  // the event, whether the call came before anyone teed off or part way through the round. A
+  // completed event also leaves out a round its field never reached that the feed neither scored
+  // nor called off (a shortened event, or a feed gap): it counts for nobody, as before (#2384).
   const eventComplete = event.status === SportEventStatus.COMPLETED;
-  const scheduledRounds = event.roundCount === 0
+  const cancelled = new Set(event.cancelledRoundNumbers);
+  const roundsHeld = event.roundCount === 0
     ? highestStartedRound
     : eventComplete ? Math.min(event.roundCount, highestStartedRound) : event.roundCount;
   return {
-    scheduledRoundNumbers: Array.from({ length: scheduledRounds }, (_, index) => index + 1),
+    scheduledRoundNumbers: Array.from({ length: roundsHeld }, (_, index) => index + 1)
+      .filter((roundNumber) => !cancelled.has(roundNumber)),
+    cancelledRoundNumbers: cancelled,
     highestStartedRound,
     eventComplete,
     holes: holesPerRound(event),
@@ -149,11 +159,15 @@ export function scoreGolferForContest(
   const missesScheduledRound = context.scheduledRoundNumbers.some(
     (roundNumber) => !finished.has(roundNumber),
   );
+  // Strokes in a round the feed called off (#3359): their live to-par holds them, so it is not
+  // their score.
+  const playedCalledOffRound = rounds.some((round) => context.cancelledRoundNumbers.has(round.roundNumber));
 
-  // Out of the event, or the event is over and they did not finish every round: the rounds
-  // they finished, then the unplayed score for every other scheduled round. A round they
-  // withdrew partway through is dropped for it.
-  if (isOutOfEvent(row) || (context.eventComplete && missesScheduledRound)) {
+  // Out of the event, or the event is over and they did not finish every round, or they have
+  // strokes in a called-off round: the rounds they finished, then the unplayed score for every
+  // other scheduled round. A round they withdrew partway through is dropped for it, and so is a
+  // called-off round.
+  if (isOutOfEvent(row) || (context.eventComplete && missesScheduledRound) || playedCalledOffRound) {
     const { unplayedRoundNumbers, penalty } = scoreUnplayed(
       context.scheduledRoundNumbers.filter((roundNumber) => !finished.has(roundNumber)),
     );

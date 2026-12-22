@@ -311,7 +311,7 @@ export function buildPayoutConfig(overrides: Partial<PayoutConfig> = {}): Payout
 /**
  * A sport event as the event reads return it: a scheduled golf event on its Season, with the
  * sport's play and one slot unless the test gives its own. Derived fields (`roundCount`,
- * `slotDefinitions`) take what a fresh synced event reads with. An event given a `syncProviderCode`
+ * `cancelledRoundNumbers`, `slotDefinitions`) take what a fresh synced event reads with. An event given a `syncProviderCode`
  * and no `kindSyncProviders` reads every sync kind from that provider, as a league whose syncs all
  * read one provider does (#3288).
  */
@@ -329,6 +329,7 @@ export function buildSportEvent(overrides: Partial<SportEvent> = {}): SportEvent
     startDate: new Date('2026-04-09T12:00:00.000Z'),
     slotDefinitions: sportEventSlots(sport),
     roundCount: 0,
+    cancelledRoundNumbers: [],
     sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026,
     sportLeagueId: 'sport-league-1',
