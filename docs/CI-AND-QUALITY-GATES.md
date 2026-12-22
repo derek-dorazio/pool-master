@@ -1037,8 +1037,9 @@ usually faster than any targeted repair:
    contests on (`docs/SPORT-DATA-LOADING.md` *Loading test data*). A reset leaves neither.
 
 The reset wipes every row, re-applies every migration — which restores the reference data
-(sports, sport leagues, contest config templates, event pages) — and runs `bootstrap-users.mjs` for
-the root admin. `rules/architecture-rules.md` §6 says which data lives where and why.
+(sports, sport leagues, contest config templates, event pages). It writes no user: the next
+deploy's core-api makes the root admin from its `FIRST_ROOT_ADMIN_*` settings as it starts on
+the empty database (#3293). `rules/architecture-rules.md` §6 says which data lives where and why.
 
 A dispatch waiting for approval stays approvable, so the workflow takes
 `concurrency: cancel-in-progress` — a second dispatch cancels the older one rather than
@@ -1162,9 +1163,9 @@ release, the mock contest feed provider has its own suite, and the full-season s
   - `npm run test:poolmaster:browser-e2e` — run every spec
   - `npm run test:poolmaster:browser-e2e:smoke` — run only `@smoke`
   - `npm run test:poolmaster:browser-e2e:list` — list tests without running
-- **Running against a local stack:** start Postgres, migrate, seed a root admin with `packages/core-api/scripts/bootstrap-users.mjs` (`FIXTURE_JSON` you compose), `npm run build:poolmaster`, start core-api on port 3000, then `npx vite preview` in `clients/poolmaster` — it serves the production build on port 4175 and proxies `/api` to core-api. Insert the `GOLF` row into `sports` (the journey reads it by name, and only provider ingestion creates it; the CI job's seed step has the statement). The contest configuration templates the contest form offers come from migrations, so they need no seed — and the form can create a contest without one. Set `POOLMASTER_E2E_BASE_URL=http://localhost:4175` plus the two admin variables. The `poolmaster-browser-e2e-local` job in `ci.yml` is the reference sequence.
+- **Running against a local stack:** start Postgres, migrate, set `FIRST_ROOT_ADMIN_EMAIL`, `FIRST_ROOT_ADMIN_USERNAME` and `FIRST_ROOT_ADMIN_PASSWORD` for core-api (it makes that root admin as it starts on the empty database), `npm run build:poolmaster`, start core-api on port 3000, then `npx vite preview` in `clients/poolmaster` — it serves the production build on port 4175 and proxies `/api` to core-api. Insert the `GOLF` row into `sports` (the journey reads it by name, and only provider ingestion creates it; the CI job's seed step has the statement). The contest configuration templates the contest form offers come from migrations, so they need no seed — and the form can create a contest without one. Set `POOLMASTER_E2E_BASE_URL=http://localhost:4175` plus the two admin variables. The `poolmaster-browser-e2e-local` job in `ci.yml` is the reference sequence.
 - **CI jobs:**
-  - `poolmaster-browser-e2e-local` — every PR and every main push. All specs against the local stack above on a throwaway Postgres; seeds its own admin with a password generated for the run, so it needs no secrets, no AWS and no deploy.
+  - `poolmaster-browser-e2e-local` — every PR and every main push. All specs against the local stack above on a throwaway Postgres; core-api makes the run's root admin as it starts, with a password generated for the run, so it needs no secrets, no AWS and no deploy.
   - `poolmaster-browser-e2e` — manual deploy runs of `main` only, after `deploy-qa` succeeds. `@smoke` only, against the deployed QA frontend at `qa.ultimateofficepoolmanager.com`. Reads the `POOLMASTER_E2E_ADMIN_IDENTIFIER` and `POOLMASTER_E2E_ADMIN_PASSWORD` repository secrets.
 - **Required pre-push gate:** none. E2E is a **CI-only** signal; per `AGENTS.md` Quality Gates, browser E2E falls under "CI-only follow-up signals" and isn't required pre-push.
 - **Coverage policy:** N/A. E2E doesn't produce coverage artifacts.

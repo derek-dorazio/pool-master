@@ -11,7 +11,7 @@ import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { eventsDocumentWire } from '../../support/provider-documents';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, setIntegrationFirstRootAdminSignIn } from '../helpers';
 
 const savedEnv = { ...process.env };
 let staging: FastifyInstance;
@@ -29,6 +29,7 @@ beforeAll(async () => {
     // A deployed task refuses to start with no called provider built: a made-up key, never sent anywhere here.
     BALLDONTLIE_API_KEY: 'integration-test-key',
   });
+  setIntegrationFirstRootAdminSignIn('test-data-not-allowed');
   const { buildApp } = await import('../../../packages/core-api/src/index');
   staging = buildApp();
   await staging.ready();

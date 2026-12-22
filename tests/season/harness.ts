@@ -22,8 +22,8 @@ const CORE_API = path.join(ROOT, 'packages', 'core-api');
 /** The suite's own database: emptied and migrated at the start of every run. */
 export const SEASON_DATABASE_URL = process.env['SEASON_DATABASE_URL'] ?? 'postgresql://postgres:postgres@localhost:5432/poolmaster_season_test';
 
-/** The root admin the run creates, as the QA rebuild creates one (`bootstrap-users.mjs`). */
-export const ROOT_ADMIN = { email: 'season-admin@season.test', username: 'season-admin', password: 'season-admin-password', firstName: 'Season', lastName: 'Admin', isRootAdmin: true };
+/** The root admin the server makes when it starts on the empty database, as a rebuilt QA's API does (#3293). */
+export const ROOT_ADMIN = { email: 'season-admin@season.test', username: 'season-admin', password: 'season-admin-password' };
 
 /** The key the fake vendor takes; the adapter sends it as BALLDONTLIE_API_KEY. */
 export const FAKE_VENDOR_API_KEY = 'season-suite-key';
@@ -37,7 +37,7 @@ function run(command: string, args: string[], env: NodeJS.ProcessEnv, input?: st
 
 /**
  * Empties the suite's database and applies every migration, exactly what a new environment gets:
- * the baseline schema and its reference data. Then creates the root admin.
+ * the baseline schema and its reference data. The server makes the root admin when it starts.
  */
 export function freshDatabase(): void {
   const url = new URL(SEASON_DATABASE_URL);
@@ -51,7 +51,6 @@ export function freshDatabase(): void {
   spawnSync('npx', ['prisma', 'db', 'execute', '--stdin', '--url', server.href], { cwd: CORE_API, input: `CREATE DATABASE ${name};`, encoding: 'utf8' });
   run('npx', ['prisma', 'db', 'execute', '--stdin', '--schema', 'prisma/schema.prisma'], { DATABASE_URL: SEASON_DATABASE_URL }, 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
   run('npx', ['prisma', 'migrate', 'deploy', '--schema', 'prisma/schema.prisma'], { DATABASE_URL: SEASON_DATABASE_URL });
-  run('node', ['scripts/bootstrap-users.mjs'], { DATABASE_URL: SEASON_DATABASE_URL, FIXTURE_JSON: JSON.stringify([ROOT_ADMIN]) });
 }
 
 /** A self-signed certificate for 127.0.0.1, which the fake vendor serves and the server child trusts. */
@@ -84,6 +83,9 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
     SEASON_SERVER_STATE_FILE: stateFile,
     NODE_EXTRA_CA_CERTS: options.certPath,
     JWT_SECRET: 'season-suite-jwt-secret',
+    FIRST_ROOT_ADMIN_EMAIL: ROOT_ADMIN.email,
+    FIRST_ROOT_ADMIN_USERNAME: ROOT_ADMIN.username,
+    FIRST_ROOT_ADMIN_PASSWORD: ROOT_ADMIN.password,
     POOLMASTER_ENVIRONMENT: 'test',
     POOLMASTER_DISABLE_AUTO_START: 'true',
     // Jobs a sweep queues from the test process wake no runner: the poll finds them.
