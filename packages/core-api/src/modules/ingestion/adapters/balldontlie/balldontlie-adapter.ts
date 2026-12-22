@@ -445,6 +445,10 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
     return event === null ? null : event.details();
   }
 
+  // No getSeasonScheduleState (#2644): no endpoint of the vendor, nor any response recorded from
+  // it, says a season's schedule is whole (its F1 seasons list names only a year), so its leagues'
+  // Seasons are stated complete by a root admin. Nothing infers it from the events listed.
+
   /**
    * One league's participants (#2053): the league the code names, of the sport. A code that names
    * no enabled league of the sport throws `ProviderLeagueUnknownError` and reads nothing; a refusal

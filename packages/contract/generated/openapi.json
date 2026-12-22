@@ -124142,6 +124142,14 @@
                   ],
                   "description": "A regular-season game: its start, whether it is completed, and its two teams."
                 }
+              },
+              "scheduleState": {
+                "description": "Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.",
+                "type": "string",
+                "enum": [
+                  "INCOMPLETE",
+                  "COMPLETE"
+                ]
               }
             },
             "required": [
@@ -124178,7 +124186,8 @@
                     }
                   ]
                 }
-              ]
+              ],
+              "scheduleState": "INCOMPLETE"
             }
           },
           {

@@ -34416,7 +34416,8 @@ export const zProviderDocument = z.union([
             startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
             completed: z.boolean(),
             teams: z.tuple([z.string().min(1).max(255), z.string().min(1).max(255)]).readonly()
-        })).optional()
+        })).optional(),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).optional()
     }),
     z.object({
         kind: z.enum(['FIELD']),
@@ -35379,7 +35380,8 @@ export const zProviderDocumentWritable = z.union([
             startsAt: z.iso.datetime(),
             startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
             completed: z.boolean()
-        })).optional()
+        })).optional(),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).optional()
     }),
     z.object({
         kind: z.enum(['FIELD']),

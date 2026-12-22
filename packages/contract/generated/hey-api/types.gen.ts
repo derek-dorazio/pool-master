@@ -51943,6 +51943,10 @@ export type ProviderDocument = {
             string
         ];
     }>;
+    /**
+     * Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.
+     */
+    scheduleState?: 'INCOMPLETE' | 'COMPLETE';
 } | {
     kind: 'FIELD';
     /**
@@ -53340,6 +53344,10 @@ export type ProviderDocumentWritable = {
         startsAtPrecision: 'DATE' | 'DATE_TIME';
         completed: boolean;
     }>;
+    /**
+     * Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.
+     */
+    scheduleState?: 'INCOMPLETE' | 'COMPLETE';
 } | {
     kind: 'FIELD';
     /**

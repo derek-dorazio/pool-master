@@ -1466,9 +1466,15 @@ queues the event's field sync; removing a fill clears the value.
 override is keyed by the Season (`sportLeagueSeasonId`, subject `SEASON`), the first subject with
 no event, so its `where` names the league and Season and an action on it queues no event sync. The
 fact is a fill only, and its lock is the Season's row (the EVENTS sync's scope for a Season fact).
-No licensed feed states it; a root admin states it complete through
-`setSportLeagueSeasonScheduleState`, and removing that fill clears it. An all-slots cup crowns only
-once its Season's schedule is complete.
+No licensed feed states it, so the BALLDONTLIE adapter has no `getSeasonScheduleState`, and a root
+admin states it complete through `setSportLeagueSeasonScheduleState`; removing that fill clears it.
+The push provider's EVENTS document may state it (`scheduleState`): the league events sync reads it
+beside the Season's events (`ProviderSeasonScheduleReader.readSeasonScheduleState`) and writes it
+after the Season's events through its owner (`SeasonScheduleStateService.fromFeed`), decided by
+`decideAutoWrite` against a standing fill under the Season's lock, in a unit of work of its own. A
+document that does not say changes nothing; one that agrees closes the fill; one that differs
+replaces it and raises `ADMIN_FILL_REPLACED` (naming no event), and the run's change rows show the
+override it met. An all-slots cup crowns only once its Season's schedule is complete.
 
 **GAME mapping.** A game id no Game holds is mapped to Game *n* of the one open match between its
 two teams, *n* being the game's number in its series (1 for a single game); a series Game the

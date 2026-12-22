@@ -24,6 +24,7 @@ import {
   type ProviderEventScope,
   type ProviderLeagueRow,
   type ProviderLeagueWithProvider,
+  type SeasonScheduleState,
   type Sport,
 } from '@poolmaster/shared/domain';
 import type { EventDocumentKind, ProviderDocumentRepository, ProviderDocumentScope } from '@poolmaster/shared/db';
@@ -111,6 +112,13 @@ export class StoredDocumentProvider implements SportDataProvider {
     const league = enabledLeagueOf(sport, options.providerLeague);
     const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
     return (document.leagueParticipants ?? []).map((participant) => ({ ...participant, providerCode: this.providerCode, sport: league.sport }));
+  }
+
+  /** Whether the Season's EVENTS document says its events are the whole schedule (#2644); null when it was loaded without saying. */
+  async getSeasonScheduleState(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<SeasonScheduleState | null> {
+    enabledLeagueOf(sport, options.providerLeague);
+    const document = await this.seasonDocument(options.providerLeague, ProviderSyncKind.EVENTS, options.providerSeasonId);
+    return document.scheduleState ?? null;
   }
 
   /** The Season's regular-season games starting in the span, as its EVENTS document states them; none when it was loaded without them. */
