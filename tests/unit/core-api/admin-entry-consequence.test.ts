@@ -53,7 +53,7 @@ describe('AdminEntryConsequences', () => {
 
     const prepared = await consequences.beforeWrite([ROUND_CHANGE]);
 
-    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: null, resettleQueued: null });
+    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: null, resettleQueued: null, scheduleComplete: null });
     expect(asked).toEqual(['slots']);
   });
 
@@ -69,7 +69,7 @@ describe('AdminEntryConsequences', () => {
 
     const prepared = await consequences.beforeWrite([ROUND_CHANGE, ROUND_CHANGE]);
 
-    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: AUTOMATIC, resettleQueued: null });
+    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: AUTOMATIC, resettleQueued: null, scheduleComplete: null });
     expect(asked.filter((step) => step === 'automatic')).toHaveLength(1);
   });
 });
