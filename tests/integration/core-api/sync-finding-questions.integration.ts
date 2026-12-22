@@ -536,7 +536,7 @@ async function statusesOf(sportLeagueId: string): Promise<Record<string, Provide
 }
 
 describe('PrismaProviderSyncFindingRepository.resolveOpenBelowError', () => {
-  it('[leaves-others] resolves the league\'s open WARNING and INFO findings at the Providers asked, leaving an ERROR, one naming no Provider and another league\'s open', async () => {
+  it('[leaves-others] resolves the league\'s open WARNING and INFO findings at the Providers asked, leaving an ERROR, one naming no Provider (as every finding about a root admin\'s override does, #3349, so a provider switch leaves those open) and another league\'s open', async () => {
     const [league, otherLeague] = [await golfLeague(), await golfLeague()];
     const provider = await providerRow();
     const at = { sportLeagueId: league, provider };

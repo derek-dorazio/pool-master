@@ -9,7 +9,7 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationOverrideOffers } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -130,6 +130,7 @@ describe('Synced field valuation (#1822)', () => {
       jobs: testJobQueue(),
       domainEvents: testDomainEvents(),
       repository: new PrismaProviderSyncFindingRepository(getPrisma()),
+      offers: integrationOverrideOffers(getPrisma()),
       providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
       participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
       slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),

@@ -12,16 +12,16 @@ import type {
 } from '../domain';
 
 /** A standing override, and the name of the event its subject is in (its location names the event). */
-export interface StandingAdminOverrideOfEvent extends StandingAdminOverride {
+export type StandingAdminOverrideOfEvent = StandingAdminOverride & {
   /** The event's shown name (#2314). */
   sportEventName: EventName;
-}
+};
 
 /**
  * A standing override as the list of every one reads it (#3283): where it is, who entered it, and
  * the sync run and the open finding a row links out to.
  */
-export interface ListedStandingAdminOverride extends StandingAdminOverrideOfEvent {
+export type ListedStandingAdminOverride = StandingAdminOverrideOfEvent & {
   /** The sport league of its event, and what a link to one of its events names the sport by. */
   sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
   /** Who entered it, named as screens name a person; null when that account is gone. */
@@ -30,7 +30,7 @@ export interface ListedStandingAdminOverride extends StandingAdminOverrideOfEven
   lastSyncRunId: string | null;
   /** Its open finding (the feed disagrees with it); null while none is open. */
   openFindingId: string | null;
-}
+};
 
 /** A root admin's new entry: it opens standing, and its status is the owner's to write. */
 export interface AdminOverrideEntry {
@@ -88,8 +88,18 @@ export interface AdminOverrideRepository {
   standingOverrides(): Promise<ListedStandingAdminOverride[]>;
   /** The standing override of one fact of one row; null when none stands. */
   standingOverride(subject: AdminOverrideKey): Promise<StandingAdminOverride | null>;
+  /**
+   * The standing overrides of these keys, each naming its fact and location (#3349): what a
+   * Findings page's replaced fills check Put back against. One read, however many; none for none.
+   */
+  standingOverridesOf(subjects: readonly AdminOverrideKey[]): Promise<StandingAdminOverride[]>;
   /** One override by its id, standing or closed; null for no such override. */
   find(overrideId: string): Promise<AdminOverrideRecord | null>;
+  /**
+   * These overrides by id, standing or closed, in no set order (#3349): those a Findings page's
+   * rows are about. One read, however many; an id with no override is left out.
+   */
+  findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /** Opens a new override. The database refuses a second standing one for the fact and subject. */
   open(entry: AdminOverrideEntry): Promise<StandingAdminOverride>;
   /** Keeps an OPEN correction over the feed; false when it no longer stood OPEN. */
