@@ -39,24 +39,43 @@ function groupMembership(data: Pick<SeasonSlotBracketSeats, 'seedGroups' | 'team
   };
 }
 
+/** The teams a seat can take now, and, on a seat whose group the Season sets, those of each group. */
+export interface SeatChoices {
+  /** Its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that are free, and its own. */
+  choices: SeasonSeatTeam[];
+  /**
+   * On a seat whose group the Season sets (10h.3a, #3363), one entry per group of the competition,
+   * in bracket order: the free teams of that group, and its own team where it is in it, each of which
+   * saves when sent with that group. None for a group whose seed this seat holds is another of the
+   * slot's seats' already. Empty on every other seat.
+   */
+  groupChoices: { seedGroupId: string; choices: SeasonSeatTeam[] }[];
+}
+
 /**
  * The teams each of a Season slot's seats can take now (#3295), by seat id, in the Season teams'
  * order: those of the seat's group (any Season team for a league-wide group, a seat with no seed
  * line or a seat whose group the Season sets) that hold none of the competition's other seats this
  * Season, and the team the seat holds itself. A seat a play-in link fills takes none (its team
  * arrives by the link). The same rule `seasonSeatChangeProblem` holds a write to, so every choice
- * offered can be saved: on a seat whose group the Season sets, only when the write sends with it a
- * group that holds the team, since the write checks the team against the group it is sent with.
+ * offered can be saved. A seat whose group the Season sets is written with its group, which the
+ * write checks the team against, so it also answers its choices per group (#3363): each by the same
+ * `groupMembership`, and none in a group whose seed it holds is already another seat's.
  */
-export function seatChoicesOf(data: SeasonSlotBracketSeats): Map<string, SeasonSeatTeam[]> {
+export function seatChoicesOf(data: SeasonSlotBracketSeats): Map<string, SeatChoices> {
   const inGroup = groupMembership(data);
   const fed = new Set(data.playInLinks.flatMap((link) => (link.target.kind === PlayInLinkTargetKind.SEAT ? [link.target.seatId] : [])));
   const held = new Set(data.seats.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId])));
-  return new Map(data.seats.filter((seat) => seat.slotId === data.seasonSlotId).map((seat) => {
-    if (fed.has(seat.seatId)) return [seat.seatId, []];
-    const group = data.seasonGroupSeatIds.has(seat.seatId) ? null : seat.seedGroupId;
-    return [seat.seatId, data.teams.filter((team) => inGroup(group, team.participantId)
-      && (team.participantId === seat.participantId || !held.has(team.participantId)))];
+  const slotSeats = data.seats.filter((seat) => seat.slotId === data.seasonSlotId);
+  const free = (seat: BracketSeat, group: string | null) => data.teams.filter((team) => inGroup(group, team.participantId)
+    && (team.participantId === seat.participantId || !held.has(team.participantId)));
+  return new Map(slotSeats.map((seat) => {
+    if (fed.has(seat.seatId)) return [seat.seatId, { choices: [], groupChoices: [] }];
+    if (!data.seasonGroupSeatIds.has(seat.seatId)) return [seat.seatId, { choices: free(seat, seat.seedGroupId), groupChoices: [] }];
+    return [seat.seatId, {
+      choices: free(seat, null),
+      groupChoices: data.seedGroups.map((group) => ({ seedGroupId: group.id, choices: groupSeedHeldElsewhere(data.seats, data.seasonSlotId, { ...seat, seedGroupId: group.id }) ? [] : free(seat, group.id) })),
+    }];
   }));
 }
 
@@ -125,16 +144,22 @@ export function seasonSeatChangeProblem(data: SeasonSlotBracketSeats, changes: r
   const taken = held.find((participantId, index) => held.indexOf(participantId) !== index);
   if (taken !== undefined) return { code: 'BRACKET_SEAT_TEAM_TAKEN', message: `Participant ${taken} would hold two of the competition's seats.` };
   // The database's unique (group, seed) cannot see a Season-set group's twin (a definition's null group is distinct), so the rule holds it.
-  const seedsOf = new Map<string, Set<number>>();
-  for (const seat of after) {
-    if (seat.slotId !== data.seasonSlotId || seat.seedGroupId === null || seat.seed === null) continue;
-    const seeds = seedsOf.get(seat.seedGroupId) ?? new Set<number>();
-    if (seeds.has(seat.seed)) {
-      return { code: 'BRACKET_SEAT_GROUP_SEED_TAKEN', message: `Two of Season slot ${data.seasonSlotId}'s seats would hold seed ${String(seat.seed)} of group ${seat.seedGroupId}.` };
-    }
-    seedsOf.set(seat.seedGroupId, seeds.add(seat.seed));
+  const twin = after.find((seat) => groupSeedHeldElsewhere(after, data.seasonSlotId, seat));
+  if (twin !== undefined) {
+    return { code: 'BRACKET_SEAT_GROUP_SEED_TAKEN', message: `Two of Season slot ${data.seasonSlotId}'s seats would hold seed ${String(twin.seed)} of group ${String(twin.seedGroupId)}.` };
   }
   return null;
+}
+
+/**
+ * Whether another of the Season slot's seats holds the seat's (group, seed) (10h.3a): what a write
+ * that leaves two seats on one (group, seed) is refused for (BRACKET_SEAT_GROUP_SEED_TAKEN), and so
+ * what a seat whose group the Season sets is offered no team of a group for (#3363). False for a seat
+ * of another slot, or with no group or seed.
+ */
+function groupSeedHeldElsewhere(seats: readonly BracketSeat[], seasonSlotId: string, seat: BracketSeat): boolean {
+  if (seat.slotId !== seasonSlotId || seat.seedGroupId === null || seat.seed === null) return false;
+  return seats.some((other) => other.seatId !== seat.seatId && other.slotId === seasonSlotId && other.seedGroupId === seat.seedGroupId && other.seed === seat.seed);
 }
 
 /** The seats with the changes' Season-set groups applied (10h.3a): only a seat whose group the Season sets takes one. */
