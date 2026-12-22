@@ -30,6 +30,7 @@ import {
   endJobAnswer,
 } from '../helpers';
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
+import { rowLocksOver } from '../../support/lock-code';
 
 const YEAR = 2026;
 /** When the cups' one real slot starts. */
@@ -56,7 +57,7 @@ async function finishedSlotWithCups(leagues: number) {
   // The slot finished, as a root admin's move completes it.
   await setSlotStatusByHand(prisma, [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
   const cupDefinitionId = await ensureSeasonCupDefinition(sportLeague.id, prisma);
-  const cups = new PrismaCupRepository(getAppPrisma());
+  const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
   const cupIds: string[] = [];
   for (let index = 0; index < leagues; index += 1) {
     const suffix = randomUUID().slice(0, 6).toUpperCase();
@@ -126,7 +127,7 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
 
   it('reads the covering cups and queues their jobs in the same statements for one league\'s cup as for three', async () => {
     // The slot's run only reads the covering cups and queues their jobs: nothing it does crowns or raises.
-    const cups = new PrismaCupRepository(getAppPrisma());
+    const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const notOnTheSlotRun = () => Promise.reject(new Error('the slot\'s run neither crowns a cup nor raises a finding'));
     const service = new CupCrowningService({
       now: () => new Date(),

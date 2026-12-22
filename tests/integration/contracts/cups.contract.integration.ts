@@ -20,6 +20,7 @@ import { cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, se
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
 import { writeSquadFinishes } from '../../support/settled-standings';
+import { rowLocksOver } from '../../support/lock-code';
 
 const YEAR = 2026;
 
@@ -62,7 +63,7 @@ async function postgresWorld(): Promise<CupsWorld> {
   const { leagueId, commissionerId } = await seedLeague('Cup Contract');
   const { leagueId: otherLeagueId } = await seedLeague('Cup Contract Other');
   return {
-    cups: new PrismaCupRepository(getAppPrisma()),
+    cups: new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     sportLeagueId: sportLeague.id,
     leagueId,
     otherLeagueId,

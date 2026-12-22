@@ -224,7 +224,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const contestExpansions: ContestExpansionRepository = new PrismaContestExpansionRepository(prisma, locks);
   const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(prisma);
   const squares: ContestSquaresRepository = new PrismaSquaresRepository(prisma, locks);
-  const cups: CupRepository = new PrismaCupRepository(prisma);
+  const cups: CupRepository = new PrismaCupRepository(prisma, locks);
   const championships: ChampionshipRepository = new PrismaChampionshipRepository(prisma);
   const championshipYears: ChampionshipYearRepository = new PrismaChampionshipYearRepository(prisma);
   const championshipProfiles: ChampionshipProfileRepository = new PrismaChampionshipProfileRepository(prisma);
