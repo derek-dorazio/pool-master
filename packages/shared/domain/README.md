@@ -21,7 +21,8 @@ are covered by the `sports/` row, not one row each.
 | Concept | Module | Use |
 |---|---|---|
 | Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
-| What an event's status says: started, finished, not over, offerable; whether a Season slot has started | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses |
+| What an event's status says: started, finished, not over, offerable; whether a Season slot has started, or is due to start | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses |
+| The day a day-only start names, in the sport league's time zone | `lock-time.ts` | `dayOnlyStartDay`; never the stored 00:00 UTC instant read as a time |
 | Picking from an in-memory list by position: exactly one, at most one, the item at an index, the two ends by a stated order | `list-picks.ts` | `onlyOne`, `atMostOne`, `soleItem`, `itemAt`, `firstAndLastBy`; never a bare `[0]` or `.at(-1)` (a query that can return one row says so in the query) |
 | Exhaustive switches | `packages/contract/assert-never.ts` | `assertNever` in every `default` |
 | Domain types mirroring the schema | `types.ts`, `sport-catalog-types.ts`, `contest-management-types.ts` | |
@@ -33,6 +34,7 @@ are covered by the `sports/` row, not one row each.
 | An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api (the web app reads `status` off the DTO) |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
 | Seasons: the current Season, the previous Season ("last year's"), which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `previousSeasonIds`, `seasonsToSync`, `eventDatesFromSlots` |
+| A sport league's setup checks: each check's verdict, action and target, judged by its one function before switch-on and by the open findings of its home kinds after | `sport-league-setup-checks.ts` | `sportLeagueSetupChecksOf`, `setupCheckFindingKinds` |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
 | Regular-season calendar weeks: Week k's local Monday-to-Monday bounds from the first game | `calendar-weeks.ts` | `calendarWeek`; never a week date stored or computed elsewhere |
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |
@@ -52,6 +54,7 @@ are covered by the `sports/` row, not one row each.
 | Which of our rows each admin override fact is keyed by, what a standing override is to its fact's writer, and what a sync's write does to it | `admin-overrides.ts` | `ADMIN_OVERRIDE_FACT_SUBJECTS`, `adminOverrideSubjectKeyOf`, `AdminOverrideKey`, `AdminOverrideLocation`, `StandingAdminOverride`, `AdminOverrideSyncEffect`; each fact's policy, codec and equality are core-api's (`admin-overrides/fact-policies.ts`) |
 | A Match's and Game's status moves (any to any: the feed's value) | `match-status.ts` | `MATCH_STATUS_MOVES`, `MatchStatusMove`, `matchStatusMoveTo`, `matchStatusMoveFrom`; written only by the `match-status.ts` adapter |
 | An account's status moves (any to any) and the status it is created in | `user-status.ts` | `USER_STATUS_MOVES`, `USER_INITIAL_STATUS`, `UserStatusMove`; who may make which move is `userStatusMoveAllowed`; written only by `moveUserStatus` and create in the user repository adapter |
+| A squad's (team's) status moves, and whether a team is active | `squad-status.ts` | `SQUAD_STATUS_MOVES`, `SQUAD_INITIAL_STATUS`, `SquadStatusMove`, `isActiveSquad`; written only in `PrismaSquadRepository`, which takes the team's row lock first (#3024) |
 | A league membership's and a squad membership's status moves | `membership-status.ts` | `LEAGUE_MEMBERSHIP_STATUS_MOVES`, `SQUAD_MEMBERSHIP_STATUS_MOVES`, their initial statuses and move types; written only in each membership repository adapter |
 | A league invitation's and a team-owner invitation's stored status moves | `invitation-status.ts` | `LEAGUE_INVITATION_STATUS_MOVES`, `LEAGUE_INVITATION_INITIAL_STATUS`, `SQUAD_OWNER_INVITATION_STATUS_MOVES`; written only in each invitation repository adapter |
 | A championship year's and a cup's status moves and the status each is created in | `championship-year-status.ts` | `CHAMPIONSHIP_YEAR_STATUS_MOVES`, `CHAMPIONSHIP_YEAR_INITIAL_STATUS`, `CUP_STATUS_MOVES`, `CUP_INITIAL_STATUS`; written only in the championship year and cup repository adapters |
@@ -59,7 +62,7 @@ are covered by the `sports/` row, not one row each.
 | A contest's status moves, the status it is created in, and the statuses it goes live or settles from | `contest-status.ts` | `CONTEST_STATUS_MOVES`, `CONTEST_INITIAL_STATUS`, `ContestStatusMove`, `CONTEST_GOES_LIVE_FROM`, `CONTEST_SETTLES_FROM`; moved only by `ContestLifecycle` through `ContestRepository.moveStatus` |
 | An entry's status moves for a slot | `contest-entry-status.ts` | `CONTEST_ENTRY_STATUS_MOVES`, `CONTEST_ENTRY_INITIAL_STATUS`, `ContestEntryStatusMove`, `contestEntryStatusMoveTo`; written only by `moveEntrySlotStatus`, the one writer in the core-api adapters |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
-| Whether an event has a slot still to start (a contest could still be made on it) | `release-checks.ts` | `hasSlotLeftToStart`, over `hasSeasonSlotStarted`; read by the synced field valuation (#3278) |
+| Whether an event has a slot still to start (a contest could still be made on it) | `release-checks.ts` | `hasSlotLeftToStart`, over `isSeasonSlotDue` in the league's time zone (`SportEventRepository.findSlotStartTiming`); read by the synced field valuation (#3278) |
 | Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |
 | Whether an event plays only rounds of games (a week of games, a group matchday) | `event-match-format.ts` | `eventPlaysOnlyRoundsOfGames`; read by `eventTakesScores` (a draft that does takes the feed's scores) and the slate's keep-play reload (#3278) |
 | A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |

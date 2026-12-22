@@ -1,4 +1,13 @@
 {
   "$comment": "Known flaky tests: each one a tracked defect with an open ticket and a fix-by date (rules/testing-rules.md §1C *Known flaky tests are tracked, never skipped*). An entry changes nothing about how its test runs. Checked by scripts/check-flaky-tests.mjs. The fix's PR removes its entry.",
-  "tests": []
+  "tests": [
+    {
+      "file": "clients/poolmaster/src/features/contests/create-contest/create-contest-page.test.tsx",
+      "test": "says the event has started, so no contest can be made on it, when the server finds it started after the page listed it",
+      "ticket": 3533,
+      "firstSeen": "2026-12-22",
+      "fixBy": "2026-12-29",
+      "cause": "The event-started refusal never showed: the test failed 1.3 s after it began, so every step before the click was fast and the refusal had its whole second; local step timings (click to request under 100 ms, request to refusal under 15 ms, CPU loaded) rule out a slow step. Not reproduced in 8 shuffled loaded runs of the file or 2 coverage runs of 198 files. The test now waits for the request before the refusal, so the next failure names which step stalled."
+    }
+  ]
 }

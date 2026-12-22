@@ -51,7 +51,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import { LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS } from '@poolmaster/shared/domain';
+import { LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS, isActiveSquad } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
@@ -64,6 +64,7 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
+  SquadStatus,
   SquadOwnerInvitationStatus,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
@@ -360,7 +361,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   const squadRepo: SquadRepository = {
     findById: async (id) => squads.get(id),
     findByLeague: async (leagueId, includeInactive = false) =>
-      squads.where((row) => row.leagueId === leagueId && (includeInactive || row.isActive)),
+      squads.where((row) => row.leagueId === leagueId && (includeInactive || isActiveSquad(row))),
     findDetailsById: async (id) => {
       const squad = squads.get(id);
       return squad ? squadDetails(squad) : null;
@@ -370,15 +371,25 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     // The adapter's @@unique([leagueId, name]), inactive teams included: a taken name is a taken key.
     create: async (row) => {
       if (squadNameTaken(row.leagueId, row.name, null)) throw await takenKeyError(UniqueKey.SQUAD_NAME);
-      return squads.insert(row);
+      return squads.insert({ ...row, status: SQUAD_INITIAL_STATUS });
     },
     editDetails: async (id, details) => {
       const leagueId = squads.get(id)?.leagueId;
       if (details.name !== undefined && leagueId !== undefined && squadNameTaken(leagueId, details.name, id)) throw await takenKeyError(UniqueKey.SQUAD_NAME);
       return squads.patch(id, details);
     },
-    inactivate: async (id) => squads.patch(id, { isActive: false }),
-    activate: async (id) => squads.patch(id, { isActive: true }),
+    // The adapter's guarded moves; the world runs one request at a time, so it needs no lock.
+    activate: async (id) => {
+      if (squads.get(id)?.status !== SquadStatus.INACTIVE) return false;
+      squads.patch(id, { status: SquadStatus.ACTIVE });
+      return true;
+    },
+    inactivateIfOwnerless: async (id) => {
+      if (squads.get(id)?.status !== SquadStatus.ACTIVE) return false;
+      if (squadMemberships.where((row) => row.squadId === id && isActiveSquadMembership(row)).length > 0) return false;
+      squads.patch(id, { status: SquadStatus.INACTIVE });
+      return true;
+    },
     // The world holds no contests, so there is no contest row to lock.
     lockEnteredContests: async () => undefined,
     deleteSquadCascade: unexercised('SquadRepository.deleteSquadCascade'),
@@ -408,17 +419,28 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       if (squadMemberships.where((item) => item.leagueId === row.leagueId && item.userId === row.userId).length) {
         throw new Error(`Unique constraint: squad membership for ${row.userId} in ${row.leagueId} exists`);
       }
-      return squadMemberships.insert({ ...row, status: SQUAD_MEMBERSHIP_INITIAL_STATUS });
+      const squadStatus = expectDefined(squads.get(row.squadId)).status;
+      return { seat: squadMemberships.insert({ ...row, status: SQUAD_MEMBERSHIP_INITIAL_STATUS }), squadStatus };
     },
-    reactivate: async (id, joinedAt) => squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
-      ? squadMemberships.patch(id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
-      : null,
-    reseat: async (id, squadId, joinedAt) => squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
-      ? squadMemberships.patch(id, { squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })
-      : null,
-    inactivate: async (id) => squadMemberships.get(id)?.status === SquadMembershipStatus.ACTIVE
-      ? squadMemberships.patch(id, { status: SquadMembershipStatus.INACTIVE })
-      : null,
+    // The adapter's guarded seat moves: each answers the status of the team the seat ends up on.
+    reactivate: async (seat, joinedAt) => ({
+      seat: squadMemberships.get(seat.id)?.status === SquadMembershipStatus.INACTIVE && squadMemberships.get(seat.id)?.squadId === seat.squadId
+        ? squadMemberships.patch(seat.id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
+        : null,
+      squadStatus: squads.get(seat.squadId)?.status ?? null,
+    }),
+    reseat: async (seat, squadId, joinedAt) => ({
+      seat: squadMemberships.get(seat.id)?.status === SquadMembershipStatus.INACTIVE
+        ? squadMemberships.patch(seat.id, { squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })
+        : null,
+      squadStatus: squads.get(squadId)?.status ?? null,
+    }),
+    inactivate: async (seat) => ({
+      seat: squadMemberships.get(seat.id)?.status === SquadMembershipStatus.ACTIVE && squadMemberships.get(seat.id)?.squadId === seat.squadId
+        ? squadMemberships.patch(seat.id, { status: SquadMembershipStatus.INACTIVE })
+        : null,
+      squadStatus: squads.get(seat.squadId)?.status ?? null,
+    }),
   };
 
   const leagueInvitationRepo: LeagueInvitationRepository = {
@@ -488,7 +510,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
   membershipRepo.inactivate = outsideTransactionGuard('memberships.inactivate', membershipRepo.inactivate.bind(membershipRepo));
   squadRepo.create = outsideTransactionGuard('squads.create', squadRepo.create.bind(squadRepo));
   squadRepo.editDetails = outsideTransactionGuard('squads.editDetails', squadRepo.editDetails.bind(squadRepo));
-  squadRepo.inactivate = outsideTransactionGuard('squads.inactivate', squadRepo.inactivate.bind(squadRepo));
+  squadRepo.inactivateIfOwnerless = outsideTransactionGuard('squads.inactivateIfOwnerless', squadRepo.inactivateIfOwnerless.bind(squadRepo));
   squadRepo.activate = outsideTransactionGuard('squads.activate', squadRepo.activate.bind(squadRepo));
   squadMembershipRepo.create = outsideTransactionGuard('squadMemberships.create', squadMembershipRepo.create.bind(squadMembershipRepo));
   squadMembershipRepo.reactivate = outsideTransactionGuard('squadMemberships.reactivate', squadMembershipRepo.reactivate.bind(squadMembershipRepo));
@@ -643,7 +665,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
           createdBy: user.id,
           name: `${user.firstName} ${user.lastName}`,
           iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-          isActive: true,
+          status: SquadStatus.ACTIVE,
         });
       squadMemberships.insert({
         squadId: squad.id,

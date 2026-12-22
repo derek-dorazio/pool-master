@@ -78,6 +78,7 @@ import type {
   SportEventRepository,
   SportLeagueRepository,
   SportRepository,
+  SeatOnSquad,
   SquadMembershipRepository,
   SquadOwnerInvitationRepository,
   SquadRepository,
@@ -88,7 +89,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, type UserStatusMove } from '@poolmaster/shared/domain';
+import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
@@ -103,6 +104,38 @@ function echoCreate(idPrefix: string) {
       ...input,
     };
   });
+}
+
+/** The row `echoCreate` would answer, plus the columns the adapter writes itself, such as an initial status. */
+function echoRowsIn(idPrefix: string, written: Record<string, unknown>) {
+  let sequence = 0;
+  return (input: Record<string, unknown>) => {
+    sequence += 1;
+    return {
+      id: `${idPrefix}-${sequence}`,
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+      ...input,
+      ...written,
+    };
+  };
+}
+
+/** `echoCreate` with the columns the adapter writes itself. */
+function echoCreateIn(idPrefix: string, written: Record<string, unknown>) {
+  const row = echoRowsIn(idPrefix, written);
+  return jest.fn().mockImplementation(async (input: Record<string, unknown>) => row(input));
+}
+
+/** A seat create's fake: the row it creates, on a team its lock read ACTIVE. */
+function seatWritten(idPrefix: string, written: Record<string, unknown>) {
+  const row = echoRowsIn(idPrefix, written);
+  return jest.fn().mockImplementation(async (input: Record<string, unknown>) => ({ seat: row(input), squadStatus: SquadStatus.ACTIVE }));
+}
+
+/** A row named by id with what a change wrote. */
+function echoed(id: string, written: Record<string, unknown>) {
+  return { id, createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'), ...written };
 }
 
 /** Echoes each input of a batch create back as `echoCreate` does one, in order. */
@@ -153,7 +186,7 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     lockForSessionChange: nothing(),
     lockActiveRootAdmins: many(),
     countDeleteDependencies: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
-    deleteUserCascade: nothing(),
+    deleteUserCascade: jest.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -258,12 +291,13 @@ export function fakeSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRe
     findDetailsById: one(),
     findDetailsByLeague: many(),
     countActiveByLeague: jest.fn().mockResolvedValue(0),
-    create: echoCreate('squad'),
+    create: echoCreateIn('squad', { status: SquadStatus.ACTIVE }),
     editDetails: echoUpdate(),
-    inactivate: echoChange(() => ({ isActive: false })),
-    activate: echoChange(() => ({ isActive: true })),
+    // The guarded moves answer whether the team moved; the fake's team always does.
+    activate: jest.fn().mockResolvedValue(true),
+    inactivateIfOwnerless: jest.fn().mockResolvedValue(true),
     lockEnteredContests: nothing(),
-    deleteSquadCascade: nothing(),
+    deleteSquadCascade: jest.fn().mockResolvedValue(true),
     ...overrides,
   };
 }
@@ -278,10 +312,14 @@ export function fakeSquadMembershipRepo(
     findByLeagueAndUser: one(),
     findByLeagueAndUserWithSquadName: one(),
     findByLeagueUsersWithSquadName: many(),
-    create: echoCreate('squad-membership'),
-    reactivate: echoChange((joinedAt: Date) => ({ status: SquadMembershipStatus.ACTIVE, joinedAt })),
-    reseat: echoChange((squadId: string, joinedAt: Date) => ({ squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })),
-    inactivate: echoChange(() => ({ status: SquadMembershipStatus.INACTIVE })),
+    // Each seat writer answers the seat with its team's status as the team's lock read it: ACTIVE here.
+    create: seatWritten('squad-membership', { status: SquadMembershipStatus.ACTIVE }),
+    reactivate: jest.fn().mockImplementation(async (seat: SeatOnSquad, joinedAt: Date) =>
+      ({ seat: echoed(seat.id, { squadId: seat.squadId, status: SquadMembershipStatus.ACTIVE, joinedAt }), squadStatus: SquadStatus.ACTIVE })),
+    reseat: jest.fn().mockImplementation(async (seat: { id: string }, squadId: string, joinedAt: Date) =>
+      ({ seat: echoed(seat.id, { squadId, status: SquadMembershipStatus.ACTIVE, joinedAt }), squadStatus: SquadStatus.ACTIVE })),
+    inactivate: jest.fn().mockImplementation(async (seat: SeatOnSquad) =>
+      ({ seat: echoed(seat.id, { squadId: seat.squadId, status: SquadMembershipStatus.INACTIVE }), squadStatus: SquadStatus.ACTIVE })),
     ...overrides,
   };
 }
@@ -473,6 +511,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     countUnpricedActiveParticipants: noCounts(),
     countTiers: noCounts(),
     findSlots: noCounts(),
+    findSlotStartTiming: jest.fn().mockResolvedValue(null),
     isTestEvent: jest.fn().mockResolvedValue(null),
     findEmptyTierNumbers: noCounts(),
     countContests: noCounts(),

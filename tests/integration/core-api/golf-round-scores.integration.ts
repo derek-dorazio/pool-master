@@ -549,6 +549,45 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     await expect(prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, totalScore: true, position: true } }))
       .resolves.toEqual([{ contestEntryId: entry.id, totalScore: -6, position: 1 }]);
   });
+
+  it('charges no golfer for a round the feed called off part way through, and drops the strokes played in it (#3359)', async () => {
+    const prisma = getPrisma();
+    const { event, round1, rory, jordan } = await createField('called off mid-round', 2);
+    const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GCM${event.id.slice(0, 6).toUpperCase()}`, name: `Mid Round League ${event.id}` } });
+    const contest = await prisma.contest.create({
+      data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: 'Mid Round Pool', status: 'ACTIVE', contestType: 'TIERED' },
+    });
+    await prisma.contestConfiguration.create({
+      data: {
+        scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
+        contestId: contest.id,
+        templateId: await contestTemplateId(prisma, contest.id),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }),
+      },
+    });
+    const owner = await createTestUser({ displayName: `Mid Round Owner ${event.id.slice(0, 6)}` });
+    const squad = await prisma.squad.create({ data: { leagueId: league.id, createdBy: owner.user.id, name: 'Mid Round Team' } });
+    const entry = await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Both golfers', slots: await entrySlotsCreate(prisma, contest.id, { status: 'SUBMITTED', submittedAt: new Date() }) },
+    });
+    await prisma.contestEntryPick.createMany({ data: [rory, jordan].map((golfer) => ({ entryId: entry.id, sportEventParticipantId: golfer.sep.id })) });
+    const service = calledVia(createStrokePlayResultService(integrationAdapters(), testDomainEvents({ queue: integrationBackgroundJobs().queue }), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminRequest, { persistRoundUpdatesForSportEvent: viaJobHandler });
+    await service.applyRoundScores(event.id, round1.roundNumber, [row(rory.participant.id), row(jordan.participant.id, { strokes: 70, scoreToPar: -2 })]);
+    // Rory is nine holes into round 2 when play is called off; Jordan has not teed off in it.
+    await service.applyRoundScores(event.id, 2, [row(rory.participant.id, { strokes: 34, scoreToPar: -2, thru: 9, status: null })]);
+
+    await service.persistRoundUpdatesForSportEvent(event.id, [], ProviderCode.BALLDONTLIE, { cancelled: true });
+    await integrationEventDerivations().afterWrite([event.id], []);
+    await drainBackgroundJobs();
+
+    const rounds = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { status: true, sportEventRound: { select: { roundNumber: true } } }, orderBy: { sportEventRound: { roundNumber: 'asc' } } });
+    expect(rounds.map(({ status, sportEventRound }) => [sportEventRound.roundNumber, status])).toEqual([[1, MatchStatus.COMPLETED], [2, MatchStatus.CANCELLED]]);
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
+    // Settled on round 1 alone, -4 and -2: round 2 was called off, so neither Rory's nine holes in
+    // it nor Jordan's missing it count, and nobody takes the unplayed round's +8.
+    await expect(prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, totalScore: true, position: true } }))
+      .resolves.toEqual([{ contestEntryId: entry.id, totalScore: -6, position: 1 }]);
+  });
 });
 
 describe('Golf round scores — a round changed after its slot completed (18.B)', () => {

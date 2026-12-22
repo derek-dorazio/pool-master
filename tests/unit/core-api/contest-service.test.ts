@@ -220,6 +220,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },
+    fieldGames: { findCalledOffRounds: async () => [] },
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     entries: createMockEntryRepo(),
@@ -1779,7 +1780,7 @@ describe('ContestService', () => {
           contestId: 'contest-1',
           entryId: 'entry-1',
         },
-      }));
+      }), expect.any(AbortSignal));
       const sentMessage = mailDelivery.send.mock.calls[0][0];
       expect(sentMessage.text).toContain('Tier 1: Rory McIlroy');
       expect(sentMessage.text).toContain('Tier 2: Tommy Fleetwood');

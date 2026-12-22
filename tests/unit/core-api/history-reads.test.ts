@@ -11,6 +11,7 @@ import {
   SeasonSlotStatus,
   TeamIconKey,
   type Squad,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { CupService } from '../../../packages/core-api/src/modules/cups/service';
@@ -28,21 +29,21 @@ const LEAGUE = 'league-1';
 const NOW = new Date('2026-08-01T12:00:00.000Z');
 const SPORT_LEAGUES = new Map([['pga', 'PGA Tour'], ['nfl', 'NFL'], ['nba', 'NBA']]);
 
-function squad(id: string, name: string, isActive = true): Squad {
+function squad(id: string, name: string, status: SquadStatus = SquadStatus.ACTIVE): Squad {
   return {
     id,
     leagueId: LEAGUE,
     createdBy: 'user-1',
     name,
     iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-    isActive,
+    status,
     createdAt: new Date('2020-01-01T00:00:00.000Z'),
     updatedAt: new Date('2020-01-01T00:00:00.000Z'),
   };
 }
 
 /** The Albatross placed in the oldest season and has since left the league. */
-const SQUADS = [squad('eagles', 'Eagles'), squad('birdies', 'Birdies'), squad('bogeys', 'Bogeys'), squad('albatross', 'Albatross', false)];
+const SQUADS = [squad('eagles', 'Eagles'), squad('birdies', 'Birdies'), squad('bogeys', 'Bogeys'), squad('albatross', 'Albatross', SquadStatus.INACTIVE)];
 
 /** Wraps a repository so every call to it is one read counted, as each is one query against Postgres. */
 function counted<T extends object>(repository: T, reads: { count: number }): T {

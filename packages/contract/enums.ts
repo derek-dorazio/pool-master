@@ -2234,6 +2234,76 @@ export const SportLeagueSyncActionOrder = explicitOrder<SportLeagueSyncAction>({
 });
 
 /**
+ * One of a sport league's setup checks (#3303): what must hold for a league to run, each judged by
+ * its one function before the league is switched on, and by the open findings that are its home
+ * after. The setup checks read (`listSportLeagueSetupChecks`) answers every one.
+ */
+export const SportLeagueSetupCheckKey = {
+  /** The league is switched on. Judged before switch-on only; no finding is its home. */
+  SWITCHED_ON: 'SWITCHED_ON',
+  /** Its syncs have a provider, and they run: the events provider the switch-on needs, then SYNC_FAILED and PROVIDER_LEAGUE_UNKNOWN. */
+  SYNC_PROVIDERS: 'SYNC_PROVIDERS',
+  /** Its provider has a Season under way or still to come: SEASON_MISSING. */
+  SEASON_KNOWN: 'SEASON_KNOWN',
+  /** The feed's slots, conferences, divisions and seed groups match ours: the unmatched and unmapped value findings. Needs a sync to judge. */
+  SLOTS_MATCHED: 'SLOTS_MATCHED',
+  /** Every slot its provider places by date window has confirmed dates: SLOT_DATES_NEEDED. */
+  SLOTS_DATED: 'SLOTS_DATED',
+  /** The next Season exists before the current one runs out: NEXT_SEASON_MISSING. */
+  NEXT_SEASON: 'NEXT_SEASON',
+} as const;
+export type SportLeagueSetupCheckKey = (typeof SportLeagueSetupCheckKey)[keyof typeof SportLeagueSetupCheckKey];
+/** The order the values are declared in, the order the checks are listed in. */
+export const SportLeagueSetupCheckKeyOrder = explicitOrder<SportLeagueSetupCheckKey>({
+  [SportLeagueSetupCheckKey.SWITCHED_ON]: 0,
+  [SportLeagueSetupCheckKey.SYNC_PROVIDERS]: 1,
+  [SportLeagueSetupCheckKey.SEASON_KNOWN]: 2,
+  [SportLeagueSetupCheckKey.SLOTS_MATCHED]: 3,
+  [SportLeagueSetupCheckKey.SLOTS_DATED]: 4,
+  [SportLeagueSetupCheckKey.NEXT_SEASON]: 5,
+});
+
+/** Where a sport league's setup check stands (#3303). */
+export const SportLeagueSetupCheckState = {
+  /** It holds. */
+  PASSED: 'PASSED',
+  /** It does not hold: before switch-on by its function, after by an open finding of its home. */
+  FAILING: 'FAILING',
+  /** It cannot be judged yet: before switch-on, a check only a sync can judge. */
+  NOT_CHECKED: 'NOT_CHECKED',
+} as const;
+export type SportLeagueSetupCheckState = (typeof SportLeagueSetupCheckState)[keyof typeof SportLeagueSetupCheckState];
+/** The order the values are declared in. */
+export const SportLeagueSetupCheckStateOrder = explicitOrder<SportLeagueSetupCheckState>({
+  [SportLeagueSetupCheckState.PASSED]: 0,
+  [SportLeagueSetupCheckState.FAILING]: 1,
+  [SportLeagueSetupCheckState.NOT_CHECKED]: 2,
+});
+
+/** The one thing a root admin does about a failing setup check (#3303), decided by the API with its target. */
+export const SportLeagueSetupAction = {
+  /** Switch the league on (`updateSportLeague`, isActive); its target is the league. */
+  SWITCH_ON: 'SWITCH_ON',
+  /** Choose its events provider (`selectSyncProviders`); its target is the league. */
+  CHOOSE_SYNC_PROVIDER: 'CHOOSE_SYNC_PROVIDER',
+  /** Add its next Season (`createSportLeagueSeason`); its target is the league. */
+  ADD_SEASON: 'ADD_SEASON',
+  /** Set the dates of a Season slot; its target is the slot. */
+  SET_SLOT_DATES: 'SET_SLOT_DATES',
+  /** Open the check's finding on Findings, where its own actions are; its target is the finding. */
+  OPEN_FINDING: 'OPEN_FINDING',
+} as const;
+export type SportLeagueSetupAction = (typeof SportLeagueSetupAction)[keyof typeof SportLeagueSetupAction];
+/** The order the values are declared in. */
+export const SportLeagueSetupActionOrder = explicitOrder<SportLeagueSetupAction>({
+  [SportLeagueSetupAction.SWITCH_ON]: 0,
+  [SportLeagueSetupAction.CHOOSE_SYNC_PROVIDER]: 1,
+  [SportLeagueSetupAction.ADD_SEASON]: 2,
+  [SportLeagueSetupAction.SET_SLOT_DATES]: 3,
+  [SportLeagueSetupAction.OPEN_FINDING]: 4,
+});
+
+/**
  * A download of a provider document a sync's row offers (#3283), decided by the API from the
  * row's scope: the last document loaded for it once one is, and a sample of its kind until then.
  * The web shows the downloads it is sent.
@@ -2890,6 +2960,18 @@ export type SquadMembershipStatus =
 export const SquadMembershipStatusOrder = explicitOrder<SquadMembershipStatus>({
   [SquadMembershipStatus.ACTIVE]: 0,
   [SquadMembershipStatus.INACTIVE]: 1,
+});
+
+/** A team's own lifecycle (#3024): INACTIVE once its last owner leaves or a commissioner ends it. */
+export const SquadStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+export type SquadStatus = (typeof SquadStatus)[keyof typeof SquadStatus];
+/** The order the values are declared in. */
+export const SquadStatusOrder = explicitOrder<SquadStatus>({
+  [SquadStatus.ACTIVE]: 0,
+  [SquadStatus.INACTIVE]: 1,
 });
 
 /** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */

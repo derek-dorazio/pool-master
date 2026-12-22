@@ -54,6 +54,7 @@ describe('DraftEventNotices', () => {
     const users = (): User[] => [...world.users.values()];
     return {
       sportEvents: world.sportEventRepo(),
+      sportLeagues: world.sportLeagueRepo(),
       releaseReadiness: {
         releaseBlockersOf: async (sportEventId) => {
           if (sportEventId === 'unreadable') throw new Error('readiness read failed');

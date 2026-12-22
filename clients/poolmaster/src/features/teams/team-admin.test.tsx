@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TeamIconKey } from '@poolmaster/contract';
+import { SquadStatus, TeamIconKey } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -92,7 +92,7 @@ const memberTeam = buildLeagueSquad({
     user: buildMemberUser({ id: 'user-2', name: 'Morgan Member' }),
   })],
 });
-const inactiveTeam = buildLeagueSquad({ id: 'team-3', name: 'Retired Rockets', isActive: false, members: [] });
+const inactiveTeam = buildLeagueSquad({ id: 'team-3', name: 'Retired Rockets', status: SquadStatus.INACTIVE, members: [] });
 
 function primeMocks({
   isRootAdmin = false,
@@ -302,7 +302,7 @@ describe('Commissioner tools › Manage team', () => {
 
   it('inactivates the squad, named on its button, only after the commissioner confirms', async () => {
     primeMocks();
-    inactivateLeagueSquadMock.mockResolvedValue(apiSuccess(updateLeagueSquadData({ ...memberTeam, isActive: false })));
+    inactivateLeagueSquadMock.mockResolvedValue(apiSuccess(updateLeagueSquadData({ ...memberTeam, status: SquadStatus.INACTIVE })));
 
     renderAdmin('/league/BIGDAWGS/admin/teams/team-2');
 

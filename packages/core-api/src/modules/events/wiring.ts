@@ -325,10 +325,13 @@ export function createSportEventParticipantService(
   playerFieldRows: SportEventParticipantServiceDeps['playerFieldRows'],
   /** The app's one event field cache, built in index.ts (#1163). */
   fieldCache: EventFieldCache,
+  /** Raises the warning on an override whose field row the seats drop (#3499). */
+  findings: SportEventParticipantServiceDeps['findings'],
   logger?: FastifyBaseLogger,
 ): SportEventParticipantService {
   return new SportEventParticipantService({
     now: systemClock,
+    findings,
     sportEvents: ports.sportEvents,
     overrides: ports.adminOverrides,
     entries: new AdminOverrideEntries({ overrides: ports.adminOverrides }),
@@ -399,7 +402,7 @@ export function createSportEventServices(
     seats: ports.bracketSeats,
     field: ports.sportEventParticipants,
     matches: ports.sportEventRoundMatches,
-    fieldWriter: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
+    fieldWriter: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, findings, logger),
     findings,
     providerSeeds,
     domainEvents,
@@ -432,7 +435,7 @@ export function createSportEventServices(
     bracket,
     sportEvents: sportEventService,
     contests: new SportEventContestService({ sportEvents: sportEventService, reader: ports.sportEventContests }),
-    field: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, logger),
+    field: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, findings, logger),
     providerGames: new ProviderGameSlateService({
       sportEvents: events,
       derivations,

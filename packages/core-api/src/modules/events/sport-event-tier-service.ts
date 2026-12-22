@@ -174,7 +174,7 @@ function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
 }
 
 export interface SportEventTierServiceDeps {
-  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlots'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   field: SportEventParticipantRepository;
@@ -674,8 +674,8 @@ export class SportEventTierService {
   async valueSyncedField(event: SportEvent): Promise<SyncedFieldValuation> {
     const now = this.deps.now();
     if (event.status === SportEventStatus.DRAFT) {
-      const seasonSlots = (await this.deps.sportEvents.findSlots([event.id])).get(event.id) ?? [];
-      if (!hasSlotLeftToStart(seasonSlots, event, now)) return { outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' };
+      const timing = await this.deps.sportEvents.findSlotStartTiming(event.id);
+      if (timing !== null && !hasSlotLeftToStart(timing.slots, event, timing.timeZone, now)) return { outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' };
     }
     const slots = (await this.deps.tiers.findTierSlots([event.id])).get(event.id) ?? [];
     const slot = tierSetSlotOf(slots);

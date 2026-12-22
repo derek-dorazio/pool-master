@@ -418,6 +418,26 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('FieldGameRepository.findCalledOffRounds', () => {
+      it('answers the asked events\' rounds the feed called off, by event then round, leaving out a round played and an event not asked for (#3359)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
+        const other = await fieldEvent(w, league, ['Cat'], 2);
+        const third = await fieldEvent(w, league, ['Dee'], 1);
+        expect(await w.fieldGames.findCalledOffRounds([event])).toEqual([]);
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.rowOf('Cat'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(third.event, { writtenAt: new Date(), games: [], standings: [], cancelUnfinished: true });
+        // The round in play when the feed called it off, and the one not yet started.
+        expect(await w.fieldGames.findCalledOffRounds([event])).toEqual([{ sportEventId: event, roundNumber: 2 }, { sportEventId: event, roundNumber: 3 }]);
+        // Two events at once, each event's rounds together and in round order; the third, not asked for, left out.
+        const both = (await w.fieldGames.findCalledOffRounds([event, other.event])).map((round) => `${round.sportEventId}:${String(round.roundNumber)}`);
+        expect(both).toEqual([`${event}:2`, `${event}:3`, `${other.event}:1`, `${other.event}:2`].sort(byText));
+      });
+    });
+
     describe('FieldGameRepository.hasUndecidedRounds', () => {
       it('answers true while a round has no result or one not decided, false once every round is', async () => {
         const w = world();
@@ -467,6 +487,20 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventRepository.findSlotStartTiming', () => {
+      it('answers the event\'s league time zone and each slot\'s status and posted start, and null for an unknown event', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(7) });
+        const [eventSlot] = (await w.events.findSlots([event])).get(event) ?? [];
+        expect(await w.events.findSlotStartTiming(event)).toEqual({
+          timeZone: 'UTC',
+          slots: [{ status: eventSlot.status, startsAt: at(7), startsAtPrecision: eventSlot.startsAtPrecision, isTestData: false }],
+        });
+        expect(await w.events.findSlotStartTiming(randomUUID())).toBeNull();
+      });
+    });
+
     describe('SportLeagueSeasonRepository.recordSyncedSlots', () => {
       it('[leaves-others] gives an event the slots it now plays, leaving a slot another event holds, and writes slots\' new dates', async () => {
         const w = world();
@@ -477,7 +511,7 @@ describeRepositoryContract<SportEventsWorld>(
         const [held] = (await w.events.findSlots([holder])).get(holder) ?? [];
         await w.seasonSlots.recordSyncedSlots({
           eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: held.id }],
-          slotDates: [{ seasonSlotId: free, startsAt: at(15), endsAt: at(16) }],
+          slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16) }],
           confirmedWindows: [],
         });
         const slots = await w.events.findSlots([event, holder]);
@@ -485,6 +519,21 @@ describeRepositoryContract<SportEventsWorld>(
         expect(ids(slots.get(event) ?? []).includes(held.id)).toBe(false);
         expect(ids(slots.get(holder) ?? [])).toEqual([held.id]);
         expect((slots.get(event) ?? []).find((slot) => slot.id === free)?.startsAt).toEqual(at(15));
+      });
+
+      it('writes a start the feed sent as a day only with its precision, and reads it back as a day only (#3097)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(7) });
+        const free = await w.slot(league, at(14));
+        const day = new Date(Date.UTC(at(15).getUTCFullYear(), at(15).getUTCMonth(), at(15).getUTCDate()));
+        await w.seasonSlots.recordSyncedSlots({
+          eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }],
+          slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16) }],
+          confirmedWindows: [],
+        });
+        const written = ((await w.events.findSlots([event])).get(event) ?? []).find((slot) => slot.id === free);
+        expect({ startsAt: written?.startsAt, startsAtPrecision: written?.startsAtPrecision }).toEqual({ startsAt: day, startsAtPrecision: StartPrecision.DATE });
       });
     });
   },

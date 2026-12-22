@@ -3,11 +3,12 @@ import type { ColumnDef } from '@tanstack/react-table';
 import type { CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, Text } from '@/features/shared/ui';
 import { TeamName } from '@/features/teams/team-name';
+import { SquadStatus } from '@poolmaster/contract';
 
 /** A standings row: one squad, placed, with its points. Cup and championship rows both carry these. */
 export type SquadStandingRow = Pick<
   CupStandingRowDto,
-  'displayPosition' | 'points' | 'position' | 'squadIconKey' | 'squadId' | 'squadIsActive' | 'squadName'
+  'displayPosition' | 'points' | 'position' | 'squadIconKey' | 'squadId' | 'squadStatus' | 'squadName'
 >;
 
 export type SquadStandingColumn<Row> = ColumnDef<Row, string | number>;
@@ -51,7 +52,7 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
       cell: ({ row }) => (
         <TeamName
           iconKey={row.original.squadIconKey}
-          isActive={row.original.squadIsActive}
+          isActive={row.original.squadStatus === SquadStatus.ACTIVE}
           isMine={row.original.squadId === focusSquadId}
           name={row.original.squadName}
           testId={`${testIdPrefix}-standing-squad-${row.original.squadId}`}

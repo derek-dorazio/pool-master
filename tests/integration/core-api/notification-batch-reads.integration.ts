@@ -128,7 +128,7 @@ describe('notification batch reads (#1336)', () => {
       owner(expectDefined(first.squads[1])),
       owner(expectDefined(second.squads[0])),
     ]);
-    const squadMemberships = new PrismaSquadMembershipRepository(prisma);
+    const squadMemberships = new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma));
     // The other league's owner asked for in the first league, where they have no squad: crossing
     // the leagues with the people would find their squad in the other league.
     const people = [

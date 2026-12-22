@@ -9,7 +9,7 @@ import {
 import { eventRows } from '../leaves-others';
 import { enterGolfRound } from '../golf-rounds';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
-import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, type SportEventStatus, eventDatesFromSlots, syncProviderOf } from '@poolmaster/shared/domain';
+import { GameSideStatus, LEAGUE_PLAY_BY_SCORING_FAMILY, type MatchFormat, ParticipantType, ProviderCode, ProviderSyncKind, SeasonSlotStatus, Sport, type SportEventStatus, StartPrecision, eventDatesFromSlots, syncProviderOf } from '@poolmaster/shared/domain';
 import {
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
@@ -503,6 +503,34 @@ describe('PrismaSportEventRepository event lists (#2983)', () => {
 
     expect(fixture.ours(await events().findDraftsWithSlotStartingWithin(window.after, window.by))).toEqual([fixture.draft]);
     expect(fixture.ours(await events().findDraftsWithSlotStartingWithin(window.after, new Date('2026-05-10T00:00:00.000Z')))).toEqual([]);
+  });
+});
+
+describe('a Season slot whose start came as a day only (#3097)', () => {
+  async function dayOnlyDraft(timeZone: string, day: string) {
+    const sport = await golfSport();
+    const league = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Day only ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { timeZone } });
+    const draft = await createEvent('day-only draft', { status: 'DRAFT', ...(await inSeason(league.id, 2026)) });
+    const seasonSlotId = await linkTestSlot(getPrisma(), draft, false);
+    await dateSyncedSlot(getPrisma(), seasonSlotId, { startsAt: new Date(`${day}T00:00:00Z`), startsAtPrecision: StartPrecision.DATE, endsAt: new Date(`${day}T23:00:00Z`) });
+    return { draft, seasonSlotId };
+  }
+
+  it("findDraftsWithSlotStartingWithin leaves out a draft whose only slot's day has begun in its league's time zone, though the slot has not started, and lists it while its day is still to come", async () => {
+    // Tokyo's 10 May begins at 15:00 UTC on 9 May, before its stored day.
+    const { draft } = await dayOnlyDraft('Asia/Tokyo', '2026-05-10');
+    const listed = async (after: string) => (await new PrismaSportEventRepository(getAppPrisma()).findDraftsWithSlotStartingWithin(new Date(after), new Date('2026-05-20T00:00:00Z'))).map((event) => event.id);
+
+    expect(await listed('2026-05-09T14:00:00Z')).toContain(draft.id);
+    expect(await listed('2026-05-09T16:00:00Z')).not.toContain(draft.id);
+  });
+
+  it('refuses a start written with no precision, and a precision with no start', async () => {
+    const { seasonSlotId } = await dayOnlyDraft('UTC', '2026-05-10');
+
+    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAtPrecision: null } })).rejects.toThrow(/starts_at_precision_check/u);
+    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: null, endsAt: null } })).rejects.toThrow(/starts_at_precision_check/u);
   });
 });
 
@@ -1035,6 +1063,18 @@ describe('SportEvent core repositories', () => {
       // A root admin calls the slot off.
       await setSlotStatusByHand(getPrisma(), [scheduledSlotId], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
       expect(await startedBy(later)).toEqual([slate.id]);
+    });
+
+    it("[due-to-start] finds a scheduled event whose Season slot's start came as a day only once that day has begun in its league's time zone, though its play has not started, and not before (#3097)", async () => {
+      const { sport, slate, scheduled, scheduledSlotId, sportEventIds } = await gameNotifiedEvents();
+      const events = new PrismaSportEventRepository(getAppPrisma());
+      await getPrisma().sportLeague.update({ where: { id: scheduled.sportLeagueId }, data: { timeZone: 'America/New_York' } });
+      // The feed dates the slot 14 January with no time: New York's 14 January begins at 05:00 UTC.
+      await dateSyncedSlot(getPrisma(), scheduledSlotId, { startsAt: new Date('2027-01-14T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-01-17T00:00:00Z') });
+      const startedBy = async (at: string) => (await events.findNotifiedEventsOfGames({ providerCode: ProviderCode.BALLDONTLIE, sport, sportEventIds, startedBy: new Date(at) })).map((each) => each.sportEventId).sort();
+
+      expect(await startedBy('2027-01-14T04:59:00Z')).toEqual([slate.id]);
+      expect(await startedBy('2027-01-14T05:00:00Z')).toEqual([slate.id, scheduled.id].sort());
     });
 
     it('finds no event for a notification naming no events', async () => {

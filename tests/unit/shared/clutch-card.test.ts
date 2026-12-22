@@ -4,10 +4,10 @@ import { ContestType, offeredTemplates, offersClutchCard, playerPickLeagueIds } 
 // Which leagues offer the Clutch Card (#2030), and which templates the create flow and the
 // template list offer for it.
 
-const OFFERING = { platformScoringProfileId: 'scoring-nfl', playerPlatformTierProfileId: 'profile-stars' };
+const OFFERING = { platformScoringProfileId: 'scoring-nfl', platformRatingProfileId: 'rating-standard', playerPlatformTierProfileId: 'profile-stars' };
 
 describe('offersClutchCard', () => {
-  it('offers it where the synced provider sends player stats and the league names a scoring and a player tier profile', () => {
+  it('offers it where the synced provider sends player stats and the league names a scoring, a rating and a player tier profile', () => {
     expect(offersClutchCard(OFFERING, { hasPlayerStats: true })).toBe(true);
   });
 
@@ -18,6 +18,10 @@ describe('offersClutchCard', () => {
       offersClutchCard({ ...OFFERING, platformScoringProfileId: null }, { hasPlayerStats: true }),
       offersClutchCard({ ...OFFERING, playerPlatformTierProfileId: null }, { hasPlayerStats: true }),
     ]).toEqual([false, false, false, false]);
+  });
+
+  it('does not offer it on a league naming no rating profile, whose players are never rated and so never tiered for a later round', () => {
+    expect(offersClutchCard({ ...OFFERING, platformRatingProfileId: null }, { hasPlayerStats: true })).toBe(false);
   });
 });
 

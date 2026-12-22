@@ -136,6 +136,7 @@ export class PlayoffsReader {
     return (await this.regularSeasonRows(season, span)).map((game) => ({
       providerGameId: String(game.id),
       startsAt: new Date(game.start),
+      startsAtPrecision: game.startPrecision,
       completed: game.state === CompetitionStatusState.FINAL,
       teams: [participantFeedId(game.home.id), participantFeedId(game.away.id)] as const,
     }));

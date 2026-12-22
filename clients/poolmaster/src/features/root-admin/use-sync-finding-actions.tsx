@@ -66,7 +66,7 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
   const linkErrorText = linkMutation.isError
     ? extractErrorMessage(linkMutation.error, { fallback: 'We could not link this tournament to that slot.' })
     : null;
-  const statusMutation = useChangeSyncFindingStatus(finding.id, {
+  const statusMutation = useChangeSyncFindingStatus(finding, {
     onSuccess: (saved) => {
       setIsWaiving(false);
       setWaiveNote('');

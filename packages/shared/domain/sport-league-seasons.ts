@@ -6,7 +6,7 @@
  * matches); a slot's dates come from its Games once the sync matches them.
  */
 import { compareSlotDefinitions } from './sport-league-structure';
-import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type LeaguePhase, type SeasonCompetitionStatus, type SeasonSlotStatus, type SeriesFormat, type SlotPairing } from '@poolmaster/contract';
+import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type LeaguePhase, type SeasonCompetitionStatus, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
 export interface SportLeagueSeasonProviderMapping {
@@ -46,6 +46,8 @@ export interface SportLeagueSeasonSlot {
   name: string | null;
   /** The earliest start and latest end of its Games; null until the sync has matched one. */
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097): DATE for a day only, a missing time; null exactly when it is. */
+  startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
   /** When entries and picks on the slot close (#3074, `LockTimeService`); null with no Game lock, start or window yet. */
   locksAt: Date | null;

@@ -8,6 +8,7 @@ import {
   type League,
   type Squad,
   type User,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import { SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { SquadService } from '../../../packages/core-api/src/modules/squads/service';
@@ -96,7 +97,7 @@ describe('Team use cases', () => {
   describe('listing and reading teams', () => {
     it('lists every team in the league, inactive ones included, each with its owners and active owner count', async () => {
       const { world, league, owner, ownerSquad, commissioner, service } = leagueWithTwoTeams();
-      world.tables.squads.patch(ownerSquad.id, { isActive: false });
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
 
       const squads = await service.listSquads(league.id, commissioner.id);
 
@@ -104,7 +105,7 @@ describe('Team use cases', () => {
         world.tables.squads.where(() => true).map((squad) => squad.id).sort(),
       );
       const listed = expectDefined(squads.find((squad) => squad.id === ownerSquad.id));
-      expect(listed.isActive).toBe(false);
+      expect(listed.status).toBe(SquadStatus.INACTIVE);
       expect(listed.memberCount).toBe(1);
       expect(listed.members.map((member) => member.user.id)).toEqual([owner.id]);
     });
@@ -145,7 +146,7 @@ describe('Team use cases', () => {
       });
 
       expect(squad.name).toBe('Birdie Hunters');
-      expect(squad.isActive).toBe(true);
+      expect(squad.status).toBe(SquadStatus.ACTIVE);
       expect(ownersOf(world, squad.id)).toEqual([newcomer.id]);
       expect(world.tables.squads.get(squad.id)?.createdBy).toBe(newcomer.id);
     });
@@ -185,7 +186,7 @@ describe('Team use cases', () => {
 
     it('refuses a chosen name that an inactive team in the league still holds', async () => {
       const { world, league, ownerSquad, service } = leagueWithTwoTeams();
-      world.tables.squads.patch(ownerSquad.id, { isActive: false });
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
       const newcomer = world.addUser();
       addMemberWithoutTeam(world, league, newcomer);
 
@@ -268,8 +269,8 @@ describe('Team use cases', () => {
 
       const squad = await service.inactivateSquad(league.id, ownerSquad.id, commissioner.id);
 
-      expect(squad.isActive).toBe(false);
-      expect(world.tables.squads.get(ownerSquad.id)?.isActive).toBe(false);
+      expect(squad.status).toBe(SquadStatus.INACTIVE);
+      expect(world.tables.squads.get(ownerSquad.id)?.status).toBe(SquadStatus.INACTIVE);
       expect(ownersOf(world, ownerSquad.id)).toEqual([]);
       expect(world.membershipOf(league.id, owner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
       expect(world.membershipOf(league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
@@ -301,11 +302,11 @@ describe('Team use cases', () => {
 
     it('returns an already inactive team unchanged instead of failing', async () => {
       const { world, league, commissioner, ownerSquad, service } = leagueWithTwoTeams();
-      world.tables.squads.patch(ownerSquad.id, { isActive: false });
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
 
       const squad = await service.inactivateSquad(league.id, ownerSquad.id, commissioner.id);
 
-      expect(squad.isActive).toBe(false);
+      expect(squad.status).toBe(SquadStatus.INACTIVE);
     });
 
     it('lets a root admin who is not in the league inactivate a team', async () => {
@@ -321,7 +322,7 @@ describe('Team use cases', () => {
       const { world, league, commissioner, commissionerSquad, service } = leagueWithTwoTeams();
 
       await expect(rejectionCode(service.inactivateSquad(league.id, commissionerSquad.id, commissioner.id))).resolves.toBe('LEAGUE_LAST_COMMISSIONER_REQUIRED');
-      expect(world.tables.squads.get(commissionerSquad.id)?.isActive).toBe(true);
+      expect(world.tables.squads.get(commissionerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
       expect(world.membershipOf(league.id, commissioner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
     });
 
@@ -348,7 +349,7 @@ describe('Team use cases', () => {
 
       await service.inactivateSquad(league.id, commissionerSquad.id, commissioner.id);
 
-      expect(world.tables.squads.get(commissionerSquad.id)?.isActive).toBe(false);
+      expect(world.tables.squads.get(commissionerSquad.id)?.status).toBe(SquadStatus.INACTIVE);
       expect(world.membershipOf(league.id, commissioner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
     });
 
@@ -369,7 +370,7 @@ describe('Team use cases', () => {
 
       await expect(service.inactivateSquad(league.id, ownerSquad.id, commissioner.id)).rejects.toThrow('database unavailable');
 
-      expect(world.tables.squads.get(ownerSquad.id)?.isActive).toBe(true);
+      expect(world.tables.squads.get(ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
       expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id, coOwner.id].sort());
       expect(world.membershipOf(league.id, owner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
       expect(world.membershipOf(league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
@@ -408,12 +409,12 @@ describe('Team use cases', () => {
       const { world, league, commissioner, ownerSquad, owner, service } = leagueWithTwoTeams();
       const ownership = expectDefined(world.squadMembershipOf(league.id, owner.id));
       world.tables.squadMemberships.patch(ownership.id, { status: SquadMembershipStatus.INACTIVE });
-      world.tables.squads.patch(ownerSquad.id, { isActive: false });
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
 
       await service.addOwner(league.id, ownerSquad.id, commissionerActor(commissioner.id), owner.id);
 
       expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id]);
-      expect(world.tables.squads.get(ownerSquad.id)?.isActive).toBe(true);
+      expect(world.tables.squads.get(ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
     });
 
     it('refuses to add someone who is not an active league member', async () => {
@@ -478,9 +479,9 @@ describe('Team use cases', () => {
     it('answers the seat as it stands when another request reactivated the same owner between this add\'s read and its write', async () => {
       const { world, league, owner, ownerSquad, service, former } = formerCoOwner();
       const reactivate = world.squadMemberships.reactivate.bind(world.squadMemberships);
-      jest.spyOn(world.squadMemberships, 'reactivate').mockImplementationOnce(async (id, joinedAt) => {
-        await reactivate(id, joinedAt);
-        return null;
+      jest.spyOn(world.squadMemberships, 'reactivate').mockImplementationOnce(async (seat, joinedAt) => {
+        const moved = await reactivate(seat, joinedAt);
+        return { ...moved, seat: null };
       });
 
       const membership = await service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), former.id);
@@ -491,7 +492,7 @@ describe('Team use cases', () => {
 
     it('fails as a server error when a reactivation finds the seat neither inactive nor active', async () => {
       const { world, league, owner, ownerSquad, service, former } = formerCoOwner();
-      jest.spyOn(world.squadMemberships, 'reactivate').mockResolvedValueOnce(null);
+      jest.spyOn(world.squadMemberships, 'reactivate').mockResolvedValueOnce({ seat: null, squadStatus: SquadStatus.ACTIVE });
 
       await expect(service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), former.id)).rejects.toThrow('neither INACTIVE nor ACTIVE');
     });
@@ -516,7 +517,7 @@ describe('Team use cases', () => {
 
       expect(membership.status).toBe(SquadMembershipStatus.INACTIVE);
       expect(ownersOf(world, ownerSquad.id)).toEqual([owner.id]);
-      expect(world.tables.squads.get(ownerSquad.id)?.isActive).toBe(true);
+      expect(world.tables.squads.get(ownerSquad.id)?.status).toBe(SquadStatus.ACTIVE);
       expect(world.membershipOf(league.id, coOwner.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
     });
 
@@ -563,7 +564,7 @@ describe('Team use cases', () => {
       const { world, league, service } = leagueWithTwoTeams();
       const otherLeague = world.addLeague();
       const { squad: foreignSquad } = world.addMember({ league: otherLeague, user: world.addUser() });
-      world.tables.squads.patch(foreignSquad.id, { isActive: false });
+      world.tables.squads.patch(foreignSquad.id, { status: SquadStatus.INACTIVE });
 
       await expect(rejectionCode(service.deleteInactiveSquad(league.id, foreignSquad.id, 'admin'))).resolves.toBe('SQUAD_NOT_FOUND');
     });
@@ -572,9 +573,9 @@ describe('Team use cases', () => {
       const order: string[] = [];
       const standings = { countFinishedPlacesOfSquad: jest.fn(async (_squadId: string) => { order.push('count'); return 0; }) };
       const { world, league, ownerSquad, service } = leagueWithTwoTeams(standings);
-      world.tables.squads.patch(ownerSquad.id, { isActive: false });
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
       const lock = jest.spyOn(world.squads, 'lockEnteredContests').mockImplementation(async () => { order.push('lock'); });
-      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockImplementation(async () => { order.push('delete'); });
+      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockImplementation(async () => { order.push('delete'); return true; });
 
       await service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin');
 
@@ -586,12 +587,20 @@ describe('Team use cases', () => {
 
     it('keeps a team that has places in finished contests, refusing with SQUAD_DELETE_HAS_RESULTS and deleting nothing', async () => {
       const { world, league, ownerSquad, service } = leagueWithTwoTeams({ countFinishedPlacesOfSquad: async () => 2 });
-      world.tables.squads.patch(ownerSquad.id, { isActive: false });
-      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockResolvedValue(undefined);
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
+      const cascade = jest.spyOn(world.squads, 'deleteSquadCascade').mockResolvedValue(false);
 
       await expect(rejectionCode(service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin'))).resolves.toBe('SQUAD_DELETE_HAS_RESULTS');
       expect(cascade).not.toHaveBeenCalled();
       expect(world.tables.squads.get(ownerSquad.id)).not.toBeNull();
+    });
+
+    it('refuses with SQUAD_DELETE_REQUIRES_INACTIVE when the team is active behind its lock, an owner seated since the check', async () => {
+      const { world, league, ownerSquad, service } = leagueWithTwoTeams();
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
+      jest.spyOn(world.squads, 'deleteSquadCascade').mockResolvedValue(false);
+
+      await expect(rejectionCode(service.deleteInactiveSquad(league.id, ownerSquad.id, 'admin'))).resolves.toBe('SQUAD_DELETE_REQUIRES_INACTIVE');
     });
   });
 });

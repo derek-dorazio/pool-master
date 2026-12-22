@@ -38,9 +38,14 @@ const ADMIN_OVERRIDE_SUBJECT_KEYS = {
   [AdminOverrideSubject.FIELD_ROW]: 'sportEventParticipantId',
 } as const satisfies { readonly [Subject in AdminOverrideSubject]: AdminOverrideSubjectKey };
 
+/** The column that holds the id of an override's subject of this kind. */
+export function adminOverrideSubjectColumnOf(subject: AdminOverrideSubject): AdminOverrideSubjectKey {
+  return ADMIN_OVERRIDE_SUBJECT_KEYS[subject];
+}
+
 /** The column that holds the subject of an override of this fact. */
 export function adminOverrideSubjectKeyOf(fact: AdminOverrideFact): AdminOverrideSubjectKey {
-  return ADMIN_OVERRIDE_SUBJECT_KEYS[ADMIN_OVERRIDE_FACT_SUBJECTS[fact]];
+  return adminOverrideSubjectColumnOf(ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
 }
 
 /** One fact of one of our rows: what an override is about. */

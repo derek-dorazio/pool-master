@@ -286,7 +286,7 @@ export function sportEventReleaseOf(event: SportLeaguePageEvent, league: SportLe
       ? { releaseMode, releaseAt: null, releaseAtKind: null }
       : { releaseMode, releaseAt: event.releasedAt, releaseAtKind: SportEventReleaseAtKind.ACTUAL };
   }
-  const nextStart = releaseMode === SportEventReleaseMode.AUTO ? nextSlotToStart(event.slots, event, now) : null;
+  const nextStart = releaseMode === SportEventReleaseMode.AUTO ? nextSlotToStart(event.slots, event, league.timeZone, now) : null;
   if (nextStart !== null && days !== null) {
     return { releaseMode, releaseAt: autoReleaseWindowOpensAt(nextStart, days), releaseAtKind: SportEventReleaseAtKind.PLANNED };
   }

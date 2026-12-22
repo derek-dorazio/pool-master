@@ -593,6 +593,26 @@ export const enUS = {
       SYNC_NOW: 'Sync now',
       LOAD_DOCUMENT: 'Load a document',
     },
+    SportLeagueSetupCheckKey: {
+      SWITCHED_ON: 'League switched on',
+      SYNC_PROVIDERS: 'An events provider, and its syncs running',
+      SEASON_KNOWN: 'Current Season known to the provider',
+      SLOTS_MATCHED: 'Slots, conferences and groups matched',
+      SLOTS_DATED: 'Season slots dated',
+      NEXT_SEASON: 'Next Season exists',
+    },
+    SportLeagueSetupCheckState: {
+      PASSED: 'Passed',
+      FAILING: 'Failing',
+      NOT_CHECKED: 'Not checked yet',
+    },
+    SportLeagueSetupAction: {
+      SWITCH_ON: 'Switch on',
+      CHOOSE_SYNC_PROVIDER: 'Choose a provider',
+      ADD_SEASON: 'Add the next Season',
+      SET_SLOT_DATES: 'Set the dates',
+      OPEN_FINDING: 'Open the finding',
+    },
     ProviderDocumentDownload: {
       LAST_LOADED: 'Download the last loaded document',
       SAMPLE: 'Download a sample',
@@ -864,6 +884,10 @@ export const enUS = {
       BANANA_BAT_CANDY: 'Banana bat candy',
     },
     SquadMembershipStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+    },
+    SquadStatus: {
       ACTIVE: 'Active',
       INACTIVE: 'Inactive',
     },
@@ -1727,6 +1751,7 @@ export const enUS = {
     SQUARES_CLAIMING_CLOSED: 'Boxes can no longer change: the numbers are drawn or the game has kicked off.',
     SQUARES_DRAW_CLOSED: 'The numbers can no longer be drawn: the first period\'s score is in.',
     SYNC_FINDING_ACTION_NOT_OFFERED: 'That can’t be done to this finding now.',
+    SYNC_FINDING_STATUS_CHANGED: 'This finding changed since you opened it. Reload to see it now.',
     SYNC_FINDING_NOT_FOUND: 'Finding not found.',
     SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE: 'Choose a participant of the finding’s sport league.',
     SYNC_FINDING_WAIVE_NOTE_REQUIRED: 'Say why you are waiving it.',

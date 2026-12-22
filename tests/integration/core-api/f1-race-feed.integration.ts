@@ -2,7 +2,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { GameSideStatus, JobTrigger, SeasonSlotStatus, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { GameSideStatus, JobTrigger, SeasonSlotStatus, Sport, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -82,7 +82,7 @@ function monaco(sessions = [
     venue: 'Circuit de Monaco',
     startDate: new Date('2027-05-28T11:30:00Z'),
     endDate: RACE_START,
-    providerSlots: [{ place: vendor('f1-1108'), startsAt: new Date('2027-05-28T11:30:00Z'), endsAt: RACE_START }],
+    providerSlots: [{ place: vendor('f1-1108'), startsAt: new Date('2027-05-28T11:30:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: RACE_START }],
     sessions,
   };
 }

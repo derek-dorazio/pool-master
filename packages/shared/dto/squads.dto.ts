@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { LeagueRole, TeamIconKey as TeamIconKeyEnum, type TeamIconKey } from '@poolmaster/shared/domain';
+import { LeagueRole, SquadStatus, TeamIconKey as TeamIconKeyEnum, type TeamIconKey } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
 import { MemberUserDtoSchema } from './users.dto';
 
 const TeamIconKeyValues = Object.values(TeamIconKeyEnum) as [TeamIconKey, ...TeamIconKey[]];
+const SquadStatusValues = Object.values(SquadStatus) as [SquadStatus, ...SquadStatus[]];
 
 export const CreateSquadRequestSchema = z.object({
   name: z.string().min(1).max(100).optional().describe('Squad display name.'),
@@ -75,9 +76,9 @@ export const SquadDtoSchema = z.object({
   leagueId: z.uuid(),
   name: z.string().describe('Squad display name.'),
   iconKey: z.enum(TeamIconKeyValues).describe('Selected built-in team icon key from the curated PoolMaster team icon catalog.'),
-  isActive: z
-    .boolean()
-    .describe('Whether the team is currently active. This lifecycle flag is the source of truth for Team availability and should replace older status-style checks.'),
+  status: z
+    .enum(SquadStatusValues)
+    .describe('The team\'s status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated.'),
   memberCount: z.number().int().describe('How many of the squad\'s owners are ACTIVE.'),
   createdAt: DateTimeSchema.describe('When the squad was created.'),
   updatedAt: DateTimeSchema.describe('When the squad was last updated.'),

@@ -11,7 +11,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
-import { calendarWeek, JobTrigger, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
+import { calendarWeek, JobTrigger, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -67,8 +67,8 @@ const NOW = new Date('2026-11-12T12:00:00Z');
 /** Two games of a week, two days and four days after its Monday. */
 function gamesOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
   return [
-    { providerGameId: '801', startsAt: new Date(week.startsAt.getTime() + 2 * DAY), completed: true, teams: ['11', '12'] },
-    { providerGameId: '802', startsAt: new Date(week.startsAt.getTime() + 4 * DAY), completed: true, teams: ['13', '14'] },
+    { providerGameId: '801', startsAt: new Date(week.startsAt.getTime() + 2 * DAY), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['11', '12'] },
+    { providerGameId: '802', startsAt: new Date(week.startsAt.getTime() + 4 * DAY), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['13', '14'] },
   ];
 }
 
@@ -126,9 +126,9 @@ const slateOfGames = (games: readonly ProviderRegularSeasonGame[]): ProviderSche
 /** A week of three games (#3265): team 11 plays all three, and 11 and 12 meet twice, two days apart. */
 function busyWeekOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
   return [
-    { providerGameId: '801', startsAt: new Date(week.startsAt.getTime() + 1 * DAY), completed: true, teams: ['11', '12'] },
-    { providerGameId: '802', startsAt: new Date(week.startsAt.getTime() + 2 * DAY), completed: true, teams: ['11', '13'] },
-    { providerGameId: '803', startsAt: new Date(week.startsAt.getTime() + 3 * DAY), completed: true, teams: ['12', '11'] },
+    { providerGameId: '801', startsAt: new Date(week.startsAt.getTime() + 1 * DAY), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['11', '12'] },
+    { providerGameId: '802', startsAt: new Date(week.startsAt.getTime() + 2 * DAY), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['11', '13'] },
+    { providerGameId: '803', startsAt: new Date(week.startsAt.getTime() + 3 * DAY), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['12', '11'] },
   ];
 }
 
