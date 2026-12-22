@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AdminOverrideResponse, ProviderSyncFindingDto } from '@/lib/api';
+import { dateTimeLocalValueToIso } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminMapFindingParticipantPage } from './root-admin-map-finding-participant-page';
 import { RootAdminSyncFindingsPage } from './root-admin-sync-findings-page';
@@ -31,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   keepAdminOverride: vi.fn(),
   putBackAdminOverrideValue: vi.fn(),
   acknowledgeAdminOverrideReplaced: vi.fn(),
+  enterGameKickoff: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -68,6 +71,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     statusChangedBy: null,
     needsAction: true,
     actions: ['MAP_PARTICIPANT', 'RESOLVE', 'WAIVE'],
+    kickoffGame: null,
     ...overrides,
   };
 }
@@ -106,6 +110,12 @@ function resettlePreview(resettles: number, standsYearClosed = 0, canResettle = 
   const reach = (contests: number) => ({ contests, leagues: contests === 0 ? 0 : 1 });
   return { seasonSlotId: 'slot-3', canResettle, consequence: { resettles: reach(resettles), standsYearClosed: reach(standsYearClosed), undoable: false } };
 }
+const KICKOFF_MISSING = finding({
+  id: 'finding-8', kind: 'GAME_KICKOFF_MISSING', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
+  sportEvent: { id: 'event-1', name: 'NFL Week 3', weekName: null }, providerValue: 'feed-game-9', providerValueName: null,
+  actions: ['ENTER_KICKOFF', 'RESOLVE', 'WAIVE'],
+  kickoffGame: { id: 'game-9', sportEventId: 'event-1', kickoff: '2026-12-11T00:00:00.000Z', kickoffPrecision: 'DATE', kickoffOverrideId: null },
+});
 const WAIVED = finding({
   id: 'finding-3', status: 'WAIVED', needsAction: false, providerValue: 'golfer-88', providerValueName: 'An Amateur', waiveNote: 'Plays once a year',
   statusChangedBy: { id: 'admin-1', displayName: 'Root Admin' }, actions: ['REOPEN'],
@@ -209,6 +219,36 @@ describe('RootAdminSyncFindingsPage', () => {
     expect(row.getByTestId('root-admin-sync-finding-finding-1-action-MAP_PARTICIPANT')).toHaveAttribute('href', MAP_PATH);
     expect(row.getAllByRole('button').map((button) => button.textContent.trim()).filter((name) => name !== '')).toEqual(['Resolve', 'Waive']);
     expect(within(screen.getByTestId('root-admin-sync-finding-finding-2')).queryByTestId('root-admin-sync-finding-finding-2-action-MAP_PARTICIPANT')).not.toBeInTheDocument();
+  });
+
+  it('enters a missing kickoff from its finding\'s row for the Game the API names, with a note, and reads the findings again', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [KICKOFF_MISSING] } });
+    mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-sync-finding-finding-8-action-ENTER_KICKOFF'));
+    const box = await screen.findByTestId('root-admin-upcoming-start-kickoff-value');
+    await userEvent.clear(box);
+    await userEvent.type(box, '2026-12-11T19:30');
+    const enter = within(screen.getByTestId('root-admin-upcoming-start-kickoff')).getByRole('button', { name: 'Enter kickoff' });
+    expect(enter).toBeDisabled();
+    await userEvent.type(screen.getByTestId('root-admin-upcoming-start-kickoff-note'), 'The league published it.');
+    await userEvent.click(enter);
+
+    await waitFor(() => expect(mocks.enterGameKickoff).toHaveBeenCalledWith(expect.objectContaining({
+      path: { eventId: 'event-1', gameId: 'game-9' },
+      body: { kickoff: dateTimeLocalValueToIso('2026-12-11T19:30', Intl.DateTimeFormat().resolvedOptions().timeZone), note: 'The league published it.' },
+    })));
+    await waitFor(() => expect(mocks.listProviderSyncFindings).toHaveBeenCalledTimes(2));
+    expect(mocks.getAdminOverride).not.toHaveBeenCalled();
+  });
+
+  it('offers no Enter kickoff button on a start finding the API names no Game for', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding({ ...KICKOFF_MISSING, actions: ['RESOLVE', 'WAIVE'], kickoffGame: null })] } });
+    renderPage();
+
+    const row = within(await screen.findByTestId('root-admin-sync-finding-finding-8'));
+    expect(row.queryByTestId('root-admin-sync-finding-finding-8-action-ENTER_KICKOFF')).not.toBeInTheDocument();
   });
 
   it('resolves a finding from its row with one click, and reads the findings and the count again', async () => {

@@ -257,15 +257,61 @@ const NOT_UNDER_WAY: ReadonlySet<StartWatchState> = new Set([
  * still scheduled asks for scores, and every Game opens its event. A Game's missing kickoff is never
  * waived from here: waiving it is how an entered kickoff is held (#3066).
  */
-export function gameStartWatchActionsOf(game: { state: StartWatchState; kickoffEntered: boolean }): StartWatchAction[] {
+export function gameStartWatchActionsOf(game: GameKickoffEntryFacts): StartWatchAction[] {
   const offered: Record<StartWatchAction, boolean> = {
     [StartWatchAction.SYNC_SCORES]: game.state === StartWatchState.NOT_LIVE_AFTER_START,
     [StartWatchAction.SYNC_SCHEDULE]: game.state === StartWatchState.START_MISSING,
-    [StartWatchAction.ENTER_KICKOFF]: game.state === StartWatchState.START_MISSING || (game.kickoffEntered && NOT_UNDER_WAY.has(game.state)),
+    [StartWatchAction.ENTER_KICKOFF]: gameKickoffEnterable(game),
     [StartWatchAction.SET_SLOT_WINDOW]: false,
     [StartWatchAction.CONFIRM_SLOT_GAMES]: false,
     [StartWatchAction.WAIVE_FINDING]: false,
     [StartWatchAction.OPEN_EVENT]: true,
   };
   return explicitOrderValues(StartWatchActionOrder).filter((action) => offered[action]);
+}
+
+/** A Game as the kickoff entry offer reads it: where it stands (`startWatchStateOf`), and whether its kickoff is a root admin's. */
+export interface GameKickoffEntryFacts {
+  state: StartWatchState;
+  /** A standing GAME_KICKOFF override is on it (#3281). */
+  kickoffEntered: boolean;
+}
+
+/**
+ * Whether a root admin may enter a Game's kickoff now (#3066, #3497): the one offer rule, for the
+ * Game's row on Upcoming starts and for the Findings row of the start finding that names it. A
+ * Game the feed still calls scheduled with no kickoff, or a day with no time (START_MISSING), and
+ * one whose kickoff the admin entered, until it is under way.
+ */
+export function gameKickoffEnterable(game: GameKickoffEntryFacts): boolean {
+  return game.state === StartWatchState.START_MISSING || (game.kickoffEntered && NOT_UNDER_WAY.has(game.state));
+}
+
+/** A placed Game a start finding may name for its kickoff entry (#3497). */
+export interface StartFindingGame {
+  id: string;
+  matchNumber: number;
+  gameNumber: number;
+  /** Its kickoff (`gameKickoffWithPrecisionOf`); null when the feed sent none. */
+  kickoff: Date | null;
+}
+
+/**
+ * The Game a start finding's kickoff entry fills (#3497): a GAME_KICKOFF_MISSING finding's own
+ * Game, and a START_TIME_MISSING slot's earliest placed Game, by kickoff (none last), then Match
+ * and Game number, since that Game's kickoff is the slot's start. Null with none placed: a slot
+ * with no Game to fill takes the slot start override instead (#3498). Whether that Game can be
+ * filled now is `gameKickoffEnterable`'s.
+ */
+export function kickoffGameOfStartFinding<T extends StartFindingGame>(games: readonly T[]): T | null {
+  const ordered = [...games].sort((left, right) => {
+    if (left.kickoff === null || right.kickoff === null) {
+      const undated = (left.kickoff === null ? 1 : 0) - (right.kickoff === null ? 1 : 0);
+      if (undated !== 0) return undated;
+    } else if (left.kickoff.getTime() !== right.kickoff.getTime()) {
+      return left.kickoff.getTime() - right.kickoff.getTime();
+    }
+    return left.matchNumber - right.matchNumber || left.gameNumber - right.gameNumber;
+  });
+  return ordered[0] ?? null;
 }

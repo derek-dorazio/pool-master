@@ -19,7 +19,7 @@ import { toFindingsRowDto, toProviderSyncFindingCountsDto, toProviderSyncFinding
 import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 
 /** A finding with its kind's actions, as the service hands a finding no override decides to the mapper. */
-const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each) });
+const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each), kickoffGame: null });
 
 const AT = new Date('2027-04-15T12:00:00.000Z');
 
@@ -55,7 +55,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
 
 describe('toProviderSyncFindingDto', () => {
   it('sends the actions the service gives, as given, deciding none itself', () => {
-    const dto = toProviderSyncFindingDto({ finding: finding(), actions: [] });
+    const dto = toProviderSyncFindingDto({ finding: finding(), actions: [], kickoffGame: null });
 
     expect(dto.actions).toEqual([]);
   });
@@ -151,7 +151,7 @@ describe('toFindingsRowDto (#3309)', () => {
   const JOB_ID = '00000000-0000-4000-8000-000000000031';
 
   it('maps a sync finding row with its finding and no failed job, and a failed job row with its Activity row and no finding, both passing the contract schema', () => {
-    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()) } });
+    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null } });
     const jobRow = toFindingsRowDto({
       source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedJob: {

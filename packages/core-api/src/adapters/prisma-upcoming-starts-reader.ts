@@ -5,7 +5,7 @@
  * finding, each with its Games kicking off in the window or holding one.
  */
 import type { Prisma } from '@prisma/client';
-import type { UpcomingStartFindingView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { StartFindingGameView, StartFindingSubject, UpcomingStartFindingView, UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   ACTIVE_LEAGUE_CONTEST_STATUSES,
   gameKickoffWithPrecisionOf,
@@ -156,6 +156,76 @@ export class PrismaUpcomingStartsReader implements UpcomingStartsReader {
         games,
       }];
     }).sort(byStart((slot) => slot.startsAt));
+  }
+
+  async findStartFindingGames(findings: readonly StartFindingSubject[]): Promise<ReadonlyMap<string, StartFindingGameView[]>> {
+    const gameFindings = findings.filter((finding) => finding.kind === ProviderSyncFindingKind.GAME_KICKOFF_MISSING && finding.sportEventId !== null && finding.providerValue !== null);
+    const slotFindings = findings.filter((finding) => finding.kind === ProviderSyncFindingKind.START_TIME_MISSING && finding.seasonSlotId !== null);
+    if (gameFindings.length === 0 && slotFindings.length === 0) return new Map();
+    // A Game finding names its Game by its league's events provider's id for it (#3064, #3288).
+    const leagues = gameFindings.length === 0 ? [] : await this.prisma.sportLeague.findMany({
+      where: { id: { in: [...new Set(gameFindings.map((finding) => finding.sportLeagueId))] } },
+      select: { id: true, syncProviders: kindSyncSelect(ProviderSyncKind.EVENTS, { id: true }) },
+      orderBy: { id: 'asc' },
+    });
+    const mappingOfLeague = new Map(leagues.map((league) => [league.id, kindMappingIdOf(league.syncProviders)]));
+    const named = gameFindings.flatMap((finding) => {
+      const mappingId = mappingOfLeague.get(finding.sportLeagueId) ?? null;
+      return mappingId === null || finding.sportEventId === null || finding.providerValue === null
+        ? []
+        : [{ id: finding.id, sportEventId: finding.sportEventId, sportLeagueProviderMappingId: mappingId, externalId: finding.providerValue }];
+    });
+    const slotIds = [...new Set(slotFindings.flatMap((finding) => (finding.seasonSlotId === null ? [] : [finding.seasonSlotId])))];
+    // A slot's Games are found from its event's slot, which their event indexes: read from the slots.
+    const eventSlots = slotIds.length === 0 ? [] : (await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { id: { in: slotIds } },
+      select: { id: true, eventSlot: { select: { id: true, sportEventId: true } } },
+      orderBy: { id: 'asc' },
+    })).flatMap((slot) => (slot.eventSlot === null ? [] : [{ seasonSlotId: slot.id, ...slot.eventSlot }]));
+    const wheres: Prisma.SportEventRoundMatchGameWhereInput[] = [
+      ...named.map((finding) => ({ sportEventId: finding.sportEventId, providerMappings: { some: { sportLeagueProviderMappingId: finding.sportLeagueProviderMappingId, externalId: finding.externalId } } })),
+      ...eventSlots.map((eventSlot) => ({ sportEventId: eventSlot.sportEventId, sportEventSlotId: eventSlot.id })),
+    ];
+    if (wheres.length === 0) return new Map();
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      // A test event's kickoffs are set in its bracket, so its Games are never filled here.
+      where: { movedToGameId: null, eventSlot: { sportEvent: SYNCED_EVENT }, OR: wheres },
+      select: {
+        id: true,
+        gameNumber: true,
+        scheduledDate: true,
+        scheduledDatePrecision: true,
+        status: true,
+        sportEventId: true,
+        providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true } },
+        match: { select: { matchNumber: true, scheduledDate: true, scheduledDatePrecision: true } },
+        sportEventSlotId: true,
+        eventSlot: { select: { sportEvent: { select: { status: true } } } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    const views = games.map((game) => {
+      const kickoff = gameKickoffWithPrecisionOf(game, game.match);
+      const view: StartFindingGameView = {
+        id: game.id,
+        matchNumber: game.match.matchNumber,
+        gameNumber: game.gameNumber,
+        kickoff: kickoff?.at ?? null,
+        kickoffPrecision: kickoff?.precision ?? null,
+        status: game.status,
+        sportEventId: game.sportEventId,
+        eventStatus: game.eventSlot.sportEvent.status,
+      };
+      return { game, view };
+    });
+    return new Map([
+      ...named.map((finding): [string, StartFindingGameView[]] => [finding.id, views.filter(({ game }) => game.sportEventId === finding.sportEventId
+        && game.providerMappings.some((mapping) => mapping.sportLeagueProviderMappingId === finding.sportLeagueProviderMappingId && mapping.externalId === finding.externalId)).map(({ view }) => view)]),
+      ...slotFindings.map((finding): [string, StartFindingGameView[]] => {
+        const eventSlot = eventSlots.find((each) => each.seasonSlotId === finding.seasonSlotId);
+        return [finding.id, eventSlot === undefined ? [] : views.filter(({ game }) => game.sportEventId === eventSlot.sportEventId && game.sportEventSlotId === eventSlot.id).map(({ view }) => view)];
+      }),
+    ]);
   }
 }
 

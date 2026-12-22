@@ -40571,9 +40571,34 @@ export type ProviderSyncFindingDto = {
      */
     needsAction: boolean;
     /**
-     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    /**
+     * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+     */
+    kickoffGame: {
+        /**
+         * The Game: what enterGameKickoff is called with.
+         */
+        id: string;
+        /**
+         * Its event: what enterGameKickoff is called with.
+         */
+        sportEventId: string;
+        /**
+         * Its kickoff now; null when the feed sent none.
+         */
+        kickoff: string | null;
+        /**
+         * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+         */
+        kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+        /**
+         * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+         */
+        kickoffOverrideId: string | null;
+    } | null;
 };
 
 /**
@@ -40847,9 +40872,34 @@ export type ProviderSyncFindingListResponse = {
          */
         needsAction: boolean;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        /**
+         * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+         */
+        kickoffGame: {
+            /**
+             * The Game: what enterGameKickoff is called with.
+             */
+            id: string;
+            /**
+             * Its event: what enterGameKickoff is called with.
+             */
+            sportEventId: string;
+            /**
+             * Its kickoff now; null when the feed sent none.
+             */
+            kickoff: string | null;
+            /**
+             * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+             */
+            kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+            /**
+             * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+             */
+            kickoffOverrideId: string | null;
+        } | null;
     }>;
 };
 
@@ -41058,9 +41108,34 @@ export type ProviderSyncFindingResponse = {
          */
         needsAction: boolean;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        /**
+         * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+         */
+        kickoffGame: {
+            /**
+             * The Game: what enterGameKickoff is called with.
+             */
+            id: string;
+            /**
+             * Its event: what enterGameKickoff is called with.
+             */
+            sportEventId: string;
+            /**
+             * Its kickoff now; null when the feed sent none.
+             */
+            kickoff: string | null;
+            /**
+             * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+             */
+            kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+            /**
+             * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+             */
+            kickoffOverrideId: string | null;
+        } | null;
     };
 };
 
@@ -41424,9 +41499,34 @@ export type SeasonSlotGamesDto = {
          */
         needsAction: boolean;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        /**
+         * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+         */
+        kickoffGame: {
+            /**
+             * The Game: what enterGameKickoff is called with.
+             */
+            id: string;
+            /**
+             * Its event: what enterGameKickoff is called with.
+             */
+            sportEventId: string;
+            /**
+             * Its kickoff now; null when the feed sent none.
+             */
+            kickoff: string | null;
+            /**
+             * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+             */
+            kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+            /**
+             * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+             */
+            kickoffOverrideId: string | null;
+        } | null;
     }>;
 };
 
@@ -41690,9 +41790,34 @@ export type SeasonSlotGamesResponse = {
              */
             needsAction: boolean;
             /**
-             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
              */
-            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            /**
+             * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+             */
+            kickoffGame: {
+                /**
+                 * The Game: what enterGameKickoff is called with.
+                 */
+                id: string;
+                /**
+                 * Its event: what enterGameKickoff is called with.
+                 */
+                sportEventId: string;
+                /**
+                 * Its kickoff now; null when the feed sent none.
+                 */
+                kickoff: string | null;
+                /**
+                 * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                 */
+                kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+                /**
+                 * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                 */
+                kickoffOverrideId: string | null;
+            } | null;
         }>;
     };
 };
@@ -52509,9 +52634,34 @@ export type FindingsListResponse = {
              */
             needsAction: boolean;
             /**
-             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
              */
-            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            /**
+             * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+             */
+            kickoffGame: {
+                /**
+                 * The Game: what enterGameKickoff is called with.
+                 */
+                id: string;
+                /**
+                 * Its event: what enterGameKickoff is called with.
+                 */
+                sportEventId: string;
+                /**
+                 * Its kickoff now; null when the feed sent none.
+                 */
+                kickoff: string | null;
+                /**
+                 * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                 */
+                kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+                /**
+                 * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                 */
+                kickoffOverrideId: string | null;
+            } | null;
         } | null;
         /**
          * The failed job as its Activity row, with canRetry (retryActivityJob) and canClose (closeActivityJob); null for a sync finding.

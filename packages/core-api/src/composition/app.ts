@@ -336,7 +336,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The one participant service (#3004): the participants routes and the sync findings' resolution.
   const participantService = buildParticipantService(adapters, { domainEvents, now, logger: app.log.child({ module: 'participants.service' }) });
   // Which actions a root admin override offers now (#3349): one rule for the override's read and its Findings rows.
-  const adminOverrideOffers = buildAdminOverrideOffers(adapters);
+  const adminOverrideOffers = buildAdminOverrideOffers(adapters, now);
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindings = buildProviderSyncFindingService(adapters, {
     offers: adminOverrideOffers,

@@ -1081,6 +1081,12 @@ posted start, so the same check watches the starts themselves, under the same ru
   (`enterGameKickoff`, #3066, #3281): the entry is a FILL override of the Game's kickoff (see *A
   root admin's override of a fed value* below), a Game with a standing one raises no
   `GAME_KICKOFF_MISSING`, and the feed's first timed kickoff replaces it.
+- Findings offers that entry on the row itself (#3497, `ENTER_KICKOFF`): a `GAME_KICKOFF_MISSING`
+  on its own Game, a `START_TIME_MISSING` on its slot's earliest placed Game
+  (`kickoffGameOfStartFinding`), and the finding names that Game (`kickoffGame`). It is offered by
+  the one rule Starting soon offers its Game row's entry by (`gameKickoffEnterable`): scheduled
+  with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot
+  with no placed Game offers none; its start takes the slot start override (#3498).
 - `GAME_NOT_STARTED_AT_KICKOFF` (#3068): a synced Game still SCHEDULED 30 minutes (`START_GRACE_MS`)
   after a kickoff the feed sent with its time (`findGamesPastKickoff`, kickoffs from 12 hours ago),
   until `GAME_OVERDUE` holds it by its league's typical length (`gameNotStartedAtKickoffHolds`). A

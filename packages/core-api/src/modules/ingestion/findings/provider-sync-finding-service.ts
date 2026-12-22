@@ -39,7 +39,7 @@ import type { JobRequests } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
-import type { AdminOverrideOffers } from '../../admin-overrides/admin-override-offers';
+import type { AdminOverrideOffers, FindingKickoffGame } from '../../admin-overrides/admin-override-offers';
 
 class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -60,6 +60,8 @@ class ProviderSyncFindingSubjectError extends Error {
 export interface ProviderSyncFindingView {
   finding: ProviderSyncFinding;
   actions: ProviderSyncFindingAction[];
+  /** The Game its kickoff entry fills (#3497): set exactly when it offers ENTER_KICKOFF. */
+  kickoffGame: FindingKickoffGame | null;
 }
 
 /** The outcomes a sync run ends in: the ones `checkRunOutcome` reads. */
@@ -91,7 +93,7 @@ export interface ProviderSyncFindingServiceDeps {
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** What each finding offers now: a finding about an override only what the override offers (#3349). */
-  offers: Pick<AdminOverrideOffers, 'findingActionsOf'>;
+  offers: Pick<AdminOverrideOffers, 'findingOffersOf'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -729,16 +731,17 @@ export class ProviderSyncFindingService {
 
   /**
    * Each finding with the actions it offers now (#3349), in a fixed number of reads however many:
-   * a finding about an override offers only what the override's own read offers.
+   * a finding about an override offers only what the override's own read offers, and a start
+   * finding its kickoff entry only while its Game can be filled (#3497).
    */
   async viewsOf(findings: readonly ProviderSyncFinding[]): Promise<ProviderSyncFindingView[]> {
-    const actions = await this.deps.offers.findingActionsOf(findings);
-    return findings.map((finding) => ({ finding, actions: actions.get(finding.id) ?? [] }));
+    const offers = await this.deps.offers.findingOffersOf(findings);
+    return findings.map((finding) => ({ finding, actions: offers.get(finding.id)?.actions ?? [], kickoffGame: offers.get(finding.id)?.kickoffGame ?? null }));
   }
 
   private async viewOf(finding: ProviderSyncFinding): Promise<ProviderSyncFindingView> {
-    const actions = await this.deps.offers.findingActionsOf([finding]);
-    return { finding, actions: actions.get(finding.id) ?? [] };
+    const [view] = await this.viewsOf([finding]);
+    return view ?? { finding, actions: [], kickoffGame: null };
   }
 
   private async require(findingId: string): Promise<ProviderSyncFinding> {

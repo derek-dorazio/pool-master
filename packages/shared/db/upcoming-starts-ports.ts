@@ -4,7 +4,7 @@
  * open start finding at any age. One read, a fixed few statements however many rows there are.
  */
 
-import type { EventName, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '../domain';
+import type { EventName, StartFindingGame, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '../domain';
 
 /** An open start finding (`START_FINDING_KINDS`) a row holds. */
 export interface UpcomingStartFindingView {
@@ -58,6 +58,28 @@ export interface UpcomingStartSlotView {
   games: readonly UpcomingStartGameView[];
 }
 
+/** A start finding as the kickoff entry offer asks after its Game (#3497). */
+export interface StartFindingSubject {
+  id: string;
+  kind: ProviderSyncFindingKind;
+  sportLeagueId: string;
+  sportEventId: string | null;
+  seasonSlotId: string | null;
+  /** A Game finding's provider id for its Game (#3064). */
+  providerValue: string | null;
+}
+
+/** A placed Game a start finding may fill a kickoff for (#3497), with what the offer rule reads. */
+export interface StartFindingGameView extends StartFindingGame {
+  sportEventId: string;
+  /** How precise the kickoff is (#3068); null with no kickoff. */
+  kickoffPrecision: StartPrecision | null;
+  /** The feed's status. */
+  status: MatchStatus;
+  /** Its event's status. */
+  eventStatus: SportEventStatus;
+}
+
 export interface UpcomingStartsReader {
   /**
    * Every synced slot whose posted start is in [from, to], or that holds an open start finding, or
@@ -71,4 +93,17 @@ export interface UpcomingStartsReader {
    * - finding-held: a slot or Game holding an open start finding, whatever its start
    */
   findUpcomingStarts(input: { from: Date; to: Date }): Promise<UpcomingStartSlotView[]>;
+  /**
+   * The placed Games each start finding may fill a kickoff for (#3497), by finding id, in a fixed
+   * few statements however many findings: a GAME_KICKOFF_MISSING finding's own Game, found by its
+   * league's events provider's id for it on its event, and every Game a START_TIME_MISSING slot's
+   * event places in it. Which one the entry fills, and whether it can be filled now, is the
+   * domain's (`kickoffGameOfStartFinding`, `gameKickoffEnterable`). A Game moved to another is left out.
+   *
+   * Cases:
+   * - game-finding: the Game the finding's provider id names on its event, none when no Game holds it
+   * - slot-finding: every Game placed in the slot, none while no event plays it or none is placed
+   * - other-kind: a finding of any other kind is not answered
+   */
+  findStartFindingGames(findings: readonly StartFindingSubject[]): Promise<ReadonlyMap<string, StartFindingGameView[]>>;
 }

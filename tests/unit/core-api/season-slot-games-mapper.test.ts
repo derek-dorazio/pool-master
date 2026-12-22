@@ -55,9 +55,9 @@ describe('toSeasonSlotGamesDto', () => {
   });
 
   it('writes the slot\'s open findings as the Findings list writes them, matching the published schema', () => {
-    const dto = toSeasonSlotGamesDto({ seasonSlotId: '0b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', confirmable: true, editable: true, window: null, games: [], findings: [{ finding: UNPLACED, actions: [] }] });
+    const dto = toSeasonSlotGamesDto({ seasonSlotId: '0b1e2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', confirmable: true, editable: true, window: null, games: [], findings: [{ finding: UNPLACED, actions: [], kickoffGame: null }] });
 
-    expect(dto.findings).toEqual([toProviderSyncFindingDto({ finding: UNPLACED, actions: [] })]);
+    expect(dto.findings).toEqual([toProviderSyncFindingDto({ finding: UNPLACED, actions: [], kickoffGame: null })]);
     expect(SeasonSlotGamesResponseSchema.safeParse({ slot: dto }).success).toBe(true);
   });
 

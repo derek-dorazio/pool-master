@@ -24048,6 +24048,7 @@ export const zProviderSyncFindingDto = z.object({
         'WRITE_IDENTITY_MAPPINGS',
         'COMPLETE_SLOT',
         'RERUN_RATINGS',
+        'ENTER_KICKOFF',
         'RESETTLE',
         'REMOVE_OVERRIDE',
         'KEEP_OVERRIDE',
@@ -24056,7 +24057,14 @@ export const zProviderSyncFindingDto = z.object({
         'RESOLVE',
         'WAIVE',
         'REOPEN'
-    ]))
+    ])),
+    kickoffGame: z.object({
+        id: z.uuid(),
+        sportEventId: z.uuid(),
+        kickoff: z.iso.datetime().nullable(),
+        kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+        kickoffOverrideId: z.uuid().nullable()
+    }).nullable()
 });
 
 /**
@@ -24341,6 +24349,7 @@ export const zProviderSyncFindingListResponse = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -24349,7 +24358,14 @@ export const zProviderSyncFindingListResponse = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     }))
 });
 
@@ -24580,6 +24596,7 @@ export const zProviderSyncFindingResponse = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -24588,7 +24605,14 @@ export const zProviderSyncFindingResponse = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     })
 });
 
@@ -24892,6 +24916,7 @@ export const zSeasonSlotGamesDto = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -24900,7 +24925,14 @@ export const zSeasonSlotGamesDto = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     }))
 });
 
@@ -25144,6 +25176,7 @@ export const zSeasonSlotGamesResponse = z.object({
                 'WRITE_IDENTITY_MAPPINGS',
                 'COMPLETE_SLOT',
                 'RERUN_RATINGS',
+                'ENTER_KICKOFF',
                 'RESETTLE',
                 'REMOVE_OVERRIDE',
                 'KEEP_OVERRIDE',
@@ -25152,7 +25185,14 @@ export const zSeasonSlotGamesResponse = z.object({
                 'RESOLVE',
                 'WAIVE',
                 'REOPEN'
-            ]))
+            ])),
+            kickoffGame: z.object({
+                id: z.uuid(),
+                sportEventId: z.uuid(),
+                kickoff: z.iso.datetime().nullable(),
+                kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+                kickoffOverrideId: z.uuid().nullable()
+            }).nullable()
         }))
     })
 });
@@ -34847,6 +34887,7 @@ export const zFindingsListResponse = z.object({
                 'WRITE_IDENTITY_MAPPINGS',
                 'COMPLETE_SLOT',
                 'RERUN_RATINGS',
+                'ENTER_KICKOFF',
                 'RESETTLE',
                 'REMOVE_OVERRIDE',
                 'KEEP_OVERRIDE',
@@ -34855,7 +34896,14 @@ export const zFindingsListResponse = z.object({
                 'RESOLVE',
                 'WAIVE',
                 'REOPEN'
-            ]))
+            ])),
+            kickoffGame: z.object({
+                id: z.uuid(),
+                sportEventId: z.uuid(),
+                kickoff: z.iso.datetime().nullable(),
+                kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+                kickoffOverrideId: z.uuid().nullable()
+            }).nullable()
         }).nullable(),
         failedJob: z.object({
             id: z.uuid(),
