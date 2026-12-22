@@ -440,7 +440,7 @@ export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot): Spor
     endsAt: slot.endsAt?.toISOString() ?? null,
     status: slot.status,
     statusSetAt: slot.statusSetAt?.toISOString() ?? null,
-    allowedStatusMoves: [...adminSlotStatusMoves(slot.status)],
+    allowedStatusMoves: [...adminSlotStatusMoves(slot.status, { playedByEvent: true })],
     seriesFormat: slot.seriesFormat,
     seriesGames: slot.seriesGames,
     pairing: slot.pairing,

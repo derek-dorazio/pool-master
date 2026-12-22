@@ -1960,6 +1960,26 @@ export const ProviderSyncFindingKind = {
    */
   EVENT_ROUND_NOT_SCORED: 'EVENT_ROUND_NOT_SCORED',
   /**
+   * A Season whose every slot an event plays has started or finished, and whose schedule no source
+   * has stated complete (#2644). An all-slots cup (a Season or Clutch cup) waits for that statement
+   * before it crowns, so a league that publishes its whole schedule needs a root admin to state it.
+   * WARNING, one per Season, raised by the findings check under the league's events provider. A
+   * slot no event plays does not count (SLOT_NOT_PLAYED is about those). Stating the schedule
+   * complete resolves it in that write; the check resolves the rest once a slot still to start
+   * appears.
+   */
+  SEASON_SCHEDULE_NOT_COMPLETE: 'SEASON_SCHEDULE_NOT_COMPLETE',
+  /**
+   * A real Season slot no event plays, still SCHEDULED after its fed end (#2644): the import made no
+   * event for it (the provider's event had started when the league was synced, or no template lists
+   * it), so nothing moves its status and every cup covering it waits for good. WARNING, one per
+   * slot, raised by the findings check under the league's events provider. A slot an active contest
+   * covers is SLOT_HAS_NO_GAMES instead, and a slot with no dates is not raised. A root admin's
+   * status move for the slot resolves it in that write; the check resolves it once an event takes
+   * the slot.
+   */
+  SLOT_NOT_PLAYED: 'SLOT_NOT_PLAYED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares

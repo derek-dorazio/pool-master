@@ -26,6 +26,7 @@ import type { SportLeaguePageService } from '../sport-catalog/sport-league-page'
 import type { SportLeagueSetupChecksService } from '../sport-catalog/sport-league-setup-checks';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
+import type { AdminSlotStatusService } from '../events/admin-slot-status-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
 
@@ -47,6 +48,12 @@ const SPORT_LEAGUE_SEASON_PARAMS = {
   required: ['sportLeagueId', 'sportLeagueSeasonId'],
   properties: { sportLeagueId: { type: 'string', format: 'uuid' }, sportLeagueSeasonId: { type: 'string', format: 'uuid' } },
 };
+/** One Season slot of a league's Season (#2644). */
+const SEASON_SLOT_PARAMS = {
+  type: 'object',
+  required: ['sportLeagueId', 'sportLeagueSeasonId', 'seasonSlotId'],
+  properties: { sportLeagueId: { type: 'string', format: 'uuid' }, sportLeagueSeasonId: { type: 'string', format: 'uuid' }, seasonSlotId: { type: 'string', format: 'uuid' } },
+};
 
 export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
@@ -63,13 +70,15 @@ export interface SportLeaguesModuleOptions {
   seasonAdminService: SeasonAdminService;
   /** The one owner of whether a Season's schedule is complete (#2644). */
   seasonScheduleStateService: SeasonScheduleStateService;
+  /** The one root admin's slot status move (#2013), here for a Season slot no event plays (#2644). */
+  adminSlotStatusService: Pick<AdminSlotStatusService, 'unplayedSlotMoves' | 'setUnplayedSlotStatus'>;
   providerIdentityMappingService: ProviderIdentityMappingService;
 }
 
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   const lists = opts.sportLeagueListCache;
-  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, opts.seasonScheduleStateService, systemClock);
+  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, opts.seasonScheduleStateService, opts.adminSlotStatusService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A ranking write changes the participants every event of the sport league shows on its field
@@ -438,6 +447,45 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 200: schemaRef('SetSeasonScheduleStateResponse'), ...errors(400, 401, 403, 404, 409) },
     },
     handler: handler.setSeasonScheduleState,
+  });
+
+  const unplayedSlotNoScreen = { decision: '#2644', why: 'A root admin finishes a Season slot no event plays by calling the API until the Sports page shows it.', until: '#3504' } as const;
+
+  fastify.get('/:sportLeagueId/seasons/:sportLeagueSeasonId/slots/:seasonSlotId/status-moves', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: unplayedSlotNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'List the status moves of a Season slot no event plays',
+      description: 'The statuses a root admin may set a real Season slot no event plays to now (setSeasonSlotStatus), each with its consequence, for the confirm (#2644): '
+        + 'a slot the import made no event for (its provider event had started when the league was synced, or no contest template lists it) stays SCHEDULED for good, and holds every cup covering it. '
+        + 'COMPLETED or CANCELLED only, since nothing starts a slot no event plays; none once it is COMPLETED or CANCELLED. Each says the contests its finish settles and the leagues they are in. '
+        + 'The same function as listEventSlotStatusMoves, told no event plays it. Changes nothing. '
+        + '404 SEASON_SLOT_NOT_FOUND for a slot not of the league\'s Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (listEventSlotStatusMoves is its way in). Root admin only.',
+      operationId: 'listSeasonSlotStatusMoves',
+      params: SEASON_SLOT_PARAMS,
+      response: { 200: schemaRef('SlotStatusMovesResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.listSeasonSlotStatusMoves,
+  });
+
+  fastify.post('/:sportLeagueId/seasons/:sportLeagueSeasonId/slots/:seasonSlotId/status', {
+    ...write,
+    noScreen: unplayedSlotNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'Complete or cancel a Season slot no event plays',
+      description: 'A root admin completes or cancels a real Season slot no event plays (#2644), as the league played it or not: to one of listSeasonSlotStatusMoves. '
+        + 'The slot keeps who set it and when; its Season competition follows in the same request, its contests settle and the cups it finishes crown, as when an event\'s slot finishes; its SLOT_NOT_PLAYED finding resolves. '
+        + 'The answer is what the move did, the consequence listSeasonSlotStatusMoves offered for it. COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. '
+        + '404 SEASON_SLOT_NOT_FOUND for a slot not of the league\'s Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (setEventSlotStatus is its way in), '
+        + 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not offered, or when the slot moved elsewhere while this ran. Root admin only.',
+      operationId: 'setSeasonSlotStatus',
+      params: SEASON_SLOT_PARAMS,
+      body: schemaRef('SetSeasonSlotStatusRequest'),
+      response: { 200: schemaRef('SetSlotStatusResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.setSeasonSlotStatus,
   });
 
   fastify.get('/:sportLeagueId/events/overview', {

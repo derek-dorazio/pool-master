@@ -304,6 +304,103 @@ describe('the slots each synced league plays next', () => {
   });
 });
 
+/**
+ * A real Season slot no event plays, beside the event's own in its Season and competition, ending
+ * at `endsAt`: as the import leaves one whose provider event had started when the league was synced.
+ */
+async function slotNoEventPlays(event: { sportEventSlotId: string }, endsAt: Date | null, { isTestData = false, dayOnlyEnd = false }: { isTestData?: boolean; dayOnlyEnd?: boolean } = {}): Promise<string> {
+  const prisma = getPrisma();
+  const row = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({
+    where: { id: await seasonSlotOf(event) },
+    select: { sportLeagueId: true, sportLeagueSeasonId: true, sportLeagueSeasonCompetitionId: true, sportLeagueCompetitionSlotId: true, seriesFormat: true, seriesGames: true, pairing: true },
+  });
+  const definition = await prisma.sportLeagueCompetitionSlot.findUniqueOrThrow({
+    where: { id: row.sportLeagueCompetitionSlotId },
+    select: { sportLeagueId: true, sportLeagueCompetitionId: true, slotKind: true, awardsTrophy: true, squaresEligible: true, isNeutralSite: true, seriesFormat: true, seriesGames: true, pairing: true, matchFormat: true, canEndTied: true },
+  });
+  const { id: definitionId } = await prisma.sportLeagueCompetitionSlot.create({ data: { ...definition, key: `UNPLAYED_${randomUUID().replaceAll('-', '_').toUpperCase()}` }, select: { id: true } });
+  const { id } = await prisma.sportLeagueSeasonCompetitionSlot.create({
+    data: { ...row, sportLeagueCompetitionSlotId: definitionId, isTestData, ...(isTestData && { label: `Unplayed ${randomUUID().slice(0, 8)}` }), startsAt: endsAt, startsAtPrecision: endsAt === null ? null : StartPrecision.DATE_TIME, endsAt, endsAtPrecision: endsAt === null ? null : dayOnlyEnd ? StartPrecision.DATE : StartPrecision.DATE_TIME },
+    select: { id: true },
+  });
+  return id;
+}
+
+describe('PrismaSyncDueWorkReader.findSeasonsWithNoSlotToStart (#2644)', () => {
+  const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findSeasonsWithNoSlotToStart({ leagues });
+  /** A league whose one event's slot is in `status`, its Season's schedule as `scheduleState` says. */
+  async function leagueWithSlot(status: SeasonSlotStatus, scheduleState: 'INCOMPLETE' | 'COMPLETE' | null = null) {
+    const prisma = getPrisma();
+    const league = await syncedLeague();
+    const event = await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR));
+    if (status !== SeasonSlotStatus.SCHEDULED) await setEventSlotsStatusByHand(prisma, event.id, status, (await createTestUser({ isRootAdmin: true })).user.id);
+    await prisma.sportLeagueSeason.update({ where: { id: event.sportLeagueSeasonId }, data: { scheduleState } });
+    return { league, event, sportLeagueSeasonId: event.sportLeagueSeasonId };
+  }
+
+  it('answers each Season not stated complete whose slots an event plays have none left to start, once, leaving out one with a slot still scheduled, one stated complete and another league\'s', async () => {
+    const finished = await leagueWithSlot(SeasonSlotStatus.COMPLETED);
+    const feedSaysIncomplete = await leagueWithSlot(SeasonSlotStatus.CANCELLED, 'INCOMPLETE');
+    const stillToStart = await leagueWithSlot(SeasonSlotStatus.SCHEDULED);
+    const stated = await leagueWithSlot(SeasonSlotStatus.COMPLETED, 'COMPLETE');
+    const other = await leagueWithSlot(SeasonSlotStatus.COMPLETED);
+    // A slot no event plays is not what the schedule is measured by, so a scheduled one holds nothing back.
+    await slotNoEventPlays(finished.event, at(24 * HOUR));
+
+    const held = await read([finished.league, feedSaysIncomplete.league, stillToStart.league, stated.league]);
+
+    expect(new Set(held)).toEqual(new Set([
+      { sportLeagueId: finished.league.sportLeagueId, sportLeagueSeasonId: finished.sportLeagueSeasonId },
+      { sportLeagueId: feedSaysIncomplete.league.sportLeagueId, sportLeagueSeasonId: feedSaysIncomplete.sportLeagueSeasonId },
+    ].map((season) => expect.objectContaining(season))));
+    expect(held).toHaveLength(2);
+    expect(held.map((season) => season.sportLeagueId)).not.toContain(other.league.sportLeagueId);
+  });
+
+  it('reads nothing for no leagues, and reads in the same statements however many leagues and Seasons', async () => {
+    await expect(read([])).resolves.toEqual([]);
+    await expectSameStatementCount({
+      seed: async (leagues) => Promise.all(Array.from({ length: leagues }, async () => (await leagueWithSlot(SeasonSlotStatus.COMPLETED)).league)),
+      call: read,
+      rowsShown: (held) => held.length,
+    });
+  });
+});
+
+describe('PrismaSyncDueWorkReader.findSlotsNoEventPlays (#2644)', () => {
+  const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findSlotsNoEventPlays({ leagues, now: NOW });
+
+  it('answers each real scheduled slot no event plays whose fed end has passed, leaving out one ending later, one whose end came as today\'s date only (over at the end of its league\'s local day, #3570), an undated one, a test slot, one an event plays, one a root admin finished and another league\'s', async () => {
+    const prisma = getPrisma();
+    const league = await syncedLeague();
+    const other = await syncedLeague();
+    const played = await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR));
+    const ended = await slotNoEventPlays(played, at(-HOUR));
+    await slotNoEventPlays(played, at(HOUR));
+    await slotNoEventPlays(played, new Date('2027-05-01T00:00:00Z'), { dayOnlyEnd: true });
+    await slotNoEventPlays(played, null);
+    await slotNoEventPlays(played, at(-HOUR), { isTestData: true });
+    const finished = await slotNoEventPlays(played, at(-HOUR));
+    await setSlotStatusByHand(prisma, [finished], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
+    await slotNoEventPlays(await linkedEventStarting(other, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR)), at(-HOUR));
+
+    await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, seasonSlotId: ended, endsAt: at(-HOUR) }]);
+  });
+
+  it('reads nothing for no leagues, and reads in the same statements however many leagues and slots', async () => {
+    await expect(read([])).resolves.toEqual([]);
+    await expectSameStatementCount({
+      seed: async (leagues) => Promise.all(Array.from({ length: leagues }, async () => {
+        const league = await syncedLeague();
+        await slotNoEventPlays(await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR)), at(-HOUR));
+        return league;
+      })),
+      call: read,
+      rowsShown: (held) => held.length,
+    });
+  });
+});
+
 describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => {
   const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findLeaguesWithSlotInProgress({ leagues, now: NOW });
 

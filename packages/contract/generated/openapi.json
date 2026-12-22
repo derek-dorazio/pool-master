@@ -13044,7 +13044,7 @@
         "description": "The contests a root admin action reaches and the leagues they are in: counts only."
       },
       "SlotStatusMoveConsequenceDto": {
-        "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.",
+        "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus, or setSeasonSlotStatus for a slot no event plays), one shape per status a root admin may set.",
         "anyOf": [
           {
             "type": "object",
@@ -13314,7 +13314,7 @@
           "moves": {
             "type": "array",
             "items": {
-              "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.",
+              "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus, or setSeasonSlotStatus for a slot no event plays), one shape per status a root admin may set.",
               "anyOf": [
                 {
                   "type": "object",
@@ -13573,7 +13573,7 @@
                 }
               ]
             },
-            "description": "One per status a root admin may set the slot to now, in the order of the slot's allowedStatusMoves and naming the same statuses; empty once the slot is COMPLETED or CANCELLED."
+            "description": "One per status a root admin may set the slot to now; for an event's slot in the order of its allowedStatusMoves and naming the same statuses, for a slot no event plays COMPLETED and CANCELLED only. Empty once the slot is COMPLETED or CANCELLED."
           }
         },
         "required": [
@@ -13581,7 +13581,7 @@
           "moves"
         ],
         "additionalProperties": false,
-        "description": "The moves a root admin may make of one of an event's slots, each with what it will do."
+        "description": "The moves a root admin may make of a Season slot, each with what it will do."
       },
       "SetSlotStatusResponse": {
         "type": "object",
@@ -20780,6 +20780,8 @@
                             "ADMIN_FILL_REPLACED",
                             "PROVIDER_LOAD_OVERDUE",
                             "EVENT_ROUND_NOT_SCORED",
+                            "SEASON_SCHEDULE_NOT_COMPLETE",
+                            "SLOT_NOT_PLAYED",
                             "PERIOD_SCORES_DISAGREE",
                             "CUP_CHANGED_AFTER_CROWNING",
                             "CUP_WAITING_ON_CONTEST",
@@ -21091,6 +21093,7 @@
                             "SEASON_SCHEDULE_STATE_FED",
                             "SEASON_SLOTS_NOT_ONE_SEASON",
                             "SEASON_SLOT_GAME_NOT_IN_FEED",
+                            "SEASON_SLOT_HAS_EVENT",
                             "SEASON_SLOT_LOCK_PASSED",
                             "SEASON_SLOT_NOT_COMPLETED",
                             "SEASON_SLOT_NOT_CURRENT",
@@ -94506,6 +94509,8 @@
               "ADMIN_FILL_REPLACED",
               "PROVIDER_LOAD_OVERDUE",
               "EVENT_ROUND_NOT_SCORED",
+              "SEASON_SCHEDULE_NOT_COMPLETE",
+              "SLOT_NOT_PLAYED",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -94934,6 +94939,29 @@
             ],
             "additionalProperties": false
           },
+          "sportLeagueSeason": {
+            "description": "The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season (SportLeagueSeasonDto.id)."
+              },
+              "name": {
+                "type": "string",
+                "description": "The Season's own name, as its league names it."
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
           "waiveNote": {
             "description": "Why it was waived; set only while WAIVED.",
             "type": [
@@ -95031,6 +95059,7 @@
           "cup",
           "adminOverride",
           "competition",
+          "sportLeagueSeason",
           "waiveNote",
           "firstSeenAt",
           "lastSeenAt",
@@ -95273,6 +95302,8 @@
                     "ADMIN_FILL_REPLACED",
                     "PROVIDER_LOAD_OVERDUE",
                     "EVENT_ROUND_NOT_SCORED",
+                    "SEASON_SCHEDULE_NOT_COMPLETE",
+                    "SLOT_NOT_PLAYED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -95701,6 +95732,29 @@
                   ],
                   "additionalProperties": false
                 },
+                "sportLeagueSeason": {
+                  "description": "The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Season (SportLeagueSeasonDto.id)."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The Season's own name, as its league names it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
                 "waiveNote": {
                   "description": "Why it was waived; set only while WAIVED.",
                   "type": [
@@ -95798,6 +95852,7 @@
                 "cup",
                 "adminOverride",
                 "competition",
+                "sportLeagueSeason",
                 "waiveNote",
                 "firstSeenAt",
                 "lastSeenAt",
@@ -95893,6 +95948,8 @@
                   "ADMIN_FILL_REPLACED",
                   "PROVIDER_LOAD_OVERDUE",
                   "EVENT_ROUND_NOT_SCORED",
+                  "SEASON_SCHEDULE_NOT_COMPLETE",
+                  "SLOT_NOT_PLAYED",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -96321,6 +96378,29 @@
                 ],
                 "additionalProperties": false
               },
+              "sportLeagueSeason": {
+                "description": "The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season (SportLeagueSeasonDto.id)."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The Season's own name, as its league names it."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false
+              },
               "waiveNote": {
                 "description": "Why it was waived; set only while WAIVED.",
                 "type": [
@@ -96418,6 +96498,7 @@
               "cup",
               "adminOverride",
               "competition",
+              "sportLeagueSeason",
               "waiveNote",
               "firstSeenAt",
               "lastSeenAt",
@@ -96788,6 +96869,8 @@
                     "ADMIN_FILL_REPLACED",
                     "PROVIDER_LOAD_OVERDUE",
                     "EVENT_ROUND_NOT_SCORED",
+                    "SEASON_SCHEDULE_NOT_COMPLETE",
+                    "SLOT_NOT_PLAYED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -97216,6 +97299,29 @@
                   ],
                   "additionalProperties": false
                 },
+                "sportLeagueSeason": {
+                  "description": "The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Season (SportLeagueSeasonDto.id)."
+                    },
+                    "name": {
+                      "type": "string",
+                      "description": "The Season's own name, as its league names it."
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
                 "waiveNote": {
                   "description": "Why it was waived; set only while WAIVED.",
                   "type": [
@@ -97313,6 +97419,7 @@
                 "cup",
                 "adminOverride",
                 "competition",
+                "sportLeagueSeason",
                 "waiveNote",
                 "firstSeenAt",
                 "lastSeenAt",
@@ -97514,6 +97621,8 @@
                         "ADMIN_FILL_REPLACED",
                         "PROVIDER_LOAD_OVERDUE",
                         "EVENT_ROUND_NOT_SCORED",
+                        "SEASON_SCHEDULE_NOT_COMPLETE",
+                        "SLOT_NOT_PLAYED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -97942,6 +98051,29 @@
                       ],
                       "additionalProperties": false
                     },
+                    "sportLeagueSeason": {
+                      "description": "The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season (SportLeagueSeasonDto.id)."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The Season's own name, as its league names it."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
                     "waiveNote": {
                       "description": "Why it was waived; set only while WAIVED.",
                       "type": [
@@ -98039,6 +98171,7 @@
                     "cup",
                     "adminOverride",
                     "competition",
+                    "sportLeagueSeason",
                     "waiveNote",
                     "firstSeenAt",
                     "lastSeenAt",
@@ -122504,6 +122637,8 @@
                           "ADMIN_FILL_REPLACED",
                           "PROVIDER_LOAD_OVERDUE",
                           "EVENT_ROUND_NOT_SCORED",
+                          "SEASON_SCHEDULE_NOT_COMPLETE",
+                          "SLOT_NOT_PLAYED",
                           "PERIOD_SCORES_DISAGREE",
                           "CUP_CHANGED_AFTER_CROWNING",
                           "CUP_WAITING_ON_CONTEST",
@@ -122740,6 +122875,8 @@
                                 "ADMIN_FILL_REPLACED",
                                 "PROVIDER_LOAD_OVERDUE",
                                 "EVENT_ROUND_NOT_SCORED",
+                                "SEASON_SCHEDULE_NOT_COMPLETE",
+                                "SLOT_NOT_PLAYED",
                                 "PERIOD_SCORES_DISAGREE",
                                 "CUP_CHANGED_AFTER_CROWNING",
                                 "CUP_WAITING_ON_CONTEST",
@@ -126166,6 +126303,8 @@
                         "ADMIN_FILL_REPLACED",
                         "PROVIDER_LOAD_OVERDUE",
                         "EVENT_ROUND_NOT_SCORED",
+                        "SEASON_SCHEDULE_NOT_COMPLETE",
+                        "SLOT_NOT_PLAYED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -126594,6 +126733,29 @@
                       ],
                       "additionalProperties": false
                     },
+                    "sportLeagueSeason": {
+                      "description": "The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season (SportLeagueSeasonDto.id)."
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "The Season's own name, as its league names it."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name"
+                      ],
+                      "additionalProperties": false
+                    },
                     "waiveNote": {
                       "description": "Why it was waived; set only while WAIVED.",
                       "type": [
@@ -126691,6 +126853,7 @@
                     "cup",
                     "adminOverride",
                     "competition",
+                    "sportLeagueSeason",
                     "waiveNote",
                     "firstSeenAt",
                     "lastSeenAt",
@@ -141796,7 +141959,7 @@
         },
         "responses": {
           "200": {
-            "description": "The moves a root admin may make of one of an event's slots, each with what it will do.",
+            "description": "The moves a root admin may make of a Season slot, each with what it will do.",
             "content": {
               "application/json": {
                 "schema": {
@@ -145197,6 +145360,262 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SetSeasonScheduleStateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/slots/{seasonSlotId}/status-moves": {
+      "get": {
+        "operationId": "listSeasonSlotStatusMoves",
+        "summary": "List the status moves of a Season slot no event plays",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "The statuses a root admin may set a real Season slot no event plays to now (setSeasonSlotStatus), each with its consequence, for the confirm (#2644): a slot the import made no event for (its provider event had started when the league was synced, or no contest template lists it) stays SCHEDULED for good, and holds every cup covering it. COMPLETED or CANCELLED only, since nothing starts a slot no event plays; none once it is COMPLETED or CANCELLED. Each says the contests its finish settles and the leagues they are in. The same function as listEventSlotStatusMoves, told no event plays it. Changes nothing. 404 SEASON_SLOT_NOT_FOUND for a slot not of the league's Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (listEventSlotStatusMoves is its way in). Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin finishes a Season slot no event plays by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueSeasonId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-no-screen": {
+          "decision": "#2644",
+          "why": "A root admin finishes a Season slot no event plays by calling the API until the Sports page shows it.",
+          "until": "#3504"
+        },
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "The moves a root admin may make of a Season slot, each with what it will do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlotStatusMovesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/slots/{seasonSlotId}/status": {
+      "post": {
+        "operationId": "setSeasonSlotStatus",
+        "summary": "Complete or cancel a Season slot no event plays",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "A root admin completes or cancels a real Season slot no event plays (#2644), as the league played it or not: to one of listSeasonSlotStatusMoves. The slot keeps who set it and when; its Season competition follows in the same request, its contests settle and the cups it finishes crown, as when an event's slot finishes; its SLOT_NOT_PLAYED finding resolves. The answer is what the move did, the consequence listSeasonSlotStatusMoves offered for it. COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 SEASON_SLOT_NOT_FOUND for a slot not of the league's Season; 409 SEASON_SLOT_HAS_EVENT for a slot an event plays (setEventSlotStatus is its way in), SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not offered, or when the slot moved elsewhere while this ran. Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin finishes a Season slot no event plays by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSeasonSlotStatusRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueSeasonId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-no-screen": {
+          "decision": "#2644",
+          "why": "A root admin finishes a Season slot no event plays by calling the API until the Sports page shows it.",
+          "until": "#3504"
+        },
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "What a root admin's set of a slot's status did. The event and its slots as they stand after are read through getEvent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetSlotStatusResponse"
                 }
               }
             }

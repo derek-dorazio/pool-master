@@ -64,6 +64,10 @@ export const ProviderSyncFindingDtoSchema = z.object({
     code: z.string().describe('The competition\'s key in its league, such as REGULAR or CFP; nothing parses it.'),
     name: z.string().nullable().describe('The league\'s own proper name for it (College Football Playoff); null: screens show its code.'),
   }).nullable().describe('The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.'),
+  sportLeagueSeason: z.object({
+    id: z.uuid().describe('The Season (SportLeagueSeasonDto.id).'),
+    name: z.string().describe('The Season\'s own name, as its league names it.'),
+  }).nullable().describe('The Season it is about: one whose every slot an event plays has started or finished with its schedule not stated complete (SEASON_SCHEDULE_NOT_COMPLETE); null for every other kind.'),
   waiveNote: z.string().nullable().describe('Why it was waived; set only while WAIVED.'),
   firstSeenAt: DateTimeSchema.describe('When the sync first raised it.'),
   lastSeenAt: DateTimeSchema.describe('When the sync last raised it.'),

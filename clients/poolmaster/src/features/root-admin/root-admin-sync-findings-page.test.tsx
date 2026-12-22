@@ -47,7 +47,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     severity: 'WARNING',
     status: 'OPEN',
     sportLeague: { id: 'pga', name: 'PGA TOUR', sport: 'GOLF', sportUrlSegment: 'golf' },
-    sportEvent: null,
+    sportEvent: null, sportLeagueSeason: null,
     provider: { id: 'provider-1', name: 'BALLDONTLIE' },
     providerValue: 'golfer-77',
     providerValueName: 'Ludvig Aberg',

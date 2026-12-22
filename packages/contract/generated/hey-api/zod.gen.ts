@@ -4969,7 +4969,7 @@ export const zConsequenceContestReachDto = z.object({
 });
 
 /**
- * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
+ * What setting a slot to `toStatus` by hand does (setEventSlotStatus, or setSeasonSlotStatus for a slot no event plays), one shape per status a root admin may set.
  */
 export const zSlotStatusMoveConsequenceDto = z.union([
     z.object({
@@ -5032,7 +5032,7 @@ export const zSlotStatusMoveConsequenceDto = z.union([
 ]);
 
 /**
- * The moves a root admin may make of one of an event's slots, each with what it will do.
+ * The moves a root admin may make of a Season slot, each with what it will do.
  */
 export const zSlotStatusMovesResponse = z.object({
     seasonSlotId: z.uuid(),
@@ -7100,6 +7100,8 @@ export const zProviderSyncRunDetailDto = z.object({
                     'ADMIN_FILL_REPLACED',
                     'PROVIDER_LOAD_OVERDUE',
                     'EVENT_ROUND_NOT_SCORED',
+                    'SEASON_SCHEDULE_NOT_COMPLETE',
+                    'SLOT_NOT_PLAYED',
                     'PERIOD_SCORES_DISAGREE',
                     'CUP_CHANGED_AFTER_CROWNING',
                     'CUP_WAITING_ON_CONTEST',
@@ -7403,6 +7405,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'SEASON_SCHEDULE_STATE_FED',
                     'SEASON_SLOTS_NOT_ONE_SEASON',
                     'SEASON_SLOT_GAME_NOT_IN_FEED',
+                    'SEASON_SLOT_HAS_EVENT',
                     'SEASON_SLOT_LOCK_PASSED',
                     'SEASON_SLOT_NOT_COMPLETED',
                     'SEASON_SLOT_NOT_CURRENT',
@@ -23954,6 +23957,8 @@ export const zProviderSyncFindingDto = z.object({
         'ADMIN_FILL_REPLACED',
         'PROVIDER_LOAD_OVERDUE',
         'EVENT_ROUND_NOT_SCORED',
+        'SEASON_SCHEDULE_NOT_COMPLETE',
+        'SLOT_NOT_PLAYED',
         'PERIOD_SCORES_DISAGREE',
         'CUP_CHANGED_AFTER_CROWNING',
         'CUP_WAITING_ON_CONTEST',
@@ -24097,6 +24102,10 @@ export const zProviderSyncFindingDto = z.object({
         id: z.uuid(),
         code: z.string(),
         name: z.string().nullable()
+    }).nullable(),
+    sportLeagueSeason: z.object({
+        id: z.uuid(),
+        name: z.string()
     }).nullable(),
     waiveNote: z.string().nullable(),
     firstSeenAt: z.iso.datetime(),
@@ -24249,6 +24258,8 @@ export const zProviderSyncFindingListResponse = z.object({
             'ADMIN_FILL_REPLACED',
             'PROVIDER_LOAD_OVERDUE',
             'EVENT_ROUND_NOT_SCORED',
+            'SEASON_SCHEDULE_NOT_COMPLETE',
+            'SLOT_NOT_PLAYED',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -24392,6 +24403,10 @@ export const zProviderSyncFindingListResponse = z.object({
             id: z.uuid(),
             code: z.string(),
             name: z.string().nullable()
+        }).nullable(),
+        sportLeagueSeason: z.object({
+            id: z.uuid(),
+            name: z.string()
         }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
@@ -24490,6 +24505,8 @@ export const zProviderSyncFindingResponse = z.object({
             'ADMIN_FILL_REPLACED',
             'PROVIDER_LOAD_OVERDUE',
             'EVENT_ROUND_NOT_SCORED',
+            'SEASON_SCHEDULE_NOT_COMPLETE',
+            'SLOT_NOT_PLAYED',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -24633,6 +24650,10 @@ export const zProviderSyncFindingResponse = z.object({
             id: z.uuid(),
             code: z.string(),
             name: z.string().nullable()
+        }).nullable(),
+        sportLeagueSeason: z.object({
+            id: z.uuid(),
+            name: z.string()
         }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
@@ -24804,6 +24825,8 @@ export const zSeasonSlotGamesDto = z.object({
             'ADMIN_FILL_REPLACED',
             'PROVIDER_LOAD_OVERDUE',
             'EVENT_ROUND_NOT_SCORED',
+            'SEASON_SCHEDULE_NOT_COMPLETE',
+            'SLOT_NOT_PLAYED',
             'PERIOD_SCORES_DISAGREE',
             'CUP_CHANGED_AFTER_CROWNING',
             'CUP_WAITING_ON_CONTEST',
@@ -24948,6 +24971,10 @@ export const zSeasonSlotGamesDto = z.object({
             code: z.string(),
             name: z.string().nullable()
         }).nullable(),
+        sportLeagueSeason: z.object({
+            id: z.uuid(),
+            name: z.string()
+        }).nullable(),
         waiveNote: z.string().nullable(),
         firstSeenAt: z.iso.datetime(),
         lastSeenAt: z.iso.datetime(),
@@ -25058,6 +25085,8 @@ export const zSeasonSlotGamesResponse = z.object({
                 'ADMIN_FILL_REPLACED',
                 'PROVIDER_LOAD_OVERDUE',
                 'EVENT_ROUND_NOT_SCORED',
+                'SEASON_SCHEDULE_NOT_COMPLETE',
+                'SLOT_NOT_PLAYED',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -25201,6 +25230,10 @@ export const zSeasonSlotGamesResponse = z.object({
                 id: z.uuid(),
                 code: z.string(),
                 name: z.string().nullable()
+            }).nullable(),
+            sportLeagueSeason: z.object({
+                id: z.uuid(),
+                name: z.string()
             }).nullable(),
             waiveNote: z.string().nullable(),
             firstSeenAt: z.iso.datetime(),
@@ -33829,6 +33862,8 @@ export const zUpcomingStartsResponse = z.object({
                 'ADMIN_FILL_REPLACED',
                 'PROVIDER_LOAD_OVERDUE',
                 'EVENT_ROUND_NOT_SCORED',
+                'SEASON_SCHEDULE_NOT_COMPLETE',
+                'SLOT_NOT_PLAYED',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -33951,6 +33986,8 @@ export const zUpcomingStartsResponse = z.object({
                     'ADMIN_FILL_REPLACED',
                     'PROVIDER_LOAD_OVERDUE',
                     'EVENT_ROUND_NOT_SCORED',
+                    'SEASON_SCHEDULE_NOT_COMPLETE',
+                    'SLOT_NOT_PLAYED',
                     'PERIOD_SCORES_DISAGREE',
                     'CUP_CHANGED_AFTER_CROWNING',
                     'CUP_WAITING_ON_CONTEST',
@@ -34763,6 +34800,8 @@ export const zFindingsListResponse = z.object({
                 'ADMIN_FILL_REPLACED',
                 'PROVIDER_LOAD_OVERDUE',
                 'EVENT_ROUND_NOT_SCORED',
+                'SEASON_SCHEDULE_NOT_COMPLETE',
+                'SLOT_NOT_PLAYED',
                 'PERIOD_SCORES_DISAGREE',
                 'CUP_CHANGED_AFTER_CROWNING',
                 'CUP_WAITING_ON_CONTEST',
@@ -34906,6 +34945,10 @@ export const zFindingsListResponse = z.object({
                 id: z.uuid(),
                 code: z.string(),
                 name: z.string().nullable()
+            }).nullable(),
+            sportLeagueSeason: z.object({
+                id: z.uuid(),
+                name: z.string()
             }).nullable(),
             waiveNote: z.string().nullable(),
             firstSeenAt: z.iso.datetime(),

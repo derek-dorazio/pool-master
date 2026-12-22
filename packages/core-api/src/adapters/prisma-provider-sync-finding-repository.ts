@@ -44,6 +44,7 @@ const FINDING_INCLUDE = {
   cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },
   adminOverride: { select: { id: true, fact: true } },
   sportLeagueCompetition: { select: { id: true, code: true, name: true } },
+  sportLeagueSeason: { select: { id: true, name: true } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
 } as const satisfies Prisma.ProviderSyncFindingInclude;
 
@@ -224,6 +225,14 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   async resolveOpenOfProviderExceptSlots(question: { kind: ProviderSyncFindingKind; provider: ProviderRowRef; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, { providerId: question.provider.id, seasonSlotId: exceptThese(question.exceptSeasonSlotIds) }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfProviderExceptSeasons(question: { kind: ProviderSyncFindingKind; provider: ProviderRowRef; exceptSportLeagueSeasonIds: readonly string[] }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, { providerId: question.provider.id, sportLeagueSeasonId: exceptThese(question.exceptSportLeagueSeasonIds) }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -493,16 +502,19 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   }
 }
 
+/** The findings a slot's finish answers: one played and not settled (#3301), one no event plays (#2644). */
+const SLOT_FINISH_FINDING_KINDS = [ProviderSyncFindingKind.SLOT_NOT_SETTLED, ProviderSyncFindingKind.SLOT_NOT_PLAYED] as const;
+
 /**
- * A settle's own resolve (#3301): the OPEN SLOT_NOT_SETTLED findings of the slots it moved to
- * COMPLETED or CANCELLED, inside the transaction that moved them, so a settled slot never shows one
- * and a settle that rolls back leaves it open. `moveSeasonSlotStatus`, the one writer of a slot's
- * status, calls it.
+ * A settle's own resolve (#3301): the OPEN SLOT_NOT_SETTLED and SLOT_NOT_PLAYED (#2644) findings of
+ * the slots it moved to COMPLETED or CANCELLED, inside the transaction that moved them, so a settled
+ * slot never shows one and a settle that rolls back leaves it open. `moveSeasonSlotStatus`, the one
+ * writer of a slot's status, calls it. One statement for both kinds.
  */
-export async function resolveSlotNotSettledIn(tx: RepositoryTransactionClient, seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
+export async function resolveSlotFinishFindingsIn(tx: RepositoryTransactionClient, seasonSlotIds: readonly string[], resolvedAt: Date): Promise<number> {
   if (seasonSlotIds.length === 0) return 0;
   const { count } = await tx.providerSyncFinding.updateMany({
-    where: openOfKind(ProviderSyncFindingKind.SLOT_NOT_SETTLED, { seasonSlotId: { in: [...seasonSlotIds] } }),
+    where: { kind: { in: [...SLOT_FINISH_FINDING_KINDS] }, status: ProviderSyncFindingStatus.OPEN, seasonSlotId: { in: [...seasonSlotIds] } },
     data: resolvedBySync(resolvedAt),
   });
   return count;
@@ -533,6 +545,18 @@ export async function resolveEventRoundNotScoredIn(tx: RepositoryTransactionClie
 export async function resolveNextSeasonMissingIn(tx: RepositoryTransactionClient, sportLeagueId: string, resolvedAt: Date): Promise<number> {
   const { count } = await tx.providerSyncFinding.updateMany({
     where: openOfKind(ProviderSyncFindingKind.NEXT_SEASON_MISSING, { sportLeagueId }),
+    data: resolvedBySync(resolvedAt),
+  });
+  return count;
+}
+
+/**
+ * A Season's stated schedule's own resolve (#2644): the Season's OPEN SEASON_SCHEDULE_NOT_COMPLETE
+ * finding, inside the transaction that states it COMPLETE, so a rolled-back write leaves it open.
+ */
+export async function resolveSeasonScheduleNotCompleteIn(tx: RepositoryTransactionClient, sportLeagueSeasonId: string, resolvedAt: Date): Promise<number> {
+  const { count } = await tx.providerSyncFinding.updateMany({
+    where: openOfKind(ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, { sportLeagueSeasonId }),
     data: resolvedBySync(resolvedAt),
   });
   return count;
@@ -582,7 +606,7 @@ async function raiseIn(tx: RepositoryTransactionClient, raises: readonly Provide
     where: { OR: raises.map(subjectWhere) },
     select: {
       id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, providerSeasonType: true, providerPlace: true,
-      syncKind: true, participantId: true, seasonSlotId: true, cupId: true, adminOverrideId: true, sportLeagueCompetitionId: true, status: true,
+      syncKind: true, participantId: true, seasonSlotId: true, cupId: true, adminOverrideId: true, sportLeagueCompetitionId: true, sportLeagueSeasonId: true, status: true,
     },
   });
   const existingByKey = new Map(existing.map((row) => [subjectKey({ ...row, providerSeasonPlace: seasonPlaceOfRow(row) }), row]));
@@ -684,6 +708,7 @@ function ownSubjectOf(subject: ProviderSyncFindingSubject): Record<ProviderSyncF
     cupId: subject.cupId ?? null,
     adminOverrideId: subject.adminOverrideId ?? null,
     sportLeagueCompetitionId: subject.sportLeagueCompetitionId ?? null,
+    sportLeagueSeasonId: subject.sportLeagueSeasonId ?? null,
   };
 }
 
@@ -693,7 +718,7 @@ function subjectKey(subject: ProviderSyncFindingSubject): string {
   return JSON.stringify([
     subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue,
     subject.providerSeasonPlace?.seasonType ?? null, subject.providerSeasonPlace?.place ?? null, subject.syncKind ?? null,
-    own.participantId, own.seasonSlotId, own.cupId, own.adminOverrideId, own.sportLeagueCompetitionId,
+    own.participantId, own.seasonSlotId, own.cupId, own.adminOverrideId, own.sportLeagueCompetitionId, own.sportLeagueSeasonId,
   ]);
 }
 
@@ -732,6 +757,7 @@ function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): Prov
     },
     adminOverride: row.adminOverride,
     competition: row.sportLeagueCompetition,
+    sportLeagueSeason: row.sportLeagueSeason,
     waiveNote: row.waiveNote,
     firstSeenAt: row.firstSeenAt,
     lastSeenAt: row.lastSeenAt,
