@@ -8,7 +8,7 @@ import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { BackgroundJobStatus, BackgroundJobType, LeagueMembershipStatus, LeagueRole, type League, type User } from '@poolmaster/shared/domain';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices, MemberJoinedNoticesSweep } from '../../../packages/core-api/src/modules/notifications';
-import { memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
+import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../../../packages/core-api/src/modules/notifications/member-joined-job-handler';
 import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaSweep } from '../../support/in-memory-background-jobs';
 import { emailServiceInto } from '../../support/email-service';
@@ -428,3 +428,20 @@ describe('MemberJoinedNotices', () => {
   });
 });
 
+
+describe('New member joined, at once: the job handler (#3446)', () => {
+  it('tells the commissioners about the payload\'s join and answers what telling them answered', async () => {
+    const tellJoined = jest.fn(() => Promise.resolve(DISCARD_BACKGROUND_JOB));
+
+    const answer = await memberJoinedAtOnceJobHandler({ tellJoined })({ leagueId: 'league-1', userId: 'user-1' });
+
+    expect(tellJoined).toHaveBeenCalledWith('league-1', 'user-1');
+    expect(answer).toBe(DISCARD_BACKGROUND_JOB);
+  });
+
+  it('lets a failure to tell them fail the job, for the runner to try again', async () => {
+    const failure = new Error('outbox refused');
+
+    await expect(memberJoinedAtOnceJobHandler({ tellJoined: () => Promise.reject(failure) })({ leagueId: 'league-1', userId: 'user-1' })).rejects.toBe(failure);
+  });
+});
