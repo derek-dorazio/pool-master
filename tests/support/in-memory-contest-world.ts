@@ -822,11 +822,13 @@ export class InMemoryContestWorld {
         [...this.memberships.values()].find((row) =>
           row.leagueId === leagueId && row.userId === userId) ?? null,
       create: async (input) => this.addMember(input.leagueId, input.userId, input),
-      changeRole: async (id, role) => this.patchMembership(id, { role }),
-      rejoinAsMember: async (id, joinedAt) => this.memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
+      changeRole: async ({ id }, role) => this.memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
+        ? this.patchMembership(id, { role })
+        : null,
+      rejoinAsMember: async ({ id }, joinedAt) => this.memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
         ? this.patchMembership(id, { role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })
         : null,
-      inactivate: async (id) => this.memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
+      inactivate: async ({ id }) => this.memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
         ? this.patchMembership(id, { status: LeagueMembershipStatus.INACTIVE })
         : null,
     };

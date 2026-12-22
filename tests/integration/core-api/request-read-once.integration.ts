@@ -281,7 +281,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT contests', 1],
       ['SELECT league_invitations', 1],
       ['SELECT league_memberships', 1],
-      ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
+      ['SELECT leagues', 3], // two of them the league's row lock: taken before the membership read (#2948), and again by the membership writer (#3503)
       ['SELECT squad_memberships', 2],
       ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
       ['SELECT users', 1],
@@ -314,7 +314,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
       // The commissioner's own membership is kept from setting up the team (#1438), and the
       // invitee's is read once, under the league's row lock (#2896).
       ['SELECT league_memberships', 1],
-      ['SELECT leagues', 2], // one of them the league's row lock, taken before the account is seated (#2896)
+      ['SELECT leagues', 3], // two of them the league's row lock: taken before the account is seated (#2896), and again by the membership writer (#3503)
       ['SELECT squad_memberships', 2],
       ['SELECT squad_owner_invitations', 1],
       ['SELECT squads', 2], // the seat takes the team's row lock (#3024)
@@ -358,7 +358,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['INSERT squad_memberships', 1],
       ['INSERT users', 1],
       ['SELECT league_memberships', 1],
-      ['SELECT leagues', 2],
+      ['SELECT leagues', 3], // one more is the membership writer's own league lock (#3503)
       ['SELECT squad_memberships', 1],
       ['SELECT squad_owner_invitations', 2],
       ['SELECT squads', 2], // the seat takes the team's row lock (#3024)
