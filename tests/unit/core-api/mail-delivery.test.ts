@@ -5,8 +5,13 @@ import {
   MailDeliveryConfigError,
   MailDeliveryError,
   MailDeliveryThrottledError,
+  SES_CONNECTION_TIMEOUT_MS,
+  SES_MAX_ATTEMPTS,
+  SES_REQUEST_TIMEOUT_MS,
   SesMailDeliveryProvider,
   SmtpMailDeliveryProvider,
+  TRANSPORT_SEND_LIMIT_MS,
+  sesClientConfig,
   createMailDeliveryProvider,
   formatMailAddress,
   readApplicationBaseUrl,
@@ -17,6 +22,9 @@ import { fakeLogger } from '../../support/fake-logger';
 import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type Mail from 'nodemailer/lib/mailer';
+
+/** A send the sender never cuts off. */
+const NOT_CUT_OFF = new AbortController().signal;
 
 describe('pool-master-7ij mail delivery provider configuration', () => {
   it('selects SMTP for local Mailpit-friendly delivery', () => {
@@ -115,7 +123,7 @@ describe('pool-master-7ij SES mail delivery provider', () => {
         leagueId: 'league-1',
         invitationId: 'invite-1',
       },
-    });
+    }, NOT_CUT_OFF);
 
     expect(result).toEqual({ provider: 'ses', messageId: 'ses-message-1' });
     expect(sentCommands).toHaveLength(1);
@@ -154,13 +162,46 @@ describe('pool-master-7ij SES mail delivery provider', () => {
       text: 'Plain text body',
       html: '<p>HTML body</p>',
       metadata: { templateKey: 'LEAGUE_MEMBER_INVITE' },
-    });
+    }, NOT_CUT_OFF);
 
     await expect(attempt).rejects.toBeInstanceOf(expected);
     await expect(attempt).rejects.toMatchObject({ cause: refusal });
     if (expected === MailDeliveryError) {
       await expect(attempt).rejects.not.toBeInstanceOf(MailDeliveryThrottledError);
     }
+  });
+});
+
+describe('the SES client\'s time limits', () => {
+  it('builds the SES client with a connection and a request time limit and a bounded number of attempts, which together fit one transport send', () => {
+    const config = sesClientConfig({ region: 'us-east-2' });
+
+    expect(config).toMatchObject({
+      region: 'us-east-2',
+      maxAttempts: SES_MAX_ATTEMPTS,
+      requestHandler: { connectionTimeout: SES_CONNECTION_TIMEOUT_MS, requestTimeout: SES_REQUEST_TIMEOUT_MS },
+    });
+    expect(SES_MAX_ATTEMPTS * (SES_CONNECTION_TIMEOUT_MS + SES_REQUEST_TIMEOUT_MS)).toBeLessThanOrEqual(TRANSPORT_SEND_LIMIT_MS);
+  });
+
+  it('hands SES the sender\'s abort signal, so a send the sender cuts off stops its request', async () => {
+    const signals: AbortSignal[] = [];
+    const provider = new SesMailDeliveryProvider(
+      { provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } },
+      { send: (_command, options) => { signals.push(options.abortSignal); return Promise.resolve({ MessageId: 'ses-1', $metadata: {} }); } },
+    );
+    const cutOff = new AbortController();
+
+    await provider.send({
+      from: { name: 'Office League', address: 'officeleague@qa.example.com' },
+      to: 'member@gmail.com',
+      subject: 'League invitation',
+      text: 'Plain text body',
+      html: '<p>HTML body</p>',
+      metadata: { templateKey: 'LEAGUE_MEMBER_INVITE' },
+    }, cutOff.signal);
+
+    expect(signals).toEqual([cutOff.signal]);
   });
 });
 
@@ -283,7 +324,7 @@ describe('one-click unsubscribe headers', () => {
       html: '<p>HTML body</p>',
       listUnsubscribeUrl: 'https://qa.example.com/api/v1/email/unsubscribe?token=abc',
       metadata: { templateKey: 'CONTEST_ENTRY_COMPLETED' },
-    });
+    }, NOT_CUT_OFF);
 
     expect(sentCommands[0].input.Content?.Simple?.Headers).toEqual([
       { Name: 'List-Unsubscribe', Value: '<https://qa.example.com/api/v1/email/unsubscribe?token=abc>' },
@@ -301,7 +342,7 @@ describe('one-click unsubscribe headers', () => {
       text: 'Plain text body',
       html: '<p>HTML body</p>',
       metadata: { templateKey: 'LEAGUE_MEMBER_INVITE' },
-    });
+    }, NOT_CUT_OFF);
 
     expect(sentCommands[0].input.Content?.Simple).not.toHaveProperty('Headers');
   });

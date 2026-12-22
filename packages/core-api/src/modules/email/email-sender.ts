@@ -11,7 +11,7 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository } from '@poolmaster/shared/db';
 import { EmailSkipReason, type EmailMessage, EmailMessageStatus, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { emailSwitchedOffReason, mayReceive } from './email-settings';
-import { MailDeliveryThrottledError, type MailDeliveryProvider } from './mail-delivery';
+import { MailDeliveryError, MailDeliveryThrottledError, TRANSPORT_SEND_LIMIT_MS, type MailDeliveryMessage, type MailDeliveryProvider, type MailDeliveryResult } from './mail-delivery';
 import { EMAIL_TEMPLATES } from './system-email-templates';
 import { errorMessageWithCause } from '../../core/error-message';
 import { outsideRequest } from '../../core/request-scope';
@@ -20,8 +20,12 @@ import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
 /** How long after each failed try the next one is due: 1, 5 and 30 minutes, then FAILED. */
 const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000];
 const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
-/** A claim lapses after this, so an email a stopped task held is sent by another. */
-const CLAIM_MS = 5 * 60_000;
+/**
+ * A claim lapses after this, so an email a stopped task held is sent by another. It must stay well
+ * above `TRANSPORT_SEND_LIMIT_MS`, where a send is cut off (#3052): a send still in flight when its
+ * claim lapses can go out twice, once from it and once from the next claim's try.
+ */
+export const EMAIL_CLAIM_MS = 5 * 60_000;
 /** A throttled email is tried again this soon, without counting the try. */
 const THROTTLED_DELAY_MS = 10_000;
 const TICK_MS = 15_000;
@@ -141,7 +145,7 @@ export class EmailSender {
       const batch = await this.options.messages.claimDue({
         now: new Date(startedAt),
         limit: rate,
-        claimUntil: new Date(startedAt + CLAIM_MS),
+        claimUntil: new Date(startedAt + EMAIL_CLAIM_MS),
         firstTemplateKeys: TIME_CRITICAL_TEMPLATE_KEYS,
       });
       await Promise.all(batch.map((message) => this.sendOne(message, config)));
@@ -189,7 +193,7 @@ export class EmailSender {
         this.options.logger?.error({ action: 'email.sender.noContent', data: refs }, 'Email content was cleared before it was sent');
         return;
       }
-      const result = await this.options.transport.send({
+      const result = await this.sendWithinLimit({
         from: { name: message.fromName, address: message.fromAddress },
         to: message.recipientEmail,
         subject: message.subject,
@@ -215,6 +219,28 @@ export class EmailSender {
       }, 'Sent email');
     } catch (err) {
       await this.recordFailure(message, err);
+    }
+  }
+
+  /**
+   * The transport's send, cut off at `TRANSPORT_SEND_LIMIT_MS` (#3052): the cut-off aborts the
+   * transport's request and fails the try, which takes the retry path under this claim, while the
+   * claim still holds. A transport that does not stop on the abort is still not waited for.
+   */
+  private async sendWithinLimit(mail: MailDeliveryMessage): Promise<MailDeliveryResult> {
+    const cutOff = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        const error = new MailDeliveryError(`The mail transport did not answer within ${String(TRANSPORT_SEND_LIMIT_MS)} ms`, this.options.transport.providerName);
+        cutOff.abort(error);
+        reject(error);
+      }, TRANSPORT_SEND_LIMIT_MS);
+    });
+    try {
+      return await Promise.race([this.options.transport.send(mail, cutOff.signal), timedOut]);
+    } finally {
+      clearTimeout(timer);
     }
   }
 

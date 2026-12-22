@@ -6,6 +6,11 @@ import {
   EmailSender,
   MailDeliveryError,
   MailDeliveryThrottledError,
+  EMAIL_CLAIM_MS,
+  SES_CONNECTION_TIMEOUT_MS,
+  SES_MAX_ATTEMPTS,
+  SES_REQUEST_TIMEOUT_MS,
+  TRANSPORT_SEND_LIMIT_MS,
   type MailDeliveryMessage,
   type MailDeliveryProvider,
 } from '../../../packages/core-api/src/modules/email';
@@ -410,6 +415,41 @@ describe('email sender', () => {
     expect(outbox.rows[0]).toMatchObject({ status: 'SENDING', attempts: 2 });
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.claimLost' }), expect.any(String));
     expect(logger.info).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.sent' }), expect.any(String));
+  });
+
+  describe('a transport send that hangs', () => {
+    beforeEach(() => { jest.useFakeTimers(); });
+    afterEach(() => { jest.useRealTimers(); });
+
+    it('is cut off after a minute, well inside its 5-minute claim, aborting the transport\'s request and putting the email back for a retry under its own claim', async () => {
+      const time = clock();
+      const outbox = inMemoryEmailMessages(time.now);
+      await outbox.record(queued(1));
+      const logger = fakeLogger();
+      const signals: AbortSignal[] = [];
+      // A send that never answers on its own: only the cut-off ends it.
+      const transport: MailDeliveryProvider = {
+        providerName: 'ses',
+        send: (_message, signal) => {
+          signals.push(signal);
+          return new Promise(() => undefined);
+        },
+      };
+
+      const draining = sender({ outbox, transport, time, logger }).drain();
+      await jest.advanceTimersByTimeAsync(MINUTE);
+      await draining;
+
+      expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+      expect(outbox.rows[0]).toMatchObject({ status: 'QUEUED', attempts: 1, nextAttemptAt: new Date(START + MINUTE) });
+      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.retry' }), expect.any(String));
+      expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.claimLost' }), expect.any(String));
+    });
+  });
+
+  it('keeps one transport send, with every SES attempt inside it, well inside the claim', () => {
+    expect(SES_MAX_ATTEMPTS * (SES_CONNECTION_TIMEOUT_MS + SES_REQUEST_TIMEOUT_MS)).toBeLessThanOrEqual(TRANSPORT_SEND_LIMIT_MS);
+    expect(TRANSPORT_SEND_LIMIT_MS * 2).toBeLessThanOrEqual(EMAIL_CLAIM_MS);
   });
 
   it('gives up on an email whose claims keep lapsing rather than sending it again and again', async () => {

@@ -58,6 +58,11 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   only while the email is still `SENDING` on the attempt its claim took (#3021): a slow sender
   whose claim lapsed and was taken again writes nothing over the newer claim's outcome, and logs
   `email.sender.claimLost`, so a late retry can never put a sent email back in the queue.
+  One transport send is cut off after a minute (`TRANSPORT_SEND_LIMIT_MS`, #3052), well inside
+  the claim: the sender aborts the request and the try takes the retry path under its own claim.
+  The SES client is built with a connection and a request time limit and at most 3 attempts,
+  which together fit that minute (the AWS SDK sets no time limit by default), so a hung SES call
+  never outlives its claim and overlaps the next claim's try of the same email.
 - **Send-by window.** A template may say how long after it is queued it may still go out
   (`sendWithinMs` in the registry). The password reset's is its link's 10 minutes: a reset that
   would be sent or retried later is marked `FAILED` with its content cleared

@@ -1,6 +1,7 @@
 import {
   SESv2Client,
   SendEmailCommand,
+  type SESv2ClientConfig,
   type SendEmailCommandOutput,
 } from '@aws-sdk/client-sesv2';
 import { createTransport, type Transporter } from 'nodemailer';
@@ -40,9 +41,27 @@ export interface MailDeliveryResult {
   messageId?: string;
 }
 
+/**
+ * How long one transport send may take, every retry of the transport's own included (#3052). The
+ * sender cuts a send off here and aborts it through `signal`, and it is well inside the sender's
+ * claim on the email (`EMAIL_CLAIM_MS`), so a hung send never outlives its claim and overlaps the
+ * next sender's try of the same email.
+ */
+export const TRANSPORT_SEND_LIMIT_MS = 60_000;
+
+/**
+ * The SES client's bounds (#3052): its own attempts, each with a connection and a request time
+ * limit, together fit inside `TRANSPORT_SEND_LIMIT_MS` (the AWS SDK sets no time limit by
+ * default). A send that hits one fails, and the sender's retry tries it again later.
+ */
+export const SES_MAX_ATTEMPTS = 3;
+export const SES_CONNECTION_TIMEOUT_MS = 5_000;
+export const SES_REQUEST_TIMEOUT_MS = 15_000;
+
 export interface MailDeliveryProvider {
   readonly providerName: MailDeliveryProviderName;
-  send(message: MailDeliveryMessage): Promise<MailDeliveryResult>;
+  /** Sends one email; `signal` aborts the send once the sender has cut it off. */
+  send(message: MailDeliveryMessage, signal: AbortSignal): Promise<MailDeliveryResult>;
 }
 
 export interface MailDeliveryConfig {
@@ -70,7 +89,20 @@ export interface SesMailDeliveryConfig {
 }
 
 export interface SesClientLike {
-  send(command: SendEmailCommand): Promise<SendEmailCommandOutput>;
+  send(command: SendEmailCommand, options: { abortSignal: AbortSignal }): Promise<SendEmailCommandOutput>;
+}
+
+/** The SES client's settings: the account's region and keys, with the time limits above. */
+export function sesClientConfig(ses: SesMailDeliveryConfig): SESv2ClientConfig {
+  return {
+    region: ses.region,
+    endpoint: ses.endpoint,
+    credentials: ses.accessKeyId && ses.secretAccessKey
+      ? { accessKeyId: ses.accessKeyId, secretAccessKey: ses.secretAccessKey }
+      : undefined,
+    maxAttempts: SES_MAX_ATTEMPTS,
+    requestHandler: { connectionTimeout: SES_CONNECTION_TIMEOUT_MS, requestTimeout: SES_REQUEST_TIMEOUT_MS },
+  };
 }
 
 export class MailDeliveryConfigError extends Error {
@@ -190,19 +222,10 @@ export class SesMailDeliveryProvider implements MailDeliveryProvider {
     if (!config.ses) {
       throw new MailDeliveryConfigError('SES mail provider requires ses configuration.');
     }
-    this.client = client ?? new SESv2Client({
-      region: config.ses.region,
-      endpoint: config.ses.endpoint,
-      credentials: config.ses.accessKeyId && config.ses.secretAccessKey
-        ? {
-            accessKeyId: config.ses.accessKeyId,
-            secretAccessKey: config.ses.secretAccessKey,
-          }
-        : undefined,
-    });
+    this.client = client ?? new SESv2Client(sesClientConfig(config.ses));
   }
 
-  async send(message: MailDeliveryMessage): Promise<MailDeliveryResult> {
+  async send(message: MailDeliveryMessage, signal: AbortSignal): Promise<MailDeliveryResult> {
     const recipients = [message.to];
     const configurationSetName = this.config.ses?.configurationSetName;
     this.logger?.debug({
@@ -226,7 +249,7 @@ export class SesMailDeliveryProvider implements MailDeliveryProvider {
           },
         },
       });
-      const result = await this.client.send(command);
+      const result = await this.client.send(command, { abortSignal: signal });
       this.logger?.info({
         action: 'mailDelivery.ses.send.success',
         data: { ...deliveryRefs(message), messageId: result.MessageId ?? null },
