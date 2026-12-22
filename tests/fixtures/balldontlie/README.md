@@ -38,6 +38,10 @@ Recorded on 2026-12-09 with the free key:
 | `ncaab/recorded-players.json` | `/ncaab/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions mostly spelled out ("Guard", "Guard/Forward"), one "Not Available" |
 | `ncaaw/recorded-players.json` | `/ncaaw/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions G, F and C |
 | `ncaaf/recorded-players.json` | `/ncaaf/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_abbreviation` names a place kicker PK, an unknown "-" |
+
+Each NCAA players recording is one page of 100 players, not the whole league, so
+`roster-position-codes-reference-data.integration.ts` holds the mappings to the spellings that page
+sends, not to every spelling the feed can send. A spelling outside the page shows only on a live sync.
 | `epl/recorded-teams-2025.json` | `/epl/v2/teams?season=2025` | 20 teams |
 
 What the recordings showed that the document does not say:
