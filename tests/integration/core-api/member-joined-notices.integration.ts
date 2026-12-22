@@ -170,4 +170,33 @@ describe('New member joined, at once and the next day at the same moment (#3526)
     await expect(nextDay).resolves.toBe(DISCARD_BACKGROUND_JOB);
     await expect(getPrisma().emailMessage.count({ where: { templateKey: 'LEAGUE_MEMBER_JOINED', leagueId: league.id } })).resolves.toBe(1);
   });
+
+  it('tells a join once when the next day email holds the league first: the at-once email waits for it, sees the join told and discards', async () => {
+    const { notices } = memberJoinedNotices();
+    const { league } = await seedLeagueWithTeams(1);
+    await getPrisma().leagueMembership.updateMany({ where: { leagueId: league.id, role: 'MEMBER' }, data: { joinedAt: YESTERDAY_NOON } });
+    const join = await getPrisma().leagueMembership.findFirstOrThrow({ where: { leagueId: league.id, role: 'MEMBER' } });
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let sentNextDay!: (pid: number) => void;
+    const holderPid = new Promise<number>((resolve) => { sentNextDay = resolve; });
+
+    // The next day job has written its email and not yet committed.
+    const nextDay = asJob(async () => {
+      const told = await notices.tellNextDay(league.id, '2026-06-01');
+      const [{ pid }] = await getAppPrisma().$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
+      sentNextDay(pid);
+      await released;
+      return told;
+    });
+    const pid = await holderPid;
+    const atOnce = asJob(() => notices.tellJoined(league.id, join.userId));
+    // The at-once job either waits for the next day job or, unguarded, finishes without waiting.
+    await Promise.race([waitUntilBlockedBy(getPrisma(), pid).catch(() => undefined), atOnce]);
+    release();
+
+    await expect(nextDay).resolves.toMatchObject({ changedCount: 1, result: { joins: 1 } });
+    await expect(atOnce).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(getPrisma().emailMessage.count({ where: { templateKey: 'LEAGUE_MEMBER_JOINED', leagueId: league.id } })).resolves.toBe(1);
+  });
 });
