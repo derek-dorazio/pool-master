@@ -338,8 +338,15 @@ describe('PrismaSyncDueWorkReader.findSeasonsWithNoSlotToStart (#2644)', () => {
     return { league, event, sportLeagueSeasonId: event.sportLeagueSeasonId };
   }
 
-  it('answers each Season not stated complete whose slots an event plays have none left to start, once, leaving out one with a slot still scheduled, one stated complete and another league\'s', async () => {
+  it('answers each Season not stated complete whose real slots an event plays have none left to start, once, though a test slot is still to start, leaving out one with a real slot still scheduled, one stated complete, one whose only slot an event plays is a test slot and another league\'s', async () => {
+    const prisma = getPrisma();
     const finished = await leagueWithSlot(SeasonSlotStatus.COMPLETED);
+    // A test slot still to start never holds the Season's schedule back.
+    const testSlotEvent = await linkedEventStarting(finished.league, at(-4 * 24 * HOUR), at(-3 * 24 * HOUR));
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: testSlotEvent.id } }, data: { isTestData: true, label: 'a test slot' } });
+    // A Season with no real slot an event plays has nothing to measure its schedule by.
+    const testSlotsOnly = await leagueWithSlot(SeasonSlotStatus.COMPLETED);
+    await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: testSlotsOnly.event.id } }, data: { isTestData: true, label: 'a test slot' } });
     const feedSaysIncomplete = await leagueWithSlot(SeasonSlotStatus.CANCELLED, 'INCOMPLETE');
     const stillToStart = await leagueWithSlot(SeasonSlotStatus.SCHEDULED);
     const stated = await leagueWithSlot(SeasonSlotStatus.COMPLETED, 'COMPLETE');
@@ -347,7 +354,7 @@ describe('PrismaSyncDueWorkReader.findSeasonsWithNoSlotToStart (#2644)', () => {
     // A slot no event plays is not what the schedule is measured by, so a scheduled one holds nothing back.
     await slotNoEventPlays(finished.event, at(24 * HOUR));
 
-    const held = await read([finished.league, feedSaysIncomplete.league, stillToStart.league, stated.league]);
+    const held = await read([finished.league, feedSaysIncomplete.league, stillToStart.league, stated.league, testSlotsOnly.league]);
 
     expect(new Set(held)).toEqual(new Set([
       { sportLeagueId: finished.league.sportLeagueId, sportLeagueSeasonId: finished.sportLeagueSeasonId },
@@ -370,7 +377,7 @@ describe('PrismaSyncDueWorkReader.findSeasonsWithNoSlotToStart (#2644)', () => {
 describe('PrismaSyncDueWorkReader.findSlotsNoEventPlays (#2644)', () => {
   const read = (leagues: SyncedLeagueRef[]) => new PrismaSyncDueWorkReader(getAppPrisma()).findSlotsNoEventPlays({ leagues, now: NOW });
 
-  it('answers each real scheduled slot no event plays whose fed end has passed, leaving out one ending later, one whose end came as today\'s date only (over at the end of its league\'s local day, #3570), an undated one, a test slot, one an event plays, one a root admin finished and another league\'s', async () => {
+  it('answers each real scheduled slot no event plays whose fed end has passed, leaving out one ending later, one whose end came as today\'s date only (over at the end of its league\'s local day, #3570), an undated one, a test slot, one an event plays, one a root admin finished, one an active contest covers (SLOT_HAS_NO_GAMES says that) and another league\'s', async () => {
     const prisma = getPrisma();
     const league = await syncedLeague();
     const other = await syncedLeague();
@@ -383,6 +390,9 @@ describe('PrismaSyncDueWorkReader.findSlotsNoEventPlays (#2644)', () => {
     const finished = await slotNoEventPlays(played, at(-HOUR));
     await setSlotStatusByHand(prisma, [finished], SeasonSlotStatus.CANCELLED, (await createTestUser({ isRootAdmin: true })).user.id);
     await slotNoEventPlays(await linkedEventStarting(other, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR)), at(-HOUR));
+    const covered = await slotNoEventPlays(played, at(-HOUR));
+    const contest = await contestOver([played.id]);
+    await prisma.contestSeasonSlot.create({ data: { contestId: contest.id, sportLeagueSeasonId: played.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: covered } });
 
     await expect(read([league])).resolves.toEqual([{ sportLeagueId: league.sportLeagueId, seasonSlotId: ended, endsAt: at(-HOUR) }]);
   });
@@ -1311,6 +1321,27 @@ describe('the Games that may be overdue (#2013)', () => {
 
     await setSlotStatusByHand(prisma, [finished.seasonSlotId], SeasonSlotStatus.COMPLETED, rootAdminId);
     expect(await notSettled()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+
+  it('raises SEASON_SCHEDULE_NOT_COMPLETE on a Season not stated complete once its last real slot an event plays is finished, and the next run resolves it once the feed adds a slot still to start (#2644)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const finished = await linkedEventStarting(league, at(-5 * 24 * HOUR), at(-4 * 24 * HOUR));
+    await setEventSlotsStatusByHand(prisma, finished.id, SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+    const { provider, syncTick, advance } = await realTick();
+    const notComplete = () => prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, sportLeagueId: league.sportLeagueId },
+      select: { status: true, providerId: true, sportLeagueSeasonId: true },
+    });
+
+    await syncTick.tick();
+    expect(await notComplete()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, providerId: provider.id, sportLeagueSeasonId: finished.sportLeagueSeasonId }]);
+
+    const added = await linkedEventStarting(league, at(24 * HOUR));
+    expect(added.sportLeagueSeasonId).toBe(finished.sportLeagueSeasonId);
+    advance(60_000);
+    await syncTick.tick();
+    expect(await notComplete()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
   });
 
   it('shows a slot whose settle job failed for good once: the run after the failure resolves the slot\'s SLOT_NOT_SETTLED, none is raised while the failure is open, and one is raised again once a root admin closes it (#3546)', async () => {

@@ -241,6 +241,27 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
       .resolves.toEqual({ status: ProviderSyncFindingStatus.RESOLVED });
   });
 
+  it('lets one of two root admins finishing the same slot no event plays at once win, refusing the other with 409, and moves the slot once (#2644)', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, sportLeagueSeasonId } = await finishedSlotWithCups(1);
+    const unplayed = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 6, 1)), new Date(Date.UTC(YEAR, 6, 4)), false);
+    const [first, second] = [await createTestUser({ isRootAdmin: true }), await createTestUser({ isRootAdmin: true })];
+    const set = (headers: Record<string, string>, toStatus: SeasonSlotStatus) => getApp().inject({
+      method: 'POST', url: `/api/v1/sport-leagues/${sportLeagueId}/seasons/${sportLeagueSeasonId}/slots/${unplayed}/status`, headers, payload: { toStatus },
+    });
+
+    const answers = await Promise.all([set(first.headers, SeasonSlotStatus.COMPLETED), set(second.headers, SeasonSlotStatus.CANCELLED)]);
+
+    const [firstAnswer, secondAnswer] = answers;
+    const firstWon = firstAnswer.statusCode === 200;
+    const lost = firstWon ? secondAnswer : firstAnswer;
+    expect([firstAnswer.statusCode, secondAnswer.statusCode]).toEqual(firstWon ? [200, 409] : [409, 200]);
+    expect(zErrorEnvelope.parse(lost.json()).error.code).toBe('SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED');
+    const [winner, toStatus] = firstWon ? [first, SeasonSlotStatus.COMPLETED] : [second, SeasonSlotStatus.CANCELLED];
+    await expect(prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: unplayed }, select: { status: true, statusSetByUserId: true } }))
+      .resolves.toEqual({ status: toStatus, statusSetByUserId: winner.user.id });
+  });
+
   it('refuses the Season\'s slot move for a slot an event plays with 409 SEASON_SLOT_HAS_EVENT, a slot of another Season with 404, a start with 409, and a member with 403', async () => {
     const prisma = getPrisma();
     const { sportLeagueId, sportLeagueSeasonId, seasonSlotId } = await finishedSlotWithCups(1);

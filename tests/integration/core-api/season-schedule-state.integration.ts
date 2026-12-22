@@ -10,6 +10,7 @@ import {
   AdminOverrideStatus,
   AdminOverrideSubject,
   BackgroundJobType,
+  JobTrigger,
   ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -260,6 +261,33 @@ describe('a Season\'s SEASON_SCHEDULE_NOT_COMPLETE finding resolves with its sta
       [other.sportLeagueSeasonId, ProviderSyncFindingStatus.OPEN],
       [incomplete.sportLeagueSeasonId, ProviderSyncFindingStatus.OPEN],
     ]));
+  });
+});
+
+describe('a Season\'s SEASON_SCHEDULE_NOT_COMPLETE finding and a statement that rolls back (#2644)', () => {
+  it('stays open, with the Season unstated, when the COMPLETE write rolls back on a job it cannot queue', async () => {
+    const season = await seasonWithCup();
+    await integrationAdapters().providerSyncFindings.raise([{
+      kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: season.sportLeagueId, sportEventId: null,
+      sportLeagueSeasonId: season.sportLeagueSeasonId, providerId: null, providerValue: null, providerValueName: null,
+    }], new Date());
+    const crown = systemJobRequests(getAppPrisma()).request(
+      BackgroundJobType.CROWN_DUE_CUPS,
+      { of: CrownDueCupsOf.SEASON, sportLeagueId: season.sportLeagueId, sportLeagueSeasonId: season.sportLeagueSeasonId },
+      { dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.SEASON}:${season.sportLeagueSeasonId}` },
+    );
+    // Started by a person who is not there: the job's insert breaks its key, last in the write.
+    const unqueueable = { ...crown, start: { trigger: JobTrigger.ADMIN, startedByUserId: randomUUID() } };
+
+    await expect(integrationAdapters().sportLeagueSeasons.writeScheduleState({
+      sportLeagueSeasonId: season.sportLeagueSeasonId,
+      scheduleState: SeasonScheduleState.COMPLETE,
+      enterableFacts: { source: { kind: 'FEED', providerCode: ProviderCode.POOLMASTER }, at: new Date(), overrideEffects: [] },
+    }, [unqueueable])).rejects.toThrow();
+
+    await expect(getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { id: season.sportLeagueSeasonId }, select: { scheduleState: true } })).resolves.toEqual({ scheduleState: null });
+    await expect(getPrisma().providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.SEASON_SCHEDULE_NOT_COMPLETE, sportLeagueSeasonId: season.sportLeagueSeasonId }, select: { status: true } }))
+      .resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
   });
 });
 

@@ -212,7 +212,11 @@ export class AdminSlotStatusService {
     return this.unplayedConsequencesOf(slot, adminSlotStatusMoves(slot.status, { playedByEvent: false }));
   }
 
-  /** A real slot of the league's Season that no event plays, as a root admin's move from the Season reads it. */
+  /**
+   * A slot of the league's Season that no event plays, as a root admin's move from the Season
+   * reads it. A test slot is taken too: no finding names one, but one a root admin made with no
+   * event would otherwise stay scheduled for good, just as a real one would.
+   */
   private async unplayedSlot(where: { sportLeagueId: string; sportLeagueSeasonId: string; seasonSlotId: string }): Promise<SeasonSlotStatusState> {
     const slot = await this.deps.slots.findSeasonSlot(where.seasonSlotId);
     if (slot === null || slot.sportLeagueId !== where.sportLeagueId || slot.sportLeagueSeasonId !== where.sportLeagueSeasonId) {
