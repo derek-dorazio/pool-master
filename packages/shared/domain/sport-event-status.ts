@@ -1,6 +1,6 @@
 import { SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
-import { dayOnlyStartDay } from './lock-time';
+import { dayOnlyDay } from './lock-time';
 
 /**
  * A sport event's declared status moves (#3160), keyed by the status it is in. `DRAFT` to
@@ -110,13 +110,25 @@ export function hasSeasonSlotStarted(
 
 /**
  * When a Season slot is due to start (#3097): its posted start, or for a day-only start the
- * beginning of its day in the sport league's time zone (`dayOnlyStartDay`), or null with no posted
+ * beginning of its day in the sport league's time zone (`dayOnlyDay`), or null with no posted
  * start. Due is not started: a day-only slot is due from its day's first moment, but has not started
  * until its play does (`hasSeasonSlotStarted`).
  */
 export function seasonSlotDueAt(slot: Pick<SeasonSlotStartTiming, 'startsAt' | 'startsAtPrecision'>, timeZone: string): Date | null {
   if (slot.startsAt === null) return null;
-  return slot.startsAtPrecision === StartPrecision.DATE ? dayOnlyStartDay(slot.startsAt, timeZone).begins : slot.startsAt;
+  return slot.startsAtPrecision === StartPrecision.DATE ? dayOnlyDay(slot.startsAt, timeZone).begins : slot.startsAt;
+}
+
+/**
+ * When a Season slot's play is over by (#3570): a timed end at its instant; a day-only end
+ * (`StartPrecision.DATE`, stored at 00:00 UTC of its last day) at the end of that day in the sport
+ * league's time zone (`dayOnlyDay`), never the stored instant; null with no end. Every reader of
+ * a slot's end as a time (past its end, quiet since its end, the correction window, the cup's
+ * crowning) reads it here.
+ */
+export function seasonSlotEndsBy(slot: { endsAt: Date | null; endsAtPrecision: StartPrecision | null }, timeZone: string): Date | null {
+  if (slot.endsAt === null) return null;
+  return slot.endsAtPrecision === StartPrecision.DATE ? dayOnlyDay(slot.endsAt, timeZone).ends : slot.endsAt;
 }
 
 /**
@@ -136,6 +148,12 @@ export function slotsDueFirstByLeague<T extends { sportLeagueId: string } & Pick
   const first = new Map<string, number>();
   for (const { slot, dueAt } of due) first.set(slot.sportLeagueId, Math.min(first.get(slot.sportLeagueId) ?? dueAt, dueAt));
   return due.filter(({ slot, dueAt }) => first.get(slot.sportLeagueId) === dueAt).map(({ slot }) => slot);
+}
+
+/** Whether a Season slot's end has passed by `now` (#3570), read as a time by `seasonSlotEndsBy`; never with no end. */
+export function hasSeasonSlotEnded(slot: { endsAt: Date | null; endsAtPrecision: StartPrecision | null }, timeZone: string, now: Date): boolean {
+  const endsBy = seasonSlotEndsBy(slot, timeZone);
+  return endsBy !== null && endsBy.getTime() <= now.getTime();
 }
 
 /**

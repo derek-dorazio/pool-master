@@ -1027,6 +1027,12 @@ when it answers and roll back together when it throws, so no failure leaves half
   can make current (#3571). A cup's crowning takes the same key shares on its cup's league and on
   the teams its standings name (`RowLocks.leagueAndTeams`, the method settlement uses) before it
   moves the cup, and crowns nothing when a delete took the league first (#3572).
+  An account's row comes after league, team and contest, and after the active root admins' rows:
+  a join or a seat takes its key-share lock on the account last, when it inserts its row under the
+  league's and team's locks, and an account's delete takes no league, team or contest lock. The
+  delete holds the account's row `FOR UPDATE` (`RowLocks.memberForDelete`, after the active root
+  admins' rows) before it counts the league and team rows that block it (#3561), so a join and
+  the delete take turns and the delete counts a row inserted first instead of failing on it.
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

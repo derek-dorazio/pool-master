@@ -556,7 +556,7 @@ describe('the one writer of each slot, Match and Game status (#3160)', () => {
     const other = await week(1);
     const before = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: other.seasonSlotId }, select: { status: true, endsAt: true } });
 
-    await updateSeasonSlotsWhere(getAppPrisma(), { id: mine.seasonSlotId }, { endsAt: LATER });
+    await updateSeasonSlotsWhere(getAppPrisma(), { id: mine.seasonSlotId }, { endsAt: LATER, endsAtPrecision: StartPrecision.DATE_TIME });
 
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: mine.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual({ status: before.status, endsAt: LATER });
     expect(await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: other.seasonSlotId }, select: { status: true, endsAt: true } })).toEqual(before);

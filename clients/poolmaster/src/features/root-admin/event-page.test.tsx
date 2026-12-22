@@ -135,6 +135,8 @@ function leagueOverview(overrides: Partial<SportLeagueOverviewDto> = {}): SportL
     name: 'PGA Tour',
     providerCode: null,
     providerName: null,
+    syncProviders: [],
+    hasOneSyncProvider: false,
     isActive: true,
     syncHealth: 'OFF',
     issues: [],

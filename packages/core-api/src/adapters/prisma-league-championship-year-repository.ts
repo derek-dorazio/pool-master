@@ -14,6 +14,7 @@ import type {
 import { type BackgroundJobRequest, type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
+import { SLOT_END_SELECT, slotEndsByOf } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import type { RepositoryClient } from '../core/repository-client';
 
@@ -85,7 +86,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       where: unfinishedYearSlotsWhere(counted, { id: { in: openSeasonIds } }),
       select: {
         startsAt: true,
-        endsAt: true,
+        ...SLOT_END_SELECT,
         isTestData: true,
         label: true,
         season: { select: { championshipYear: true, sportLeague: { select: { id: true, name: true } } } },
@@ -109,7 +110,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
           weekNumber: slot.definition.weekNumber,
           name: slot.definition.name,
           startsAt: slot.startsAt,
-          endsAt: slot.endsAt,
+          endsAt: slotEndsByOf(slot),
           isTestData: slot.isTestData,
           label: slot.label,
         };

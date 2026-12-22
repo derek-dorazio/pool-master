@@ -14,7 +14,7 @@ import { tierSetSlotUrl } from './tier-set-slot';
 /**
  * #2819 — the world the screen-matches-API spec plays in, built through the API: for each contest
  * type the API serves, a contest in its own league, on a released event of one game between two
- * test teams. The spec is not testing this setup (`rules/testing-rules.md` §6 *Browser E2E Tests*,
+ * teams (`rosteredTeams`, else new test teams). The spec is not testing this setup (`rules/testing-rules.md` §6 *Browser E2E Tests*,
  * data strategy), so none of it goes through the UI.
  */
 
@@ -98,7 +98,7 @@ export async function buildGameEvent(
   admin: Call,
   api: APIRequestContext,
   adminHeaders: AuthHeaders,
-  input: { sportLeagueId: string; slotDefinitionId: string; label: string; teamNamePrefix: string; startsAt: string },
+  input: { sportLeagueId: string; slotDefinitionId: string; label: string; teamNamePrefix: string; startsAt: string; teamIds: readonly string[] | null },
 ): Promise<WorldEvent> {
   const { slot } = await admin<{ slot: { id: string } }>('post', `/api/v1/sport-leagues/${input.sportLeagueId}/test-slots`, {
     slotDefinitionId: input.slotDefinitionId,
@@ -107,8 +107,8 @@ export async function buildGameEvent(
   });
   // The spec moves the event's slot itself, so no scheduled start moves it first (#2013).
   const { event } = await admin<{ event: { id: string } }>('post', '/api/v1/events/', { seasonSlotIds: [slot.id], name: input.label, autoLifecycleEnabled: false });
-  const teamIds: string[] = [];
-  for (const side of ['Home', 'Away']) {
+  const teamIds: string[] = input.teamIds ? [...input.teamIds] : [];
+  for (const side of input.teamIds ? [] : ['Home', 'Away']) {
     const { participant } = await admin<{ participant: { id: string } }>('post', '/api/v1/participants/', {
       isTestData: true,
       sportLeagueId: input.sportLeagueId,
@@ -138,24 +138,40 @@ export async function buildGameEvent(
   if (games.length !== 1) {
     throw new NotOneGameError(slot.id, `slot definition ${input.slotDefinitionId} released with ${games.length} games, not one: pick a single-game definition for its row`);
   }
-  return { eventId: event.id, seasonSlotId: slot.id, gameId: games[0].sportEventRoundMatchGameId };
+  return { eventId: event.id, seasonSlotId: slot.id, gameId: games[0].id };
 }
 
 /**
- * The event's squares Game choices once they are offered. A Game is offered only once a background
- * job has written its lock (#3078), so an empty answer is read again until one shows or
- * `GAMES_OFFERED_WITHIN_MS` passes; a slot that offers none by then answers none.
+ * Two teams of the league whose players its roster holds, read from the first of its events whose
+ * field holds a player: an event's player rows follow its teams' roster, so a contest that picks
+ * players (the Clutch Card) has a field only on teams with players (#3225). Null for a league none
+ * of whose events holds a player; its games are then played between new test teams.
  */
-async function releasedGames(admin: Call, eventId: string): Promise<{ sportEventRoundMatchGameId: string }[]> {
-  const givesUpAt = Date.now() + GAMES_OFFERED_WITHIN_MS;
-  for (;;) {
-    const { games } = await admin<{ games: { sportEventRoundMatchGameId: string }[] }>('get', `/api/v1/events/${eventId}/squares-games`);
-    if (games.length > 0 || Date.now() >= givesUpAt) return games;
-    await new Promise((resolve) => setTimeout(resolve, 500));
+export async function rosteredTeams(admin: Call, sportLeagueId: string): Promise<string[] | null> {
+  const { events } = await admin<{ events: { id: string }[] }>('get', `/api/v1/events/?sportLeagueId=${sportLeagueId}`);
+  for (const event of events) {
+    const { players } = await admin<{ players: { status: string; teamSportEventParticipantId: string }[] }>('get', `/api/v1/events/${event.id}/player-field`);
+    const teamRows = [...new Set(players.filter((player) => player.status === 'ACTIVE').map((player) => player.teamSportEventParticipantId))];
+    if (teamRows.length < FIELD_SIZE) continue;
+    const { participants } = await admin<{ participants: { id: string; participantId: string }[] }>('get', `/api/v1/events/${event.id}/participants`);
+    return teamRows.slice(0, FIELD_SIZE).map((rowId) => {
+      const row = participants.find((candidate) => candidate.id === rowId);
+      if (!row) throw new Error(`team row ${rowId} is not on event ${event.id}'s field`);
+      return row.participantId;
+    });
   }
+  return null;
 }
 
-const GAMES_OFFERED_WITHIN_MS = 30_000;
+/**
+ * The Games of the released event's bracket, every match's in match order. Read from the bracket,
+ * not from the squares choices: a slot that takes no squares (a regular-season week) offers none,
+ * however many Games it holds. A squares row waits for its choice itself (`squaresGameIdsThroughApi`).
+ */
+async function releasedGames(admin: Call, eventId: string): Promise<{ id: string }[]> {
+  const { matches } = await admin<{ matches: { games: { id: string }[] }[] }>('get', `/api/v1/events/${eventId}/bracket`);
+  return matches.flatMap((match) => match.games);
+}
 
 /**
  * Creates a contest of the template's type on the event, as Create contest does: from the offering

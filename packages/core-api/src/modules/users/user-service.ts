@@ -380,9 +380,10 @@ export class UserService {
   /**
    * Permanent delete — `self` or `rootAdmin`, and the ONE place the account's status gates a
    * write rather than filtering a read (access rule A9, "the one exception"): an ACTIVE account
-   * is refused; an INACTIVE or SUSPENDED one may go. The status is checked again behind the
-   * member's lock (#3048): an account that came back to ACTIVE after this request read it answers
-   * 409 ACCOUNT_STATUS_CHANGED and stays.
+   * is refused; an INACTIVE or SUSPENDED one may go. The status and the league-scoped rows that
+   * block the delete are read again behind the account's row lock (#3048, #3561): an account that
+   * came back to ACTIVE after this request read it answers 409 ACCOUNT_STATUS_CHANGED, one that
+   * joined a league meanwhile answers 409 ACCOUNT_DELETE_DEPENDENCIES_EXIST, and it stays.
    */
   async deleteUser(
     actor: UserWriteActor,
@@ -415,25 +416,28 @@ export class UserService {
       );
     }
 
-    const counts = await this.users.countDeleteDependencies(user.id);
-    if (hasUserDeleteDependencies(counts)) {
-      this.logger?.warn({
-        action: 'userService.delete.dependenciesExist',
-        data: { userId: user.id, ...counts },
-      }, 'Rejected delete due to remaining dependencies');
-      throw new UserOperationError(
-        'Account still owns or belongs to league-scoped data. Remove those relationships before deleting the account.',
-        'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
-        409,
-      );
-    }
-
     const deleted = await this.rejectingLastRootAdmin('delete', user.id, async () => {
       // Belt and braces with the disable gate: a root admin who went inactive before that rule
       // existed can still reach delete, and that must not be the path that empties the
       // root-admin set.
       await requireRootAdminLeft(this.users, user, 'This is the only root admin. Promote another root admin before deleting the account.');
-      return this.users.deleteUserCascade(user.id, DELETABLE_USER_STATUSES);
+      // Counted behind the account's row lock, which a join or a seat for the account waits for
+      // (#3561): one that inserted first is counted, so the delete is refused, not failed.
+      const counts = await this.users.holdForDelete(user.id, DELETABLE_USER_STATUSES);
+      if (counts === null) return false;
+      if (hasUserDeleteDependencies(counts)) {
+        this.logger?.warn({
+          action: 'userService.delete.dependenciesExist',
+          data: { userId: user.id, ...counts },
+        }, 'Rejected delete due to remaining dependencies');
+        throw new UserOperationError(
+          'Account still owns or belongs to league-scoped data. Remove those relationships before deleting the account.',
+          'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
+          409,
+        );
+      }
+      await this.users.deleteUserCascade(user.id, DELETABLE_USER_STATUSES);
+      return true;
     });
 
     if (!deleted) {

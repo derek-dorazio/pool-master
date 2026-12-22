@@ -82,7 +82,7 @@ function monaco(sessions = [
     venue: 'Circuit de Monaco',
     startDate: new Date('2027-05-28T11:30:00Z'),
     endDate: RACE_START,
-    providerSlots: [{ place: vendor('f1-1108'), startsAt: new Date('2027-05-28T11:30:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: RACE_START }],
+    providerSlots: [{ place: vendor('f1-1108'), startsAt: new Date('2027-05-28T11:30:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: RACE_START, endsAtPrecision: StartPrecision.DATE_TIME }],
     sessions,
   };
 }
@@ -91,8 +91,10 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
   const prisma = getAppPrisma();
   const sync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-    seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [] },
+    seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { readFirstGames: async () => [] },
+    // No feed here states whether a Season's schedule is whole (#2644).
+    seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),

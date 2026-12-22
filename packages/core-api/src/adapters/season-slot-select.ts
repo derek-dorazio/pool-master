@@ -4,7 +4,7 @@
  * date window (#2012).
  */
 import type { Prisma } from '@prisma/client';
-import { DECIDED_MATCH_STATUSES, slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { DECIDED_MATCH_STATUSES, seasonSlotEndsBy, slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 
 export const SEASON_SLOT_SELECT = {
   id: true, sportLeagueCompetitionSlotId: true, startsAt: true, startsAtPrecision: true, endsAt: true, locksAt: true, status: true, statusSetAt: true,
@@ -12,6 +12,20 @@ export const SEASON_SLOT_SELECT = {
   windowStartsAt: true, windowEndsAt: true, windowStatus: true,
   definition: { select: { key: true, slotKind: true, weekNumber: true, name: true, canEndTied: true, isNeutralSite: true, squaresEligible: true, periodUnit: true, periodCount: true } },
 } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+
+/**
+ * What a slot's end is read as a time by (#3570): the end, its precision and its sport league's time
+ * zone. A read that compares or orders slots by their end selects this and maps the row through
+ * `slotEndsByOf`, so no view carries a day-only end's 00:00 UTC instant as a time.
+ */
+export const SLOT_END_SELECT = {
+  endsAt: true, endsAtPrecision: true, season: { select: { sportLeague: { select: { timeZone: true } } } },
+} as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+
+/** When the slot's play is over by (`seasonSlotEndsBy`), from a row read with `SLOT_END_SELECT`. */
+export function slotEndsByOf(row: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ select: typeof SLOT_END_SELECT }>): Date | null {
+  return seasonSlotEndsBy(row, row.season.sportLeague.timeZone);
+}
 
 export type SeasonSlotRow = Prisma.SportLeagueSeasonCompetitionSlotGetPayload<{ select: typeof SEASON_SLOT_SELECT }>;
 

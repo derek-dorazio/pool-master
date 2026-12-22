@@ -62,23 +62,6 @@ export function cupsModule(fastify: FastifyInstance, opts: CupsModuleOptions): v
     handler: handlers.listCups,
   });
 
-  fastify.get('/seasons', {
-    schema: {
-      tags: ['Cups'],
-      summary: 'List the seasons with cups',
-      description: `The seasons in which the league has a contest a cup lists (drafts left out), newest first: with the championship's years, the years the Championships page offers. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS, PlanFeature.PAST_YEARS])}`,
-      operationId: 'listCupSeasons',
-      response: {
-        200: schemaRef('CupSeasonListResponse'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-      },
-    },
-    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: membersLeague },
-    preHandler: requirePlanFeatures(opts.planEntitlements, [PlanFeature.CUP_STANDINGS, PlanFeature.PAST_YEARS]),
-    handler: handlers.listCupSeasons,
-  });
-
   fastify.get('/:cupId/projection', {
     schema: {
       tags: ['Cups'],
