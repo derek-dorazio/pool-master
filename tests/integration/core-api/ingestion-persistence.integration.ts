@@ -26,6 +26,7 @@ import { timed } from '../../support/timed-starts';
 import { eventRows } from '../leaves-others';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
+import { deleteFieldRowsAndOverrides } from '../../support/override-held-deletes';
 
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -74,11 +75,8 @@ afterAll(async () => {
       },
     },
   });
-  await prisma.sportEventParticipant.deleteMany({
-    where: {
-      sportEvent: providerEventWhere(ProviderCode.BALLDONTLIE, { in: rankedEventIds }),
-    },
-  });
+  // Its field rows' overrides restrict their delete (#3499): they go with them.
+  await deleteFieldRowsAndOverrides(prisma, { sportEvent: providerEventWhere(ProviderCode.BALLDONTLIE, { in: rankedEventIds }) });
   await prisma.sportEventRound.deleteMany({
     where: { sportEvent: providerEventWhere(ProviderCode.BALLDONTLIE, { in: rankedEventIds }) },
   });

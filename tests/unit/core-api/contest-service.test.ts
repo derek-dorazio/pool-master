@@ -1779,7 +1779,7 @@ describe('ContestService', () => {
           contestId: 'contest-1',
           entryId: 'entry-1',
         },
-      }));
+      }), expect.any(AbortSignal));
       const sentMessage = mailDelivery.send.mock.calls[0][0];
       expect(sentMessage.text).toContain('Tier 1: Rory McIlroy');
       expect(sentMessage.text).toContain('Tier 2: Tommy Fleetwood');

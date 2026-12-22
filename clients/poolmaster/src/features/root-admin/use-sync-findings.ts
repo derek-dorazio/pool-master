@@ -68,11 +68,14 @@ export function useSyncFindingQuery(findingId: string) {
   });
 }
 
-/** Resolves, waives (with a note) or reopens a finding. */
-export function useChangeSyncFindingStatus(findingId: string, options: { onSuccess?: (finding: ProviderSyncFindingDto) => void } = {}) {
+/**
+ * Resolves, waives (with a note) or reopens a finding, from the status the screen shows (#3022):
+ * a finding the sync moved since is refused with SYNC_FINDING_STATUS_CHANGED, not overwritten.
+ */
+export function useChangeSyncFindingStatus(seen: { id: string; status: ChangeProviderSyncFindingStatusRequest['seenStatus'] }, options: { onSuccess?: (finding: ProviderSyncFindingDto) => void } = {}) {
   return useInvalidatingMutation({
-    mutationFn: async (body: ChangeProviderSyncFindingStatusRequest): Promise<ProviderSyncFindingDto> => {
-      const response = await changeProviderSyncFindingStatus({ path: { findingId }, body });
+    mutationFn: async (change: Omit<ChangeProviderSyncFindingStatusRequest, 'seenStatus'>): Promise<ProviderSyncFindingDto> => {
+      const response = await changeProviderSyncFindingStatus({ path: { findingId: seen.id }, body: { ...change, seenStatus: seen.status } });
       return response.data.finding;
     },
     invalidates: findingChangeReads(),

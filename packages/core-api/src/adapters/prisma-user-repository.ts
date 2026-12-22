@@ -156,7 +156,7 @@ export class PrismaUserRepository implements UserRepository {
    * so clearing a preference would have silently done nothing.
    */
   async update(id: string, updates: UserUpdate): Promise<User> {
-    const row = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.update({
+    const row = await forgettingReads(ReadMemoKey.user, () => refusingTakenKeys(USER_UNIQUE_KEYS, () => this.prisma.user.update({
       where: { id },
       data: {
         ...(updates.email !== undefined && { email: updates.email }),
@@ -173,7 +173,7 @@ export class PrismaUserRepository implements UserRepository {
           colorScheme: updates.colorScheme === null ? null : COLOR_SCHEME_TO_PRISMA[updates.colorScheme],
         }),
       },
-    }));
+    })));
     return mapToUser(row);
   }
 
@@ -213,15 +213,23 @@ export class PrismaUserRepository implements UserRepository {
     return { leagueCount, squadMembershipCount, createdSquadCount };
   }
 
-  async deleteUserCascade(id: string): Promise<void> {
+  async deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<boolean> {
     // The member's lock before their tokens, in the order a refresh takes them (#1264): the other
     // order deadlocks with a refresh under way.
     await this.locks.member(id);
+    // Read behind the lock, which a status write also takes, so the status cannot move between
+    // this read and the delete (#3048).
+    const deletable = await this.prisma.user.count({ where: { id, status: { in: [...whileStatusIn] } } });
+    if (deletable === 0) return false;
     await this.prisma.refreshToken.deleteMany({ where: { userId: id } });
     await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
     // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
     // accepter, so a shared join link and a still-pending email invite keep working.
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.user.delete({ where: { id }, select: { id: true } }));
+    // Guarded as well (#3048): should the lock above ever be dropped or moved, an account that came
+    // back to Active is still never deleted; the throw rolls the token deletes back with it.
+    const { count } = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.deleteMany({ where: { id, status: { in: [...whileStatusIn] } } }));
+    if (count !== 1) throw new Error(`Account ${id} left a deletable status while its delete held the member's lock`);
+    return true;
   }
 }
 

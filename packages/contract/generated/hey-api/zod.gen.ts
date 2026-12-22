@@ -23802,6 +23802,11 @@ export const zChangeProviderSyncFindingStatusRequest = z.object({
         'WAIVE',
         'REOPEN'
     ]),
+    seenStatus: z.enum([
+        'OPEN',
+        'RESOLVED',
+        'WAIVED'
+    ]),
     waiveNote: z.string().max(2000).optional()
 });
 
@@ -32945,6 +32950,11 @@ export const zUpcomingStartsResponse = z.object({
                 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
                 'SWEEPSTAKES_CANNOT_DRAW',
                 'CONTEST_NOT_LIVE_AT_SETTLE'
+            ]),
+            status: z.enum([
+                'OPEN',
+                'RESOLVED',
+                'WAIVED'
             ])
         })),
         games: z.array(z.object({
@@ -33060,6 +33070,11 @@ export const zUpcomingStartsResponse = z.object({
                     'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
                     'SWEEPSTAKES_CANNOT_DRAW',
                     'CONTEST_NOT_LIVE_AT_SETTLE'
+                ]),
+                status: z.enum([
+                    'OPEN',
+                    'RESOLVED',
+                    'WAIVED'
                 ])
             }))
         }))

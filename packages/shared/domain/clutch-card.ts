@@ -5,16 +5,19 @@ import type { SportLeague } from './sport-catalog-types';
 
 /**
  * Whether a sport league offers the Clutch Card (#2030): its synced provider sends player box
- * scores (`hasPlayerStats`), it names the scoring profile a player's stats are scored by, and it
- * names the player tier profile its stars are tiered by. The template list and contest create
- * both read it, so a league that cannot score or tier players never shows the card.
+ * scores (`hasPlayerStats`), it names the scoring profile a player's stats are scored by, the
+ * rating profile its players are rated by, and the player tier profile its stars are tiered by.
+ * A later round's player tier sets are built only from ratings, and ratings skip a league with no
+ * rating profile (#2845), so all three are needed. The template list and contest create both read
+ * it, so a league that cannot score, rate or tier players never shows the card.
  */
 export function offersClutchCard(
-  league: Pick<SportLeague, 'platformScoringProfileId' | 'playerPlatformTierProfileId'>,
+  league: Pick<SportLeague, 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>,
   provider: Pick<ProviderSettings, 'hasPlayerStats'> | null,
 ): boolean {
   return provider?.hasPlayerStats === true
     && league.platformScoringProfileId !== null
+    && league.platformRatingProfileId !== null
     && league.playerPlatformTierProfileId !== null;
 }
 

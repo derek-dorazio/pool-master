@@ -28,6 +28,7 @@ import {
   type ProviderSyncFinding,
   type ProviderSyncFindingRaise,
   type ProviderSyncFindingStatusAction,
+  type ProviderSyncFindingStatusChange,
   type ProviderSyncKind,
   type ProviderSyncRun,
   type SportLeague,
@@ -736,25 +737,27 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * A root admin resolving, waiving or reopening a finding. 404 SYNC_FINDING_NOT_FOUND; 409
-   * SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now; 422
+   * A root admin resolving, waiving or reopening a finding, from the status they saw (#3022). 404
+   * SYNC_FINDING_NOT_FOUND; 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds the
+   * status they saw, as when the sync resolved it after their read, or
+   * SYNC_FINDING_ACTION_NOT_OFFERED when it does not offer the action now; 422
    * SYNC_FINDING_WAIVE_NOTE_REQUIRED for a waive with no note.
    */
-  async changeStatus(findingId: string, input: { action: ProviderSyncFindingStatusAction; waiveNote: string | null; userId: string }): Promise<ProviderSyncFindingView> {
+  async changeStatus(findingId: string, input: { action: ProviderSyncFindingStatusAction; seenStatus: ProviderSyncFindingStatus; waiveNote: string | null; userId: string }): Promise<ProviderSyncFindingView> {
     const finding = await this.require(findingId);
+    if (finding.status !== input.seenStatus) throw statusChanged(finding);
     this.assertOffered(finding, input.action);
     const status = PROVIDER_SYNC_FINDING_STATUS_ACTIONS[input.action];
     const waiveNote = input.waiveNote?.trim() ?? '';
     if (status === ProviderSyncFindingStatus.WAIVED && waiveNote === '') {
       throw new ProviderSyncFindingError('Say why the finding is waived.', 'SYNC_FINDING_WAIVE_NOTE_REQUIRED', 422);
     }
-    const saved = await this.deps.repository.setStatus(findingId, {
+    const saved = await this.setStatusFrom(finding, {
       status,
       waiveNote: status === ProviderSyncFindingStatus.WAIVED ? waiveNote : null,
       changedByUserId: input.userId,
       changedAt: this.now(),
     });
-    if (saved === null) throw notFound(findingId);
     this.deps.logger?.info(
       { action: 'ingestion.syncFinding.statusChanged', findingId, kind: saved.kind, status, userId: input.userId },
       'A root admin changed a sync finding\'s status',
@@ -780,13 +783,12 @@ export class ProviderSyncFindingService {
     }
     const source = this.mappingSourceOf(finding);
     await this.deps.participants.bindProviderMapping(participant.id, source.providerId, source.externalId);
-    const saved = await this.deps.repository.setStatus(findingId, {
+    const saved = await this.setStatusFrom(finding, {
       status: ProviderSyncFindingStatus.RESOLVED,
       waiveNote: null,
       changedByUserId: input.userId,
       changedAt: this.now(),
     });
-    if (saved === null) throw notFound(findingId);
     this.deps.logger?.info(
       { action: 'ingestion.syncFinding.participantMapped', findingId, participantId: participant.id, userId: input.userId },
       'A root admin mapped a sync finding\'s feed participant',
@@ -847,13 +849,12 @@ export class ProviderSyncFindingService {
     if (added === 'TAKEN') {
       throw new ProviderSyncFindingError(`"${pattern}" already places a tournament on a slot of ${finding.sportLeague.name}.`, 'SLOT_NAME_PATTERN_TAKEN', 409);
     }
-    const saved = await this.deps.repository.setStatus(findingId, {
+    const saved = await this.setStatusFrom(finding, {
       status: ProviderSyncFindingStatus.RESOLVED,
       waiveNote: null,
       changedByUserId: input.userId,
       changedAt: this.now(),
     });
-    if (saved === null) throw notFound(findingId);
     this.deps.logger?.info(
       { action: 'ingestion.syncFinding.slotLinked', findingId, slotDefinitionId: input.slotDefinitionId, pattern, userId: input.userId },
       'A root admin linked a sync finding\'s tournament name to a slot',
@@ -864,6 +865,17 @@ export class ProviderSyncFindingService {
   /** The league's NAME_PATTERN definitions through its mapping to the finding's Provider; null without one. */
   private async patternChoicesOf(finding: ProviderSyncFinding): Promise<SlotNamePatternChoices | null> {
     return finding.provider === null ? null : this.deps.slotNamePatterns.findChoices(finding.sportLeague.id, finding.provider.id);
+  }
+
+  /**
+   * Writes a root admin's status change from the status the service read (#3022): a finding the
+   * sync moved since then is left as the sync left it, and the admin is told to reload.
+   */
+  private async setStatusFrom(finding: ProviderSyncFinding, change: Omit<ProviderSyncFindingStatusChange, 'from'>): Promise<ProviderSyncFinding> {
+    const saved = await this.deps.repository.setStatus(finding.id, { ...change, from: finding.status });
+    if (saved !== null) return saved;
+    const now = await this.require(finding.id);
+    throw statusChanged(now);
   }
 
   private assertOffered(finding: ProviderSyncFinding, action: ProviderSyncFindingAction): void {
@@ -887,6 +899,10 @@ export class ProviderSyncFindingService {
     return { providerId: finding.provider.id, externalId: finding.providerValue };
   }
 
+}
+
+function statusChanged(finding: ProviderSyncFinding): ProviderSyncFindingError {
+  return new ProviderSyncFindingError(`Sync finding ${finding.id} is ${finding.status} now; reload it to see what changed.`, 'SYNC_FINDING_STATUS_CHANGED', 409);
 }
 
 function notFound(findingId: string): ProviderSyncFindingError {

@@ -101,6 +101,40 @@ variable "jwt_secret" {
   }
 }
 
+# #3293 — the root admin core-api makes when it starts on a database with none. It refuses to
+# start there without all three, and ignores them once a root admin exists (it never changes an
+# account). QA's are the POOLMASTER_E2E_ADMIN_IDENTIFIER / _PASSWORD GitHub secrets' values.
+variable "first_root_admin_email" {
+  description = "Email of the root admin core-api makes on a database with no root admin."
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.first_root_admin_email)) > 0
+    error_message = "first_root_admin_email is required: the address of the first root admin."
+  }
+}
+
+variable "first_root_admin_username" {
+  description = "Username of the root admin core-api makes on a database with no root admin."
+  type        = string
+
+  validation {
+    condition     = length(trimspace(var.first_root_admin_username)) > 0
+    error_message = "first_root_admin_username is required: the sign-in name of the first root admin."
+  }
+}
+
+variable "first_root_admin_password" {
+  description = "Password of the root admin core-api makes on a database with no root admin. Required — set via TF_VAR_first_root_admin_password or an untracked tfvars file; never commit it."
+  type        = string
+  sensitive   = true
+
+  validation {
+    condition     = length(trimspace(var.first_root_admin_password)) > 0
+    error_message = "first_root_admin_password is required. Set it via TF_VAR_first_root_admin_password; do NOT commit the value."
+  }
+}
+
 variable "db_connection_limit" {
   description = "Prisma connection pool size per core-api task (connection_limit on DATABASE_URL). Every task, the migrate task and the operator tunnel share the instance's max_connections; size it so all of them fit with deploy overlap (README, Database Connection Pool)."
   type        = number
