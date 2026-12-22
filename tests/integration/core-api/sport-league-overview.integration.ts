@@ -5,7 +5,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueOverviewReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-overview-reader';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -17,7 +17,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { linkTestSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
+import { dateSyncedSlot, linkTestSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { makeSeasonCurrent } from '../../support/current-season';
 
 beforeAll(() => setupIntegrationTests());
@@ -32,9 +32,11 @@ const NOW = new Date('2027-04-15T12:00:00.000Z');
  * The overview's reads with every relation it reads present, however many leagues, events, runs and
  * findings there are; each league's sync provider is its events sync row (#3288), that row's
  * mapping, its provider league and that league's provider, one read each (#3366). The day-only
- * slots near now come first, so the next start passes over one whose day has begun (#3097).
+ * slots near now come first, so the next start passes over one whose day has begun (#3097). The next
+ * start reads each precision's earliest slot apart, one read each on the (precision, start) index,
+ * so a day-only slot is judged by its local day, not its stored 00:00 UTC (#3537).
  */
-const STATEMENTS = 15;
+const STATEMENTS = 16;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (count: number) => new Date(NOW.getTime() + count * DAY_MS);
 
@@ -174,6 +176,20 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
     expect(facts.nextEventStarts.get(tour.id)).toEqual(feedEarly.startDate);
+  });
+
+  it("reads a New York league's next start as a timed slot at 02:00 UTC ahead of a slot whose start came as that day only, which is due at its local midnight, not its stored 00:00 UTC (#3537)", async () => {
+    const prisma = getPrisma();
+    const tour = await sportLeague('Day Only Tour');
+    await prisma.sportLeague.update({ where: { id: tour.id }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T16:00:00Z') });
+    const dayOnlySlot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: dayOnly.id } }, select: { id: true } });
+    await dateSyncedSlot(prisma, dayOnlySlot.id, { startsAt: new Date('2027-04-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: days(6) });
+    const timed = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T02:00:00Z') });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+    expect(facts.nextEventStarts.get(tour.id)).toEqual(timed.startDate);
   });
 
   it('reads a test slot by its event: one whose event starts in 5 days is next, one whose event is cancelled is not', async () => {

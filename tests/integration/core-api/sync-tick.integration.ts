@@ -253,6 +253,32 @@ describe('the slots each synced league plays next', () => {
     expect(slots.map((slot) => slot.sportEventId)).toEqual([tomorrow.id]);
   });
 
+  it("names a timed slot at 02:00 UTC as next ahead of a New York slot whose start came as that day only, since the day-only slot is due at its local midnight, not at its stored 00:00 UTC (#3537)", async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await linkedEventStarting(league, new Date('2027-05-03T16:00:00Z'), at(3 * 24 * HOUR));
+    await dateSyncedSlot(prisma, await seasonSlotOf(dayOnly), { startsAt: new Date('2027-05-03T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: at(3 * 24 * HOUR) });
+    const timed = await linkedEventStarting(league, new Date('2027-05-03T02:00:00Z'));
+
+    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
+
+    expect(slots.map((slot) => slot.sportEventId)).toEqual([timed.id]);
+  });
+
+  it("names a New York day-only slot as next when its local midnight comes before the next timed slot, though its stored 00:00 UTC is later than nothing else (#3537)", async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await linkedEventStarting(league, new Date('2027-05-03T16:00:00Z'), at(3 * 24 * HOUR));
+    await dateSyncedSlot(prisma, await seasonSlotOf(dayOnly), { startsAt: new Date('2027-05-03T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: at(3 * 24 * HOUR) });
+    await linkedEventStarting(league, new Date('2027-05-03T06:00:00Z'));
+
+    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
+
+    expect(slots.map((slot) => slot.sportEventId)).toEqual([dayOnly.id]);
+  });
+
   it('names a slot the feed calls under way before its posted start as the next one, since it has not started (#3010)', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();

@@ -8,11 +8,36 @@ import type {
   SportLeagueOverviewFacts,
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
-import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind, ProviderSyncFindingStatus, slotsDueFirstByLeague, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf } from './prisma-sync-provider';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { dayOnlySlotsDueInBand, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import type { RepositoryClient } from '../core/repository-client';
+
+/**
+ * Each league's next start, from the earliest start of each precision: the slot due first in the
+ * league's time zone (`slotsDueFirstByLeague`, #3537). When a timed and a day-only slot are due at
+ * the same moment, the timed start is the one shown, since it names the time.
+ */
+function nextStartsOf(
+  groups: ReadonlyArray<{ sportLeagueId: string; startsAtPrecision: StartPrecision; _min: { startsAt: Date | null } }>,
+  timeZones: ReadonlyMap<string, string>,
+): Map<string, Date> {
+  const firsts = groups.flatMap((group) => (group._min.startsAt === null
+    ? []
+    : [{ sportLeagueId: group.sportLeagueId, startsAt: group._min.startsAt, startsAtPrecision: group.startsAtPrecision }]));
+  const next = new Map<string, Date>();
+  for (const first of slotsDueFirstByLeague(firsts, (slot) => timeZoneOf(timeZones, slot.sportLeagueId))) {
+    if (!next.has(first.sportLeagueId) || first.startsAtPrecision !== StartPrecision.DATE) next.set(first.sportLeagueId, first.startsAt);
+  }
+  return next;
+}
+
+function timeZoneOf(timeZones: ReadonlyMap<string, string>, sportLeagueId: string): string {
+  const timeZone = timeZones.get(sportLeagueId);
+  if (timeZone === undefined) throw new Error(`Sport league ${sportLeagueId} has a Season slot but was not read`);
+  return timeZone;
+}
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -20,11 +45,23 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
   async readFacts(now: Date): Promise<SportLeagueOverviewFacts> {
     const notCancelled = { not: SportEventStatus.CANCELLED };
     const dueInBand = await dayOnlySlotsDueInBand(this.prisma, now);
+    const earliestSlotsOf = async (startsAtPrecision: StartPrecision) => (await this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
+      by: ['sportLeagueId'],
+      where: {
+        startsAtPrecision,
+        OR: [
+          { isTestData: false, ...seasonSlotNotDueWhere(now, dueInBand) },
+          { isTestData: true, eventSlot: { sportEvent: { status: notCancelled, startDate: { gt: now } } } },
+        ],
+      },
+      _min: { startsAt: true },
+    })).map((group) => ({ ...group, startsAtPrecision }));
     const [leagues, leaguesWithRuns, failedSyncs, heldEvents, countGroups, nextGroups, findingGroups] = await Promise.all([
       this.prisma.sportLeague.findMany({
         select: {
           id: true,
           name: true,
+          timeZone: true,
           ...SYNC_PROVIDER_SELECT,
           isActive: true,
           sport: { select: { sport: true, urlSegment: true, displayOrder: true } },
@@ -48,18 +85,12 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       // start after now (Derek 12-10, #3010) or a day-only start whose day has not begun (#3097), so a
       // slot left open in a past Season never pins it; a test slot, which the sync never moves,
       // by its event, still to start. A league whose only such slots have no start yet has none:
-      // only dated slots are read, so every group's earliest start is a date.
-      this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
-        by: ['sportLeagueId'],
-        where: {
-          startsAt: { not: null },
-          OR: [
-            { isTestData: false, ...seasonSlotNotDueWhere(now, dueInBand) },
-            { isTestData: true, eventSlot: { sportEvent: { status: notCancelled, startDate: { gt: now } } } },
-          ],
-        },
-        _min: { startsAt: true },
-      }),
+      // only dated slots are read (a slot has a precision exactly when it has a start), so every
+      // group's earliest start is a date. The earliest of each precision is read, one read each on
+      // the (precision, start) index, and the one due first in the league's zone wins (#3537): a
+      // day-only start is stored at its day's 00:00 UTC, which must not beat a timed slot earlier
+      // that day.
+      Promise.all([earliestSlotsOf(StartPrecision.DATE_TIME), earliestSlotsOf(StartPrecision.DATE)]).then((groups) => groups.flat()),
       // Each league's OPEN sync findings by severity (#1999), on the (league, status, severity) index.
       // A failed sync whose run is kept is counted by the Sync chip instead (#2092).
       this.prisma.providerSyncFinding.groupBy({
@@ -89,7 +120,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null
         ? []
         : [[league.id, { start: league.currentSeason.startsAt, end: league.currentSeason.endsAt }] as const]))),
-      nextEventStarts: new Map(nextGroups.map((group) => [group.sportLeagueId, group._min.startsAt]).filter((entry): entry is [string, Date] => entry[1] !== null)),
+      nextEventStarts: nextStartsOf(nextGroups, new Map(leagues.map((league) => [league.id, league.timeZone]))),
       openFindings: findingGroups.map((group) => ({ sportLeagueId: group.sportLeagueId, severity: group.severity, count: group._count._all })),
     };
   }
