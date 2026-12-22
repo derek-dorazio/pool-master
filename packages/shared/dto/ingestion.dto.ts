@@ -198,11 +198,10 @@ export const IngestionErrorLogEntryDtoSchema = z.object({
 }).describe('One ingestion job error-log entry.');
 export type IngestionErrorLogEntryDto = z.infer<typeof IngestionErrorLogEntryDtoSchema>;
 
-export const ProviderSyncJobWarningDtoSchema = z.object({
+const ProviderSyncJobWarningDtoSchema = z.object({
   code: z.enum(ProviderSyncFindingKind).describe('The finding kind the warning is about.'),
   message: z.string().describe('Why, as the run recorded it: for a refused games slate, the refusal\'s code and message.'),
 }).describe('A problem a provider sync run found.');
-export type ProviderSyncJobWarningDto = z.infer<typeof ProviderSyncJobWarningDtoSchema>;
 
 export const ProviderSyncJobPayloadDtoSchema = z.object({
   jobType: z.string().describe('Internal ingestion job type that executed this sync feed.'),
