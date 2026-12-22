@@ -140,7 +140,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, kickoffEntries, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, golfRoundEntries, kickoffEntries, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -421,8 +421,8 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string; roundNumber: number; sportEventParticipantId: string }; Body: UpdateGolfRoundScoreRequest }>,
     ): Promise<SportEventParticipantResponse> => {
       const { eventId, roundNumber, sportEventParticipantId } = request.params;
-      await sportEvents.requireTestEvent(eventId);
-      await strokePlayResults.updateRoundScore(eventId, roundNumber, sportEventParticipantId, request.body);
+      const { note, ...patch } = request.body;
+      await golfRoundEntries.enter(eventId, roundNumber, sportEventParticipantId, patch, { userId: rootAdminUserId(request), note });
       return fieldRowResponse(eventId, sportEventParticipantId);
     },
 

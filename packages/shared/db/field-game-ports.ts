@@ -7,7 +7,7 @@
  * standing down together, all or none, so a reader never sees a result without the place it gives.
  */
 
-import type { BackgroundJobRequest, GameSideStatus, MatchStatus, ParticipantStandingStatus } from '../domain';
+import type { BackgroundJobRequest, EnterableFactsWrite, GameSideStatus, MatchStatus, ParticipantStandingStatus } from '../domain';
 
 /** One competitor's result in one FIELD Game, every value exactly as the feed or the admin sent it. */
 export interface FieldSideWrite {
@@ -25,6 +25,11 @@ export interface FieldSideWrite {
 
 /** One competitor's result as stored, with its round and its Game's status. */
 export interface FieldSideResult extends FieldSideWrite {
+  /** The side result's own id: what an override of the round is keyed by (#3284). */
+  sideResultId: string;
+  /** The round's FIELD Game, and the competitor's side in it: where an override of the round is (#3284). */
+  gameId: string;
+  sideNumber: number;
   roundNumber: number;
   gameStatus: MatchStatus;
   updatedAt: Date;
@@ -78,11 +83,18 @@ export interface FieldResultsApply {
    * Match and Game CANCELLED.
    */
   cancelUnfinished?: boolean;
+  /**
+   * Who writes the results, and, for the feed, what the write does to the root admin overrides it
+   * met (#3284): applied in the same transaction. Absent for a race, whose family has no override yet.
+   */
+  enterableFacts?: EnterableFactsWrite;
 }
 
 export interface FieldGameRepository {
   /** Every side result in the event's FIELD Games, by round then field row. Empty before the first. */
   findResults(sportEventId: string): Promise<FieldSideResult[]>;
+  /** The side results of these FIELD Games, of any events, in one read (#3284): what overrides of rounds read. None for no Games. */
+  findResultsOfGames(gameIds: readonly string[]): Promise<FieldSideResult[]>;
   /** Every standing in the event, by field row. */
   findStandings(sportEventId: string): Promise<FieldStanding[]>;
   /** Whether the feed's final call is already recorded on the event's slots (`FieldResultsApply.feedFinalAt`, #2013). */

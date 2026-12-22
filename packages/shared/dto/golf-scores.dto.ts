@@ -69,6 +69,7 @@ export const UpdateGolfRoundScoreRequestSchema = z.object({
   status: GolfRoundStatusDtoSchema.optional(),
   missedCut: GolfRoundUpdateSchema.shape.missedCut,
   completedAt: z.iso.datetime().nullable().optional().describe('Null clears it.'),
+  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the round. Required on a synced event, where the round (strokes, to par, holes thru and status together) stands over the feed\'s (#3284); null on a test event.'),
 }).describe('A correction to one golfer\'s round. Each value sent is stored exactly as sent and nothing is derived from another: to par is not computed from strokes, and completedAt is not set by a FINISHED status. Omitted values keep what is stored.');
 export type UpdateGolfRoundScoreRequest = z.infer<typeof UpdateGolfRoundScoreRequestSchema>;
 

@@ -21,6 +21,8 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       const { score, shootoutScore } = SIDE_SCORE.fromStored(stored, overrideId);
       return { fact, score, shootoutScore };
     }
+    case AdminOverrideFact.STROKE_PLAY_ROUND:
+      return { fact, ...ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_RANKING:
       return { fact, ranking: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.FIELD_ROW_SEED:

@@ -431,6 +431,7 @@ export const enUS = {
       GAME_KICKOFF: 'Kickoff',
       GAME_PERIOD_SCORES: 'Period scores',
       GAME_SIDE_SCORE: 'Final score',
+      STROKE_PLAY_ROUND: 'Round score',
       FIELD_ROW_RANKING: 'Ranking',
       FIELD_ROW_SEED: 'Seed',
       FIELD_ROW_ODDS_TO_WIN: 'Odds to win',

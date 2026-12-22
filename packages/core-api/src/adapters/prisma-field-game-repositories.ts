@@ -12,6 +12,7 @@ import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldSideR
 import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { readFieldMatchIds } from './field-match-read';
@@ -36,13 +37,22 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
     return memoizedRead(this.prisma, `${ReadMemoKey.sportEventFieldResults}${sportEventId}`, () => this.readResults(sportEventId));
   }
 
+  async findResultsOfGames(gameIds: readonly string[]): Promise<FieldSideResult[]> {
+    if (gameIds.length === 0) return [];
+    return this.readResultsWhere({ sportEventRoundMatchGameId: { in: [...gameIds] } });
+  }
+
   private async readResults(sportEventId: string): Promise<FieldSideResult[]> {
     const matchIds = await readFieldMatchIds(this.prisma, [sportEventId]);
     if (matchIds.length === 0) return [];
+    return this.readResultsWhere({ sportEventRoundMatchId: { in: matchIds } });
+  }
+
+  private async readResultsWhere(where: Prisma.SportEventRoundMatchGameSideResultWhereInput): Promise<FieldSideResult[]> {
     const rows = await this.prisma.sportEventRoundMatchGameSideResult.findMany({
-      where: { sportEventRoundMatchId: { in: matchIds } },
+      where,
       include: {
-        side: { select: { sportEventParticipantId: true } },
+        side: { select: { sportEventParticipantId: true, sideNumber: true } },
         game: { select: { status: true, match: { select: { sportEventRound: { select: { roundNumber: true } } } } } },
       },
     });
@@ -50,6 +60,9 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       .flatMap((row) => {
         const entryId = row.side.sportEventParticipantId;
         return entryId ? [{
+          sideResultId: row.id,
+          gameId: row.sportEventRoundMatchGameId,
+          sideNumber: row.side.sideNumber,
           sportEventParticipantId: entryId,
           score: row.score,
           scoreToPar: row.scoreToPar,
@@ -125,6 +138,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished);
       }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
+      if (apply.enterableFacts !== undefined) await applyAdminOverrideSyncEffects(tx, apply.enterableFacts.overrideEffects, apply.enterableFacts.at);
       await insertBackgroundJobs(tx, apply.jobs ?? []);
     }));
   }

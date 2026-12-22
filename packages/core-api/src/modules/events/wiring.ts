@@ -11,6 +11,7 @@ import type { ProviderSeasonScheduleReader } from './provider-season-schedule-re
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { GameSideLineEntry } from './game-side-line-entry';
+import { GolfRoundEntry } from './golf-round-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
@@ -156,7 +157,7 @@ function createSettledSlotCorrections(
 
 /** Stroke-play round results, from the feed and the test-event admin (#2008). */
 export function createStrokePlayResultService(
-  ports: Pick<EventPorts, 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'adminOverrides' | 'contests' | 'fieldGames' | 'participantProviderMappings' | 'participants' | 'slotStatuses' | 'sportEventParticipants' | 'sportEventRounds' | 'sportEvents'>,
   domainEvents: Pick<DomainEvents, 'collect'>,
   /** Where a round changed after its slot completed is raised (18.B). */
   findings: Pick<ProviderSyncFindingService, 'raise'>,
@@ -172,6 +173,7 @@ export function createStrokePlayResultService(
     participants: ports.participants,
     mappings: ports.participantProviderMappings,
     fieldGames: ports.fieldGames,
+    overrides: ports.adminOverrides,
     storesGolfRoundScores: eventStoresGolfRoundScores,
     domainEvents,
     derivations,
@@ -239,6 +241,7 @@ export interface SportEventServices {
   matchResults: MatchResultService;
   /** A root admin's line for one side of one Game: its periods and final, on a test event or as a correction over the feed on a synced one (#3284). */
   sideLineEntries: GameSideLineEntry;
+  golfRoundEntries: GolfRoundEntry;
   /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
   kickoffEntries: RootAdminKickoffEntry;
   sportLeagues: SportLeagueService;
@@ -429,6 +432,7 @@ export function createSportEventServices(
   });
   const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
   const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides });
+  const strokePlayResults = createStrokePlayResultService(ports, domainEvents, findings, derivations, logger);
   return {
     rounds,
     tiers,
@@ -454,9 +458,18 @@ export function createSportEventServices(
       logger,
     }),
     seats,
-    strokePlayResults: createStrokePlayResultService(ports, domainEvents, findings, derivations, logger),
+    strokePlayResults,
     raceResults: createRaceResultService(ports, domainEvents, findings, derivations, logger),
     matchResults,
+    golfRoundEntries: new GolfRoundEntry({
+      sportEvents: events,
+      rounds: strokePlayResults,
+      fieldGames: ports.fieldGames,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      now: systemClock,
+      logger,
+    }),
     sideLineEntries: new GameSideLineEntry({
       sportEvents: events,
       results: matchResults,
