@@ -157,6 +157,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'refresh-bracket-written-locks',
         'refresh-bracket-written-slot-tiebreakers',
       ],
+      GAMES_PLACED_PAST_SCORES_WINDOW: [
+        'sync-scores-of-late-placed-games',
+      ],
       GAME_DECIDED: [
         'rebuild-leaderboards-for-decided-game',
         'recheck-event-reminders-for-decided-game',
@@ -695,6 +698,27 @@ describe('SPORT_EVENT_BRACKET_WRITTEN handlers', () => {
   });
 });
 
+describe('GAMES_PLACED_PAST_SCORES_WINDOW handlers (#3278)', () => {
+  const [sync] = DOMAIN_EVENT_HANDLERS.GAMES_PLACED_PAST_SCORES_WINDOW;
+  const sportEventId = '00000000-0000-4000-8000-000000000003';
+
+  it('queues one scores sync of the event a feed placed Games of after their scores window, so their scores are read at once, when the clock starts its scores provider\'s syncs', async () => {
+    const placed = { type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId, scoresSyncStart: ProviderSyncStart.SCHEDULED } as const;
+
+    expect(sync.when?.(placed) ?? true).toBe(true);
+    expect(await sync.jobs(placed, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
+      type: BackgroundJobType.SYNC_EVENT_SCORES,
+      payload: { of: 'OWN_RUN', sportEventId },
+    })]);
+  });
+
+  it('queues no scores sync for an event whose scores provider\'s syncs start on load, which reads its scores when its document is loaded', () => {
+    const placed = { type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId, scoresSyncStart: ProviderSyncStart.ON_LOAD } as const;
+
+    expect(sync.when?.(placed)).toBe(false);
+  });
+});
+
 describe('CONTEST_ENTRY_SLOT_STATUS_CHANGED handlers', () => {
   const [rebuild] = DOMAIN_EVENT_HANDLERS.CONTEST_ENTRY_SLOT_STATUS_CHANGED;
 
@@ -926,6 +950,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
       '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
+      '| `GAMES_PLACED_PAST_SCORES_WINDOW` | `sync-scores-of-late-placed-games` | `SYNC_EVENT_SCORES` |',
       '| `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |',
       '| `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |',
@@ -967,7 +992,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAMES_PLACED_PAST_SCORES_WINDOW: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], SEASON_SCHEDULE_STATE_CHANGED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

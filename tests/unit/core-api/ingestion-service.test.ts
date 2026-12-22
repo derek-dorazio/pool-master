@@ -5,7 +5,7 @@ import {
   type IngestionServiceDependencies,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
-import { BackgroundJobType, JobTrigger, MatchFormat, ProviderSyncKind, SlotKind, Sport, ProviderCode } from '../../../packages/shared/domain';
+import { BackgroundJobType, JobTrigger, MatchFormat, ProviderSyncKind, SlotKind, Sport, ProviderCode, ProviderSyncStart } from '../../../packages/shared/domain';
 import { eventSyncedBy } from '../../factories';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
@@ -107,7 +107,7 @@ describe('IngestionService manual sync submission', () => {
     });
 
     it('refuses with 422 EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS a Sync now of kinds whose syncs read different providers, and syncs each alone (#3288)', async () => {
-      const split = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.FIELD, providerCode: ProviderCode.POOLMASTER }, { syncKind: ProviderSyncKind.SCORES, providerCode: ProviderCode.BALLDONTLIE }] });
+      const split = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.FIELD, providerCode: ProviderCode.POOLMASTER, syncStart: ProviderSyncStart.ON_LOAD }, { syncKind: ProviderSyncKind.SCORES, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED }] });
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(split));
 
       await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
@@ -117,7 +117,7 @@ describe('IngestionService manual sync submission', () => {
     });
 
     it('refuses with 409 EVENT_NOT_LINKED a Sync now of a kind its league syncs from no provider, queuing nothing (#3288)', async () => {
-      const scoresOnly = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES, providerCode: ProviderCode.BALLDONTLIE }] });
+      const scoresOnly = event({ kindSyncProviders: [{ syncKind: ProviderSyncKind.SCORES, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED }] });
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(scoresOnly));
 
       await expect(service.syncSportEvent(EVENT_ID, ['FIELD'], 'admin-1', 'admin@example.com')).rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });

@@ -11,6 +11,7 @@ import {
   ProviderSyncFindingKind,
   ProviderCode,
   ProviderSyncKind,
+  ProviderSyncStart,
   StartPrecision,
   type SeasonScheduleState,
   SeasonSlotStatus,
@@ -100,7 +101,7 @@ function eventOf(state: EventSyncState) {
     syncProviderCode: ProviderCode.BALLDONTLIE,
     syncCorrectionHours: 1,
     providerMappings: [],
-    kindSyncProviders: [ProviderSyncKind.SCORES, ProviderSyncKind.FIELD].map((syncKind) => ({ syncKind, providerCode: ProviderCode.BALLDONTLIE })),
+    kindSyncProviders: [ProviderSyncKind.SCORES, ProviderSyncKind.FIELD].map((syncKind) => ({ syncKind, providerCode: ProviderCode.BALLDONTLIE, syncStart: ProviderSyncStart.SCHEDULED })),
     slotDefinitions: [],
   };
 }

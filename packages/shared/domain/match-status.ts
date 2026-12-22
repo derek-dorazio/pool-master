@@ -45,6 +45,15 @@ export function isMatchDecided(status: MatchStatus): boolean {
 }
 
 /**
+ * Whether a field round is called off: its FIELD Match is CANCELLED (#3359). A called-off round
+ * counts for nobody, strokes played in it included, in contest scoring and in the event's own
+ * standing alike (#3529): the one rule both read.
+ */
+export function isRoundCalledOff(status: MatchStatus): boolean {
+  return status === MatchStatus.CANCELLED;
+}
+
+/**
  * Why picks on a game of a weekly pool are void (#2016), or null when they stand: the feed
  * postponed it (only on its POSTPONED, never on silence), or moved it to another slot, its every
  * Game played elsewhere now. A bracket's postponed game is still played, so a bracket voids nothing.

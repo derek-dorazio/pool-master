@@ -146,6 +146,7 @@ export type {
   SportEventReadinessStatus,
   SportEventParticipant,
   SportEventSlotDefinition,
+  EventKindSyncProvider,
   ContestTemplateSlot,
 } from './contest-management-types';
 export type {
