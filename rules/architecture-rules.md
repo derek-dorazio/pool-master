@@ -880,7 +880,11 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   and `activate`, each answering null when the league no longer has the status the move starts
   from; its delete reads the status behind the league's row lock (`RowLocks.league`) and deletes
   nothing unless it is inactive, so an activation that commits first is never deleted under
-  (#3024). An on/off that one admin action
+  (#3024). One level up from a team, a league membership's writers (`create`, `changeRole`,
+  `rejoinAsMember`, `inactivate`) take the league's membership lock
+  (`RowLocks.leagueForMembership`) in the adapter that writes, and a path that seats an account
+  reads that account's league membership fresh behind the same lock, so a membership never ends
+  while a seat is taken for it (#3503). An on/off that one admin action
   moves and nothing follows is not a status: it is a boolean attribute with one named setter
   (`domain-model-conventions-rules.md` §1 *Lifecycle*). A status the feed or a root admin sets gets an any-to-any table and
   the same one writer, whose column writers take the status with the other columns, since every
@@ -983,8 +987,9 @@ when it answers and roll back together when it throws, so no failure leaves half
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
   lock a unit needs in this order, before its reads. A team's row lock is taken inside its seat
   writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
-  delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), so a unit that also locks the league
-  takes the league first. Seat writers and status moves change no key of the team, so they take
+  delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), and the league's membership lock inside
+  the league membership writers (#3503), so a unit that seats an owner or ends a membership takes
+  the league first. Seat writers and status moves change no key of the team, so they take
   turns with each other and with the delete but not with the key-share locks below; only the
   delete, which must stop new rows naming the team, takes `FOR UPDATE`. The sport league's row is
   held by an edit of the profiles its Clutch Card offer reads (`FOR NO KEY UPDATE`) and by a new
