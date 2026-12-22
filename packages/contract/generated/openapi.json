@@ -92953,6 +92953,15 @@
             ],
             "description": "One of the finding's offered actions: RESOLVE, WAIVE or REOPEN."
           },
+          "seenStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "RESOLVED",
+              "WAIVED"
+            ],
+            "description": "The finding's status as the admin saw it (ProviderSyncFindingDto.status). The change is made only while the finding still holds it; otherwise 409 SYNC_FINDING_STATUS_CHANGED (#3022)."
+          },
           "waiveNote": {
             "description": "Why it is waived: required, and not blank, for WAIVE; ignored otherwise.",
             "type": "string",
@@ -92960,7 +92969,8 @@
           }
         },
         "required": [
-          "action"
+          "action",
+          "seenStatus"
         ],
         "additionalProperties": false,
         "description": "A root admin resolving, waiving or reopening a finding."
@@ -118875,11 +118885,21 @@
                           "CONTEST_NOT_LIVE_AT_SETTLE"
                         ],
                         "description": "START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "OPEN",
+                          "RESOLVED",
+                          "WAIVED"
+                        ],
+                        "description": "Its status as read, which a waive sends as seenStatus (#3022)."
                       }
                     },
                     "required": [
                       "id",
-                      "kind"
+                      "kind",
+                      "status"
                     ],
                     "additionalProperties": false,
                     "description": "An open start finding the row holds."
@@ -119099,11 +119119,21 @@
                                 "CONTEST_NOT_LIVE_AT_SETTLE"
                               ],
                               "description": "START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "OPEN",
+                                "RESOLVED",
+                                "WAIVED"
+                              ],
+                              "description": "Its status as read, which a waive sends as seenStatus (#3022)."
                             }
                           },
                           "required": [
                             "id",
-                            "kind"
+                            "kind",
+                            "status"
                           ],
                           "additionalProperties": false,
                           "description": "An open start finding the row holds."
@@ -144806,7 +144836,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "Takes one of the finding's offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Takes one of the finding's offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin's read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -144927,7 +144957,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "An OPEN UNMAPPED_PARTICIPANT finding's fix (#1999): maps the feed's participant id (providerValue) from its Provider to a participant of its sport league, as bindParticipantProviderMapping does, and resolves the finding. 404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "An OPEN UNMAPPED_PARTICIPANT finding's fix (#1999): maps the feed's participant id (providerValue) from its Provider to a participant of its sport league, as bindParticipantProviderMapping does, and resolves the finding. 404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 409 SYNC_FINDING_STATUS_CHANGED when a sync moved the finding while the mapping was written (#3022). 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -145230,7 +145260,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "An OPEN SLOT_NAME_UNMATCHED finding's fix, \"link to existing\" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no \"create new\": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, or SLOT_NAME_PATTERN_TAKEN when the name already places a tournament. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "An OPEN SLOT_NAME_UNMATCHED finding's fix, \"link to existing\" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no \"create new\": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, SLOT_NAME_PATTERN_TAKEN when the name already places a tournament, or SYNC_FINDING_STATUS_CHANGED when a sync moved the finding while the link was written (#3022). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

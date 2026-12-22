@@ -56,8 +56,7 @@ export const SYNC_RUN_DEFER: ProviderSyncRunStatusMove<typeof ProviderSyncRunSta
 /**
  * A sync finding's moves: any to any. A sync resolves an OPEN finding it no longer sees and reopens
  * a RESOLVED one it sees again, each by a guarded write; a root admin sets the status they choose,
- * waiving or resolving a finding or opening it again. The admin's write does not yet check the
- * status they saw (#3022).
+ * waiving or resolving a finding or opening it again, guarded on the status they saw (#3022).
  */
 export const PROVIDER_SYNC_FINDING_STATUS_MOVES = {
   [ProviderSyncFindingStatus.OPEN]: [ProviderSyncFindingStatus.RESOLVED, ProviderSyncFindingStatus.WAIVED],

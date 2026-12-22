@@ -1726,6 +1726,7 @@ export const enUS = {
     SQUARES_CLAIMING_CLOSED: 'Boxes can no longer change: the numbers are drawn or the game has kicked off.',
     SQUARES_DRAW_CLOSED: 'The numbers can no longer be drawn: the first period\'s score is in.',
     SYNC_FINDING_ACTION_NOT_OFFERED: 'That can’t be done to this finding now.',
+    SYNC_FINDING_STATUS_CHANGED: 'This finding changed since you opened it. Reload to see it now.',
     SYNC_FINDING_NOT_FOUND: 'Finding not found.',
     SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE: 'Choose a participant of the finding’s sport league.',
     SYNC_FINDING_WAIVE_NOTE_REQUIRED: 'Say why you are waiving it.',

@@ -181,8 +181,8 @@ describe('PrismaUpcomingStartsReader.findUpcomingStarts: the slots and Games Upc
     const slots = (await reader().findUpcomingStarts(WINDOW)).filter((slot) => slot.sportLeague.id === sportLeagueId);
 
     expect(slots.map((slot) => [slot.seasonSlotId, slot.openFindings, slot.games.map((game) => [game.id, game.openFindings])])).toEqual([
-      [old.seasonSlotId, [], [[undatedGame.id, [{ id: gameFinding.id, kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING }]]]],
-      [undated.seasonSlotId, [{ id: slotFinding.id, kind: ProviderSyncFindingKind.START_TIME_MISSING }], []],
+      [old.seasonSlotId, [], [[undatedGame.id, [{ id: gameFinding.id, kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.OPEN }]]]],
+      [undated.seasonSlotId, [{ id: slotFinding.id, kind: ProviderSyncFindingKind.START_TIME_MISSING, status: ProviderSyncFindingStatus.OPEN }], []],
     ]);
   });
 });

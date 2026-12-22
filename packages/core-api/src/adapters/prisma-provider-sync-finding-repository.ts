@@ -422,27 +422,21 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   }
 
   /**
-   * A root admin sets the status they chose (`PROVIDER_SYNC_FINDING_STATUS_MOVES` is any to any).
-   * The status they saw is not checked yet, a known race (#3022): a RESOLVED the sync wrote after
-   * the admin's read is overwritten.
+   * A root admin sets the status they chose (`PROVIDER_SYNC_FINDING_STATUS_MOVES` is any to any),
+   * guarded on the status they saw (#3022): a RESOLVED the sync wrote after their read is left
+   * alone, and the answer is null.
    */
   async setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null> {
-    try {
-      const row = await this.prisma.providerSyncFinding.update({
-        where: { id },
-        data: {
-          status: change.status,
-          waiveNote: change.waiveNote,
-          statusChangedAt: change.changedAt,
-          statusChangedByUserId: change.changedByUserId,
-        },
-        include: FINDING_INCLUDE,
-      });
-      return onlyOne(await this.toFindings([row]), 'finding');
-    } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return null;
-      throw error;
-    }
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: { id, status: change.from },
+      data: {
+        status: change.status,
+        waiveNote: change.waiveNote,
+        statusChangedAt: change.changedAt,
+        statusChangedByUserId: change.changedByUserId,
+      },
+    });
+    return count === 0 ? null : this.findById(id);
   }
 
   async deleteResolvedBatchBefore(before: Date, limit: number): Promise<number> {
