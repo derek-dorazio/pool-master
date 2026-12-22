@@ -6,6 +6,7 @@
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import type { UserRepository } from '@poolmaster/shared/db';
 import { readFirstRootAdmin, type FirstRootAdmin } from '../../../packages/core-api/src/core/config';
 import { systemClock } from '../../../packages/core-api/src/core/clock';
 import { fakeLogger } from '../../support/fake-logger';
@@ -43,26 +44,31 @@ type OtherCommits = (typeof OtherCommits)[keyof typeof OtherCommits];
  * second API task starting at the same moment does, on its own connection (#3543). The order is
  * fixed, not left to timing.
  */
-function usersWithOtherStartAt(at: OtherCommits, other: FirstRootAdmin) {
+function usersWithOtherStartAt(at: OtherCommits, other: FirstRootAdmin): UserRepository {
+  // A fresh adapter of its own, so only this start's port is changed.
   const users = integrationAdapters().users;
-  let committed = false;
-  const commitOther = async () => {
-    if (committed) return;
-    committed = true;
-    await createTestUser({ email: other.email, username: other.username, isRootAdmin: true });
-  };
-  return new Proxy(users, {
-    get(target, key, receiver) {
-      const value: unknown = Reflect.get(target, key, receiver);
-      if (key !== at || typeof value !== 'function') return value;
-      return async (...args: unknown[]) => {
-        if (at === OtherCommits.BEFORE_CREATE) await commitOther();
-        const answer: unknown = await (value as (...a: unknown[]) => Promise<unknown>).apply(target, args);
-        if (at === OtherCommits.AFTER_ROOT_ADMIN_CHECK) await commitOther();
+  const commitOther = () => createTestUser({ email: other.email, username: other.username, isRootAdmin: true });
+  const commitsAt: { readonly [At in OtherCommits]: () => void } = {
+    [OtherCommits.AFTER_ROOT_ADMIN_CHECK]: () => {
+      const findActiveRootAdmins = users.findActiveRootAdmins.bind(users);
+      users.findActiveRootAdmins = async () => {
+        const answer = await findActiveRootAdmins();
+        users.findActiveRootAdmins = findActiveRootAdmins;
+        await commitOther();
         return answer;
       };
     },
-  });
+    [OtherCommits.BEFORE_CREATE]: () => {
+      const create = users.create.bind(users);
+      users.create = async (user, credentials) => {
+        users.create = create;
+        await commitOther();
+        return create(user, credentials);
+      };
+    },
+  };
+  commitsAt[at]();
+  return users;
 }
 
 function starting(users = integrationAdapters().users) {
