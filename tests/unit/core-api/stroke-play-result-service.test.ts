@@ -571,6 +571,19 @@ describe('StrokePlayResultService — provider sync', () => {
 
       expect(totals(store, anaEntry.id)).toEqual({ total: 146, scoreToPar: 2, displayPosition: 'T1' });
     });
+
+    it('puts back the strokes of every golfer in the round when the feed scores only one golfer\'s called-off round again', async () => {
+      const { store, service, event, anaEntry, benEntry } = await partWayThroughRoundTwo();
+      const benPartRound = { ...update('ext-ben', 2, 1), strokes: 37, thru: 9, status: null };
+      await service.persistRoundUpdatesForSportEvent(event.id, [partRound, benPartRound], ProviderCode.BALLDONTLIE, { cancelled: true });
+      expect(totals(store, benEntry.id)).toEqual({ total: 74, scoreToPar: 2, displayPosition: '2' });
+
+      await service.persistRoundUpdatesForSportEvent(event.id, [update('ext-ana', 2, 3)], ProviderCode.BALLDONTLIE);
+
+      // Ben is not named, and his nine holes of round 2 count again with the round.
+      expect(totals(store, benEntry.id)).toEqual({ total: 111, scoreToPar: 3, displayPosition: '2' });
+      expect(totals(store, anaEntry.id)).toEqual({ total: 146, scoreToPar: 2, displayPosition: '1' });
+    });
   });
 
   it('skips a score for a round on an event with no round schedule rather than creating the round', async () => {
