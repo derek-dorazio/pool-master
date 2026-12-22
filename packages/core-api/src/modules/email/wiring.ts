@@ -80,7 +80,7 @@ export function createEmailOutbox(options: {
     onQueued: wakesSender ? () => { sender.wake(); } : undefined,
     logger: options.logger,
   });
-  const deliveryEvents = new EmailDeliveryEvents({ messages, suppressions, logger: options.logger });
+  const deliveryEvents = new EmailDeliveryEvents({ messages, suppressions, unitOfWork: options.unitOfWork, logger: options.logger });
   const preferences = new EmailPreferencesService({
     users,
     optOuts,

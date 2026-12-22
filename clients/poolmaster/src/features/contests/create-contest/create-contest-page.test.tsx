@@ -1113,6 +1113,41 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(await screen.findByText('This event has already started, so a contest can no longer be made on it.')).toBeInTheDocument();
   });
 
+  it('sends the contest when Create is pressed the moment it turns enabled after a change of sport and format, rather than refusing for a setup the page already shows chosen', async () => {
+    primeBasketballMocks([basketballEvent({ rounds: 6 })]);
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-91' } } });
+    renderCreateContestPage();
+    await waitForStartingChoices();
+    // Press Create in the first commit that enables it, before React's passive effects of that
+    // commit run: the moment a commissioner's click, or a loaded test runner, can land in (#3533).
+    // The observer watches from before the format click and is armed by it, so the press still
+    // happens when the format click's own commit is the one that enables Create.
+    let armed = false;
+    let pressed = false;
+    const pressOnceEnabled = new MutationObserver(() => {
+      const submit = screen.queryByTestId('create-contest-submit');
+      if (armed && !pressed && submit instanceof HTMLButtonElement && !submit.disabled) {
+        pressed = true;
+        fireEvent.click(submit);
+      }
+    });
+
+    fireEvent.click(screen.getByTestId('contest-sport-BASKETBALL'));
+    const bracket = await screen.findByTestId('contest-format-BRACKET');
+    pressOnceEnabled.observe(document.body, { subtree: true, childList: true, attributes: true });
+    fireEvent.click(bracket);
+    armed = true;
+    try {
+      await waitFor(() => expect(pressed).toBe(true));
+      await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
+    } finally {
+      pressOnceEnabled.disconnect();
+    }
+
+    expect(submittedBody()).toMatchObject({ sportEventIds: ['bb-1'], contestType: 'BRACKET' });
+    expect(screen.queryByText('Choose a setup to start from.')).not.toBeInTheDocument();
+  });
+
   it('says a bracket needs games that fill in as one when the server refuses the event with CONTEST_EVENT_NOT_A_BRACKET', async () => {
     primeBasketballMocks();
     createContestMock.mockResolvedValue({

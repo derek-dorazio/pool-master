@@ -8,7 +8,7 @@ import type {
   SportLeagueOverviewFacts,
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
-import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind, ProviderSyncFindingStatus, slotsDueFirstByLeague, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind, ProviderSyncFindingStatus, slotsDueFirstByLeague, SportEventStatus, StartPrecision, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf, toSyncProviders } from './prisma-sync-provider';
 import { BOX_SCORES_SYNC_RUNS_WHERE, ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -25,15 +25,16 @@ import { SPORT_LEAGUE_ORDER } from './sport-league-order';
 function nextStartsOf(
   groups: ReadonlyArray<{ sportLeagueId: string; startsAtPrecision: StartPrecision; _min: { startsAt: Date | null } }>,
   leagues: ReadonlyArray<{ id: string; timeZone: string }>,
-): Map<string, Date> {
+): Map<string, StartWithPrecision> {
   // A slot holds a precision exactly when it holds a start (database check), so every group's earliest start is a date.
   const firsts = leagues.flatMap((league) => groups
     .filter((group): group is typeof group & { _min: { startsAt: Date } } => group.sportLeagueId === league.id && group._min.startsAt !== null)
     .map((group) => ({ sportLeagueId: league.id, timeZone: league.timeZone, startsAt: group._min.startsAt, startsAtPrecision: group.startsAtPrecision })));
   const winners = slotsDueFirstByLeague(firsts, (slot) => slot.timeZone);
-  const next = new Map<string, Date>();
-  for (const winner of winners.filter((slot) => slot.startsAtPrecision === StartPrecision.DATE)) next.set(winner.sportLeagueId, winner.startsAt);
-  for (const winner of winners.filter((slot) => slot.startsAtPrecision !== StartPrecision.DATE)) next.set(winner.sportLeagueId, winner.startsAt);
+  const next = new Map<string, StartWithPrecision>();
+  // Each with its precision (#3599), so a day-only start's 00:00 UTC is never read as a time.
+  for (const winner of winners.filter((slot) => slot.startsAtPrecision === StartPrecision.DATE)) next.set(winner.sportLeagueId, { at: winner.startsAt, precision: winner.startsAtPrecision });
+  for (const winner of winners.filter((slot) => slot.startsAtPrecision !== StartPrecision.DATE)) next.set(winner.sportLeagueId, { at: winner.startsAt, precision: winner.startsAtPrecision });
   return next;
 }
 

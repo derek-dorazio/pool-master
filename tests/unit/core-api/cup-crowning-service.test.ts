@@ -33,9 +33,10 @@ const CROWNING: CupCrowning = {
  * only once `ensureCups` has made them. `stored` cups are the ones a cup's own run finds by id;
  * `queued` collects what a slot's run puts on the queue, one insert per entry.
  */
-function build({ counting = [], covering = [], ofSeason = [], stored = [], due = [], lostRace = [], held = {}, missing = [], now = NOW }: {
-  counting?: Cup[]; covering?: Cup[]; ofSeason?: Cup[]; stored?: Cup[]; due?: string[]; lostRace?: string[]; held?: Record<string, CupCrowningHold>; missing?: Cup[]; now?: Date;
+function build({ counting = [], covering = [], ofSeason = [], stored = [], due = [], lostRace = [], outOfDate = {}, held = {}, missing = [], now = NOW }: {
+  counting?: Cup[]; covering?: Cup[]; ofSeason?: Cup[]; stored?: Cup[]; due?: string[]; lostRace?: string[]; outOfDate?: Record<string, number>; held?: Record<string, CupCrowningHold>; missing?: Cup[]; now?: Date;
 }) {
+  const worked: string[] = [];
   const queued: Array<readonly BackgroundJobRequest[]> = [];
   const ensured: string[] = [];
   const resolved: string[] = [];
@@ -44,15 +45,18 @@ function build({ counting = [], covering = [], ofSeason = [], stored = [], due =
   const deps: CupCrowningServiceDeps = {
     cups: {
       crown: async (cupId, crowning) => {
-        if (lostRace.includes(cupId)) return null;
+        if (lostRace.includes(cupId)) return { status: 'notCrowned' };
+        // A cup listed in `outOfDate` finds a team of its standings deleted that many times.
+        const left = outOfDate[cupId] ?? 0;
+        if (left > 0) { outOfDate[cupId] = left - 1; return { status: 'standingsOutOfDate' }; }
         crowned.push({ cupId, crownedAt: crowning.crownedAt, pointsProfileId: crowning.pointsProfileId });
-        return cup(cupId, CupStatus.CROWNED);
+        return { status: 'crowned', cup: cup(cupId, CupStatus.CROWNED) };
       },
       findById: async (cupId) => stored.find((row) => row.id === cupId) ?? null,
     },
     standings: {
       ensureCups: async (contestId) => { ensured.push(contestId); },
-      crowningOf: async (of) => (due.includes(of.id) ? CROWNING : null),
+      crowningOf: async (of) => { worked.push(of.id); return due.includes(of.id) ? CROWNING : null; },
       crowningHoldOf: async (of) => held[of.id] ?? null,
       cupsCountingContest: async () => [...counting, ...(ensured.length > 0 ? missing : [])],
       openCupsCoveringSlot: async () => covering,
@@ -71,7 +75,7 @@ function build({ counting = [], covering = [], ofSeason = [], stored = [], due =
     await service.crownDueCups(payload),
     async (requests) => { queued.push(requests); return requests.length; },
   );
-  return { service: { crownDueCups, flagCrownedCupCorrection: service.flagCrownedCupCorrection.bind(service) }, crowned, raised, ensured, resolved, queued };
+  return { service: { crownDueCups, flagCrownedCupCorrection: service.flagCrownedCupCorrection.bind(service) }, crowned, raised, ensured, resolved, queued, worked };
 }
 
 describe('crowning the cups a final contest counts (#2036)', () => {
@@ -107,6 +111,22 @@ describe('crowning the cups a final contest counts (#2036)', () => {
     const { service, crowned } = build({ counting: [cup('raced')], due: ['raced'], lostRace: ['raced'] });
 
     await expect(service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' })).resolves.toEqual({ changedCount: 0 });
+    expect(crowned).toEqual([]);
+  });
+
+  it('works the standings out again and crowns the cup, when a team they named was deleted before the crowning took its teams (#3592)', async () => {
+    const { service, crowned, worked } = build({ counting: [cup('shrunk')], due: ['shrunk'], outOfDate: { shrunk: 1 } });
+
+    await expect(service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' })).resolves.toEqual({ changedCount: 1 });
+    expect(worked).toEqual(['shrunk', 'shrunk']);
+    expect(crowned.map((row) => row.cupId)).toEqual(['shrunk']);
+  });
+
+  it('crowns nothing after two passes when both find a team of the standings deleted, leaving the cup to its next run (#3592)', async () => {
+    const { service, crowned, worked } = build({ counting: [cup('churning')], due: ['churning'], outOfDate: { churning: 99 } });
+
+    await expect(service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' })).resolves.toEqual({ changedCount: 0 });
+    expect(worked).toEqual(['churning', 'churning']);
     expect(crowned).toEqual([]);
   });
 });
