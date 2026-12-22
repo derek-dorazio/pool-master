@@ -34592,6 +34592,7 @@ export const zFindingsListResponse = z.object({
                 'CHECK_CHAMPIONSHIP_YEAR',
                 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
                 'LEAGUE_MEMBER_JOINED_EMAILS',
+                'LEAGUE_MEMBER_JOINED_EMAIL',
                 'LEAGUE_COMMISSIONER_NOTICES',
                 'LEAGUE_COMMISSIONER_NOTICE',
                 'SPORT_EVENT_LIVE_STANDINGS',

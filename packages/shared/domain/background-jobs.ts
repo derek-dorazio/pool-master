@@ -310,6 +310,8 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   // The MEMBER_JOINED_NOTICES sweep queues only yesterday's joins, so once the day has passed no
   // later run covers a day whose email failed for good.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // One join's at-once email: queued once, by the join itself, and no sweep queues it again.
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // The five-minute COMMISSIONER_NOTICES sweep works every league's due notices out again, untold
   // ones included, so it queues the league and its notice again while the notice is due.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
