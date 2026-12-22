@@ -3,6 +3,7 @@
  * event's release, field, issues and last sync; each participant's feed id and who added it.
  * Computed from the facts the reader gathers, and sent as the API's rows.
  */
+import { fakeLogger } from '../../support/fake-logger';
 import { expect } from '@jest/globals';
 import {
   AutoReleaseCheckOutcome,
@@ -470,7 +471,7 @@ describe('SportLeaguePageService', () => {
     const season = (id: string, year: number) => ({
       id, sportLeagueId: 'mlb', name: String(year), championshipYear: year,
       startsAt: new Date(Date.UTC(year, 2, 1)), endsAt: new Date(Date.UTC(year, 10, 1)),
-      isCurrent: false, readBySync: false, providerMappings: [], phases: [],
+      isCurrent: false, readBySync: false, scheduleState: null, providerMappings: [], phases: [],
     });
     const reader = { ...makeReader([]), readSeasons: () => Promise.resolve([season('s2025', 2025), season('s2026', 2026)]) };
     const seasons = await new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(), reader, webhooks: { isOn: () => false } }).listSeasons('mlb');
@@ -485,7 +486,7 @@ describe('SportLeaguePageService', () => {
       pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null, sportEventId, placedByWindow: false, placedByConfirmedGames: false, bracketSeatCount: 0,
     });
     const season: SportLeagueSeasonDetail = {
-      id: 's2026', sportLeagueId: 'mlb', name: '2026', championshipYear: 2026, startsAt: NOW, endsAt: NOW, isCurrent: true, readBySync: true, providerMappings: [],
+      id: 's2026', sportLeagueId: 'mlb', name: '2026', championshipYear: 2026, startsAt: NOW, endsAt: NOW, isCurrent: true, readBySync: true, scheduleState: null, providerMappings: [],
       phases: [{
         id: 'p', phase: LeaguePhase.POSTSEASON, isSynced: true, status: SeasonCompetitionStatus.SCHEDULED,
         competitions: [{ id: 'c', sportLeagueCompetitionId: 'c', code: 'PLAYOFFS', orderIndex: 1, status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null, championName: null, slots: [slotOf('semi', 'final'), slotOf('last', 'final'), slotOf('free', null)] }],
@@ -501,6 +502,7 @@ describe('SportLeaguePageService', () => {
       documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, reader, webhooks: { isOn: () => false },
       sportEvents: { countContests: async (ids) => new Map(ids.map((id) => [id, 4])) },
       findings: { countNeedingActionBySubject: async () => ({ bySeasonSlot: new Map([['semi', 1]]), bySportEvent: new Map([['final', 2]]) }) },
+      logger: fakeLogger(),
     }).listSeasons('mlb');
 
     expect(askedEvents).toEqual([['final']]);
@@ -552,5 +554,6 @@ function noSeasonListCounts() {
   return {
     sportEvents: { countContests: async (ids: readonly string[]) => new Map(ids.map((id) => [id, 0])) },
     findings: { countNeedingActionBySubject: async () => ({ bySeasonSlot: new Map<string, number>(), bySportEvent: new Map<string, number>() }) },
+    logger: fakeLogger(),
   };
 }

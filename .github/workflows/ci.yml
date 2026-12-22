@@ -940,6 +940,19 @@ jobs:
             exit 1
           fi
           echo "Build served at $POOLMASTER_E2E_BASE_URL with /api reaching core-api"
+      # #3224 — the contest-setup journey plays on synced leagues' last-season test data, loaded
+      # through the admin API the way run-local-stack loads it (rules/architecture-rules.md §6
+      # *Manual-testing seed data goes through the admin API*). The NFL playoffs offer every served
+      # contest type but pick'em, which the Premier League weeks offer; the loader holds one unstarted
+      # test event per league, so a league's weeks and playoffs cannot both load.
+      - name: Load synced leagues' test data through the admin API
+        env:
+          POOLMASTER_SEED_BASE_URL: http://localhost:3000
+        run: |
+          export POOLMASTER_SEED_ADMIN_IDENTIFIER="$POOLMASTER_E2E_ADMIN_IDENTIFIER" POOLMASTER_SEED_ADMIN_PASSWORD="$POOLMASTER_E2E_ADMIN_PASSWORD"
+          for FILE in american-football-2026-nfl-playoffs-test.json soccer-2026-premier-league-weeks-test.json; do
+            npm run seed:golf -- --mode apply --file "$FILE"
+          done
       # #470: the browser download is cached per Playwright version, and the install script
       # bounds each attempt and retries, so a stalled apt mirror costs minutes, not the job.
       - name: Resolve the Playwright version

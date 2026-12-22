@@ -6,8 +6,8 @@
  * when the tests are type-checked (`npm run typecheck:tests`); removing a `@ts-expect-error` line
  * makes that check fail.
  */
-import type { FedFieldWrite, SportEventParticipantFieldUpdates, SportEventRoundMatchGameSync, SportEventRoundMatchEdit, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { PeriodKind, StartPrecision, type EnterableFactsWrite } from '@poolmaster/shared/domain';
+import type { FedFieldWrite, SeasonScheduleStateWrite, SportEventParticipantFieldUpdates, SportEventRoundMatchGameSync, SportEventRoundMatchEdit, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { PeriodKind, SeasonScheduleState, StartPrecision, type EnterableFactsWrite } from '@poolmaster/shared/domain';
 import type { BracketMatchEdit } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { ADMIN_SOURCE, FEED_SOURCE, TEST_DATA_SOURCE } from '../../support/fed-facts';
@@ -74,5 +74,14 @@ describe('the writers of a Game\'s kickoff and period scores', () => {
     const fedUnsourced: FedFieldWrite = { sportEventId: 'event', created: [], updated: [{ id: 'row', values: { ranking: 3 } }], withdrawn: [] };
     const fed: FedFieldWrite = { sportEventId: 'event', enterableFacts: { source: FEED_SOURCE, at: KICKOFF, overrideEffects: [] }, created: [], updated: [{ id: 'row', values: { ranking: 3 } }], withdrawn: [] };
     expect([rankingUnsourced, priceOnly, fedUnsourced, fed]).toHaveLength(4);
+  });
+});
+
+describe('the writer of a Season\'s schedule state (#2644)', () => {
+  it('refuses at compile time a Season schedule write that names no source', () => {
+    // @ts-expect-error A Season's schedule state with no source.
+    const unsourced: SeasonScheduleStateWrite = { sportLeagueSeasonId: 'season', scheduleState: SeasonScheduleState.COMPLETE };
+    const sourced: SeasonScheduleStateWrite = { sportLeagueSeasonId: 'season', scheduleState: SeasonScheduleState.COMPLETE, enterableFacts: { source: ADMIN_SOURCE, at: KICKOFF, overrideEffects: [] } };
+    expect([unsourced, sourced]).toHaveLength(2);
   });
 });

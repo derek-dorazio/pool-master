@@ -3,6 +3,7 @@
  * reader gathers each read's facts in a fixed number of grouped queries; everything here is
  * computed from them, with the Sports page's overview rules for health and issues.
  */
+import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
   SportEventPageFacts,
@@ -67,6 +68,8 @@ export interface SportLeaguePageServiceDeps {
   sportEvents: Pick<SportEventRepository, 'countContests'>;
   /** Each slot's and event's findings needing action, by the Findings count's rule (#3409). */
   findings: Pick<ProviderSyncFindingService, 'countNeedingActionBySubject'>;
+  /** Where a covering event deleted between the Season list's reads is noted (#3409). */
+  logger: Pick<FastifyBaseLogger, 'warn'>;
 }
 
 export class SportLeaguePageService {
@@ -145,6 +148,9 @@ export class SportLeaguePageService {
       eventIds.length === 0 ? new Map<string, number>() : this.deps.sportEvents.countContests(eventIds),
       this.deps.findings.countNeedingActionBySubject(sportLeagueId),
     ]);
+    // An event deleted after the Seasons were read leaves its slots free in this answer.
+    const gone = eventIds.filter((id) => !events.some((event) => event.id === id));
+    if (gone.length > 0) this.deps.logger.warn({ sportLeagueId, sportEventIds: gone }, 'sportLeague.seasons.coveringEventGone');
     return {
       seasons: orderSportLeagueSeasons(seasons),
       events: new Map(events.map((event) => [event.id, {

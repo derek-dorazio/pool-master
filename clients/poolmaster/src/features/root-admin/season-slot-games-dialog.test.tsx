@@ -29,7 +29,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
 function seasonWith(slots: Slot[]): SportLeagueSeasonDto {
   return {
     id: 's2026', name: '2026', championshipYear: 2026, startsAt: '2026-01-01T00:00:00.000Z', endsAt: '2026-12-31T23:59:59.999Z',
-    isCurrent: true, providerMappings: [], slotsNeedingDates: 0,
+    isCurrent: true, providerMappings: [], slotsNeedingDates: 0, scheduleState: null,
     phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', competitions: [{
       id: 'sc-bowls', sportLeagueCompetitionId: 'c-bowls', code: 'BOWLS', orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null, slots, slotsNeedingDates: 0,
     }] }],

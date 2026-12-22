@@ -426,7 +426,7 @@ export function integrationEventsModuleServices(
   const adapters = integrationAdapters(prisma);
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
-    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks, findings: integrationSyncFindings(prisma) }),
+    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks, findings: integrationSyncFindings(prisma), logger: fakeLogger() }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };
@@ -1469,6 +1469,10 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportLeagueCompetitionSlot.deleteMany({ where: { id: { in: copiedDefinitionIds } } });
   await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
   await prisma.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
+  // A Season's overrides restrict its delete (#2644), and a test's stated schedule must not
+  // outlive the test on a seeded Season: both go, and every Season's schedule is unstated again.
+  await prisma.adminOverride.deleteMany({ where: { sportLeagueSeasonId: { not: null } } });
+  await prisma.sportLeagueSeason.updateMany({ where: { scheduleState: { not: null } }, data: { scheduleState: null } });
   await prisma.sportLeague.deleteMany({ where: { id: { in: testLeagueIds } } });
   await settleMigrationSeasonStatuses(prisma);
 

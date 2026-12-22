@@ -26,6 +26,9 @@ import type {
   SyncProviderChangeQuery,
   SyncProviderChangeDto,
   ProviderIdentityMappingsResponse,
+  SeasonScheduleStateResponse,
+  SetSeasonScheduleStateRequest,
+  SetSeasonScheduleStateResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import { sendError } from '../../core/error-handler';
@@ -47,11 +50,14 @@ import {
   mapSyncProviderChangeToDto,
   mapSportContestTypesToDto,
   mapSportLeagueToDto,
+  mapSeasonScheduleStateToDto,
+  mapSeasonScheduleCompleteEntryToDto,
 } from '../../mappers';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportLeagueSetupChecksService } from '../sport-catalog/sport-league-setup-checks';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
+import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
 
@@ -69,6 +75,7 @@ export function buildSportLeagueHandlers(
   seasonAdmin: SeasonAdminService,
   identityMappings: ProviderIdentityMappingService,
   setupChecks: SportLeagueSetupChecksService,
+  seasonSchedules: SeasonScheduleStateService,
   now: Clock,
 ) {
   const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
@@ -163,6 +170,17 @@ export function buildSportLeagueHandlers(
         requireAuthUser(request).userId,
       );
       return reply.status(201).send({ sportLeagueSeasonProviderMappingId } satisfies AddedSportLeagueSeasonProviderIdResponse);
+    },
+
+    getSeasonScheduleState: async (request: FastifyRequest<{ Params: { sportLeagueId: string; sportLeagueSeasonId: string } }>): Promise<SeasonScheduleStateResponse> => {
+      return mapSeasonScheduleStateToDto(await seasonSchedules.read(request.params.sportLeagueId, request.params.sportLeagueSeasonId));
+    },
+
+    setSeasonScheduleState: async (
+      request: FastifyRequest<{ Params: { sportLeagueId: string; sportLeagueSeasonId: string }; Body: SetSeasonScheduleStateRequest }>,
+    ): Promise<SetSeasonScheduleStateResponse> => {
+      const entry = await seasonSchedules.enterComplete(request.params.sportLeagueId, request.params.sportLeagueSeasonId, { kind: 'ADMIN', userId: requireAuthUser(request).userId, note: request.body.note });
+      return mapSeasonScheduleCompleteEntryToDto(entry);
     },
 
     listSportLeagueOverviews: async (): Promise<SportLeagueOverviewListResponse> => {

@@ -112,7 +112,7 @@ function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDe
   return {
     id, sportLeagueId: 'league', name: String(year), championshipYear: year,
     startsAt: at(`${year}-01-01T00:00:00Z`), endsAt: at(`${year}-12-31T00:00:00Z`),
-    isCurrent: false, readBySync: false, providerMappings: [], phases: [], ...overrides,
+    isCurrent: false, readBySync: false, scheduleState: null, providerMappings: [], phases: [], ...overrides,
   };
 }
 
@@ -365,8 +365,11 @@ describe('mapSportLeagueSeasonToDto: the event covering each slot (#3409)', () =
     expect(slots.map((each) => [each.key, each.event, each.openFindingCount])).toEqual([['semi', covering, 1], ['last', covering, 0], ['free', null, 0]]);
   });
 
-  it('refuses a slot whose covering event the list did not read, rather than sending it without one', () => {
-    expect(() => mapSportLeagueSeasonToDto(season('s', 2026, { phases: [phaseOf('p', LeaguePhase.REGULAR, [slot('w1', { sportEventId: 'missing' })])] }), NOW, slotCounts())).toThrow(/missing/);
+  it('sends a slot whose covering event was deleted between the list\'s reads as free: no event, no event id, and it takes a test event again', () => {
+    const dto = mapSportLeagueSeasonToDto(season('s', 2026, { isCurrent: true, phases: [phaseOf('p', LeaguePhase.REGULAR, [slot('w1', { isTestData: true, label: 'QA', sportEventId: 'gone' })])] }), NOW, slotCounts());
+
+    const [only] = dto.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
+    expect(only).toMatchObject({ sportEventId: null, event: null, takesTestEvent: true });
   });
 });
 
