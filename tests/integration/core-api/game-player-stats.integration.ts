@@ -25,7 +25,7 @@ import { selectSyncProvider, syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring } from '../helpers';
+import { asJobUnit, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, createTestUser, endJobAnswer, integrationAdapters, integrationBoxScoreScoring } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import { PrismaProviderSyncRunRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-run-repository';
@@ -495,7 +495,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     const { league, gameIds, sportEventId, contest } = await weekPlayed();
 
     // The SETTLE_CONTEST job, as the runner ends it: it waits, and the read it asks for is queued.
-    const waiting = await endJobAnswer(() => settleContestJobHandler(settlement())({ contestId: contest.id, settleAt: FINAL_AT.toISOString() }));
+    const waiting = await endJobAnswer(() => asJobUnit(() => settleContestJobHandler(settlement())({ contestId: contest.id, settleAt: FINAL_AT.toISOString() })));
 
     expect(waiting).toBeInstanceOf(RunAgainLater);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).status).toBe(ContestStatus.ACTIVE);
@@ -509,12 +509,12 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     expect(marked.find((game) => game.id === gameIds[0])?.finalBoxScoreAt).toEqual(expect.any(Date));
     // The feed sent no line for the second Game, so it is still waited on.
     expect(marked.find((game) => game.id === gameIds[1])?.finalBoxScoreAt).toBeNull();
-    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: false, waiting: { recheckAt: expect.any(Date) } });
+    await expect(asJobUnit(() => settlement().settleContest(contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: false, waiting: { recheckAt: expect.any(Date) } });
 
     const { sync: both } = boxScoreSync(() => [...line(), { providerGameId: '7002', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: 0 }] }]);
     await both.syncGames(league.id, EVENT_ID, gameIds);
 
-    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: true, waiting: null });
+    await expect(asJobUnit(() => settlement().settleContest(contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: true, waiting: null });
   });
 
   it('keeps a Game\'s first final read\'s time when it is read again, and never marks a Game read before its final', async () => {
@@ -534,7 +534,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     const { league, gameIds, seasonSlotId, contest } = await weekPlayed();
     const openFindings = () => getPrisma().providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, sportLeagueId: league.id, status: 'OPEN' }, select: { seasonSlotId: true, providerValue: true, severity: true }, orderBy: { providerValue: 'asc' } });
 
-    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: false });
+    await expect(asJobUnit(() => settlement().settleContest(contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: false });
 
     expect(await openFindings()).toEqual([
       { seasonSlotId, providerValue: '7001', severity: 'ERROR' },
@@ -543,7 +543,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
 
     const { sync } = boxScoreSync(() => [...line(), { providerGameId: '7002', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [] }]);
     await sync.syncGames(league.id, EVENT_ID, gameIds);
-    await expect(settlement().settleContest(contest.id, { settleAt: FINAL_AT })).resolves.toMatchObject({ completed: true });
+    await expect(asJobUnit(() => settlement().settleContest(contest.id, { settleAt: FINAL_AT }))).resolves.toMatchObject({ completed: true });
     expect(await openFindings()).toEqual([]);
   });
 

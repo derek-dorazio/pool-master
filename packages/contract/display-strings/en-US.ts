@@ -1139,6 +1139,23 @@ export const enUS = {
       RUNNING: 'Running',
       SUCCEEDED: 'Done',
       FAILED: 'Failed',
+      CLOSED: 'Closed',
+    },
+    BackgroundJobFinalFailure: {
+      NEEDS_ADMIN: 'Needs a root admin',
+      NEXT_RUN_REPLACES: 'The next run replaces it',
+    },
+    BackgroundJobSubjectKind: {
+      CONTEST: 'Contest',
+      SEASON_SLOT: 'Season slot',
+      SPORT_EVENT: 'Event',
+      SPORT_LEAGUE: 'Sport league',
+      GAME: 'Game',
+      CUP: 'Cup',
+    },
+    FindingsRowSource: {
+      SYNC_FINDING: 'Sync finding',
+      FAILED_JOB: 'Failed job',
     },
     ContestEventChangeKind: {
       RESCHEDULED: 'Rescheduled',

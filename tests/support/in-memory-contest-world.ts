@@ -719,6 +719,8 @@ export class InMemoryContestWorld {
       countSubmittedByContests: async (contestIds) => new Map(contestIds.map((contestId) =>
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
           && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
+      // A lock: one process has no other writer to wait for.
+      lockEnteredTeams: async () => undefined,
       create: async (input, limits) => {
         // The adapter answers squadGone for a team deleted before it took the team's row (#3532).
         if (!this.squads.has(input.squadId)) return { status: 'squadGone' };

@@ -206,6 +206,31 @@ The retry is logged (`activity.job.retried`, with the root admin), not stored. O
 20 times a minute. Each row's `canRetry` says whether the route takes it, and the job dialog's
 **Run again** button reads that flag, then asks for a yes.
 
+**A job that failed for good, on Findings (#3309).** Each type declares what its final failure
+means (`BACKGROUND_JOB_FINAL_FAILURE` in `domain/background-jobs.ts`, exhaustive over the type, so
+a new type cannot compile without one): `NEXT_RUN_REPLACES` when its next scheduled run does the
+same work (the syncs, the clock-driven sweeps and checks), or `NEEDS_ADMIN` when nothing will run
+it again (an email, a settle, a re-settle, a follow-up a write queued). A `NEEDS_ADMIN` job that is
+`FAILED` and still open is a Findings row: one ERROR row needing action, read beside the sync
+findings by `listFindings` and counted by `countProviderSyncFindings` (in its league's share, or
+in `withoutSportLeague` for a job about no league), so the Sports page's Issues number counts it
+too. There is no finding row for it: the job row is the record. It leaves Findings when it is run
+again (`retryActivityJob`), when a root admin closes it, or, for a type whose failure a newer
+success of the same subject replaces, when a newer job of that type and subject succeeds. Which
+of the two a `NEEDS_ADMIN` type is, and its subject, is `BACKGROUND_JOB_SUBJECTS` in
+`background-job-payloads.ts`, typed over every type so a `NEEDS_ADMIN` type cannot compile
+without one: either `NOTHING` (a per-correction email, a joins day, one participant's findings:
+no later job does that work) or `NEWER_SUCCESS_OF_SUBJECT` with the subject its typed payload
+names (a contest, a Season slot, an event, a sport league, a game or a cup). The queue writes it
+on the row as `subject_kind` and `subject_id` when the job is requested; never from the dedupe
+key, which a request time or run time can make differ between two jobs of the same subject.
+`POST /api/v1/activity/jobs/:jobId/close` (`closeActivityJob`, root admin) is the job status
+owner's `CLOSE_FAILED_JOB` move: one fenced update makes a `FAILED` job `CLOSED`, which is final,
+with `closed_at` and the root admin who closed it (a CHECK constraint keeps `closed_at` set exactly
+when the job is `CLOSED`); nothing runs. A job not `FAILED` answers 409 `ACTIVITY_JOB_NOT_FAILED`,
+and one that does not exist 404 `ACTIVITY_JOB_NOT_FOUND`. Each row's `canClose` says whether the
+route takes it. The close is logged (`activity.job.closed`).
+
 The web shows it in one shared grid, `ActivityGrid` (`clients/poolmaster/src/features/root-admin`,
 #1887): the root admin Activity page (`/manage/activity`) unscoped, and a sport league's and an
 event's Activity tabs scoped to theirs. It opens on the API's default view, with a "Jobs shown"
@@ -304,8 +329,11 @@ Every line carries `action` and the job's id, type and attempt (`docs/LOGGING-OP
 
 ## Retention
 
-The nightly cleanup deletes every finished job, `SUCCEEDED` or `FAILED`, 30 days after it
-finishes (`BackgroundJobRetention`), so Activity reaches back the same 30 days for both.
+The nightly cleanup (`BackgroundJobRetention`) deletes every `SUCCEEDED` or `CLOSED` job, and
+every `FAILED` job of a type its next run replaces, 30 days after it finishes, so Activity reaches
+back the same 30 days for them. A `FAILED` job that needs a root admin (#3309) is kept while it is
+open, however old, so Findings never loses one; once a newer success of its subject has done it,
+it goes 30 days after it failed, a page at a time.
 
 ## Testing
 
