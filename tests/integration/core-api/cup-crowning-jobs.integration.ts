@@ -16,6 +16,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { expectJobQueuedAgainWritesNothing } from '../run-twice';
+import { enqueueOne } from '../../support/enqueue-one';
 import { recordStatements } from '../statement-log';
 import {
   cleanupTestData,
@@ -241,25 +242,62 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
       .resolves.toEqual({ status: ProviderSyncFindingStatus.RESOLVED });
   });
 
-  it('completes an OPEN contest whose only covered slot no event plays once a root admin completes that slot, with no scores, as a contest whose slots are all cancelled ends, rather than leaving it open for good (#3625)', async () => {
+  /** A TIERED contest in `status` in the cup's league over `seasonSlotIds`, with its configuration, as one made over slots the import made no event for is. */
+  async function contestOnSlots(cupId: string, sportLeagueSeasonId: string, seasonSlotIds: readonly string[], status: ContestStatus): Promise<string> {
     const prisma = getPrisma();
-    const { sportLeagueId, sportLeagueSeasonId, cupIds: [cupId] } = await finishedSlotWithCups(1);
-    const unplayed = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 6, 1)), new Date(Date.UTC(YEAR, 6, 4)), false);
     const { leagueId } = await prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { leagueId: true } });
     const { championshipYear } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { championshipYear: true } });
-    // A weekly contest made over a slot the import made no event for: no event can ever take it live.
-    const contest = await prisma.contest.create({
-      data: { leagueId, sportLeagueSeasonId, championshipYear, seasonSlots: { create: [{ sportLeagueSeasonCompetitionSlotId: unplayed }] }, name: 'Never Played', status: ContestStatus.OPEN, contestType: ContestType.TIERED },
+    const { id } = await prisma.contest.create({
+      data: {
+        leagueId, sportLeagueSeasonId, championshipYear, name: `Unplayed ${randomUUID().slice(0, 8)}`, status, contestType: ContestType.TIERED,
+        seasonSlots: { create: seasonSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
+      },
       select: { id: true },
     });
     const template = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED }, orderBy: { id: 'asc' }, select: { id: true } });
     await writeFixtureConfiguration(prisma, {
-      contestId: contest.id,
+      contestId: id,
       templateId: template.id,
       rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
       maxEntriesPerSquad: null,
       scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } },
     });
+    return id;
+  }
+
+  it('completes an OPEN contest whose only covered slot no event plays once a root admin completes that slot, with no scores, as a contest whose slots are all cancelled ends, rather than leaving it open for good; the move counts it beforehand, entries close, and a second run changes nothing (#3625)', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, sportLeagueSeasonId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const unplayed = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 6, 1)), new Date(Date.UTC(YEAR, 6, 4)), false);
+    // A contest made over a slot the import made no event for: no event can ever take it live.
+    const contestId = await contestOnSlots(cupId, sportLeagueSeasonId, [unplayed], ContestStatus.OPEN);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const url = `/api/v1/sport-leagues/${sportLeagueId}/seasons/${sportLeagueSeasonId}/slots/${unplayed}`;
+    const entriesOpen = async () => { const read = await getApp().inject({ method: 'GET', url: `/api/v1/contests/${contestId}`, headers: admin.headers }); expect(read.statusCode).toBe(200); return read.json<{ contest: { entriesOpen?: boolean } }>().contest.entriesOpen; };
+    expect(await entriesOpen()).toBe(true);
+
+    // The move says beforehand that the contest ends with it.
+    const offered = zSlotStatusMovesResponse.parse((await getApp().inject({ method: 'GET', url: `${url}/status-moves`, headers: admin.headers })).json());
+    expect(offered.moves.find((move) => move.toStatus === SeasonSlotStatus.COMPLETED)).toMatchObject({ settles: { contests: 1, leagues: 1 }, finishes: { contests: 1, leagues: 1 } });
+    const res = await getApp().inject({ method: 'POST', url: `${url}/status`, headers: admin.headers, payload: { toStatus: SeasonSlotStatus.COMPLETED } });
+    expect(res.statusCode).toBe(200);
+    await drainBackgroundJobs();
+
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
+    await expect(prisma.contestEntryStanding.count({ where: { contestId } })).resolves.toBe(0);
+    expect(await entriesOpen()).toBe(false);
+    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, { payload: { path: ['seasonSlotId'], equals: unplayed } }, {
+      mayQueue: { [BackgroundJobType.SETTLE_CONTEST]: 'a settle of the slot queues each covering contest\'s settle, which finds it COMPLETED and writes nothing' },
+    });
+  });
+
+  it('settles nothing on a contest covering a slot no event plays and a later slot an event plays when a root admin completes the first: it stays OPEN and goes live through the later slot\'s event (#3625)', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, sportLeagueSeasonId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const unplayed = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 6, 1)), new Date(Date.UTC(YEAR, 6, 4)), false);
+    const later = await testSlotIdIn(prisma, sportLeagueId, sportLeagueSeasonId, new Date(Date.UTC(YEAR, 7, 1)), new Date(Date.UTC(YEAR, 7, 4)), false);
+    const event = await createEventOnSlots(prisma, { name: `Later ${randomUUID().slice(0, 8)}`, sportLeagueId, sportLeagueSeasonId, seasonSlotIds: [later] });
+    const contestId = await contestOnSlots(cupId, sportLeagueSeasonId, [unplayed, later], ContestStatus.OPEN);
     const admin = await createTestUser({ isRootAdmin: true });
 
     const res = await getApp().inject({
@@ -267,9 +305,12 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
     });
     expect(res.statusCode).toBe(200);
     await drainBackgroundJobs();
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.OPEN });
 
-    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
-    await expect(prisma.contestEntryStanding.count({ where: { contestId: contest.id } })).resolves.toBe(0);
+    // The later slot's event started: its go-live job takes the contest live.
+    await enqueueOne(integrationBackgroundJobs().queue, BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: event.id });
+    await drainBackgroundJobs();
+    await expect(prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.ACTIVE });
   });
 
   it('lets one of two root admins finishing the same slot no event plays at once win, refusing the other with 409, and moves the slot once (#2644)', async () => {
