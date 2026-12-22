@@ -267,6 +267,8 @@ export default tseslint.config(
       'clients/poolmaster/*.config.ts',
       'clients/poolmaster/e2e/**/*.ts',
       'packages/*/openapi-ts.config.ts',
+      // Reads the generated zod definitions the API's build leaves out (#3557).
+      'packages/contract/error-details.ts',
       'packages/*/scripts/**/*.ts',
       'scripts/**/*.ts',
     ],

@@ -25,6 +25,7 @@ module.exports = {
   transformIgnorePatterns: ['/node_modules/(?!content-disposition/|cockatiel/)'],
   moduleNameMapper: {
     '^@poolmaster/contract/sdk/schemas$': '<rootDir>/packages/contract/generated/hey-api/zod.gen.ts',
+    '^@poolmaster/contract/error-details$': '<rootDir>/packages/contract/error-details.ts',
     '^@poolmaster/contract/sdk/query-options$': '<rootDir>/packages/contract/generated/hey-api/@tanstack/react-query.gen.ts',
     '^@poolmaster/contract/sdk$': '<rootDir>/packages/contract/sdk.ts',
     '^@poolmaster/contract/display-strings$': '<rootDir>/packages/contract/display-strings/index.ts',

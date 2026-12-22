@@ -31,7 +31,8 @@ import {
   testEventSlotRefusal,
   type UpcomingSportEvent,
 } from '@poolmaster/shared/domain';
-import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
+import type { SportEventPlayerFieldRow, UnfinishedPlayerPickContests } from '@poolmaster/shared/db';
+import type { ClutchCardsRunningDetails, ProviderSwitchNotReadyDetails } from '@poolmaster/shared/dto/error-details.dto';
 import type { UpcomingSportEventDto } from '@poolmaster/shared/dto/events.dto';
 import type {
   SportDto,
@@ -474,6 +475,22 @@ export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWin
   return { seasonSlotId, window: toSlotWindowDto(window) };
 }
 
+/**
+ * The Clutch Cards a change would strand (#3557), as a sync change's preview answers them and as
+ * each refusal of a change that would strand one carries them in its details: one function for both.
+ */
+export function toStrandedClutchCards(stranded: UnfinishedPlayerPickContests): ClutchCardsRunningDetails {
+  return {
+    strandedClutchCards: stranded.contests.map(({ id, name, sportLeagueId, sportLeagueName }) => ({ contestId: id, name, sportLeagueId, sportLeagueName })),
+    strandedClutchCardTotal: stranded.total,
+  };
+}
+
+/** A sync change's refusal (409 PROVIDER_SWITCH_NOT_READY, #3557): what its preview says holds it back. */
+export function toProviderSwitchNotReadyDetails(change: Pick<SyncProviderChange, 'state' | 'blockers' | 'strandedClutchCards'>): ProviderSwitchNotReadyDetails {
+  return { state: change.state, blockers: [...change.blockers], ...toStrandedClutchCards(change.strandedClutchCards) };
+}
+
 /** What a change of a sport league's sync providers will do (#3288), field by field. */
 export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProviderChangeDto {
   return {
@@ -485,7 +502,7 @@ export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProv
     blockers: [...change.blockers],
     openErrorFindings: change.openErrorFindings,
     strandedRankedContests: change.strandedRankedContests.map(({ id, name, rankedTopN }) => ({ contestId: id, name, rankedTopN })),
-    strandedClutchCards: change.strandedClutchCards.map(({ id, name }) => ({ contestId: id, name })),
+    ...toStrandedClutchCards(change.strandedClutchCards),
     remapOffered: change.remapOffered,
     overrides: change.overrides.map(({ adminOverrideId, fact, named, outcome, newProviderValue }) => ({
       adminOverrideId, fact, where: toAdminOverrideNamedWhereDto(named), outcome, newProviderValue,
