@@ -618,8 +618,8 @@ export class SportEventBracketService {
     // A kept match's write carries its own id (#3500); every other match a new one.
     const idByPlace = new MatchPlaceMap(matches.map((match) => [match, idOf(match) ?? newId()] as const));
     return matches.map((match) => {
-      const scheduledDatePrecision = match.scheduledDate === null ? null : (match.scheduledDatePrecision ?? StartPrecision.DATE_TIME);
-      const kickoff = match.scheduledDate === null || scheduledDatePrecision === null ? null : { at: match.scheduledDate, precision: scheduledDatePrecision };
+      const kickoff = kickoffOfInput(match);
+      const scheduledDatePrecision = kickoff?.precision ?? null;
       return { input: match, write: {
         id: idByPlace.get(match) as string,
         roundNumber: match.roundNumber,
@@ -927,8 +927,10 @@ export class SportEventBracketService {
     const scoresProvider = event.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.SCORES);
     const now = this.deps.now();
     if (scoresProvider === undefined || !eventTakesScores(event, now)) return NO_JOBS_FOR_WRITE;
-    const placedLate = load.matches.some((match) => match.scheduledDate !== null
-      && isGamePastScoresWindow({ at: match.scheduledDate, precision: match.scheduledDatePrecision ?? StartPrecision.DATE_TIME }, timeZone, now));
+    const placedLate = load.matches.some((match) => {
+      const kickoff = kickoffOfInput(match);
+      return kickoff !== null && isGamePastScoresWindow(kickoff, timeZone, now);
+    });
     if (!placedLate) return NO_JOBS_FOR_WRITE;
     return this.deps.domainEvents.collect({ type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId: event.id, scoresSyncStart: scoresProvider.syncStart });
   }
@@ -948,6 +950,11 @@ export class SportEventBracketService {
     }
     return event;
   }
+}
+
+/** A match's kickoff as a load gives it: none without a date, and a timed one when its precision is not given. */
+function kickoffOfInput(match: Pick<BracketMatchInput, 'scheduledDate' | 'scheduledDatePrecision'>): StartWithPrecision | null {
+  return match.scheduledDate === null ? null : { at: match.scheduledDate, precision: match.scheduledDatePrecision ?? StartPrecision.DATE_TIME };
 }
 
 /** The final's rounds of a bracket about to be loaded, by its rounds' slots and its own links (#2006). */
