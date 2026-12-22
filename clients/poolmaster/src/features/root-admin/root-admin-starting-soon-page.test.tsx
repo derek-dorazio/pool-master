@@ -85,7 +85,7 @@ const BOWL_SEASON: SportLeagueSeasonDto = {
 /** The kickoff a root admin entered for `game-entered`, as its override reads: a standing fill that offers its removal. */
 const ENTERED_OVERRIDE: AdminOverrideResponse = {
   adminOverride: {
-    id: 'override-entered', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', sportEventId: 'event-1', gameId: 'game-entered', sideNumber: null,
+    id: 'override-entered', fact: 'GAME_KICKOFF', kind: 'FILL', status: 'OPEN', where: { subject: 'GAME', sportEventId: 'event-1', gameId: 'game-entered' },
     note: 'The league published it.', enteredBy: { id: 'admin-1', displayName: 'Ada Admin' }, enteredAt: '2026-12-09T15:00:00.000Z',
     value: { fact: 'GAME_KICKOFF', kickoff: '2026-12-11T18:00:00.000Z', precision: 'DATE_TIME' },
     heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], keptAgainstFeedValue: null, closeReason: null, closedValue: null,

@@ -46,7 +46,7 @@ async function offered(admin: TestUserResult, eventId: string, rowId: string): P
 }
 
 async function move(admin: TestUserResult, eventId: string, rowId: string, toStatus: SportEventParticipantStatus) {
-  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants/${rowId}/status`, headers: admin.headers, payload: { toStatus } });
+  const res = await getApp().inject({ method: 'POST', url: `/api/v1/events/${eventId}/participants/${rowId}/status`, headers: admin.headers, payload: { toStatus, note: 'The tour posted the change.' } });
   expect(res.statusCode).toBe(200);
   return res.json<SetFieldRowStatusResponse>();
 }
@@ -89,7 +89,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
       method: 'PATCH',
       url: `/api/v1/events/${season.event.id}/participants`,
       headers: admin.headers,
-      payload: { participants: [{ sportEventParticipantId: rowId, status: SportEventParticipantStatus.WITHDRAWN }] },
+      payload: { note: 'The tour posted the change.', participants: [{ sportEventParticipantId: rowId, status: SportEventParticipantStatus.WITHDRAWN }] },
     });
     expect(res.statusCode).toBe(400);
     expect((await getPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId } })).status).toBe(SportEventParticipantStatus.ACTIVE);
@@ -103,7 +103,7 @@ describe('a root admin is told what a field row\'s status move will do before ma
 
     expect((await get(movesUrl(season.event.id, randomUUID()), admin)).statusCode).toBe(404);
     expect((await get(movesUrl(season.event.id, rowId), member)).statusCode).toBe(403);
-    const memberMove = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/participants/${rowId}/status`, headers: member.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN } });
+    const memberMove = await getApp().inject({ method: 'POST', url: `/api/v1/events/${season.event.id}/participants/${rowId}/status`, headers: member.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: 'The tour posted the change.' } });
     expect(memberMove.statusCode).toBe(403);
   });
 

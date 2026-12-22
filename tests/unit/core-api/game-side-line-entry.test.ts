@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, gameNumbered, PeriodKind, type AdminOverrideStoredValue, type AdminOverrideSubject, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, gameNumbered, PeriodKind, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -48,10 +48,10 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
 } = {}) {
   const written = bracketWith({ firstPeriod: 3, score: 17 });
   const saveSideLine = jest.fn(async () => written);
-  const opened: Array<{ subject: AdminOverrideSubject; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
+  const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
   const overrides = {
-    standingOverride: async (subject: AdminOverrideSubject): Promise<StandingAdminOverride | null> => (standing.includes(subject.fact)
+    standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing.includes(subject.fact)
       ? standingOverrideOn('game-1', { id: `override-${subject.fact}`, fact: subject.fact, kind: AdminOverrideKind.CORRECTION, subjectId: subject.subjectId })
       : null),
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, fact: opening.subject.fact, subjectId: opening.subject.subjectId }); },

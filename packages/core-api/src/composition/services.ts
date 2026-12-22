@@ -242,7 +242,7 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
 export function buildAdminOverrideOffers(adapters: Adapters): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
-    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests })),
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants })),
     resettles: adapters.contestResettles,
   });
 }

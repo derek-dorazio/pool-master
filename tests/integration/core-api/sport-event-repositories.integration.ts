@@ -38,6 +38,8 @@ import { standardPricingIn } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
+import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
+import { createFieldRows } from '../../support/field-row-seeds';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dateSyncedSlot, linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -140,7 +142,7 @@ async function createPopulatedEvent() {
     { roundNumber: 2, scheduledDate: new Date('2026-06-05T12:00:00.000Z') },
   ]);
   await createTierRows(tiers, (await slotOf(event)).id, TIERS);
-  await field.createMany(event.id, [{ participantId: golfer.id, seedNumber: 1 }]);
+  await createFieldRows(field, event.id, [{ participantId: golfer.id, seedNumber: 1 }]);
   const [entry] = await field.findBySportEvent(event.id);
   const [tier] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
   await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier.id, tierOrderIndex: 1, source: 'MANUAL' }]);
@@ -360,20 +362,17 @@ describe('SportEventParticipantRepository — the field', () => {
     expect(await field.findBySportEvent(event.id)).toEqual([]);
   });
 
-  it('adds rows that set different optional columns in one write, defaulting the ones a row leaves out', async () => {
+  it('adds rows ACTIVE with no ranking, seed or odds: a row\'s values come from its feed or an entry (#3286)', async () => {
     const { field } = repos();
     const event = await createEvent();
     const [ana, ben] = await createParticipants(['Ana', 'Ben']);
 
-    await field.createMany(event.id, [
-      { participantId: ana.id, seedNumber: 1, status: SportEventParticipantStatus.WITHDRAWN },
-      { participantId: ben.id },
-    ]);
+    await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
 
     const rows = await field.findBySportEvent(event.id);
-    expect(rows.map((row) => [row.participantId, row.seedNumber, row.status === SportEventParticipantStatus.ACTIVE])).toEqual([
-      [ana.id, 1, false],
-      [ben.id, undefined, true],
+    expect(rows.map((row) => [row.participantId, row.status, row.ranking, row.seedNumber, row.oddsToWin])).toEqual([
+      [ana.id, SportEventParticipantStatus.ACTIVE, undefined, undefined, undefined],
+      [ben.id, SportEventParticipantStatus.ACTIVE, undefined, undefined, undefined],
     ]);
   });
 
@@ -381,7 +380,7 @@ describe('SportEventParticipantRepository — the field', () => {
     const { field } = repos();
     const event = await createEvent();
     const [ana, ben, cal] = await createParticipants(['Ana', 'Ben', 'Cal']);
-    await field.createMany(event.id, [
+    await createFieldRows(field, event.id, [
       { participantId: ana.id },
       { participantId: ben.id, seedNumber: 2 },
       { participantId: cal.id, seedNumber: 1 },
@@ -421,7 +420,7 @@ describe('SportEventParticipantRepository — the field', () => {
     const { field } = repos();
     const [week1, week2, other] = [await createEvent('Week 1'), await createEvent('Week 2'), await createEvent('Other')];
     const [ana, ben, cal, dee] = await createParticipants(['Ana', 'Ben', 'Cal', 'Dee']);
-    await field.createMany(week1.id, [{ participantId: ana.id }, { participantId: ben.id, seedNumber: 1 }]);
+    await createFieldRows(field, week1.id, [{ participantId: ana.id }, { participantId: ben.id, seedNumber: 1 }]);
     await field.createMany(week2.id, [{ participantId: cal.id }]);
     await field.createMany(other.id, [{ participantId: dee.id }]);
     const [benRow, anaRow] = await field.findBySportEvent(week1.id);
@@ -441,15 +440,15 @@ describe('SportEventParticipantRepository — the field', () => {
     const { field, valuations } = repos();
     const event = await createEvent();
     const [ana] = await createParticipants(['Ana']);
-    await field.createMany(event.id, [{ participantId: ana.id, ranking: 5, seedNumber: 1 }]);
+    await createFieldRows(field, event.id, [{ participantId: ana.id, ranking: 5, seedNumber: 1 }]);
     const [entry] = await field.findBySportEvent(event.id);
 
     const slot = await slotOf(event);
-    await field.updateMany([{ id: entry.id, updates: { ranking: null, oddsToWin: 12.5 }, valuation: { slot, price: 9.5 } }]);
-    await expect(field.updateMany([
+    await field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id: entry.id, updates: { ranking: null, oddsToWin: 12.5 }, valuation: { slot, price: 9.5 } }] });
+    await expect(field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [
       { id: entry.id, updates: { seedNumber: 7 } },
       { id: randomUUID(), updates: { seedNumber: 8 } },
-    ])).rejects.toBeDefined();
+    ] })).rejects.toBeDefined();
 
     const [after] = await field.findBySportEvent(event.id);
     expect(after).toMatchObject({ ranking: undefined, oddsToWin: 12.5, seedNumber: 1 });
@@ -661,7 +660,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     const event = await createEvent();
     const [ana, ben, cal, dee] = await createParticipants(['Ana', 'Ben', 'Cal', 'Dee']);
     await createTierRows(tiers, (await slotOf(event)).id, TIERS);
-    await field.createMany(event.id, [
+    await createFieldRows(field, event.id, [
       { participantId: ana.id },
       { participantId: ben.id },
       { participantId: cal.id },
@@ -726,7 +725,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     const { events, valuations, field } = repos();
     const event = await createEvent();
     const [ana, ben, cal, dee] = await createParticipants(['Ana', 'Ben', 'Cal', 'Dee']);
-    await field.createMany(event.id, [
+    await createFieldRows(field, event.id, [
       { participantId: ana.id },
       { participantId: ben.id },
       { participantId: cal.id },
@@ -770,7 +769,7 @@ describe('FIELD Game repository (#2008)', () => {
     const { fieldGames, field } = repos();
     const { event, entry } = await createPopulatedEvent();
     const [second] = await createParticipants(['Second Golfer']);
-    await field.createMany(event.id, [{ participantId: second.id, seedNumber: 2 }]);
+    await createFieldRows(field, event.id, [{ participantId: second.id, seedNumber: 2 }]);
     const secondEntry = expectDefined((await field.findBySportEvent(event.id)).find((row) => row.participantId === second.id));
 
     await fieldGames.applyResults(event.id, {

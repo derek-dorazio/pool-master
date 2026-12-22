@@ -5,14 +5,16 @@ import {
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
+  AdminOverrideSubject,
   PeriodKind,
   SeasonSlotStatus,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
+  SportEventParticipantStatus,
   StartPrecision,
   type AdminOverrideRecord,
-  type AdminOverrideSubject,
+  type AdminOverrideKey,
   type ProviderSyncFinding,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -36,9 +38,7 @@ function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideReco
     kind: AdminOverrideKind.CORRECTION,
     status: AdminOverrideStatus.OPEN,
     subjectId: 'side-result-1',
-    gameId: 'game-1',
-    sideNumber: 1,
-    sportEventId: 'event-1',
+    where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 },
     enteredByUserId: 'admin-1',
     enteredBy: { id: 'admin-1', firstName: 'Ada', lastName: 'Admin', username: 'ada', email: 'ada@example.test' },
     enteredAt: new Date('2027-01-10T12:00:00Z'),
@@ -73,14 +73,14 @@ const SETTLED_SLOT: SlotStatusState = {
  */
 function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePeriodScore[] | null; final?: SideFinalScore | null; standing?: StandingAdminOverride[]; settled?: { yearClosed: boolean } } = {}) {
   const reads: string[] = [];
-  const reading = <Value>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value> => ({
+  const reading = <Value, Subject extends AdminOverrideSubject>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value, Subject> => ({
     readValues: (asked) => { reads.push(`${name} values`); return Promise.resolve(new Map(asked.map(({ id }) => [id, value] as const))); },
     settledSlotsOf: (asked) => { reads.push(`${name} settled`); return Promise.resolve(new Map(asked.map(({ id }) => [id, settles && state.settled !== undefined ? SETTLED_SLOT : null] as const))); },
   });
   const offers = new AdminOverrideOffers({
     overrides: {
       findByIds: (ids) => { reads.push('findByIds'); return Promise.resolve(overrides.filter((override) => ids.includes(override.id))); },
-      standingOverridesOf: (subjects: readonly AdminOverrideSubject[]) => {
+      standingOverridesOf: (subjects: readonly AdminOverrideKey[]) => {
         reads.push('standingOverridesOf');
         return Promise.resolve((state.standing ?? []).filter((each) => subjects.some((subject) => subject.fact === each.fact && subject.subjectId === each.subjectId)));
       },
@@ -89,6 +89,11 @@ function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePer
       [AdminOverrideFact.GAME_KICKOFF]: reading('kickoff', KICKOFF_AT, false),
       [AdminOverrideFact.GAME_PERIOD_SCORES]: reading('period', state.periods ?? null, true),
       [AdminOverrideFact.GAME_SIDE_SCORE]: reading('final', state.final ?? null, true),
+      // A field row's facts settle nothing: contests settle on results.
+      [AdminOverrideFact.FIELD_ROW_RANKING]: reading('ranking', 3, false),
+      [AdminOverrideFact.FIELD_ROW_SEED]: reading('seed', 2, false),
+      [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: reading('odds', 12.5, false),
+      [AdminOverrideFact.FIELD_ROW_STATUS]: reading('status', SportEventParticipantStatus.ACTIVE, false),
     }),
     resettles: {
       countCandidatesOfSlots: (asked) => {

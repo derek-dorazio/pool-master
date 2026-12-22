@@ -19,7 +19,7 @@ const NOTE_LABELS: Partial<Record<AdminOverrideAction, string>> = {
 /**
  * A value of an overridden fact, in its fact's own shape: a kickoff as a time, a side's periods as
  * their points in order, a side's final as its score with its shoot-out kicks, named by the sport's
- * own word for a shoot-out where it has one.
+ * own word for a shoot-out where it has one, a field row's number or status as itself.
  */
 function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sport: Sport }) {
   switch (value.fact) {
@@ -29,6 +29,14 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{value.periods.map((period) => String(period.score)).join(' · ')}</span>;
     case AdminOverrideFact.GAME_SIDE_SCORE:
       return <span>{value.shootoutScore === null ? String(value.score) : `${String(value.score)} (${sportWord(sport, 'shootout') ?? enumLabel('PeriodKind', PeriodKind.SHOOTOUT)} ${String(value.shootoutScore)})`}</span>;
+    case AdminOverrideFact.FIELD_ROW_RANKING:
+      return <span>{String(value.ranking)}</span>;
+    case AdminOverrideFact.FIELD_ROW_SEED:
+      return <span>{String(value.seedNumber)}</span>;
+    case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
+      return <span>{String(value.oddsToWin)}</span>;
+    case AdminOverrideFact.FIELD_ROW_STATUS:
+      return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
     default:
       return assertNever(value);
   }

@@ -523,7 +523,8 @@
     "BALLDONTLIE_PROVIDER_ID": "epic #3004: #3421: ProviderCode.BALLDONTLIE",
     "syncProviderIdOf": "epic #3004: #3421: syncProviderCodeOf",
     "findSyncProviderId": "epic #3004: #3421: ParticipantProviderMappingRepository.findSyncProvider (a ProviderRowRef)",
-    "checkEventOfProvider": "epic #3004: #3421: ProviderSyncFindingService.checkEvent, which takes a ProviderRowRef"
+    "checkEventOfProvider": "epic #3004: #3421: ProviderSyncFindingService.checkEvent, which takes a ProviderRowRef",
+    "SPORT_EVENT_SEEDS_FROM_FEED": "epic #3280: #3286: an AdminOverride FILL on the field row's seed, through the one writer (FIELD_ROW_VALUE_FROM_FEED when the feed states it)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1015,7 +1016,7 @@
   "fedKickoffWriteOf": 0,
   "waivedValuesOfSource": 0,
   "TestDataFactSource": 7,
-  "testDataSourceOf": 6,
+  "testDataSourceOf": 5,
   "getParticipants": 0,
   "requireTestEvent": 10,
   "SPORT_EVENT_NOT_TEST_DATA": 5,
@@ -1047,5 +1048,6 @@
   "BALLDONTLIE_PROVIDER_ID": 0,
   "syncProviderIdOf": 0,
   "findSyncProviderId": 0,
-  "checkEventOfProvider": 0
+  "checkEventOfProvider": 0,
+  "SPORT_EVENT_SEEDS_FROM_FEED": 0
 }

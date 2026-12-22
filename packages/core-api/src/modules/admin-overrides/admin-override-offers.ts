@@ -10,7 +10,7 @@
 
 import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState } from '@poolmaster/shared/db';
 import {
-  adminOverrideSubjectOf,
+  adminOverrideKeyOf,
   AdminOverrideCloseReason,
   AdminOverrideKind,
   AdminOverrideStatus,
@@ -96,8 +96,8 @@ export class AdminOverrideOffers {
    */
   async offeredOf(rows: readonly OverrideOfferInput[]): Promise<ReadonlyMap<string, OverrideOffer>> {
     const putBackAsked = rows.filter(({ override, value, fillReplacedOpen }) => fillReplacedOpen && asksValue(override) && !this.sameAsReplaced(override, value));
-    const standing = putBackAsked.length === 0 ? [] : await this.deps.overrides.standingOverridesOf(putBackAsked.map(({ override }) => adminOverrideSubjectOf(override)));
-    const isStanding = (override: AdminOverrideRecord) => standing.some((each) => each.fact === override.fact && each.subjectId === adminOverrideSubjectOf(override).subjectId);
+    const standing = putBackAsked.length === 0 ? [] : await this.deps.overrides.standingOverridesOf(putBackAsked.map(({ override }) => adminOverrideKeyOf(override)));
+    const isStanding = (override: AdminOverrideRecord) => standing.some((each) => each.fact === override.fact && each.subjectId === override.subjectId);
     const offered = rows.map(({ override, value, fillReplacedOpen, settledSlot }) => ({ override, settledSlot, actions: this.actionsOf(override, value, fillReplacedOpen, isStanding) }));
     // The settled slot of each override offering a change of its value, one fact at a time, and whether its year is closed.
     const changing = offered.filter(({ actions }) => actions.some((action) => VALUE_CHANGING_ACTIONS.has(action)));

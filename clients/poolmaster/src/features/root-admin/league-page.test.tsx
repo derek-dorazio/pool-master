@@ -574,8 +574,8 @@ describe('League page', () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({
       overrides: [
-        { adminOverrideId: '00000000-0000-4000-8000-0000000000e1', fact: 'GAME_PERIOD_SCORES', sportEvent: { id: '00000000-0000-4000-8000-0000000000e2', name: 'Opening Night', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e3', sideNumber: 1, outcome: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE', newProviderValue: 'NOT_READ' },
-        { adminOverrideId: '00000000-0000-4000-8000-0000000000e4', fact: 'GAME_KICKOFF', sportEvent: { id: '00000000-0000-4000-8000-0000000000e5', name: 'Christmas Day', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e6', sideNumber: null, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE', newProviderValue: 'DIFFERS' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e1', fact: 'GAME_PERIOD_SCORES', where: { subject: 'GAME_SIDE', sportEvent: { id: '00000000-0000-4000-8000-0000000000e2', name: 'Opening Night', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e3', sideNumber: 1 }, outcome: 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE', newProviderValue: 'NOT_READ' },
+        { adminOverrideId: '00000000-0000-4000-8000-0000000000e4', fact: 'GAME_KICKOFF', where: { subject: 'GAME', sportEvent: { id: '00000000-0000-4000-8000-0000000000e5', name: 'Christmas Day', weekName: null }, gameId: '00000000-0000-4000-8000-0000000000e6' }, outcome: 'FILL_GIVES_WAY_TO_FULL_FEED_VALUE', newProviderValue: 'DIFFERS' },
       ],
     }) });
     selectSyncProvidersMock.mockResolvedValue({ data: { covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'] } });

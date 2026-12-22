@@ -4,13 +4,17 @@ import {
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
-  adminOverrideSubjectOf,
+  AdminOverrideSubject,
+  adminOverrideKeyOf,
   PeriodKind,
   ProviderSyncFindingAction,
+  SportEventParticipantStatus,
   StartPrecision,
+  Sport,
   type AdminOverrideRecord,
+  type AdminOverrideLocation,
 } from '@poolmaster/shared/domain';
-import { toAdminOverrideActionResponse, toAdminOverrideResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
+import { toAdminOverrideActionResponse, toAdminOverrideResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
 
 // A root admin's override as the API answers it (#3281): each stored value read by its fact's
 // codec, and each action's consequence in the same shape on the read and on the action's answer.
@@ -20,6 +24,10 @@ const ENTERED_AT = new Date('2027-01-10T12:00:00.000Z');
 const HELD_AT = new Date('2027-01-11T09:00:00.000Z');
 const KICKOFF = { at: '2027-01-12T01:30:00.000Z', precision: StartPrecision.DATE_TIME };
 
+const EVENT_ID = '44444444-4444-4444-8444-444444444444';
+const GAME_ID = '33333333-3333-4333-8333-333333333333';
+const SIDE_ONE = { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: EVENT_ID, gameId: GAME_ID, sideNumber: 1 } as const;
+
 function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideRecord {
   return {
     id: '11111111-1111-4111-8111-111111111111',
@@ -27,9 +35,7 @@ function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideReco
     kind: AdminOverrideKind.CORRECTION,
     status: AdminOverrideStatus.OPEN,
     subjectId: '22222222-2222-4222-8222-222222222222',
-    gameId: '33333333-3333-4333-8333-333333333333',
-    sideNumber: 1,
-    sportEventId: '44444444-4444-4444-8444-444444444444',
+    where: SIDE_ONE,
     enteredByUserId: '55555555-5555-4555-8555-555555555555',
     enteredBy: { id: '55555555-5555-4555-8555-555555555555', firstName: 'Ada', lastName: 'Admin', username: 'ada', email: 'ada@example.test' },
     enteredAt: ENTERED_AT,
@@ -78,9 +84,7 @@ describe('toAdminOverrideResponse', () => {
       fact: AdminOverrideFact.GAME_PERIOD_SCORES,
       kind: AdminOverrideKind.CORRECTION,
       status: AdminOverrideStatus.OPEN,
-      sportEventId: override.sportEventId,
-      gameId: override.gameId,
-      sideNumber: 1,
+      where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: EVENT_ID, gameId: GAME_ID, sideNumber: 1 },
       note: 'The official scoresheet has it.',
       enteredBy: { id: override.enteredByUserId, displayName: 'Ada Admin' },
       enteredAt: ENTERED_AT.toISOString(),
@@ -101,7 +105,7 @@ describe('toAdminOverrideResponse', () => {
 
   it('answers a closed kickoff fill whose admin is gone with what it held at close, no value now, no differing periods, and the actions a replaced fill offers', () => {
     const override = record({
-      fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, sideNumber: null, enteredByUserId: null, enteredBy: null,
+      fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, where: { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID }, enteredByUserId: null, enteredBy: null,
       closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: KICKOFF,
     });
 
@@ -120,6 +124,35 @@ describe('toAdminOverrideResponse', () => {
       enteredBy: null, value: null, heldFeedValue: null, heldFeedValueAt: null, periodsDifferingFromFeed: [], closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: kickoff,
       actions: [{ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: kickoff, replaces: null, automaticResettle: null }, { action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }],
     });
+  });
+
+  it('answers an Event Field row\'s status correction keyed by its row, with the feed\'s status held against it and no differing period (#3286)', () => {
+    const fieldRowId = '66666666-6666-4666-8666-666666666666';
+    const override = record({
+      fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: fieldRowId, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: fieldRowId },
+      heldFeedValue: SportEventParticipantStatus.ACTIVE, heldFeedValueAt: HELD_AT,
+    });
+
+    const response = toAdminOverrideResponse({ override, value: SportEventParticipantStatus.WITHDRAWN, consequences: [], yearClosed: false });
+
+    expect(response.adminOverride).toMatchObject({
+      fact: AdminOverrideFact.FIELD_ROW_STATUS,
+      where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: fieldRowId },
+      value: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.WITHDRAWN },
+      heldFeedValue: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE },
+      periodsDifferingFromFeed: [],
+    });
+  });
+
+  it('answers each number fact of an Event Field row in its own shape (#3286)', () => {
+    const where = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: '66666666-6666-4666-8666-666666666666' } as const;
+    const valueOf = (fact: AdminOverrideFact, value: number) => toAdminOverrideResponse({ override: record({ fact, kind: AdminOverrideKind.FILL, where }), value, consequences: [], yearClosed: false }).adminOverride.value;
+
+    expect([valueOf(AdminOverrideFact.FIELD_ROW_RANKING, 4), valueOf(AdminOverrideFact.FIELD_ROW_SEED, 2), valueOf(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, 12.5)]).toEqual([
+      { fact: AdminOverrideFact.FIELD_ROW_RANKING, ranking: 4 },
+      { fact: AdminOverrideFact.FIELD_ROW_SEED, seedNumber: 2 },
+      { fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, oddsToWin: 12.5 },
+    ]);
   });
 
   it('names no differing period for a correction the feed has sent nothing against, or whose side holds no periods now', () => {
@@ -154,9 +187,42 @@ describe('toAdminOverrideActionResponse', () => {
   });
 });
 
-describe('adminOverrideSubjectOf', () => {
+describe('adminOverrideKeyOf', () => {
   it('names an override\'s fact and the row it is keyed by, for each fact', () => {
-    expect(adminOverrideSubjectOf({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' })).toEqual({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' });
-    expect(adminOverrideSubjectOf({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' })).toEqual({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' });
+    expect(adminOverrideKeyOf({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' })).toEqual({ fact: AdminOverrideFact.GAME_KICKOFF, subjectId: 'game-1' });
+    expect(adminOverrideKeyOf({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' })).toEqual({ fact: AdminOverrideFact.GAME_PERIOD_SCORES, subjectId: 'side-result-1' });
+    expect(adminOverrideKeyOf({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: 'field-row-1' })).toEqual({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: 'field-row-1' });
+  });
+});
+
+describe('toStandingAdminOverridesResponse', () => {
+  it('lists each standing override with its event named, linked out by its Game, its side, or its Event Field row', () => {
+    const sportEventName = { name: 'The Open', weekName: null };
+    const listed = (id: string, where: AdminOverrideLocation, fact: AdminOverrideFact) => {
+      const { kind, subjectId, enteredByUserId, enteredAt, note, keptAgainstFeedValue, heldFeedValue, heldFeedValueAt } = record({ id, where, fact });
+      return {
+        override: {
+          id, fact, where, kind, subjectId, enteredByUserId, enteredAt, note, keptAgainstFeedValue, heldFeedValue, heldFeedValueAt,
+          status: AdminOverrideStatus.OPEN,
+          sportEventName,
+          sportLeague: { id: 'league-1', name: 'PGA TOUR', sport: Sport.GOLF, sportUrlSegment: 'golf' },
+          enteredBy: null,
+          lastSyncRunId: null,
+          openFindingId: null,
+        },
+        value: null,
+      };
+    };
+    const response = toStandingAdminOverridesResponse([
+      listed('kickoff', { subject: AdminOverrideSubject.GAME, sportEventId: EVENT_ID, gameId: GAME_ID }, AdminOverrideFact.GAME_KICKOFF),
+      listed('periods', SIDE_ONE, AdminOverrideFact.GAME_PERIOD_SCORES),
+      listed('ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId: 'row-1' }, AdminOverrideFact.FIELD_ROW_RANKING),
+    ]);
+    const sportEvent = { id: EVENT_ID, ...sportEventName };
+    expect(response.standingOverrides.map((each) => [each.id, each.where, each.enteredBy, each.value])).toEqual([
+      ['kickoff', { subject: AdminOverrideSubject.GAME, sportEvent, gameId: GAME_ID }, null, null],
+      ['periods', { subject: AdminOverrideSubject.GAME_SIDE, sportEvent, gameId: GAME_ID, sideNumber: 1 }, null, null],
+      ['ranking', { subject: AdminOverrideSubject.FIELD_ROW, sportEvent, sportEventParticipantId: 'row-1' }, null, null],
+    ]);
   });
 });

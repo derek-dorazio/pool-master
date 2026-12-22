@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportLeagueSeasonRepository, SportLeagueSyncProvidersWrite } from '@poolmaster/shared/db';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobStatus, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, type AdminOverrideLocation, ContestType, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/shared/domain';
 import type { Participant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
 import { SportLeagueService, sportContestTypesOf, type SportDataProviderLookup, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -555,14 +555,18 @@ describe('SportLeagueService — event sync', () => {
   });
 
   it('lists the standing overrides of the facts the switching syncs write, each with what the first sync from the new provider does to it by its kind (a fill of a correctable fact gives way too), and reads none for a change that switches nothing', async () => {
-    const standing = (id: string, fact: AdminOverrideFact, kind: AdminOverrideKind, sideNumber: number | null) => ({
-      id, fact, kind, status: AdminOverrideStatus.OPEN, subjectId: `subject-${id}`, gameId: `game-${id}`, sideNumber, sportEventId: 'event-1',
+    const NAME = { name: 'The Open', weekName: null };
+    const standing = (id: string, fact: AdminOverrideFact, kind: AdminOverrideKind, where: AdminOverrideLocation) => ({
+      id, fact, kind, status: AdminOverrideStatus.OPEN, subjectId: `subject-${id}`, where, sportEventName: NAME,
       enteredByUserId: 'admin', enteredAt: new Date('2026-12-01'), note: 'Entered by hand', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
     });
+    const atGame = (gameId: string) => ({ subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId }) as const;
+    const atSide = (gameId: string, sideNumber: number) => ({ subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId, sideNumber }) as const;
+    const atRow = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: 'event-1', sportEventParticipantId: 'row-1' } as const;
     const standingOverridesOfLeague = jest.fn().mockResolvedValue([
-      standing('kickoff', AdminOverrideFact.GAME_KICKOFF, AdminOverrideKind.FILL, null),
-      standing('scores', AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideKind.CORRECTION, 1),
-      standing('filled', AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideKind.FILL, 2),
+      standing('kickoff', AdminOverrideFact.GAME_KICKOFF, AdminOverrideKind.FILL, atGame('game-kickoff')),
+      standing('scores', AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideKind.CORRECTION, atSide('game-scores', 1)),
+      standing('filled', AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideKind.FILL, atSide('game-filled', 2)),
     ]);
     // The newest finished re-map compared the kickoff with the new feed's: they differ (#3288).
     const findLatestRemap = jest.fn().mockResolvedValue({ status: BackgroundJobStatus.SUCCEEDED, kickoffOverrides: [{ adminOverrideId: 'kickoff', agrees: false }] });
@@ -572,13 +576,18 @@ describe('SportLeagueService — event sync', () => {
 
     expect(standingOverridesOfLeague).toHaveBeenCalledWith('sl-pga', [AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
     expect(preview.overrides).toEqual([
-      { adminOverrideId: 'kickoff', fact: AdminOverrideFact.GAME_KICKOFF, sportEventId: 'event-1', gameId: 'game-kickoff', sideNumber: null, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.DIFFERS },
-      { adminOverrideId: 'scores', fact: AdminOverrideFact.GAME_PERIOD_SCORES, sportEventId: 'event-1', gameId: 'game-scores', sideNumber: 1, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
-      { adminOverrideId: 'filled', fact: AdminOverrideFact.GAME_PERIOD_SCORES, sportEventId: 'event-1', gameId: 'game-filled', sideNumber: 2, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
+      { adminOverrideId: 'kickoff', fact: AdminOverrideFact.GAME_KICKOFF, where: atGame('game-kickoff'), sportEventName: NAME, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.DIFFERS },
+      { adminOverrideId: 'scores', fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: atSide('game-scores', 1), sportEventName: NAME, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
+      { adminOverrideId: 'filled', fact: AdminOverrideFact.GAME_PERIOD_SCORES, where: atSide('game-filled', 2), sportEventName: NAME, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
     ]);
 
-    await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: 'pl-pga' });
-    expect(standingOverridesOfLeague).toHaveBeenLastCalledWith('sl-pga', []);
+    // A field sync's switch reaches the field rows' overrides (#3286).
+    standingOverridesOfLeague.mockResolvedValueOnce([standing('status', AdminOverrideFact.FIELD_ROW_STATUS, AdminOverrideKind.CORRECTION, atRow)]);
+    const field = await service.previewSyncProviderChange('sl-pga', { syncKinds: [ProviderSyncKind.FIELD], providerLeagueId: 'pl-pga' });
+    expect(standingOverridesOfLeague).toHaveBeenLastCalledWith('sl-pga', [AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS]);
+    expect(field.overrides).toEqual([
+      { adminOverrideId: 'status', fact: AdminOverrideFact.FIELD_ROW_STATUS, where: atRow, sportEventName: NAME, outcome: SyncSwitchOverrideOutcome.CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.NOT_READ },
+    ]);
 
     const same = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), overrides: { standingOverridesOfLeague: jest.fn() } });
     await expect(same.service.previewSyncProviderChange('sl-pga', { providerLeagueId: 'pl-lpga' })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND' });

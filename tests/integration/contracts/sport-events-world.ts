@@ -39,6 +39,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { seedContest, seedLeague } from './postgres-rows';
 import { selectSyncProvider } from '../../support/league-sync';
 import { syncedBy } from '../../support/selected-mapping';
+import { TEST_DATA_FIELD_FACTS } from '../../support/fed-facts';
 
 export const YEAR = 2031;
 /** The BALLDONTLIE league each sport a case plays is synced from. */
@@ -184,8 +185,11 @@ export async function postgresSportEvents(): Promise<SportEventsWorld> {
       return (await prisma.participant.create({ data: { sportLeagueId, name, participantType, status: 'ACTIVE', ...options }, select: { id: true } })).id;
     },
     enter: async (sportEventId, participantId, seed = {}) => {
-      await field.createMany(sportEventId, [{ participantId, ...seed }]);
-      return fieldRowOf(field, sportEventId, participantId);
+      await field.createMany(sportEventId, [{ participantId }]);
+      const id = await fieldRowOf(field, sportEventId, participantId);
+      // A row's values are its feed's or an entry's (#3286): written here as a test event's own save.
+      if (Object.keys(seed).length > 0) await field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id, updates: seed }] });
+      return id;
     },
     mapEvent: (sportEventId, externalId) => mapEventToProvider(prisma, sportEventId, { providerCode: SOURCE, externalId }),
     pick: async (sportEventParticipantId) => {
@@ -261,8 +265,11 @@ export function inMemorySportEvents(store: InMemorySportEvents): SportEventsWorl
       return store.addParticipant(league?.sportId ?? 'sport-unknown', name, { sportLeagueId, participantType: league?.participantType ?? ParticipantType.INDIVIDUAL, ...options }).id;
     },
     enter: async (sportEventId, participantId, seed = {}) => {
-      await field.createMany(sportEventId, [{ participantId, ...seed }]);
-      return fieldRowOf(field, sportEventId, participantId);
+      await field.createMany(sportEventId, [{ participantId }]);
+      const id = await fieldRowOf(field, sportEventId, participantId);
+      // A row's values are its feed's or an entry's (#3286): written here as a test event's own save.
+      if (Object.keys(seed).length > 0) await field.updateMany({ enterableFacts: TEST_DATA_FIELD_FACTS, entries: [{ id, updates: seed }] });
+      return id;
     },
     mapEvent: async (sportEventId, externalId) => {
       const event = store.events.find((row) => row.id === sportEventId);
