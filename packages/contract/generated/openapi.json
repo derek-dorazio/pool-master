@@ -39514,6 +39514,18 @@
             ],
             "format": "date-time"
           },
+          "nextEventStartsAtPrecision": {
+            "description": "How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "DATE",
+              "DATE_TIME",
+              null
+            ]
+          },
           "eventCount": {
             "type": "integer",
             "minimum": 0,
@@ -39537,6 +39549,7 @@
           "issueCount",
           "season",
           "nextEventStartsAt",
+          "nextEventStartsAtPrecision",
           "eventCount"
         ],
         "additionalProperties": false,
@@ -39967,6 +39980,18 @@
                   ],
                   "format": "date-time"
                 },
+                "nextEventStartsAtPrecision": {
+                  "description": "How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "DATE",
+                    "DATE_TIME",
+                    null
+                  ]
+                },
                 "eventCount": {
                   "type": "integer",
                   "minimum": 0,
@@ -39990,6 +40015,7 @@
                 "issueCount",
                 "season",
                 "nextEventStartsAt",
+                "nextEventStartsAtPrecision",
                 "eventCount"
               ],
               "additionalProperties": false,
@@ -96292,6 +96318,46 @@
         "additionalProperties": false,
         "description": "One seed group of a Season slot's competition."
       },
+      "SeasonSlotSeatGroupChoicesDto": {
+        "type": "object",
+        "properties": {
+          "seedGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "One of the slot's `groups`."
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "participantId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The team (ParticipantDto.id)."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The team's name."
+                }
+              },
+              "required": [
+                "participantId",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "One of the Season's teams, which a seat can take."
+            },
+            "description": "The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group."
+          }
+        },
+        "required": [
+          "seedGroupId",
+          "choices"
+        ],
+        "additionalProperties": false,
+        "description": "A seat's choices with one seed group, on a seat whose group the Season sets."
+      },
       "SeasonSlotSeatDto": {
         "type": "object",
         "properties": {
@@ -96370,6 +96436,50 @@
               "description": "One of the Season's teams, which a seat can take."
             },
             "description": "The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed."
+          },
+          "groupChoices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seedGroupId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "One of the slot's `groups`."
+                },
+                "choices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "participantId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The team (ParticipantDto.id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The team's name."
+                      }
+                    },
+                    "required": [
+                      "participantId",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One of the Season's teams, which a seat can take."
+                  },
+                  "description": "The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group."
+                }
+              },
+              "required": [
+                "seedGroupId",
+                "choices"
+              ],
+              "additionalProperties": false,
+              "description": "A seat's choices with one seed group, on a seat whose group the Season sets."
+            },
+            "description": "On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat."
           }
         },
         "required": [
@@ -96380,7 +96490,8 @@
           "matchNumber",
           "startingSideNumber",
           "participantId",
-          "choices"
+          "choices",
+          "groupChoices"
         ],
         "additionalProperties": false,
         "description": "One seat of a Season slot."
@@ -96557,6 +96668,50 @@
                     "description": "One of the Season's teams, which a seat can take."
                   },
                   "description": "The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed."
+                },
+                "groupChoices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seedGroupId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "One of the slot's `groups`."
+                      },
+                      "choices": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "participantId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The team (ParticipantDto.id)."
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The team's name."
+                            }
+                          },
+                          "required": [
+                            "participantId",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "One of the Season's teams, which a seat can take."
+                        },
+                        "description": "The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group."
+                      }
+                    },
+                    "required": [
+                      "seedGroupId",
+                      "choices"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A seat's choices with one seed group, on a seat whose group the Season sets."
+                  },
+                  "description": "On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat."
                 }
               },
               "required": [
@@ -96567,7 +96722,8 @@
                 "matchNumber",
                 "startingSideNumber",
                 "participantId",
-                "choices"
+                "choices",
+                "groupChoices"
               ],
               "additionalProperties": false,
               "description": "One seat of a Season slot."
@@ -96828,6 +96984,50 @@
                         "description": "One of the Season's teams, which a seat can take."
                       },
                       "description": "The teams it can take now, by the Season teams' order (#3295): its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that hold none of the competition's other seats this Season, and the team it holds itself. Empty for a seat a play-in link fills. What the Seeds dialog offers: it shrinks as teams are placed."
+                    },
+                    "groupChoices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "seedGroupId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "One of the slot's `groups`."
+                          },
+                          "choices": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "participantId": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "description": "The team (ParticipantDto.id)."
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "description": "The team's name."
+                                }
+                              },
+                              "required": [
+                                "participantId",
+                                "name"
+                              ],
+                              "additionalProperties": false,
+                              "description": "One of the Season's teams, which a seat can take."
+                            },
+                            "description": "The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group."
+                          }
+                        },
+                        "required": [
+                          "seedGroupId",
+                          "choices"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A seat's choices with one seed group, on a seat whose group the Season sets."
+                      },
+                      "description": "On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat."
                     }
                   },
                   "required": [
@@ -96838,7 +97038,8 @@
                     "matchNumber",
                     "startingSideNumber",
                     "participantId",
-                    "choices"
+                    "choices",
+                    "groupChoices"
                   ],
                   "additionalProperties": false,
                   "description": "One seat of a Season slot."

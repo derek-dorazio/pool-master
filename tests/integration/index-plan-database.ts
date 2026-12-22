@@ -15,18 +15,21 @@
  * constraints are dropped and foreign keys go unchecked while they are written); they exist only to
  * give every table a size and its columns a spread of values.
  *
- * Built once per Jest run by `global-setup.cjs`, and kept between local runs while the migrations
- * and this file are unchanged.
+ * Built once per Jest run by `global-setup.cjs`, as a copy of the migrated database
+ * (`migrated-database.ts`) filled here, and kept between local runs while the migrations and this
+ * file are unchanged.
  */
-import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
 import { PrismaClient } from '@prisma/client';
-
-const ROOT = path.resolve(__dirname, '../..');
-const SCHEMA = path.join(ROOT, 'packages/core-api/prisma/schema.prisma');
-const MIGRATIONS = path.join(ROOT, 'packages/core-api/prisma/migrations');
+import {
+  markDatabase,
+  migratedDatabaseKey,
+  migratedDatabaseUrl,
+  migrationsKey,
+  quoteIdentifier as quote,
+  remakeDatabase,
+  scratchDatabaseUrl,
+  testDatabaseUrl,
+} from './migrated-database';
 
 /**
  * Reference data: tables a migration or a root admin writes a handful of rows into, which stay
@@ -109,30 +112,12 @@ export function rowsFor(table: string): number {
 
 /** The plan database's URL: the test database's, with `_index_plan` after its name. */
 export function planDatabaseUrl(testUrl: string): string {
-  const url = new URL(testUrl);
-  url.pathname = `${url.pathname}_index_plan`;
-  return url.toString();
+  return scratchDatabaseUrl(testUrl, '_index_plan');
 }
 
-function testDatabaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is required to build the index check\'s plan database.');
-  return url;
-}
-
-/** Changes when a migration or this file does, so a kept plan database is rebuilt. */
+/** Changes when a migration, this file or the migrated database's file does, so a kept plan database is rebuilt. */
 function buildKey(): string {
-  const hash = createHash('sha256').update(readFileSync(__filename));
-  for (const name of readdirSync(MIGRATIONS).sort()) {
-    const sql = path.join(MIGRATIONS, name, 'migration.sql');
-    hash.update(name);
-    try {
-      hash.update(readFileSync(sql));
-    } catch {
-      // migration_lock.toml and other files that are not a migration.
-    }
-  }
-  return `index-plan ${hash.digest('hex').slice(0, 16)}`;
+  return `${migrationsKey('index-plan', __filename)} ${migratedDatabaseKey()}`;
 }
 
 interface Column {
@@ -152,7 +137,6 @@ interface ForeignColumn {
   parent_column: string;
 }
 
-const quote = (name: string): string => `"${name.replace(/"/g, '""')}"`;
 
 /**
  * A deterministic value for row `g` of a column of this type. A user-defined type is an enum, cycled
@@ -288,35 +272,21 @@ async function fill(plan: PrismaClient): Promise<string[]> {
 
 /**
  * Builds the plan database, or keeps the one already there when it was built from the same
- * migrations and this same file.
+ * migrations and this same file. It is a copy of the migrated database (`migrated-database.ts`),
+ * which `prepareMigratedDatabase` builds first, so the migrations run once for both.
  */
 export async function preparePlanDatabase(): Promise<void> {
   const testUrl = testDatabaseUrl();
   const planUrl = planDatabaseUrl(testUrl);
-  const name = new URL(planUrl).pathname.slice(1);
   const key = buildKey();
-  const admin = new PrismaClient({ datasourceUrl: testUrl });
-  try {
-    const kept = await admin.$queryRawUnsafe<Array<{ comment: string | null }>>(
-      'SELECT shobj_description(oid, \'pg_database\') AS comment FROM pg_database WHERE datname = $1', name);
-    if (kept.at(0)?.comment === key) return;
-    await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${quote(name)} WITH (FORCE)`);
-    await admin.$executeRawUnsafe(`CREATE DATABASE ${quote(name)}`);
-  } finally {
-    await admin.$disconnect();
-  }
-  execFileSync('npx', ['prisma', 'migrate', 'deploy', `--schema=${SCHEMA}`], {
-    cwd: ROOT,
-    env: { ...process.env, DATABASE_URL: planUrl },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
+  if (!(await remakeDatabase(planUrl, key, migratedDatabaseUrl(testUrl)))) return;
   const plan = new PrismaClient({ datasourceUrl: planUrl });
   try {
     const short = await fill(plan);
     // Logged, not failed: these tables are as full as their unique keys allow, the same on every run.
     if (short.length > 0) console.log(`Index check plan database: ${String(short.length)} tables below their row count, capped by unique keys: ${short.join(', ')}`);
     // Written last, so a build that failed part way is rebuilt by the next run.
-    await plan.$executeRawUnsafe(`COMMENT ON DATABASE ${quote(name)} IS '${key}'`);
+    await markDatabase(plan, planUrl, key);
   } finally {
     await plan.$disconnect();
   }

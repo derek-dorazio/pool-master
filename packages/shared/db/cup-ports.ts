@@ -73,6 +73,9 @@ export interface CupSeason {
   slots: CupSeasonSlot[];
 }
 
+/** `CupRepository.crown`'s answer. */
+export type CupCrownResult = { status: 'crowned'; cup: Cup } | { status: 'notCrowned' } | { status: 'standingsOutOfDate' };
+
 /** The cups a league has, and what their standings are worked out from (#841). */
 export interface CupRepository {
   /** The league's cup for the Season and definition, made when it has none: a cup is never set up by hand. */
@@ -119,11 +122,13 @@ export interface CupRepository {
   findStandings(cupIds: readonly string[]): Promise<CupStanding[]>;
   /**
    * Crowns an OPEN cup: freezes its standings and the points profile they were scored on, in one
-   * transaction. Answers the crowned cup, or null when it was already crowned, so two crownings
-   * never both write.
+   * transaction. Cases:
+   * - crowned: the cup, crowned
+   * - notCrowned: it was already crowned, or it is gone, so two crownings never both write
+   * - standingsOutOfDate: a team the standings name is gone (#3592); nothing written
    */
   crown(
     cupId: string,
     crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-  ): Promise<Cup | null>;
+  ): Promise<CupCrownResult>;
 }

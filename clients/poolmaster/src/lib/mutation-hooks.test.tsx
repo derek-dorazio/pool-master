@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { refreshAfterWrite, useInvalidatingMutation } from './mutation-hooks';
 import { listContestEntriesQueryKey, getContestQueryKey, listSportLeaguesQueryKey } from '@/lib/api';
@@ -151,5 +151,67 @@ describe('pool-master-rop.78.10: useInvalidatingMutation invalidation contract',
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(invalidateSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('useInvalidatingMutation runs the options of the render the screen shows (#3613)', () => {
+  /**
+   * A form whose submit reads render state, and which presses its own submit in the commit that
+   * enables it: a layout effect declared after the mutation runs inside that commit, before
+   * React's passive effects, where TanStack Query refreshes a mutation's options. That is the
+   * moment a person's press, or a loaded test runner's, can land in (#3533).
+   */
+  function PressedInTheEnablingCommit({ sent }: { sent: (setup: string) => void }) {
+    const [setup, setSetup] = useState<string | null>(null);
+    const save = useInvalidatingMutation({
+      mutationFn: () => {
+        sent(setup ?? 'none chosen');
+        return Promise.resolve(setup);
+      },
+      invalidates: [],
+    });
+    const enabled = setup !== null;
+    const { mutate } = save;
+    useLayoutEffect(() => {
+      if (enabled) mutate();
+    }, [enabled, mutate]);
+    // The setup arrives as data does, not from a press: React flushes a press's own effects at the
+    // end of its commit, but leaves this commit's passive effects for later.
+    return <button type="button" onClick={() => { setTimeout(() => { setSetup('bracket'); }, 0); }}>Choose bracket</button>;
+  }
+
+  it('sends the state that enabled the press, not the previous render\'s, when the press lands in the enabling commit', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const sent = vi.fn<(setup: string) => void>();
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PressedInTheEnablingCommit sent={sent} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Choose bracket' }));
+
+    await waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+    expect(sent).toHaveBeenCalledWith('bracket');
+  });
+
+  it('calls the current render\'s onMutate, onSuccess and onSettled too', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+    const seen: string[] = [];
+    const { result, rerender } = renderHook(
+      ({ label }: { label: string }) => useInvalidatingMutation({
+        mutationFn: () => Promise.resolve(label),
+        onMutate: () => { seen.push(`mutate ${label}`); },
+        onSuccess: (data) => { seen.push(`success ${data}`); },
+        onSettled: () => { seen.push(`settled ${label}`); },
+        invalidates: [],
+      }),
+      { wrapper: createWrapper(queryClient), initialProps: { label: 'first' } },
+    );
+
+    rerender({ label: 'second' });
+    result.current.mutate();
+
+    await waitFor(() => expect(seen).toEqual(['mutate second', 'success second', 'settled second']));
   });
 });
