@@ -88,10 +88,10 @@ describe('sync findings routes', () => {
   it('passes no waive note to the service when a status change sends none, naming the admin who made it', async () => {
     changeStatus.mockResolvedValue({ finding, actions: [] });
 
-    const response = await app.inject({ method: 'POST', url: `/${FINDING_ID}/status`, headers, payload: { action: 'RESOLVE' } });
+    const response = await app.inject({ method: 'POST', url: `/${FINDING_ID}/status`, headers, payload: { action: 'RESOLVE', seenStatus: 'OPEN' } });
 
     expect(response.statusCode).toBe(200);
-    expect(changeStatus).toHaveBeenCalledWith(FINDING_ID, { action: 'RESOLVE', waiveNote: null, userId: 'root-1' });
+    expect(changeStatus).toHaveBeenCalledWith(FINDING_ID, { action: 'RESOLVE', seenStatus: 'OPEN', waiveNote: null, userId: 'root-1' });
   });
 
   it('leaves a failure that is not a finding or participant refusal to the app error handler as a 500', async () => {
