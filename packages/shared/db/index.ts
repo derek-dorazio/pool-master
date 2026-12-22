@@ -126,6 +126,7 @@ export type {
   ProviderSyncRunUpdate,
 } from './platform-ports';
 export type {
+  CalledOffRound,
   FieldGameRepository,
   FieldGameWrite,
   FieldResultsApply,

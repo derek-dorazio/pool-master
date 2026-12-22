@@ -42,10 +42,10 @@ export function unplayedRoundToParOf(scoring: ContestScoringSettings): number | 
 }
 
 /** What unplayed-round scoring reads off the event. */
-export type UnplayedRoundScoringEvent = Pick<
-  SportEvent,
-  'roundCount' | 'cancelledRoundNumbers' | 'status' | 'slotDefinitions'
->;
+export type UnplayedRoundScoringEvent = Pick<SportEvent, 'roundCount' | 'status' | 'slotDefinitions'> & {
+  /** The event's rounds the feed called off (#3359), as `FieldScoringEvent` carries them. */
+  cancelledRoundNumbers: readonly number[];
+};
 
 /**
  * How many holes each of a stroke-play event's rounds has (#2047): the period count of the slot

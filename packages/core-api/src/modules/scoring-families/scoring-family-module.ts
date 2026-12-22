@@ -41,8 +41,18 @@ import type {
 /** What picks an event's scoring family off it: its sport, and its sport league's family when not the sport's (#934). */
 export type ScoringFamilyEvent = Pick<SportEvent, 'sport' | 'scoringFamily'>;
 
-/** What scoring a field reads off its event. */
-export type FieldScoringEvent = ScoringFamilyEvent & Pick<SportEvent, 'roundCount' | 'cancelledRoundNumbers' | 'status' | 'slotDefinitions'>;
+/** What scoring a field reads off its event, before the rounds the feed called off are read for it. */
+export type FieldScoringEventRead = ScoringFamilyEvent & Pick<SportEvent, 'roundCount' | 'status' | 'slotDefinitions'>;
+
+/**
+ * What scoring a field reads off its event: with the rounds the feed called off (#3359), read for
+ * scoring alone (`FieldGameRepository.findCalledOffRounds`), so no other event read pays for them.
+ * Only `scoreContestField` builds one from a read event.
+ */
+export type FieldScoringEvent = FieldScoringEventRead & {
+  /** The event's rounds the feed called off: each Round whose FIELD Match is CANCELLED. */
+  cancelledRoundNumbers: readonly number[];
+};
 
 /** The ports a family's live-score writer reads and writes, as the composition root names them (#3004). */
 export interface LiveScoreWritePorts {

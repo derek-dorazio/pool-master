@@ -72,12 +72,6 @@ export interface SportEvent extends DomainEntity {
    * sync or a test event gives it any.
    */
   roundCount: number;
-  /**
-   * Its rounds the feed called off (#3359): each Round whose FIELD Game is CANCELLED (a golf
-   * tournament cancelled or abandoned cancels every round not yet decided, 18.A), in round order,
-   * read with it and never stored. Empty for an event with no FIELD rounds (a bracket's).
-   */
-  cancelledRoundNumbers: number[];
   /** The slot definitions of the Season slots the event covers, in play order (#2004, #2010): where templates are offered. */
   slotDefinitions: SportEventSlotDefinition[];
   /** The Season the event is played in (#2003). */
