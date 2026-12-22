@@ -54,6 +54,13 @@ export interface SeasonSpan {
   end: Date;
 }
 
+/** One of a sport league's syncs and the provider it reads (#3478). */
+export interface SportLeagueKindProvider {
+  kind: ProviderSyncKind;
+  providerCode: ProviderCode;
+  providerName: string;
+}
+
 export interface SportLeagueOverview {
   id: string;
   sport: Sport;
@@ -66,6 +73,13 @@ export interface SportLeagueOverview {
   providerCode: ProviderCode | null;
   /** That provider's name (#1999). Null when none does. */
   providerName: string | null;
+  /**
+   * Each sync the league has a provider for, in the order its Syncs card lists them, with that
+   * provider (#3478): `syncProviderOf`, the one lookup the Syncs rows use. Empty when none does.
+   */
+  syncProviders: SportLeagueKindProvider[];
+  /** Whether every sync in `syncProviders` reads the same provider: the Sports grid then shows its one name. False when there are none. */
+  hasOneSyncProvider: boolean;
   isActive: boolean;
   syncHealth: SportLeagueSyncHealth;
   /** Only the types with something to do, in their fixed order. */

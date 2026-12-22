@@ -216,7 +216,16 @@ export class PrismaUserRepository implements UserRepository {
     return this.locks.activeRootAdmins();
   }
 
-  async countDeleteDependencies(id: string): Promise<UserDeleteDependencyCounts> {
+  async holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteDependencyCounts | null> {
+    // The account's row before its tokens, in the order a refresh takes them (#1264): the other
+    // order deadlocks with a refresh under way. FOR UPDATE, not the member's FOR NO KEY UPDATE, so
+    // that it also waits for and then blocks the key-share lock a join's or a seat's insert takes
+    // on the account (#3561).
+    await this.locks.memberForDelete(id);
+    // Read behind the lock, which a status write also takes, so the status cannot move between
+    // this read and the delete (#3048).
+    const deletable = await this.prisma.user.count({ where: { id, status: { in: [...whileStatusIn] } } });
+    if (deletable === 0) return null;
     const [leagueCount, squadMembershipCount, createdSquadCount] = await Promise.all([
       this.prisma.leagueMembership.count({ where: { userId: id } }),
       this.prisma.squadMembership.count({ where: { userId: id } }),
@@ -225,23 +234,15 @@ export class PrismaUserRepository implements UserRepository {
     return { leagueCount, squadMembershipCount, createdSquadCount };
   }
 
-  async deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<boolean> {
-    // The member's lock before their tokens, in the order a refresh takes them (#1264): the other
-    // order deadlocks with a refresh under way.
-    await this.locks.member(id);
-    // Read behind the lock, which a status write also takes, so the status cannot move between
-    // this read and the delete (#3048).
-    const deletable = await this.prisma.user.count({ where: { id, status: { in: [...whileStatusIn] } } });
-    if (deletable === 0) return false;
+  async deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<void> {
     await this.prisma.refreshToken.deleteMany({ where: { userId: id } });
     await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
     // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
     // accepter, so a shared join link and a still-pending email invite keep working.
-    // Guarded as well (#3048): should the lock above ever be dropped or moved, an account that came
-    // back to Active is still never deleted; the throw rolls the token deletes back with it.
+    // Guarded as well (#3048): should the caller's hold ever be dropped or moved, an account that
+    // came back to Active is still never deleted; the throw rolls the token deletes back with it.
     const { count } = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.deleteMany({ where: { id, status: { in: [...whileStatusIn] } } }));
-    if (count !== 1) throw new Error(`Account ${id} left a deletable status while its delete held the member's lock`);
-    return true;
+    if (count !== 1) throw new Error(`Account ${id} left a deletable status while its delete held the account's row`);
   }
 }
 

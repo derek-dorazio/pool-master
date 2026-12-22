@@ -37,6 +37,7 @@ import { newRulesConfigurationId, testRules } from '../../support/rules-configur
 import { createEventOnSlots, createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { valueByHand } from '../../support/event-tier-sets';
 import { recordStatements, statementTarget } from '../statement-log';
+import { PrismaContestConfigTemplateRepository } from '../../../packages/core-api/src/adapters';
 import { rowLocksOver } from '../../support/lock-code';
 import { eventsMappingOf } from '../../support/selected-mapping';
 import { eventOnNoSlot } from '../../support/unreachable-states';
@@ -269,7 +270,7 @@ describe('Sport and SportLeague repositories', () => {
     await expect(getPrisma().provider.updateMany({ where: { code: 'BALLDONTLIE' }, data: { requestsPerMinute: 0 } })).rejects.toThrow();
   });
 
-  it('finds a sport by its sport value and lists a sport\'s leagues, switched off or not, ordered by name', async () => {
+  it('finds a sport by its sport value and lists a sport\'s leagues, switched off or not, unplaced ones by name', async () => {
     const sport = await golfSport();
     const sports = new PrismaSportRepository(getAppPrisma());
     const sportLeagues = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
@@ -663,9 +664,45 @@ describe('PrismaSportLeagueRepository.findAll', () => {
   }
   const repository = () => new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
-  it('[every-league] lists every sport league by name', async () => {
+  it('[every-league] lists every sport league in the platform\'s order: by sport, then the league\'s place, then name', async () => {
     const fixture = await leagues();
-    expect(fixture.ours(await repository().findAll({}))).toEqual([fixture.off, fixture.on, fixture.hoops]);
+    // Basketball comes before golf in the sports' display order; both golf leagues are unplaced, so by name.
+    expect(fixture.ours(await repository().findAll({}))).toEqual([fixture.hoops, fixture.off, fixture.on]);
+  });
+
+  it('lists leagues in the same order as every template read lists its templates\' leagues, a placed one first, then unplaced ones by name, names that differ only in case in the same order', async () => {
+    const prisma = getPrisma();
+    const tag = randomUUID().slice(0, 8);
+    const golf = await golfSport();
+    const unplacedB = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Order B ${tag}`, championshipYear: 2026 });
+    // A sport's league names are unique, so the nearest to a tie is two that differ only in case: the
+    // database's collation orders them, the same way in both reads.
+    const tieOne = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Order A ${tag}`, championshipYear: 2026 });
+    const tieTwo = await insertTestSportLeague(prisma, { sport: golf.sport, name: `order a ${tag}`, championshipYear: 2026 });
+    const placed = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Order Z ${tag}`, championshipYear: 2026 });
+    await prisma.sportLeague.update({ where: { id: placed.id }, data: { displayOrder: 1 } });
+    const ids = [unplacedB.id, tieOne.id, tieTwo.id, placed.id];
+    for (const sportLeagueId of ids) {
+      await prisma.contestConfigTemplate.create({
+        data: {
+          scoringConfigurationId: await newScoringConfigurationId(prisma),
+          rulesConfigurationId: await newRulesConfigurationId(prisma, testRules('TIERED')),
+          sportLeagueId, contestType: 'TIERED', coverageMode: 'FROM_SLOT', active: true, name: 'Order', description: 'Order', sortOrder: 1, templateKey: `order-${randomUUID()}`,
+        },
+      });
+    }
+    const ours = (found: readonly string[]) => found.filter((id, at) => ids.includes(id) && found.indexOf(id) === at);
+
+    const leagueOrder = ours((await repository().findAll({ sportId: golf.id })).map((row) => row.id));
+    const templateOrder = ours((await new PrismaContestConfigTemplateRepository(getAppPrisma()).findActive()).map((row) => row.sportLeagueId));
+
+    // A template, or a place among its sport's leagues, keeps a league from the cleanup: this test's go.
+    await prisma.contestConfigTemplate.deleteMany({ where: { sportLeagueId: { in: ids } } });
+    await prisma.sportLeague.update({ where: { id: placed.id }, data: { displayOrder: null } });
+
+    expect(leagueOrder[0]).toBe(placed.id);
+    expect(new Set(leagueOrder)).toEqual(new Set(ids));
+    expect(templateOrder).toEqual(leagueOrder);
   });
 
   it('[one-sport] lists the named sport\'s leagues and leaves another sport\'s out', async () => {

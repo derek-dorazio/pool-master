@@ -620,9 +620,10 @@ describe('Seeded soccer competitions and their knockout templates', () => {
   it('seeds the ten soccer competitions, read back through the sport league repository, the leagues that name their knockout rounds naming them on their slots', async () => {
     const soccer = await getPrisma().sport.findUniqueOrThrow({ where: { sport: Sport.SOCCER } });
     const leagues = await new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findAll({ sportId: soccer.id });
+    // In the platform's sport league order: each league's own place among soccer's (#3222).
     expect(leagues.map((league) => league.name)).toEqual([
-      'Copa América', 'FIFA Women\'s World Cup', 'FIFA World Cup', 'MLS', 'NCAA Men\'s Soccer', 'NCAA Women\'s Soccer', 'NWSL',
-      'Premier League', 'UEFA Champions League', 'UEFA European Championship',
+      'FIFA World Cup', 'Premier League', 'UEFA Champions League', 'MLS', 'FIFA Women\'s World Cup', 'NWSL',
+      'UEFA European Championship', 'Copa América', 'NCAA Men\'s Soccer', 'NCAA Women\'s Soccer',
     ]);
     // A round is named by its slot (#2006): the leagues that name their knockout rounds do so on their slot definitions.
     await expect(knockoutDefinitions('MLS')).resolves.toEqual([
@@ -750,9 +751,9 @@ describe('Seeded tennis tours and their knockout templates', () => {
     const platformTierProfileCodes = new Map((await getPrisma().platformTierProfile.findMany()).map((profile) => [profile.id, profile.code]));
     expect(leagues.map((league) => [league.name, platformTierProfileCodes.get(league.platformTierProfileId)])).toEqual([
       ['ATP', 'TIERS_6_OF_8'],
+      ['WTA', 'TIERS_6_OF_8'],
       ['NCAA Men\'s Tennis', 'TIERS_6_OF_8'],
       ['NCAA Women\'s Tennis', 'TIERS_6_OF_8'],
-      ['WTA', 'TIERS_6_OF_8'],
     ]);
     // An NCAA championship's rounds are its six knockout slots, named by kind; a tour's Slam is one TOURNAMENT slot.
     await expect(knockoutDefinitions('NCAA Men\'s Tennis')).resolves.toEqual(

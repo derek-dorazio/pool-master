@@ -142,7 +142,8 @@ export interface SportLeagueRepository {
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**
-   * Ordered by name.
+   * In the platform's sport league order: the sport's display order, then the league's own
+   * (unordered ones after), then name (#3140, #3222). Template reads list leagues in the same order.
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
@@ -1013,6 +1014,12 @@ export interface SportLeagueOverviewLeague {
   syncProviderCode: ProviderCode | null;
   /** That provider's name (#1999). */
   syncProviderName: string | null;
+  /** The provider mapping each synced kind reads (#3288), as `syncProviderOf` takes them. */
+  syncProviders: SportLeagueSyncKindProvider[];
+  /** Whether its roster sync runs, by the condition its Syncs card reads (#3478). */
+  syncsRoster: boolean;
+  /** Whether its box score sync runs, by the condition its Syncs card reads (#3478). */
+  readsBoxScores: boolean;
   isActive: boolean;
 }
 
@@ -1043,6 +1050,7 @@ export interface SportLeagueHeldEvent {
 
 /** Everything the overview is computed from, read in a fixed number of grouped queries. */
 export interface SportLeagueOverviewFacts {
+  /** In the platform's sport league order (#3222): the overview lists them as read. */
   leagues: SportLeagueOverviewLeague[];
   /** The sport leagues with any sync run kept: one with none has not synced yet. */
   leaguesWithSyncRuns: Set<string>;
