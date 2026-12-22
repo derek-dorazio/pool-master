@@ -1341,9 +1341,10 @@ export interface ContestEntryRepository {
    * contest in id order, until the transaction it runs in ends (#3547, #3556): the rows a
    * settlement's finishes name, in the one lock order. A settlement takes them before it reads or writes the
    * contest's entries: a team deleted while it waited is gone with its entries, and a delete that
-   * comes later waits for the settlement.
+   * comes later waits for the settlement. False when the contest is gone, or its league was deleted
+   * while this waited (the contest went with it, #3574): there is nothing left to settle.
    */
-  lockLeagueAndEnteredTeams(contestId: string): Promise<void>;
+  lockLeagueAndEnteredTeams(contestId: string): Promise<boolean>;
   /**
    * Throws a taken `CONTEST_ENTRY_NAME` key when a rename takes a name another of the team's entries
    * in the contest holds, case ignored: the database's unique key decides it (#3151).
