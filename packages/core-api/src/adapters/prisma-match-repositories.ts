@@ -31,7 +31,7 @@ import { createGames, createMatches, createSideResults, createSideResultsAndRetu
 import type { BackgroundJobRequest, FactSource, HomeAway, ProviderCode, SportEventRoundMatch, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundSlot } from '@poolmaster/shared/domain';
 import { FIELD_MATCH_WHERE, ROUND_EVENT_SLOT_SELECT, toRoundSlot } from './season-slot-select';
 import { rewriteStandings } from './prisma-standing-rewrite';
-import { gameInPlayWhere } from './prisma-game-in-play';
+import { dayOnlyGamesDueForScoresInBand, gameInPlayWhere } from './prisma-game-in-play';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 import { ourKeysGameMappingsOf, ourKeysGameRows, SYNC_MAPPINGS_WITH_PROVIDER_SELECT, type OurKeysSyncMapping } from './prisma-sync-provider';
@@ -555,6 +555,6 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
   async recordEventNotification(sportEventIds: readonly string[], receivedAt: Date): Promise<void> {
     if (sportEventIds.length === 0) return;
     // On the (event, status) index: each event's Games in play, as the sync tick reads them.
-    await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt) }, { lastProviderNotificationAt: receivedAt });
+    await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt, await dayOnlyGamesDueForScoresInBand(this.prisma, receivedAt)) }, { lastProviderNotificationAt: receivedAt });
   }
 }
