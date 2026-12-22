@@ -7,7 +7,16 @@ module.exports = {
   testMatch: ['<rootDir>/tests/season/**/*.season.ts'],
   transform: {
     '^.+\\.tsx?$': ['ts-jest', { tsconfig: '<rootDir>/tests/functional/tsconfig.json' }],
+    // cockatiel 4 (the provider call policy, #3259) ships ESM only. Node 22 and later require() it,
+    // but Jest's CommonJS runtime cannot, so it is compiled to CommonJS here, as content-disposition
+    // is for the integration suites. Drop this, and the pattern below, once Jest's runtime loads
+    // require(esm) or these suites run as ESM.
+    '/node_modules/cockatiel/.+\\.js$': [
+      'ts-jest',
+      { tsconfig: { allowJs: true, module: 'commonjs', target: 'es2022' } },
+    ],
   },
+  transformIgnorePatterns: ['/node_modules/(?!cockatiel/)'],
   moduleNameMapper: {
     '^@poolmaster/contract/sdk/schemas$': '<rootDir>/packages/contract/generated/hey-api/zod.gen.ts',
     '^@poolmaster/contract/sdk/query-options$': '<rootDir>/packages/contract/generated/hey-api/@tanstack/react-query.gen.ts',
