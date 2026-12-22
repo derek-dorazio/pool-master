@@ -90,7 +90,9 @@ export function CreateContestPage() {
       const parsed = parseContestRules(
         submitted,
         submitted.contestType,
-        { limits: template.rulesLimits, fixedEntryLimit: template.fixedEntryLimit, tieredRosterChoices: event.tieredRosterChoices },
+        // The bounds the form checked the rules against: the chosen setup's limits and the tiers
+        // the contest picks from (a Clutch Card's are its starting slot's player set).
+        draft.rulesBounds,
         sportVocabulary(draft.sport).participant,
       );
       if (parsed.error !== null) {
