@@ -6,6 +6,7 @@ import { MyTeamOwnersPanel } from './my-team-owners-panel';
 import { getActiveOwners } from './team-directory';
 import { useTeamOwnerInvitationsQuery } from './use-team-owner-invitations-query';
 import type { MyTeamOwners } from './use-my-team-owners';
+import { SquadStatus } from '@poolmaster/contract';
 
 /**
  * A team's Owners section, the same on My team and on Commissioner tools › Manage team: the
@@ -53,7 +54,7 @@ export function TeamOwnersSection({
         canManageAnyTeam={canManageAnyTeam}
         isBusy={isBusy}
         isInactiveLeague={isInactiveLeague}
-        isInactiveTeam={!team.isActive}
+        isInactiveTeam={team.status !== SquadStatus.ACTIVE}
         leagueCode={leagueCode}
         leagueId={leagueId}
         owners={owners}

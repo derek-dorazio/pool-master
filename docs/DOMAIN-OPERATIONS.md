@@ -591,8 +591,8 @@ Never a sports team. Unique on `(leagueId, name)`.
 | Read one | `member`, `commissioner` | **A4** · peers readable. Each owner (`SquadOwnerDto`) carries their `leagueRole` in the squad's league (#1202), so a team page marks a commissioner owner without reading the roster |
 | List for a league | `member`, `commissioner` | **A4** · takes a league; owners carry `leagueRole` as above |
 | Update name, icon | `member:own`, `commissioner` | **A5 + A7** |
-| Inactivate *(soft)* | `commissioner` | `inactivateSquad` · `isActive`. The normal path. Ends every owner's league membership, so it is league administration, not an owner's button (#219). Undone by inviting an owner back |
-| Delete permanently *(hard)* | `rootAdmin` | `deleteInactiveSquad` (#292) — **gated: throws unless already inactive** (400 `SQUAD_DELETE_REQUIRES_INACTIVE`), and refused for a squad with a place in a `COMPLETED` contest (400 `SQUAD_DELETE_HAS_RESULTS`, #841), whose results cups and championships keep; it stays inactive instead. Otherwise cascades to its entries, picks, owner invitations and memberships. QA-residue cleanup. See the note below |
+| Inactivate *(soft)* | `commissioner` | `inactivateSquad` · `status` `INACTIVE` (`SQUAD_STATUS_MOVES`). The normal path. A team also goes inactive when its last owner leaves, and active again when an owner is seated on it; its seats and its status take the team's row lock, so no seat begins on a team going inactive, and an invitation that would seat an owner on an inactive team answers 400 `SQUAD_INACTIVE` (#3024). Ends every owner's league membership, so it is league administration, not an owner's button (#219). Undone by inviting an owner back |
+| Delete permanently *(hard)* | `rootAdmin` | `deleteInactiveSquad` (#292) — **gated: throws unless already inactive** (400 `SQUAD_DELETE_REQUIRES_INACTIVE`, also when an owner was seated on it between the check and the delete: the cascade re-reads the status under the team's row lock), and refused for a squad with a place in a `COMPLETED` contest (400 `SQUAD_DELETE_HAS_RESULTS`, #841), whose results cups and championships keep; it stays inactive instead. Otherwise cascades to its entries, picks, owner invitations and memberships. QA-residue cleanup. See the note below |
 
 ### SquadMembership — the User↔Squad edge, and ownership
 
@@ -1650,7 +1650,7 @@ removed with the searched user list once Customers replaced them (#1896).
 
 Easy to misremember as "soft delete only":
 
-- **Inactivate** sets `isActive = false`. This is the normal path.
+- **Inactivate** moves the record to inactive (a team's `status` to `INACTIVE`; a league's `isActive` to false). This is the normal path.
 - **Delete permanently** is a real row removal, and it **throws unless the record is already
   inactive**. For a squad it cascades to its entries, picks, owner invitations and
   memberships; for a league it also requires typing the `leagueCode` back. Permanently deleting a league is

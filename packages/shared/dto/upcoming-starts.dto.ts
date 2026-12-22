@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   MatchStatus,
   ProviderSyncFindingKind,
+  ProviderSyncFindingStatus,
   SeasonSlotStatus,
   SlotKind,
   Sport,
@@ -33,6 +34,7 @@ const StartWatchActionSchema = z.enum(StartWatchAction).describe(
 const UpcomingStartFindingDtoSchema = z.object({
   id: z.uuid().describe('The finding (ProviderSyncFindingDto.id).'),
   kind: z.enum(ProviderSyncFindingKind).describe('START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START.'),
+  status: z.enum(ProviderSyncFindingStatus).describe('Its status as read, which a waive sends as seenStatus (#3022).'),
 }).describe('An open start finding the row holds.');
 
 const WATCH_FIELDS = {

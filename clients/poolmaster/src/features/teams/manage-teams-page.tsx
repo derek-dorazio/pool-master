@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { LeagueRole } from '@poolmaster/contract';
+import { LeagueRole, SquadStatus } from '@poolmaster/contract';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useParams } from 'react-router';
@@ -40,7 +40,7 @@ type ManagedTeamRow = TeamDirectoryRow & { hasCommissioner: boolean };
 
 function matchesTeamFilter(row: ManagedTeamRow, filter: TeamFilter) {
   return filter === 'commissioners' ? row.hasCommissioner
-    : filter === 'inactive' ? !row.team.isActive
+    : filter === 'inactive' ? row.team.status !== SquadStatus.ACTIVE
       : true;
 }
 

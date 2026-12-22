@@ -17,6 +17,7 @@ import {
   TrophyKind,
   type SettledContestSquadFinish,
   type Squad,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import type { ChampionshipStandingView, ChampionshipYearSummaryView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
 import type { CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/service';
@@ -44,7 +45,7 @@ function squad(id: string, name: string, leagueId = LEAGUE): Squad {
     createdBy: 'user-1',
     name,
     iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-    isActive: true,
+    status: SquadStatus.ACTIVE,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   };

@@ -811,6 +811,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
       this.prisma.sportEventParticipantStanding.deleteMany({ where: field }),
       // The slots' tier sets go with the slots, which the event's delete cascades to (#2044).
       this.prisma.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventId: id } }),
+      // The field rows' overrides before the rows (#3499): their key refuses a delete that leaves them.
+      this.prisma.adminOverride.deleteMany({ where: { fieldRow: { sportEventId: id } } }),
       this.prisma.sportEventParticipant.deleteMany({ where: { sportEventId: id } }),
       this.prisma.sportEventRound.deleteMany({ where: { sportEventId: id } }),
       this.prisma.sportEvent.delete({ where: { id } }),
@@ -1561,6 +1563,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     const entry = await this.prisma.sportEventParticipant.findUnique({ where: { id }, select: { sportEventId: true } });
     const fieldMatchIds = entry ? await readFieldMatchIds(this.prisma, [entry.sportEventId]) : [];
     await forgettingFieldRows(() => this.prisma.$transaction([
+      // Its overrides first (#3499): the row's key refuses a delete that leaves them.
+      this.prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: id } }),
       // Its sides in the event's FIELD matches (a race, a golf round), with their results; a head-to-head side still holds it.
       this.prisma.sportEventRoundMatchSide.deleteMany({ where: { ...own, sportEventRoundMatchId: { in: fieldMatchIds } } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: own }),
@@ -1577,7 +1581,8 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     const entries = await this.prisma.sportEventParticipant.findMany({ where: { id: { in: [...ids] } }, select: { sportEventId: true } });
     const fieldMatchIds = await readFieldMatchIds(this.prisma, [...new Set(entries.map((entry) => entry.sportEventId))]);
     await forgettingFieldRows(() => this.prisma.$transaction([
-      // As `delete`: their sides in FIELD matches go with them; a head-to-head side still holds a row.
+      // As `delete`: their overrides first, then their sides in FIELD matches; a head-to-head side still holds a row.
+      this.prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: { in: [...ids] } } }),
       this.prisma.sportEventRoundMatchSide.deleteMany({ where: { ...own, sportEventRoundMatchId: { in: fieldMatchIds } } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: own }),
       this.prisma.sportEventParticipant.deleteMany({ where: { id: { in: [...ids] } } }),

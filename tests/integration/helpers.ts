@@ -235,6 +235,22 @@ export function asWriteRoute<Result>(work: () => Promise<Result>, prisma: Prisma
   return unitOfWork(prisma, work, ROUTE_UNIT_OF_WORK);
 }
 
+/**
+ * `repo` with each named method run as a write route runs it, in a unit of work of its own (#3024):
+ * for a repository test or contract world that calls a method taking a row lock, which holds only
+ * inside a unit of work.
+ */
+export function eachCallAsWriteRoute<Repo extends object>(repo: Repo, methods: readonly (keyof Repo & string)[]): Repo {
+  const wrapped = new Set<string>(methods);
+  return new Proxy(repo, {
+    get(target, property, receiver) {
+      const value: unknown = Reflect.get(target, property, receiver);
+      if (typeof property !== 'string' || !wrapped.has(property) || typeof value !== 'function') return value;
+      return (...args: unknown[]) => asWriteRoute(async () => (value as (...a: unknown[]) => Promise<unknown>).apply(target, args));
+    },
+  });
+}
+
 /** The methods of a service that answer a promise: the ones a route awaits. */
 type AsyncMethodsOf<Service> = {
   [Name in keyof Service as Service[Name] extends (...args: never[]) => Promise<unknown> ? Name : never]: Service[Name];
@@ -1267,6 +1283,8 @@ async function cleanupSportEventParticipantArtifacts(
       },
     },
   });
+  // A field row's overrides restrict its delete (#3499): they go first.
+  await database.adminOverride.deleteMany({ where: { sportEventParticipantId: { in: sportEventParticipantIds } } });
   await database.sportEventParticipant.deleteMany({
     where: {
       id: {
@@ -1381,6 +1399,8 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportEventRoundMatch.deleteMany();
   await prisma.sportEventParticipantStanding.deleteMany();
   await prisma.sportEventSlotParticipantValuation.deleteMany();
+  // A field row's overrides restrict its delete (#3499): they go first.
+  await prisma.adminOverride.deleteMany({ where: { sportEventParticipantId: { not: null } } });
   await prisma.sportEventParticipant.deleteMany();
   await prisma.participantProviderMapping.deleteMany();
   // A bracket seat's Season team restricts that row's delete (#2182): the seats let go of it first.

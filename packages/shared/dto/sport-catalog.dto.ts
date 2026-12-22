@@ -41,6 +41,9 @@ import {
   SportLeagueIssueType,
   SportLeagueNoun,
   SportLeagueSyncAction,
+  SportLeagueSetupAction,
+  SportLeagueSetupCheckKey,
+  SportLeagueSetupCheckState,
   SportLeagueSyncHealth,
   SportLeagueSyncMode,
   SportLeagueSyncOffReason,
@@ -352,6 +355,20 @@ export const SportLeagueSyncListResponseSchema = z.object({
   syncs: z.array(SportLeagueSyncDtoSchema).describe('One per sync kind, always all three: EVENTS, FIELD, SCORES.'),
 }).describe('A sport league\'s syncs.');
 export type SportLeagueSyncListResponse = z.infer<typeof SportLeagueSyncListResponseSchema>;
+
+const SportLeagueSetupCheckDtoSchema = z.object({
+  key: z.enum(SportLeagueSetupCheckKey).describe('The check. The web words it.'),
+  state: z.enum(SportLeagueSetupCheckState).describe('Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check\'s home that needs action (OPEN, ERROR or WARNING, as listProviderSyncFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count.'),
+  action: z.enum(SportLeagueSetupAction).nullable().describe('The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Once switched on, the action is the one the kind of the check\'s finding (findingId) names: ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates, OPEN_FINDING for every other kind. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.'),
+  actionTargetId: z.uuid().nullable().describe('What the action is about: the sport league for SWITCH_ON, CHOOSE_SYNC_PROVIDER and ADD_SEASON, a Season slot for SET_SLOT_DATES, a finding for OPEN_FINDING. Null with no action.'),
+  findingId: z.uuid().nullable().describe('The finding the check is, the earliest seen of its open findings needing action across its kinds (`getProviderSyncFinding`); null before switch-on and while none is open.'),
+  failingCount: z.number().int().min(0).describe('How many things it fails on: once switched on, its open findings needing action, each also counted in the league\'s Issues number; before switch-on, the slots needing dates for SLOTS_DATED and 1 for any other failing check. 0 while it passes or is not checked.'),
+}).describe('One of a sport league\'s setup checks.');
+
+const SportLeagueSetupCheckListResponseSchema = z.object({
+  checks: z.array(SportLeagueSetupCheckDtoSchema).describe('Every setup check, always all six, in check order.'),
+}).describe('A sport league\'s setup checks (#3303).');
+export type SportLeagueSetupCheckListResponse = z.infer<typeof SportLeagueSetupCheckListResponseSchema>;
 
 export const SportLeagueEventOverviewDtoSchema = z.object({
   id: z.uuid(),
@@ -735,6 +752,7 @@ export type SportEventOverviewResponse = z.infer<typeof SportEventOverviewRespon
 
 // --- Published contract (#192) -------------------------------------------------
 registerSchema('SportDto', SportDtoSchema);
+registerSchema('SportLeagueSetupCheckListResponse', SportLeagueSetupCheckListResponseSchema);
 registerSchema('SportListResponse', SportListResponseSchema);
 registerSchema('SportLeagueProviderMappingDto', SportLeagueProviderMappingDtoSchema);
 registerSchema('SportLeagueDto', SportLeagueDtoSchema);

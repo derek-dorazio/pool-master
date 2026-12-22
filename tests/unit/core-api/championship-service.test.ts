@@ -8,6 +8,7 @@ import {
   ContestType,
   TeamIconKey,
   type Squad,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { InMemoryChampionship } from '../../support/in-memory-championship';
@@ -25,7 +26,7 @@ function squad(id: string, name: string, overrides: Partial<Squad> = {}): Squad 
     createdBy: 'user-1',
     name,
     iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-    isActive: true,
+    status: SquadStatus.ACTIVE,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -263,7 +264,7 @@ describe('ChampionshipService (#863)', () => {
   });
 
   it('shows every active squad at 0 in a year with nothing counted, an inactive squad only once it placed, and nothing to go in a past year', async () => {
-    const retired = squad('retired', 'Albatross', { isActive: false });
+    const retired = squad('retired', 'Albatross', { status: SquadStatus.INACTIVE });
     const { finishes, service, settle } = build([EAGLES, retired]);
     finishes.unfinishedContests.set(2026, 3);
     finishes.closedYears.add(2025);
