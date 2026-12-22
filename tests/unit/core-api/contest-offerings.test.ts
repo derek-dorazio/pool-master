@@ -241,6 +241,24 @@ describe('offeringsOf', () => {
       ['first', 'event-2'],
     ]);
   });
+  it('lists one template\'s offerings on slots that start together in their play order, however the slots were read (#3600)', () => {
+    // A playoff event's test slots all start at the event's start, so only play order tells them apart.
+    const playoffs = { sportLeagueCompetitionId: 'playoffs', competitionCode: 'PLAYOFFS', phase: LeaguePhase.POSTSEASON };
+    const divisional = definition('divisional', { ...playoffs, name: 'Divisional', slotKind: SlotKind.QUARTERFINAL });
+    const conference = definition('conference', { ...playoffs, name: 'Conference Championships', slotKind: SlotKind.SEMIFINAL });
+    const final = definition('final', { ...playoffs, name: 'Super Bowl', slotKind: SlotKind.FINAL });
+    const survivor = template('survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, [divisional, conference, final]);
+    const startsAt = new Date('2026-12-08T12:00:00.000Z');
+    const locksAt = new Date('2026-12-09T21:25:00.000Z');
+
+    const offerings = offeringsOf([survivor], [
+      seasonSlot(final, 'event-1', { startsAt, locksAt }),
+      seasonSlot(divisional, 'event-1', { startsAt, locksAt }),
+      seasonSlot(conference, 'event-1', { startsAt, locksAt }),
+    ], eventsOf(event('event-1', 7)), NO_TEAMS, NOW);
+
+    expect(offerings.map((offering) => offering.label)).toEqual(['Divisional to Super Bowl', 'Conference Championships to Super Bowl', 'Super Bowl']);
+  });
 });
 
 describe('an offering\'s teams', () => {
