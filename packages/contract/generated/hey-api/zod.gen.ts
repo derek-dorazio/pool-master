@@ -6369,13 +6369,18 @@ export const zRecordSportEventRoundMatchResultRequest = z.object({
 });
 
 /**
- * Both sides' score at the end of one period, as the scoreboard shows it. Neither may be below its score at an earlier period's end, or above its score at a later one's or its final score.
+ * One side's line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.
  */
-export const zRecordSportEventMatchPeriodScoreRequest = z.object({
-    sides: z.array(z.object({
-        sideNumber: z.int().gte(1).lte(2),
+export const zSaveGameSideLineRequest = z.object({
+    periodScores: z.array(z.object({
+        kind: z.enum(['REGULAR', 'OVERTIME']),
+        periodNumber: z.int().gte(1).lte(9007199254740991),
         score: z.int().gte(0).lte(9007199254740991)
-    })),
+    })).optional(),
+    final: z.object({
+        score: z.int().gte(0).lte(9007199254740991),
+        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+    }).optional(),
     note: z.string().min(1).max(500).nullable()
 });
 
@@ -7447,6 +7452,11 @@ export const zAdminOverrideValueDto = z.union([
         }))
     }),
     z.object({
+        fact: z.enum(['GAME_SIDE_SCORE']),
+        score: z.int().gte(0).lte(9007199254740991),
+        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+    }),
+    z.object({
         fact: z.enum(['FIELD_ROW_RANKING']),
         ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
     }),
@@ -7560,6 +7570,11 @@ export const zAdminOverrideConsequenceDto = z.union([
                 }))
             }),
             z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -7614,6 +7629,11 @@ export const zAdminOverrideConsequenceDto = z.union([
                 }))
             }),
             z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -7657,6 +7677,11 @@ export const zAdminOverrideConsequenceDto = z.union([
                 }))
             }),
             z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -7695,6 +7720,11 @@ export const zAdminOverrideConsequenceDto = z.union([
                     periodNumber: z.int().gte(1).lte(9007199254740991),
                     score: z.int().gte(0).lte(9007199254740991)
                 }))
+            }),
+            z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -7743,6 +7773,7 @@ export const zAdminOverrideDto = z.object({
     fact: z.enum([
         'GAME_KICKOFF',
         'GAME_PERIOD_SCORES',
+        'GAME_SIDE_SCORE',
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
@@ -7797,6 +7828,11 @@ export const zAdminOverrideDto = z.object({
             }))
         }),
         z.object({
+            fact: z.enum(['GAME_SIDE_SCORE']),
+            score: z.int().gte(0).lte(9007199254740991),
+            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -7835,6 +7871,11 @@ export const zAdminOverrideDto = z.object({
                 periodNumber: z.int().gte(1).lte(9007199254740991),
                 score: z.int().gte(0).lte(9007199254740991)
             }))
+        }),
+        z.object({
+            fact: z.enum(['GAME_SIDE_SCORE']),
+            score: z.int().gte(0).lte(9007199254740991),
+            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
         }),
         z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
@@ -7886,6 +7927,11 @@ export const zAdminOverrideDto = z.object({
             }))
         }),
         z.object({
+            fact: z.enum(['GAME_SIDE_SCORE']),
+            score: z.int().gte(0).lte(9007199254740991),
+            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -7932,6 +7978,11 @@ export const zAdminOverrideDto = z.object({
             }))
         }),
         z.object({
+            fact: z.enum(['GAME_SIDE_SCORE']),
+            score: z.int().gte(0).lte(9007199254740991),
+            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -7974,6 +8025,11 @@ export const zAdminOverrideDto = z.object({
                         periodNumber: z.int().gte(1).lte(9007199254740991),
                         score: z.int().gte(0).lte(9007199254740991)
                     }))
+                }),
+                z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8030,6 +8086,11 @@ export const zAdminOverrideDto = z.object({
                     }))
                 }),
                 z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -8073,6 +8134,11 @@ export const zAdminOverrideDto = z.object({
                     }))
                 }),
                 z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -8111,6 +8177,11 @@ export const zAdminOverrideDto = z.object({
                         periodNumber: z.int().gte(1).lte(9007199254740991),
                         score: z.int().gte(0).lte(9007199254740991)
                     }))
+                }),
+                z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8162,6 +8233,7 @@ export const zAdminOverrideResponse = z.object({
         fact: z.enum([
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
+            'GAME_SIDE_SCORE',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -8216,6 +8288,11 @@ export const zAdminOverrideResponse = z.object({
                 }))
             }),
             z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -8254,6 +8331,11 @@ export const zAdminOverrideResponse = z.object({
                     periodNumber: z.int().gte(1).lte(9007199254740991),
                     score: z.int().gte(0).lte(9007199254740991)
                 }))
+            }),
+            z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8305,6 +8387,11 @@ export const zAdminOverrideResponse = z.object({
                 }))
             }),
             z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -8351,6 +8438,11 @@ export const zAdminOverrideResponse = z.object({
                 }))
             }),
             z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -8393,6 +8485,11 @@ export const zAdminOverrideResponse = z.object({
                             periodNumber: z.int().gte(1).lte(9007199254740991),
                             score: z.int().gte(0).lte(9007199254740991)
                         }))
+                    }),
+                    z.object({
+                        fact: z.enum(['GAME_SIDE_SCORE']),
+                        score: z.int().gte(0).lte(9007199254740991),
+                        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                     }),
                     z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8449,6 +8546,11 @@ export const zAdminOverrideResponse = z.object({
                         }))
                     }),
                     z.object({
+                        fact: z.enum(['GAME_SIDE_SCORE']),
+                        score: z.int().gte(0).lte(9007199254740991),
+                        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                    }),
+                    z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
                         ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                     }),
@@ -8492,6 +8594,11 @@ export const zAdminOverrideResponse = z.object({
                         }))
                     }),
                     z.object({
+                        fact: z.enum(['GAME_SIDE_SCORE']),
+                        score: z.int().gte(0).lte(9007199254740991),
+                        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                    }),
+                    z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
                         ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                     }),
@@ -8530,6 +8637,11 @@ export const zAdminOverrideResponse = z.object({
                             periodNumber: z.int().gte(1).lte(9007199254740991),
                             score: z.int().gte(0).lte(9007199254740991)
                         }))
+                    }),
+                    z.object({
+                        fact: z.enum(['GAME_SIDE_SCORE']),
+                        score: z.int().gte(0).lte(9007199254740991),
+                        shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                     }),
                     z.object({
                         fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8581,6 +8693,7 @@ export const zStandingAdminOverrideDto = z.object({
     fact: z.enum([
         'GAME_KICKOFF',
         'GAME_PERIOD_SCORES',
+        'GAME_SIDE_SCORE',
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
@@ -8670,6 +8783,11 @@ export const zStandingAdminOverrideDto = z.object({
             }))
         }),
         z.object({
+            fact: z.enum(['GAME_SIDE_SCORE']),
+            score: z.int().gte(0).lte(9007199254740991),
+            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -8708,6 +8826,11 @@ export const zStandingAdminOverrideDto = z.object({
                 periodNumber: z.int().gte(1).lte(9007199254740991),
                 score: z.int().gte(0).lte(9007199254740991)
             }))
+        }),
+        z.object({
+            fact: z.enum(['GAME_SIDE_SCORE']),
+            score: z.int().gte(0).lte(9007199254740991),
+            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
         }),
         z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8751,6 +8874,11 @@ export const zStandingAdminOverrideDto = z.object({
             }))
         }),
         z.object({
+            fact: z.enum(['GAME_SIDE_SCORE']),
+            score: z.int().gte(0).lte(9007199254740991),
+            shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+        }),
+        z.object({
             fact: z.enum(['FIELD_ROW_RANKING']),
             ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
         }),
@@ -8785,6 +8913,7 @@ export const zStandingAdminOverridesResponse = z.object({
         fact: z.enum([
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
+            'GAME_SIDE_SCORE',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -8874,6 +9003,11 @@ export const zStandingAdminOverridesResponse = z.object({
                 }))
             }),
             z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+            }),
+            z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
                 ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
             }),
@@ -8912,6 +9046,11 @@ export const zStandingAdminOverridesResponse = z.object({
                     periodNumber: z.int().gte(1).lte(9007199254740991),
                     score: z.int().gte(0).lte(9007199254740991)
                 }))
+            }),
+            z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -8953,6 +9092,11 @@ export const zStandingAdminOverridesResponse = z.object({
                     periodNumber: z.int().gte(1).lte(9007199254740991),
                     score: z.int().gte(0).lte(9007199254740991)
                 }))
+            }),
+            z.object({
+                fact: z.enum(['GAME_SIDE_SCORE']),
+                score: z.int().gte(0).lte(9007199254740991),
+                shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
             }),
             z.object({
                 fact: z.enum(['FIELD_ROW_RANKING']),
@@ -9017,6 +9161,11 @@ export const zAdminOverrideActionResponse = z.object({
                     }))
                 }),
                 z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -9071,6 +9220,11 @@ export const zAdminOverrideActionResponse = z.object({
                     }))
                 }),
                 z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -9114,6 +9268,11 @@ export const zAdminOverrideActionResponse = z.object({
                     }))
                 }),
                 z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
+                }),
+                z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
                     ranking: z.int().gte(-9007199254740991).lte(9007199254740991)
                 }),
@@ -9152,6 +9311,11 @@ export const zAdminOverrideActionResponse = z.object({
                         periodNumber: z.int().gte(1).lte(9007199254740991),
                         score: z.int().gte(0).lte(9007199254740991)
                     }))
+                }),
+                z.object({
+                    fact: z.enum(['GAME_SIDE_SCORE']),
+                    score: z.int().gte(0).lte(9007199254740991),
+                    shootoutScore: z.int().gte(0).lte(9007199254740991).nullable()
                 }),
                 z.object({
                     fact: z.enum(['FIELD_ROW_RANKING']),
@@ -9381,6 +9545,7 @@ export const zSyncProviderChangeOverrideDto = z.object({
     fact: z.enum([
         'GAME_KICKOFF',
         'GAME_PERIOD_SCORES',
+        'GAME_SIDE_SCORE',
         'FIELD_ROW_RANKING',
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
@@ -9496,6 +9661,7 @@ export const zSyncProviderChangeDto = z.object({
         fact: z.enum([
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
+            'GAME_SIDE_SCORE',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -23048,6 +23214,7 @@ export const zProviderSyncFindingDto = z.object({
         fact: z.enum([
             'GAME_KICKOFF',
             'GAME_PERIOD_SCORES',
+            'GAME_SIDE_SCORE',
             'FIELD_ROW_RANKING',
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
@@ -23338,6 +23505,7 @@ export const zProviderSyncFindingListResponse = z.object({
             fact: z.enum([
                 'GAME_KICKOFF',
                 'GAME_PERIOD_SCORES',
+                'GAME_SIDE_SCORE',
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
@@ -23574,6 +23742,7 @@ export const zProviderSyncFindingResponse = z.object({
             fact: z.enum([
                 'GAME_KICKOFF',
                 'GAME_PERIOD_SCORES',
+                'GAME_SIDE_SCORE',
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
@@ -23877,6 +24046,7 @@ export const zSeasonSlotGamesDto = z.object({
             fact: z.enum([
                 'GAME_KICKOFF',
                 'GAME_PERIOD_SCORES',
+                'GAME_SIDE_SCORE',
                 'FIELD_ROW_RANKING',
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
@@ -24126,6 +24296,7 @@ export const zSeasonSlotGamesResponse = z.object({
                 fact: z.enum([
                     'GAME_KICKOFF',
                     'GAME_PERIOD_SCORES',
+                    'GAME_SIDE_SCORE',
                     'FIELD_ROW_RANKING',
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',

@@ -256,6 +256,8 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         // A single game's Game 1 is the match: it takes the result's status and completion time.
         await moveGameStatus(tx, [gameOne.gameId], matchStatusMoveTo(status), completedAt);
         await writeSideScores(tx, [{ sportEventRoundMatchId: id, gameId: gameOne.gameId, scores: gameOne.scores }]);
+        // What the write did to the standing overrides of the side scores it reached (#3284).
+        if (gameOne.enterableFacts !== null) await applyAdminOverrideSyncEffects(tx, gameOne.enterableFacts.overrideEffects, gameOne.enterableFacts.at);
       }
       for (const sideFill of sideFills) {
         // The same team written again keeps its time (10h.2d).
@@ -539,7 +541,7 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       await writeSideScores(tx, scores.map(({ id, sportEventRoundMatchId, sides }) => ({ sportEventRoundMatchId, gameId: id, scores: sides })));
       // Each Game's periods, with its score (#2476).
       await writePeriodScores(tx, periods);
-      // What the write did to the standing overrides of the kickoffs and periods it reached (#3281).
+      // What the write did to the standing overrides of the kickoffs, periods and scores it reached (#3281, #3284).
       if (enterableFacts !== null) await applyAdminOverrideSyncEffects(tx, overrideEffects, enterableFacts.at);
       if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
     });

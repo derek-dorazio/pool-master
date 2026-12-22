@@ -112,9 +112,10 @@ describe('a root admin\'s round and match saves refused (#2683)', () => {
       method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/result`, headers: rootAdmin.headers,
       payload: { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 24 }, { sideNumber: 2, score: 17 }] },
     });
+    // A side's line of the cancelled game (#3284).
     const period = await getApp().inject({
-      method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/1`, headers: rootAdmin.headers,
-      payload: { sides: [{ sideNumber: 1, score: 7 }, { sideNumber: 2, score: 3 }], note: null },
+      method: 'PUT', url: `/api/v1/events/${event.id}/games/${await gameOf(0)}/sides/1/line`, headers: rootAdmin.headers,
+      payload: { periodScores: [{ kind: 'REGULAR', periodNumber: 1, score: 7 }], note: null },
     });
     const tiebreaker = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: await gameOf(0) } });
 

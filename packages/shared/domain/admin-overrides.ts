@@ -17,13 +17,14 @@ type AdminOverrideSubjectKey = 'sportEventRoundMatchGameId' | 'sportEventRoundMa
 
 /**
  * Which of our rows each fact's override is keyed by: a kickoff by its Game, a side's period
- * scores by that side's result in the Game, a field row's ranking, seed, odds and status by the
+ * scores and its final score by that side's result in the Game, a field row's ranking, seed, odds and status by the
  * field row. The subject follows from the fact and is never chosen by a caller. The database holds
  * the same pairing by check constraints, and a data integration test holds this table against them.
  */
 export const ADMIN_OVERRIDE_FACT_SUBJECTS = {
   [AdminOverrideFact.GAME_KICKOFF]: AdminOverrideSubject.GAME,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: AdminOverrideSubject.GAME_SIDE,
+  [AdminOverrideFact.GAME_SIDE_SCORE]: AdminOverrideSubject.GAME_SIDE,
   [AdminOverrideFact.FIELD_ROW_RANKING]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_SEED]: AdminOverrideSubject.FIELD_ROW,
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: AdminOverrideSubject.FIELD_ROW,
@@ -52,6 +53,7 @@ export function adminOverrideKeyOf(override: { fact: AdminOverrideFact; subjectI
   switch (override.fact) {
     case AdminOverrideFact.GAME_KICKOFF: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.GAME_PERIOD_SCORES: return { fact: override.fact, subjectId: override.subjectId };
+    case AdminOverrideFact.GAME_SIDE_SCORE: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_RANKING: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_SEED: return { fact: override.fact, subjectId: override.subjectId };
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return { fact: override.fact, subjectId: override.subjectId };
@@ -83,7 +85,7 @@ export interface StandingAdminOverride {
   fact: AdminOverrideFact;
   kind: AdminOverrideKind;
   status: Exclude<AdminOverrideStatus, typeof AdminOverrideStatus.CLOSED>;
-  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores, the field row for a field row's facts. */
+  /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts. */
   subjectId: string;
   /** Where its value is: the ids of its subject a sync batch groups by and a reader links out by. */
   where: AdminOverrideLocation;

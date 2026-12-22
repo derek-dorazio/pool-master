@@ -39,7 +39,7 @@
  */
 
 import { z } from 'zod';
-import { describeMatchPlace, getSportDefinition, isAtPlace, playsKnockoutRounds, type SlotKind, SportStat, LEAGUE_PLAY_BY_SCORING_FAMILY, MatchFormat, ProviderCode, HomeAway, MatchEnding, ParticipantType, GameSideStatus, ScoringFamily, type Sport, SUPPORTED_SPORTS, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
+import { describeMatchPlace, getSportDefinition, isAtPlace, playsKnockoutRounds, type SlotKind, SportStat, LEAGUE_PLAY_BY_SCORING_FAMILY, MatchFormat, ProviderCode, HomeAway, MatchEnding, ParticipantType, PeriodKind, GameSideStatus, ScoringFamily, type Sport, SUPPORTED_SPORTS, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
 import { findBracketProblems, formsNoBracket } from '../../src/modules/events/sport-event-bracket-service';
 import { placesFormFinishingOrder } from '../../src/modules/scoring-families/finish-position/race-order';
 
@@ -378,6 +378,23 @@ export const TEST_SEED_CONTENTS: readonly SportDataContent[] = [
 export const TEST_EVENT_NAME_PREFIX = 'Test- ';
 
 /** Whether a stored or file event's name marks it as a test seed's. */
+/**
+ * Each side's own points in each period the file gives (#3284): its scores at the end of each
+ * period taken apart, what a root admin's side's line sends for that side's Game 1. The last
+ * period, which the file leaves to the result, is not among them.
+ */
+export function sidePeriodLines(match: SportDataMatch): { sideNumber: number; periodScores: { kind: typeof PeriodKind.REGULAR; periodNumber: number; score: number }[] }[] {
+  const ends = match.periodScores ?? [];
+  if (ends.length === 0) return [];
+  return match.sides.map(({ sideNumber }) => ({
+    sideNumber,
+    periodScores: ends.map((end, index) => {
+      const at = (each: typeof end | undefined) => each?.sides.find((side) => side.sideNumber === sideNumber)?.score ?? 0;
+      return { kind: PeriodKind.REGULAR, periodNumber: end.periodNumber, score: at(end) - (index === 0 ? 0 : at(ends[index - 1])) };
+    }),
+  }));
+}
+
 export function isTestEventName(name: string): boolean {
   return name.startsWith(TEST_EVENT_NAME_PREFIX);
 }

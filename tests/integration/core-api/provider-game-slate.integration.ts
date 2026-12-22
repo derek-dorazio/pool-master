@@ -27,6 +27,7 @@ import { dateSyncedSlot } from '../../support/test-slots';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
+import { FED_FACTS } from '../../support/fed-facts';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406). */
 let PROVIDER_ROW_ID: string;
@@ -673,7 +674,7 @@ describe('Provider game slate (#1728)', () => {
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winnerSide] of [[1, 'HOME'], [2, 'AWAY'], [3, 'HOME']] as const) {
       const winner = sideNumberOfMatchSide(winnerSide);
-      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
+      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
     }
     const divisionalKickoff = new Date(KICKOFF.getTime() + WEEK);
     await expect(providerGames.syncGames({
@@ -745,7 +746,7 @@ describe('Provider game slate (#1728)', () => {
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winnerSide] of [[1, 'AWAY'], [2, 'HOME']] as const) {
       const winner = sideNumberOfMatchSide(winnerSide);
-      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) });
+      await testMatchResults(prisma).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
     }
     const finalKickoff = new Date(KICKOFF.getTime() + 14 * 24 * HOUR);
     const game = (id: string, place: number, home: string, away: string, at: Date): ProviderScheduledGame => ({
@@ -1076,7 +1077,7 @@ describe('Provider game slate (#1728)', () => {
       // The event is released and its semifinals played: seeds 1 and 3 take the final's sides, and the feed names them, an hour later.
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.IN_PROGRESS } });
       for (const matchNumber of [1, 2]) {
-        await testMatchResults(getPrisma()).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] });
+        await testMatchResults(getPrisma()).recordResult(event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 1 }, { sideNumber: 2, score: 0 }] }, FED_FACTS);
       }
       expect((await finalOf(event.id)).sides.map((side) => side.sportEventParticipantId)).toEqual([row.get(1), row.get(3)]);
       const moved = new Date(FINAL_KICKOFF.getTime() + HOUR);

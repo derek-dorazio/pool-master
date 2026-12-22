@@ -18,7 +18,7 @@ import {
   getContestConfiguration,
   openContest,
   updateContestConfiguration,
-  recordEventMatchPeriodScore,
+  saveGameSideLine,
   recordEventMatchResult,
   listEventSquaresGames,
 } from '@poolmaster/contract/sdk';
@@ -33,7 +33,7 @@ import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { EVERY_GAME_PLAYED, oneEventOf, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
-import { periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
+import { resultBody, sideLinesOf, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
 import { deleteRunParticipants } from './season-seats';
 import { MatchSide } from '../support/match-sides';
@@ -238,8 +238,11 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect((await setEventSlotsStatus(a, event.id, 'IN_PROGRESS')).response?.status).toBe(200);
     // The Super Bowl kicks off: its lock passes, which closes the board's cutoff (#3078).
     await passMatchKickoff(getFunctionalPrisma(), event.id, superBowl.id);
-    for (const { periodNumber, ...score } of quarters) {
-      expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: { eventId: event.id, ...SUPER_BOWL, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);
+    // Each quarter goes in as both sides' lines through it, as a root admin keeps the scoreboard (#3284).
+    for (let through = 1; through <= quarters.length; through += 1) {
+      for (const { sideNumber, body } of sideLinesOf(quarters.slice(0, through))) {
+        expect((await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: event.id, gameId: superBowlGameId, sideNumber }, body })).response?.status).toBe(200);
+      }
     }
     // Past each cutoff, a new contest is refused with that cutoff's own code (#1990): squares on the
     // kicked-off game, and any other contest on the event under way.
@@ -360,13 +363,17 @@ describe('SDK Functional: squares on each league\'s final, scored at the end of 
       expect((await setEventSlotsStatus(a, final.sportEventId, 'IN_PROGRESS')).response?.status).toBe(200);
       // The final tips off: its lock passes, and the board goes live with its first period score (#3078).
       await passMatchKickoff(getFunctionalPrisma(), final.sportEventId, final.id);
+      const finalGameId = expectDefined(final.games[0], 'the final\'s Game').id;
+      const ends: { homeScore: number; awayScore: number }[] = [];
       for (let periodNumber = 1; periodNumber < count; periodNumber += 1) {
-        const score = { homeScore: 10 * periodNumber + homeFor(periodNumber), awayScore: 10 * periodNumber + awayFor(0) };
-        expect((await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: { eventId: final.sportEventId, ...finalPlace, periodNumber }, body: periodBody(score) })).response?.status).toBe(200);
+        ends.push({ homeScore: 10 * periodNumber + homeFor(periodNumber), awayScore: 10 * periodNumber + awayFor(0) });
+        for (const { sideNumber, body } of sideLinesOf(ends)) {
+          expect((await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: final.sportEventId, gameId: finalGameId, sideNumber }, body })).response?.status).toBe(200);
+        }
       }
-      // The last period's score is the final result, never a period score of its own.
+      // A period past the game's own count is refused.
       expectFunctionalError(
-        await recordEventMatchPeriodScore({ throwOnError: false, client: a, path: { eventId: final.sportEventId, ...finalPlace, periodNumber: count }, body: periodBody({ homeScore: 90, awayScore: 90 }) }),
+        await saveGameSideLine({ throwOnError: false, client: a, path: { eventId: final.sportEventId, gameId: finalGameId, sideNumber: 1 }, body: { periodScores: [{ kind: 'REGULAR', periodNumber: count + 1, score: 1 }], note: null } }),
         { status: 422, code: 'MATCH_PERIOD_INVALID' },
       );
       expect((await recordEventMatchResult({

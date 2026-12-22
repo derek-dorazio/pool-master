@@ -1,22 +1,23 @@
 /**
  * Where each fact a root admin may override lives, for the override actions (#3281, #3286): each
  * fact's value read from its owner's rows and written through the fact's own owner writer, the one
- * the admin's entry uses. A kickoff through `writeAdminGameKickoff`, a side's period scores through
- * the match results' one-side write, a field row's ranking, seed, odds and status through the
+ * the admin's entry uses. A kickoff through `writeAdminGameKickoff`, a side's period scores and its
+ * final score through the match results' one-side writes, a field row's ranking, seed, odds and status through the
  * field's hand writes. Built once, in the events assembly.
  */
 import type { SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, PeriodKind, ProviderSyncKind, type AdminOverrideRecord, type AdminOverrideSubject, type GamePeriodScore, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import type { AdminOverrideAt, AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
+import { sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresSettledSlot'>;
+  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresSettledSlot' | 'saveSideFinal' | 'sideFinalSettledSlot'>;
   /** A field row's facts are read from its row, many in one read. */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   /** And written through the field's hand writes. */
@@ -50,12 +51,6 @@ async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactAcce
     if (found === undefined) throw new Error(`Override ${override.id} names Game ${override.where.gameId}, which sport event ${override.where.sportEventId} does not hold.`);
     return { override, ...found };
   });
-}
-
-/** The periods of play of a side as the Game holds them, its shoot-out not being one; none played is no value. */
-function sidePeriodScoresOf(game: SportEventRoundMatchGame, sideNumber: number): GamePeriodScore[] | null {
-  const played = (game.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
-  return played.length === 0 ? null : played;
 }
 
 /** An override of a field row's fact. */
@@ -115,8 +110,19 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       },
       readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override.where.sideNumber)] as const)),
       write: async ({ where }, periods, source) => {
-        // The side's periods of play as a whole; its shoot-out is the result's own, and the write keeps it.
+        // The side's periods of play as a whole; its shoot-out is the final's, and the write keeps it.
         await deps.results.saveSidePeriodScores(where.sportEventId, where.gameId, where.sideNumber, periods ?? [], source);
+      },
+      syncKinds: [ProviderSyncKind.SCORES],
+    },
+    [AdminOverrideFact.GAME_SIDE_SCORE]: {
+      read: async (override) => {
+        const { match, game } = await gameOf(deps, override);
+        return { value: sideFinalScoreOf(game, override.where.sideNumber), settledSlot: () => deps.results.sideFinalSettledSlot(match, game.id) };
+      },
+      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sideFinalScoreOf(game, override.where.sideNumber)] as const)),
+      write: async ({ where }, final, source) => {
+        await deps.results.saveSideFinal(where.sportEventId, where.gameId, where.sideNumber, final, source);
       },
       syncKinds: [ProviderSyncKind.SCORES],
     },

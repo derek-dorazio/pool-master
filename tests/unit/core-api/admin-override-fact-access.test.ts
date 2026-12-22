@@ -46,12 +46,12 @@ const SETTLED_SLOT: SlotStatusState = {
 };
 const SHOOTOUT: GamePeriodScore = { kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: 4 };
 
-/** The bracket with match 1 kicking off at `KICKOFF`, its Game 1's side 1 holding two quarters and a shoot-out, and a Game 2 with no kickoff. */
+/** The bracket with match 1 kicking off at `KICKOFF`, its Game 1's side 1 holding a final of 17, two quarters and a shoot-out, and a Game 2 with no kickoff. */
 function bracket(): SportEventRoundMatch[] {
   return eightTeamBracket(EVENT_ID).map((match) => {
     if (match.matchNumber !== 1 || match.roundNumber !== 1) return match;
     const first = expectDefined(gameNumbered(match, 1), 'game 1');
-    const played = { ...first, sideResults: first.sideResults.map((result) => (result.sideNumber === 1 ? { ...result, periodScores: [...QUARTERS, SHOOTOUT] } : { ...result, periodScores: [] })) };
+    const played = { ...first, sideResults: first.sideResults.map((result) => (result.sideNumber === 1 ? { ...result, score: 17, periodScores: [...QUARTERS, SHOOTOUT] } : { ...result, score: null, periodScores: [] })) };
     return { ...match, scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME, games: [played, { ...first, id: 'game-2', gameNumber: 2, scheduledDate: null, scheduledDatePrecision: null }] };
   });
 }
@@ -64,6 +64,8 @@ function setup() {
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const saveSidePeriodScores = jest.fn(async () => undefined);
   const sidePeriodScoresSettledSlot = jest.fn(async () => SETTLED_SLOT);
+  const saveSideFinal = jest.fn(async () => undefined);
+  const sideFinalSettledSlot = jest.fn(async () => null);
   const findBySportEvents = jest.fn(async (_ids: readonly string[]) => matches);
   const fieldRows: SportEventParticipant[] = [FIELD_ROW];
   const findByIds = jest.fn(async (ids: readonly string[]) => fieldRows.filter((row) => ids.includes(row.id)));
@@ -76,7 +78,7 @@ function setup() {
     matches: { findBySportEvent: async () => matches, findBySportEvents },
     bracket: { updateMatch },
     games: { applySync },
-    results: { saveSidePeriodScores, sidePeriodScoresSettledSlot },
+    results: { saveSidePeriodScores, sidePeriodScoresSettledSlot, saveSideFinal, sideFinalSettledSlot },
     domainEvents: testDomainEvents(),
     fieldRows: { findByIds },
     field: { writeNumberValue, writeStatus, requireEvent },
@@ -111,7 +113,7 @@ function setup() {
     ...base, fact, subjectId: sportEventParticipantId, ...overrides,
     where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: EVENT_ID, sportEventParticipantId },
   });
-  return { accesses, atGame, atSide, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresSettledSlot, findBySportEvents, findByIds, writeNumberValue, writeStatus, requireEvent, event };
+  return { accesses, atGame, atSide, atFieldRow, match, updateMatch, applySync, saveSidePeriodScores, sidePeriodScoresSettledSlot, saveSideFinal, sideFinalSettledSlot, findBySportEvents, findByIds, writeNumberValue, writeStatus, requireEvent, event };
 }
 
 describe('a Game\'s kickoff, for the override actions', () => {
@@ -251,5 +253,48 @@ describe('an Event Field row\'s ranking, seed, odds and status, for the override
     expect(writeStatus.mock.calls).toEqual([[event, FIELD_ROW.id, SportEventParticipantStatus.ACTIVE, ADMIN, AT]]);
     await expect(status.write(atFieldRow(AdminOverrideFact.FIELD_ROW_STATUS), null, ADMIN, AT)).rejects.toThrow(/override-1 of a field row's status was asked to clear it/);
     expect(status.syncKinds).toEqual([ProviderSyncKind.FIELD]);
+  });
+});
+
+describe('a side\'s final score, for the override actions (#3284)', () => {
+  it('reads the side\'s final with its shoot-out kicks apart, and null for a side with no score yet or a side the Game does not hold', async () => {
+    const { accesses, atSide } = setup();
+    const finals = accesses[AdminOverrideFact.GAME_SIDE_SCORE];
+    const at = (sideNumber: number) => atSide(sideNumber, { fact: AdminOverrideFact.GAME_SIDE_SCORE });
+
+    expect((await finals.read(at(1))).value).toEqual({ score: 17, shootoutScore: 4 });
+    expect((await finals.read(at(2))).value).toBeNull();
+    expect((await finals.read(at(9))).value).toBeNull();
+  });
+
+  it('reads many sides\' finals by override id in one read', async () => {
+    const { accesses, atSide, findBySportEvents } = setup();
+
+    const values = await accesses[AdminOverrideFact.GAME_SIDE_SCORE].readValues([atSide(1, { fact: AdminOverrideFact.GAME_SIDE_SCORE }), atSide(2, { fact: AdminOverrideFact.GAME_SIDE_SCORE, id: 'override-2' })]);
+
+    expect([...values]).toEqual([['override-1', { score: 17, shootoutScore: 4 }], ['override-2', null]]);
+    expect(findBySportEvents).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes the side\'s final through the match results\' one-side final write, null clearing it', async () => {
+    const { accesses, atSide, saveSideFinal } = setup();
+    const finals = accesses[AdminOverrideFact.GAME_SIDE_SCORE];
+    const one = atSide(1, { fact: AdminOverrideFact.GAME_SIDE_SCORE });
+
+    await finals.write(one, { score: 20, shootoutScore: null }, ADMIN, AT);
+    await finals.write(one, null, ADMIN, AT);
+
+    expect(saveSideFinal.mock.calls).toEqual([[EVENT_ID, one.where.gameId, 1, { score: 20, shootoutScore: null }, ADMIN], [EVENT_ID, one.where.gameId, 1, null, ADMIN]]);
+  });
+
+  it('asks the match results which settled slot the final\'s write leaves behind only when asked, and waits on the scores sync', async () => {
+    const { accesses, atSide, sideFinalSettledSlot, match } = setup();
+    const one = atSide(1, { fact: AdminOverrideFact.GAME_SIDE_SCORE });
+    const state = await accesses[AdminOverrideFact.GAME_SIDE_SCORE].read(one);
+    expect(sideFinalSettledSlot).not.toHaveBeenCalled();
+
+    await expect(state.settledSlot()).resolves.toBeNull();
+    expect(sideFinalSettledSlot).toHaveBeenCalledWith(match, one.where.gameId);
+    expect(accesses[AdminOverrideFact.GAME_SIDE_SCORE].syncKinds).toEqual([ProviderSyncKind.SCORES]);
   });
 });

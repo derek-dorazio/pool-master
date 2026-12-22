@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, gameScoreOf, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -29,11 +29,23 @@ export interface SidePeriodScore {
   score: number;
 }
 
+/**
+ * One side's final score in a Game, and the kicks it scored in the shoot-out that settled a level
+ * Game (null where none did): what the scoreboard shows for the side when the Game is over, and
+ * what its feed sends with it.
+ */
+export interface SideFinalScore {
+  score: number;
+  shootoutScore: number | null;
+}
+
 /** The value of each fact, as its writer and the decision function hold it. */
 export interface AdminOverrideFactValues {
   [AdminOverrideFact.GAME_KICKOFF]: StartWithPrecision;
   /** One side's whole set of period scores in one Game. */
   [AdminOverrideFact.GAME_PERIOD_SCORES]: readonly SidePeriodScore[];
+  /** One side's final score in one Game. */
+  [AdminOverrideFact.GAME_SIDE_SCORE]: SideFinalScore;
   /** A field row's ranking in its event (1 is best). */
   [AdminOverrideFact.FIELD_ROW_RANKING]: number;
   /** A field row's seed in its event. */
@@ -75,6 +87,9 @@ const storedKickoff = z.object({ at: z.coerce.date(), precision: z.enum(StartPre
  */
 const storedPeriodScores = z.array(z.object({ kind: z.enum(PeriodKind), periodNumber: z.coerce.number().int(), score: z.coerce.number().int() }));
 
+/** A side's final score as an override stores it; a number read back as text is the number, as for period scores. */
+const storedSideScore = z.object({ score: z.coerce.number().int(), shootoutScore: z.coerce.number().int().nullable() });
+
 /** A stored value read by its fact's schema, or the error that names the override holding it. */
 function readStored<Value>(schema: z.ZodType<Value>, fact: AdminOverrideFact, stored: AdminOverrideStoredValue, overrideId: string): Value {
   const read = schema.safeParse(stored);
@@ -102,6 +117,18 @@ const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   equal: (a, b) => JSON.stringify(canonicalPeriods(a)) === JSON.stringify(canonicalPeriods(b)),
   toStored: (value) => canonicalPeriods(value).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })),
   fromStored: (stored, overrideId) => canonicalPeriods(readStored(storedPeriodScores, AdminOverrideFact.GAME_PERIOD_SCORES, stored, overrideId)),
+};
+
+const sideScore: AdminOverrideFactPolicy<SideFinalScore> = {
+  policy: AdminOverridePolicy.CORRECT,
+  // The score sync writes a side's score in each Game, and a single game's final through its result.
+  syncKind: ProviderSyncKind.SCORES,
+  // Any score the feed states is the whole value.
+  isFull: () => true,
+  // The same score with the same shoot-out: a final with kicks is another value than one without.
+  equal: (a, b) => a.score === b.score && a.shootoutScore === b.shootoutScore,
+  toStored: (value) => ({ score: value.score, shootoutScore: value.shootoutScore }),
+  fromStored: (stored, overrideId) => readStored(storedSideScore, AdminOverrideFact.GAME_SIDE_SCORE, stored, overrideId),
 };
 
 /** A whole number as an override stores it; one read back as text (`"3"`) is the number. */
@@ -133,6 +160,7 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
 export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact]: AdminOverrideFactPolicy<AdminOverrideFactValues[Fact]> } = {
   [AdminOverrideFact.GAME_KICKOFF]: kickoff,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: periodScores,
+  [AdminOverrideFact.GAME_SIDE_SCORE]: sideScore,
   [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_RANKING, storedWholeNumber),
   [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_SEED, storedWholeNumber),
   // Odds are a decimal (two places): the number, never its spelling.
@@ -177,4 +205,16 @@ export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' |
   const actions = providerSyncFindingActions(finding);
   if (finding.adminOverride === null || ADMIN_OVERRIDE_FACT_POLICIES[finding.adminOverride.fact].policy === AdminOverridePolicy.CORRECT) return actions;
   return actions.filter((action) => action !== ProviderSyncFindingAction.PUT_VALUE_BACK);
+}
+
+/** A side's periods of play as the Game holds them, its shoot-out not being one; none played is no value. */
+export function sidePeriodScoresOf(game: Pick<SportEventRoundMatchGame, 'sideResults'>, sideNumber: number): SidePeriodScore[] | null {
+  const played = (game.sideResults.find((result) => result.sideNumber === sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
+  return played.length === 0 ? null : played;
+}
+
+/** A side's final score as the Game holds it, with its shoot-out kicks; none while it has no score. */
+export function sideFinalScoreOf(game: Pick<SportEventRoundMatchGame, 'sideResults'>, sideNumber: number): SideFinalScore | null {
+  const score = gameScoreOf(game, sideNumber);
+  return score === null ? null : { score, shootoutScore: shootoutScoreOf(game, sideNumber) };
 }

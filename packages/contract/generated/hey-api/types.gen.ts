@@ -7830,24 +7830,41 @@ export type RecordSportEventRoundMatchResultRequest = {
 };
 
 /**
- * Both sides' score at the end of one period, as the scoreboard shows it. Neither may be below its score at an earlier period's end, or above its score at a later one's or its final score.
+ * One side's line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.
  */
-export type RecordSportEventMatchPeriodScoreRequest = {
+export type SaveGameSideLineRequest = {
     /**
-     * Side 1 and side 2, once each.
+     * The side's whole set of periods of play: it replaces the periods stored for the side, an empty set clearing them. Left out keeps what is stored.
      */
-    sides: Array<{
+    periodScores?: Array<{
         /**
-         * The side: 1 or 2.
+         * REGULAR for a period of regulation, OVERTIME for one of overtime. A shoot-out goes with the final score.
          */
-        sideNumber: number;
+        kind: 'REGULAR' | 'OVERTIME';
         /**
-         * The side's score at the end of the period, earlier periods included.
+         * The period's number within its kind.
+         */
+        periodNumber: number;
+        /**
+         * The side's own points in that period, not a running total.
          */
         score: number;
     }>;
     /**
-     * Why the admin is entering the score. Required on a synced event, where the entry stands over the feed's periods; null on a test event.
+     * The side's final score. Left out keeps what is stored.
+     */
+    final?: {
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    };
+    /**
+     * Why the admin is entering the line. Required on a synced event, where each value sent stands over the feed's; null on a test event.
      */
     note: string | null;
 };
@@ -9750,6 +9767,16 @@ export type AdminOverrideValueDto = {
         score: number;
     }>;
 } | {
+    fact: 'GAME_SIDE_SCORE';
+    /**
+     * The side's final score in the Game.
+     */
+    score: number;
+    /**
+     * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+     */
+    shootoutScore: number | null;
+} | {
     fact: 'FIELD_ROW_RANKING';
     /**
      * The field row's ranking in its event (1 is best).
@@ -9961,6 +9988,16 @@ export type AdminOverrideConsequenceDto = {
             score: number;
         }>;
     } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10055,6 +10092,16 @@ export type AdminOverrideConsequenceDto = {
             score: number;
         }>;
     } | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10114,6 +10161,16 @@ export type AdminOverrideConsequenceDto = {
             score: number;
         }>;
     } | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10170,6 +10227,16 @@ export type AdminOverrideConsequenceDto = {
              */
             score: number;
         }>;
+    } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -10242,7 +10309,7 @@ export type AdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -10340,6 +10407,16 @@ export type AdminOverrideDto = {
             score: number;
         }>;
     } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10396,6 +10473,16 @@ export type AdminOverrideDto = {
              */
             score: number;
         }>;
+    } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -10471,6 +10558,16 @@ export type AdminOverrideDto = {
             score: number;
         }>;
     } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -10531,6 +10628,16 @@ export type AdminOverrideDto = {
              */
             score: number;
         }>;
+    } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -10597,6 +10704,16 @@ export type AdminOverrideDto = {
                  */
                 score: number;
             }>;
+        } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -10692,6 +10809,16 @@ export type AdminOverrideDto = {
                 score: number;
             }>;
         } | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -10751,6 +10878,16 @@ export type AdminOverrideDto = {
                 score: number;
             }>;
         } | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -10807,6 +10944,16 @@ export type AdminOverrideDto = {
                  */
                 score: number;
             }>;
+        } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -10888,7 +11035,7 @@ export type AdminOverrideResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -10986,6 +11133,16 @@ export type AdminOverrideResponse = {
                 score: number;
             }>;
         } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -11042,6 +11199,16 @@ export type AdminOverrideResponse = {
                  */
                 score: number;
             }>;
+        } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -11117,6 +11284,16 @@ export type AdminOverrideResponse = {
                 score: number;
             }>;
         } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -11177,6 +11354,16 @@ export type AdminOverrideResponse = {
                  */
                 score: number;
             }>;
+        } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -11243,6 +11430,16 @@ export type AdminOverrideResponse = {
                      */
                     score: number;
                 }>;
+            } | null | {
+                fact: 'GAME_SIDE_SCORE';
+                /**
+                 * The side's final score in the Game.
+                 */
+                score: number;
+                /**
+                 * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+                 */
+                shootoutScore: number | null;
             } | null | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
@@ -11338,6 +11535,16 @@ export type AdminOverrideResponse = {
                     score: number;
                 }>;
             } | {
+                fact: 'GAME_SIDE_SCORE';
+                /**
+                 * The side's final score in the Game.
+                 */
+                score: number;
+                /**
+                 * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+                 */
+                shootoutScore: number | null;
+            } | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
                  * The field row's ranking in its event (1 is best).
@@ -11397,6 +11604,16 @@ export type AdminOverrideResponse = {
                     score: number;
                 }>;
             } | {
+                fact: 'GAME_SIDE_SCORE';
+                /**
+                 * The side's final score in the Game.
+                 */
+                score: number;
+                /**
+                 * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+                 */
+                shootoutScore: number | null;
+            } | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
                  * The field row's ranking in its event (1 is best).
@@ -11453,6 +11670,16 @@ export type AdminOverrideResponse = {
                      */
                     score: number;
                 }>;
+            } | null | {
+                fact: 'GAME_SIDE_SCORE';
+                /**
+                 * The side's final score in the Game.
+                 */
+                score: number;
+                /**
+                 * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+                 */
+                shootoutScore: number | null;
             } | null | {
                 fact: 'FIELD_ROW_RANKING';
                 /**
@@ -11534,7 +11761,7 @@ export type StandingAdminOverrideDto = {
     /**
      * Which fact it overrides.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     /**
      * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
      */
@@ -11710,6 +11937,16 @@ export type StandingAdminOverrideDto = {
             score: number;
         }>;
     } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -11766,6 +12003,16 @@ export type StandingAdminOverrideDto = {
              */
             score: number;
         }>;
+    } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
     } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
@@ -11828,6 +12075,16 @@ export type StandingAdminOverrideDto = {
             score: number;
         }>;
     } | null | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | null | {
         fact: 'FIELD_ROW_RANKING';
         /**
          * The field row's ranking in its event (1 is best).
@@ -11877,7 +12134,7 @@ export type StandingAdminOverridesResponse = {
         /**
          * Which fact it overrides.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         /**
          * FILL where the feed had stated no full value when it was entered; CORRECTION where it had.
          */
@@ -12053,6 +12310,16 @@ export type StandingAdminOverridesResponse = {
                 score: number;
             }>;
         } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12109,6 +12376,16 @@ export type StandingAdminOverridesResponse = {
                  */
                 score: number;
             }>;
+        } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -12170,6 +12447,16 @@ export type StandingAdminOverridesResponse = {
                  */
                 score: number;
             }>;
+        } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -12270,6 +12557,16 @@ export type AdminOverrideActionResponse = {
                 score: number;
             }>;
         } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12364,6 +12661,16 @@ export type AdminOverrideActionResponse = {
                 score: number;
             }>;
         } | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12423,6 +12730,16 @@ export type AdminOverrideActionResponse = {
                 score: number;
             }>;
         } | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | {
             fact: 'FIELD_ROW_RANKING';
             /**
              * The field row's ranking in its event (1 is best).
@@ -12479,6 +12796,16 @@ export type AdminOverrideActionResponse = {
                  */
                 score: number;
             }>;
+        } | null | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
         } | null | {
             fact: 'FIELD_ROW_RANKING';
             /**
@@ -12852,7 +13179,7 @@ export type SyncProviderChangeOverrideDto = {
     /**
      * The fact it holds; a sync the change moves writes it.
      */
-    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+    fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     /**
      * Where the override's value is, by the kind of row it is keyed by.
      */
@@ -13049,7 +13376,7 @@ export type SyncProviderChangeDto = {
         /**
          * The fact it holds; a sync the change moves writes it.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         /**
          * Where the override's value is, by the kind of row it is keyed by.
          */
@@ -39566,7 +39893,7 @@ export type ProviderSyncFindingDto = {
         /**
          * Which fact the override is of.
          */
-        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+        fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
     } | null;
     /**
      * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -39842,7 +40169,7 @@ export type ProviderSyncFindingListResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -40053,7 +40380,7 @@ export type ProviderSyncFindingResponse = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -40411,7 +40738,7 @@ export type SeasonSlotGamesDto = {
             /**
              * Which fact the override is of.
              */
-            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+            fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
         } | null;
         /**
          * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -40677,7 +41004,7 @@ export type SeasonSlotGamesResponse = {
                 /**
                  * Which fact the override is of.
                  */
-                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
+                fact: 'GAME_KICKOFF' | 'GAME_PERIOD_SCORES' | 'GAME_SIDE_SCORE' | 'FIELD_ROW_RANKING' | 'FIELD_ROW_SEED' | 'FIELD_ROW_ODDS_TO_WIN' | 'FIELD_ROW_STATUS';
             } | null;
             /**
              * The competition it is about: the one whose seed load found a SEED_GROUP_UNMAPPED value, since a value may be a group of each of two competitions of a league; null for every other kind.
@@ -59270,19 +59597,18 @@ export type WriteTestSeriesGameResponses = {
 
 export type WriteTestSeriesGameResponse = WriteTestSeriesGameResponses[keyof WriteTestSeriesGameResponses];
 
-export type RecordEventMatchPeriodScoreData = {
-    body: RecordSportEventMatchPeriodScoreRequest;
+export type SaveGameSideLineData = {
+    body: SaveGameSideLineRequest;
     path: {
         eventId: string;
-        roundNumber: number;
-        matchNumber: number;
-        periodNumber: number;
+        gameId: string;
+        sideNumber: number;
     };
     query?: never;
-    url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/periods/{periodNumber}';
+    url: '/api/v1/events/{eventId}/games/{gameId}/sides/{sideNumber}/line';
 };
 
-export type RecordEventMatchPeriodScoreErrors = {
+export type SaveGameSideLineErrors = {
     /**
      * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
      */
@@ -59313,16 +59639,16 @@ export type RecordEventMatchPeriodScoreErrors = {
     429: ErrorEnvelope;
 };
 
-export type RecordEventMatchPeriodScoreError = RecordEventMatchPeriodScoreErrors[keyof RecordEventMatchPeriodScoreErrors];
+export type SaveGameSideLineError = SaveGameSideLineErrors[keyof SaveGameSideLineErrors];
 
-export type RecordEventMatchPeriodScoreResponses = {
+export type SaveGameSideLineResponses = {
     /**
      * An event's bracket.
      */
     200: SportEventBracketResponse;
 };
 
-export type RecordEventMatchPeriodScoreResponse = RecordEventMatchPeriodScoreResponses[keyof RecordEventMatchPeriodScoreResponses];
+export type SaveGameSideLineResponse = SaveGameSideLineResponses[keyof SaveGameSideLineResponses];
 
 export type EnterGameKickoffData = {
     body: EnterGameKickoffRequest;

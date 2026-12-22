@@ -35,6 +35,11 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     periods: z.array(AdminOverridePeriodSchema.extend({ score: z.number().int().min(0).describe('The side\'s points in the period.') })).describe('The side\'s points in each period, in the order played.'),
   }).describe('One side\'s whole set of period scores in a Game.'),
   z.object({
+    fact: z.literal(AdminOverrideFact.GAME_SIDE_SCORE),
+    score: z.number().int().min(0).describe('The side\'s final score in the Game.'),
+    shootoutScore: z.number().int().min(0).nullable().describe('The kicks the side scored in the shoot-out that settled a level Game; null where none did.'),
+  }).describe('One side\'s final score in a Game.'),
+  z.object({
     fact: z.literal(AdminOverrideFact.FIELD_ROW_RANKING),
     ranking: z.number().int().describe('The field row\'s ranking in its event (1 is best).'),
   }).describe('A field row\'s ranking.'),

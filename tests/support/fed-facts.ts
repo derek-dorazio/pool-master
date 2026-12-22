@@ -1,5 +1,5 @@
 /**
- * A feed's write of a Game's kickoff or periods that reaches no admin override (#3281): what a
+ * A feed's write of a Game's kickoff, periods or scores that reaches no admin override (#3281, #3284): what a
  * test hands `applySync` when it writes a Game as a sync would and no override is in play.
  */
 import type { AdminFieldFactsWrite, FedFieldFactsWrite } from '@poolmaster/shared/db';
@@ -14,7 +14,7 @@ export const TEST_DATA_SOURCE = { kind: 'TEST_DATA', userId: '00000000-0000-4000
 /** A root admin's entry on a synced Game, with its note. */
 export const ADMIN_SOURCE = { kind: 'ADMIN', userId: '00000000-0000-4000-8000-00000000a001', note: 'The league corrected the scoreboard.' } as const satisfies FactSource;
 
-export const FED_FACTS: EnterableFactsWrite = {
+export const FED_FACTS: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }> = {
   source: FEED_SOURCE,
   at: new Date('2027-01-01T00:00:00.000Z'),
   overrideEffects: [],

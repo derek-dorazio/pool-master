@@ -47,17 +47,23 @@ describe('the writers of a Game\'s kickoff and period scores', () => {
     expect([edit, patch, keepsKickoff]).toHaveLength(3);
   });
 
-  it('refuse at compile time a period score write that names no source, in the repository and in the result service', () => {
+  it('refuse at compile time a period score, final score or result write that names no source, in the repository and in the result service', () => {
     const repositoryWrite = (matches: Pick<SportEventRoundMatchRepository, 'saveGamePeriodScores'>) =>
       // @ts-expect-error The repository's write with no source.
       matches.saveGamePeriodScores(PERIODS[0]);
-    const serviceEntry = (results: Pick<MatchResultService, 'recordPeriodScore'>) =>
-      // @ts-expect-error One period's entry with no source.
-      results.recordPeriodScore('event', { roundNumber: 1, matchNumber: 1 }, 1, [{ sideNumber: 1, score: 7 }]);
+    const serviceEntry = (results: Pick<MatchResultService, 'saveSideLine'>) =>
+      // @ts-expect-error A side's line with no source.
+      results.saveSideLine('event', 'game', 1, { periodScores: [] });
     const sideWrite = (results: Pick<MatchResultService, 'saveSidePeriodScores'>) =>
       // @ts-expect-error A side's whole set with no source.
       results.saveSidePeriodScores('event', 'game', 1, []);
-    expect([repositoryWrite, serviceEntry, sideWrite].map((each) => each.length)).toEqual([1, 1, 1]);
+    const finalWrite = (results: Pick<MatchResultService, 'saveSideFinal'>) =>
+      // @ts-expect-error A side's final score with no source.
+      results.saveSideFinal('event', 'game', 1, null);
+    const enteredResult = (results: Pick<MatchResultService, 'enterResult'>) =>
+      // @ts-expect-error A result entered by hand with no source.
+      results.enterResult('event', { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 1, sides: [] });
+    expect([repositoryWrite, serviceEntry, sideWrite, finalWrite, enteredResult].map((each) => each.length)).toEqual([1, 1, 1, 1, 1]);
   });
 
   it('refuse at compile time a field save that writes a row\'s ranking, seed, odds or status and names no source, and a field sync\'s write that names none (#3286)', () => {

@@ -108,9 +108,14 @@ export interface MatchResultWrite {
   outcomes: readonly { sideNumber: number; outcome: MatchSideOutcome }[];
   /**
    * Game 1's side scores in a single-game match, whose Game 1 takes the match's status and
-   * completion time with them; null leaves the match's Games as they are (a series, a cancellation).
+   * completion time with them; null leaves the match's Games as they are (a series). Each side's
+   * score is a fact a root admin may also enter (#3284), so scores are written only with who
+   * writes them; a cancellation writes none, so names no source.
    */
-  gameOne: { gameId: string; scores: readonly GameSideScoreWrite[] } | null;
+  gameOne:
+    | { gameId: string; scores: readonly GameSideScoreWrite[]; enterableFacts: EnterableFactsWrite }
+    | { gameId: string; scores: readonly []; enterableFacts: null }
+    | null;
 }
 
 /**
@@ -263,11 +268,15 @@ interface SportEventRoundMatchGameSyncBase {
   created: readonly SportEventRoundMatchGameCreate[];
   mapped: readonly { sportEventRoundMatchGameId: string; externalId: string }[];
   moved: readonly { id: string; movedToGameId: string }[];
-  scores: readonly SportEventRoundMatchGameScoreWrite[];
 }
 
-/** A Game write's kickoffs and periods, the two facts a root admin may also enter (#3281), with who writes them. */
+/**
+ * A Game write's kickoffs, periods and side scores, the facts a root admin may also enter (#3281,
+ * #3284), with who writes them.
+ */
 interface SourcedGameFacts {
+  /** Each Game's status and each side's score in it (a side's score is a fact an admin may correct). */
+  scores: readonly SportEventRoundMatchGameScoreWrite[];
   /** A series' later Games whose kickoff the write set or moved (#2773): each with its new one. */
   rescheduled: readonly ({ id: string } & ({ scheduledDate: Date; scheduledDatePrecision: StartPrecision } | { scheduledDate: null; scheduledDatePrecision: null }))[];
   /**
@@ -279,8 +288,9 @@ interface SourcedGameFacts {
   enterableFacts: EnterableFactsWrite;
 }
 
-/** A Game write that touches neither fact: it names no kickoff and no periods, so it names no source. */
+/** A Game write that touches none of those facts: it names no kickoff, no periods and no score, so it names no source. */
 interface NoEnterableGameFacts {
+  scores: readonly [];
   rescheduled: readonly [];
   periods: readonly [];
   enterableFacts: null;
@@ -288,7 +298,7 @@ interface NoEnterableGameFacts {
 
 /**
  * One Game write: what every one carries, and either the enterable facts with their source or
- * none of them. A write of a kickoff or of periods that does not say who writes it does not compile.
+ * none of them. A write of a kickoff, of periods or of a score that does not say who writes it does not compile.
  */
 export type SportEventRoundMatchGameSync = SportEventRoundMatchGameSyncBase & (SourcedGameFacts | NoEnterableGameFacts);
 

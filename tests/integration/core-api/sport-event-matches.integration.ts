@@ -157,6 +157,7 @@ function resultOf(match: SportEventRoundMatch, { status = MatchStatus.COMPLETED,
     gameOne: scores === null ? null : {
       gameId: gameOneOf(match).id,
       scores: scores.map((score, index) => ({ sideNumber: index + 1, score, shootoutScore: shootout?.[index] ?? null })),
+      enterableFacts: FED_FACTS,
     },
   };
 }
