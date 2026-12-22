@@ -287,11 +287,6 @@ export class CupService {
     return seasons.map((championshipYear) => ({ championshipYear, cups: views.filter((view) => view.cup.championshipYear === championshipYear) }));
   }
 
-  /** The seasons the league has a cup in, newest first: the Championships year picker's cup years. */
-  async listChampionshipYears(leagueId: string): Promise<number[]> {
-    return this.deps.cups.findChampionshipYears(leagueId);
-  }
-
   /** One squad's points in one of the league's cups, counted contest by counted contest. */
   async getSquadPoints(leagueId: string, cupId: string, squadId: string): Promise<CupSquadPointsView> {
     const cup = await this.requireLeagueCup(leagueId, cupId);

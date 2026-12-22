@@ -234,7 +234,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     restoreEmail: unexercised('UserRepository.restoreEmail'),
     lockForSessionChange: unexercised('UserRepository.lockForSessionChange'),
     lockActiveRootAdmins: unexercised('UserRepository.lockActiveRootAdmins'),
-    countDeleteDependencies: unexercised('UserRepository.countDeleteDependencies'),
+    holdForDelete: unexercised('UserRepository.holdForDelete'),
     deleteUserCascade: unexercised('UserRepository.deleteUserCascade'),
   };
 
