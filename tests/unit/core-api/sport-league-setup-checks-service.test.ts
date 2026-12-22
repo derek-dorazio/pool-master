@@ -5,6 +5,7 @@
  */
 import { expect, jest } from '@jest/globals';
 import {
+  ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   ProviderSyncFindingKind,
   ProviderSyncKind,
   setupCheckFindingKinds,
@@ -77,8 +78,8 @@ describe('SportLeagueSetupChecksService.listSetupChecks', () => {
 
     const checks = await service.listSetupChecks(league.id);
 
-    expect(findOpenOfLeagueKinds).toHaveBeenCalledWith(league.id, setupCheckFindingKinds());
+    expect(findOpenOfLeagueKinds).toHaveBeenCalledWith(league.id, setupCheckFindingKinds(), ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
     expect(readSeasons).not.toHaveBeenCalled();
-    expect(checks?.find((check) => check.key === SportLeagueSetupCheckKey.SEASON_KNOWN)).toMatchObject({ state: SportLeagueSetupCheckState.FAILING, findingId: 'finding-1', findingCount: 2 });
+    expect(checks?.find((check) => check.key === SportLeagueSetupCheckKey.SEASON_KNOWN)).toMatchObject({ state: SportLeagueSetupCheckState.FAILING, findingId: 'finding-1', failingCount: 2 });
   });
 });

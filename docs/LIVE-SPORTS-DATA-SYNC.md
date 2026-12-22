@@ -1040,15 +1040,18 @@ posted start, so the same check watches the starts themselves, under the same ru
   resolves it once nothing holds it.
 
 **A league's setup checks (#3303).** `GET /sport-leagues/{id}/setup-checks` (root admin) lists six
-checks in one order: switched on, a provider for every sync, current Season known, slots matched,
-slots dated, next Season. `sportLeagueSetupChecksOf` (shared domain) judges them. Before switch-on
-each is the one function its finding's raiser asks (the switch-on's events-provider rule,
-`isSeasonMissing`, `slotNeedsDates` on a Season the sync reads, `isNextSeasonNeeded` at
-`nextSeasonLeadDays`); slots matched is NOT_CHECKED, since only a sync can match them. After switch-on
-each check is the open findings of its home kinds (`setupCheckFindingKinds`, one home per kind,
-read by `findOpenOfLeagueKinds` in two statements): failing names the earliest finding and the
-count. Every failing check carries one action (`SportLeagueSetupAction`) and its target: the league,
-a Season slot, or the finding. A pushed league and a fed one are judged the same way.
+checks in one order: switched on, an events provider and its syncs running, current Season known,
+slots matched, slots dated, next Season. `sportLeagueSetupChecksOf` (shared domain) judges them.
+Before switch-on each is the one function its finding's raiser asks (`hasSwitchOnProvider`, the
+switch-on refusal's own rule; `isSeasonMissing`; `slotNeedsDates` on a Season the sync reads;
+`isNextSeasonNeeded` at `nextSeasonLeadDays`); slots matched is NOT_CHECKED, since only a sync can
+match them, and switch-on offers CHOOSE_SYNC_PROVIDER until it would go. After switch-on each check
+is its home kinds' open findings that need action (ERROR or WARNING, as Issues counts them; read by
+`findOpenOfLeagueKinds` in two statements), so the checks, Findings and Issues agree. Every kind is
+the home of one check at most (`setupCheckFindingKinds`); per-event, per-game and per-participant
+kinds are no setup check's. Every failing check carries one action (`SportLeagueSetupAction`), its
+target (the league, a Season slot or the finding) and how many things it fails on. A pushed league
+and a fed one are judged the same way.
 
 **How precise a start is (#3068).** Each fed Match and Game start carries `scheduledDatePrecision`:
 `DATE_TIME` when the adapter read a time of day, `DATE` when the feed sent the day alone (the NBA's

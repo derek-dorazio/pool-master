@@ -74,6 +74,14 @@ export function syncProviderOf<Mapping>(
 }
 
 /**
+ * Whether a sport league may be switched on (#3303): its events sync has a provider. The one rule
+ * the switch-on refusal (SPORT_LEAGUE_NOT_SYNCED) and the setup checks read both ask.
+ */
+export function hasSwitchOnProvider(league: { syncProviders: readonly SportLeagueSyncKindProvider<unknown>[] }): boolean {
+  return syncProviderOf(league, ProviderSyncKind.EVENTS) !== null;
+}
+
+/**
  * Each provider mapping one of a sport league's sync kinds reads, once each, by kind order of its
  * first kind (#3288): for a reader that asks which providers a league is synced from at all (a
  * provider's rate limit or webhook secret touches every kind it serves), never which kind reads one.

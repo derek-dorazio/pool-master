@@ -35,8 +35,8 @@ describe('a sport league\'s setup checks before it is switched on', () => {
   it('lists all six in check order, the switch-on failing with SWITCH_ON, the slots matched not checked, and the rest passing for a provider with a Season under way', () => {
     const checks = sportLeagueSetupChecksOf(facts(), NOW, LEAD_DAYS);
 
-    expect(checks.map((check) => [check.key, check.state, check.action, check.findingId, check.findingCount])).toEqual([
-      [SportLeagueSetupCheckKey.SWITCHED_ON, SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.SWITCH_ON, null, 0],
+    expect(checks.map((check) => [check.key, check.state, check.action, check.findingId, check.failingCount])).toEqual([
+      [SportLeagueSetupCheckKey.SWITCHED_ON, SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.SWITCH_ON, null, 1],
       [SportLeagueSetupCheckKey.SYNC_PROVIDERS, SportLeagueSetupCheckState.PASSED, null, null, 0],
       [SportLeagueSetupCheckKey.SEASON_KNOWN, SportLeagueSetupCheckState.PASSED, null, null, 0],
       [SportLeagueSetupCheckKey.SLOTS_MATCHED, SportLeagueSetupCheckState.NOT_CHECKED, null, null, 0],
@@ -45,9 +45,10 @@ describe('a sport league\'s setup checks before it is switched on', () => {
     ]);
   });
 
-  it('fails the providers check with CHOOSE_SYNC_PROVIDER and leaves the Season check unjudged with no events provider, as the switch-on refuses', () => {
+  it('fails the providers check with CHOOSE_SYNC_PROVIDER, offers that and not SWITCH_ON on the switch-on check, and leaves the Season check unjudged with no events provider, as the switch-on refuses', () => {
     const v = verdicts(facts({ hasEventsProvider: false, seasons: [season({ providerSeasonId: null })] }));
 
+    expect(v[SportLeagueSetupCheckKey.SWITCHED_ON]).toEqual([SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.CHOOSE_SYNC_PROVIDER, LEAGUE]);
     expect(v[SportLeagueSetupCheckKey.SYNC_PROVIDERS]).toEqual([SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.CHOOSE_SYNC_PROVIDER, LEAGUE]);
     expect(v[SportLeagueSetupCheckKey.SEASON_KNOWN]).toEqual([SportLeagueSetupCheckState.NOT_CHECKED, null, null]);
   });
@@ -60,11 +61,13 @@ describe('a sport league\'s setup checks before it is switched on', () => {
     expect(verdicts(facts({ seasons: [season(), ended] }))[SportLeagueSetupCheckKey.SEASON_KNOWN]).toEqual([SportLeagueSetupCheckState.PASSED, null, null]);
   });
 
-  it('fails the slots dated check by slotNeedsDates on a Season the sync reads, naming the first such slot for SET_SLOT_DATES, and passes a tentative slot of a Season the sync does not read', () => {
+  it('fails the slots dated check by slotNeedsDates on a Season the sync reads, naming the first such slot for SET_SLOT_DATES and counting them all, and passes a tentative slot of a Season the sync does not read', () => {
     const tentative = { startsAt: NOW, endsAt: NOW, status: SlotWindowStatus.TENTATIVE };
     const slots = [{ id: 'dated', placedByWindow: true, window: { ...tentative, status: SlotWindowStatus.CONFIRMED } }, { id: 'undated', placedByWindow: true, window: tentative }];
 
     expect(verdicts(facts({ seasons: [season({ slots })] }))[SportLeagueSetupCheckKey.SLOTS_DATED]).toEqual([SportLeagueSetupCheckState.FAILING, SportLeagueSetupAction.SET_SLOT_DATES, 'undated']);
+    const twoUndated = sportLeagueSetupChecksOf(facts({ seasons: [season({ slots: [...slots, { id: 'also-undated', placedByWindow: true, window: null }] })] }), NOW, LEAD_DAYS);
+    expect(twoUndated.find((check) => check.key === SportLeagueSetupCheckKey.SLOTS_DATED)?.failingCount).toBe(2);
     expect(verdicts(facts({ seasons: [season({ slots, readBySync: false })] }))[SportLeagueSetupCheckKey.SLOTS_DATED]).toEqual([SportLeagueSetupCheckState.PASSED, null, null]);
   });
 
@@ -88,7 +91,7 @@ describe('a sport league\'s setup checks once it is switched on', () => {
       openFindings: [open(ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, 2), open(ProviderSyncFindingKind.CONFERENCE_UNMAPPED, 1), open(ProviderSyncFindingKind.SLOT_DATES_NEEDED, 3, 'slot-7')],
     }), NOW, LEAD_DAYS);
 
-    expect(checks.map((check) => [check.key, check.state, check.action, check.actionTargetId, check.findingId, check.findingCount])).toEqual([
+    expect(checks.map((check) => [check.key, check.state, check.action, check.actionTargetId, check.findingId, check.failingCount])).toEqual([
       [SportLeagueSetupCheckKey.SWITCHED_ON, SportLeagueSetupCheckState.PASSED, null, null, null, 0],
       [SportLeagueSetupCheckKey.SYNC_PROVIDERS, SportLeagueSetupCheckState.PASSED, null, null, null, 0],
       [SportLeagueSetupCheckKey.SEASON_KNOWN, SportLeagueSetupCheckState.PASSED, null, null, null, 0],

@@ -9412,7 +9412,7 @@ export const zSportLeagueSetupCheckListResponse = z.object({
         ]).nullable(),
         actionTargetId: z.uuid().nullable(),
         findingId: z.uuid().nullable(),
-        findingCount: z.int().gte(0).lte(9007199254740991)
+        failingCount: z.int().gte(0).lte(9007199254740991)
     }))
 });
 

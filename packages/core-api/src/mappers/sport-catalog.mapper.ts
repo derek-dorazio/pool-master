@@ -158,7 +158,7 @@ export function mapSyncableProviderLeagueToDto(league: SyncableProviderLeague): 
 /** A league's setup checks (#3303), as the API judged them. */
 export function mapSportLeagueSetupChecksToResponse(checks: readonly SportLeagueSetupCheck[]): SportLeagueSetupCheckListResponse {
   return {
-    checks: checks.map(({ key, state, action, actionTargetId, findingId, findingCount }) => ({ key, state, action, actionTargetId, findingId, findingCount })),
+    checks: checks.map(({ key, state, action, actionTargetId, findingId, failingCount }) => ({ key, state, action, actionTargetId, findingId, failingCount })),
   };
 }
 

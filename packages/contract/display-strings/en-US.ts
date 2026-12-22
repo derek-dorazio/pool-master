@@ -595,7 +595,7 @@ export const enUS = {
     },
     SportLeagueSetupCheckKey: {
       SWITCHED_ON: 'League switched on',
-      SYNC_PROVIDERS: 'A provider for every sync, and each is running',
+      SYNC_PROVIDERS: 'An events provider, and its syncs running',
       SEASON_KNOWN: 'Current Season known to the provider',
       SLOTS_MATCHED: 'Slots, conferences and groups matched',
       SLOTS_DATED: 'Season slots dated',

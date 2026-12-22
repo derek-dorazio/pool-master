@@ -95,11 +95,11 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   /**
    * Cases:
    * - kinds open: each kind's count and its first seen finding
-   * - leaves-others: another league's findings, a resolved one and another kind are left out
+   * - leaves-others: another league's findings, a resolved one, another kind and another severity are left out
    */
-  async findOpenOfLeagueKinds(sportLeagueId: string, kinds: readonly ProviderSyncFindingKind[]): Promise<SetupCheckOpenFindings[]> {
+  async findOpenOfLeagueKinds(sportLeagueId: string, kinds: readonly ProviderSyncFindingKind[], severities: readonly ProviderSyncFindingSeverity[]): Promise<SetupCheckOpenFindings[]> {
     if (kinds.length === 0) return [];
-    const where: Prisma.ProviderSyncFindingWhereInput = { sportLeagueId, status: ProviderSyncFindingStatus.OPEN, kind: { in: [...kinds] } };
+    const where: Prisma.ProviderSyncFindingWhereInput = { sportLeagueId, status: ProviderSyncFindingStatus.OPEN, kind: { in: [...kinds] }, severity: { in: [...severities] } };
     const [counts, firsts] = await Promise.all([
       this.prisma.providerSyncFinding.groupBy({ by: ['kind'], where, _count: { _all: true }, orderBy: { kind: 'asc' } }),
       this.prisma.providerSyncFinding.findMany({ where, distinct: ['kind'], orderBy: [{ kind: 'asc' }, { firstSeenAt: 'asc' }, { id: 'asc' }], select: { id: true, kind: true, seasonSlotId: true } }),

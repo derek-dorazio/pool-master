@@ -6,6 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
+  ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   ProviderCode,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -73,14 +74,14 @@ async function checksOf(sportLeagueId: string) {
 
 const stateOf = (checks: Awaited<ReturnType<typeof checksOf>>) => checks.map((check) => [check.key, check.state, check.action]);
 
-async function finding(sportLeagueId: string, kind: ProviderSyncFindingKind, extra: { status?: ProviderSyncFindingStatus; seasonSlotId?: string; firstSeenAt?: Date } = {}) {
+async function finding(sportLeagueId: string, kind: ProviderSyncFindingKind, extra: { status?: ProviderSyncFindingStatus; severity?: ProviderSyncFindingSeverity; seasonSlotId?: string; firstSeenAt?: Date } = {}) {
   const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
   const at = extra.firstSeenAt ?? new Date();
   // A failed sync names the sync that failed, as the table's check says.
   const syncKind = kind === ProviderSyncFindingKind.SYNC_FAILED ? ProviderSyncKind.EVENTS : null;
   return getPrisma().providerSyncFinding.create({
     data: {
-      kind, severity: ProviderSyncFindingSeverity.ERROR, sportLeagueId, providerId: provider.id, status: extra.status ?? ProviderSyncFindingStatus.OPEN,
+      kind, severity: extra.severity ?? ProviderSyncFindingSeverity.ERROR, sportLeagueId, providerId: provider.id, status: extra.status ?? ProviderSyncFindingStatus.OPEN,
       seasonSlotId: extra.seasonSlotId ?? null, syncKind, firstSeenAt: at, lastSeenAt: at, statusChangedAt: at,
     },
     select: { id: true },
@@ -144,18 +145,20 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/setup-checks', () => {
     expect(dated.find((check) => check.key === SportLeagueSetupCheckKey.SLOTS_DATED)).toMatchObject({ state: SportLeagueSetupCheckState.FAILING, action: SportLeagueSetupAction.SET_SLOT_DATES, actionTargetId: slotId });
   });
 
-  it('is, once the league is switched on, each check\'s open findings: their count and the earliest seen, leaving closed findings and kinds no check holds', async () => {
+  it('is, once the league is switched on, each check\'s open findings: their count and the earliest seen, leaving closed findings, information only ones and kinds no check holds', async () => {
     const league = await golfLeague();
     await syncLeagueTo(getPrisma(), league, 'pga');
     await getPrisma().sportLeague.update({ where: { id: league }, data: { isActive: true } });
     const earliest = await finding(league, ProviderSyncFindingKind.SEASON_MISSING, { firstSeenAt: new Date(Date.now() - 60_000) });
     await finding(league, ProviderSyncFindingKind.SYNC_FAILED);
-    await finding(league, ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING);
+    await finding(league, ProviderSyncFindingKind.PROVIDER_RATE_LIMITED);
     await finding(league, ProviderSyncFindingKind.NEXT_SEASON_MISSING, { status: ProviderSyncFindingStatus.RESOLVED });
+    // Information only: it needs no action, so it fails no check, as it counts in no Issues number.
+    await finding(league, ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, { severity: ProviderSyncFindingSeverity.INFO });
 
     const checks = await checksOf(league);
 
-    expect(checks.map((check) => [check.key, check.state, check.findingCount])).toEqual([
+    expect(checks.map((check) => [check.key, check.state, check.failingCount])).toEqual([
       [SportLeagueSetupCheckKey.SWITCHED_ON, SportLeagueSetupCheckState.PASSED, 0],
       [SportLeagueSetupCheckKey.SYNC_PROVIDERS, SportLeagueSetupCheckState.FAILING, 1],
       [SportLeagueSetupCheckKey.SEASON_KNOWN, SportLeagueSetupCheckState.FAILING, 1],
@@ -170,19 +173,20 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/setup-checks', () => {
 describe('PrismaProviderSyncFindingRepository.findOpenOfLeagueKinds', () => {
   const repository = () => new PrismaProviderSyncFindingRepository(getAppPrisma());
 
-  it('[leaves-others] answers per asked kind the open count and the earliest seen with its slot, leaving other leagues, other kinds and closed findings', async () => {
+  it('[leaves-others] answers per asked kind the open count and the earliest seen with its slot, leaving other leagues, other kinds, other severities and closed findings', async () => {
     const league = await golfLeague();
     const other = await golfLeague();
     const [seasonId] = await syncSeasonsTo(getPrisma(), league, await syncLeagueTo(getPrisma(), league, 'pga'), YEARS);
     const slotId = await undatedSyncedSlotIdIn(getPrisma(), league, seasonId);
     const first = await finding(league, ProviderSyncFindingKind.SLOT_DATES_NEEDED, { seasonSlotId: slotId, firstSeenAt: new Date(Date.now() - 60_000) });
     await finding(league, ProviderSyncFindingKind.SEASON_MISSING, { status: ProviderSyncFindingStatus.WAIVED });
-    await finding(league, ProviderSyncFindingKind.WEBHOOK_SECRET_MISSING);
+    await finding(league, ProviderSyncFindingKind.PROVIDER_RATE_LIMITED);
+    await finding(league, ProviderSyncFindingKind.NEXT_SEASON_MISSING, { severity: ProviderSyncFindingSeverity.INFO });
     await finding(other, ProviderSyncFindingKind.SYNC_FAILED);
 
-    expect(await repository().findOpenOfLeagueKinds(league, setupCheckFindingKinds())).toEqual([
+    expect(await repository().findOpenOfLeagueKinds(league, setupCheckFindingKinds(), ACTION_NEEDED_SYNC_FINDING_SEVERITIES)).toEqual([
       { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, count: 1, firstFindingId: first.id, firstSeasonSlotId: slotId },
     ]);
-    expect(await repository().findOpenOfLeagueKinds(league, [])).toEqual([]);
+    expect(await repository().findOpenOfLeagueKinds(league, [], ACTION_NEEDED_SYNC_FINDING_SEVERITIES)).toEqual([]);
   });
 });

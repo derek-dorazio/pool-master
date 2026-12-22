@@ -7,6 +7,8 @@
  */
 import type { ProviderSyncFindingRepository, SportLeaguePageReader, SportLeagueRepository } from '@poolmaster/shared/db';
 import {
+  ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
+  hasSwitchOnProvider,
   ProviderSyncKind,
   setupCheckFindingKinds,
   sportLeagueSetupChecksOf,
@@ -23,7 +25,7 @@ export interface SportLeagueSetupChecksServiceDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   /** Its Seasons with their provider ids and slots, as the Structure tab reads them: read only before switch-on. */
   seasons: Pick<SportLeaguePageReader, 'readSeasons'>;
-  /** Its open findings of the checks' homes: read only once it is switched on. */
+  /** Its open findings needing action of the checks' homes: read only once it is switched on. */
   findings: Pick<ProviderSyncFindingRepository, 'findOpenOfLeagueKinds'>;
   /** The platform's next-Season lead, the one setting the NEXT_SEASON check and its finding read. */
   schedule: Pick<IngestionConfigService, 'getConfig'>;
@@ -39,13 +41,13 @@ export class SportLeagueSetupChecksService {
     if (sportLeague === null) return null;
     const [seasons, openFindings, config] = await Promise.all([
       sportLeague.isActive ? [] : this.deps.seasons.readSeasons(sportLeagueId),
-      sportLeague.isActive ? this.deps.findings.findOpenOfLeagueKinds(sportLeagueId, setupCheckFindingKinds()) : [],
+      sportLeague.isActive ? this.deps.findings.findOpenOfLeagueKinds(sportLeagueId, setupCheckFindingKinds(), ACTION_NEEDED_SYNC_FINDING_SEVERITIES) : [],
       this.deps.schedule.getConfig(),
     ]);
     return sportLeagueSetupChecksOf({
       sportLeagueId,
       isActive: sportLeague.isActive,
-      hasEventsProvider: syncProviderOf(sportLeague, ProviderSyncKind.EVENTS) !== null,
+      hasEventsProvider: hasSwitchOnProvider(sportLeague),
       seasons: setupSeasonsOf(sportLeague, seasons ?? []),
       openFindings,
     }, this.deps.now(), config.nextSeasonLeadDays);

@@ -14687,12 +14687,12 @@ export interface components {
                  */
                 key: "SWITCHED_ON" | "SYNC_PROVIDERS" | "SEASON_KNOWN" | "SLOTS_MATCHED" | "SLOTS_DATED" | "NEXT_SEASON";
                 /**
-                 * @description Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check's home is open, PASSED otherwise.
+                 * @description Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check's home that needs action (OPEN, ERROR or WARNING, as listProviderSyncFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count.
                  * @enum {string}
                  */
                 state: "PASSED" | "FAILING" | "NOT_CHECKED";
                 /**
-                 * @description The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). Null while it passes or is not checked. The web shows the action it is sent and decides nothing.
+                 * @description The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.
                  * @enum {string|null}
                  */
                 action: "SWITCH_ON" | "CHOOSE_SYNC_PROVIDER" | "ADD_SEASON" | "SET_SLOT_DATES" | "OPEN_FINDING" | null;
@@ -14703,11 +14703,11 @@ export interface components {
                 actionTargetId: string | null;
                 /**
                  * Format: uuid
-                 * @description The finding the check is, the first seen of its open findings (`getProviderSyncFinding`); null before switch-on and while none is open.
+                 * @description The finding the check is, the first seen of its open findings needing action (`getProviderSyncFinding`); null before switch-on and while none is open.
                  */
                 findingId: string | null;
-                /** @description How many of its findings are open; 0 before switch-on. Each also counts in the league's Issues number where its severity needs action. */
-                findingCount: number;
+                /** @description How many things it fails on: once switched on, its open findings needing action, each also counted in the league's Issues number; before switch-on, the slots needing dates for SLOTS_DATED and 1 for any other failing check. 0 while it passes or is not checked. */
+                failingCount: number;
             }[];
         };
         /** @description The sports. */
