@@ -18,6 +18,7 @@ export type NightlyCleanupStepName =
   | 'emailMessages'
   | 'syncRunDetails'
   | 'syncRuns'
+  | 'providerDocuments'
   | 'syncFindings'
   | 'abandonedDraftContests'
   | 'backgroundJobs'
@@ -51,6 +52,25 @@ export async function deleteInBatches(
     total += deleted;
     if (deleted < batchSize) return total;
   }
+}
+
+/**
+ * Runs `deletePage` from the first page to the last, each starting where the one before ended,
+ * and resolves to the rows deleted. For a step whose pages can delete nothing (rows it keeps sit
+ * among the rows it reads), so a short count cannot mark the end; the page's own `next` does.
+ */
+export async function deleteInPages<Cursor>(
+  deletePage: (limit: number, after: Cursor | null) => Promise<{ deleted: number; next: Cursor | null }>,
+  batchSize: number = CLEANUP_BATCH_SIZE,
+): Promise<number> {
+  let total = 0;
+  let after: Cursor | null = null;
+  do {
+    const page: { deleted: number; next: Cursor | null } = await deletePage(batchSize, after);
+    total += page.deleted;
+    after = page.next;
+  } while (after !== null);
+  return total;
 }
 
 /**

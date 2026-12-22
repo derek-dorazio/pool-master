@@ -3,7 +3,7 @@
  * provider's answer for it, and the rows of ours a document's load syncs.
  */
 import type { Prisma } from '@prisma/client';
-import type { ProviderDocumentEventTarget, ProviderDocumentGameTarget, ProviderDocumentLoadTime, ProviderDocumentRepository, ProviderDocumentScope, ProviderDocumentScopeAt, ProviderDocumentSeasonTarget, ProviderDocumentWrite, StoredProviderDocument } from '@poolmaster/shared/db';
+import type { ProviderDocumentEventTarget, ProviderDocumentGameTarget, ProviderDocumentLoadTime, ProviderDocumentPageCursor, ProviderDocumentRepository, ProviderDocumentScope, ProviderDocumentScopeAt, ProviderDocumentSeasonTarget, ProviderDocumentWrite, StoredProviderDocument } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest, ProviderSyncKind } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -57,6 +57,36 @@ export class PrismaProviderDocumentRepository implements ProviderDocumentReposit
       orderBy: [{ loadedAt: 'desc' }, { id: 'desc' }],
       select: { id: true, shapeVersion: true, document: true, loadedAt: true },
     });
+  }
+
+  async deleteReplacedPageLoadedBefore(before: Date, limit: number, after: ProviderDocumentPageCursor | null): Promise<{ deleted: number; next: ProviderDocumentPageCursor | null }> {
+    const page = await this.prisma.providerDocument.findMany({
+      where: {
+        loadedAt: { lt: before },
+        ...(after === null ? {} : { OR: [{ loadedAt: { gt: after.loadedAt } }, { loadedAt: after.loadedAt, id: { gt: after.id } }] }),
+      },
+      select: { id: true, providerLeagueId: true, syncKind: true, providerSeasonId: true, eventReadId: true, loadedAt: true },
+      orderBy: [{ loadedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    const last = page.at(-1);
+    if (last === undefined) return { deleted: 0, next: null };
+    const next = page.length < limit ? null : { loadedAt: last.loadedAt, id: last.id };
+    const scopes = page.filter((row, index) => page.findIndex((other) => other.providerLeagueId === row.providerLeagueId && sameColumns(other, row)) === index);
+    const newest = await this.prisma.providerDocument.groupBy({
+      by: ['providerLeagueId', 'syncKind', 'providerSeasonId', 'eventReadId'],
+      where: { OR: scopes.map((row) => ({ providerLeagueId: row.providerLeagueId, syncKind: row.syncKind, providerSeasonId: row.providerSeasonId, eventReadId: row.eventReadId })) },
+      _max: { loadedAt: true },
+      orderBy: [{ providerLeagueId: 'asc' }, { syncKind: 'asc' }],
+    });
+    // A row loaded before its scope's newest load is replaced; the newest itself, and any row loaded at the same instant, stays.
+    const replaced = page.filter((row) => {
+      const newestAt = newest.find((scope) => scope.providerLeagueId === row.providerLeagueId && sameColumns(scope, row))?._max.loadedAt;
+      return newestAt !== undefined && newestAt !== null && row.loadedAt < newestAt;
+    });
+    if (replaced.length === 0) return { deleted: 0, next };
+    const { count } = await this.prisma.providerDocument.deleteMany({ where: { id: { in: replaced.map((row) => row.id) } } });
+    return { deleted: count, next };
   }
 
   async findNewestLoadTimes(providerLeagueIds: readonly string[]): Promise<ProviderDocumentLoadTime[]> {

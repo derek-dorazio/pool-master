@@ -234,7 +234,7 @@ the same when an event's field comes from a vendor and only its scores are loade
 up to 5 MB, under the request limit every signed-in route has) stores the document in `ProviderDocument` as the newest
 of its scope and queues the sync of its kind for each Season or event it is for, in one write, and
 answers 202 with `{ providerDocumentId, syncsQueued }`. The jobs are the ones Sync now queues, so a
-load shows on Activity like any sync. Refusals store nothing: 400 naming each field that does not
+load shows on Activity like any sync. The newest document of each scope is kept for ever; a document a newer load of its scope replaced is deleted by the nightly cleanup once it was loaded more than 30 days ago, the window a sync run's details are kept for (#3372). Refusals store nothing: 400 naming each field that does not
 fit (the envelope's `details` list where each problem is in the document, which the load screen
 shows), 422 `PROVIDER_DOCUMENT_SHAPE_VERSION` for a `shapeVersion` that is not the kind's current one,
 404 `PROVIDER_LEAGUE_NOT_FOUND`, 422 `PROVIDER_TAKES_NO_DOCUMENTS` for a called provider, 422

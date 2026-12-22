@@ -353,6 +353,7 @@ export type {
   ProviderDocumentEventTarget,
   ProviderDocumentGameTarget,
   ProviderDocumentLoadTime,
+  ProviderDocumentPageCursor,
   ProviderDocumentRepository,
   ProviderDocumentScope,
   ProviderDocumentScopeAt,
