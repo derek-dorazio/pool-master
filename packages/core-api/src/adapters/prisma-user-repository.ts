@@ -1,5 +1,5 @@
 import type { Prisma, User as PrismaUser, UserAuthProvider as PrismaUserAuthProvider, UserTimeFormat as PrismaUserTimeFormat, UserColorScheme as PrismaUserColorScheme } from '@prisma/client';
-import type { UserDeleteDependencyCounts, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
+import type { ActorHold, UserDeleteDependencyCounts, UserPreferencesWrite, UserProfileEdit, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, ColorScheme, LeagueMembershipStatus, TimeFormat, USER_INITIAL_STATUS, UserStatus, type LeagueRole, type User, type UserStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { refusingTakenKeys, takenKeyOf, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
@@ -50,6 +50,10 @@ export class PrismaUserRepository implements UserRepository {
       const rows = await this.prisma.user.findMany({ where: { id: { in: [...missing] } } });
       return rows.map(mapToUser);
     });
+  }
+
+  holdActor(id: string, purpose: ActorHold): Promise<boolean> {
+    return purpose === 'DELETE_OWN_ACCOUNT' ? this.locks.memberForDelete(id) : this.locks.actor(id);
   }
 
   async findByEmail(email: string): Promise<User | null> {

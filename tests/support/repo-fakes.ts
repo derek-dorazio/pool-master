@@ -186,6 +186,7 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     recordSignIn: jest.fn().mockResolvedValue(undefined),
     restoreEmail: jest.fn().mockResolvedValue(true),
     lockForSessionChange: nothing(),
+    holdActor: jest.fn().mockResolvedValue(true),
     lockActiveRootAdmins: many(),
     holdForDelete: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
     deleteUserCascade: jest.fn().mockResolvedValue(undefined),
