@@ -39,7 +39,7 @@ export interface FindingsNeedingAction {
 export class FindingsService {
   constructor(private readonly deps: {
     syncFindings: Pick<ProviderSyncFindingService, 'list' | 'countNeedingAction'>;
-    failedJobs: Pick<ActivityService, 'listOpenFailures'>;
+    failedJobs: Pick<ActivityService, 'listOpenFailures' | 'countOpenFailuresByLeague'>;
   }) {}
 
   /** Every row, most serious first by the severity's declared order, then most recently seen first. */
@@ -59,14 +59,14 @@ export class FindingsService {
 
   /** What needs action now: the open sync findings of a severity that does, and every open failed job. */
   async countNeedingAction(): Promise<FindingsNeedingAction> {
-    const [findings, failures] = await Promise.all([this.deps.syncFindings.countNeedingAction(), this.deps.failedJobs.listOpenFailures()]);
+    const [findings, failures] = await Promise.all([this.deps.syncFindings.countNeedingAction(), this.deps.failedJobs.countOpenFailuresByLeague()]);
     const byLeague = new Map(findings.sportLeagues.map((league) => [league.sportLeagueId, league.count]));
     let withoutSportLeague = 0;
     for (const failure of failures) {
-      if (failure.sportLeague === null) withoutSportLeague += 1;
-      else byLeague.set(failure.sportLeague.id, (byLeague.get(failure.sportLeague.id) ?? 0) + 1);
+      if (failure.sportLeagueId === null) withoutSportLeague += failure.count;
+      else byLeague.set(failure.sportLeagueId, (byLeague.get(failure.sportLeagueId) ?? 0) + failure.count);
     }
     const sportLeagues = [...byLeague].map(([sportLeagueId, count]) => ({ sportLeagueId, count })).sort((left, right) => left.sportLeagueId.localeCompare(right.sportLeagueId));
-    return { total: findings.total + failures.length, sportLeagues, withoutSportLeague };
+    return { total: findings.total + failures.reduce((sum, failure) => sum + failure.count, 0), sportLeagues, withoutSportLeague };
   }
 }

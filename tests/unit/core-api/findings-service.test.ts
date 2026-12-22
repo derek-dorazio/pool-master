@@ -33,7 +33,11 @@ function failure(id: string, failedAt: Date, sportLeague: { id: string; name: st
 function service(findings: ProviderSyncFindingView[], failures: ActivityJob[], counts = { total: 0, sportLeagues: [] as { sportLeagueId: string; count: number }[] }) {
   return new FindingsService({
     syncFindings: { list: async () => findings, countNeedingAction: async () => counts },
-    failedJobs: { listOpenFailures: async () => failures },
+    failedJobs: {
+      listOpenFailures: async () => failures,
+      // The count by league that ActivityService reads without the jobs whole, as these failures give it.
+      countOpenFailuresByLeague: async () => failures.map((each) => ({ sportLeagueId: each.sportLeague?.id ?? null, count: 1 })),
+    },
   });
 }
 

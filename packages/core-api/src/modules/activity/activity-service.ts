@@ -103,7 +103,7 @@ export interface ActivityJob {
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
-    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findOpenFailedOfTypes' | 'closeFailed'>;
+    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findLinks'>;
     sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
@@ -130,6 +130,25 @@ export class ActivityService {
    */
   async listOpenFailures(): Promise<ActivityJob[]> {
     return this.present(await this.deps.jobs.findOpenFailedOfTypes(backgroundJobTypesNeedingAdmin()));
+  }
+
+  /**
+   * How many open failed jobs need a root admin (#3309), per sport league (a job on an event takes
+   * its event's league) and with none for a job about no league: the Findings count, read without
+   * the jobs themselves. Two reads for the jobs, and one for their events' leagues when any names an
+   * event alone.
+   */
+  async countOpenFailuresByLeague(): Promise<Array<{ sportLeagueId: string | null; count: number }>> {
+    const scopes = await this.deps.jobs.countOpenFailedOfTypesByScope(backgroundJobTypesNeedingAdmin());
+    const eventIds = unique(scopes.filter((scope) => scope.sportLeagueId === null).map((scope) => scope.sportEventId ?? undefined));
+    const events = eventIds.length === 0 ? [] : await this.deps.sportEvents.findLinks(eventIds);
+    const leagueOfEvent = new Map(events.map((event) => [event.id, event.sportLeagueId]));
+    const byLeague = new Map<string | null, number>();
+    for (const scope of scopes) {
+      const leagueId = scope.sportLeagueId ?? (scope.sportEventId === null ? null : leagueOfEvent.get(scope.sportEventId) ?? null);
+      byLeague.set(leagueId, (byLeague.get(leagueId) ?? 0) + scope.count);
+    }
+    return [...byLeague].map(([sportLeagueId, count]) => ({ sportLeagueId, count }));
   }
 
   /**

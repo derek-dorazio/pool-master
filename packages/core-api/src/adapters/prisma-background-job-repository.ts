@@ -327,6 +327,24 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     return failed.filter((row) => !done.has(row.id)).map((row) => toBackgroundJob(row, row.startedBy));
   }
 
+  async countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]> {
+    if (types.length === 0) return [];
+    const failed = await this.prisma.backgroundJob.findMany({
+      where: { status: BackgroundJobStatus.FAILED, type: { in: [...types] } },
+      select: { id: true, type: true, subjectKind: true, subjectId: true, completedAt: true, sportLeagueId: true, sportEventId: true },
+      orderBy: { id: 'asc' },
+    });
+    const done = await this.doneByNewerSuccess(failed);
+    const counts: BackgroundJobScopeCount[] = [];
+    for (const row of failed) {
+      if (done.has(row.id)) continue;
+      const scope = counts.find((each) => each.sportLeagueId === row.sportLeagueId && each.sportEventId === row.sportEventId);
+      if (scope === undefined) counts.push({ sportLeagueId: row.sportLeagueId, sportEventId: row.sportEventId, count: 1 });
+      else scope.count += 1;
+    }
+    return counts;
+  }
+
   async deleteBatchFailedOfTypesBefore(types: readonly BackgroundJobType[], cutoff: Date, limit: number): Promise<number> {
     if (types.length === 0) return 0;
     const batch = await this.prisma.backgroundJob.findMany({
@@ -354,7 +372,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
         completedAt: { lt: cutoff },
         ...(after === null ? {} : { OR: [{ completedAt: { gt: after.completedAt } }, { completedAt: after.completedAt, id: { gt: after.id } }] }),
       },
-      select: { id: true, type: true, subjectKey: true, completedAt: true },
+      select: { id: true, type: true, subjectKind: true, subjectId: true, completedAt: true },
       orderBy: [{ completedAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });
@@ -372,18 +390,18 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
    * (#3309): one grouped read of the newest success of each subject. A job with no subject is
    * never done this way.
    */
-  private async doneByNewerSuccess(failed: ReadonlyArray<Pick<BackgroundJobRow, 'id' | 'type' | 'subjectKey' | 'completedAt'>>): Promise<Set<string>> {
-    const subjects = failed.flatMap((row) => (row.subjectKey === null ? [] : [{ type: row.type, subjectKey: row.subjectKey }]));
+  private async doneByNewerSuccess(failed: ReadonlyArray<Pick<BackgroundJobRow, 'id' | 'type' | 'subjectKind' | 'subjectId' | 'completedAt'>>): Promise<Set<string>> {
+    const subjects = failed.flatMap((row) => (row.subjectKind === null || row.subjectId === null ? [] : [{ type: row.type, subjectKind: row.subjectKind, subjectId: row.subjectId }]));
     if (subjects.length === 0) return new Set();
     const newest = await this.prisma.backgroundJob.groupBy({
-      by: ['type', 'subjectKey'],
+      by: ['type', 'subjectKind', 'subjectId'],
       where: { status: BackgroundJobStatus.SUCCEEDED, OR: subjects },
       _max: { completedAt: true },
-      orderBy: [{ type: 'asc' }, { subjectKey: 'asc' }],
+      orderBy: [{ type: 'asc' }, { subjectKind: 'asc' }, { subjectId: 'asc' }],
     });
     return new Set(failed.filter((row) => {
-      if (row.subjectKey === null || row.completedAt === null) return false;
-      const succeededAt = newest.find((group) => group.type === row.type && group.subjectKey === row.subjectKey)?._max.completedAt;
+      if (row.subjectKind === null || row.completedAt === null) return false;
+      const succeededAt = newest.find((group) => group.type === row.type && group.subjectKind === row.subjectKind && group.subjectId === row.subjectId)?._max.completedAt;
       return succeededAt != null && succeededAt > row.completedAt;
     }).map((row) => row.id));
   }
@@ -455,8 +473,9 @@ function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreate
     payload: toJsonValue(request.payload),
     ...(request.runAt && { runAt: request.runAt }),
     dedupeKey: request.dedupeKey ?? null,
-    // Kept after the claim clears the dedupe key: what Findings knows the job's subject by (#3309).
-    subjectKey: request.dedupeKey ?? null,
+    // What its work is about (#3309), from the payload through its type's definition.
+    subjectKind: request.subject?.kind ?? null,
+    subjectId: request.subject?.id ?? null,
     sportLeagueId: request.sportLeagueId ?? null,
     sportEventId: request.sportEventId ?? null,
     trigger: request.start.trigger,
@@ -492,7 +511,7 @@ function toBackgroundJob(row: BackgroundJobRow, startedBy?: StartedByRow | null)
     errorType: row.errorType ?? undefined,
     createdAt: row.createdAt,
     completedAt: row.completedAt ?? undefined,
-    subjectKey: row.subjectKey ?? undefined,
+    ...(row.subjectKind !== null && row.subjectId !== null && { subject: { kind: row.subjectKind, id: row.subjectId } }),
     closedAt: row.closedAt ?? undefined,
   };
 }

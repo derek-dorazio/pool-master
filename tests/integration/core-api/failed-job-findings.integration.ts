@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import {
   BackgroundJobStatus,
   BackgroundJobType,
+  ProviderCode,
   Sport,
   backgroundJobTypesNeedingAdmin,
   FindingsRowSource,
@@ -19,6 +20,8 @@ import {
 import { zActivityJobResponse, zErrorEnvelope, zFindingsListResponse, zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/schemas';
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
+import { resettleContestJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { dueRowClaimsOver } from '../../support/lock-code';
@@ -125,6 +128,43 @@ describe('GET /api/v1/ingestion/findings', () => {
   });
 });
 
+describe('a failed job\'s subject, from its typed payload (#3309)', () => {
+  it('drops a failed go-live job once a later go-live job of the same event succeeds, though each is keyed to its own run time', async () => {
+    const event = randomUUID();
+    const failed = await failedJob(getAppPrisma(), activateEventContestsJob(requests(), event, new Date(Date.now() + DAY_MS)), JobErrorType.BAD_DATA, daysAgo(2));
+    const otherEvent = await failedJob(getAppPrisma(), activateEventContestsJob(requests(), randomUUID(), new Date(Date.now() + DAY_MS)), JobErrorType.BAD_DATA, daysAgo(2));
+    await succeededJob(getAppPrisma(), activateEventContestsJob(requests(), event, new Date(Date.now() + 2 * DAY_MS)), daysAgo(1));
+
+    const shown = await failedJobIds();
+    expect([shown.includes(failed), shown.includes(otherEvent)]).toEqual([false, true]);
+  });
+
+  it('drops a failed Re-settle of a contest once a later Re-settle of the same contest succeeds, though each is keyed to its own request', async () => {
+    const contestId = randomUUID();
+    const seasonSlotId = randomUUID();
+    const failed = await failedJob(getAppPrisma(), resettleContestJob(requests(), { contestId, seasonSlotId, requestedAt: daysAgo(3).toISOString() }), JobErrorType.BAD_DATA, daysAgo(2));
+    await succeededJob(getAppPrisma(), resettleContestJob(requests(), { contestId, seasonSlotId, requestedAt: daysAgo(2).toISOString() }), daysAgo(1));
+
+    expect(await failedJobIds()).not.toContain(failed);
+  });
+
+  it('keeps a failed job of a type whose failure nothing replaces, such as resolving mapped participants\' findings, after a later job of the same payload succeeds', async () => {
+    const payload = { sportLeagueId: await golfLeague(), provider: { id: randomUUID(), code: ProviderCode.BALLDONTLIE }, externalIds: ['player-1'] };
+    const failed = await failedJob(getAppPrisma(), requests().request(BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, payload, { dedupeKey: null }), JobErrorType.BAD_DATA, daysAgo(2));
+    await succeededJob(getAppPrisma(), requests().request(BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS, payload, { dedupeKey: null }), daysAgo(1));
+
+    expect(await failedJobIds()).toContain(failed);
+    expect(await getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: failed }, select: { subjectKind: true, subjectId: true } })).toEqual({ subjectKind: null, subjectId: null });
+  });
+
+  it('shows a next-day joins email that failed for good, since no later sweep covers that day', async () => {
+    const leagueId = randomUUID();
+    const failed = await failedJob(getAppPrisma(), requests().request(BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS, { leagueId, day: '2026-12-20' }, { dedupeKey: null }), JobErrorType.BAD_DATA);
+
+    expect(await failedJobIds()).toContain(failed);
+  });
+});
+
 describe('GET /api/v1/ingestion/sync-findings/counts with failed jobs', () => {
   it('counts each open failed job that needs a root admin: in its league\'s share when about one, in withoutSportLeague when about none, and in the total', async () => {
     const league = await golfLeague();
@@ -152,6 +192,18 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
 
     expect((await repository().findOpenFailedOfTypes(backgroundJobTypesNeedingAdmin())).map((job) => job.id)).toEqual([newer, older]);
     expect(await repository().findOpenFailedOfTypes([])).toEqual([]);
+  });
+
+  it('[open] [leaves-others] countOpenFailedOfTypesByScope counts the open failed jobs of the asked types per league and event scope, leaving other types and failures a newer success of their subject did', async () => {
+    const [counted, done] = [await golfLeague(), await golfLeague()];
+    await failedJob(getAppPrisma(), rating(counted), JobErrorType.BAD_DATA, daysAgo(3));
+    await failedJob(getAppPrisma(), rating(counted), JobErrorType.BAD_DATA, daysAgo(2));
+    await failedJob(getAppPrisma(), rating(done), JobErrorType.BAD_DATA, daysAgo(2));
+    await succeededJob(getAppPrisma(), rating(done), daysAgo(1));
+    await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA);
+
+    expect(await repository().countOpenFailedOfTypesByScope(backgroundJobTypesNeedingAdmin())).toEqual([{ sportLeagueId: counted, sportEventId: null, count: 2 }]);
+    expect(await repository().countOpenFailedOfTypesByScope([])).toEqual([]);
   });
 
   it('[first-page] [after-cursor] [leaves-others] deletePageDoneFailedBefore deletes, a page at a time, old failures a newer success did and keeps an open one however old, a new done one, and other types', async () => {

@@ -46,7 +46,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       runAt: request.runAt ?? createdAt,
       attempts: 0,
       dedupeKey: request.dedupeKey,
-      ...(request.dedupeKey !== undefined && { subjectKey: request.dedupeKey }),
+      ...(request.subject !== undefined && { subject: request.subject }),
       trigger: request.start.trigger,
       ...('startedByUserId' in request.start && { startedByUserId: request.start.startedByUserId }),
       ...(request.sportLeagueId !== undefined && { sportLeagueId: request.sportLeagueId }),
@@ -112,6 +112,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       return Promise.resolve({ outcome: 'CLOSED' as const, job: { ...row } });
     },
     findOpenFailedOfTypes: () => Promise.reject(new Error('Open failed jobs are read against Postgres in failed-job-findings.integration')),
+    countOpenFailedOfTypesByScope: () => Promise.reject(new Error('Open failed jobs are counted against Postgres in failed-job-findings.integration')),
     deleteBatchFailedOfTypesBefore: () => Promise.reject(new Error('Failed job retention is tested against Postgres in failed-job-findings.integration')),
     deletePageDoneFailedBefore: () => Promise.reject(new Error('Failed job retention is tested against Postgres in failed-job-findings.integration')),
     deleteClaimed: (claim) => {

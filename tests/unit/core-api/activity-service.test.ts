@@ -20,6 +20,7 @@ function build(jobs: BackgroundJob[] = []) {
   const findAttentionActivity = jest.fn().mockResolvedValue(jobs);
   const findOpenFailedOfTypes = jest.fn().mockResolvedValue(jobs);
   const closeFailed = jest.fn<ReturnType<BackgroundJobRepository['closeFailed']>, Parameters<BackgroundJobRepository['closeFailed']>>();
+  const countOpenFailedOfTypesByScope = jest.fn<ReturnType<BackgroundJobRepository['countOpenFailedOfTypesByScope']>, Parameters<BackgroundJobRepository['countOpenFailedOfTypesByScope']>>();
   const findByBackgroundJobIds = jest.fn().mockResolvedValue([
     { id: 'run-2', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'COMPLETED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
@@ -31,13 +32,13 @@ function build(jobs: BackgroundJob[] = []) {
     [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],
   ));
   const service = new ActivityService({
-    jobs: { findActivity, findAttentionActivity, findOpenFailedOfTypes, closeFailed },
+    jobs: { findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed },
     syncRuns: { findByBackgroundJobIds },
     sportEvents: { findLinks: findEvents },
     sportLeagues: { findByIds: findLeagues },
     now: () => NOW,
   });
-  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, closeFailed, findByBackgroundJobIds, findEvents, findLeagues };
+  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findLeagues };
 }
 
 describe('ActivityService', () => {
@@ -180,6 +181,23 @@ describe('ActivityService', () => {
 
     expect(findOpenFailedOfTypes).toHaveBeenCalledWith(backgroundJobTypesNeedingAdmin());
     expect(listed).toMatchObject([{ job: failed, sportLeague: { id: 'league-1', name: 'NBA' }, canRetry: true, canClose: true }]);
+  });
+
+  it('counts the open failures needing a root admin per sport league, a job on an event in its event\'s league and one about neither apart, without reading the jobs whole (#3309)', async () => {
+    const { service, countOpenFailedOfTypesByScope, findEvents, findByBackgroundJobIds } = build();
+    countOpenFailedOfTypesByScope.mockResolvedValue([
+      { sportLeagueId: 'league-1', sportEventId: null, count: 2 },
+      { sportLeagueId: null, sportEventId: 'event-1', count: 1 },
+      { sportLeagueId: 'league-2', sportEventId: null, count: 1 },
+      { sportLeagueId: null, sportEventId: null, count: 3 },
+    ]);
+
+    const counts = await service.countOpenFailuresByLeague();
+
+    expect(countOpenFailedOfTypesByScope).toHaveBeenCalledWith(backgroundJobTypesNeedingAdmin());
+    expect(findEvents).toHaveBeenCalledWith(['event-1']);
+    expect(findByBackgroundJobIds).not.toHaveBeenCalled();
+    expect(counts).toEqual([{ sportLeagueId: 'league-1', count: 2 }, { sportLeagueId: 'league-2', count: 2 }, { sportLeagueId: null, count: 3 }]);
   });
 
   it('closes a FAILED job as the root admin who asked, now, answering it as its Activity row, and refuses one not FAILED with 409 and a missing one with 404 (#3309)', async () => {

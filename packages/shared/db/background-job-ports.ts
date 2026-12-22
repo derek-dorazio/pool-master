@@ -13,7 +13,7 @@ import type {
   JobErrorType,
 } from '../domain';
 
-/** How many jobs hit one error type on one scope (#1881): a sport league's own jobs, or an event's. */
+/** How many jobs are on one scope: a sport league's own jobs, or an event's, or neither (#1881, #3309). */
 export type BackgroundJobScopeCount = {
   sportLeagueId: string | null;
   sportEventId: string | null;
@@ -130,14 +130,24 @@ export interface BackgroundJobRepository {
   closeFailed(jobId: string, close: { closedByUserId: string; now: Date }): Promise<BackgroundJobClose>;
   /**
    * The FAILED jobs of these types still open (#3309), most recently failed first, each with its
-   * starter: those no newer job of the same type and subject (`subjectKey`) has since done. A job
-   * queued with no subject stays open until it is run again or closed. Two reads however many: the
+   * starter: those no newer job of the same type and subject (`BackgroundJob.subject`, from its typed
+   * payload) has since done. A job whose type names no subject stays open until it is run again or
+   * closed. Two reads however many: the
    * failed jobs, then the newest success of each of their subjects. None for no types.
    * Cases:
    * - open: a failed job of a listed type with no newer success of its subject is in it
    * - leaves-others: a job of another type or status, one a newer success of its subject did, and one whose subject's success is older, are judged apart
    */
   findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]>;
+  /**
+   * How many FAILED jobs of these types are still open (#3309), as `findOpenFailedOfTypes` judges
+   * them, per scope (the league and event the job names): what the Findings count reads, without
+   * reading the jobs whole. Two reads however many. None for no types.
+   * Cases:
+   * - open: a failed job of a listed type with no newer success of its subject is counted in its scope
+   * - leaves-others: a job of another type or status, and one a newer success of its subject did, are not counted
+   */
+  countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]>;
   /**
    * Deletes up to `limit` jobs in `status` (SUCCEEDED or CLOSED) completed before `cutoff`;
    * returns how many. One batch per call.

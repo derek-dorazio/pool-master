@@ -3582,7 +3582,10 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
  * (`BACKGROUND_JOB_FINAL_FAILURE`).
  */
 export const BackgroundJobFinalFailure = {
-  /** No later run does its work: it shows on Findings until it is run again, done by a newer job of its subject, or closed. */
+  /**
+   * No later scheduled run does its work: it shows on Findings until it is run again or closed, or,
+   * for a type whose definition names a subject, until a newer job of the same subject succeeds.
+   */
   NEEDS_ADMIN: 'NEEDS_ADMIN',
   /** Its next scheduled run does the same work, so its failure shows on Activity alone. */
   NEXT_RUN_REPLACES: 'NEXT_RUN_REPLACES',
@@ -3592,6 +3595,36 @@ export type BackgroundJobFinalFailure = (typeof BackgroundJobFinalFailure)[keyof
 export const BackgroundJobFinalFailureOrder = explicitOrder<BackgroundJobFinalFailure>({
   [BackgroundJobFinalFailure.NEEDS_ADMIN]: 0,
   [BackgroundJobFinalFailure.NEXT_RUN_REPLACES]: 1,
+});
+
+/**
+ * What a failed job's work is about (#3309): the kind of the thing a newer success of the same
+ * job type would have done the work for. Read from the job's typed payload through its definition
+ * (`BACKGROUND_JOB_SUBJECTS`), never from its dedupe key.
+ */
+export const BackgroundJobSubjectKind = {
+  /** A contest (`Contest`). */
+  CONTEST: 'CONTEST',
+  /** A Season slot (`SportLeagueSeasonCompetitionSlot`). */
+  SEASON_SLOT: 'SEASON_SLOT',
+  /** A sport event (`SportEvent`). */
+  SPORT_EVENT: 'SPORT_EVENT',
+  /** A sport league (`SportLeague`). */
+  SPORT_LEAGUE: 'SPORT_LEAGUE',
+  /** A Game (`SportEventRoundMatchGame`). */
+  GAME: 'GAME',
+  /** A cup (`Cup`). */
+  CUP: 'CUP',
+} as const;
+export type BackgroundJobSubjectKind = (typeof BackgroundJobSubjectKind)[keyof typeof BackgroundJobSubjectKind];
+/** The order the values are declared in. */
+export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectKind>({
+  [BackgroundJobSubjectKind.CONTEST]: 0,
+  [BackgroundJobSubjectKind.SEASON_SLOT]: 1,
+  [BackgroundJobSubjectKind.SPORT_EVENT]: 2,
+  [BackgroundJobSubjectKind.SPORT_LEAGUE]: 3,
+  [BackgroundJobSubjectKind.GAME]: 4,
+  [BackgroundJobSubjectKind.CUP]: 5,
 });
 
 /** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */

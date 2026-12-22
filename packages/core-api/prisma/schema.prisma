@@ -296,6 +296,16 @@ enum PrismaBackgroundJobStatus {
   CLOSED
 }
 
+/// What a failed job's work is about (#3309): BackgroundJobSubjectKind.
+enum PrismaBackgroundJobSubjectKind {
+  CONTEST
+  SEASON_SLOT
+  SPORT_EVENT
+  SPORT_LEAGUE
+  GAME
+  CUP
+}
+
 /// What one system email is about (#2418): EmailSubjectKind.
 enum PrismaEmailSubjectKind {
   NONE
@@ -7627,11 +7637,17 @@ model BackgroundJob {
   /// the job waits to be retried) queues a fresh job.
   /// Source: SYSTEM (the handler that queues it; cleared on claim). Write: UPDATED.
   dedupeKey       String?                   @unique @map("dedupe_key") @db.VarChar(200)
-  /// The subject the job works on (#3309): its dedupe key as queued, kept after the claim clears
-  /// `dedupeKey`, so Findings knows a newer job of the same type and subject that succeeded has done
-  /// a failed job's work. Compared whole, never parsed. Null for a job queued with no key.
-  /// Source: SYSTEM (the handler that queues it, its dedupe key). Write: ONCE.
-  subjectKey      String?                   @map("subject_key") @db.VarChar(200)
+  /// What the job's work is about (#3309), from its typed payload through its type's definition
+  /// (`BACKGROUND_JOB_SUBJECTS`), never from its dedupe key: a failed job of a type whose failure a
+  /// newer success of its subject replaces leaves Findings once a newer job of the same type and
+  /// subject succeeds. Null for a type whose failure nothing replaces, or that its next run replaces.
+  /// Set with `subjectId` or not at all (a CHECK constraint).
+  /// Source: SYSTEM (the queue, from the payload). Write: ONCE.
+  subjectKind     PrismaBackgroundJobSubjectKind? @map("subject_kind")
+  /// The id of the thing `subjectKind` names. No foreign key: a job outlives what it was about, as
+  /// its scope columns do.
+  /// Source: SYSTEM (the queue, from the payload). Write: ONCE.
+  subjectId       String?                   @map("subject_id") @db.Uuid
   /// The job's scope (#1819), set from its payload when queued (`BACKGROUND_JOB_SCOPES`), so
   /// Activity filters by sport league and event on indexed columns. A job on an event carries the
   /// event; its league is read through the event.
@@ -7681,7 +7697,7 @@ model BackgroundJob {
   @@index([startedByUserId])
   @@index([closedByUserId])
   /// Findings' newer-success check (#3309): the SUCCEEDED jobs of a failed job's type and subject.
-  @@index([subjectKey, type, status])
+  @@index([subjectKind, subjectId, type, status])
   @@map("background_jobs")
 }
 

@@ -1,4 +1,4 @@
-import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
+import { BackgroundJobFinalFailure, BackgroundJobKind, type BackgroundJobSubjectKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -48,10 +48,11 @@ export interface BackgroundJob {
   /** When it SUCCEEDED or FAILED. */
   completedAt?: Date;
   /**
-   * The subject it works on (#3309): its dedupe key as queued, kept after the claim clears the key.
-   * Compared whole, never parsed. Unset for a job queued with no key.
+   * What its work is about (#3309), from its typed payload through its type's definition
+   * (`BACKGROUND_JOB_SUBJECTS`): a newer success of the same type and subject replaces its failure.
+   * Unset for a type that names none.
    */
-  subjectKey?: string;
+  subject?: BackgroundJobSubject;
   /** When a root admin CLOSED it (#3309). */
   closedAt?: Date;
 }
@@ -106,6 +107,14 @@ export interface BackgroundJobRequest extends BackgroundJobScope {
   dedupeKey?: string;
   /** What started it (#1861). */
   start: JobStart;
+  /** What its work is about (#3309), set by the queue from the payload; none for a type that names none. */
+  subject?: BackgroundJobSubject;
+}
+
+/** What a job's work is about (#3309): a typed reference to one thing, never a string built from it. */
+export interface BackgroundJobSubject {
+  kind: BackgroundJobSubjectKind;
+  id: string;
 }
 
 /**
@@ -233,10 +242,11 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**
- * What each job type's failure for good means (#3309): NEEDS_ADMIN when no later run does its work,
- * so it shows on Findings until it is run again, done by a newer job of its subject, or closed;
- * NEXT_RUN_REPLACES when its next scheduled run does the same work. Exhaustive over the type, so a
- * new type does not compile until it says which. Findings takes its job types from here alone.
+ * What each job type's failure for good means (#3309): NEEDS_ADMIN when no later scheduled run does
+ * its work, so it shows on Findings until it is run again or closed (or, for a type whose definition
+ * names a subject in `BACKGROUND_JOB_SUBJECTS`, until a newer job of the same subject succeeds);
+ * NEXT_RUN_REPLACES when a named later run does the same work. Exhaustive over the type, so a new
+ * type does not compile until it says which. Findings takes its job types from here alone.
  */
 export const BACKGROUND_JOB_FINAL_FAILURE = {
   // The sync tick syncs the field again, and a failed sync is its own SYNC_FAILED finding.
@@ -264,6 +274,7 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   [BackgroundJobType.REBUILD_LEADERBOARDS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.VALUE_SYNCED_FIELD]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // No other run resolves an unmapped-participant finding once its participant is mapped: only this job does.
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: BackgroundJobFinalFailure.NEEDS_ADMIN,
@@ -291,15 +302,22 @@ export const BACKGROUND_JOB_FINAL_FAILURE = {
   [BackgroundJobType.TELL_SETTLED_EVENT_START]: BackgroundJobFinalFailure.NEEDS_ADMIN,
   // A sweep queues it again while its work is still owed.
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The five-minute PLAN_PREVIEW_NOTICES sweep reads every league due a reminder and not yet told,
+  // so it queues the league again while the reminder is still due.
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
-  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+  // The MEMBER_JOINED_NOTICES sweep queues only yesterday's joins, so once the day has passed no
+  // later run covers a day whose email failed for good.
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: BackgroundJobFinalFailure.NEEDS_ADMIN,
+  // The five-minute COMMISSIONER_NOTICES sweep works every league's due notices out again, untold
+  // ones included, so it queues the league and its notice again while the notice is due.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   // Live standings: the next results write tells the newer standings.
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
-  // A sweep queues it again while its work is still owed.
+  // The five-minute draft event notices sweep queues every draft due its warning and not told
+  // today, so it queues the event again that day, and the next day's warning tells the same draft.
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
 } as const satisfies Record<BackgroundJobType, BackgroundJobFinalFailure>;
