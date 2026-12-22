@@ -99,6 +99,7 @@ function eventOf(state: EventSyncState) {
     syncCorrectionHours: 1,
     providerMappings: [],
     kindSyncProviders: [ProviderSyncKind.SCORES, ProviderSyncKind.FIELD].map((syncKind) => ({ syncKind, providerCode: ProviderCode.BALLDONTLIE })),
+    slotDefinitions: [],
   };
 }
 

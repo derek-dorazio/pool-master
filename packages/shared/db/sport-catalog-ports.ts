@@ -339,7 +339,10 @@ export interface FieldSyncTarget {
  * its status and end, its league's sync providers and correction window (none for a test event or
  * an unsynced league), and the provider ids it has.
  */
-export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'>;
+export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
+  /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
+  readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
+};
 
 /** An event as a live-score publish reads it (`SportEventRepository.findLiveScoreTarget`). */
 export interface LiveScoreTargetRead {

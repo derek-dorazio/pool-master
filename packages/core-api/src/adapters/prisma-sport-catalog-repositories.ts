@@ -435,7 +435,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const row = await this.prisma.sportEvent.findUnique({
       relationLoadStrategy: 'join',
       where: { id },
-      select: { status: true, endDate: true, providerMappings: SPORT_EVENT_INCLUDE.providerMappings, slots: { select: { seasonSlot: { select: { isTestData: true } } } }, sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } } },
+      select: { status: true, endDate: true, providerMappings: SPORT_EVENT_INCLUDE.providerMappings, slots: { select: { seasonSlot: { select: { isTestData: true, definition: { select: { slotKind: true, matchFormat: true } } } } } }, sportLeagueSeason: { select: { sportLeague: { select: SYNC_PROVIDER_SELECT } } } },
     });
     return row === null ? null : eventSyncStateOf(row);
   }
@@ -2121,7 +2121,7 @@ function eventSyncStateOf(row: {
   status: SportEventStatus;
   endDate: Date | null;
   providerMappings: ReadonlyArray<{ externalId: string; provider: { code: ProviderCode; name: string } }>;
-  slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean } }>;
+  slots: ReadonlyArray<{ seasonSlot: { isTestData: boolean; definition: SportEventSyncState['slotDefinitions'][number] } }>;
   sportLeagueSeason: { sportLeague: SyncStateLeague };
 }): SportEventSyncState {
   const synced = isSyncedEvent(row);
@@ -2135,6 +2135,7 @@ function eventSyncStateOf(row: {
     ...(syncProviderCode !== null && { syncProviderCode }),
     kindSyncProviders: synced ? kindSyncProvidersOf(sportLeague) : [],
     ...(syncCorrectionHours !== null && { syncCorrectionHours }),
+    slotDefinitions: row.slots.map(({ seasonSlot: { definition } }) => ({ slotKind: definition.slotKind, matchFormat: definition.matchFormat })),
   };
 }
 
