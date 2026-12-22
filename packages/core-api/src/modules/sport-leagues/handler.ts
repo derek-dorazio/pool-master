@@ -42,12 +42,14 @@ import {
   mapSportLeagueConferenceToDto,
   mapSportLeaguePositionToDto,
   mapSportLeagueStructureToDto,
+  mapSportLeagueSetupChecksToResponse,
   mapSportLeagueSyncsToResponse,
   mapSyncProviderChangeToDto,
   mapSportContestTypesToDto,
   mapSportLeagueToDto,
 } from '../../mappers';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
+import type { SportLeagueSetupChecksService } from '../sport-catalog/sport-league-setup-checks';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
@@ -66,6 +68,7 @@ export function buildSportLeagueHandlers(
   page: SportLeaguePageService,
   seasonAdmin: SeasonAdminService,
   identityMappings: ProviderIdentityMappingService,
+  setupChecks: SportLeagueSetupChecksService,
   now: Clock,
 ) {
   const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
@@ -78,6 +81,12 @@ export function buildSportLeagueHandlers(
       const syncs = await page.listSyncs(request.params.sportLeagueId);
       if (syncs === null) return notFound(reply, request.params.sportLeagueId);
       return mapSportLeagueSyncsToResponse(syncs);
+    },
+
+    listSetupChecks: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
+      const checks = await setupChecks.listSetupChecks(request.params.sportLeagueId);
+      if (checks === null) return notFound(reply, request.params.sportLeagueId);
+      return mapSportLeagueSetupChecksToResponse(checks);
     },
 
     listSyncableProviderLeagues: async (request: FastifyRequest<SportLeagueParams>): Promise<SyncableProviderLeagueListResponse> => {

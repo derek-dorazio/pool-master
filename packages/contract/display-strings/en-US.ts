@@ -593,6 +593,26 @@ export const enUS = {
       SYNC_NOW: 'Sync now',
       LOAD_DOCUMENT: 'Load a document',
     },
+    SportLeagueSetupCheckKey: {
+      SWITCHED_ON: 'League switched on',
+      SYNC_PROVIDERS: 'An events provider, and its syncs running',
+      SEASON_KNOWN: 'Current Season known to the provider',
+      SLOTS_MATCHED: 'Slots, conferences and groups matched',
+      SLOTS_DATED: 'Season slots dated',
+      NEXT_SEASON: 'Next Season exists',
+    },
+    SportLeagueSetupCheckState: {
+      PASSED: 'Passed',
+      FAILING: 'Failing',
+      NOT_CHECKED: 'Not checked yet',
+    },
+    SportLeagueSetupAction: {
+      SWITCH_ON: 'Switch on',
+      CHOOSE_SYNC_PROVIDER: 'Choose a provider',
+      ADD_SEASON: 'Add the next Season',
+      SET_SLOT_DATES: 'Set the dates',
+      OPEN_FINDING: 'Open the finding',
+    },
     ProviderDocumentDownload: {
       LAST_LOADED: 'Download the last loaded document',
       SAMPLE: 'Download a sample',

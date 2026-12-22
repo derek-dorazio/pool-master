@@ -123,6 +123,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([sportLeagueId, count]) => ({ sportLeagueId, count }));
     },
     findOpenLeagueValues: async () => new Set<string>(),
+    // The setup checks read it, never the findings service.
+    findOpenOfLeagueKinds: async () => [],
     resolveOpenBelowError: async () => 0,
     resolveOpenOfEvent: resolve('resolveOpenOfEvent'),
     resolveOpenOfEventAtProvider: resolve('resolveOpenOfEventAtProvider'),
