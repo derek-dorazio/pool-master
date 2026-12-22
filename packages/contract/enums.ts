@@ -4424,3 +4424,20 @@ export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
   [AdminOverrideRemoval.SYNCS_FEED]: 1,
   [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
 });
+
+/**
+ * What a root admin's entry reaches (#3284 F4): which member of the one entry consequence an
+ * entry route answers, so each names only what its fact can do.
+ */
+export const AdminEntryReach = {
+  /** A result of play (a side's line, a golfer's round): the automatic Re-settle of a settled slot it changes. */
+  SETTLED_RESULT: 'SETTLED_RESULT',
+  /** A Season's stated schedule (#2644): the all-slots cups it lets go. */
+  SEASON_SCHEDULE: 'SEASON_SCHEDULE',
+} as const;
+export type AdminEntryReach = (typeof AdminEntryReach)[keyof typeof AdminEntryReach];
+/** The order the values are declared in. */
+export const AdminEntryReachOrder = explicitOrder<AdminEntryReach>({
+  [AdminEntryReach.SETTLED_RESULT]: 0,
+  [AdminEntryReach.SEASON_SCHEDULE]: 1,
+});

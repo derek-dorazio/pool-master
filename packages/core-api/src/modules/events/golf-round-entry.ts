@@ -13,7 +13,7 @@ import type { AdminOverrideRepository, FieldGameRepository, SportEventRepository
 import { adminOverrideKeyOf, AdminOverrideFact } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
-import type { AdminEntryConsequence, AdminEntryConsequences } from '../admin-overrides/admin-entry-consequence';
+import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../admin-overrides/fact-policies';
 import type { GolfRoundScorePatch, StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import { handFactSourceOf } from './test-data-source';
@@ -50,7 +50,7 @@ export class GolfRoundEntry {
    * did to a settled slot on a synced event; null on a test event, whose round opens no override.
    * 422 EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no rounds, before any other refusal of the round.
    */
-  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<AdminEntryConsequence | null> {
+  async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<SettledResultEntryConsequence | null> {
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round entered on a synced event needs a note saying why.');
     if (source.kind === 'TEST_DATA') {
       await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);

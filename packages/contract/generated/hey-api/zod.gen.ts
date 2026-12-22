@@ -5207,9 +5207,10 @@ export const zSeasonScheduleCompleteConsequenceDto = z.object({
 });
 
 /**
- * What a root admin's entry did (#3284): the one answer of every entry route, each part null where the entry's fact does not reach it. A result's entry names the automatic Re-settle of a settled slot, and is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED where its change reaches only contests of a championship year their league closed, as removing an override is; a Season's stated schedule names the cups it lets go.
+ * What a root admin's entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is.
  */
-export const zAdminEntryConsequenceDto = z.object({
+export const zSettledResultEntryConsequenceDto = z.object({
+    reach: z.enum(['SETTLED_RESULT']),
     automaticResettle: z.object({
         seasonSlotId: z.uuid(),
         resettles: z.object({
@@ -5224,12 +5225,46 @@ export const zAdminEntryConsequenceDto = z.object({
     resettleQueued: z.object({
         seasonSlotId: z.uuid(),
         dueAt: z.iso.datetime()
-    }).nullable(),
-    scheduleComplete: z.object({
-        openCupCount: z.int().gte(0).lte(9007199254740991),
-        unfinishedSlotCount: z.int().gte(0).lte(9007199254740991)
     }).nullable()
 });
+
+/**
+ * What a root admin's statement that a Season's schedule is complete did (#2644): the same counts the Season's read offered.
+ */
+export const zSeasonScheduleEntryConsequenceDto = z.object({
+    openCupCount: z.int().gte(0).lte(9007199254740991),
+    unfinishedSlotCount: z.int().gte(0).lte(9007199254740991),
+    reach: z.enum(['SEASON_SCHEDULE'])
+});
+
+/**
+ * What a root admin's entry did, by what it reaches: a result's automatic Re-settle, or the cups a Season's stated schedule lets go.
+ */
+export const zAdminEntryConsequenceDto = z.union([
+    z.object({
+        reach: z.enum(['SETTLED_RESULT']),
+        automaticResettle: z.object({
+            seasonSlotId: z.uuid(),
+            resettles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            standsYearClosed: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            })
+        }).nullable(),
+        resettleQueued: z.object({
+            seasonSlotId: z.uuid(),
+            dueAt: z.iso.datetime()
+        }).nullable()
+    }),
+    z.object({
+        openCupCount: z.int().gte(0).lte(9007199254740991),
+        unfinishedSlotCount: z.int().gte(0).lte(9007199254740991),
+        reach: z.enum(['SEASON_SCHEDULE'])
+    })
+]);
 
 /**
  * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
@@ -6108,6 +6143,7 @@ export const zSaveGameSideLineResponse = z.object({
         }))
     })),
     entry: z.object({
+        reach: z.enum(['SETTLED_RESULT']),
         automaticResettle: z.object({
             seasonSlotId: z.uuid(),
             resettles: z.object({
@@ -6122,10 +6158,6 @@ export const zSaveGameSideLineResponse = z.object({
         resettleQueued: z.object({
             seasonSlotId: z.uuid(),
             dueAt: z.iso.datetime()
-        }).nullable(),
-        scheduleComplete: z.object({
-            openCupCount: z.int().gte(0).lte(9007199254740991),
-            unfinishedSlotCount: z.int().gte(0).lte(9007199254740991)
         }).nullable()
     }).nullable()
 });
@@ -13255,25 +13287,9 @@ export const zSetSeasonScheduleStateResponse = z.object({
     scheduleState: z.enum(['COMPLETE']),
     adminOverrideId: z.uuid(),
     entry: z.object({
-        automaticResettle: z.object({
-            seasonSlotId: z.uuid(),
-            resettles: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            }),
-            standsYearClosed: z.object({
-                contests: z.int().gte(0).lte(9007199254740991),
-                leagues: z.int().gte(0).lte(9007199254740991)
-            })
-        }).nullable(),
-        resettleQueued: z.object({
-            seasonSlotId: z.uuid(),
-            dueAt: z.iso.datetime()
-        }).nullable(),
-        scheduleComplete: z.object({
-            openCupCount: z.int().gte(0).lte(9007199254740991),
-            unfinishedSlotCount: z.int().gte(0).lte(9007199254740991)
-        }).nullable()
+        openCupCount: z.int().gte(0).lte(9007199254740991),
+        unfinishedSlotCount: z.int().gte(0).lte(9007199254740991),
+        reach: z.enum(['SEASON_SCHEDULE'])
     })
 });
 
@@ -16027,6 +16043,7 @@ export const zGolfRoundEntryResponse = z.object({
         updatedAt: z.iso.datetime()
     }),
     entry: z.object({
+        reach: z.enum(['SETTLED_RESULT']),
         automaticResettle: z.object({
             seasonSlotId: z.uuid(),
             resettles: z.object({
@@ -16041,10 +16058,6 @@ export const zGolfRoundEntryResponse = z.object({
         resettleQueued: z.object({
             seasonSlotId: z.uuid(),
             dueAt: z.iso.datetime()
-        }).nullable(),
-        scheduleComplete: z.object({
-            openCupCount: z.int().gte(0).lte(9007199254740991),
-            unfinishedSlotCount: z.int().gte(0).lte(9007199254740991)
         }).nullable()
     }).nullable()
 });

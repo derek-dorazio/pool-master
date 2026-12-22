@@ -9,7 +9,7 @@
  * entry asks it under its lock, before it writes, and reads the queued Re-settle after.
  */
 import type { SlotStatusState } from '@poolmaster/shared/db';
-import type { AutomaticResettle, QueuedResettle } from '@poolmaster/shared/domain';
+import { AdminEntryReach, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
 import type { SlotResettleService } from '../events/slot-resettle-service';
 import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
 import { AdminOverrideError } from './admin-override-actions';
@@ -22,19 +22,26 @@ export interface SeasonScheduleCompleteConsequence {
   unfinishedSlotCount: number;
 }
 
-/**
- * What an entry did beyond its values: the one answer of every entry route (#3284 F4), each part
- * null where the entry's fact does not reach it. A result's entry fills the Re-settle parts through
- * `AdminEntryConsequences`; a Season's stated schedule fills `scheduleComplete`.
- */
-export interface AdminEntryConsequence {
+/** A result's entry (a side's line, a golfer's round): the automatic Re-settle of the settled slot it changes. */
+export interface SettledResultEntryConsequence {
+  reach: typeof AdminEntryReach.SETTLED_RESULT;
   /** The automatic Re-settle the change is followed by; null where it reaches no settled contest. */
   automaticResettle: AutomaticResettle | null;
   /** The slot's queued Re-settle the change left waiting, and when it is due; null where none is. */
   resettleQueued: QueuedResettle | null;
-  /** The cups a Season's schedule stated complete lets go; null for any other fact. */
-  scheduleComplete: SeasonScheduleCompleteConsequence | null;
 }
+
+/** A Season's stated schedule (#2644): the cups it lets go. */
+export interface SeasonScheduleEntryConsequence extends SeasonScheduleCompleteConsequence {
+  reach: typeof AdminEntryReach.SEASON_SCHEDULE;
+}
+
+/**
+ * What an entry did beyond its values: the one answer of every entry route (#3284 F4), a union on
+ * what the entry reaches, so each route answers only what its fact can do. A result's entry is
+ * worked out by `AdminEntryConsequences`; a Season's by its schedule's owner.
+ */
+export type AdminEntryConsequence = SettledResultEntryConsequence | SeasonScheduleEntryConsequence;
 
 export interface AdminEntryConsequencesDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
   resettles: Pick<SlotResettleService, 'automaticResettleOf' | 'queuedResettleOf'>;
@@ -66,9 +73,9 @@ export class AdminEntryConsequences {
   }
 
   /** After the entry wrote: what it did, with the Re-settle its write left queued. */
-  async afterWrite({ automaticResettle }: PreparedAdminEntry): Promise<AdminEntryConsequence> {
+  async afterWrite({ automaticResettle }: PreparedAdminEntry): Promise<SettledResultEntryConsequence> {
     const resettleQueued = automaticResettle === null ? null : await this.deps.resettles.queuedResettleOf(automaticResettle.seasonSlotId);
-    return { automaticResettle, resettleQueued, scheduleComplete: null };
+    return { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle, resettleQueued };
   }
 }
 

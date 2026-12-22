@@ -13382,9 +13382,16 @@
         "additionalProperties": false,
         "description": "What stating a Season's schedule complete does (#2644), in numbers a screen words."
       },
-      "AdminEntryConsequenceDto": {
+      "SettledResultEntryConsequenceDto": {
         "type": "object",
         "properties": {
+          "reach": {
+            "type": "string",
+            "enum": [
+              "SETTLED_RESULT"
+            ],
+            "description": "A result of play: what its change does to a slot whose contests settled."
+          },
           "automaticResettle": {
             "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
             "type": [
@@ -13474,13 +13481,161 @@
               "dueAt"
             ],
             "additionalProperties": false
+          }
+        },
+        "required": [
+          "reach",
+          "automaticResettle",
+          "resettleQueued"
+        ],
+        "additionalProperties": false,
+        "description": "What a root admin's entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is."
+      },
+      "SeasonScheduleEntryConsequenceDto": {
+        "type": "object",
+        "properties": {
+          "openCupCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
           },
-          "scheduleComplete": {
-            "description": "What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact.",
-            "type": [
-              "object",
-              "null"
+          "unfinishedSlotCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
+          },
+          "reach": {
+            "type": "string",
+            "enum": [
+              "SEASON_SCHEDULE"
             ],
+            "description": "A Season's stated schedule: the all-slots cups it lets go."
+          }
+        },
+        "required": [
+          "openCupCount",
+          "unfinishedSlotCount",
+          "reach"
+        ],
+        "additionalProperties": false,
+        "description": "What a root admin's statement that a Season's schedule is complete did (#2644): the same counts the Season's read offered."
+      },
+      "AdminEntryConsequenceDto": {
+        "description": "What a root admin's entry did, by what it reaches: a result's automatic Re-settle, or the cups a Season's stated schedule lets go.",
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "reach": {
+                "type": "string",
+                "enum": [
+                  "SETTLED_RESULT"
+                ],
+                "description": "A result of play: what its change does to a slot whose contests settled."
+              },
+              "automaticResettle": {
+                "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                  },
+                  "resettles": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                  },
+                  "standsYearClosed": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "resettles",
+                  "standsYearClosed"
+                ],
+                "additionalProperties": false
+              },
+              "resettleQueued": {
+                "description": "The automatic Re-settle the change left waiting; null where it reached no settled contest.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The settled Season slot (SportLeagueSeasonSlotDto.id)."
+                  },
+                  "dueAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined."
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "dueAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "reach",
+              "automaticResettle",
+              "resettleQueued"
+            ],
+            "additionalProperties": false,
+            "description": "What a root admin's entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is."
+          },
+          {
+            "type": "object",
             "properties": {
               "openCupCount": {
                 "type": "integer",
@@ -13493,22 +13648,24 @@
                 "minimum": 0,
                 "maximum": 9007199254740991,
                 "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
+              },
+              "reach": {
+                "type": "string",
+                "enum": [
+                  "SEASON_SCHEDULE"
+                ],
+                "description": "A Season's stated schedule: the all-slots cups it lets go."
               }
             },
             "required": [
               "openCupCount",
-              "unfinishedSlotCount"
+              "unfinishedSlotCount",
+              "reach"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "What a root admin's statement that a Season's schedule is complete did (#2644): the same counts the Season's read offered."
           }
-        },
-        "required": [
-          "automaticResettle",
-          "resettleQueued",
-          "scheduleComplete"
-        ],
-        "additionalProperties": false,
-        "description": "What a root admin's entry did (#3284): the one answer of every entry route, each part null where the entry's fact does not reach it. A result's entry names the automatic Re-settle of a settled slot, and is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED where its change reaches only contests of a championship year their league closed, as removing an override is; a Season's stated schedule names the cups it lets go."
+        ]
       },
       "SlotStatusMoveConsequenceDto": {
         "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.",
@@ -16763,6 +16920,13 @@
               "null"
             ],
             "properties": {
+              "reach": {
+                "type": "string",
+                "enum": [
+                  "SETTLED_RESULT"
+                ],
+                "description": "A result of play: what its change does to a slot whose contests settled."
+              },
               "automaticResettle": {
                 "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
                 "type": [
@@ -16852,38 +17016,12 @@
                   "dueAt"
                 ],
                 "additionalProperties": false
-              },
-              "scheduleComplete": {
-                "description": "What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "openCupCount": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
-                  },
-                  "unfinishedSlotCount": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
-                  }
-                },
-                "required": [
-                  "openCupCount",
-                  "unfinishedSlotCount"
-                ],
-                "additionalProperties": false
               }
             },
             "required": [
+              "reach",
               "automaticResettle",
-              "resettleQueued",
-              "scheduleComplete"
+              "resettleQueued"
             ],
             "additionalProperties": false
           }
@@ -46047,130 +46185,33 @@
           "entry": {
             "type": "object",
             "properties": {
-              "automaticResettle": {
-                "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "seasonSlotId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
-                  },
-                  "resettles": {
-                    "type": "object",
-                    "properties": {
-                      "contests": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "description": "How many contests."
-                      },
-                      "leagues": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "description": "How many leagues those contests are in."
-                      }
-                    },
-                    "required": [
-                      "contests",
-                      "leagues"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
-                  },
-                  "standsYearClosed": {
-                    "type": "object",
-                    "properties": {
-                      "contests": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "description": "How many contests."
-                      },
-                      "leagues": {
-                        "type": "integer",
-                        "minimum": 0,
-                        "maximum": 9007199254740991,
-                        "description": "How many leagues those contests are in."
-                      }
-                    },
-                    "required": [
-                      "contests",
-                      "leagues"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
-                  }
-                },
-                "required": [
-                  "seasonSlotId",
-                  "resettles",
-                  "standsYearClosed"
-                ],
-                "additionalProperties": false
+              "openCupCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
               },
-              "resettleQueued": {
-                "description": "The automatic Re-settle the change left waiting; null where it reached no settled contest.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "seasonSlotId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "description": "The settled Season slot (SportLeagueSeasonSlotDto.id)."
-                  },
-                  "dueAt": {
-                    "type": "string",
-                    "format": "date-time",
-                    "description": "When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined."
-                  }
-                },
-                "required": [
-                  "seasonSlotId",
-                  "dueAt"
-                ],
-                "additionalProperties": false
+              "unfinishedSlotCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
               },
-              "scheduleComplete": {
-                "description": "What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact.",
-                "type": [
-                  "object",
-                  "null"
+              "reach": {
+                "type": "string",
+                "enum": [
+                  "SEASON_SCHEDULE"
                 ],
-                "properties": {
-                  "openCupCount": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
-                  },
-                  "unfinishedSlotCount": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
-                  }
-                },
-                "required": [
-                  "openCupCount",
-                  "unfinishedSlotCount"
-                ],
-                "additionalProperties": false
+                "description": "A Season's stated schedule: the all-slots cups it lets go."
               }
             },
             "required": [
-              "automaticResettle",
-              "resettleQueued",
-              "scheduleComplete"
+              "openCupCount",
+              "unfinishedSlotCount",
+              "reach"
             ],
             "additionalProperties": false,
-            "description": "What stating it complete did, in the one answer of every entry route: its `scheduleComplete` is the same answer getSportLeagueSeasonScheduleState offered before it."
+            "description": "What stating it complete did, as the Season member of every entry's one answer: the same counts getSportLeagueSeasonScheduleState offered before it."
           }
         },
         "required": [
@@ -57475,6 +57516,13 @@
               "null"
             ],
             "properties": {
+              "reach": {
+                "type": "string",
+                "enum": [
+                  "SETTLED_RESULT"
+                ],
+                "description": "A result of play: what its change does to a slot whose contests settled."
+              },
               "automaticResettle": {
                 "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
                 "type": [
@@ -57564,38 +57612,12 @@
                   "dueAt"
                 ],
                 "additionalProperties": false
-              },
-              "scheduleComplete": {
-                "description": "What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact.",
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "openCupCount": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished."
-                  },
-                  "unfinishedSlotCount": {
-                    "type": "integer",
-                    "minimum": 0,
-                    "maximum": 9007199254740991,
-                    "description": "How many of the Season's real slots have not finished (neither completed nor cancelled) yet."
-                  }
-                },
-                "required": [
-                  "openCupCount",
-                  "unfinishedSlotCount"
-                ],
-                "additionalProperties": false
               }
             },
             "required": [
+              "reach",
               "automaticResettle",
-              "resettleQueued",
-              "scheduleComplete"
+              "resettleQueued"
             ],
             "additionalProperties": false
           }
@@ -148935,7 +148957,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "A root admin states the Season's schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did in `entry`, the one answer of every entry route: its `scheduleComplete` is the consequence getSportLeagueSeasonScheduleState offered. Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "A root admin states the Season's schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did in `entry`, the Season member of every entry's one answer (AdminEntryConsequenceDto): the counts getSportLeagueSeasonScheduleState offered. Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

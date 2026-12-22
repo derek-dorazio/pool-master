@@ -1,3 +1,4 @@
+import { AdminEntryReach } from '@poolmaster/shared/domain';
 import type { SlotStatusState } from '@poolmaster/shared/db';
 import { MatchStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { AdminEntryConsequences } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
@@ -39,7 +40,7 @@ describe('AdminEntryConsequences', () => {
     const prepared = await consequences.beforeWrite([ROUND_CHANGE]);
 
     expect(prepared).toEqual({ automaticResettle: AUTOMATIC });
-    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: AUTOMATIC, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: DUE }, scheduleComplete: null });
+    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: AUTOMATIC, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: DUE } });
   });
 
   it('refuses the entry with 409 ADMIN_OVERRIDE_YEAR_CLOSED when every contest the settled slot reaches is in a closed championship year', async () => {
@@ -53,7 +54,7 @@ describe('AdminEntryConsequences', () => {
 
     const prepared = await consequences.beforeWrite([ROUND_CHANGE]);
 
-    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: null, resettleQueued: null, scheduleComplete: null });
+    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: null, resettleQueued: null });
     expect(asked).toEqual(['slots']);
   });
 
@@ -69,7 +70,7 @@ describe('AdminEntryConsequences', () => {
 
     const prepared = await consequences.beforeWrite([ROUND_CHANGE, ROUND_CHANGE]);
 
-    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ automaticResettle: AUTOMATIC, resettleQueued: null, scheduleComplete: null });
+    await expect(consequences.afterWrite(prepared)).resolves.toEqual({ reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: AUTOMATIC, resettleQueued: null });
     expect(asked.filter((step) => step === 'automatic')).toHaveLength(1);
   });
 });

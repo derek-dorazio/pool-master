@@ -1,12 +1,12 @@
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminEntryReach, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, MatchStatus, type AdminOverrideKey, type AdminOverrideScope, type AdminOverrideStoredValue, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { FieldSideResult } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { StrokePlayResultError, type GolfRoundScorePatch } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
-import type { AdminEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
+import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { SlotKind, SlotPairing, type SportEventRound } from '@poolmaster/shared/domain';
 
 // A root admin's round for one golfer (#3284): on a test event the admin's own result, with no
@@ -34,7 +34,7 @@ function fedRound(): FieldSideResult {
 }
 
 /** The entry over an event that is a test event or not, with Ana's round 1 stored or none yet. */
-function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, keepsRounds = true }: { isTest?: boolean; stored?: boolean; consequence?: AdminEntryConsequence; keepsRounds?: boolean } = {}) {
+function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, keepsRounds = true }: { isTest?: boolean; stored?: boolean; consequence?: SettledResultEntryConsequence; keepsRounds?: boolean } = {}) {
   const settled = recordingEntryConsequences(consequence);
   const results: FieldSideResult[] = stored ? [fedRound()] : [];
   const updateRoundScore = jest.fn(async (_eventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, _source: Exclude<FactSource, { kind: 'FEED' }>) => {
@@ -109,7 +109,7 @@ describe('GolfRoundEntry', () => {
   });
 
   it('asks the settled-slot step about the round\'s own Season slot before it writes, and answers what the entry did (#3284)', async () => {
-    const resettle = { automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW }, scheduleComplete: null };
+    const resettle = { reach: AdminEntryReach.SETTLED_RESULT, automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
     const { golfRoundEntry, asked } = entry({ consequence: resettle });
 
     await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE })).resolves.toEqual(resettle);

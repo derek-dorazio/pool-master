@@ -57,7 +57,7 @@ import type {
   SeasonScheduleStateResponse,
   SetSeasonScheduleStateResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { toAdminEntryConsequenceDto, toAdminOverrideNamedWhereDto } from './admin-overrides.mapper';
+import { toAdminOverrideNamedWhereDto, toSeasonScheduleEntryDto } from './admin-overrides.mapper';
 import type { SeasonScheduleCompleteEntry, SeasonScheduleStateView } from '../modules/sport-catalog/season-schedule-state-service';
 import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
 
@@ -422,7 +422,7 @@ export function mapSeasonScheduleStateToDto(view: SeasonScheduleStateView): Seas
 
 /** A root admin's statement that a Season's schedule is complete, as it was written (#2644). */
 export function mapSeasonScheduleCompleteEntryToDto(entry: SeasonScheduleCompleteEntry): SetSeasonScheduleStateResponse {
-  return { scheduleState: entry.scheduleState, adminOverrideId: entry.adminOverrideId, entry: toAdminEntryConsequenceDto(entry.entry) };
+  return { scheduleState: entry.scheduleState, adminOverrideId: entry.adminOverrideId, entry: toSeasonScheduleEntryDto(entry.entry) };
 }
 
 /** One Season slot for the wire: the Structure tab's, an event's Slots tab's and a test slot create's. */

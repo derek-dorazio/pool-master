@@ -3436,7 +3436,7 @@ export interface paths {
         get: operations["getSportLeagueSeasonScheduleState"];
         /**
          * State a Season's schedule complete
-         * @description A root admin states the Season's schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did in `entry`, the one answer of every entry route: its `scheduleComplete` is the consequence getSportLeagueSeasonScheduleState offered. Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A root admin states the Season's schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did in `entry`, the Season member of every entry's one answer (AdminEntryConsequenceDto): the counts getSportLeagueSeasonScheduleState offered. Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only. No screen calls this route. Kept on purpose (#2644): A root admin states a Season's schedule complete by calling the API until the Sports page shows it. Until #3504 decides. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["setSportLeagueSeasonScheduleState"];
         post?: never;
@@ -9052,8 +9052,13 @@ export interface components {
             /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
             unfinishedSlotCount: number;
         };
-        /** @description What a root admin's entry did (#3284): the one answer of every entry route, each part null where the entry's fact does not reach it. A result's entry names the automatic Re-settle of a settled slot, and is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED where its change reaches only contests of a championship year their league closed, as removing an override is; a Season's stated schedule names the cups it lets go. */
-        AdminEntryConsequenceDto: {
+        /** @description What a root admin's entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is. */
+        SettledResultEntryConsequenceDto: {
+            /**
+             * @description A result of play: what its change does to a slot whose contests settled.
+             * @enum {string}
+             */
+            reach: "SETTLED_RESULT";
             /** @description The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none. */
             automaticResettle: {
                 /**
@@ -9089,13 +9094,71 @@ export interface components {
                  */
                 dueAt: string;
             } | null;
-            /** @description What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact. */
-            scheduleComplete: {
-                /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
-                openCupCount: number;
-                /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
-                unfinishedSlotCount: number;
+        };
+        /** @description What a root admin's statement that a Season's schedule is complete did (#2644): the same counts the Season's read offered. */
+        SeasonScheduleEntryConsequenceDto: {
+            /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
+            openCupCount: number;
+            /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
+            unfinishedSlotCount: number;
+            /**
+             * @description A Season's stated schedule: the all-slots cups it lets go.
+             * @enum {string}
+             */
+            reach: "SEASON_SCHEDULE";
+        };
+        /** @description What a root admin's entry did, by what it reaches: a result's automatic Re-settle, or the cups a Season's stated schedule lets go. */
+        AdminEntryConsequenceDto: {
+            /**
+             * @description A result of play: what its change does to a slot whose contests settled.
+             * @enum {string}
+             */
+            reach: "SETTLED_RESULT";
+            /** @description The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none. */
+            automaticResettle: {
+                /**
+                 * Format: uuid
+                 * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
+                resettles: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
+                /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
+                standsYearClosed: {
+                    /** @description How many contests. */
+                    contests: number;
+                    /** @description How many leagues those contests are in. */
+                    leagues: number;
+                };
             } | null;
+            /** @description The automatic Re-settle the change left waiting; null where it reached no settled contest. */
+            resettleQueued: {
+                /**
+                 * Format: uuid
+                 * @description The settled Season slot (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /**
+                 * Format: date-time
+                 * @description When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
+                 */
+                dueAt: string;
+            } | null;
+        } | {
+            /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
+            openCupCount: number;
+            /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
+            unfinishedSlotCount: number;
+            /**
+             * @description A Season's stated schedule: the all-slots cups it lets go.
+             * @enum {string}
+             */
+            reach: "SEASON_SCHEDULE";
         };
         /** @description What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set. */
         SlotStatusMoveConsequenceDto: {
@@ -10194,6 +10257,11 @@ export interface components {
             }[];
             /** @description What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override. */
             entry: {
+                /**
+                 * @description A result of play: what its change does to a slot whose contests settled.
+                 * @enum {string}
+                 */
+                reach: "SETTLED_RESULT";
                 /** @description The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none. */
                 automaticResettle: {
                     /**
@@ -10228,13 +10296,6 @@ export interface components {
                      * @description When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
                      */
                     dueAt: string;
-                } | null;
-                /** @description What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact. */
-                scheduleComplete: {
-                    /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
-                    openCupCount: number;
-                    /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
-                    unfinishedSlotCount: number;
                 } | null;
             } | null;
         };
@@ -19532,50 +19593,17 @@ export interface components {
              * @description The override the entry opened (getAdminOverride).
              */
             adminOverrideId: string;
-            /** @description What stating it complete did, in the one answer of every entry route: its `scheduleComplete` is the same answer getSportLeagueSeasonScheduleState offered before it. */
+            /** @description What stating it complete did, as the Season member of every entry's one answer: the same counts getSportLeagueSeasonScheduleState offered before it. */
             entry: {
-                /** @description The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none. */
-                automaticResettle: {
-                    /**
-                     * Format: uuid
-                     * @description The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
-                     */
-                    seasonSlotId: string;
-                    /** @description The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected". */
-                    resettles: {
-                        /** @description How many contests. */
-                        contests: number;
-                        /** @description How many leagues those contests are in. */
-                        leagues: number;
-                    };
-                    /** @description The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them. */
-                    standsYearClosed: {
-                        /** @description How many contests. */
-                        contests: number;
-                        /** @description How many leagues those contests are in. */
-                        leagues: number;
-                    };
-                } | null;
-                /** @description The automatic Re-settle the change left waiting; null where it reached no settled contest. */
-                resettleQueued: {
-                    /**
-                     * Format: uuid
-                     * @description The settled Season slot (SportLeagueSeasonSlotDto.id).
-                     */
-                    seasonSlotId: string;
-                    /**
-                     * Format: date-time
-                     * @description When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
-                     */
-                    dueAt: string;
-                } | null;
-                /** @description What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact. */
-                scheduleComplete: {
-                    /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
-                    openCupCount: number;
-                    /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
-                    unfinishedSlotCount: number;
-                } | null;
+                /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
+                openCupCount: number;
+                /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
+                unfinishedSlotCount: number;
+                /**
+                 * @description A Season's stated schedule: the all-slots cups it lets go.
+                 * @enum {string}
+                 */
+                reach: "SEASON_SCHEDULE";
             };
         };
         /** @description A root admin adds the league's next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league's definitions. */
@@ -23436,6 +23464,11 @@ export interface components {
             };
             /** @description What the entry did to a settled slot on a synced event; null on a test event, whose round opens no override. */
             entry: {
+                /**
+                 * @description A result of play: what its change does to a slot whose contests settled.
+                 * @enum {string}
+                 */
+                reach: "SETTLED_RESULT";
                 /** @description The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none. */
                 automaticResettle: {
                     /**
@@ -23470,13 +23503,6 @@ export interface components {
                      * @description When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
                      */
                     dueAt: string;
-                } | null;
-                /** @description What a Season's schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact. */
-                scheduleComplete: {
-                    /** @description How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished. */
-                    openCupCount: number;
-                    /** @description How many of the Season's real slots have not finished (neither completed nor cancelled) yet. */
-                    unfinishedSlotCount: number;
                 } | null;
             } | null;
         };

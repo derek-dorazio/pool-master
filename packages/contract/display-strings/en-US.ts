@@ -469,6 +469,10 @@ export const enUS = {
       SYNCS_FEED: 'Syncs the feed',
       WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
     },
+    AdminEntryReach: {
+      SETTLED_RESULT: 'A result',
+      SEASON_SCHEDULE: 'A Season\'s schedule',
+    },
     ProviderSyncFindingKind: {
       PROVIDER_RATE_LIMITED: 'Provider rate limiting',
       UNMAPPED_PARTICIPANT: 'Unmapped participant',

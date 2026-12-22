@@ -1,3 +1,4 @@
+import { AdminEntryReach } from '@poolmaster/shared/domain';
 import { jest } from '@jest/globals';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
@@ -8,7 +9,7 @@ import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
-import type { AdminEntryConsequence, AdminEntryConsequences } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
+import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 
 // A root admin's line for one side of one Game (#3284): on a test event the admin's own result
@@ -48,7 +49,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   isTest?: boolean | null;
   before?: SideHolds;
   standing?: readonly AdminOverrideFact[];
-  consequence?: AdminEntryConsequence;
+  consequence?: SettledResultEntryConsequence;
   /** Whether match 1 and its Game are COMPLETED, so a change to them is one the settled rule asks about. */
   completed?: boolean;
   /** What the settled-slot step refuses the entry with, before it writes (a closed year). */
@@ -103,10 +104,10 @@ function completeMatchOne(bracket: SportEventRoundMatch[]): SportEventRoundMatch
 }
 
 /** An automatic Re-settle of the slot, as the settled-slot step answers it. */
-const RESETTLE: AdminEntryConsequence = {
+const RESETTLE: SettledResultEntryConsequence = {
+  reach: AdminEntryReach.SETTLED_RESULT,
   automaticResettle: { seasonSlotId: 'season-slot-1', resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
   resettleQueued: { seasonSlotId: 'season-slot-1', dueAt: NOW },
-  scheduleComplete: null,
 };
 
 describe('GameSideLineEntry', () => {

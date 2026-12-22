@@ -23,7 +23,7 @@ import {
   TierSetKind,
   ValuationSource,
 } from '@poolmaster/shared/domain';
-import { AdminEntryConsequenceDtoSchema, EventReleaseConsequenceDtoSchema } from './admin-consequence.dto';
+import { SettledResultEntryConsequenceDtoSchema, EventReleaseConsequenceDtoSchema } from './admin-consequence.dto';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { DateTimeSchema, EventSyncKindSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ParticipantDtoSchema } from './participants.dto';
@@ -499,7 +499,7 @@ registerSchema('SetFieldRowStatusRequest', SetFieldRowStatusRequestSchema);
 registerSchema('SportEventParticipantResponse', SportEventParticipantResponseSchema);
 
 export const GolfRoundEntryResponseSchema = SportEventParticipantResponseSchema.extend({
-  entry: AdminEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose round opens no override.'),
+  entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose round opens no override.'),
 }).describe('The golfer\'s field row after a root admin\'s round was saved, with what the entry did.');
 export type GolfRoundEntryResponse = z.infer<typeof GolfRoundEntryResponseSchema>;
 registerSchema('GolfRoundEntryResponse', GolfRoundEntryResponseSchema);

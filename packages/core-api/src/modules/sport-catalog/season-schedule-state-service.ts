@@ -15,10 +15,10 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, CupRepository, SeasonScheduleStateFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminEntryReach, AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
-import type { AdminEntryConsequence, SeasonScheduleCompleteConsequence } from '../admin-overrides/admin-entry-consequence';
+import type { SeasonScheduleCompleteConsequence, SeasonScheduleEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { SportCatalogError } from './errors';
@@ -40,8 +40,8 @@ export interface SeasonScheduleStateView {
 export interface SeasonScheduleCompleteEntry {
   scheduleState: typeof SeasonScheduleState.COMPLETE;
   adminOverrideId: string;
-  /** What the entry did, in the one shape of every entry (#3284): its `scheduleComplete` is what `read` offered. */
-  entry: AdminEntryConsequence;
+  /** What the entry did, as the Season member of every entry's one answer (#3284): the counts `read` offered. */
+  entry: SeasonScheduleEntryConsequence;
 }
 
 export interface SeasonScheduleStateServiceDeps {
@@ -96,8 +96,7 @@ export class SeasonScheduleStateService {
       { action: 'sportLeagues.season.scheduleComplete', sportLeagueId, sportLeagueSeasonId, adminOverrideId: override.id, userId: source.userId, ...consequence },
       'A root admin stated a Season\'s schedule complete',
     );
-    // A Season's schedule settles no slot's results, so the entry names no Re-settle.
-    return { scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: override.id, entry: { automaticResettle: null, resettleQueued: null, scheduleComplete: consequence } };
+    return { scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: override.id, entry: { reach: AdminEntryReach.SEASON_SCHEDULE, ...consequence } };
   }
 
   /**

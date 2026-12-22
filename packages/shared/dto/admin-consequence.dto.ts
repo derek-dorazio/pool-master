@@ -6,7 +6,7 @@
  * counts only: the web words the sentence.
  */
 import { z } from 'zod';
-import { SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
+import { AdminEntryReach, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
 import { registerSchema } from './schema-registry';
 
 /** Shared part: the contests an action reaches and the leagues they are in. */
@@ -109,14 +109,33 @@ export const SeasonScheduleCompleteConsequenceDtoSchema = z.object({
 }).describe('What stating a Season\'s schedule complete does (#2644), in numbers a screen words.');
 export type SeasonScheduleCompleteConsequenceDto = z.infer<typeof SeasonScheduleCompleteConsequenceDtoSchema>;
 
-export const AdminEntryConsequenceDtoSchema = z.object({
+/** A result's entry (a side's line, a golfer's round, #3284): the automatic Re-settle of the settled slot it changes. */
+export const SettledResultEntryConsequenceDtoSchema = z.object({
+  reach: z.literal(AdminEntryReach.SETTLED_RESULT).describe('A result of play: what its change does to a slot whose contests settled.'),
   automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.'),
   resettleQueued: z.object({
     seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),
     dueAt: z.iso.datetime().describe('When the Re-settle is due: the end of the correction\'s quiet window after the change, or the time of the Re-settle already waiting that it joined.'),
   }).nullable().describe('The automatic Re-settle the change left waiting; null where it reached no settled contest.'),
-  scheduleComplete: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What a Season\'s schedule stated complete lets go (#2644): the all-slots cups that then wait only on its slots and contests. Null for an entry of any other fact.'),
-}).describe('What a root admin\'s entry did (#3284): the one answer of every entry route, each part null where the entry\'s fact does not reach it. A result\'s entry names the automatic Re-settle of a settled slot, and is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED where its change reaches only contests of a championship year their league closed, as removing an override is; a Season\'s stated schedule names the cups it lets go.');
+}).describe('What a root admin\'s entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is.');
+export type SettledResultEntryConsequenceDto = z.infer<typeof SettledResultEntryConsequenceDtoSchema>;
+
+/** A Season's stated schedule (#2644): the cups it lets go. */
+export const SeasonScheduleEntryConsequenceDtoSchema = SeasonScheduleCompleteConsequenceDtoSchema.extend({
+  reach: z.literal(AdminEntryReach.SEASON_SCHEDULE).describe('A Season\'s stated schedule: the all-slots cups it lets go.'),
+}).describe('What a root admin\'s statement that a Season\'s schedule is complete did (#2644): the same counts the Season\'s read offered.');
+export type SeasonScheduleEntryConsequenceDto = z.infer<typeof SeasonScheduleEntryConsequenceDtoSchema>;
+
+/**
+ * What a root admin's entry did (#3284 F4): the one answer of every entry route, a union on what
+ * the entry reaches, so a route answers only what its fact can do; each route's response names its
+ * own member. Widest member first, so no earlier branch strips a later one's fields
+ * (`rules/service-rules.md` §4).
+ */
+export const AdminEntryConsequenceDtoSchema = z.discriminatedUnion('reach', [
+  SettledResultEntryConsequenceDtoSchema,
+  SeasonScheduleEntryConsequenceDtoSchema,
+]).describe('What a root admin\'s entry did, by what it reaches: a result\'s automatic Re-settle, or the cups a Season\'s stated schedule lets go.');
 export type AdminEntryConsequenceDto = z.infer<typeof AdminEntryConsequenceDtoSchema>;
 
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
@@ -157,6 +176,8 @@ export type SetFieldRowStatusResponse = z.infer<typeof SetFieldRowStatusResponse
 
 registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
 registerSchema('SeasonScheduleCompleteConsequenceDto', SeasonScheduleCompleteConsequenceDtoSchema);
+registerSchema('SettledResultEntryConsequenceDto', SettledResultEntryConsequenceDtoSchema);
+registerSchema('SeasonScheduleEntryConsequenceDto', SeasonScheduleEntryConsequenceDtoSchema);
 registerSchema('AdminEntryConsequenceDto', AdminEntryConsequenceDtoSchema);
 registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);

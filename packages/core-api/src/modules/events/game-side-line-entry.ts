@@ -15,7 +15,7 @@ import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatc
 import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
-import type { AdminEntryConsequence, AdminEntryConsequences } from '../admin-overrides/admin-entry-consequence';
+import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService, type SideLineWrite } from '../scoring-families/head-to-head/match-result-service';
 import { SportEventError } from './errors';
@@ -53,7 +53,7 @@ export class GameSideLineEntry {
    * year (`AdminEntryConsequences`). Returns the bracket, and on a synced event what the entry did
    * to a settled slot (null on a test event, whose line opens no override).
    */
-  async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: AdminEntryConsequence | null }> {
+  async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<{ matches: SportEventRoundMatch[]; entry: SettledResultEntryConsequence | null }> {
     if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
     if (source.kind === 'TEST_DATA') return { matches: await this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source), entry: null };

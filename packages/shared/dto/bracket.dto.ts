@@ -5,7 +5,7 @@
  */
 import { z } from 'zod';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, PeriodUnit, SlotKind } from '@poolmaster/shared/domain';
-import { AdminEntryConsequenceDtoSchema } from './admin-consequence.dto';
+import { SettledResultEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -186,7 +186,7 @@ export const SaveGameSideLineRequestSchema = z.object({
 export type SaveGameSideLineRequest = z.infer<typeof SaveGameSideLineRequestSchema>;
 
 export const SaveGameSideLineResponseSchema = SportEventBracketResponseSchema.extend({
-  entry: AdminEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override.'),
+  entry: SettledResultEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override.'),
 }).describe('The event\'s bracket after a side\'s line was saved, with what the entry did.');
 export type SaveGameSideLineResponse = z.infer<typeof SaveGameSideLineResponseSchema>;
 

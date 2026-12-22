@@ -1,7 +1,7 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
 import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, AdminEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
-import type { AdminEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
 import type { AdminOverrideActionResult, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
@@ -45,13 +45,18 @@ function toAutomaticResettleDto(resettle: AutomaticResettle | null): AutomaticRe
   return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles), standsYearClosed: toContestReachDto(resettle.standsYearClosed) };
 }
 
-/** What a root admin's entry did (#3284), in the one shape of every entry route. */
-export function toAdminEntryConsequenceDto(entry: AdminEntryConsequence): AdminEntryConsequenceDto {
+/** What a root admin's entry of a result did (#3284): the result member of every entry's one answer. */
+export function toSettledResultEntryDto(entry: SettledResultEntryConsequence): SettledResultEntryConsequenceDto {
   return {
+    reach: entry.reach,
     automaticResettle: toAutomaticResettleDto(entry.automaticResettle),
     resettleQueued: entry.resettleQueued === null ? null : { seasonSlotId: entry.resettleQueued.seasonSlotId, dueAt: entry.resettleQueued.dueAt.toISOString() },
-    scheduleComplete: entry.scheduleComplete === null ? null : { ...entry.scheduleComplete },
   };
+}
+
+/** What a root admin's statement of a Season's schedule did (#2644): the Season member of every entry's one answer. */
+export function toSeasonScheduleEntryDto(entry: SeasonScheduleEntryConsequence): SeasonScheduleEntryConsequenceDto {
+  return { reach: entry.reach, openCupCount: entry.openCupCount, unfinishedSlotCount: entry.unfinishedSlotCount };
 }
 
 /** What a removal does, member by member: each carries only what its removal has (#3502). */

@@ -61,7 +61,7 @@ import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { AdminOverrideNamedWhereDtoSchema } from './admin-overrides.dto';
-import { AdminEntryConsequenceDtoSchema, SeasonScheduleCompleteConsequenceDtoSchema } from './admin-consequence.dto';
+import { SeasonScheduleCompleteConsequenceDtoSchema, SeasonScheduleEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
@@ -838,7 +838,7 @@ export type SetSeasonScheduleStateRequest = z.infer<typeof SetSeasonScheduleStat
 const SetSeasonScheduleStateResponseSchema = z.object({
   scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters.'),
   adminOverrideId: z.uuid().describe('The override the entry opened (getAdminOverride).'),
-  entry: AdminEntryConsequenceDtoSchema.describe('What stating it complete did, in the one answer of every entry route: its `scheduleComplete` is the same answer getSportLeagueSeasonScheduleState offered before it.'),
+  entry: SeasonScheduleEntryConsequenceDtoSchema.describe('What stating it complete did, as the Season member of every entry\'s one answer: the same counts getSportLeagueSeasonScheduleState offered before it.'),
 }).describe('A Season stated complete by a root admin.');
 export type SetSeasonScheduleStateResponse = z.infer<typeof SetSeasonScheduleStateResponseSchema>;
 
