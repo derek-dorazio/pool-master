@@ -2,7 +2,7 @@ import { calledVia, viaAdmin, viaJobHandler, adminStart, SYSTEM_START } from '..
 import { legacyMatch } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -614,6 +614,18 @@ describe('SportEventParticipantService — a hand save on a synced event is an a
     expect(first).toMatchObject({ fact: AdminOverrideFact.FIELD_ROW_SEED, kind: AdminOverrideKind.FILL, subjectId: okc.id, enteredByUserId: ADMIN.userId, note: ADMIN.note });
     expect(overrides.closed).toEqual([{ id: first.id, reason: AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN, closedValue: 2 }]);
     expect(overrides.rows).toEqual([expect.objectContaining({ fact: AdminOverrideFact.FIELD_ROW_SEED, kind: AdminOverrideKind.FILL, subjectId: okc.id })]);
+  });
+
+  it('takes the event\'s lock once for a grid save and once for a status move, so the field sync\'s write cannot come between an entry\'s read and its write (#3501)', async () => {
+    const { store, service, sport, event, overrides } = setup(Sport.BASKETBALL, SportEventStatus.DRAFT, { synced: true });
+    const okc = store.addToField(event.id, store.addParticipant(sport.id, 'Thunder').id, { ranking: 1 });
+    const eventLock = { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: event.id };
+
+    await service.updateParticipants(event.id, [{ sportEventParticipantId: okc.id, seedNumber: 2 }], ADMIN);
+    expect(overrides.locked).toEqual([eventLock]);
+
+    await service.setStatus(event.id, okc.id, SportEventParticipantStatus.WITHDRAWN, ADMIN);
+    expect(overrides.locked).toEqual([eventLock, eventLock]);
   });
 
   it('refuses a ranking, seed or odds the feed states (409 FIELD_ROW_VALUE_FROM_FEED), writing none of the save', async () => {

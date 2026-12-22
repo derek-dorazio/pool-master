@@ -435,7 +435,7 @@ export class ProviderFindingsCheck {
 
 /** Whether an event in play has been quiet past its league's window: no scores change and no notification since play got under way, or the last of either. */
 function isQuietEvent(event: LiveEventView, league: CheckedLeague | undefined, now: Date): boolean {
-  const since = playUnderwaySince(event.games);
+  const since = playUnderwaySince(event.games, event.timeZone);
   if (league === undefined || since === null) return false;
   return isQuietFor({ playUnderwaySince: since, lastHeardAt: latestOf(event.lastHeardAt, event.lastScoresChangedAt), quietAfterMs: league.quietAfterMs, now });
 }

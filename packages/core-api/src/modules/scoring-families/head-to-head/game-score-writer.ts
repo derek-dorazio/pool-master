@@ -101,6 +101,7 @@ import type { LiveScoreTargetEvent } from '../scoring-family-module';
 import type { SettledSlotCorrections } from '../settled-slot-corrections';
 import { holdsResult, storedResultSides, winnerOfSides, type MatchResultService } from './match-result-service';
 import { EventWrite } from '../../events/event-derivations';
+import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
 export interface GameScoreWriterDeps {
   providerCode: ProviderCode;
@@ -109,8 +110,8 @@ export interface GameScoreWriterDeps {
   eventParticipants: Pick<SportEventParticipantRepository, 'findByIds'>;
   mappings: Pick<ParticipantProviderMappingRepository, 'findByProviderExternalIds'>;
   results: Pick<MatchResultService, 'recordResult'>;
-  /** The standing overrides of the batch's period scores and side scores (#3281, #3284): read once for the games under way or final, each side's values decided by `decideAutoWrite`. */
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesForGames'>;
+  /** The standing overrides of the event's period scores and side scores (#3281, #3284): read once, under the event's lock (#3501), each side's values decided by `decideAutoWrite`. */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   /** The step every result writer takes before changing a COMPLETED slot's play (18.B): a decided Game's periods changing. */
   settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /** What follows a Game moved out of its event (#2048): the app's one map. */
@@ -154,6 +155,10 @@ export async function writeGameScores(
 ): Promise<LiveScorePersistenceResult> {
   const sportEventId = event.id;
   const providerCode = deps.providerCode;
+  // The standing overrides of the event's side scores and periods (#3281, #3284), read first, under
+  // the event's lock in the batch's unit of work (#3501): no root admin's entry or action comes
+  // between this read, the stored values read next, and the write. One read, however many Games.
+  const standing = await standingOverridesToWrite(deps.overrides, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
   const [loaded, storedGames] = await Promise.all([
     deps.matches.findBySportEvent(sportEventId),
     deps.games.findBySportEvent(sportEventId, providerCode),
@@ -199,13 +204,6 @@ export async function writeGameScores(
   ];
 
   const now = deps.now();
-  // The standing overrides of the side scores and periods the batch reaches (#3281, #3284): one
-  // read for every Game the feed has under way or final, however many. A game not yet started
-  // writes neither value, so it reads no override.
-  const reached = placed.filter(({ feed }) => SCORED_STATES.has(feed.state));
-  const standing = reached.length === 0
-    ? []
-    : await deps.overrides.standingOverridesForGames(reached.map((each) => each.gameId), [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
   const standingOf: StandingOf = (fact, gameId, sideNumber) => standing.find(({ fact: standingFact, where }) => standingFact === fact && where.subject === AdminOverrideSubject.GAME_SIDE && where.gameId === gameId && where.sideNumber === sideNumber) ?? null;
   const sideScoreOverrides = emptyOverrideOutcomes();
   const scored = placed.flatMap(({ feed, gameId, match, stored }) => {

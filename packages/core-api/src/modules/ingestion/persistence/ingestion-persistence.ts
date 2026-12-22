@@ -22,6 +22,7 @@ import {
   ProviderSyncFindingKind,
   SyncWriteDisposition,
   SyncWriteSubject,
+  type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import type {
   SportEventDetail,
@@ -40,6 +41,7 @@ import { writePlayerFieldRows, type PlayerFieldRowPorts } from './player-field-r
 import { FieldRowOverrides, type FedFieldRowValues } from './field-row-overrides';
 import { FIELD_ROW_FACTS } from '../../events/field-row-facts';
 import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
 /** What a provider's feed is written through (#3004). */
 export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
@@ -49,7 +51,7 @@ export interface IngestionPersistencePorts extends PlayerFieldRowPorts {
   providerSettings: Pick<ProviderSettingsRepository, 'findIdsByCodes'>;
   sportEvents: Pick<SportEventRepository, 'findFieldSyncTarget'>;
   sportEventParticipants: PlayerFieldRowPorts['sportEventParticipants'] & Pick<SportEventParticipantRepository, 'findTeamRows' | 'findTeamRowsWithFeedIds' | 'findRowsOfParticipants' | 'writeFedField'>;
-  adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows'>;
+  adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   sportLeagueSeasons: Pick<SportLeagueSeasonRepository, 'findLeagueOfSeason'>;
 }
 
@@ -252,6 +254,10 @@ export class IngestionPersistence {
     }, 'Persisting event detail from ingestion');
     // The event the sync is about (#2182), never every event the provider's id reaches (one per
     // competition its games reach, #2154: each has a sync of its own), with its league through its Season.
+    // The standing overrides of the event's field rows, read first, under the event's lock in the
+    // field sync's unit of work (#3501): no root admin's entry or action comes between this read,
+    // the rows read below, and the write. Read once for the whole write (#3286).
+    const standing = await standingOverridesToWrite(this.ports.adminOverrides, FIELD_ROW_FACTS, { sportEventId: scope.sportEventId });
     const persistedEvent = await this.ports.sportEvents.findFieldSyncTarget(scope.sportEventId, detail.providerCode);
     const detailRows: SyncWriteDetailRow[] = [];
 
@@ -312,6 +318,7 @@ export class IngestionPersistence {
         participantIdByKey,
         detailRows,
         followUps,
+        standing,
       );
       sportEventParticipantsPersisted = written.count;
       // What the field's values did to the overrides they met (#3286): flagged, or their findings resolved.
@@ -377,6 +384,7 @@ export class IngestionPersistence {
     participantIdByKey: ReadonlyMap<string, string>,
     detailRows: SyncWriteDetailRow[],
     followUps: JobsForWrite,
+    standing: readonly StandingAdminOverride[],
   ): Promise<{ count: number; unlistedTeams: Array<{ externalId: string; name: string }>; overrideFlags: readonly AdminOverrideFlagRaise[]; closedOverrideIds: readonly string[] }> {
     const mapped = new Map<string, ProviderParticipant>();
     for (const participant of detail.participants) {
@@ -401,11 +409,7 @@ export class IngestionPersistence {
       ))
       : [];
 
-    // The standing overrides of the rows the write can reach, read once for the whole write (#3286).
-    const overrides = new FieldRowOverrides(
-      rows.length === 0 ? [] : await this.ports.adminOverrides.standingOverridesForFieldRows(rows.map((row) => row.id), FIELD_ROW_FACTS),
-      detail,
-    );
+    const overrides = new FieldRowOverrides(standing, detail);
     const onField = fieldFromFeed ? [...mapped] : [...mapped].filter(([participantId]) => existingByParticipantId.has(participantId));
     const plans = onField.map(([participantId, participant]) => {
       const existing = existingByParticipantId.get(participantId);

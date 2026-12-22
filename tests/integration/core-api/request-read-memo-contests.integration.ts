@@ -129,7 +129,7 @@ describe('request read memo over contests, teams and events (#1200)', () => {
       await contests.findById(contest.id);
       await sportLeagues.findById(before.sportLeagueId);
       await contests.moveStatus([contest.id], { from: [ContestStatus.DRAFT], to: ContestStatus.OPEN, openedAt: new Date() });
-      await sportEvents.update(event.id, { name: renamed });
+      await sportEvents.edit(event.id, { name: renamed });
       await sportLeagues.setActive(before.sportLeagueId, false);
       return {
         contest: await contests.findById(contest.id),

@@ -171,8 +171,9 @@ export class ContestEmailJobs {
    * which window only: its lock is read as it is when the job runs. Nothing is told when the window
    * is gone, has no lock or one already passed, the contest no longer takes part, the event is over
    * or cancelled, or the lock is the one its members were last told by any other job. A lock-moved
-   * email told inside the reschedule notice gap holds this one until the gap ends (`RunAgainLater`),
-   * when it tells the lock as it stands then, once.
+   * email told inside the reschedule notice gap holds a later deadline until the gap ends
+   * (`RunAgainLater`), when it tells the lock as it stands then, once. An earlier deadline is told at
+   * once: held, it could pass before the gap ends and never be told (#3471).
    */
   private async lockMoved(contest: Contest, sportEvent: SportEvent, carried: LockMovedWindowOf, jobId: string): Promise<BackgroundJobEnd> {
     const skip = (why: string): BackgroundJobOutcome => {
@@ -193,7 +194,8 @@ export class ContestEmailJobs {
     const told = await this.deps.messages.findLastToldLockOfContest({ contestId: contest.id, sportEventId: sportEvent.id, exceptBackgroundJobId: jobId });
     if (told?.locksAt.getTime() === entriesCloseAt.getTime()) return skip('its members were last told this lock');
     const gapEndsAt = told === undefined ? null : new Date(told.toldAt.getTime() + this.deps.readEmailConfig().rescheduleNoticeGapHours * HOUR_MS);
-    if (gapEndsAt !== null && gapEndsAt > now) {
+    const deadlineIsLater = told !== undefined && entriesCloseAt > told.locksAt;
+    if (gapEndsAt !== null && gapEndsAt > now && deadlineIsLater) {
       return new RunAgainLater(gapEndsAt, 'a lock-moved email went to this contest inside the reschedule notice gap');
     }
     const change: ToldLockMove = {

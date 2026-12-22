@@ -79,6 +79,20 @@ export type AdminOverrideLocation =
   /** A fact of one row of an event's field. */
   | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string };
 
+/**
+ * The scope a fact's feed writer works in, whose lock a root admin's action on the fact and that
+ * writer's write step both take (#3501; rules/domain-model-conventions-rules.md §17 item 4), so
+ * the two never interleave. Each fact names its scope once, in the fact policy table.
+ */
+export const AdminOverrideLockScope = {
+  /** The fact's writer writes one sport event at a time (its field, its Games' kickoffs and scores): the event's row. */
+  SPORT_EVENT: 'SPORT_EVENT',
+} as const;
+export type AdminOverrideLockScope = (typeof AdminOverrideLockScope)[keyof typeof AdminOverrideLockScope];
+
+/** One scope to lock: its kind and the row it locks. */
+export type AdminOverrideScope = { kind: typeof AdminOverrideLockScope.SPORT_EVENT; sportEventId: string };
+
 /** An override's location of one kind of subject. */
 export type AdminOverrideLocationOf<Subject extends AdminOverrideSubject> = AdminOverrideLocationBySubject[Subject];
 

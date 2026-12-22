@@ -90,7 +90,7 @@ export interface SportLeagueFilters {
 }
 
 /** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -151,7 +151,8 @@ export interface SportLeagueRepository {
    * provider league another task added paces its league like one a migration added.
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
-  update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /** Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023). */
+  edit(id: string, details: SportLeagueEdit): Promise<SportLeague>;
   /**
    * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
    * switch, not a lifecycle: nothing else moves it and nothing follows a move
@@ -234,7 +235,7 @@ export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegmen
 };
 
 /** undefined leaves a field alone; null clears a nullable one. */
-export interface SportEventUpdate {
+export interface SportEventEdit {
   /** Null only from the events sync, for a week event, which stores no name (#2314). */
   name?: string | null;
   venue?: string | null;
@@ -483,7 +484,7 @@ export interface SportEventRepository {
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
    */
-  update(id: string, updates: SportEventUpdate, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
+  edit(id: string, edit: SportEventEdit, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
   /**
    * The one write of a sport event's status (#3160): moves every one of `ids` still in one of the
    * move's `from` statuses to its `to`, in one guarded write, so of two callers making the same
