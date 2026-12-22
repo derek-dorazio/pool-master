@@ -1771,6 +1771,11 @@ export class ContestService {
         'CONTEST_ENTRY_NAME_DUPLICATE',
       );
     });
+    // A root admin deleted the team after the checks above, while this entry waited on it (#3532).
+    if (result.status === 'squadGone') {
+      this.logger.warn({ contestId, userId, squadId: squad.id }, 'contest entry create team deleted');
+      throw new ContestEntryOperationError('Your team was deleted, so it can no longer enter this contest.', 'SQUAD_NOT_FOUND');
+    }
     if (result.status === 'squadLimitReached') {
       this.logger.warn({ contestId, userId, squadId: squad.id, maxEntriesPerSquad: result.entriesPerSquad }, 'contest entry create entry limit reached');
       throw new ContestEntryOperationError(

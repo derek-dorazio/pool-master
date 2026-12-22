@@ -115,10 +115,12 @@ export class RowLocks {
    * takes anyway, taken up front so an entry holds the team before its contest, the one order
    * (`architecture-rules.md` §5). A team's delete holds the row `FOR UPDATE` and then its
    * contests', so the entry waits for it rather than holding a contest the delete needs. Many
-   * entries of one team share it.
+   * entries of one team share it. False when there is no such team: a delete it waited for
+   * committed first.
    */
-  async squadForEntry(squadId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "squads" WHERE id = ${squadId}::uuid FOR KEY SHARE`;
+  async squadForEntry(squadId: string): Promise<boolean> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "squads" WHERE id = ${squadId}::uuid FOR KEY SHARE`;
+    return rows.length > 0;
   }
 
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */

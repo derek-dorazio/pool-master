@@ -32,7 +32,7 @@ import {
   asWriteRouteCalls,
 } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
-import { holdContestLocks, holdTransaction, waitUntilBlockedBy } from '../contest-lock';
+import { holdContestLocks, holdTransaction, waitUntilBlockedBy, waitUntilBlockedThrough } from '../contest-lock';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -317,22 +317,6 @@ describe('SquadRepository', () => {
   });
 });
 
-/** Waits until `count` sessions are blocked behind the holder's transaction, directly or behind one another. */
-async function waitUntilBlockedThrough(holderPid: number, count: number): Promise<void> {
-  for (let attempt = 0; attempt < 500; attempt += 1) {
-    const [{ waiting }] = await getPrisma().$queryRaw<[{ waiting: bigint }]>`
-      WITH RECURSIVE blocked(pid) AS (
-        SELECT pid FROM pg_stat_activity WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))
-        UNION
-        SELECT a.pid FROM pg_stat_activity a JOIN blocked b ON b.pid = ANY(pg_blocking_pids(a.pid))
-      )
-      SELECT count(*)::bigint AS waiting FROM blocked`;
-    if (waiting >= BigInt(count)) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error(`Fewer than ${String(count)} sessions waited on the lock held by backend ${String(holderPid)}`);
-}
-
 describe('A team\'s new entry and its delete at the same moment (#3532)', () => {
   it('takes the team before the contest for a new entry, as the delete does, so the two take turns instead of deadlocking: the entry lands, then the delete removes the team with it', async () => {
     const seeded = await seedLeagueWithContestHistory();
@@ -349,13 +333,13 @@ describe('A team\'s new entry and its delete at the same moment (#3532)', () => 
       { contestId, squadId: seeded.ownerSquad.id, nameOf: (n) => `Second ${String(n)}`, contestSeasonSlotIds },
       { entriesPerContest: () => null, entriesPerSquad: null },
     ));
-    await waitUntilBlockedThrough(holderPid, 1);
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 1);
     const deletion = getApp().inject({
       method: 'DELETE',
       url: API_ROUTES.squads.detail(seeded.league.id, seeded.ownerSquad.id),
       headers: withoutJsonBodyHeaders(admin.headers),
     });
-    await waitUntilBlockedThrough(holderPid, 2);
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 2);
     await holder.release();
     const [created, deleted] = await Promise.allSettled([entry, deletion]);
 
@@ -363,6 +347,37 @@ describe('A team\'s new entry and its delete at the same moment (#3532)', () => 
     expect(deleted).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
     await expect(getPrisma().squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
     await expect(getPrisma().contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+  });
+
+  it('answers squadGone for a new entry that waited on the team while its delete committed, before taking the contest, writing no entry', async () => {
+    const seeded = await seedLeagueWithContestHistory();
+    await inactivateOwnerTeam(seeded);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { contestId } = seeded.ownerEntry;
+    const contestSeasonSlotIds = await entrySlotIdsOfRow(getPrisma(), contestId);
+    // Another writer holds the team, so both make every read they make before it.
+    const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "squads" WHERE id = ${seeded.ownerSquad.id}::uuid FOR UPDATE`);
+    const holderPid = await holder.ready;
+
+    // The delete waits first, so it takes the team first once the holder lets go.
+    const deletion = getApp().inject({
+      method: 'DELETE',
+      url: API_ROUTES.squads.detail(seeded.league.id, seeded.ownerSquad.id),
+      headers: withoutJsonBodyHeaders(admin.headers),
+    });
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 1);
+    const entry = asWriteRoute(() => integrationAdapters().contestEntries.create(
+      { contestId, squadId: seeded.ownerSquad.id, nameOf: (n) => `Second ${String(n)}`, contestSeasonSlotIds },
+      { entriesPerContest: () => null, entriesPerSquad: null },
+    ));
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 2);
+    await holder.release();
+    const [deleted, created] = await Promise.allSettled([deletion, entry]);
+
+    expect(deleted).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
+    expect(created).toEqual({ status: 'fulfilled', value: { status: 'squadGone' } });
+    await expect(getPrisma().squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
+    await expect(getPrisma().contestEntry.count({ where: { contestId, squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
   });
 });
 
