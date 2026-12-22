@@ -150,6 +150,10 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
   async create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult> {
     // A new entry's name can be one the team already gave another entry by renaming it.
     return refusingTakenKeys(ENTRY_NAME_KEYS, () => this.prisma.$transaction(async (tx) => {
+      // The team before the contest, the one lock order (architecture-rules §5): the entry's
+      // foreign key would take the team's key-share lock after the contest's, against a team
+      // delete that holds the team and waits for the contest (#3532).
+      await this.locks.squadForEntry(entry.squadId);
       await this.locks.contest(entry.contestId);
       if (await isContestDrawn(tx, entry.contestId)) return { status: 'contestDrawn' };
       // The cap from the contest's expansion, both read under the lock (#980); an expansion
