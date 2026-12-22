@@ -52,8 +52,14 @@ export class PrismaUserRepository implements UserRepository {
     });
   }
 
-  holdActor(id: string, purpose: ActorHold): Promise<boolean> {
-    return purpose === 'DELETE_OWN_ACCOUNT' ? this.locks.memberForDelete(id) : this.locks.actor(id);
+  async holdActor(id: string, purpose: ActorHold): Promise<boolean> {
+    if (purpose === 'WRITE') return this.locks.actor(id);
+    // A delete takes the active root admins' rows before the account's (#2474, #3561), whoever
+    // sends it: an account deleting itself does too, or a root admin's delete of it, holding the
+    // admins and waiting on the account, deadlocks with it. Taken whatever the actor's role, as the
+    // token's role can be stale and the delete reads the role from the row.
+    await this.locks.activeRootAdmins();
+    return this.locks.memberForDelete(id);
   }
 
   async findByEmail(email: string): Promise<User | null> {

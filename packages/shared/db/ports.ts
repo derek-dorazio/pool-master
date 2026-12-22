@@ -81,7 +81,8 @@ export interface UserRepository {
   /**
    * Holds the signed-in actor's account row for the rest of the open unit of work (#3580): for a
    * write, so the account's delete waits until the unit ends; for the account's own delete, as
-   * strongly as the delete holds it, so the delete is the first to lock the row. Answers false
+   * strongly as the delete holds it, after the active root admins' rows as every delete takes
+   * them, so the delete is the first to lock the row. Answers false
    * when the account is gone: the write route that asked refuses the request before it writes.
    */
   holdActor(id: string, purpose: ActorHold): Promise<boolean>;
