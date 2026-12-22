@@ -143,7 +143,10 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       overrides: {
         findByIds: () => Promise.resolve(override === null ? [] : [override]),
         standingOverridesOf: () => Promise.resolve(state.standingNow === true ? [STANDING] : []),
+        standingOverridesForGames: () => Promise.resolve([]),
       },
+      startGames: { findStartFindingGames: () => Promise.resolve(new Map()) },
+      now: () => new Date(),
       facts,
       resettles: {
         countCandidatesOfSlots: (asked) => Promise.resolve(new Map([...asked.everyStarted, ...asked.narrowed].map((slot) => [slot.seasonSlotId, state.settled?.yearClosed === true ? { resettles: 0, standsYearClosed: 1 } : { resettles: 3, standsYearClosed: 1 }] as const))),

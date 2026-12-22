@@ -8,20 +8,27 @@
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
-import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
+  AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
+  AdminOverrideSubject,
+  gameKickoffEnterable,
+  kickoffGameOfStartFinding,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   providerSyncFindingActions,
+  startWatchStateOf,
   type AdminOverrideRecord,
   type AdminOverrideStoredValue,
   type ProviderSyncFinding,
+  type StartPrecision,
 } from '@poolmaster/shared/domain';
+import type { Clock } from '../../core/clock';
 import { yearClosedSlotsOf } from '../events/slot-resettle-service';
 import type { AdminOverrideAction, StoredFactReadsByFact } from './admin-override-actions';
 import { eachFactRead } from './each-fact-read';
@@ -56,12 +63,43 @@ export interface OverrideOffer {
 }
 
 export interface AdminOverrideOffersDeps {
-  overrides: Pick<AdminOverrideRepository, 'findByIds' | 'standingOverridesOf'>;
+  overrides: Pick<AdminOverrideRepository, 'findByIds' | 'standingOverridesOf' | 'standingOverridesForGames'>;
+  /** The Games a start finding may fill a kickoff for (#3497). */
+  startGames: Pick<UpcomingStartsReader, 'findStartFindingGames'>;
+  /** The moment a Game's kickoff entry is judged at, as Upcoming starts judges its rows. */
+  now: Clock;
   /** Each fact's reads in stored form, exhaustively. */
   facts: StoredFactReadsByFact;
   /** The Re-settle candidates of settled slots: whether a closed year refuses a change (`yearClosedSlotsOf`). */
   resettles: Pick<ContestResettleRepository, 'countCandidatesOfSlots'>;
 }
+
+/** The Game a start finding's kickoff entry fills (#3497), while it can be filled now. */
+export interface FindingKickoffGame {
+  id: string;
+  sportEventId: string;
+  /** Its kickoff now; null when the feed sent none. */
+  kickoff: Date | null;
+  /** How precise the kickoff is (#3068); null with no kickoff. */
+  kickoffPrecision: StartPrecision | null;
+  /** The root admin's standing kickoff on it (#3281), which the entry replaces; null for none. */
+  kickoffOverrideId: string | null;
+}
+
+/** What a finding offers now (#3349, #3497). */
+export interface FindingOffer {
+  /** The actions, in the order of its kind's. */
+  actions: ProviderSyncFindingAction[];
+  /** The Game ENTER_KICKOFF fills: set exactly when it is offered. */
+  kickoffGame: FindingKickoffGame | null;
+}
+
+/** A finding as its offer reads it. */
+export type FindingOfferInput = Pick<ProviderSyncFinding, 'id' | 'kind' | 'status' | 'provider' | 'adminOverride' | 'providerValue'> & {
+  sportLeague: Pick<ProviderSyncFinding['sportLeague'], 'id'>;
+  sportEvent: Pick<NonNullable<ProviderSyncFinding['sportEvent']>, 'id'> | null;
+  seasonSlot: Pick<NonNullable<ProviderSyncFinding['seasonSlot']>, 'id'> | null;
+};
 
 /** The actions that change the override's value: refused in a closed championship year (#3346). */
 export const VALUE_CHANGING_ACTIONS: ReadonlySet<AdminOverrideAction> = new Set([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.PUT_VALUE_BACK]);
@@ -120,23 +158,67 @@ export class AdminOverrideOffers {
   }
 
   /**
-   * The actions each finding offers now, by finding id (#3349): a finding about an override offers
-   * only what the override offers now (`offeredOf`), among the actions of its kind; every other
-   * finding its kind's (`providerSyncFindingActions`). A fixed number of reads for a whole page: the
-   * overrides in one, their facts' values in one per fact asked, the standing overrides in one.
+   * What each finding offers now, by finding id (#3349, #3497): a finding about an override offers
+   * only what the override offers now (`offeredOf`), among the actions of its kind; a start finding
+   * offers its kickoff entry only while the Game it names can be filled (`kickoffGamesOf`); every
+   * other finding its kind's actions (`providerSyncFindingActions`). A fixed number of reads for a
+   * whole page: the overrides in one, their facts' values in one per fact asked, the standing
+   * overrides in one, and the start findings' Games in a few.
    */
-  async findingActionsOf(findings: readonly Pick<ProviderSyncFinding, 'id' | 'kind' | 'status' | 'provider' | 'adminOverride'>[]): Promise<ReadonlyMap<string, ProviderSyncFindingAction[]>> {
+  async findingOffersOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, FindingOffer>> {
+    const kickoffGames = await this.kickoffGamesOf(findings);
+    const overrideActions = await this.overrideFindingActionsOf(findings);
+    return new Map(findings.map((finding): [string, FindingOffer] => {
+      const kickoffGame = kickoffGames.get(finding.id) ?? null;
+      const actions = (overrideActions.get(finding.id) ?? providerSyncFindingActions(finding))
+        .filter((action) => action !== ProviderSyncFindingAction.ENTER_KICKOFF || kickoffGame !== null);
+      return [finding.id, { actions, kickoffGame: actions.includes(ProviderSyncFindingAction.ENTER_KICKOFF) ? kickoffGame : null }];
+    }));
+  }
+
+  /** The actions of each open finding about an override, by finding id: only what the override offers now, among its kind's. */
+  private async overrideFindingActionsOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, ProviderSyncFindingAction[]>> {
     const aboutOverrides = findings.filter((finding) => finding.adminOverride !== null && finding.status === ProviderSyncFindingStatus.OPEN);
-    if (aboutOverrides.length === 0) return new Map(findings.map((finding) => [finding.id, providerSyncFindingActions(finding)]));
+    if (aboutOverrides.length === 0) return new Map();
     const overrides = await this.deps.overrides.findByIds([...new Set(aboutOverrides.flatMap((finding) => (finding.adminOverride === null ? [] : [finding.adminOverride.id])))]);
     const values = await this.valuesOf(overrides.filter(asksValue));
     const openReplaced = new Set(aboutOverrides.filter((finding) => finding.kind === ProviderSyncFindingKind.ADMIN_FILL_REPLACED).flatMap((finding) => (finding.adminOverride === null ? [] : [finding.adminOverride.id])));
     const offered = await this.offeredOf(overrides.map((override) => ({ override, value: values.get(override.id) ?? null, fillReplacedOpen: openReplaced.has(override.id) })));
-    return new Map(findings.map((finding): [string, ProviderSyncFindingAction[]] => {
-      const ofKind = providerSyncFindingActions(finding);
-      if (finding.adminOverride === null || finding.status !== ProviderSyncFindingStatus.OPEN) return [finding.id, ofKind];
-      const offers: readonly ProviderSyncFindingAction[] = offered.get(finding.adminOverride.id)?.actions ?? [];
-      return [finding.id, ofKind.filter((action) => offers.includes(action))];
+    return new Map(aboutOverrides.map((finding): [string, ProviderSyncFindingAction[]] => {
+      const offers: readonly ProviderSyncFindingAction[] = finding.adminOverride === null ? [] : offered.get(finding.adminOverride.id)?.actions ?? [];
+      return [finding.id, providerSyncFindingActions(finding).filter((action) => offers.includes(action))];
+    }));
+  }
+
+  /**
+   * The Game each start finding's kickoff entry fills, by finding id, where it can be filled now
+   * (#3497): the Game the finding names (`kickoffGameOfStartFinding`), judged by the rule Upcoming
+   * starts offers its row's entry by (`gameKickoffEnterable`), at one moment for the page.
+   */
+  private async kickoffGamesOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, FindingKickoffGame>> {
+    const asked = findings.filter((finding) => providerSyncFindingActions(finding).includes(ProviderSyncFindingAction.ENTER_KICKOFF));
+    if (asked.length === 0) return new Map();
+    const gamesOf = await this.deps.startGames.findStartFindingGames(asked.map((finding) => ({
+      id: finding.id,
+      kind: finding.kind,
+      sportLeagueId: finding.sportLeague.id,
+      sportEventId: finding.sportEvent?.id ?? null,
+      seasonSlotId: finding.seasonSlot?.id ?? null,
+      providerValue: finding.providerValue,
+    })));
+    const named = asked.flatMap((finding) => {
+      const game = kickoffGameOfStartFinding(gamesOf.get(finding.id) ?? []);
+      return game === null ? [] : [{ findingId: finding.id, game }];
+    });
+    if (named.length === 0) return new Map();
+    const standing = await this.deps.overrides.standingOverridesForGames([...new Set(named.map(({ game }) => game.id))], [AdminOverrideFact.GAME_KICKOFF]);
+    const entered = new Map(standing.flatMap(({ where, id }) => (where.subject === AdminOverrideSubject.GAME ? [[where.gameId, id] as const] : [])));
+    const asOf = this.deps.now();
+    return new Map(named.flatMap(({ findingId, game }): [string, FindingKickoffGame][] => {
+      const kickoffOverrideId = entered.get(game.id) ?? null;
+      return enterableNow(game, kickoffOverrideId, asOf)
+        ? [[findingId, { id: game.id, sportEventId: game.sportEventId, kickoff: game.kickoff, kickoffPrecision: game.kickoffPrecision, kickoffOverrideId }]]
+        : [];
     }));
   }
 
@@ -150,4 +232,10 @@ export class AdminOverrideOffers {
   private async valuesOf(overrides: readonly AdminOverrideRecord[]): Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>> {
     return eachFactRead(overrides, (fact, ofFact) => this.deps.facts[fact].readValues(ofFact));
   }
+}
+
+/** Whether the Game's kickoff can be entered at `asOf`: where it stands as Upcoming starts judges it, by the one offer rule. */
+function enterableNow(game: StartFindingGameView, kickoffOverrideId: string | null, asOf: Date): boolean {
+  const state = startWatchStateOf({ start: game.kickoff, startPrecision: game.kickoffPrecision, status: game.status, eventStatus: game.eventStatus }, asOf);
+  return gameKickoffEnterable({ state, kickoffEntered: kickoffOverrideId !== null });
 }
