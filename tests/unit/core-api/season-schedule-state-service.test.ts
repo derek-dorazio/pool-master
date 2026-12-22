@@ -54,7 +54,6 @@ function build({ scheduleState = null, standing = false, league = true, kind = A
     writeScheduleState: async (write: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]) => { written.push({ write, jobs }); state = write.scheduleState; },
   };
   const overrides = {
-    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
     standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
       reads += 1;
       return standing ? standingOverrideOn(subject.subjectId, { id: 'standing', kind, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_WHERE }) : null;
@@ -75,7 +74,7 @@ function build({ scheduleState = null, standing = false, league = true, kind = A
     seasons,
     cups: { countOpenAllSlotsCupsOfSeason: async () => 2 },
     overrides,
-    entries: new AdminOverrideEntries({ overrides }),
+    entries: new AdminOverrideEntries({ overrides, scopeLocks: { lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); } } }),
     unitOfWork: { run: (work) => { units += 1; return work(); } },
     domainEvents: testDomainEvents(),
     now: () => NOW,

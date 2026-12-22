@@ -2,7 +2,7 @@
  * A root admin's overrides of Event Field rows, kept in memory (#3286): what the field service reads
  * standing and records an entry through, for unit tests of the hand writes.
  */
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository, ScopeLocks } from '@poolmaster/shared/db';
 import {
   AdminOverrideStatus,
   type AdminOverrideCloseReason,
@@ -15,7 +15,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { factAt } from './standing-overrides';
 
-type FieldRowOverrides = Pick<AdminOverrideRepository, 'lockScope' | 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
+type FieldRowOverrides = Pick<ScopeLocks, 'lock'> & Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
 
 export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   /** Every override opened, standing first and closed after, in the order opened. */
@@ -28,7 +28,7 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   /** Each scope locked, in order: an entry takes its event's lock before it reads (#3501). */
   readonly locked: AdminOverrideScope[] = [];
 
-  async lockScope(scope: AdminOverrideScope): Promise<void> {
+  async lock(scope: AdminOverrideScope): Promise<void> {
     this.locked.push(scope);
   }
 

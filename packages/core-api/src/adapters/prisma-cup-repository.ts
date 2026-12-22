@@ -7,6 +7,7 @@ import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeason, Cu
 import { ContestStatus, CUP_INITIAL_STATUS, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding, type CupStatusMove } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { eventNameIn, eventNamesOf } from './event-names';
+import type { RowLocks } from './row-locks';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 /** A commissioner's crowning: an OPEN cup is crowned. */
@@ -91,7 +92,7 @@ function toCupContests(rows: readonly CupContestRow[]): LeagueCupContest[] {
 }
 
 export class PrismaCupRepository implements CupRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: Pick<RowLocks, 'leagueAndTeams'>) {}
 
   async ensure(key: CupKey): Promise<Cup> {
     // A cup is keyed by its Season (#2014) and its definition (#2036).
@@ -306,6 +307,13 @@ export class PrismaCupRepository implements CupRepository {
     crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
   ): Promise<Cup | null> {
     return this.prisma.$transaction(async (tx) => {
+      // The league and the teams its standings name first, by key share, before the cup (#3572):
+      // a league's delete holds the league and then its teams, then takes its cups, so a crowning
+      // and a delete take turns there (`architecture-rules.md` §5). A league a delete took first is
+      // gone with its cup: nothing to crown.
+      const cup = await tx.cup.findUnique({ where: { id: cupId }, select: { leagueId: true } });
+      if (cup === null) return null;
+      if (!(await this.locks.leagueAndTeams(cup.leagueId, crowning.standings.map((standing) => standing.squadId)))) return null;
       // Guarded on OPEN, so of two crownings racing only one writes.
       const moved = await moveCupStatus(tx, cupId, CROWN, { crownedAt: crowning.crownedAt, crownedPointsProfileId: crowning.pointsProfileId });
       if (!moved) {
