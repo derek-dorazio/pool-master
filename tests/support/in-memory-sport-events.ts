@@ -38,7 +38,7 @@ import type {
   ValuedSlot,
   TierAssignment,
   SportEventSlotTierRepository,
-  SportEventUpdate,
+  SportEventEdit,
   SportLeagueRepository,
   SportRepository,
   PlatformPricingProfileRepository,
@@ -648,7 +648,7 @@ export class InMemorySportEvents {
       findByIds: unexercised('SportLeagueRepository.findByIds'),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
-      update: unexercised('SportLeagueRepository.update'),
+      edit: unexercised('SportLeagueRepository.edit'),
       setActive: unexercised('SportLeagueRepository.setActive'),
       deleteUnlessUsed: async () => { throw new Error('not used'); },
       findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),
@@ -780,7 +780,7 @@ export class InMemorySportEvents {
           return event;
         });
       },
-      update: async (id, updates: SportEventUpdate, options) => {
+      edit: async (id, updates: SportEventEdit, options) => {
         const row = this.events.find((candidate) => candidate.id === id) as SportEvent;
         for (const [key, value] of Object.entries(updates)) {
           if (value !== undefined) Reflect.set(row, key, nullable(value));
@@ -1343,7 +1343,7 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
+      edit: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
         Object.assign(row, patch);

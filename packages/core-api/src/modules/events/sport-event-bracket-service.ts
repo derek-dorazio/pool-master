@@ -25,7 +25,7 @@ import type {
   ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   MatchSideWrite,
-  SportEventRoundMatchPatch,
+  SportEventRoundMatchEdit,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
   FeedMatchWrite,
@@ -169,7 +169,7 @@ function sidesOfInput(match: Pick<BracketMatchInput, 'sides'>, now: Date): Match
 }
 
 /** An edit, as the stored match's patch by side. */
-function toPatch({ sides, kickoff, ...edit }: BracketMatchEdit): SportEventRoundMatchPatch {
+function toEdit({ sides, kickoff, ...edit }: BracketMatchEdit): SportEventRoundMatchEdit {
   const kickoffWrite = kickoff === undefined ? {} : { kickoff: { scheduled: kickoff.scheduled === null ? null : { scheduledDate: kickoff.scheduled.at, scheduledDatePrecision: kickoff.scheduled.precision }, source: kickoff.source } };
   return { ...edit, ...kickoffWrite, ...(sides !== undefined && sides.length > 0 && { sides }) };
 }
@@ -579,7 +579,7 @@ export class SportEventBracketService {
     }
     const now = this.deps.now();
     const rebuild = await this.gamesWrite(sportEventId);
-    await this.deps.matches.update(match.id, toPatch(edit), now, rebuild.jobs);
+    await this.deps.matches.edit(match.id, toEdit(edit), now, rebuild.jobs);
     rebuild.queued();
     // A squares grid closes at its game's start (#1170).
     if (edit.kickoff !== undefined && edit.kickoff.scheduled?.at.getTime() !== match.scheduledDate?.getTime()) {

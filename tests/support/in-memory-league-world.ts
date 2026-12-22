@@ -216,8 +216,14 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findHolderOtherThan: unexercised('UserRepository.findHolderOtherThan'),
     create: async (row) => users.insert({ ...row, status: USER_INITIAL_STATUS }),
     // Account edits are outside the league world; no league use case writes a user.
-    update: async () => {
-      throw new Error('in-memory league world does not model user updates');
+    editProfile: async () => {
+      throw new Error('in-memory league world does not model profile edits');
+    },
+    setPreferences: async () => {
+      throw new Error('in-memory league world does not model preference edits');
+    },
+    setRootAdmin: async () => {
+      throw new Error('in-memory league world does not model root admin changes');
     },
     moveStatus: async () => {
       throw new Error('in-memory league world does not model user status moves');

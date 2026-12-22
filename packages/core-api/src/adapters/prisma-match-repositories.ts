@@ -21,7 +21,7 @@ import type {
   ProviderMappedGame,
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchGameSync,
-  SportEventRoundMatchPatch,
+  SportEventRoundMatchEdit,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
   FeedBracketWrite,
@@ -184,7 +184,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     ];
   }
 
-  async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff: kickoffWrite }: SportEventRoundMatchPatch, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async edit(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff: kickoffWrite }: SportEventRoundMatchEdit, at: Date, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     // A kickoff and its precision change together (#3068).
     const kickoff = kickoffWrite === undefined ? {} : (kickoffWrite.scheduled ?? { scheduledDate: null, scheduledDatePrecision: null });
     await this.prisma.$transaction([

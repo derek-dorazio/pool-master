@@ -841,8 +841,10 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   create-only columns the adapter silently drops, and its callers use the one method for
   different changes. Name each change (`rename`, `changeRole`, `inactivate`, `revokePending`); a
   typed edit lists the columns it may change (`Partial<Pick<Squad, 'name' | 'iconKey'>>`), and
-  only columns the schema's `///` marks writable after create. `poolmaster/no-catch-all-updates`
-  holds this in `packages/shared/db/*ports.ts`.
+  only columns the schema's `///` marks writable after create. No port method is named `update`
+  or `patch`, whatever it takes: the name says only "some change" (#3023); a details edit is
+  `edit`, a status change `move`, a switch `setActive`. `poolmaster/no-catch-all-updates` holds
+  both in `packages/shared/db/*ports.ts`.
 - **A lifecycle status has one transition table, one move method and one writer.** The table
   lives in `packages/shared/domain` (`X_STATUS_MOVES`, `as const satisfies StatusMoves<Status>`,
   with the status a row is created in beside it), and the move type is derived from it

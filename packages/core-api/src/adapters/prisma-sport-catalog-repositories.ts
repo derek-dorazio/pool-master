@@ -52,11 +52,11 @@ import type {
   TierPlacementCount,
   SportEventSlotTierRepository,
   SportEventStatusMoveWrite,
-  SportEventUpdate,
+  SportEventEdit,
   EventSyncedLeague,
   SportLeagueFilters,
   SportLeagueRepository,
-  SportLeagueUpdate,
+  SportLeagueEdit,
   SportLeagueUses,
   SportLeagueSyncProvidersWrite,
   SportLeagueFeedSource,
@@ -237,7 +237,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return rows.flatMap(toEventSyncedLeague);
   }
 
-  async update(id: string, updates: SportLeagueUpdate): Promise<SportLeague> {
+  async edit(id: string, updates: SportLeagueEdit): Promise<SportLeague> {
     const data = {
         ...(updates.name !== undefined && { name: updates.name }),
         ...(updates.autoReleaseDaysBeforeStart !== undefined && { autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }),
@@ -739,7 +739,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async update(id: string, updates: SportEventUpdate, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportEvent> {
+  async edit(id: string, updates: SportEventEdit, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportEvent> {
     const jobs = options.jobs ?? [];
     const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportEvent.update({
       where: { id },
