@@ -51,7 +51,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
   };
 }
 
-async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })], allowsTestData = true, readingStats = [] }: { secret?: string; rows?: ProviderSettings[]; allowsTestData?: boolean; readingStats?: StatsReadingLeague[] } = {}) {
+async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })], allowsTestData = true, readingStats = [] }: { secret?: string; rows?: ProviderSettings[]; allowsTestData?: boolean; readingStats?: ReadingLeague[] } = {}) {
   const repository = rowsRepository(rows);
   // What the Provider table holds after a save, as every task reads it at its next piece of work (#3383).
   const table = {
@@ -62,11 +62,20 @@ async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled
   };
   const logger = fakeLogger();
   const webhooks = new ProviderWebhookSwitch(repository, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
-  const clutchCards = { holdLeaguesReadingStatsFrom: jest.fn().mockResolvedValue(readingStats) };
+  const clutchCards = {
+    holdLeaguesReadingStatsFrom: jest.fn().mockResolvedValue(readingStats.map(({ contests, ...league }) => ({ ...league, unfinishedCount: contests.length }))),
+    findUnfinishedPlayerPickContests: jest.fn((ids: readonly string[]) => {
+      const contests = readingStats.filter((league) => ids.includes(league.id)).flatMap((league) => league.contests.map((contest) => ({ ...contest, sportLeagueId: league.id, sportLeagueName: league.name })));
+      return Promise.resolve({ contests, total: contests.length });
+    }),
+  };
   return { service: new ProviderSettingsService({ repository, webhooks, allowsTestData, logger, clutchCards }), table, logger, repository, clutchCards };
 }
 
 const PROVIDER_ID = balldontlieTestProvider().id;
+
+/** A sport league reading the provider's player stats, with its unfinished player-pick contests. */
+type ReadingLeague = Omit<StatsReadingLeague, 'unfinishedCount'> & { contests: { id: string; name: string }[] };
 
 describe('ProviderSettingsService (#1997)', () => {
   it('saves a provider\'s settings to its row, which every task reads at its next piece of work', async () => {
@@ -120,18 +129,18 @@ describe('ProviderSettingsService (#1997)', () => {
 
   describe('turning a provider\'s player stats off while a Clutch Card runs (#3536)', () => {
     /** A sport league whose box scores sync reads the provider, offering the Clutch Card while the provider sends player stats. */
-    const reading = (name: string, unfinished: StatsReadingLeague['unfinished'], hasPlayerStats = true): StatsReadingLeague => ({
+    const reading = (name: string, contests: ReadingLeague['contests'], hasPlayerStats = true): ReadingLeague => ({
       id: `sl-${name}`,
       name,
       platformScoringProfileId: 'scoring-1',
       platformRatingProfileId: 'rating-1',
       playerPlatformTierProfileId: 'tiers-1',
       syncProviders: [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: { providerHasPlayerStats: hasPlayerStats } }],
-      unfinished,
+      contests,
     });
     const withStats = () => [balldontlieTestProvider({ webhooksEnabled: false, hasPlayerStats: true })];
 
-    it('refuses with 409 PROVIDER_CLUTCH_CARD_RUNNING, naming each league\'s unfinished Clutch Cards, and saves nothing', async () => {
+    it('refuses with 409 PROVIDER_CLUTCH_CARD_RUNNING, naming each stranded league\'s unfinished Clutch Cards in its message and its details, and saves nothing', async () => {
       const { service, table, clutchCards } = await setup({
         rows: withStats(),
         readingStats: [reading('PGA Tour', [{ id: 'c1', name: 'Masters Clutch Card' }]), reading('LPGA Tour', [])],
@@ -139,7 +148,9 @@ describe('ProviderSettingsService (#1997)', () => {
 
       const refused: unknown = await service.updateProvider(PROVIDER_ID, { hasPlayerStats: false }).catch((error: unknown) => error);
       expect(refused).toMatchObject({ code: 'PROVIDER_CLUTCH_CARD_RUNNING', statusCode: 409 });
-      expect(refused instanceof Error ? refused.message : '').toContain('PGA Tour: Masters Clutch Card');
+      expect(refused instanceof Error ? refused.message : '').toContain('Masters Clutch Card (PGA Tour)');
+      expect(refused).toMatchObject({ details: { strandedClutchCards: [{ contestId: 'c1', name: 'Masters Clutch Card', sportLeagueId: 'sl-PGA Tour', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 1 } });
+      expect(clutchCards.findUnfinishedPlayerPickContests).toHaveBeenCalledWith(['sl-PGA Tour']);
       expect(clutchCards.holdLeaguesReadingStatsFrom).toHaveBeenCalledWith(PROVIDER_ID);
       expect(table.byCode(ProviderCode.BALLDONTLIE)?.hasPlayerStats).toBe(true);
     });

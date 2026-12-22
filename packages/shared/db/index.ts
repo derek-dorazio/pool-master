@@ -220,6 +220,7 @@ export type {
   ClutchCardOfferingReader,
   StatsReadingLeague,
   UnfinishedPlayerPickContest,
+  UnfinishedPlayerPickContests,
   PlayerSetRow,
   PlayerSetPlacement,
   SportEventStatusMoveWrite,

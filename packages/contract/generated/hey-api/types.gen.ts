@@ -13774,6 +13774,28 @@ export type AdminOverrideActionResponse = {
 };
 
 /**
+ * A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.
+ */
+export type StrandedClutchCardDto = {
+    /**
+     * The contest (ContestDto id).
+     */
+    contestId: string;
+    /**
+     * Its name.
+     */
+    name: string;
+    /**
+     * The sport league it is played in.
+     */
+    sportLeagueId: string;
+    /**
+     * That sport league's name.
+     */
+    sportLeagueName: string;
+};
+
+/**
  * A sport the platform runs contests on.
  */
 export type SportDto = {
@@ -14301,7 +14323,7 @@ export type SyncProviderChangeDto = {
         rankedTopN: number;
     }>;
     /**
-     * The Clutch Cards not yet final that would lose the player stats they need, the box scores provider sending none after the change (blocker CLUTCH_CARD_RUNNING), by name.
+     * The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name.
      */
     strandedClutchCards: Array<{
         /**
@@ -14312,7 +14334,19 @@ export type SyncProviderChangeDto = {
          * Its name.
          */
         name: string;
+        /**
+         * The sport league it is played in.
+         */
+        sportLeagueId: string;
+        /**
+         * That sport league's name.
+         */
+        sportLeagueName: string;
     }>;
+    /**
+     * How many such Clutch Cards there are in all, those listed included.
+     */
+    strandedClutchCardTotal: number;
     /**
      * Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now.
      */
@@ -52821,6 +52855,86 @@ export type ClientLogBatch = {
         };
         err?: unknown;
     }>;
+};
+
+/**
+ * The details of 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF.
+ */
+export type PlanFeatureRefusalDetails = {
+    /**
+     * The feature the league's plan lacks, or its commissioners switched off.
+     */
+    feature: 'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK';
+};
+
+/**
+ * The details of 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards not yet final that the refused change would leave unable to score, rate or tier their players.
+ */
+export type ClutchCardsRunningDetails = {
+    /**
+     * The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name.
+     */
+    strandedClutchCards: Array<{
+        /**
+         * The contest (ContestDto id).
+         */
+        contestId: string;
+        /**
+         * Its name.
+         */
+        name: string;
+        /**
+         * The sport league it is played in.
+         */
+        sportLeagueId: string;
+        /**
+         * That sport league's name.
+         */
+        sportLeagueName: string;
+    }>;
+    /**
+     * How many such Clutch Cards there are in all, those listed included.
+     */
+    strandedClutchCardTotal: number;
+};
+
+/**
+ * The details of 409 PROVIDER_SWITCH_NOT_READY: the state and blockers of the change, and the Clutch Cards it would strand (blocker CLUTCH_CARD_RUNNING), as its preview answers them.
+ */
+export type ProviderSwitchNotReadyDetails = {
+    /**
+     * CHECKING: the re-map onto the new provider league is queued or running; BLOCKED: `blockers` hold it back.
+     */
+    state: 'READY' | 'CHECKING' | 'BLOCKED';
+    /**
+     * What holds the change back, each with its fix as its display string; empty while CHECKING.
+     */
+    blockers: Array<'REMAP_NOT_FINISHED' | 'OPEN_ERROR_FINDINGS' | 'RANKED_POLL_TOO_SHORT' | 'CLUTCH_CARD_RUNNING'>;
+    /**
+     * The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name.
+     */
+    strandedClutchCards: Array<{
+        /**
+         * The contest (ContestDto id).
+         */
+        contestId: string;
+        /**
+         * Its name.
+         */
+        name: string;
+        /**
+         * The sport league it is played in.
+         */
+        sportLeagueId: string;
+        /**
+         * That sport league's name.
+         */
+        sportLeagueName: string;
+    }>;
+    /**
+     * How many such Clutch Cards there are in all, those listed included.
+     */
+    strandedClutchCardTotal: number;
 };
 
 /**
