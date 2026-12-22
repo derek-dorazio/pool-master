@@ -575,7 +575,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobHandler, chooseTiebreakerGame: viaRootAdminRequest });
+  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -1080,6 +1080,15 @@ export async function asRootAdminRequest<T>(work: () => Promise<T>): Promise<T> 
  * only around async work, so `calledVia` takes it only for methods that answer a Promise.
  */
 export const viaRootAdminRequest: AsyncTestEntryPoint = (work) => asRootAdminRequest(work);
+
+/**
+ * A root admin's write route as the app runs it: a request by a root admin made for it, and the
+ * route's unit of work, for a service method that takes a row lock (#3555).
+ */
+export const viaRootAdminWriteRoute: AsyncTestEntryPoint = (work) => asRootAdminRequest(() => asWriteRoute(work));
+
+/** A job's handler in its one unit of work, as the runner opens it, for a job that takes a row lock (#3555). */
+export const viaJobUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => asJobUnit(work));
 
 export async function createTestUser(overrides: {
   email?: string;

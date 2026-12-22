@@ -68,7 +68,7 @@ describe('the sync\'s slot read of calendar weeks', () => {
     // Sunday 2026-11-01, 11 PM Eastern (after the clocks fell back): still Week 2, though Monday in UTC.
     const lateSunday = new Date('2026-11-02T04:00:00Z');
 
-    const matches = matchProviderSlots([{ place: seasonPlace(ProviderSeasonType.REGULAR_SEASON), startsAt: lateSunday, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: lateSunday, teams: ['1', '2'] }], slots);
+    const matches = matchProviderSlots([{ place: seasonPlace(ProviderSeasonType.REGULAR_SEASON), startsAt: lateSunday, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: lateSunday, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['1', '2'] }], slots);
 
     expect(matches.matched.map(({ slot }) => slot.key)).toEqual(['WEEK_2']);
   });

@@ -79,6 +79,7 @@ const ProviderSlotPlaySchema = z.object({
   startsAt: WireDateSchema,
   startsAtPrecision: z.enum(StartPrecision).describe('DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.'),
   endsAt: WireDateSchema,
+  endsAtPrecision: z.enum(StartPrecision).describe('DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league\'s time zone); DATE_TIME when it has a time of day.'),
   teams: z.array(ProviderIdSchema).readonly().optional().describe('For a game with no place: the provider\'s ids of the teams playing it.'),
   gameIds: z.array(ProviderIdSchema).readonly().optional().describe('The provider\'s ids for the play\'s games, where it names them.'),
 }).describe('One place the event\'s games are in, with its games\' earliest and latest start.');
@@ -275,8 +276,8 @@ export type ProviderPlayerGameStats = z.output<typeof ProviderPlayerGameStatsSch
  * refused.
  */
 export const PROVIDER_DOCUMENT_SHAPE_VERSIONS = {
-  [ProviderSyncKind.EVENTS]: 2,
-  [ProviderSyncKind.FIELD]: 2,
+  [ProviderSyncKind.EVENTS]: 3,
+  [ProviderSyncKind.FIELD]: 3,
   [ProviderSyncKind.SCORES]: 1,
   [ProviderSyncKind.ROSTER]: 1,
   [ProviderSyncKind.BOX_SCORES]: 1,
@@ -339,7 +340,7 @@ const EXAMPLE_SEASON_ID = 'example-season';
 const EXAMPLE_EVENT_ID = 'example-event-1';
 const EXAMPLE_STARTS_AT = '2027-03-04T17:00:00.000Z';
 const EXAMPLE_ENDS_AT = '2027-03-07T23:00:00.000Z';
-const EXAMPLE_SLOTS = [{ place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'example-slot' }, startsAt: EXAMPLE_STARTS_AT, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: EXAMPLE_ENDS_AT }];
+const EXAMPLE_SLOTS = [{ place: { matchType: SlotProviderMatchType.PROVIDER_CODE, code: 'example-slot' }, startsAt: EXAMPLE_STARTS_AT, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: EXAMPLE_ENDS_AT, endsAtPrecision: StartPrecision.DATE_TIME }];
 
 const EVENTS_EXAMPLE: z.input<typeof EventsProviderDocumentShape> = {
   kind: ProviderSyncKind.EVENTS,

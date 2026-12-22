@@ -935,14 +935,6 @@ export interface PriceAssignment {
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
 export interface SportEventSlotParticipantValuationRepository {
-  /**
-   * Takes the event's row lock (#3506, the lock #3501 adds), first in a unit of work that writes
-   * any of the event's tier sets: the field sync's valuation, the auto-assign buttons, a tier
-   * replace and the hand tier save. Each then reads what it decides on under the lock, so a sync
-   * never writes over a hand placement made since its read, nor onto an event released since. The
-   * field grid's save takes the same lock (#3501). Holds only inside a unit of work.
-   */
-  lockEventSets(sportEventId: string): Promise<void>;
   /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
@@ -1668,6 +1660,8 @@ export interface EventSlotKickoffs {
   /** How precise `startsAt` is (#3097); null exactly when it is. */
   startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
+  /** How precise `endsAt` is (#3570); null exactly when it is. */
+  endsAtPrecision: StartPrecision | null;
   status: SeasonSlotStatus;
   /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
   kickoffs: readonly (StartWithPrecision | null)[];
@@ -1721,7 +1715,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }

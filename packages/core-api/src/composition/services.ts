@@ -46,12 +46,13 @@ import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-o
 import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
-export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
+export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'scopeLocks' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     sportEvents: adapters.sportEvents,
     tiers: adapters.sportEventSlotTiers,
     valuations: adapters.sportEventSlotParticipantValuations,
+    scopeLocks: adapters.scopeLocks,
     field: adapters.sportEventParticipants,
     matches: adapters.sportEventRoundMatches,
     participants: adapters.participants,
@@ -220,7 +221,7 @@ export function buildParticipantService(adapters: Adapters, deps: { domainEvents
 
 /** The one writer of a participant's own facts and a root admin's entry of them (#3285). */
 export function buildParticipantFactEntries(adapters: Adapters, now: Clock): ParticipantFactEntries {
-  return new ParticipantFactEntries({ participants: adapters.participants, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides }), now });
+  return new ParticipantFactEntries({ participants: adapters.participants, overrides: adapters.adminOverrides, entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }), now });
 }
 
 export function buildLockTimeService(adapters: Adapters, deps: Omit<LockTimeServiceDeps, 'seasons'>): LockTimeService {

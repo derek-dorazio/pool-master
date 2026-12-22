@@ -322,8 +322,8 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
     const { result, statements } = await recordStatements(() => read([league]));
 
     expect(result).toEqual([{ sportLeagueId: league.sportLeagueId, inProgressSince: at(-3 * HOUR) }]);
-    // The day-only slots near now, then the slots in progress with their leagues' time zones (season, league).
-    expect(statements).toHaveLength(4);
+    // The day-only starts and the day-only ends near now, then the slots in progress with their leagues' time zones (season, league).
+    expect(statements).toHaveLength(5);
   });
 
   it("counts a slot whose start came as a day only from its day's local midnight in its league's time zone, though its status is still scheduled, and not one whose day has not begun there (#3097)", async () => {
@@ -346,6 +346,26 @@ describe('PrismaSyncDueWorkReader.findLeaguesWithSlotInProgress (#3385)', () => 
       [newYork.sportLeagueId, new Date('2027-05-01T04:00:00Z')],
       [tokyo.sportLeagueId, new Date('2027-05-01T15:00:00Z')],
     ]));
+  });
+
+  it("counts a slot whose end came as a day only until that day ends in its league's time zone, not from 00:00 UTC, and not one whose day has ended there (#3570)", async () => {
+    const prisma = getPrisma();
+    const STARTED = new Date('2027-04-29T12:00:00Z');
+    const endingOn = async (timeZone: string, day: string) => {
+      const league = await syncedLeague();
+      await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone } });
+      const tournament = await linkedEventStarting(league, at(-3 * HOUR), at(2 * 24 * HOUR));
+      await dateSyncedSlot(prisma, await seasonSlotOf(tournament), { startsAt: STARTED, endsAt: new Date(`${day}T00:00:00Z`), endsAtPrecision: StartPrecision.DATE });
+      return league;
+    };
+    // At 18:00 UTC on 1 May: New York's 1 May ends at 04:00 UTC on the 2nd, Tokyo's ended at 15:00 UTC, New York's 30 April ended at 04:00 UTC.
+    const newYork = await endingOn('America/New_York', '2027-05-01');
+    const tokyo = await endingOn('Asia/Tokyo', '2027-05-01');
+    const yesterday = await endingOn('America/New_York', '2027-04-30');
+
+    const inProgress = await read([newYork, tokyo, yesterday]);
+
+    expect(inProgress).toEqual([{ sportLeagueId: newYork.sportLeagueId, inProgressSince: STARTED }]);
   });
 
   it('reads nothing, sending no statement, when the check names no league', async () => {
@@ -1286,8 +1306,8 @@ describe('the covered Season slots past their start with no Games (#2383, #3064)
       { sportLeagueId: league.sportLeagueId, seasonSlotId: started.seasonSlotId, startsAt: at(-2 * HOUR), endsAt: at(HOUR) },
     ]));
     expect(slots).toHaveLength(3);
-    // The day-only slots near now, then the covered slots.
-    expect(statements).toHaveLength(2);
+    // The day-only slots near now, then the covered slots with their leagues' time zones for their ends (season, league, #3570).
+    expect(statements).toHaveLength(4);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutGames' })))).resolves.toEqual([]);
   });
 

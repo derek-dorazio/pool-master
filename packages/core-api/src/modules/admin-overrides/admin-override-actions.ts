@@ -9,7 +9,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, ListedStandingAdminOverride, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ListedStandingAdminOverride, ScopeLocks, SlotStatusState, SportEventRepository } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
   adminOverrideKeyOf,
@@ -281,7 +281,9 @@ interface OfferedActions {
 }
 
 export interface AdminOverrideActionsDeps {
-  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin' | 'lockScope'>;
+  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin'>;
+  /** The scope's lock an action takes before it reads the fact (#3501), through the one scope-lock port (#3555). */
+  scopeLocks: Pick<ScopeLocks, 'lock'>;
   facts: StoredFactAccesses;
   findings: Pick<ProviderSyncFindingService, 'resolveOfOverrideByAdmin' | 'overrideHasOpenFinding'>;
   /** Which actions the override offers now: the one rule the Findings rows share (#3349). */
@@ -415,7 +417,7 @@ export class AdminOverrideActions {
     // same scope waits for the action, or the action for it. The override is read again under the
     // lock, so what the action decides on is what that write step left.
     const located = await this.require(overrideId);
-    await lockScopeOfFacts(this.deps.overrides, [located.fact], located.where);
+    await lockScopeOfFacts(this.deps.scopeLocks, [located.fact], located.where);
     const override = await this.require(overrideId);
     const state = await storedFactAccessOf(this.deps.facts, override).read(override);
     const { consequences, yearClosed } = await this.consequencesOf(override, state);

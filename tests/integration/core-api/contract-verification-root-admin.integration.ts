@@ -286,7 +286,7 @@ class TourSlateContractProvider extends OperationalContractProvider {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
-      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }], providerLeagueCode };
+      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }], providerLeagueCode };
     };
     return [
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
@@ -407,7 +407,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     eventFieldCache: integrationEventFieldCache,
     cdn: new RecordingCdnInvalidator(),
     ...integrationEventsModuleServices(prisma, { providerRegistry: registry, webhooks: providerRows.webhooks, domainEvents: testDomainEvents() }),
-    slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
+    slotTiebreakers: new SlotTiebreakerService({ now: () => new Date(), slots: new PrismaSlotTiebreakerRepository(prisma), scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents: testDomainEvents() }),
     slotStatuses: integrationAdminSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
     jobs: backgroundJobs.queue,

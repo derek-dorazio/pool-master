@@ -308,6 +308,43 @@ describe('LeagueRosterSync', () => {
     });
   });
 
+  it('leaves off a player on a team whose feed sends no position, never guessing one, and raises one warning naming each (#2930)', async () => {
+    const { run, writes, findings, league } = build({
+      roster: [
+        player('70', { positionCode: null, name: 'No Position' }),
+        player('71', { positionCode: null, teamExternalId: null, teamName: null }),
+        player('72'),
+      ],
+    });
+
+    await run();
+
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['72']);
+    expect(findings.raise).toHaveBeenCalledWith([{
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.id,
+      sportEventId: null,
+      providerId: 'provider-row',
+      providerValue: '70',
+      providerValueName: 'No Position',
+    }]);
+  });
+
+  it('resolves the league\'s unstated-position warnings for every player the roster now gives a position or no longer lists, keeping those still without one', async () => {
+    const { run, findings, league } = build({
+      roster: [player('73', { positionCode: null }), player('74')],
+    });
+
+    await run();
+
+    expect(findings.resolveOfProviderExceptValues).toHaveBeenCalledWith(providerRowOfLeague(league), {
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
+      sportLeagueId: league.id,
+      exceptProviderValues: ['73'],
+    });
+  });
+
   it('keeps a known player\'s row as it is when the team and position have not changed, renames them when the feed does, and moves them on a trade', async () => {
     const same = { participantId: 'p-same', name: 'Player 41' };
     const renamed = { participantId: 'p-renamed', name: 'Old Name' };

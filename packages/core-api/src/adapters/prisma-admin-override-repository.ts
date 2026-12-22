@@ -9,13 +9,12 @@
 
 import { Prisma } from '@prisma/client';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideKeep, AdminOverrideRepository, ListedStandingAdminOverride, NamedStandingAdminOverride, ScopeLocks } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
   adminOverrideSubjectColumnOf,
   adminOverrideSubjectKeyOf,
-  AdminOverrideLockScope,
   AdminOverrideSubject,
   AdminOverrideStatus,
   ProviderSyncFindingStatus,
@@ -29,13 +28,13 @@ import {
   type AdminOverrideKey,
   type AdminOverrideLocationOf,
   type AdminOverrideNamedLocation,
+  AdminOverrideLockScope,
   type AdminOverrideScope,
   type EventName,
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
-import type { RowLocks } from './row-locks';
 import { eventNameIn, eventNamesOf } from './event-names';
 
 /** Each subject's key and where it reads its location from: a new subject does not compile without one. */
@@ -203,29 +202,7 @@ function namedOf(override: StandingAdminOverride, names: PlaceNames): AdminOverr
 }
 
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
-  constructor(private readonly prisma: RepositoryClient, private readonly locks: Pick<RowLocks, 'sportEvent' | 'sportLeagueSeason' | 'participantsForOverrides'>) {}
-
-  /**
-   * Cases:
-   * - an event's scope: its row locked (`RowLocks.sportEvent`) until the unit of work ends
-   * - a Season's scope: its row locked (`RowLocks.sportLeagueSeason`) until the unit of work ends
-   * - participants' scope (#3285): their rows locked in id order (`RowLocks.participantsForOverrides`) until the unit of work ends
-   * - an event, Season or participant that is gone: nothing locked, and no refusal
-   */
-  async lockScope(scope: AdminOverrideScope): Promise<void> {
-    // Each kind of scope's lock: a new kind does not compile without one.
-    switch (scope.kind) {
-      case AdminOverrideLockScope.SPORT_EVENT:
-        await this.locks.sportEvent(scope.sportEventId);
-        return;
-      case AdminOverrideLockScope.SEASON:
-        await this.locks.sportLeagueSeason(scope.sportLeagueSeasonId);
-        return;
-      case AdminOverrideLockScope.PARTICIPANT:
-        await this.locks.participantsForOverrides(scope.participantIds);
-        return;
-    }
-  }
+  constructor(private readonly prisma: RepositoryClient, private readonly scopeLocks: Pick<ScopeLocks, 'lock'>) {}
 
   /**
    * Cases, each read under the scope's lock:
@@ -237,7 +214,8 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
    * - no facts: the lock taken, no read
    */
   async standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
-    await this.lockScope(scope);
+    // The scope's lock, through the one adapter that takes it (#3555): no read of them here is unlocked.
+    await this.scopeLocks.lock(scope);
     const subjectsInScope = subjectsInScopeOf(scope);
     // One read per subject the facts are kept on, each by its own index: an OR across the subject
     // joins reads the table whole (as #3500 found). A subject none of the facts is kept on, or that

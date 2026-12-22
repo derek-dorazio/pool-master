@@ -31,10 +31,10 @@ function setup(options: { standing?: StandingAdminOverride[]; stored?: typeof FE
   const standingOverridesOf = jest.fn(async (..._keys: unknown[]) => options.standing ?? []);
   const entries = new AdminOverrideEntries({
     overrides: {
-      lockScope: async (scope) => { locked.push(scope); },
       open: async (entry) => { opened.push(entry); return standingOverrideOn('unused'); },
       closeByAdmin: closed,
     },
+    scopeLocks: { lock: async (scope) => { locked.push(scope); } },
   });
   const service = new ParticipantFactEntries({
     participants: { findById: jest.fn(async () => (options.stored === undefined ? FED : options.stored)), writeFacts },

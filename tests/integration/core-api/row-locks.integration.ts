@@ -16,6 +16,7 @@ import {
 import type { RowLocks } from '../../../packages/core-api/src/adapters/row-locks';
 import { anySeason } from '../../support/contest-rows';
 import { dueRowClaimsOver, rowLocksOver } from '../../support/lock-code';
+import { seedEventWithField } from '../list-route-seeds';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -237,6 +238,26 @@ describe('RowLocks', () => {
       await locks().contests([]);
       await expect(probes.contest.update(rows)).resolves.toHaveLength(1);
     });
+  });
+
+  it('sportEventsAtOnce holds every event named FOR NO KEY UPDATE until its unit of work ends, leaving new rows under them free, and takes nothing for no ids', async () => {
+    const events = [(await seedEventWithField(1)).event, (await seedEventWithField(1)).event];
+    const update = (sportEventId: string) => getPrisma().$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR UPDATE NOWAIT`;
+    const keyShare = (sportEventId: string) => getPrisma().$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR KEY SHARE NOWAIT`;
+
+    await getAppPrisma().$transaction(async () => {
+      await locks().sportEventsAtOnce([]);
+      for (const event of events) await expect(update(event.id)).resolves.toHaveLength(1);
+    });
+    await getAppPrisma().$transaction(async () => {
+      await locks().sportEventsAtOnce(events.map((event) => event.id).reverse());
+      for (const event of events) {
+        await expect(update(event.id)).rejects.toThrow(REFUSED);
+        await expect(keyShare(event.id)).resolves.toHaveLength(1);
+      }
+    });
+
+    for (const event of events) await expect(update(event.id)).resolves.toHaveLength(1);
   });
 
   it('gamePlayerStatsOf holds each Game\'s advisory lock until its unit of work ends, and no other Game\'s', async () => {

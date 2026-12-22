@@ -3,14 +3,14 @@
  * scheduled that is due for scores (`isScheduledGameDueForScores`): its kickoff has come, but not
  * more than the overdue wait ago (a finished, cancelled or postponed Game is not). The kickoff is
  * `gameKickoffOf`'s (Game 1's is its Match's, #2947). A kickoff the feed sent as a day only (#3098)
- * is due across its whole day in its sport league's time zone (`dayOnlyStartDay`) and the wait after,
+ * is due across its whole day in its sport league's time zone (`dayOnlyDay`) and the wait after,
  * which SQL cannot work out per row: a read first takes the scheduled day-only Games within the band
  * of that window (`dayOnlyGamesDueForScoresInBand`) and asks the domain rule which are due. The sync
  * tick reads the live events through it, and an event's own notification is recorded on the Games it
  * picks (#2008), so the quiet check and the notification agree on which Games are in play.
  */
 import type { Prisma } from '@prisma/client';
-import { DAY_MS, DAY_ONLY_START_BAND_MS, gameKickoffWithPrecisionOf, isScheduledGameDueForScores, MatchStatus, scoresDueSince, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, isScheduledGameDueForScores, MatchStatus, scoresDueSince, StartPrecision } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 import { gameKickoffWhere } from './prisma-game-kickoff';
 
@@ -35,7 +35,7 @@ export async function dayOnlyGamesDueForScoresInBand(prisma: Pick<RepositoryClie
       ...('sportLeagueIds' in scope
         ? { eventSlot: { sportEvent: { sportLeagueId: { in: [...scope.sportLeagueIds] } } } }
         : { sportEventId: { in: [...scope.sportEventIds] } }),
-      ...gameKickoffWhere({ lte: new Date(now.getTime() + DAY_ONLY_START_BAND_MS), gte: new Date(scoresDueSince(now).getTime() - DAY_MS - DAY_ONLY_START_BAND_MS) }, StartPrecision.DATE),
+      ...gameKickoffWhere({ lte: new Date(now.getTime() + DAY_ONLY_BAND_MS), gte: new Date(scoresDueSince(now).getTime() - DAY_MS - DAY_ONLY_BAND_MS) }, StartPrecision.DATE),
     },
     select: {
       id: true,

@@ -128,7 +128,7 @@ function tournamentDocuments(providerLeagueCode: string, externalId: string, pla
   const startDate = new Date(Date.now() + 10 * DAY).toISOString();
   const endDate = new Date(Date.now() + 13 * DAY).toISOString();
   const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
-  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }] };
+  const theOpen = { idKind: 'EVENT' as const, externalId, name: 'The Open', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(placeCode), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
   const round = (participantExternalId: string, strokes: number, scoreToPar: number) => ({ participantExternalId, round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' as const });
   const documents = {
     events: { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: SEASON_ID, events: [theOpen] },

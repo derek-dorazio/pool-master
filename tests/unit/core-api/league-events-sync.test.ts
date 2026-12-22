@@ -358,7 +358,7 @@ describe('LeagueEventsSync', () => {
       const [current, next] = importInputs(sportEvents);
       expect([...(current.ratingSlotIds ?? [])]).toEqual(['week-3']);
       expect(current.providerEvents.find((event) => event.externalId === '2026')?.providerSlots).toEqual([
-        { place: reg(), startsAt: game.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: game.startsAt, teams: ['10', '20'], gameIds: ['501'] },
+        { place: reg(), startsAt: game.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: game.startsAt, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['10', '20'], gameIds: ['501'] },
       ]);
       expect(next.ratingSlotIds).toBeUndefined();
     });
@@ -700,16 +700,16 @@ describe('LeagueEventsSync', () => {
         skipped: [],
         unmatched: [],
         placed: [
-          { place: reg(1), startsAt: at('2026-01-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-01-25T00:00:00Z'), eventName: 'Early' },
-          { place: reg(2), startsAt: at('2026-03-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-03-04T00:00:00Z'), eventName: 'Inside' },
-          { place: null, startsAt: at('2027-01-25T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2027-02-03T00:00:00Z'), eventName: 'Late' },
-          { place: null, startsAt: at('2027-02-05T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2027-02-06T00:00:00Z'), eventName: 'Late' },
+          { place: reg(1), startsAt: at('2026-01-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-01-25T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, eventName: 'Early' },
+          { place: reg(2), startsAt: at('2026-03-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-03-04T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, eventName: 'Inside' },
+          { place: null, startsAt: at('2027-01-25T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2027-02-03T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, eventName: 'Late' },
+          { place: null, startsAt: at('2027-02-05T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2027-02-06T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, eventName: 'Late' },
         ],
         unplaced: [
-          ...['2026-12-20T17:00:00Z', '2026-12-20T21:00:00Z', '2026-12-21T01:00:00Z'].map((kickoff) => ({ place: null, startsAt: at(kickoff), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(kickoff), eventName: 'Bowls' })),
-          { place: null, startsAt: at('2026-12-22T01:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-12-22T01:00:00Z'), eventName: 'More bowls' },
+          ...['2026-12-20T17:00:00Z', '2026-12-20T21:00:00Z', '2026-12-21T01:00:00Z'].map((kickoff) => ({ place: null, startsAt: at(kickoff), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(kickoff), endsAtPrecision: StartPrecision.DATE_TIME, eventName: 'Bowls' })),
+          { place: null, startsAt: at('2026-12-22T01:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-12-22T01:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, eventName: 'More bowls' },
           // Last Season's bowl is not this Season's to report.
-          { place: null, startsAt: at('2025-12-20T17:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2025-12-20T17:00:00Z'), eventName: 'Old bowls' },
+          { place: null, startsAt: at('2025-12-20T17:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2025-12-20T17:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, eventName: 'Old bowls' },
         ],
         conflicted: [],
         slotsNeedingDates: null,

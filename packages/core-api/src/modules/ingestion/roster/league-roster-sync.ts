@@ -14,7 +14,9 @@
  * - the position is the league's position whose provider code is the feed's, and only one whose
  *   players can be picked into a field (`isFieldEligible`). A code with no row is not one of the
  *   league's positions (the provider codes are inclusion only), and a player with none, or with an
- *   ineligible position, is left off the roster.
+ *   ineligible position, is left off the roster. A player on a team whose feed sends no position
+ *   raises one ROSTER_PLAYER_POSITION_UNSTATED warning (#2930), resolved by the first roster sync
+ *   that gives them one or no longer lists them; a position is never guessed.
  * A player the feed names for the first time becomes an individual participant of the league with
  * its mapping, unless a provider switch's re-map left him for a root admin to map (#2032): he is
  * left off until that finding is mapped, resolved or waived; one it names differently is renamed. A player the feed no longer lists keeps their
@@ -170,6 +172,9 @@ export class LeagueRosterSync {
     // A player the feed lists on several teams, stating none as theirs now, has no team to place
     // them on (#2777): left off, and named in a warning when their position can be picked.
     const teamsUnstated = players.filter((player) => player.teamsUnstated === true && player.positionCode !== null && eligible.has(player.positionCode));
+    // A player on a team whose feed sends no position (#2930) is left off, never given a guessed
+    // one, and named in a warning.
+    const positionUnstated = players.filter((player) => player.positionCode === null && player.teamExternalId !== null);
     const placed = players.flatMap((player) => {
       const sportLeaguePositionId = player.positionCode === null ? undefined : eligible.get(player.positionCode);
       return sportLeaguePositionId === undefined || player.teamExternalId === null ? [] : [{ player, teamExternalId: player.teamExternalId, sportLeaguePositionId }];
@@ -325,6 +330,21 @@ export class LeagueRosterSync {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: teamsUnstated.map((player) => player.externalId),
+    });
+    await this.options.findings.raise(positionUnstated.map((player) => ({
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: league.sportLeagueId,
+      sportEventId: null,
+      providerId: ids.providerId,
+      providerValue: player.externalId,
+      providerValueName: player.name,
+    })));
+    // A player the feed now gives a position, or no longer lists, has their warning resolved.
+    await this.options.findings.resolveOfProviderExceptValues(provider, {
+      kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
+      sportLeagueId: league.sportLeagueId,
+      exceptProviderValues: positionUnstated.map((player) => player.externalId),
     });
     return {
       counts: {

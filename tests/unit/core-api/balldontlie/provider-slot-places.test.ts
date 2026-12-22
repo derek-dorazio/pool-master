@@ -42,8 +42,8 @@ describe('slotPlaysOf', () => {
       { place: post(1), start: timed('2027-01-10T18:00:00Z') },
       { place: post(2), start: timed('2027-01-16T21:00:00Z') },
     ])).toEqual([
-      { place: post(1), startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-11T01:00:00Z') },
-      { place: post(2), startsAt: new Date('2027-01-16T21:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-17T21:00:00Z') },
+      { place: post(1), startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-11T01:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME },
+      { place: post(2), startsAt: new Date('2027-01-16T21:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-17T21:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME },
     ]);
   });
 
