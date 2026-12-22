@@ -215,6 +215,7 @@ export type {
   SportEventSlotTierRepository,
   PlayerTierSetRepository,
   ClutchCardOfferingReader,
+  StatsReadingLeague,
   UnfinishedPlayerPickContest,
   PlayerSetRow,
   PlayerSetPlacement,

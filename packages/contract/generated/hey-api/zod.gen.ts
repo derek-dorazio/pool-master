@@ -7594,6 +7594,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'PRICE_MISSING',
                     'PRICING_CONFIG_INVALID',
                     'PROFILE_FIRST_SOURCES_DIFFER',
+                    'PROVIDER_CLUTCH_CARD_RUNNING',
                     'PROVIDER_DOCUMENT_EVENT_REQUIRED',
                     'PROVIDER_DOCUMENT_IS_THE_SAMPLE',
                     'PROVIDER_DOCUMENT_NOTHING_TO_SYNC',
@@ -10154,13 +10155,18 @@ export const zSyncProviderChangeDto = z.object({
     blockers: z.array(z.enum([
         'REMAP_NOT_FINISHED',
         'OPEN_ERROR_FINDINGS',
-        'RANKED_POLL_TOO_SHORT'
+        'RANKED_POLL_TOO_SHORT',
+        'CLUTCH_CARD_RUNNING'
     ])),
     openErrorFindings: z.int().gte(0).lte(9007199254740991),
     strandedRankedContests: z.array(z.object({
         contestId: z.uuid(),
         name: z.string(),
         rankedTopN: z.int().gte(1).lte(9007199254740991)
+    })),
+    strandedClutchCards: z.array(z.object({
+        contestId: z.uuid(),
+        name: z.string()
     })),
     remapOffered: z.boolean(),
     overrides: z.array(z.object({
