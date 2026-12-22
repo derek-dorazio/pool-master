@@ -16,6 +16,8 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { testSlotIdIn } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
+import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
+import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -68,5 +70,43 @@ describe('GET /api/v1/sport-leagues/:sportLeagueId/seasons: each slot\'s coverin
     expect(slotOf(first)).toMatchObject({ sportEventId: event.id, event: covering, openFindingCount: 2 });
     expect(slotOf(second)).toMatchObject({ sportEventId: event.id, event: covering, openFindingCount: 0 });
     expect(slotOf(free)).toMatchObject({ sportEventId: null, event: null, openFindingCount: 0 });
+  });
+});
+
+describe('PrismaProviderSyncFindingRepository.countOpenOfSeveritiesBySubject and PrismaSportLeaguePageReader.readSlotEvents', () => {
+  it('counts one league\'s open findings of the severities asked by Season slot and by event, leaving out a resolved one, another severity and another league\'s', async () => {
+    const prisma = getPrisma();
+    const [league, other] = [await golfLeague(), await golfLeague()];
+    const seasonId = await fixtureSeasonId(prisma, league.id, 2026);
+    const otherSeasonId = await fixtureSeasonId(prisma, other.id, 2026);
+    const [first, second] = [await testSlotIdIn(prisma, league.id, seasonId, day(1)), await testSlotIdIn(prisma, league.id, seasonId, day(2))];
+    const otherSlot = await testSlotIdIn(prisma, other.id, otherSeasonId, day(1));
+    const event = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Counted Open', seasonSlotIds: [first, second], status: SportEventStatus.DRAFT });
+    await openFinding({ sportLeagueId: league.id, seasonSlotId: first, sportEventId: event.id });
+    await openFinding({ sportLeagueId: league.id, seasonSlotId: first, sportEventId: null, severity: ProviderSyncFindingSeverity.ERROR });
+    await openFinding({ sportLeagueId: league.id, seasonSlotId: second, sportEventId: event.id, status: 'RESOLVED' });
+    await openFinding({ sportLeagueId: league.id, seasonSlotId: second, sportEventId: null, severity: ProviderSyncFindingSeverity.INFO });
+    await openFinding({ sportLeagueId: other.id, seasonSlotId: otherSlot, sportEventId: null });
+
+    const counts = await new PrismaProviderSyncFindingRepository(prisma)
+      .countOpenOfSeveritiesBySubject(league.id, [ProviderSyncFindingSeverity.ERROR, ProviderSyncFindingSeverity.WARNING]);
+
+    expect([...counts.bySeasonSlot.entries()]).toEqual([[first, 2]]);
+    expect([...counts.bySportEvent.entries()]).toEqual([[event.id, 1]]);
+  });
+
+  it('reads each event asked for once, with its shown name, status and release outcome, in id order, and nothing for no ids', async () => {
+    const prisma = getPrisma();
+    const league = await golfLeague();
+    const seasonId = await fixtureSeasonId(prisma, league.id, 2026);
+    const slot = await testSlotIdIn(prisma, league.id, seasonId, day(1));
+    const asked = await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Asked Open', seasonSlotIds: [slot], status: SportEventStatus.DRAFT });
+    await createEventOnSlots(prisma, { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, name: 'Unasked Open', seasonSlotIds: [await testSlotIdIn(prisma, league.id, seasonId, day(3))], status: SportEventStatus.DRAFT });
+    const reader = new PrismaSportLeaguePageReader(prisma);
+
+    await expect(reader.readSlotEvents([asked.id, asked.id])).resolves.toEqual([
+      { id: asked.id, name: { name: 'Asked Open', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: null },
+    ]);
+    await expect(reader.readSlotEvents([])).resolves.toEqual([]);
   });
 });
