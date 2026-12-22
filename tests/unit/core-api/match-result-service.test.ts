@@ -4,7 +4,7 @@ import { ADMIN_SOURCE, TEST_DATA_SOURCE, FED_FACTS } from '../../support/fed-fac
 import { expect, jest } from '@jest/globals';
 import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest, type GamePeriodScore, type JobStart } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings, sideFinalChangeOf, sidePeriodScoresChangeOf, winnerOfSides } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayResult, legacyMatch, MatchSide, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -40,9 +40,7 @@ const RESULT_ENTRIES: TestEntryPoints<MatchResultService> = {
   cancelMatch: viaAdmin(),
   saveSideLine: viaAdmin(),
   saveSideFinal: viaAdmin(),
-  sideFinalSettledSlot: viaAdmin(),
   saveSidePeriodScores: viaAdmin(),
-  sidePeriodScoresSettledSlot: viaAdmin(),
 };
 /** What the jobs of a fed result record, and those of a root admin's entry. */
 const FED = SYSTEM_START;
@@ -1348,13 +1346,12 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   const QUARTER_ONE = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }];
   const FIRST_GAME = { roundNumber: 1, matchNumber: 1 };
 
-  /** The week's first game, with a result service whose settled-slot step is recorded and answers `settled`. */
-  async function weekWithSettledSlots(settled: boolean) {
+  /** The week's first game, with a result service whose settled-slot step is recorded. */
+  async function weekWithSettledSlots() {
     const { store, service: homeAway, event } = await week();
     const matches = store.matchRepo();
     const saveGamePeriodScores = jest.spyOn(matches, 'saveGamePeriodScores');
     const raised: unknown[][] = [];
-    const asked: unknown[][] = [];
     const settlement = gameSettlement();
     const service = resultService({
       sportEvents: store.sportEventRepo(),
@@ -1368,20 +1365,15 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
           raised.push(args);
           return Promise.resolve();
         },
-        settledOf: (...args) => {
-          asked.push(args);
-          // The slot of the Game it is asked about, as the settled-slot rule names it.
-          return Promise.resolve(settled ? [{ sportEventId: 'event-1', seasonSlotId: args[2][0]?.seasonSlotId ?? 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: false, matchStatuses: [MatchStatus.COMPLETED] }] : []);
-        },
       },
     });
     const [match] = await matches.findBySportEvent(event.id);
     const game = expectDefined(match.games.at(0));
-    return { store, event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, asked, settlement };
+    return { store, event, homeAway, service, matches, match, game, saveGamePeriodScores, raised, settlement };
   }
 
   it('writes only the side named while the game is played, raising nothing about a settled slot and saying the event\'s results changed', async () => {
-    const { event, service, match, game, saveGamePeriodScores, raised, settlement } = await weekWithSettledSlots(true);
+    const { event, service, match, game, saveGamePeriodScores, raised, settlement } = await weekWithSettledSlots();
 
     await service.saveSidePeriodScores(event.id, game.id, 2, QUARTER_ONE, ADMIN_SOURCE);
 
@@ -1391,7 +1383,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   });
 
   it('clears a side with an empty set on a decided game, first raising its changed Game for the settled-slot step and then saying the Game is decided again', async () => {
-    const { event, homeAway, service, match, game, saveGamePeriodScores, raised, settlement } = await weekWithSettledSlots(true);
+    const { event, homeAway, service, match, game, saveGamePeriodScores, raised, settlement } = await weekWithSettledSlots();
     await homeAway.recordResult(event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
 
     await service.saveSidePeriodScores(event.id, game.id, 1, [], ADMIN_SOURCE);
@@ -1405,53 +1397,43 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   });
 
   it('refuses a Game the event does not hold with 404 BRACKET_MATCH_NOT_FOUND, writing nothing', async () => {
-    const { event, service, saveGamePeriodScores } = await weekWithSettledSlots(false);
+    const { event, service, saveGamePeriodScores } = await weekWithSettledSlots();
 
     await expect(service.saveSidePeriodScores(event.id, 'no-such-game', 1, QUARTER_ONE, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
     expect(saveGamePeriodScores).not.toHaveBeenCalled();
   });
 
-  it('names the settled slot a side\'s write leaves behind only for a decided Game the settled-slot rule names: not while it is played, and not when nothing settled on it', async () => {
-    const played = await weekWithSettledSlots(true);
-    const decided = await weekWithSettledSlots(true);
-    await decided.homeAway.recordResult(decided.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
-    const unsettled = await weekWithSettledSlots(false);
-    await unsettled.homeAway.recordResult(unsettled.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
-
-    const decidedMatch = async (week: typeof decided) => expectDefined((await week.matches.findBySportEvent(week.event.id)).find((each) => each.id === week.match.id));
-
-    expect(await played.service.sidePeriodScoresSettledSlot(played.match, played.game.id)).toBeNull();
-    expect(played.asked).toEqual([]);
-    expect(await decided.service.sidePeriodScoresSettledSlot(await decidedMatch(decided), decided.game.id)).toMatchObject({ seasonSlotId: decided.match.slot.seasonSlotId, status: SeasonSlotStatus.COMPLETED });
-    expect(decided.asked).toEqual([[decided.event.id, [], [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }]]]);
-    expect(await unsettled.service.sidePeriodScoresSettledSlot(await decidedMatch(unsettled), unsettled.game.id)).toBeNull();
-  });
-
-  it('names the settled slot a side\'s final leaves behind only once its single game is decided, asking by the game\'s slot, and not while it is played (#3284)', async () => {
-    const played = await weekWithSettledSlots(true);
-    const decided = await weekWithSettledSlots(true);
+  it('names what a side\'s period scores change of settled play only for a decided Game: its Game in its own slot, and nothing while it is played', async () => {
+    const played = await weekWithSettledSlots();
+    const decided = await weekWithSettledSlots();
     await decided.homeAway.recordResult(decided.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
     const decidedMatch = expectDefined((await decided.matches.findBySportEvent(decided.event.id)).find((each) => each.id === decided.match.id));
 
-    expect(await played.service.sideFinalSettledSlot(played.match, played.game.id)).toBeNull();
-    expect(played.asked).toEqual([]);
-    expect(await decided.service.sideFinalSettledSlot(decidedMatch, decided.game.id)).toMatchObject({ seasonSlotId: decided.match.slot.seasonSlotId, status: SeasonSlotStatus.COMPLETED });
-    expect(decided.asked).toEqual([[decided.event.id, [decided.match.slot.seasonSlotId], [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }]]]);
+    expect(sidePeriodScoresChangeOf(played.match, played.game.id)).toBeNull();
+    expect(sidePeriodScoresChangeOf(decidedMatch, decided.game.id)).toEqual({ sportEventId: decided.event.id, seasonSlotIds: [], changedGames: [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }] });
   });
 
-  it('names the settled slot a side\'s final in a series leaves behind only once that Game is decided, asking by the Game alone (#3284)', async () => {
-    const { event, service, match, game, asked } = await weekWithSettledSlots(true);
+  it('names what a side\'s final changes of settled play only once its single game is decided, naming the game\'s slot, and nothing while it is played (#3284)', async () => {
+    const played = await weekWithSettledSlots();
+    const decided = await weekWithSettledSlots();
+    await decided.homeAway.recordResult(decided.event.id, FIRST_GAME, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 10 });
+    const decidedMatch = expectDefined((await decided.matches.findBySportEvent(decided.event.id)).find((each) => each.id === decided.match.id));
+
+    expect(sideFinalChangeOf(played.match, played.game.id)).toBeNull();
+    expect(sideFinalChangeOf(decidedMatch, decided.game.id)).toEqual({ sportEventId: decided.event.id, seasonSlotIds: [decided.match.slot.seasonSlotId], changedGames: [{ id: decided.game.id, seasonSlotId: decided.match.slot.seasonSlotId }] });
+  });
+
+  it('names what a side\'s final in a series changes only once that Game is decided, naming the Game alone (#3284)', async () => {
+    const { event, match, game } = await weekWithSettledSlots();
     const series = { ...match, slot: { ...match.slot, seriesGames: 7 } };
     const decidedGame = { ...series, games: series.games.map((each) => (each.id === game.id ? { ...each, status: MatchStatus.COMPLETED } : each)) };
 
-    expect(await service.sideFinalSettledSlot(series, game.id)).toBeNull();
-    expect(asked).toEqual([]);
-    expect(await service.sideFinalSettledSlot(decidedGame, game.id)).toMatchObject({ seasonSlotId: match.slot.seasonSlotId });
-    expect(asked).toEqual([[event.id, [], [expect.objectContaining({ id: game.id })]]]);
+    expect(sideFinalChangeOf(series, game.id)).toBeNull();
+    expect(sideFinalChangeOf(decidedGame, game.id)).toEqual({ sportEventId: event.id, seasonSlotIds: [], changedGames: [expect.objectContaining({ id: game.id })] });
   });
 
   it('refuses periods its Game does not keep with 422 MATCH_PERIOD_INVALID, writing nothing: a shoot-out among them, a period sent twice, a slot with no periods, or a walkover (#3284)', async () => {
-    const { store, event, service, match, game, saveGamePeriodScores } = await weekWithSettledSlots(false);
+    const { store, event, service, match, game, saveGamePeriodScores } = await weekWithSettledSlots();
     const line = (periodScores: GamePeriodScore[]) => service.saveSideLine(event.id, game.id, 1, { periodScores }, ADMIN_SOURCE);
     const refused = { code: 'MATCH_PERIOD_INVALID', statusCode: 422 };
 
@@ -1467,7 +1449,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   });
 
   it('clears a side\'s final with none through the Game\'s score write, its status kept (#3284)', async () => {
-    const { store, event, game } = await weekWithSettledSlots(false);
+    const { store, event, game } = await weekWithSettledSlots();
     const written: unknown[] = [];
     const games: MatchResultServiceDeps['games'] = { applySync: (sync) => { written.push(sync.scores.map((score) => score.sides.map((side) => [side.sideNumber, side.score]))); return Promise.resolve(); } };
     const clearing = resultService({ ...NO_SETTLED_SLOTS, derivations: recordingDerivations(), sportEvents: store.sportEventRepo(), matches: store.matchRepo(), games, domainEvents: testDomainEvents(), now: () => AS_OF });
@@ -1478,7 +1460,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   });
 
   it('raises a decided series Game\'s changed final for its settled slot and decides it again, written as the Game\'s score (#3284)', async () => {
-    const { store, event, service, match, game, raised, settlement } = await weekWithSettledSlots(true);
+    const { store, event, service, match, game, raised, settlement } = await weekWithSettledSlots();
     const row = expectDefined(store.matchRows.find((each) => each.id === match.id));
     row.slot = { ...row.slot, seriesGames: 7 };
     row.games = row.games.map((each) => (each.id === game.id ? { ...each, status: MatchStatus.COMPLETED } : each));
@@ -1490,7 +1472,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   });
 
   it('refuses a side\'s line for a Game the event does not hold, or a side its match does not have, with 404 BRACKET_MATCH_NOT_FOUND, writing nothing (#3284)', async () => {
-    const { event, service, game, saveGamePeriodScores } = await weekWithSettledSlots(false);
+    const { event, service, game, saveGamePeriodScores } = await weekWithSettledSlots();
 
     await expect(service.saveSideLine(event.id, 'no-such-game', 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
     await expect(service.saveSideLine(event.id, game.id, 3, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
