@@ -418,6 +418,26 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('FieldGameRepository.findCalledOffRounds', () => {
+      it('answers the asked events\' rounds the feed called off, by event then round, leaving out a round played and an event not asked for (#3359)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const { event, rowOf } = await fieldEvent(w, league, ['Amy'], 3);
+        const other = await fieldEvent(w, league, ['Cat'], 2);
+        const third = await fieldEvent(w, league, ['Dee'], 1);
+        expect(await w.fieldGames.findCalledOffRounds([event])).toEqual([]);
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: at(7.5), sides: [fieldSide(rowOf('Amy'), 70, 1)] }], standings: [] });
+        await w.fieldGames.applyResults(event, { writtenAt: new Date(), games: [{ roundNumber: 2, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(rowOf('Amy'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(other.event, { writtenAt: new Date(), games: [{ roundNumber: 1, status: MatchStatus.IN_PROGRESS, completedAt: null, sides: [fieldSide(other.rowOf('Cat'), 35, 1)] }], standings: [], cancelUnfinished: true });
+        await w.fieldGames.applyResults(third.event, { writtenAt: new Date(), games: [], standings: [], cancelUnfinished: true });
+        // The round in play when the feed called it off, and the one not yet started.
+        expect(await w.fieldGames.findCalledOffRounds([event])).toEqual([{ sportEventId: event, roundNumber: 2 }, { sportEventId: event, roundNumber: 3 }]);
+        // Two events at once, each event's rounds together and in round order; the third, not asked for, left out.
+        const both = (await w.fieldGames.findCalledOffRounds([event, other.event])).map((round) => `${round.sportEventId}:${String(round.roundNumber)}`);
+        expect(both).toEqual([`${event}:2`, `${event}:3`, `${other.event}:1`, `${other.event}:2`].sort(byText));
+      });
+    });
+
     describe('FieldGameRepository.hasUndecidedRounds', () => {
       it('answers true while a round has no result or one not decided, false once every round is', async () => {
         const w = world();

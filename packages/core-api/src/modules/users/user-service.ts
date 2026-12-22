@@ -25,6 +25,7 @@ import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredenti
 import {
   declaredStatusMove,
   isActiveAccount,
+  DELETABLE_USER_STATUSES,
   isKnownLocale,
   isKnownTimeZone,
   USER_STATUS_MOVES,
@@ -36,6 +37,7 @@ import {
   type User,
 } from '@poolmaster/shared/domain';
 import { UserOperationError } from './user-errors';
+import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
@@ -43,6 +45,17 @@ import { EmailChangedBy } from '../email';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
 import { hasUserDeleteDependencies, requireRootAdminLeft } from './user-lifecycle';
 import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
+
+/** 409: the email or username is another account's. */
+function identifierTakenError(code: 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_USERNAME_TAKEN'): UserOperationError {
+  return new UserOperationError(
+    code === 'ACCOUNT_EMAIL_TAKEN'
+      ? 'That email address is already in use. Choose another email address.'
+      : 'That username is already taken. Choose another username.',
+    code,
+    409,
+  );
+}
 
 const BCRYPT_ROUNDS = 12;
 
@@ -107,7 +120,9 @@ export class UserService {
   /**
    * Every field of one profile save (#3132): name and email, the username, and (root admin only)
    * the root-admin role. The route's unit of work holds them, so a refused part leaves nothing
-   * written; each identifier is checked before the first write.
+   * written; each identifier is checked before the first write. A save sent at the same moment as
+   * another account's that took the same email or username first passed the check too (#3211): it
+   * answers as the check does, by running it again, email first, as register does.
    */
   async updateProfile(
     actor: UserWriteActor,
@@ -128,14 +143,23 @@ export class UserService {
     if (changesRole) await this.setRootAdmin(actor, user.id, updates.isRootAdmin === true);
     const profile = { email, firstName: updates.firstName.trim(), lastName: updates.lastName.trim(), ...(renames ? { username } : {}) };
     // A new address is written with its undo link and the notice to the old one, or not at all (#2680).
-    const updated = email === user.email
-      ? await this.users.update(user.id, profile)
-      : await this.emailChanged.changeEmail({
-        user,
-        updates: profile,
-        changedBy: actor.userId === user.id ? EmailChangedBy.ACCOUNT_OWNER : EmailChangedBy.ROOT_ADMIN,
-        changedAt: this.now(),
-      });
+    let updated: User;
+    try {
+      updated = email === user.email
+        ? await this.users.update(user.id, profile)
+        : await this.emailChanged.changeEmail({
+          user,
+          updates: profile,
+          changedBy: actor.userId === user.id ? EmailChangedBy.ACCOUNT_OWNER : EmailChangedBy.ROOT_ADMIN,
+          changedAt: this.now(),
+        });
+    } catch (error: unknown) {
+      const taken = takenKeyOf(error);
+      if (taken === null) throw error;
+      await this.assertIdentifierAvailable(email, user.id, 'ACCOUNT_EMAIL_TAKEN');
+      if (renames) await this.assertIdentifierAvailable(username, user.id, 'ACCOUNT_USERNAME_TAKEN');
+      throw identifierTakenError(taken === UniqueKey.USER_EMAIL ? 'ACCOUNT_EMAIL_TAKEN' : 'ACCOUNT_USERNAME_TAKEN');
+    }
     this.logger?.info({
       action: 'userService.updateProfile.success',
       data: { userId: updated.id, actorUserId: actor.userId, renamed: renames, roleChanged: changesRole },
@@ -356,7 +380,9 @@ export class UserService {
   /**
    * Permanent delete — `self` or `rootAdmin`, and the ONE place the account's status gates a
    * write rather than filtering a read (access rule A9, "the one exception"): an ACTIVE account
-   * is refused; an INACTIVE or SUSPENDED one may go.
+   * is refused; an INACTIVE or SUSPENDED one may go. The status is checked again behind the
+   * member's lock (#3048): an account that came back to ACTIVE after this request read it answers
+   * 409 ACCOUNT_STATUS_CHANGED and stays.
    */
   async deleteUser(
     actor: UserWriteActor,
@@ -402,13 +428,25 @@ export class UserService {
       );
     }
 
-    await this.rejectingLastRootAdmin('delete', user.id, async () => {
+    const deleted = await this.rejectingLastRootAdmin('delete', user.id, async () => {
       // Belt and braces with the disable gate: a root admin who went inactive before that rule
       // existed can still reach delete, and that must not be the path that empties the
       // root-admin set.
       await requireRootAdminLeft(this.users, user, 'This is the only root admin. Promote another root admin before deleting the account.');
-      await this.users.deleteUserCascade(user.id);
+      return this.users.deleteUserCascade(user.id, DELETABLE_USER_STATUSES);
     });
+
+    if (!deleted) {
+      this.logger?.warn({
+        action: 'userService.delete.lostRace',
+        data: { userId: user.id, actorUserId: actor.userId },
+      }, 'The account came back to active between this request\'s read and its delete');
+      throw new UserOperationError(
+        'This account\'s status changed while your request was in flight. Refresh and try again.',
+        'ACCOUNT_STATUS_CHANGED',
+        409,
+      );
+    }
 
     this.logger?.info({
       action: 'userService.delete.success',
@@ -558,13 +596,7 @@ export class UserService {
       errorCode: code,
       data: { userId: targetUserId, conflictingUserId: holder.id },
     }, 'Rejected user write because the identifier is already in use');
-    throw new UserOperationError(
-      code === 'ACCOUNT_EMAIL_TAKEN'
-        ? 'That email address is already in use. Choose another email address.'
-        : 'That username is already taken. Choose another username.',
-      code,
-      409,
-    );
+    throw identifierTakenError(code);
   }
 
   /**

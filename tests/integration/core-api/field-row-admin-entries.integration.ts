@@ -7,8 +7,8 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
 
 beforeAll(() => setupIntegrationTests());
@@ -98,5 +98,51 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     await expect(overrides()).resolves.toEqual([{
       fact: AdminOverrideFact.FIELD_ROW_STATUS, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, closeReason: null, enteredByUserId: admin.user.id, note: 'He withdrew before the first round.', heldFeedValue: null,
     }]);
+  });
+});
+
+describe('a field row an override is keyed to is never deleted out from under it (#3499)', () => {
+  it('reads the standing overrides keyed to the rows asked of one kind [Cases: an override of any fact keyed to one of the rows, of the kind named], leaving out closed ones and other rows', async () => {
+    const { admin, entryId, saveOdds } = await syncedField();
+    await saveOdds(25, 'The tour published his odds.');
+    const [{ id: oddsId }] = await getPrisma().adminOverride.findMany({ where: { sportEventParticipantId: entryId }, select: { id: true } });
+    expect((await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${oddsId}/removal`, headers: admin.headers, payload: {} })).statusCode).toBe(200);
+    await saveOdds(30, 'The tour moved his odds.');
+
+    const standing = await integrationAdapters().adminOverrides.standingOverridesOn(AdminOverrideSubject.FIELD_ROW, [entryId, randomUUID()]);
+
+    expect(standing.map(({ fact, status, subjectId }) => ({ fact, status, subjectId }))).toEqual([{ fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, status: AdminOverrideStatus.OPEN, subjectId: entryId }]);
+    await expect(integrationAdapters().adminOverrides.standingOverridesOn(AdminOverrideSubject.GAME, [entryId])).resolves.toEqual([]);
+  });
+
+  it('refuses a delete of the row that leaves its override, by the override\'s key', async () => {
+    const { entryId, saveOdds } = await syncedField();
+    await saveOdds(25, 'The tour published his odds.');
+
+    await expect(getPrisma().sportEventParticipant.delete({ where: { id: entryId } })).rejects.toThrow(/admin_overrides_sport_event_participant_id_fkey/);
+    await expect(getPrisma().sportEventParticipant.count({ where: { id: entryId } })).resolves.toBe(1);
+  });
+
+  it('removes the row from the field with its standing override when the root admin takes it off, the overrides first', async () => {
+    const { admin, eventId, entryId, saveOdds, overrides } = await syncedField();
+    await saveOdds(25, 'The tour published his odds.');
+
+    const removed = await getApp().inject({ method: 'DELETE', url: `/api/v1/events/${eventId}/participants/${entryId}`, headers: { authorization: admin.headers['authorization'] } });
+
+    expect(removed.statusCode).toBe(204);
+    await expect(overrides()).resolves.toEqual([]);
+    await expect(getPrisma().sportEventParticipant.count({ where: { id: entryId } })).resolves.toBe(0);
+  });
+
+  it('drops a row whose overrides are all closed together with them, as a seat write\'s removal does', async () => {
+    const { admin, entryId, saveOdds, overrides } = await syncedField();
+    await saveOdds(25, 'The tour published his odds.');
+    const [{ id }] = await getPrisma().adminOverride.findMany({ where: { sportEventParticipantId: entryId }, select: { id: true } });
+    expect((await getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${id}/removal`, headers: admin.headers, payload: {} })).statusCode).toBe(200);
+
+    await integrationAdapters().sportEventParticipants.deleteMany([entryId]);
+
+    await expect(overrides()).resolves.toEqual([]);
+    await expect(getPrisma().sportEventParticipant.count({ where: { id: entryId } })).resolves.toBe(0);
   });
 });

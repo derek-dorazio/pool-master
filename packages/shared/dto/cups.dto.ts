@@ -13,6 +13,7 @@ import {
   CupStatus,
   CupTrophy,
   ContestType,
+  SquadStatus,
   TeamIconKey,
   type TeamIconKey as TeamIconKeyValue,
 } from '@poolmaster/shared/domain';
@@ -20,6 +21,7 @@ import { registerSchema } from './schema-registry';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 
 const TeamIconKeyValues = Object.values(TeamIconKey) as [TeamIconKeyValue, ...TeamIconKeyValue[]];
+const SquadStatusValues = Object.values(SquadStatus) as [SquadStatus, ...SquadStatus[]];
 
 const PointsSchema = z.number().int().describe('Points in tenths of a point: 725 is 72.5. Show to one decimal.');
 
@@ -37,7 +39,7 @@ export const CupStandingRowDtoSchema = z.object({
   squadId: z.uuid(),
   squadName: z.string().describe('The squad\'s current name.'),
   squadIconKey: z.enum(TeamIconKeyValues).describe('The squad\'s built-in team icon.'),
-  squadIsActive: z.boolean().describe('False for an inactive squad, shown because it placed in a counted contest.'),
+  squadStatus: z.enum(SquadStatusValues).describe('The squad\'s status: INACTIVE for one shown because it placed in a counted contest.'),
   position: z.number().int().min(1).describe('Place in the cup, 1 best. Squads equal on points, wins and podiums share it.'),
   tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPosition: z.string().describe('The place as shown: "T2" for a shared 2nd.'),

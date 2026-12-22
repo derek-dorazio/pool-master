@@ -174,6 +174,7 @@ describe('sync orchestration equivalence', () => {
       recordsProcessed: 0,
       warnings: [{
         code: 'NO_PROVIDER_PARTICIPANTS',
+        reasonCode: null,
         message: 'Provider returned event details with no participants.',
       }],
       stats: {

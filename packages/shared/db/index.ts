@@ -105,6 +105,9 @@ export type {
   LeagueUser,
   SquadMembershipWithSquadName,
   SquadMembershipRepository,
+  SeatMove,
+  SeatOnSquad,
+  SeatWritten,
   SquadOwnerInvitationRepository,
   SquadRepository,
   StandingsEmailPosition,
@@ -126,6 +129,7 @@ export type {
   ProviderSyncRunUpdate,
 } from './platform-ports';
 export type {
+  CalledOffRound,
   FieldGameRepository,
   FieldGameWrite,
   FieldResultsApply,

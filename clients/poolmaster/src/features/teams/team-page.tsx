@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { LeagueRole } from '@poolmaster/contract';
+import { LeagueRole, SquadStatus } from '@poolmaster/contract';
 import { Navigate, useParams } from 'react-router';
 import { SquadHistorySection } from '@/features/championships/squad-history-section';
 import {
@@ -63,7 +63,7 @@ export function TeamPage() {
           </LinkButton>
         ) : undefined}
         avatar={<TeamAvatar iconKey={team.iconKey} label={displayString('page.teams.teamIcon', { team: team.name })} size="md" />}
-        meta={`${formatOwnerCount(team)}${team.isActive ? '' : displayString('page.teams.teamInactive')}`}
+        meta={`${formatOwnerCount(team)}${team.status === SquadStatus.ACTIVE ? '' : displayString('page.teams.teamInactive')}`}
         testId="team-page-identity"
         title={team.name}
       />

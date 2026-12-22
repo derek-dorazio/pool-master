@@ -566,7 +566,7 @@ describe('Contract verification (root admin)', () => {
           detailsJson: {
             jobPayload: {
               jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: 'GOLF',
-              status: 'COMPLETED', recordsProcessed: 42, errors: 0, errorLog: [],
+              status: 'COMPLETED', recordsProcessed: 42, errors: 0, errorLog: [], warnings: [],
             },
             writeDiagnostics: {
               summary: { total: 42, unchanged: 41, created: 1, updated: 0, deleted: 0 },

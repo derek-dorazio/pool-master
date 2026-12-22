@@ -177,6 +177,11 @@ enum PrismaSquadMembershipStatus {
   INACTIVE
 }
 
+enum PrismaSquadStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum PrismaLeagueInviteType {
   EMAIL
   LINK
@@ -1401,8 +1406,13 @@ model Squad {
   name      String             @db.Citext
   /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
   iconKey   PrismaSquadIconKey @default(CAPTAIN_SMILE_FIELD) @map("icon_key")
-  /// Source: MEMBER (commissioner inactivates it). Write: UPDATED.
-  isActive  Boolean            @default(true) @map("is_active")
+  /// INACTIVE once its last owner leaves or a commissioner inactivates it; ACTIVE again when an
+  /// owner is seated. An active seat is only ever on an active team: every write to a team's seats
+  /// or its status takes the team's row lock first (#3024). An active team with no owner is legal
+  /// while it is handed on (`replaceOwner`). Moves: `SQUAD_STATUS_MOVES`, written only by
+  /// `PrismaSquadRepository`.
+  /// Source: SYSTEM (follows its seats) | MEMBER (commissioner inactivates it). Write: UPDATED.
+  status    PrismaSquadStatus  @default(ACTIVE)
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -1418,7 +1428,7 @@ model Squad {
   @@unique([leagueId, name])
   // The key a row naming a squad of its league points at (#2335): a contest squad finish.
   @@unique([id, leagueId])
-  @@index([leagueId, isActive])
+  @@index([leagueId, status])
   @@index([createdBy])
   @@map("squads")
 }
@@ -7427,7 +7437,8 @@ model AdminOverride {
 
   game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
   sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Cascade, map: "admin_overrides_side_result_fkey")
-  fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Cascade)
+  /// Restrict (#3499): a writer keeps a field row a standing override holds, and a deliberate delete removes the row's overrides first.
+  fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
   keptBy     User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
   closedBy   User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)

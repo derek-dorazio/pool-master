@@ -20,8 +20,8 @@ describe('holesPerRound', () => {
 });
 
 describe('buildUnplayedRoundContext scheduled rounds', () => {
-  const rounds = (roundCount: number, status: SportEventStatus) =>
-    buildUnplayedRoundContext([], { roundCount, status, slotDefinitions: [slot('open', 18)] }, 8).scheduledRoundNumbers;
+  const rounds = (roundCount: number, status: SportEventStatus, cancelledRoundNumbers: number[] = []) =>
+    buildUnplayedRoundContext([], { roundCount, cancelledRoundNumbers, status, slotDefinitions: [slot('open', 18)] }, 8).scheduledRoundNumbers;
 
   it('schedules every round of an event under way, and only the rounds the field played for an event with no rounds set', () => {
     expect(rounds(4, SportEventStatus.IN_PROGRESS)).toEqual([1, 2, 3, 4]);
@@ -30,5 +30,9 @@ describe('buildUnplayedRoundContext scheduled rounds', () => {
 
   it('schedules no round for a completed event whose field reached none, so a called-off round penalises nobody (#2384)', () => {
     expect(rounds(4, SportEventStatus.COMPLETED)).toEqual([]);
+  });
+
+  it('schedules no round the feed called off, so an event under way with rounds 3 and 4 cancelled scores rounds 1 and 2 alone (#3359)', () => {
+    expect(rounds(4, SportEventStatus.IN_PROGRESS, [3, 4])).toEqual([1, 2]);
   });
 });

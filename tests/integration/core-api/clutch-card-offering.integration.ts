@@ -1,7 +1,7 @@
 /**
  * Which sport leagues offer the Clutch Card (#2030) against real Postgres: the reader joins each
- * league's scoring and player tier profiles to its selected provider's player stats flag, and only
- * a league with all three offers player picks. No mocks of the database.
+ * league's scoring, rating and player tier profiles to its selected provider's player stats flag,
+ * and only a league with all four offers player picks. No mocks of the database.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -29,29 +29,35 @@ beforeEach(() => cleanupTestData());
 const setProviderPlayerStats = (hasPlayerStats: boolean) =>
   getPrisma().provider.updateMany({ where: { code: ProviderCode.BALLDONTLIE }, data: { hasPlayerStats } });
 
-/** A football league of the test's own, synced to the NFL feed unless `synced` is false, naming the profiles asked for. */
-async function league(input: { synced?: boolean; scoring: boolean; playerTiers: boolean }): Promise<string> {
+/** A football league of the test's own, synced to the NFL feed unless `synced` is false, naming the profiles asked for (a rating profile unless `rating` is false). */
+async function league(input: { synced?: boolean; scoring: boolean; rating?: boolean; playerTiers: boolean }): Promise<string> {
   const prisma = getPrisma();
   const row = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Offering ${randomUUID().slice(0, 8)}` });
   if (input.synced !== false) await syncLeagueTo(prisma, row.id, 'nfl');
   const scoring = await prisma.platformScoringProfile.findUniqueOrThrow({ where: { code: 'REDZONE' }, select: { id: true } });
+  const rating = await prisma.platformRatingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } });
   const stars = await prisma.platformTierProfile.findUniqueOrThrow({ where: { code: 'CLUTCH_CARD_STARS' }, select: { id: true } });
   await prisma.sportLeague.update({
     where: { id: row.id },
-    data: { platformScoringProfileId: input.scoring ? scoring.id : null, playerPlatformTierProfileId: input.playerTiers ? stars.id : null },
+    data: {
+      platformScoringProfileId: input.scoring ? scoring.id : null,
+      platformRatingProfileId: input.rating === false ? null : rating.id,
+      playerPlatformTierProfileId: input.playerTiers ? stars.id : null,
+    },
   });
   return row.id;
 }
 
 describe('PrismaClutchCardOfferingReader (#2030)', () => {
-  it('offers the Clutch Card only on a league synced to a provider sending player stats that names a scoring and a player tier profile', async () => {
+  it('offers the Clutch Card only on a league synced to a provider sending player stats that names a scoring, a rating and a player tier profile', async () => {
     await setProviderPlayerStats(true);
     const offering = await league({ scoring: true, playerTiers: true });
     const noPlayerTiers = await league({ scoring: true, playerTiers: false });
     const noScoring = await league({ scoring: false, playerTiers: true });
+    const noRating = await league({ scoring: true, rating: false, playerTiers: true });
     const unsynced = await league({ synced: false, scoring: true, playerTiers: true });
 
-    const offered = await new PrismaClutchCardOfferingReader(getPrisma()).findOfferingLeagueIds([offering, noPlayerTiers, noScoring, unsynced, offering]);
+    const offered = await new PrismaClutchCardOfferingReader(getPrisma()).findOfferingLeagueIds([offering, noPlayerTiers, noScoring, noRating, unsynced, offering]);
 
     expect([...offered]).toEqual([offering]);
   });

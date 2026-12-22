@@ -4,12 +4,14 @@
  * open start finding at any age. One read, a fixed few statements however many rows there are.
  */
 
-import type { EventName, MatchStatus, ProviderSyncFindingKind, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '../domain';
+import type { EventName, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision } from '../domain';
 
 /** An open start finding (`START_FINDING_KINDS`) a row holds. */
 export interface UpcomingStartFindingView {
   id: string;
   kind: ProviderSyncFindingKind;
+  /** Its status as read, which a waive is made from (#3022). */
+  status: ProviderSyncFindingStatus;
 }
 
 /** A placed Game of a slot on Upcoming starts. */
