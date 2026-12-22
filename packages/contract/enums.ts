@@ -4105,6 +4105,14 @@ export const AdminOverrideFact = {
   GAME_PERIOD_SCORES: 'GAME_PERIOD_SCORES',
   /** One side's final score in a Game, with its shoot-out kicks where a shoot-out settled it. The subject is the Game side result. */
   GAME_SIDE_SCORE: 'GAME_SIDE_SCORE',
+  /** A field row's ranking in the event (#3286). The subject is the field row. */
+  FIELD_ROW_RANKING: 'FIELD_ROW_RANKING',
+  /** A field row's seed in the event (#3286). The subject is the field row. */
+  FIELD_ROW_SEED: 'FIELD_ROW_SEED',
+  /** A field row's odds to win the event (#3286). The subject is the field row. */
+  FIELD_ROW_ODDS_TO_WIN: 'FIELD_ROW_ODDS_TO_WIN',
+  /** A field row's status in the event: active, withdrawn and the rest (#3286). The subject is the field row. */
+  FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4112,6 +4120,30 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.GAME_KICKOFF]: 0,
   [AdminOverrideFact.GAME_PERIOD_SCORES]: 1,
   [AdminOverrideFact.GAME_SIDE_SCORE]: 2,
+  [AdminOverrideFact.FIELD_ROW_RANKING]: 3,
+  [AdminOverrideFact.FIELD_ROW_SEED]: 4,
+  [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
+  [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
+});
+
+/**
+ * The kind of our row an override is keyed by (#3286): what tells a reader which ids say where the
+ * override's value is. Each fact has exactly one (`adminOverrideSubjectKeyOf`).
+ */
+export const AdminOverrideSubject = {
+  /** A Game: its kickoff. */
+  GAME: 'GAME',
+  /** One side's result in a Game: its period scores and its final score. */
+  GAME_SIDE: 'GAME_SIDE',
+  /** One row of an event's field: its ranking, seed, odds and status. */
+  FIELD_ROW: 'FIELD_ROW',
+} as const;
+export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
+/** The order the values are declared in. */
+export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
+  [AdminOverrideSubject.GAME]: 0,
+  [AdminOverrideSubject.GAME_SIDE]: 1,
+  [AdminOverrideSubject.FIELD_ROW]: 2,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

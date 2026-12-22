@@ -155,7 +155,7 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), null]]));
     // The seat is the seed's one home: the field grid refuses a seed typed onto a seated row.
     expectFunctionalError(
-      await updateEventParticipants({ throwOnError: false, client: a, path: { eventId }, body: { participants: [{ sportEventParticipantId: rowOf('Crows'), seedNumber: 3 }] } }),
+      await updateEventParticipants({ throwOnError: false, client: a, path: { eventId }, body: { note: null, participants: [{ sportEventParticipantId: rowOf('Crows'), seedNumber: 3 }] } }),
       { status: 409, code: 'SPORT_EVENT_SEEDS_FROM_SEATS' },
     );
     const openWarning = () => db.providerSyncFinding.findMany({ where: { sportEventId: eventId, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } });

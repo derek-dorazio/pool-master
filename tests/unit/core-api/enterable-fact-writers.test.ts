@@ -1,11 +1,12 @@
 /**
- * A write of a Game's kickoff or period scores names who writes it (#3281,
+ * A write of a Game's kickoff or period scores, or of a field row's ranking, seed, odds or status,
+ * names who writes it (#3281, #3286;
  * rules/domain-model-conventions-rules.md §17 *A fed value and an admin's override*): each case
  * below is a write that leaves the source out, and the compiler refuses it. The cases are checked
  * when the tests are type-checked (`npm run typecheck:tests`); removing a `@ts-expect-error` line
  * makes that check fail.
  */
-import type { SportEventRoundMatchGameSync, SportEventRoundMatchPatch, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { FedFieldWrite, SportEventParticipantFieldUpdates, SportEventRoundMatchGameSync, SportEventRoundMatchPatch, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { PeriodKind, StartPrecision, type EnterableFactsWrite } from '@poolmaster/shared/domain';
 import type { BracketMatchEdit } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
@@ -63,5 +64,15 @@ describe('the writers of a Game\'s kickoff and period scores', () => {
       // @ts-expect-error A result entered by hand with no source.
       results.enterResult('event', { roundNumber: 1, matchNumber: 1 }, { winnerSideNumber: 1, sides: [] });
     expect([repositoryWrite, serviceEntry, sideWrite, finalWrite, enteredResult].map((each) => each.length)).toEqual([1, 1, 1, 1, 1]);
+  });
+
+  it('refuse at compile time a field save that writes a row\'s ranking, seed, odds or status and names no source, and a field sync\'s write that names none (#3286)', () => {
+    // @ts-expect-error A save with no source that writes a ranking.
+    const rankingUnsourced: SportEventParticipantFieldUpdates = { enterableFacts: null, entries: [{ id: 'row', updates: { ranking: 3 } }] };
+    const priceOnly: SportEventParticipantFieldUpdates = { enterableFacts: null, entries: [{ id: 'row', updates: {} }] };
+    // @ts-expect-error A field sync's write with no source.
+    const fedUnsourced: FedFieldWrite = { sportEventId: 'event', created: [], updated: [{ id: 'row', values: { ranking: 3 } }], withdrawn: [] };
+    const fed: FedFieldWrite = { sportEventId: 'event', enterableFacts: { source: FEED_SOURCE, at: KICKOFF, overrideEffects: [] }, created: [], updated: [{ id: 'row', values: { ranking: 3 } }], withdrawn: [] };
+    expect([rankingUnsourced, priceOnly, fedUnsourced, fed]).toHaveLength(4);
   });
 });

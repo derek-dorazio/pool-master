@@ -66,6 +66,7 @@ import { type ProviderCode,
   CompetitionFieldSource,
   PeriodKind,
   AdminOverrideFact,
+  AdminOverrideSubject,
   AdminOverrideKind,
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
@@ -205,7 +206,7 @@ export async function writeGameScores(
   const standing = reached.length === 0
     ? []
     : await deps.overrides.standingOverridesForGames(reached.map((each) => each.gameId), [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
-  const standingOf: StandingOf = (fact, gameId, sideNumber) => standing.find((override) => override.fact === fact && override.gameId === gameId && override.sideNumber === sideNumber) ?? null;
+  const standingOf: StandingOf = (fact, gameId, sideNumber) => standing.find(({ fact: standingFact, where }) => standingFact === fact && where.subject === AdminOverrideSubject.GAME_SIDE && where.gameId === gameId && where.sideNumber === sideNumber) ?? null;
   const sideScoreOverrides = emptyOverrideOutcomes();
   const scored = placed.flatMap(({ feed, gameId, match, stored }) => {
     const score = gameScoreOf(feed, match, sidesOf, teamsOf, stored, now, (sides) => {

@@ -9,10 +9,10 @@
  * so nothing is written. The scores sync then leaves each value as entered until the feed agrees
  * or the admin removes its override (`decideAutoWrite`).
  */
-import { testDataSourceOf } from './test-data-source';
+import { handFactSourceOf } from './test-data-source';
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository, SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { adminOverrideSubjectOf, AdminOverrideFact, type FactSource, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { adminOverrideKeyOf, AdminOverrideFact, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
@@ -50,12 +50,8 @@ export class GameSideLineEntry {
    */
   async enter(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, admin: { userId: string; note: string | null }): Promise<SportEventRoundMatch[]> {
     if (line.periodScores === undefined && line.final === undefined) throw new SportEventError('A side\'s line sends its periods, its final score or both.', 'BAD_REQUEST', 400);
-    const isTest = await this.deps.sportEvents.isTestEvent(sportEventId);
-    if (isTest === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    const testData = testDataSourceOf(isTest, admin.userId);
-    if (testData !== null) return this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, testData);
-    if (admin.note === null) throw new SportEventError('A line entered on a synced game needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
-    const source: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: admin.userId, note: admin.note };
+    const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
+    if (source.kind === 'TEST_DATA') return this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source);
 
     const game = (await this.deps.matches.findBySportEvent(sportEventId)).flatMap((match) => match.games).find((each) => each.id === gameId);
     if (game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
@@ -78,7 +74,7 @@ export class GameSideLineEntry {
     const at = this.deps.now();
     for (const { fact, decision } of decided) {
       // One side's two values at most, each its own override row.
-      await this.deps.entries.record(adminOverrideSubjectOf({ fact, subjectId: sideResult }), decision, source, at);
+      await this.deps.entries.record(adminOverrideKeyOf({ fact, subjectId: sideResult }), decision, source, at);
     }
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, facts: decided.map((each) => each.fact) }, 'A root admin entered a side\'s line on a synced Game; the feed leaves those values to the admin');
     return matches;

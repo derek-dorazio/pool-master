@@ -12,15 +12,19 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
-  adminOverrideSubjectOf,
+  ADMIN_OVERRIDE_FACT_SUBJECTS,
+  adminOverrideKeyOf,
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
+  isLocationOf,
   type AdminOverrideConsequence,
+  type AdminOverrideLocation,
   type AdminOverrideRecord,
+  type AdminOverrideSubject,
   type AdminOverrideStoredValue,
   type AutomaticResettle,
   type EventSyncKind,
@@ -53,23 +57,36 @@ export interface AdminOverrideFactState<Value> {
   settledSlot: () => Promise<SlotStatusState | null>;
 }
 
-/** Where an override's value is: its Game, the side of it, and the event the Game is in. */
-export type AdminOverrideWhere = Pick<AdminOverrideRecord, 'id' | 'sportEventId' | 'gameId' | 'sideNumber'>;
+/** Where an override's value is: its id and its location. */
+export type AdminOverrideWhere = Pick<AdminOverrideRecord, 'id' | 'where'>;
 
-/** One fact's value on the row an override is keyed by, read and written through the fact's own owner. */
-export interface AdminOverrideFactAccess<Value> {
+/** An override's location of one kind of subject. */
+type LocationOf<Subject extends AdminOverrideSubject> = Extract<AdminOverrideLocation, { subject: Subject }>;
+
+/** An override whose location is known to be of one kind of subject: what a fact's access is handed. */
+export type AdminOverrideAt<Override extends AdminOverrideWhere, Subject extends AdminOverrideSubject> = Override & { where: LocationOf<Subject> };
+
+/**
+ * One fact's value on the row an override is keyed by, read and written through the fact's own
+ * owner. Typed by the fact's subject: the dispatcher narrows each override's location once, so an
+ * access never checks which ids it was given.
+ */
+export interface AdminOverrideFactAccess<Value, Subject extends AdminOverrideSubject> {
   /** The fact as it is now, in one read of its owner's rows. */
-  read(override: AdminOverrideRecord): Promise<AdminOverrideFactState<Value>>;
+  read(override: AdminOverrideAt<AdminOverrideRecord, Subject>): Promise<AdminOverrideFactState<Value>>;
   /** What the fact holds now on each override's row, by override id (null for none): one read for them all, however many. */
-  readValues(overrides: readonly AdminOverrideWhere[]): Promise<ReadonlyMap<string, Value | null>>;
+  readValues(overrides: readonly AdminOverrideAt<AdminOverrideWhere, Subject>[]): Promise<ReadonlyMap<string, Value | null>>;
   /** Writes the value in the admin's name through the fact's owner writer, null clearing it. */
-  write(override: AdminOverrideRecord, value: Value | null, source: AdminSource, at: Date): Promise<void>;
+  write(override: AdminOverrideAt<AdminOverrideRecord, Subject>, value: Value | null, source: AdminSource, at: Date): Promise<void>;
   /** The event syncs that write this fact from the feed: what a removed correction queues. None for a fact no event sync writes: its feed's next run writes it. */
   syncKinds: readonly EventSyncKind[];
 }
 
+/** The subject of each fact, as its access is typed by. */
+type SubjectOfFact<Fact extends AdminOverrideFact> = (typeof ADMIN_OVERRIDE_FACT_SUBJECTS)[Fact];
+
 /** Every enterable fact's value access, exhaustively: a new fact does not compile without one. */
-export type AdminOverrideFactAccesses = { readonly [Fact in AdminOverrideFact]: AdminOverrideFactAccess<AdminOverrideFactValues[Fact]> };
+export type AdminOverrideFactAccesses = { readonly [Fact in AdminOverrideFact]: AdminOverrideFactAccess<AdminOverrideFactValues[Fact], SubjectOfFact<Fact>> };
 
 /** A fact's policy and access with its value in stored form, so one code path serves every fact. */
 export interface StoredFactAccess {
@@ -84,28 +101,41 @@ export interface StoredFactAccess {
   syncKinds: readonly EventSyncKind[];
 }
 
-/** Joins one fact's policy to its access through the fact's codec. */
-function storedFactAccess<Value>(policy: AdminOverrideFactPolicy<Value>, access: AdminOverrideFactAccess<Value>): StoredFactAccess {
+/**
+ * Joins one fact's policy to its access through the fact's codec, and narrows each override's
+ * location to the fact's subject: the one place it is narrowed. An override of the fact keyed by
+ * another kind of row is a broken row (the database pairs each fact with its key), never a skip.
+ */
+function storedFactAccess<Value, Subject extends AdminOverrideSubject>(policy: AdminOverrideFactPolicy<Value>, subject: Subject, access: AdminOverrideFactAccess<Value, Subject>): StoredFactAccess {
+  const at = <Override extends AdminOverrideWhere>(override: Override): AdminOverrideAt<Override, Subject> => {
+    const { where } = override;
+    if (!isLocationOf(where, subject)) throw new Error(`Admin override ${override.id} is keyed by a ${where.subject}, where its fact is keyed by a ${subject}.`);
+    return { ...override, where };
+  };
   return {
     policy: policy.policy,
     equal: (override, a, b) => policy.equal(policy.fromStored(a, override.id), policy.fromStored(b, override.id)),
     recoded: (override, stored) => policy.toStored(policy.fromStored(stored, override.id)),
     read: async (override) => {
-      const { value, settledSlot } = await access.read(override);
+      const { value, settledSlot } = await access.read(at(override));
       return { value: value === null ? null : policy.toStored(value), settledSlot };
     },
-    readValues: async (overrides) => new Map([...await access.readValues(overrides)].map(([id, value]) => [id, value === null ? null : policy.toStored(value)] as const)),
-    write: (override, value, source, at) => access.write(override, value === null ? null : policy.fromStored(value, override.id), source, at),
+    readValues: async (overrides) => new Map([...await access.readValues(overrides.map(at))].map(([id, value]) => [id, value === null ? null : policy.toStored(value)] as const)),
+    write: (override, value, source, when) => access.write(at(override), value === null ? null : policy.fromStored(value, override.id), source, when),
     syncKinds: access.syncKinds,
   };
 }
 
-/** Every fact's access joined to its policy: one line per fact, so each pairing is checked by the compiler. */
+/** Every fact's access joined to its policy and subject: one line per fact, so each pairing is checked by the compiler. */
 export function storedFactAccesses(accesses: AdminOverrideFactAccesses): AdminOverrideActionsDeps['facts'] {
   return {
-    [AdminOverrideFact.GAME_KICKOFF]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF], accesses[AdminOverrideFact.GAME_KICKOFF]),
-    [AdminOverrideFact.GAME_PERIOD_SCORES]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES], accesses[AdminOverrideFact.GAME_PERIOD_SCORES]),
-    [AdminOverrideFact.GAME_SIDE_SCORE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE], accesses[AdminOverrideFact.GAME_SIDE_SCORE]),
+    [AdminOverrideFact.GAME_KICKOFF]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF], ADMIN_OVERRIDE_FACT_SUBJECTS[AdminOverrideFact.GAME_KICKOFF], accesses[AdminOverrideFact.GAME_KICKOFF]),
+    [AdminOverrideFact.GAME_PERIOD_SCORES]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES], ADMIN_OVERRIDE_FACT_SUBJECTS[AdminOverrideFact.GAME_PERIOD_SCORES], accesses[AdminOverrideFact.GAME_PERIOD_SCORES]),
+    [AdminOverrideFact.GAME_SIDE_SCORE]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE], ADMIN_OVERRIDE_FACT_SUBJECTS[AdminOverrideFact.GAME_SIDE_SCORE], accesses[AdminOverrideFact.GAME_SIDE_SCORE]),
+    [AdminOverrideFact.FIELD_ROW_RANKING]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_RANKING], ADMIN_OVERRIDE_FACT_SUBJECTS[AdminOverrideFact.FIELD_ROW_RANKING], accesses[AdminOverrideFact.FIELD_ROW_RANKING]),
+    [AdminOverrideFact.FIELD_ROW_SEED]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], ADMIN_OVERRIDE_FACT_SUBJECTS[AdminOverrideFact.FIELD_ROW_SEED], accesses[AdminOverrideFact.FIELD_ROW_SEED]),
+    [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], ADMIN_OVERRIDE_FACT_SUBJECTS[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
+    [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], ADMIN_OVERRIDE_FACT_SUBJECTS[AdminOverrideFact.FIELD_ROW_STATUS], accesses[AdminOverrideFact.FIELD_ROW_STATUS]),
   };
 }
 
@@ -203,7 +233,7 @@ export class AdminOverrideActions {
     if (consequence.clearsValue) {
       await fact.write(override, null, { kind: 'ADMIN', userId: admin.userId, note: override.note }, at);
     } else if (fact.syncKinds.length > 0) {
-      await this.deps.sync.syncSportEvent(override.sportEventId, fact.syncKinds, admin.userId, admin.email);
+      await this.deps.sync.syncSportEvent(override.where.sportEventId, fact.syncKinds, admin.userId, admin.email);
     }
     await this.deps.findings.resolveOfOverrideByAdmin(ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, override.id, admin.userId);
     this.deps.logger?.info({ adminOverrideId: override.id, fact: override.fact, kind: override.kind, userId: admin.userId }, 'A root admin removed an override');
@@ -237,7 +267,7 @@ export class AdminOverrideActions {
     const { override, consequence } = await this.offered(overrideId, ProviderSyncFindingAction.PUT_VALUE_BACK);
     const at = this.deps.now();
     await this.deps.facts[override.fact].write(override, consequence.valueBecomes, { kind: 'ADMIN', userId: admin.userId, note: admin.note }, at);
-    const opened = await this.deps.overrides.open({ subject: adminOverrideSubjectOf(override), kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.userId, enteredAt: at, note: admin.note });
+    const opened = await this.deps.overrides.open({ subject: adminOverrideKeyOf(override), kind: AdminOverrideKind.CORRECTION, enteredByUserId: admin.userId, enteredAt: at, note: admin.note });
     await this.deps.findings.resolveOfOverrideByAdmin(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, override.id, admin.userId);
     this.deps.logger?.info({ adminOverrideId: override.id, openedAdminOverrideId: opened.id, fact: override.fact, userId: admin.userId }, 'A root admin put a replaced fill\'s value back as a correction');
     return resultOf(override, consequence, await this.queuedResettleOf(consequence.automaticResettle));
@@ -315,7 +345,7 @@ export class AdminOverrideActions {
     const consequences: AdminOverrideConsequence[] = [];
     let yearClosed = false;
     const differs = value === null || !fact.equal(override, override.closedValue, value);
-    if (fact.policy === AdminOverridePolicy.CORRECT && differs && await this.deps.overrides.standingOverride(adminOverrideSubjectOf(override)) === null) {
+    if (fact.policy === AdminOverridePolicy.CORRECT && differs && await this.deps.overrides.standingOverride(adminOverrideKeyOf(override)) === null) {
       const followed = await change();
       yearClosed = followed.yearClosed;
       if (!yearClosed) consequences.push({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: override.closedValue, replaces: value, automaticResettle: followed.automaticResettle });
@@ -330,5 +360,5 @@ function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction):
 }
 
 function resultOf(override: AdminOverrideRecord, consequence: AdminOverrideConsequence, resettleQueued: QueuedResettle | null): AdminOverrideActionResult {
-  return { adminOverrideId: override.id, fact: override.fact, sportEventId: override.sportEventId, consequence, resettleQueued };
+  return { adminOverrideId: override.id, fact: override.fact, sportEventId: override.where.sportEventId, consequence, resettleQueued };
 }

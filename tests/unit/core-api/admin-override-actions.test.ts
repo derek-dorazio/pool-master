@@ -1,8 +1,10 @@
 import {
+  ADMIN_OVERRIDE_FACT_SUBJECTS,
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
+  AdminOverrideSubject,
   PeriodKind,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
@@ -14,6 +16,7 @@ import {
   type AutomaticResettle,
   type StandingAdminOverride,
   Sport,
+  SportEventParticipantStatus,
   type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/shared/db';
@@ -31,6 +34,11 @@ const AT = new Date('2027-01-12T18:00:00Z');
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 const timedAt = (iso: string): StartWithPrecision => ({ at: new Date(iso), precision: StartPrecision.DATE_TIME });
 
+/** Where the tests' overrides stand: side 1 of a Game, the Game itself, or an Event Field row. */
+const SIDE_ONE = { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 } as const;
+const GAME_ONE = { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' } as const;
+const FIELD_ROW_ONE = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: 'event-1', sportEventParticipantId: 'field-row-1' } as const;
+
 function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideRecord {
   return {
     id: 'override-1',
@@ -38,9 +46,7 @@ function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideReco
     kind: AdminOverrideKind.CORRECTION,
     status: AdminOverrideStatus.OPEN,
     subjectId: 'side-result-1',
-    gameId: 'game-1',
-    sideNumber: 1,
-    sportEventId: 'event-1',
+    where: SIDE_ONE,
     enteredByUserId: 'admin-1',
     enteredBy: { id: 'admin-1', firstName: 'Ada', lastName: 'Admin', username: 'ada', email: 'ada@example.test' },
     enteredAt: new Date('2027-01-10T12:00:00Z'),
@@ -56,7 +62,7 @@ function record(overrides: Partial<AdminOverrideRecord> = {}): AdminOverrideReco
 
 /** An override standing on the same subject. */
 const STANDING: StandingAdminOverride = {
-  id: 'override-3', fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, subjectId: 'side-result-1', gameId: 'game-1', sideNumber: 1,
+  id: 'override-3', fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, subjectId: 'side-result-1', where: SIDE_ONE,
   enteredByUserId: 'admin-1', enteredAt: new Date('2027-01-11T12:00:00Z'), note: 'A later entry', keptAgainstFeedValue: null, heldFeedValue: null, heldFeedValueAt: null,
 };
 
@@ -69,9 +75,9 @@ const AUTOMATIC_RESETTLE: AutomaticResettle = { seasonSlotId: 'slot-1', resettle
 const DUE = new Date('2027-01-12T12:30:00Z');
 
 /** The actions over one stored override, with what each collaborator was asked. */
-function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[] } = {}) {
+function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeriodScore[] | null; kickoff?: StartWithPrecision | null; ranking?: number | null; status?: SportEventParticipantStatus | null; openFinding?: boolean; standingNow?: boolean; settled?: { yearClosed: boolean }; listed?: ListedStandingAdminOverride[] } = {}) {
   const calls: Array<readonly [string, ...unknown[]]> = [];
-  const access = <Value>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value>['syncKinds']): AdminOverrideFactAccess<Value> => ({
+  const access = <Value, Subject extends AdminOverrideSubject>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value, Subject>['syncKinds']): AdminOverrideFactAccess<Value, Subject> => ({
     read: () => Promise.resolve({ value, settledSlot: () => Promise.resolve(state.settled === undefined ? null : SETTLED_SLOT) }),
     readValues: (overrides) => { calls.push([`${name}.readValues`, overrides.map(({ id }) => id)]); return Promise.resolve(new Map(overrides.map(({ id }) => [id, value] as const))); },
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
@@ -89,7 +95,11 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     facts: storedFactAccesses({
       [AdminOverrideFact.GAME_KICKOFF]: access('kickoff', state.kickoff ?? null, []),
       [AdminOverrideFact.GAME_PERIOD_SCORES]: access('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
-      [AdminOverrideFact.GAME_SIDE_SCORE]: access<SideFinalScore>('final', null, [ProviderSyncKind.SCORES]),
+      [AdminOverrideFact.GAME_SIDE_SCORE]: access<SideFinalScore, typeof AdminOverrideSubject.GAME_SIDE>('final', null, [ProviderSyncKind.SCORES]),
+      [AdminOverrideFact.FIELD_ROW_RANKING]: access('ranking', state.ranking ?? null, []),
+      [AdminOverrideFact.FIELD_ROW_SEED]: access<number, typeof AdminOverrideSubject.FIELD_ROW>('seed', null, []),
+      [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: access<number, typeof AdminOverrideSubject.FIELD_ROW>('odds', null, []),
+      [AdminOverrideFact.FIELD_ROW_STATUS]: access('status', state.status ?? null, [ProviderSyncKind.FIELD]),
     }),
     findings: {
       resolveOfOverrideByAdmin: (kind, id, userId) => { calls.push(['resolve', kind, id, userId]); return Promise.resolve(1); },
@@ -129,17 +139,26 @@ describe('decideAdminEntry: a root admin\'s entry of a fact the feed also writes
   });
 
   it('replaces a standing entry with one of the same kind, carrying what it held (A5), even on a fill-only fact whose value is now full (A6)', () => {
-    const fill: StandingAdminOverride = { ...STANDING, fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, subjectId: 'game-1', sideNumber: null };
+    const fill: StandingAdminOverride = { ...STANDING, fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, subjectId: 'game-1', where: GAME_ONE };
     const held = timedAt('2027-01-12T18:00:00Z');
     expect(decideAdminEntry(KICKOFF, fill, held, timedAt('2027-01-12T19:00:00Z'))).toEqual({ refused: null, kind: AdminOverrideKind.FILL, supersedes: fill, replaced: KICKOFF.toStored(held) });
   });
 });
 
+/** Where an override of the fact stands in these tests. */
+function whereOf(fact: AdminOverrideFact) {
+  switch (ADMIN_OVERRIDE_FACT_SUBJECTS[fact]) {
+    case AdminOverrideSubject.GAME: return GAME_ONE;
+    case AdminOverrideSubject.GAME_SIDE: return SIDE_ONE;
+    case AdminOverrideSubject.FIELD_ROW: return FIELD_ROW_ONE;
+  }
+}
+
 /** A standing override as the list of every one reads it. */
 function listed(id: string, fact: AdminOverrideFact): ListedStandingAdminOverride {
   return {
-    ...STANDING, id, fact, subjectId: `${id}-subject`,
-    sportEventId: 'event-1', sportEventName: { name: 'Divisional', weekName: null },
+    ...STANDING, id, fact, subjectId: `${id}-subject`, where: whereOf(fact),
+    sportEventName: { name: 'Divisional', weekName: null },
     sportLeague: { id: 'league-1', name: 'NFL', sport: Sport.FOOTBALL, sportUrlSegment: 'football' },
     enteredBy: null, lastSyncRunId: null, openFindingId: null,
   };
@@ -199,6 +218,41 @@ describe('AdminOverrideActions', () => {
       ['sync', 'event-1', [ProviderSyncKind.SCORES]],
       ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
     ]);
+  });
+
+  it('removes an Event Field row\'s ranking fill by clearing the ranking, so the row returns to having none until its feed states one (#3286)', async () => {
+    const fill = record({ fact: AdminOverrideFact.FIELD_ROW_RANKING, kind: AdminOverrideKind.FILL, subjectId: 'field-row-1', where: FIELD_ROW_ONE });
+    const { actions, calls } = setup(fill, { ranking: 4 });
+
+    const result = await actions.remove('override-1', ADMIN);
+
+    expect(result).toEqual({ adminOverrideId: 'override-1', fact: AdminOverrideFact.FIELD_ROW_RANKING, sportEventId: 'event-1', consequence: { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }, resettleQueued: null });
+    expect(calls).toEqual([
+      ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, 4],
+      ['ranking.write', null],
+      ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+    ]);
+  });
+
+  it('removes an Event Field row\'s status correction by queueing the event\'s field sync, which writes the feed\'s status back (#3286)', async () => {
+    const correction = record({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: 'field-row-1', where: FIELD_ROW_ONE, heldFeedValue: SportEventParticipantStatus.ACTIVE, heldFeedValueAt: AT });
+    const { actions, calls } = setup(correction, { status: SportEventParticipantStatus.WITHDRAWN });
+
+    const result = await actions.remove('override-1', ADMIN);
+
+    expect(result.consequence).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: SportEventParticipantStatus.ACTIVE, automaticResettle: null });
+    expect(calls).toEqual([
+      ['closeByAdmin', 'override-1', AdminOverrideCloseReason.RELEASED_BY_ADMIN, SportEventParticipantStatus.WITHDRAWN],
+      ['sync', 'event-1', [ProviderSyncKind.FIELD]],
+      ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+    ]);
+  });
+
+  it('fails naming the override where its stored subject is not its fact\'s, before reading or writing anything (#3286)', async () => {
+    const { actions, calls } = setup(record({ fact: AdminOverrideFact.FIELD_ROW_RANKING, where: SIDE_ONE }), { ranking: 4 });
+
+    await expect(actions.get('override-1')).rejects.toThrow(/override-1/);
+    expect(calls).toEqual([]);
   });
 
   it('removes a fill on a settled result with the automatic Re-settle it reaches, and answers the Re-settle the clearing left waiting, read after the write', async () => {
@@ -289,7 +343,7 @@ describe('AdminOverrideActions', () => {
   });
 
   it('never offers putting back a fill-only fact\'s value, and acknowledges a replaced fill by resolving its finding in the admin\'s name', async () => {
-    const replaced = record({ fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, sideNumber: null, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: KICKOFF.toStored(timedAt('2027-01-12T18:00:00Z')) });
+    const replaced = record({ fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, where: GAME_ONE, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: KICKOFF.toStored(timedAt('2027-01-12T18:00:00Z')) });
     const { actions, calls } = setup(replaced, { kickoff: timedAt('2027-01-12T19:00:00Z'), openFinding: true });
 
     const view = await actions.get('override-1');
@@ -297,6 +351,32 @@ describe('AdminOverrideActions', () => {
 
     expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }]);
     expect(calls).toEqual([['resolve', ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-2']]);
+  });
+
+  it('offers a replaced Event Field ranking fill only its acknowledgement, refusing putting it back since the ranking is filled, never corrected, and acknowledges it in the admin\'s name (#3286)', async () => {
+    const replaced = record({ fact: AdminOverrideFact.FIELD_ROW_RANKING, kind: AdminOverrideKind.FILL, status: AdminOverrideStatus.CLOSED, subjectId: 'field-row-1', where: FIELD_ROW_ONE, closeReason: AdminOverrideCloseReason.FEED_STATED, closedValue: 7 });
+    const { actions, calls } = setup(replaced, { ranking: 3, openFinding: true });
+
+    const view = await actions.get('override-1');
+    await expect(actions.putBack('override-1', { userId: 'admin-2', note: 'Mine was right.' })).rejects.toMatchObject({ statusCode: 409, code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' });
+    await actions.acknowledge('override-1', { userId: 'admin-2' });
+
+    expect(view.consequences).toEqual([{ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL }]);
+    expect(calls).toEqual([['resolve', ProviderSyncFindingKind.ADMIN_FILL_REPLACED, 'override-1', 'admin-2']]);
+  });
+
+  it('keeps an Event Field row\'s status correction over the feed\'s differing status, against exactly the status held (#3286)', async () => {
+    const correction = record({ fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: 'field-row-1', where: FIELD_ROW_ONE, heldFeedValue: SportEventParticipantStatus.ACTIVE, heldFeedValueAt: AT });
+    const { actions, calls } = setup(correction, { status: SportEventParticipantStatus.WITHDRAWN });
+
+    const view = await actions.get('override-1');
+    await actions.keep('override-1', { userId: 'admin-2', note: 'He withdrew; the feed is late.' });
+
+    expect(view.consequences).toContainEqual({ action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: SportEventParticipantStatus.ACTIVE });
+    expect(calls).toEqual([
+      ['keepOverFeed', 'override-1', SportEventParticipantStatus.ACTIVE, 'He withdrew; the feed is late.'],
+      ['resolve', ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, 'override-1', 'admin-2'],
+    ]);
   });
 
   it('offers nothing on an override closed any other way, and answers 404 ADMIN_OVERRIDE_NOT_FOUND for none', async () => {

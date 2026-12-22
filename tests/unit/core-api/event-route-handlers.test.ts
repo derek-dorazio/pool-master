@@ -483,11 +483,12 @@ describe('rounds, field and tiers', () => {
 
     const listed = await callHandler(handlers.listEventParticipants, stubRequest({ params }));
     const added = await callHandler(handlers.addEventParticipants, stubRequest({ params, body: { participantIds: ['p1'] } }));
-    const updated = await callHandler(handlers.updateEventParticipants, stubRequest({ params, body: { participants: [] } }));
+    const updated = await callHandler(handlers.updateEventParticipants, stubRequest({ params, body: { participants: [], note: 'From the league' }, authUser: admin }));
     const removed = await callHandler(handlers.removeEventParticipant, stubRequest({ params: { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' } }));
 
     expect(listed.body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     expect(services.field.addParticipants).toHaveBeenCalledWith(EVENT_ID, ['p1']);
+    expect(services.field.updateParticipants).toHaveBeenCalledWith(EVENT_ID, [], { userId: admin.userId, note: 'From the league' });
     const candidates = await callHandler(handlers.listEventFieldCandidates, stubRequest({ params }));
     expect(services.field.listFieldCandidates).toHaveBeenCalledWith(EVENT_ID);
     expect(candidates.body).toMatchObject({ participants: [{ id: 'p-candidate' }] });
@@ -717,10 +718,10 @@ describe('a field row\'s status set by hand', () => {
   it('answers the row with what the move did, null when the row already had the status, and lists the moves the service offers with their consequences', async () => {
     const { handlers, services } = fakes();
     const rowParams = { eventId: EVENT_ID, sportEventParticipantId: 'sep-1' };
-    const request = () => stubRequest({ params: rowParams, body: { toStatus: 'WITHDRAWN' }, authUser: admin });
+    const request = () => stubRequest({ params: rowParams, body: { toStatus: 'WITHDRAWN', note: null }, authUser: admin });
 
     await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: WITHDRAW_CONSEQUENCE } }));
-    expect(services.field.setStatus).toHaveBeenCalledWith(EVENT_ID, 'sep-1', 'WITHDRAWN');
+    expect(services.field.setStatus).toHaveBeenCalledWith(EVENT_ID, 'sep-1', 'WITHDRAWN', { userId: admin.userId, note: null });
     services.field.setStatus.mockResolvedValueOnce(null);
     await expect(callHandler(handlers.setEventParticipantStatus, request())).resolves.toEqual(expect.objectContaining({ body: { sportEventParticipantId: 'sep-1', consequence: null } }));
 
