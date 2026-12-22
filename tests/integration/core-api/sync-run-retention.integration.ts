@@ -44,7 +44,7 @@ async function seedRun(label: string, createdAt: Date, details: object | null = 
   });
   labelOfRun.set(run.id, label);
   if (details) {
-    await expect(repo.update(run.id, { move: SYNC_RUN_COMPLETE, ...syncRunOutcome(), details: { ...details } })).resolves.toBe(true);
+    await expect(repo.move(run.id, { move: SYNC_RUN_COMPLETE, ...syncRunOutcome(), details: { ...details } })).resolves.toBe(true);
   }
   return run.id;
 }
@@ -150,8 +150,8 @@ describe('PrismaProviderSyncRunRepository.update (#3160)', () => {
     const neighbour = await create(ProviderSyncRunStatus.SUBMITTED);
     const finished = await create(ProviderSyncRunStatus.COMPLETED);
 
-    await expect(repo.update(submitted.id, { move: SYNC_RUN_START, ...syncRunOutcome(), startedAt: NOW })).resolves.toBe(true);
-    await expect(repo.update(finished.id, { move: SYNC_RUN_START, ...syncRunOutcome(), startedAt: NOW })).resolves.toBe(false);
+    await expect(repo.move(submitted.id, { move: SYNC_RUN_START, ...syncRunOutcome(), startedAt: NOW })).resolves.toBe(true);
+    await expect(repo.move(finished.id, { move: SYNC_RUN_START, ...syncRunOutcome(), startedAt: NOW })).resolves.toBe(false);
 
     const statusOf = async (id: string) => (await getPrisma().providerSyncRun.findUniqueOrThrow({ where: { id }, select: { status: true, startedAt: true } }));
     await expect(statusOf(submitted.id)).resolves.toEqual({ status: ProviderSyncRunStatus.IN_PROGRESS, startedAt: NOW });

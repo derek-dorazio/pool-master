@@ -1259,7 +1259,7 @@ describe('ContestConfigTemplateRepository', () => {
 
   /** Switches a template off, as the root admin does. */
   async function switchOff(templateId: string) {
-    await new PrismaContestConfigTemplateRepository(getAppPrisma()).update(templateId, { active: false });
+    await new PrismaContestConfigTemplateRepository(getAppPrisma()).edit(templateId, { active: false });
   }
 
   it('findActiveCoveringSlotDefinitions returns Create contest\'s choices: the league\'s active templates covering any slot definition asked for, in sort order, leaving out one covering only others, one covering none, a switched-off one and another league\'s', async () => {
@@ -1376,7 +1376,7 @@ describe('ContestConfigTemplateRepository', () => {
     const retired = await createTemplate('retired', [], 1);
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
 
-    const updated = await repo.update(retired.id, { name: 'Retired Template', active: false });
+    const updated = await repo.edit(retired.id, { name: 'Retired Template', active: false });
 
     expect(updated).toEqual(expect.objectContaining({
       name: 'Retired Template',
@@ -1406,7 +1406,7 @@ describe('ContestConfigTemplateRepository', () => {
       settings: { places: [{ place: 1, points: 7 }, { place: 2, points: 2 }], didNotFinishPoints: 0 },
     };
 
-    const updated = await repo.update(changed.id, { scoring: finish });
+    const updated = await repo.edit(changed.id, { scoring: finish });
 
     expect(updated.scoring).toEqual(finish);
     await expect(repo.findById(other.id)).resolves.toMatchObject({ scoring: expectDefined(before).scoring });
@@ -1424,7 +1424,7 @@ describe('ContestConfigTemplateRepository', () => {
     const repo = new PrismaContestConfigTemplateRepository(getAppPrisma());
     const elsewhereBefore = await repo.findById(elsewhere.id);
 
-    const updated = await repo.update(next.id, {
+    const updated = await repo.edit(next.id, {
       isDefault: true,
       slotDefinitionIds: [open, open],
       coverageMode: TemplateCoverageMode.ALL_LISTED,
@@ -1725,7 +1725,7 @@ describe('ContestEntryRepository', () => {
     const stored = expectDefined(entry);
     await submitEntryEvent(stored.id, event.id, new Date());
 
-    const updated = await repos().entries.update(stored.id, { name: 'Renamed' });
+    const updated = await repos().entries.edit(stored.id, { name: 'Renamed' });
 
     expect(updated).toEqual(expect.objectContaining({ id: stored.id, name: 'Renamed' }));
     expect(await byEvent(updated)).toEqual([[event.id, 'SUBMITTED']]);

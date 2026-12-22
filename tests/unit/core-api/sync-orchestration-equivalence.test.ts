@@ -37,7 +37,7 @@ function createLedgerStore() {
       rows.set(row.id, row);
       return row;
     }),
-    update: jest.fn(async (id, update) => {
+    move: jest.fn(async (id, update) => {
       const current = rows.get(id);
       if (!current) {
         throw new Error(`Missing sync run ${id}`);

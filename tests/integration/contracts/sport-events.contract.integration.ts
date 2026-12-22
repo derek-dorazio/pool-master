@@ -333,7 +333,7 @@ describeRepositoryContract<SportEventsWorld>(
         const league = await w.sportLeague();
         const event = await w.event(league, { name: 'Before', startsAt: at(5) });
         const other = await w.event(league, { name: 'Other', startsAt: at(12) });
-        const updated = await w.events.update(event, { name: 'After', venue: 'Augusta', autoLifecycleEnabled: false });
+        const updated = await w.events.edit(event, { name: 'After', venue: 'Augusta', autoLifecycleEnabled: false });
         expect({ name: updated.name, venue: updated.venue, autoLifecycleEnabled: updated.autoLifecycleEnabled, status: updated.status }).toEqual({ name: 'After', venue: 'Augusta', autoLifecycleEnabled: false, status: SportEventStatus.SCHEDULED });
         expect((await w.events.findById(other))?.name).toBe('Other');
       });

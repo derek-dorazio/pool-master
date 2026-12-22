@@ -152,7 +152,7 @@ describe('changing an account\'s email address', () => {
   /** The real email service's batch path, recording into a transaction whose steps are spies. */
   function changingService(status: EmailMessageStatus = EmailMessageStatus.QUEUED, options: { writeFails?: boolean; recordsNothing?: boolean } = {}) {
     const repos = {
-      users: { update: mockFn<UserRepository['update']>(async (_id, updates) => buildUser({ ...user, email: updates.email ?? user.email })) },
+      users: { editProfile: mockFn<UserRepository['editProfile']>(async (_id, profile) => buildUser({ ...user, email: profile.email })) },
       undoTokens: { issue: mockFn<EmailChangeRepositories['undoTokens']['issue']>(async () => { if (options.writeFails) throw new Error('database unavailable'); }) },
       emails: {
         recordMany: mockFn<EmailMessageRepository['recordMany']>(async (records) => records.map((record): EmailMessageRecordState => ({
@@ -191,7 +191,7 @@ describe('changing an account\'s email address', () => {
 
     await expect(service.changeEmail(change)).resolves.toMatchObject({ id: 'user-1', email: 'riley.new@example.test' });
 
-    expect(repos.users.update).toHaveBeenCalledWith('user-1', change.updates);
+    expect(repos.users.editProfile).toHaveBeenCalledWith('user-1', change.updates);
     const [[issued]] = repos.undoTokens.issue.mock.calls;
     expect(issued).toMatchObject({ userId: 'user-1', oldEmail: 'riley@example.test' });
     expect(issued.tokenHash).toMatch(/^[0-9a-f]{64}$/);

@@ -52,7 +52,7 @@ import type {
   TierPlacementCount,
   SportEventSlotTierRepository,
   SportEventStatusMoveWrite,
-  SportEventUpdate,
+  SportEventEdit,
   EventSyncedLeague,
   SportLeagueFilters,
   SportLeagueRepository,
@@ -739,7 +739,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async update(id: string, updates: SportEventUpdate, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportEvent> {
+  async edit(id: string, updates: SportEventEdit, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportEvent> {
     const jobs = options.jobs ?? [];
     const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportEvent.update({
       where: { id },

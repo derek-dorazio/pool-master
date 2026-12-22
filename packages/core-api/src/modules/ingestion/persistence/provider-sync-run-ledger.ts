@@ -15,7 +15,7 @@ import { type ProviderCode,
   SYNC_RUN_START } from '@poolmaster/shared/domain';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunUpdate } from '@poolmaster/shared/db';
+import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunMoveWrite } from '@poolmaster/shared/db';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
 import { syncChangedRows, syncWriteStats, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
@@ -163,8 +163,8 @@ export class ProviderSyncRunLedger {
    * Answers false, and logs it, when another writer moved the run first: the caller then skips
    * what follows the move, as the job runner does for a lost claim.
    */
-  private async moveRun(run: Pick<ProviderSyncRun, 'id' | 'kind' | 'providerId'>, update: ProviderSyncRunUpdate): Promise<boolean> {
-    const moved = await this.syncRuns.update(run.id, update);
+  private async moveRun(run: Pick<ProviderSyncRun, 'id' | 'kind' | 'providerId'>, update: ProviderSyncRunMoveWrite): Promise<boolean> {
+    const moved = await this.syncRuns.move(run.id, update);
     if (!moved) {
       this.logger?.warn(
         { action: 'ingestion.syncRun.alreadyMoved', data: { syncRunId: run.id, kind: run.kind, providerId: run.providerId, from: update.move.from, to: update.move.to } },
@@ -399,7 +399,7 @@ export class ProviderSyncRunLedger {
 }
 
 /** The outcome of a run whose feed answered: COMPLETED with what it changed, or FAILED as the feed's job failed. */
-function completedOutcome(job: IngestionJobRecord): ProviderSyncRunUpdate {
+function completedOutcome(job: IngestionJobRecord): ProviderSyncRunMoveWrite {
   const failed = job.status === IngestionJobStatus.FAILED;
   return {
     move: failed ? SYNC_RUN_FAIL : SYNC_RUN_COMPLETE,

@@ -234,7 +234,7 @@ export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegmen
 };
 
 /** undefined leaves a field alone; null clears a nullable one. */
-export interface SportEventUpdate {
+export interface SportEventEdit {
   /** Null only from the events sync, for a week event, which stores no name (#2314). */
   name?: string | null;
   venue?: string | null;
@@ -483,7 +483,7 @@ export interface SportEventRepository {
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
    */
-  update(id: string, updates: SportEventUpdate, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
+  edit(id: string, edit: SportEventEdit, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
   /**
    * The one write of a sport event's status (#3160): moves every one of `ids` still in one of the
    * move's `from` statuses to its `to`, in one guarded write, so of two callers making the same

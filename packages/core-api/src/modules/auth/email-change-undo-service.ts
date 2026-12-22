@@ -28,6 +28,7 @@ import type {
   PasswordResetTokenRepository,
   RefreshTokenRepository,
   UserCredentialsRepository,
+  UserProfileEdit,
   UserRepository,
 } from '@poolmaster/shared/db';
 import { type ApiErrorCode } from '@poolmaster/contract';
@@ -62,7 +63,7 @@ export interface EmailChange {
   /** The account before the change. */
   user: User;
   /** What the account's profile becomes, its new address included (and its username, when the save changes it), already normalised. */
-  updates: { email: string; firstName: string; lastName: string; username?: string };
+  updates: UserProfileEdit;
   changedBy: EmailChangedBy;
   changedAt: Date;
 }
@@ -121,7 +122,7 @@ export class EmailChangeUndoService {
         undoDays: EMAIL_CHANGE_UNDO_LINK_DAYS,
       },
     }], (records) => this.deps.emailChanges.run(async ({ users, undoTokens, emails }) => {
-      updated = await users.update(user.id, updates);
+      updated = await users.editProfile(user.id, updates);
       await undoTokens.issue({
         id: undoTokenId,
         userId: user.id,
