@@ -16,9 +16,11 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  * gives them), then Open. A member then joins by the league's link and enters each one through
  * its own screen: picks and submits, joins the draw, or claims a box.
  *
- * The rows come from the contract, not a hand list: the contest types `ContestDto` declares. A
- * type the API serves no template for on this stack (the Clutch Card, offered only by a league
- * with a player-stats feed, #2030) is named in the run's annotations, never passed silently.
+ * The rows come from the contract, not a hand list: the contest types `ContestDto` declares, and
+ * the API must serve every one of them on this stack. The Clutch Card is offered only by a league
+ * with a player-stats provider (#2030): the loader gives a league whose test data file has a test
+ * data roster its roster and box scores through the test data provider (#3225), so its contest is
+ * created, opened and entered like the rest. A type the API does not serve fails the run.
  *
  * The events are the stack's loaded test data (#3224): the CI job loads synced leagues' test data
  * files through the admin API before the suite (`rules/architecture-rules.md` §6 *Manual-testing
@@ -134,12 +136,11 @@ test('act 1: the root admin\'s API serves the contest types and names each sport
     const call = signedCalls(api, headers);
 
     const templates: ContestConfigTemplateDto[] = await servedTemplates(call);
-    const servedTypes = CONTEST_TYPES.filter((contestType) => {
-      const served = templates.some((template) => template.contestType === contestType);
-      if (!served) test.info().annotations.push({ type: 'not served', description: `${contestType}: the API serves no ${contestType} template on this stack` });
-      return served;
-    });
-    expect(servedTypes.length, 'the API serves at least one contest type').toBeGreaterThan(0);
+    // Every contest type is served on the stack's loaded test data, the Clutch Card too: its league
+    // gets its roster and box scores through the test data provider (#3225).
+    const unserved = CONTEST_TYPES.filter((contestType) => !templates.some((template) => template.contestType === contestType));
+    expect(unserved, 'contest types the API serves no template for on this stack: load the test data files the CI job loads').toEqual([]);
+    const servedTypes = CONTEST_TYPES;
     const { sportLeagues } = await call<{ sportLeagues: Array<{ id: string; sport: string }> }>('get', '/api/v1/sport-leagues');
 
     world = {
