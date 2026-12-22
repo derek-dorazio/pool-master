@@ -155,7 +155,7 @@ export function gameNotStartedAtKickoffHolds(game: GameNotStartedFacts, typicalG
   if (game.status !== MatchStatus.SCHEDULED || game.kickoff?.precision !== StartPrecision.DATE_TIME) return false;
   if (now.getTime() - game.kickoff.at.getTime() < START_GRACE_MS) return false;
   if (typicalGameMinutes === undefined) return true;
-  return gameOverdueExpectedEnd({ status: game.status, scheduledDate: game.kickoff.at }, typicalGameMinutes, now) === null;
+  return gameOverdueExpectedEnd({ status: game.status, latestStart: game.kickoff.at }, typicalGameMinutes, now) === null;
 }
 
 /** The finding kinds that say a start is missing or late, which a row of Upcoming starts shows (#3064, #3068). */
