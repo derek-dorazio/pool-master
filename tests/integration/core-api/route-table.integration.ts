@@ -290,19 +290,23 @@ describe('route table: a caller one role short of a route\'s role is refused', (
 
 /**
  * Every read whose role a caller here holds. Only reads: a write let through would change the
- * world every other case reads; the refusals above and the suites of each module cover writes.
+ * world every other case reads; the refusals above and the suites of each module cover writes. Each
+ * read is also held to the unit of work: a write it makes answers WRITE_OUTSIDE_UNIT_OF_WORK (#3005).
  */
 const holderCases = ROUTES.filter((route) => route.method === 'GET' && heldRoleOf(route) !== AccessRole.WEBHOOK_SIGNED)
   .map((route) => ({ name: `${routeLabel(route)} (${rolesOf(route).join(', ')})`, route }));
 
 describe('route table: a caller who holds a read\'s role passes its access check', () => {
-  test.each(holderCases)('$name lets the role\'s holder past the access check', async ({ route }) => {
+  test.each(holderCases)('$name lets the role\'s holder past the access check, and writes nothing outside a unit of work', async ({ route }) => {
     const holder = holderOf(heldRoleOf(route), callers);
     const request = requestFor(route, idsForPath(world.a, route.path), valuesOf(world.a));
     const response = holder === null || holder === undefined
       ? await getApp().inject({ method: route.method, url: request.url })
       : await call(route, holder, request);
     const { status, code } = refusalOf(response);
+    // A read runs with no unit of work open, so a write it makes is refused (#3005): whatever else
+    // the read answers, it never answers that refusal.
+    expect(code).not.toBe('WRITE_OUTSIDE_UNIT_OF_WORK');
     const exception = exceptionFor(route, 'holder');
     if (exception?.expect !== undefined) {
       expect({ status, code }).toEqual(exception.expect);

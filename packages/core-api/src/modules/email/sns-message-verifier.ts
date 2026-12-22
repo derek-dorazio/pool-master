@@ -7,6 +7,7 @@
  */
 
 import type { Clock } from '../../core/clock';
+import { leavingTheProcess } from '../../core/outbound';
 import { createVerify } from 'node:crypto';
 import type { SnsMessage } from '@poolmaster/shared/dto';
 
@@ -70,9 +71,11 @@ export class SnsMessageVerifier {
    */
   async verify(message: SnsMessage): Promise<boolean> {
     if (!isCertificateUrlFor(message) || !this.isRecent(message.Timestamp)) return false;
+    // Asked outside the try: a fetch refused inside a unit of work (#3005) is a defect, not a bad signature.
+    const fetched = this.certificate(message.SigningCertURL);
     let certificate: string;
     try {
-      certificate = await this.certificate(message.SigningCertURL);
+      certificate = await fetched;
     } catch {
       return false;
     }
@@ -94,7 +97,8 @@ export class SnsMessageVerifier {
   private certificate(url: string): Promise<string> {
     let pending = this.certificates.get(url);
     if (!pending) {
-      pending = this.fetchCertificate(url);
+      // Leaves the process: refused inside a unit of work (#3005), before the fetch starts.
+      pending = leavingTheProcess('sns.fetchCertificate', () => this.fetchCertificate(url));
       this.certificates.set(url, pending);
       pending.catch(() => { this.certificates.delete(url); });
     }

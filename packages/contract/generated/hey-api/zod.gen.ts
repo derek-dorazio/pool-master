@@ -7302,6 +7302,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'MATCH_SIDES_NOT_SET',
                     'MATCH_SPREAD_LOCKED',
                     'MATCH_SPREAD_REQUIRED',
+                    'OUTBOUND_CALL_IN_UNIT_OF_WORK',
                     'PARTICIPANT_FEED_ID_REQUIRED',
                     'PARTICIPANT_FEED_ID_TAKEN',
                     'PARTICIPANT_IN_USE',
@@ -7511,7 +7512,8 @@ export const zProviderSyncRunDetailDto = z.object({
                     'UNKNOWN_TIER_KEY',
                     'USER_NOT_FOUND',
                     'USER_READ_FORBIDDEN',
-                    'USER_WRITE_FORBIDDEN'
+                    'USER_WRITE_FORBIDDEN',
+                    'WRITE_OUTSIDE_UNIT_OF_WORK'
                 ]).nullable(),
                 message: z.string()
             }))

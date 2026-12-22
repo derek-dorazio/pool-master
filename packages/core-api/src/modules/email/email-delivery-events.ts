@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
-import type { EmailMessageRepository, EmailSuppressionRepository } from '@poolmaster/shared/db';
+import type { EmailMessageRepository, EmailSuppressionRepository, UnitOfWork } from '@poolmaster/shared/db';
 import {
   EmailMessageStatus,
   EmailSuppressionReason,
@@ -51,6 +51,8 @@ const PERMANENT_BOUNCE = 'Permanent';
 export interface EmailDeliveryEventsOptions {
   messages: Pick<EmailMessageRepository, 'recordDeliveryOutcome'>;
   suppressions: Pick<EmailSuppressionRepository, 'suppress'>;
+  /** One event's outcome and its suppressions commit together; the route opens no unit (#3005). */
+  unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
 }
 
@@ -77,30 +79,32 @@ export class EmailDeliveryEvents {
       return;
     }
 
-    const outcome = outcomeOf(event);
-    const message = await this.options.messages.recordDeliveryOutcome(providerMessageId, outcome);
-    logger?.info({
-      action: 'email.deliveryEvent.recorded',
-      data: {
-        providerMessageId,
-        eventType: event.eventType,
-        emailMessageId: message?.id ?? null,
-        templateKey: message?.templateKey ?? null,
-        status: message?.status ?? null,
-      },
-    }, message ? 'Recorded an SES delivery event' : 'SES delivery event for an email this outbox did not send');
+    await this.options.unitOfWork.run(async () => {
+      const outcome = outcomeOf(event);
+      const message = await this.options.messages.recordDeliveryOutcome(providerMessageId, outcome);
+      logger?.info({
+        action: 'email.deliveryEvent.recorded',
+        data: {
+          providerMessageId,
+          eventType: event.eventType,
+          emailMessageId: message?.id ?? null,
+          templateKey: message?.templateKey ?? null,
+          status: message?.status ?? null,
+        },
+      }, message ? 'Recorded an SES delivery event' : 'SES delivery event for an email this outbox did not send');
 
-    const suppressionReason = SUPPRESSION_REASONS[event.eventType];
-    if (suppressionReason) {
-      for (const email of reportedAddresses(event)) {
-        // poolmaster-allow-query-in-loop: the few addresses one SES event reports
-        await this.options.suppressions.suppress({ email, suppressionReason, emailMessageId: message?.id });
+      const suppressionReason = SUPPRESSION_REASONS[event.eventType];
+      if (suppressionReason) {
+        for (const email of reportedAddresses(event)) {
+          // poolmaster-allow-query-in-loop: the few addresses one SES event reports
+          await this.options.suppressions.suppress({ email, suppressionReason, emailMessageId: message?.id });
+        }
+        logger?.warn({
+          action: 'email.deliveryEvent.suppressed',
+          data: { providerMessageId, suppressionReason, emailMessageId: message?.id ?? null },
+        }, 'Address will not be emailed again');
       }
-      logger?.warn({
-        action: 'email.deliveryEvent.suppressed',
-        data: { providerMessageId, suppressionReason, emailMessageId: message?.id ?? null },
-      }, 'Address will not be emailed again');
-    }
+    });
   }
 }
 
