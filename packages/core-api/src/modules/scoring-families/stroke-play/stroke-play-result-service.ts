@@ -349,7 +349,7 @@ export class StrokePlayResultService {
     const calledOffBefore = calledOffOf(roundStatusBefore);
     const calledOff = calledOffOf(roundStatusAfter);
     // A round called off, or a call-off taken back, moves every golfer's totals, not only those named.
-    const callOffMoved = calledOff.size !== calledOffBefore.size || [...calledOff].some((roundNumber) => !calledOffBefore.has(roundNumber));
+    const callOffMoved = [...calledOff].some((roundNumber) => !calledOffBefore.has(roundNumber)) || [...calledOffBefore].some((roundNumber) => !calledOff.has(roundNumber));
 
     const standingWrites = standingWritesOf(writes, [...merged.values()], standings, asOf, { calledOff, everyGolfer: callOffMoved });
     const standingByEntry = new Map(standings.map((standing) => [standing.sportEventParticipantId, standing]));
