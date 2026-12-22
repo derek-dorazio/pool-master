@@ -10,7 +10,7 @@
  */
 
 import { PrismaSlotProviderMatchType, type Prisma } from '@prisma/client';
-import { seasonSlotStartingWithinWhere, sportEventSlotStartedWhere } from './prisma-season-slot-started';
+import { dayOnlySlotsDueInBand, seasonSlotStartingWithinWhere, sportEventSlotDueWhere } from './prisma-season-slot-started';
 import { slotLockedWhere } from './prisma-lock';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
@@ -52,11 +52,11 @@ import type {
   TierPlacementCount,
   SportEventSlotTierRepository,
   SportEventStatusMoveWrite,
-  SportEventUpdate,
+  SportEventEdit,
   EventSyncedLeague,
   SportLeagueFilters,
   SportLeagueRepository,
-  SportLeagueUpdate,
+  SportLeagueEdit,
   SportLeagueUses,
   SportLeagueSyncProvidersWrite,
   SportLeagueFeedSource,
@@ -237,10 +237,9 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return rows.flatMap(toEventSyncedLeague);
   }
 
-  async update(id: string, updates: SportLeagueUpdate): Promise<SportLeague> {
+  async edit(id: string, updates: SportLeagueEdit): Promise<SportLeague> {
     const data = {
         ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.isActive !== undefined && { isActive: updates.isActive }),
         ...(updates.autoReleaseDaysBeforeStart !== undefined && { autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }),
         ...(updates.platformTierProfileId !== undefined && { platformTierProfileId: updates.platformTierProfileId }),
         ...(updates.platformPricingProfileId !== undefined && { platformPricingProfileId: updates.platformPricingProfileId }),
@@ -250,6 +249,12 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     } satisfies Prisma.SportLeagueUncheckedUpdateInput;
     // A sport event's read carries its sport league's settings, so those are forgotten too.
     return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT })));
+  }
+
+  async setActive(id: string, isActive: boolean): Promise<SportLeague> {
+    // Written only when it changes, so a repeat switch leaves the row, and its updatedAt, as it was.
+    await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.updateMany({ where: { id, isActive: !isActive }, data: { isActive } }));
+    return toSportLeague(await this.prisma.sportLeague.findUniqueOrThrow({ where: { id }, include: SYNC_PROVIDER_SELECT }));
   }
 
   async setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague> {
@@ -339,19 +344,19 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
 }
 
 /** What the one "has this slot started" rule (`hasSeasonSlotStarted`) reads of a Season slot. */
-const SLOT_START_TIMING_SELECT = { startsAt: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
+const SLOT_START_TIMING_SELECT = { startsAt: true, startsAtPrecision: true, status: true, isTestData: true } as const satisfies Prisma.SportLeagueSeasonCompetitionSlotSelect;
 
 /** What a non-root-admin list reads (#431): DRAFT events are the root admin's alone. */
 const RELEASED_ONLY: Prisma.SportEventWhereInput = { NOT: { status: SportEventStatus.DRAFT } };
 
 /**
- * Events with a slot not started at `after` that starts by `by` (`seasonSlotStartingWithinWhere`,
- * #2049, #3010): a superset of the events whose next slot to start (`nextSlotToStart`) falls there,
- * which the caller narrows with that rule.
+ * Events with a slot not due at `after` that may be due by `by` (`seasonSlotStartingWithinWhere`,
+ * #2049, #3010, #3097): a superset of the events whose next slot to start (`nextSlotToStart`) falls
+ * there, which the caller narrows with that rule.
  */
-function slotStillToStartWithin(after: Date, by: Date): Prisma.SportEventWhereInput {
+function slotStillToStartWithin(after: Date, by: Date, dueInBandAfter: readonly string[]): Prisma.SportEventWhereInput {
   return {
-    slots: { some: { seasonSlot: seasonSlotStartingWithinWhere(after, by) } },
+    slots: { some: { seasonSlot: seasonSlotStartingWithinWhere(after, by, dueInBandAfter) } },
   };
 }
 
@@ -627,7 +632,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findDraftsWithSlotStartingWithin(after: Date, by: Date): Promise<SportEvent[]> {
-    return this.findEventsWhere({ status: SportEventStatus.DRAFT, ...slotStillToStartWithin(after, by) });
+    return this.findEventsWhere({ status: SportEventStatus.DRAFT, ...slotStillToStartWithin(after, by, await dayOnlySlotsDueInBand(this.prisma, after)) });
   }
 
   /** The events a named read asks for, in the lists' one order: start date, then name. */
@@ -734,7 +739,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
     });
   }
 
-  async update(id: string, updates: SportEventUpdate, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportEvent> {
+  async edit(id: string, updates: SportEventEdit, options: { jobs?: readonly BackgroundJobRequest[] } = {}): Promise<SportEvent> {
     const jobs = options.jobs ?? [];
     const write = (db: RepositoryClient | RepositoryTransactionClient) => db.sportEvent.update({
       where: { id },
@@ -806,6 +811,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // Extension rows before their core rows. Deleting only the event row failed for any event with a round.
     const field = { sportEventParticipant: { sportEventId: id } };
     return [
+      // The overrides of its Games, their sides and its field rows before those rows (#3499, #3500):
+      // their keys refuse a delete that leaves them.
+      // One delete per subject, each by its own index: an OR across the three joins reads the table whole.
+      this.prisma.adminOverride.deleteMany({ where: { game: { sportEventId: id } } }),
+      this.prisma.adminOverride.deleteMany({ where: { sideResult: { game: { sportEventId: id } } } }),
+      this.prisma.adminOverride.deleteMany({ where: { fieldRow: { sportEventId: id } } }),
       // The bracket first: its matches name field rows and rounds.
       this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId: id } }),
       this.prisma.sportEventParticipantStanding.deleteMany({ where: field }),
@@ -987,21 +998,21 @@ export class PrismaSportEventRepository implements SportEventRepository {
         status: SportEventStatus.DRAFT,
         sportLeagueSeason: { sportLeague: { ...SYNCED_LEAGUE, autoReleaseDaysBeforeStart: { not: null } } },
         // A test event is released by hand only (#2004).
-        AND: [{ slots: { none: COVERS_TEST_SLOT } }, slotStillToStartWithin(now, horizon)],
+        AND: [{ slots: { none: COVERS_TEST_SLOT } }, slotStillToStartWithin(now, horizon, await dayOnlySlotsDueInBand(this.prisma, now))],
       },
       select: {
         id: true,
         status: true,
         startDate: true,
         slots: { select: { seasonSlot: { select: SLOT_START_TIMING_SELECT } } },
-        sportLeagueSeason: { select: { sportLeague: { select: { ...SYNC_PROVIDER_SELECT, autoReleaseDaysBeforeStart: true } } } },
+        sportLeagueSeason: { select: { sportLeague: { select: { ...SYNC_PROVIDER_SELECT, autoReleaseDaysBeforeStart: true, timeZone: true } } } },
       },
       orderBy: { id: 'asc' },
     });
     return rows.flatMap((row) => {
-      const { autoReleaseDaysBeforeStart } = row.sportLeagueSeason.sportLeague;
+      const { autoReleaseDaysBeforeStart, timeZone } = row.sportLeagueSeason.sportLeague;
       const syncProviderCode = syncProviderCodeOf(row.sportLeagueSeason.sportLeague, ProviderSyncKind.EVENTS);
-      const nextStart = nextSlotToStart(row.slots.map((slot) => slot.seasonSlot), row, now);
+      const nextStart = nextSlotToStart(row.slots.map((slot) => slot.seasonSlot), row, timeZone, now);
       if (syncProviderCode === null || autoReleaseDaysBeforeStart === null || nextStart === null) return [];
       return [{ id: row.id, nextSlotStart: nextStart, syncProviderCode, autoReleaseDaysBeforeStart }];
     });
@@ -1110,7 +1121,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       where: {
         ...sportEventSportWhere(query.sport),
         providerMappings: { some: { provider: { code: providerCode }, externalId: query.externalId } },
-        ...(query.startedBy === undefined ? LIVE_EVENTS : liveOrDueToStart(query.startedBy)),
+        ...(query.startedBy === undefined ? LIVE_EVENTS : liveOrDueToStart(query.startedBy, await dayOnlySlotsDueInBand(this.prisma, query.startedBy))),
       },
       select: notifiedEventSelect(providerCode),
     });
@@ -1127,7 +1138,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...sportEventSportWhere(query.sport),
         id: { in: [...query.sportEventIds] },
         ...eventSyncedByProvider(providerCode, ProviderSyncKind.SCORES),
-        ...(query.startedBy === undefined ? LIVE_EVENTS : liveOrDueToStart(query.startedBy)),
+        ...(query.startedBy === undefined ? LIVE_EVENTS : liveOrDueToStart(query.startedBy, await dayOnlySlotsDueInBand(this.prisma, query.startedBy))),
       },
       select: notifiedEventSelect(providerCode),
     });
@@ -2196,15 +2207,16 @@ function toValuation(row: Prisma.SportEventSlotParticipantValuationGetPayload<ob
 const LIVE_EVENTS = { status: SportEventStatus.IN_PROGRESS } as const satisfies Prisma.SportEventWhereInput;
 
 /**
- * For a start notification, also `SCHEDULED` auto-lifecycle events with a slot started by
- * `startedBy` (#1499, by the one slot rule, never the event's computed start), which the
- * lifecycle sweep has yet to move (due-to-start).
+ * For a start notification, also `SCHEDULED` auto-lifecycle events with a slot due to start by
+ * `startedBy` (#1499, by the one slot rule `isSeasonSlotDue`, never the event's computed start),
+ * which the lifecycle sweep has yet to move (due-to-start). A day-only slot is due once its day has
+ * begun in its league's zone (#3097), so the feed's start notification on that day is heard.
  */
-function liveOrDueToStart(startedBy: Date): Prisma.SportEventWhereInput {
+function liveOrDueToStart(startedBy: Date, dueInBand: readonly string[]): Prisma.SportEventWhereInput {
   return {
     OR: [
       LIVE_EVENTS,
-      { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, ...sportEventSlotStartedWhere(startedBy) },
+      { status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true, ...sportEventSlotDueWhere(startedBy, dueInBand) },
     ],
   };
 }

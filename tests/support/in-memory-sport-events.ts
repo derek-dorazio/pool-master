@@ -38,7 +38,7 @@ import type {
   ValuedSlot,
   TierAssignment,
   SportEventSlotTierRepository,
-  SportEventUpdate,
+  SportEventEdit,
   SportLeagueRepository,
   SportRepository,
   PlatformPricingProfileRepository,
@@ -47,7 +47,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -155,6 +155,11 @@ export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
   seats: { findSeatsForEvent: async () => null },
 };
 
+/** A bracket with no override on its Games and no slot tiebreaker chosen: a reload keeps nothing in place (#3500). */
+export const NO_HELD_MATCHES: Pick<SportEventBracketServiceDeps, 'held'> = {
+  held: { overrides: { overridesOnGames: async () => [] }, tiebreakers: { findBySportEvents: async () => [] }, games: { findBySportEvent: async () => [] } },
+};
+
 /** A bracket writer's lock rule in a unit test (#3376): its new Games lock five minutes before kickoff, in UTC. */
 export const UTC_BRACKET_LOCK_RULE: Pick<SportEventBracketServiceDeps, 'seasons'> = {
   seasons: { findEventLockRule: async () => ({ timeZone: 'UTC', profile: { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 } }) },
@@ -223,6 +228,8 @@ export class InMemorySportEvents {
       startsAt, endsAt: null, locksAt: startsAt, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1, pairing: SlotPairing.FIXED,
       isTestData: true, label: id, window: null, sportLeagueId: sportLeague.id, sportLeagueSeasonId: sportLeague.currentSeasonId ?? IN_MEMORY_SEASON_ID,
       ...overrides,
+      // A slot with no start has no precision; one given a start was dated with its time.
+      startsAtPrecision: overrides.startsAtPrecision ?? ((overrides.startsAt === undefined ? startsAt : overrides.startsAt) === null ? null : StartPrecision.DATE_TIME),
     });
     return id;
   }
@@ -318,6 +325,7 @@ export class InMemorySportEvents {
           eventGrouping: this.competitionGroupings.get(this.slotCompetitions.get(slot.id) ?? '') ?? EventGrouping.EVENT_PER_SLOT,
           restOfPhase: this.restOfPhaseSlotIds.has(slot.id),
           startsAt: slot.startsAt,
+          startsAtPrecision: slot.startsAtPrecision,
           endsAt: slot.endsAt,
           status: slot.status,
           // As the migrations set the definitions: a tournament ranks a field, every other slot is a meeting.
@@ -358,7 +366,7 @@ export class InMemorySportEvents {
         }
         for (const change of slotDates) {
           const slot = this.seasonSlots.find((candidate) => candidate.id === change.seasonSlotId);
-          if (slot) Object.assign(slot, { startsAt: change.startsAt, endsAt: change.endsAt });
+          if (slot) Object.assign(slot, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt });
         }
         for (const row of eventSlots) {
           const slot = this.seasonSlots.find((candidate) => candidate.id === row.seasonSlotId);
@@ -645,7 +653,8 @@ export class InMemorySportEvents {
       findByIds: unexercised('SportLeagueRepository.findByIds'),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
-      update: unexercised('SportLeagueRepository.update'),
+      edit: unexercised('SportLeagueRepository.edit'),
+      setActive: unexercised('SportLeagueRepository.setActive'),
       deleteUnlessUsed: async () => { throw new Error('not used'); },
       findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),
       findSeasonSlateScope: unexercised('SportLeagueRepository.findSeasonSlateScope'),
@@ -776,7 +785,7 @@ export class InMemorySportEvents {
           return event;
         });
       },
-      update: async (id, updates: SportEventUpdate, options) => {
+      edit: async (id, updates: SportEventEdit, options) => {
         const row = this.events.find((candidate) => candidate.id === id) as SportEvent;
         for (const [key, value] of Object.entries(updates)) {
           if (value !== undefined) Reflect.set(row, key, nullable(value));
@@ -854,7 +863,7 @@ export class InMemorySportEvents {
       findAutoReleaseCandidates: async (now, horizon) => [...this.events].sort((left, right) => compareText(left.id, right.id)).flatMap((row) => {
         const league = this.sportLeagues.find((candidate) => candidate.id === row.sportLeagueId);
         const slots = this.slotsByEvent.get(row.id) ?? [];
-        const nextSlotStart = nextSlotToStart(slots, row, now);
+        const nextSlotStart = league === undefined ? null : nextSlotToStart(slots, row, league.timeZone, now);
         if (row.status !== 'DRAFT' || nextSlotStart === null || nextSlotStart > horizon) return [];
         const eventsMapping = league === undefined ? null : syncProviderOf(league, ProviderSyncKind.EVENTS);
         if (!league?.isActive || eventsMapping === null || league.autoReleaseDaysBeforeStart === null) return [];
@@ -1249,10 +1258,15 @@ export class InMemorySportEvents {
       },
       recordEventNotification: async (sportEventIds, receivedAt) => {
         // The Games in play, as `gameInPlayWhere` picks them.
-        const inPlay = (game: SportEventRoundMatchGame) => game.status === MatchStatus.IN_PROGRESS
-          || (game.status === MatchStatus.SCHEDULED && game.scheduledDate !== null && game.scheduledDate <= receivedAt && game.scheduledDate >= scoresDueSince(receivedAt));
+        const inPlay = (game: SportEventRoundMatchGame, match: SportEventRoundMatch) => {
+          if (game.status === MatchStatus.IN_PROGRESS) return true;
+          const kickoff = gameKickoffWithPrecisionOf(game, match);
+          const event = this.events.find((row) => row.id === game.sportEventId);
+          const timeZone = this.sportLeagues.find((league) => league.id === event?.sportLeagueId)?.timeZone ?? 'UTC';
+          return game.status === MatchStatus.SCHEDULED && kickoff !== null && isScheduledGameDueForScores(kickoff, timeZone, receivedAt);
+        };
         for (const match of this.matchRows) {
-          match.games = match.games.map((game) => (sportEventIds.includes(game.sportEventId) && inPlay(game) ? { ...game, lastProviderNotificationAt: receivedAt } : game));
+          match.games = match.games.map((game) => (sportEventIds.includes(game.sportEventId) && inPlay(game, match) ? { ...game, lastProviderNotificationAt: receivedAt } : game));
         }
       },
     };
@@ -1336,7 +1350,7 @@ export class InMemorySportEvents {
         this.backgroundJobs.push(...(jobs ?? []));
         for (const { id, sides } of matches) setTeams(requireRow(id), sides);
       },
-      update: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
+      edit: async (id, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, kickoff, ...patch }, _at, jobs) => {
         this.backgroundJobs.push(...(jobs ?? []));
         const row = requireRow(id);
         Object.assign(row, patch);
@@ -1413,6 +1427,10 @@ export class InMemorySportEvents {
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
       hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
         && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),
+      findCalledOffRounds: async (sportEventIds) => this.roundRows
+        .filter((round) => sportEventIds.includes(round.sportEventId) && this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED)
+        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber }))
+        .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);
         if ([...games.flatMap((game) => game.sides), ...standings].some((write) => !entryIds.has(write.sportEventParticipantId))) {

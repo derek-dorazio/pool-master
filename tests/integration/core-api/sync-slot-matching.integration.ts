@@ -15,7 +15,7 @@ import { ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '.
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
-import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf } from '../helpers';
+import { cleanupTestData, createTestUser, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, providerRowIdOf, viaFieldSyncUnit } from '../helpers';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -25,7 +25,7 @@ import { post, reg, vendor } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
 import { JobTrigger, LockSource, MatchStatus, ProviderSyncKind, ProviderSyncRunStatus, SlotWindowStatus, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import { SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
+import { ProviderSyncRunDetailDtoSchema, ProviderSyncRunDetailsDtoSchema, SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
@@ -67,7 +67,7 @@ const NOW = new Date('2027-03-01T12:00:00Z');
 type SlateEvent = ProviderEventDetailSummary & { externalId: string };
 
 /** A play of one place, its games from `start` to `end`. */
-const play = (place: ProviderPlace, start: string, end = start) => ({ place, startsAt: new Date(start), endsAt: new Date(end) });
+const play = (place: ProviderPlace, start: string, end = start) => ({ place, startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end) });
 
 /** A provider event whose games are in `plays`, its dates their span: one of our events unless `idKind` says its id names a Season's slate. */
 function slateEvent(externalId: string, name: string | null, plays: ReturnType<typeof play>[], idKind: ProviderEventIdKind = ProviderEventIdKind.EVENT): SlateEvent {
@@ -835,8 +835,8 @@ async function windowedLeague(slots: ReadonlyArray<{ key: string; window: TestSl
 
 /** A game with no code, as the college football adapter sends it: its kickoff and its two teams' feed ids. */
 /** One game with no code, as the college football adapter sends it, with its feed id where a test names one. */
-const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]): { place: ProviderPlace | null; startsAt: Date; endsAt: Date; teams: readonly string[]; gameIds?: readonly string[] } => ({
-  place: null, startsAt: new Date(iso), endsAt: new Date(iso), teams, ...(gameIds !== undefined && { gameIds }),
+const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]): { place: ProviderPlace | null; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; teams: readonly string[]; gameIds?: readonly string[] } => ({
+  place: null, startsAt: new Date(iso), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(iso), teams, ...(gameIds !== undefined && { gameIds }),
 });
 
 /**
@@ -1313,7 +1313,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     const prisma = getPrisma();
     const { league, seasonId } = await weekLeague();
     const team = (externalId: string): ProviderParticipant => ({ externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
-    const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; teams: readonly [string, string] }> = [];
+    const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; startsAtPrecision: StartPrecision; teams: readonly [string, string] }> = [];
     const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason });
     const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
 
@@ -1322,7 +1322,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     expect(await unsourced()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, providerValue: '2027', status: ProviderSyncFindingStatus.OPEN }]);
     expect(await prisma.sportLeagueSeasonTeam.count({ where: { sportLeagueSeasonId: seasonId } })).toBe(0);
 
-    regularSeason.push({ providerGameId: 'g1', startsAt: new Date('2027-01-10T18:00:00Z'), completed: true, teams: ['folded-1', 'other'] });
+    regularSeason.push({ providerGameId: 'g1', startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['folded-1', 'other'] });
     await runSync(sync, league.id);
 
     expect((await unsourced()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
@@ -1486,7 +1486,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
     const afterSync = SeasonSlotGamesResponseSchema.parse((await get(`/api/v1/events/season-slots/${slotIds.get('titles') ?? ''}/games`, rootAdmin)).json()).slot;
     expect(afterSync.findings.map((finding) => [finding.kind, finding.status])).toEqual([['GAMES_UNPLACED', 'OPEN']]);
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.id, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get('titles') } } }, select: { id: true } });
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaJobHandler);
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents({ queue: integrationBackgroundJobs().queue }), () => new Date()), viaFieldSyncUnit);
     const { games } = await persistence.persistEventDetailWithDiagnostics({
       ...feedSlate(slate), providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, venue: undefined, endDate: undefined,
       participants: ['sec-1', 'sec-2', 'army', 'navy', 'seed-1', 'seed-4'].map(team),
@@ -1560,7 +1560,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
 
 describe('The events sync places a series playoffs\' games by the bracket match their two teams hold (#2182)', () => {
   /** A series game as the series adapters send it, on its Season's slate: the postseason with no round (#3214), its two teams by feed id. */
-  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: post(), startsAt: new Date(start), endsAt: new Date(end), teams });
+  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: post(), startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end), teams });
   const slate = (plays: ReturnType<typeof series>[]) => {
     const starts = plays.map((each) => each.startsAt.getTime());
     const ends = plays.map((each) => each.endsAt.getTime());
@@ -2124,6 +2124,30 @@ describe('the sync jobs run twice over the same feed', () => {
       await fieldSync([detail])(sportEventId);
       await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(2);
       await expect(gamesNotSynced(sportEventId)).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
+    });
+
+    it('keeps a refused slate\'s reason on its run as a GAMES_NOT_SYNCED warning naming the refusal, and the run\'s API answer carries it (#3433)', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+      const detail = weekFiveDetail(externalId);
+      // A game that pairs a team with itself: no bracket takes it (BRACKET_INVALID).
+      const refused = { ...detail, games: [...(detail.games ?? []), { games: [{ providerGameId: 'g-kc-kc', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'kc', awayExternalId: 'kc' }, scheduledAt: timed(new Date('2027-10-11T00:15:00Z')) }] };
+
+      await fieldSync([refused])(sportEventId);
+
+      const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportEventId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { id: true } });
+      const rootAdmin = await createTestUser({ displayName: 'Refused Slate Reader', isRootAdmin: true });
+      const answer = okBody(await get(`/api/v1/ingestion/sync-runs/${run.id}`, rootAdmin), ProviderSyncRunDetailDtoSchema);
+      const warnings = answer.details?.jobPayload?.warnings ?? [];
+      expect(warnings.map(({ code, reasonCode }) => ({ code, reasonCode }))).toEqual([{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: 'BRACKET_INVALID' }]);
+    });
+
+    it('stores no warning on a run whose slate was taken', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+
+      await fieldSync([weekFiveDetail(externalId)])(sportEventId);
+
+      const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportEventId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { detailsJson: true } });
+      expect(ProviderSyncRunDetailsDtoSchema.parse(run.detailsJson).jobPayload?.warnings).toEqual([]);
     });
   });
 

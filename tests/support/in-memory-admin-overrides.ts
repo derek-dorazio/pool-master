@@ -8,13 +8,14 @@ import {
   type AdminOverrideCloseReason,
   type AdminOverrideFact,
   type AdminOverrideKey,
+  type AdminOverrideScope,
   type AdminOverrideStoredValue,
   type AdminOverrideSubject,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { factAt } from './standing-overrides';
 
-type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
+type FieldRowOverrides = Pick<AdminOverrideRepository, 'lockScope' | 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
 
 export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   /** Every override opened, standing first and closed after, in the order opened. */
@@ -23,6 +24,13 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
 
   /** `eventOf` names the event a field row is on: where an override of it stands. */
   constructor(private readonly eventOf: (sportEventParticipantId: string) => string) {}
+
+  /** Each scope locked, in order: an entry takes its event's lock before it reads (#3501). */
+  readonly locked: AdminOverrideScope[] = [];
+
+  async lockScope(scope: AdminOverrideScope): Promise<void> {
+    this.locked.push(scope);
+  }
 
   async standingOverridesForFieldRows(sportEventParticipantIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
     return this.rows.filter((row) => sportEventParticipantIds.includes(row.subjectId) && facts.includes(row.fact));

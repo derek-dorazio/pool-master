@@ -4,7 +4,7 @@
  * not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideSubject, CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, CupCoverage, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, FieldOrderBasis, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
@@ -22,6 +22,7 @@ import { HistorySquadNotFoundError, HistorySquadRequiredError, HistoryService, t
 import { SportLeagueService, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
+import { SportLeagueSetupChecksService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-setup-checks';
 import { SeasonAdminService } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
@@ -225,7 +226,7 @@ describe('sport league handlers', () => {
   const participant = buildParticipant({ id: 'p1', sportLeagueId: 'sl1', ranking: 1, name: 'One', createdAt: AT, updatedAt: AT });
   const testSlot = {
     id: 'slot-1', slotDefinitionId: 'def-1', key: 'test-1', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,
-    startsAt: AT, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+    startsAt: AT, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
     pairing: SlotPairing.FIXED, isTestData: true, label: 'QA run', window: null,
   } satisfies SportLeagueSeasonSlot;
   const service = {
@@ -247,7 +248,7 @@ describe('sport league handlers', () => {
     })),
   } satisfies Partial<SportLeagueService>;
   const overviews = new SportLeagueOverviewService({
-    findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) },
+    findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) },
     reader: {
       readFacts: async () => ({
         leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true }],
@@ -264,7 +265,7 @@ describe('sport league handlers', () => {
     now: () => AT,
   });
   const pageLeague = {
-    id: 'sl1', sport: Sport.GOLF, isActive: true, syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
+    id: 'sl1', sport: Sport.GOLF, isActive: true, timeZone: 'UTC', syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
   const page = new SportLeaguePageService({ documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),
@@ -314,7 +315,7 @@ describe('sport league handlers', () => {
     create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
     addProviderSeasonId: jest.fn((..._args: unknown[]) => Promise.resolve('season-mapping-new')),
   } satisfies Partial<SeasonAdminService>;
-  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), stubInstance(ProviderIdentityMappingService, identityMappings), () => new Date());
+  const handlers = buildSportLeagueHandlers(stubInstance(SportLeagueService, service), new ReadCache<SportLeagueListResponse>(60_000), overviews, page, stubInstance(SeasonAdminService, seasonAdmin), stubInstance(ProviderIdentityMappingService, identityMappings), stubInstance(SportLeagueSetupChecksService, {}), () => new Date());
   const params = { sportLeagueId: 'sl1' };
 
   it('answers the root admin\'s overview with every sport league mapped to its row', async () => {

@@ -1,4 +1,6 @@
 import type { LeagueJoinRepositories, LeagueJoinTransaction } from '@poolmaster/shared/db';
+import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import { forgetReads, forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { PrismaLeagueInvitationRepository } from './prisma-league-invitation-repository';
@@ -23,20 +25,25 @@ export class PrismaLeagueJoinTransaction implements LeagueJoinTransaction {
     private readonly locks: RowLocks,
   ) {}
 
-  async run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>): Promise<T> {
+  async run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T> {
     const created = { league: false };
-    const run = () => this.cache.writing(() => this.prisma.$transaction(async (tx) => work({
-      leagues: {
-        create: (league) => {
-          created.league = true;
-          return createLeagueRow(tx, league);
+    const run = () => this.cache.writing(() => this.prisma.$transaction(async (tx) => {
+      const result = await work({
+        leagues: {
+          create: (league) => {
+            created.league = true;
+            return createLeagueRow(tx, league);
+          },
         },
-      },
-      leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
-      squads: new PrismaSquadRepository(tx, this.locks),
-      squadMemberships: new PrismaSquadMembershipRepository(tx),
-      leagueInvitations: new PrismaLeagueInvitationRepository(tx),
-    })));
+        leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
+        squads: new PrismaSquadRepository(tx, this.locks),
+        squadMemberships: new PrismaSquadMembershipRepository(tx, this.locks),
+        leagueInvitations: new PrismaLeagueInvitationRepository(tx),
+      });
+      // The jobs the outcome sets off, in its transaction (#3446).
+      if (jobsOf) await insertBackgroundJobs(tx, jobsOf(result));
+      return result;
+    }));
     try {
       return await forgettingReads([ReadMemoKey.leagueMembership, ReadMemoKey.squad, ReadMemoKey.squadMembership], run);
     } finally {

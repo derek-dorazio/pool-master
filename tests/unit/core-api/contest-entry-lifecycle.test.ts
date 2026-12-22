@@ -11,7 +11,7 @@ import {
   ContestNotFoundError,
   type EntrySubmittedReceiptInput,
 } from '../../../packages/core-api/src/modules/contests/service';
-import {
+import { LeagueStatus,
   ContestEntryStatus,
   ContestStatus,
   type Contest,
@@ -284,7 +284,7 @@ describe('ContestService entries — leaving a contest', () => {
     const entriesOpen = async () => (await service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, [])).entriesOpen;
 
     const whileOpen = await entriesOpen();
-    world.contests.set(contest.id, { ...contest, leagueIsActive: false });
+    world.contests.set(contest.id, { ...contest, leagueStatus: LeagueStatus.INACTIVE });
     const inactiveLeague = await entriesOpen();
     world.contests.set(contest.id, contest);
     world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS, new Date(Date.now() - 60_000));

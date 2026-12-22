@@ -38,7 +38,7 @@ import type {
   PickEmLeaderboardResponse,
   SurvivorLeaderboardResponse,
 } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestScoringBounds, ProviderSyncKind } from '@poolmaster/shared/domain';
+import { LeagueStatus, contestRulesLimits, contestScoringBounds, ProviderSyncKind, SquadStatus } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { sportPlay, sportEventSlots } from '../support/sport-play';
 import { sportRowKeys } from '../support/sport-rows';
@@ -204,7 +204,7 @@ export function buildLeague(overrides: Partial<League> = {}): League {
     eventEmailDelivery: EventEmailDelivery.PER_EVENT,
     championshipSwitch: LeagueFeatureSwitch.ON,
     cupsSwitch: LeagueFeatureSwitch.ON,
-    isActive: true,
+    status: LeagueStatus.ACTIVE,
     iconKey: LeagueIconKey.TROPHY,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -278,7 +278,7 @@ export function buildContest(overrides: Partial<Contest> = {}): Contest {
   return {
     id: nextId(),
     leagueId: 'league-1',
-    leagueIsActive: true,
+    leagueStatus: LeagueStatus.ACTIVE,
     sportEventIds: [],
     coveredSeasonSlotIds: [],
     coveredSlotDefinitionIds: [],
@@ -426,7 +426,7 @@ export function buildSquad(overrides: Partial<Squad> = {}): Squad {
     createdBy: 'user-1',
     name: 'The Squad',
     iconKey: TeamIconKey.CAPTAIN_SMILE_SUNSET,
-    isActive: true,
+    status: SquadStatus.ACTIVE,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
@@ -691,7 +691,7 @@ export function buildSquadDto(overrides: Partial<SquadDto> = {}): SquadDto {
     leagueId: 'league-1',
     name: 'The Squad',
     iconKey: TeamIconKey.CAPTAIN_SMILE_SUNSET,
-    isActive: true,
+    status: SquadStatus.ACTIVE,
     memberCount: 0,
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',

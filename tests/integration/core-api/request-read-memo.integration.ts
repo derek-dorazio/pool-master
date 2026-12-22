@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { LeagueMembershipStatus, LeaguePlan, LeagueRole } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus, LeaguePlan, LeagueRole, SquadStatus } from '@poolmaster/shared/domain';
 import {
   PrismaChampionshipProfileRepository,
   PrismaLeagueCupSettingsTransaction,
@@ -47,7 +47,9 @@ async function seedLeague(isActive = true) {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8).toUpperCase();
   const { user } = await createTestUser({ displayName: `Memo ${suffix}` });
-  const league = await prisma.league.create({ data: { cupName: 'Memo Cup', leagueCode: `MEMO${suffix}`, name: `Memo ${suffix}`, isActive } });
+  const league = await prisma.league.create({ data: { cupName: 'Memo Cup', leagueCode: `MEMO${suffix}`, name: `Memo ${suffix}` } });
+  // Inactivated through its owner's move, as a league is (testing-rules §1B).
+  if (!isActive) await new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivate(league.id);
   const membership = await prisma.leagueMembership.create({
     data: { leagueId: league.id, userId: user.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE },
   });
@@ -141,7 +143,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const after = await runWithReadMemo(async () => {
       await leagues.findById(league.id);
       await memberships.findByLeagueAndUser(league.id, user.id);
-      await service.deleteInactiveLeague(league.id, league.leagueCode);
+      await asWriteRoute(() => service.deleteInactiveLeague(league.id, league.leagueCode));
       return {
         league: await leagues.findById(league.id),
         membership: await memberships.findByLeagueAndUser(league.id, user.id),
@@ -210,7 +212,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const after = await runWithReadMemo(async () => {
       await users.findById(user.id);
       await squads.findById(squad.id);
-      await users.update(user.id, { firstName: 'Renamed' });
+      await users.editProfile(user.id, { email: user.email, firstName: 'Renamed', lastName: user.lastName });
       await squads.editDetails(squad.id, { name: 'Renamed Team' });
       return { user: await users.findById(user.id), squad: await squads.findById(squad.id) };
     });
@@ -239,13 +241,13 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
 
     const after = await runWithReadMemo(async () => {
       await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (repos) => {
-        await repos.squads.inactivate(squad.id);
+        await repos.squads.inactivateIfOwnerless(squad.id);
         // Outside the transaction, so it sees the row as it was before the write.
         await squads.findById(squad.id);
       });
       return squads.findById(squad.id);
     });
 
-    expect(after?.isActive).toBe(false);
+    expect(after?.status).toBe(SquadStatus.INACTIVE);
   });
 });

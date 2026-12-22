@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -110,6 +110,7 @@ const EVENT_REBUILD = {
   runAt: undefined,
   start: TEST_JOB_START,
   dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:sport-event-1',
+  subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };
 
 /** The job looking again at the event's contests' entry reminders, one waiting per event. */
@@ -120,6 +121,7 @@ const REMINDERS_RECHECK = {
   runAt: undefined,
   start: TEST_JOB_START,
   dedupeKey: 'RECHECK_EVENT_REMINDERS:sport-event-1',
+  subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };
 const LIVE_STANDINGS = {
   type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
@@ -228,6 +230,9 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [
         'send-year-in-review',
       ],
+      LEAGUE_MEMBER_JOINED: [
+        'tell-member-joined',
+      ],
     });
   });
 
@@ -303,6 +308,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'VALUE_SYNCED_FIELD:sport-event-1',
+      subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
     }]);
   });
 
@@ -552,6 +558,7 @@ describe('Cup crowning handlers (#2036)', () => {
       type: BackgroundJobType.CROWN_DUE_CUPS,
       payload: { of: 'CONTEST', contestId: 'contest-1' },
       dedupeKey: 'CROWN_DUE_CUPS:CONTEST:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     })]);
     expect(crownContestCups.when?.(contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE))).toBe(false);
   });
@@ -628,6 +635,7 @@ describe('MATCH_GAME_DECIDED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'SETTLE_GAME_CONTESTS:game-1-g3',
+      subject: { kind: BackgroundJobSubjectKind.GAME, id: 'game-1-g3' },
     }]);
   });
 
@@ -684,6 +692,7 @@ describe('CONTEST_ENTRY_SLOT_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'REBUILD_LEADERBOARDS:CONTEST:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
     // One dedupe key for the contest, so a burst of members submitting waits as one rebuild.
     expect(backToDraft.map((job) => job.dedupeKey)).toEqual(submitted.map((job) => job.dedupeKey));
@@ -732,6 +741,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'CONTEST_STARTED_EMAILS:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
   });
 
@@ -762,6 +772,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'CONTEST_SETTLED_EMAILS:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
   });
 
@@ -775,6 +786,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'REBUILD_LEADERBOARDS:CONTEST:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
   });
 
@@ -951,12 +963,13 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       '| `LEAGUE_CHAMPIONSHIP_YEAR_CLOSED` | `send-year-in-review` | `YEAR_IN_REVIEW_EMAILS` |',
+      '| `LEAGUE_MEMBER_JOINED` | `tell-member-joined` | `LEAGUE_MEMBER_JOINED_EMAIL` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], SPORT_EVENT_BRACKET_WRITTEN: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], GAMES_POSTPONED_OR_MOVED: [], GAME_PICKS_VOIDED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], CONTEST_LOCKS_MOVED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SETTLED_SLOT_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [], LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: [], LEAGUE_MEMBER_JOINED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

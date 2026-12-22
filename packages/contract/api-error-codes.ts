@@ -5,7 +5,7 @@
  * Fastify's own validation codes (`FST_ERR_*`) pass through the global error handler unlisted,
  * except the one a route sends itself.
  */
-const API_ERROR_CODES = [
+export const API_ERROR_CODES = [
   'ACCOUNT_DELETE_CONFIRMATION_MISMATCH',
   'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
   'ACCOUNT_DELETE_REQUIRES_INACTIVE',
@@ -340,6 +340,7 @@ const API_ERROR_CODES = [
   'SPORT_EVENT_SEEDS_LOCKED',
   'SPORT_EVENT_SLOT_NOT_FOUND',
   'SPORT_EVENT_TIERS_LOCKED',
+  'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
   'SPORT_LEAGUE_HAS_NO_SEASON',
   'SPORT_LEAGUE_IN_USE',
   'SPORT_LEAGUE_NOT_FOUND',

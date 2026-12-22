@@ -69,7 +69,7 @@ import type {
   UserResetPasswordResponse,
   UserResponse,
 } from '@poolmaster/shared/dto';
-import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { zErrorEnvelope, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import type { AddedSportLeagueSeasonProviderIdResponse, CreatedSportLeagueSeasonResponse, NextSportLeagueSeasonProposalResponse, SportLeagueSeasonListResponse } from '@poolmaster/shared/dto';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
@@ -130,7 +130,7 @@ import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src
 import { NewestProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/newest-provider-document';
 import { ProviderDocumentScopes } from '../../../packages/core-api/src/modules/ingestion/provider-document-scope';
 import { SampleProviderDocumentReader } from '../../../packages/core-api/src/modules/ingestion/sample-provider-document';
-import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventParticipantStatus, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
@@ -287,7 +287,7 @@ class TourSlateContractProvider extends OperationalContractProvider {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
-      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }], providerLeagueCode };
+      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }], providerLeagueCode };
     };
     return [
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
@@ -566,7 +566,7 @@ describe('Contract verification (root admin)', () => {
           detailsJson: {
             jobPayload: {
               jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: 'GOLF',
-              status: 'COMPLETED', recordsProcessed: 42, errors: 0, errorLog: [],
+              status: 'COMPLETED', recordsProcessed: 42, errors: 0, errorLog: [], warnings: [],
             },
             writeDiagnostics: {
               summary: { total: 42, unchanged: 41, created: 1, updated: 0, deleted: 0 },
@@ -804,7 +804,6 @@ describe('Contract verification (root admin)', () => {
         cupName: 'Test Cup', leagueCode: 'ADMINLIFE1',
         name: 'Root Admin Lifecycle League',
         description: 'Managed through contract verification.',
-        isActive: true,
         iconKey: 'TROPHY',
       },
     });
@@ -836,7 +835,7 @@ describe('Contract verification (root admin)', () => {
     expect(inactivateRes.statusCode).toBe(200);
     expect(LeagueResponseSchema.safeParse(inactivateRes.json()).success).toBe(true);
     expect(inactivateRes.json<LeagueResponse>().league.id).toBe(league.id);
-    expect(inactivateRes.json<LeagueResponse>().league.isActive).toBe(false);
+    expect(inactivateRes.json<LeagueResponse>().league.status).toBe(LeagueStatus.INACTIVE);
 
     const deleteRes = await getApp().inject({
       method: 'DELETE',
@@ -2082,6 +2081,59 @@ describe('Contract verification (root admin)', () => {
       expect(zErrorEnvelope.parse(missing.json()).error.code).toBe('ACTIVITY_JOB_NOT_FOUND');
     } finally {
       await prisma.backgroundJob.deleteMany({ where: { id: { in: [failed.id, succeeded.id] } } });
+    }
+  });
+
+  it('closeActivityJob closes a FAILED job (200, CLOSED, closedAt set, no longer retryable or closable) and refuses a job not FAILED with 409, an unknown job with 404 and a non-root-admin with 403 (#3309)', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ displayName: 'Root Admin Close Contract User', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Close Contract Member' });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'REBUILD_LEADERBOARDS', trigger: 'SYSTEM', payload: {}, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const succeeded = await prisma.backgroundJob.create({ data: { type: 'REBUILD_LEADERBOARDS', trigger: 'SYSTEM', payload: {}, status: 'SUCCEEDED', completedAt: new Date() } });
+    const close = (jobId: string, user = rootAdmin) => getApp().inject({
+      method: 'POST', url: `/api/v1/activity/jobs/${jobId}/close`, headers: withoutJsonBodyHeaders(user.headers), remoteAddress: '10.0.2.2',
+    });
+
+    try {
+      const forbidden = await close(failed.id, member);
+      expect(forbidden.statusCode).toBe(403);
+      expect(zErrorEnvelope.safeParse(forbidden.json()).success).toBe(true);
+
+      const closed = await close(failed.id);
+      expect(closed.statusCode).toBe(200);
+      const parsed = ActivityJobResponseSchema.safeParse(closed.json());
+      expect(parsed.success).toBe(true);
+      expect(parsed.data?.job).toMatchObject({ id: failed.id, status: 'CLOSED', canRetry: false, canClose: false, closedAt: expect.any(String) });
+
+      const notFailed = await close(succeeded.id);
+      expect(notFailed.statusCode).toBe(409);
+      expect(zErrorEnvelope.parse(notFailed.json()).error.code).toBe('ACTIVITY_JOB_NOT_FAILED');
+
+      const missing = await close('00000000-0000-4000-8000-000000000000');
+      expect(missing.statusCode).toBe(404);
+      expect(zErrorEnvelope.parse(missing.json()).error.code).toBe('ACTIVITY_JOB_NOT_FOUND');
+    } finally {
+      await prisma.backgroundJob.deleteMany({ where: { id: { in: [failed.id, succeeded.id] } } });
+    }
+  });
+
+  it('listFindings answers every Findings row (200): a sync finding and an open failed job that needs a root admin, the job with Retry and Close; a non-root-admin is refused with 403 (#3309)', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ displayName: 'Root Admin Findings Contract User', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Findings Contract Member' });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'REBUILD_LEADERBOARDS', trigger: 'SYSTEM', payload: {}, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const list = (user = rootAdmin) => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: withoutJsonBodyHeaders(user.headers) });
+
+    try {
+      expect((await list(member)).statusCode).toBe(403);
+
+      const listed = await list();
+      expect(listed.statusCode).toBe(200);
+      const parsed = zFindingsListResponse.safeParse(listed.json());
+      expect(parsed.success).toBe(true);
+      expect(parsed.data?.rows.find((row) => row.failedJob?.id === failed.id)).toMatchObject({ source: 'FAILED_JOB', severity: 'ERROR', needsAction: true, finding: null, failedJob: { canRetry: true, canClose: true } });
+    } finally {
+      await prisma.backgroundJob.deleteMany({ where: { id: failed.id } });
     }
   });
   it('getNextSportLeagueSeasonProposal (200) and createSportLeagueSeason (201) answer their DTOs; a Season not after the latest is 422 SEASON_NOT_AFTER_LATEST (#1995)', async () => {

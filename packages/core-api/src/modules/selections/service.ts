@@ -116,6 +116,7 @@ import {
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface SelectionServiceDeps {
   contests: ContestRepository;
@@ -694,7 +695,7 @@ export class SelectionService {
     // At the lock the go-live job can take the contest live first: a live one undrawn is still dealt.
     const liveUndrawn = refusal?.code === 'CONTEST_DRAW_NOT_OPEN' && context.contest.status === ContestStatus.ACTIVE;
     const waitsForLock = refusal === null || liveUndrawn || refusal.code === 'CONTEST_EVENT_ALREADY_STARTED' || refusal.code === 'CONTEST_DRAW_NO_ENTRIES';
-    if (!waitsForLock || !context.contest.leagueIsActive) return { outcome: 'closed' };
+    if (!waitsForLock || isLeagueReadOnly({ status: context.contest.leagueStatus })) return { outcome: 'closed' };
     // The contest's window on its event (`contestEventWindow`): its covered slot's lock, never the event's start.
     if (!hasSportEventStarted(context.pickWindow, this.now())) return { outcome: 'notDue' };
     if (context.entries.length === 0) return { outcome: 'noEntries' };

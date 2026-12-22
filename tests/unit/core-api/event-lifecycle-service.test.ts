@@ -17,7 +17,7 @@ import {
   SportEventStatus,
   type Contest,
   type SportEvent,
-  type SportEventRoundMatch, ProviderCode } from '@poolmaster/shared/domain';
+  type SportEventRoundMatch, ProviderCode, BackgroundJobSubjectKind } from '@poolmaster/shared/domain';
 import {
   EventLifecycleService,
   type EventLifecycleContestDeps,
@@ -141,6 +141,7 @@ function startedEmailsJob(contestId: string) {
     runAt: undefined,
     start: SYSTEM_START,
     dedupeKey: `CONTEST_STARTED_EMAILS:${contestId}`,
+    subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
   };
 }
 
@@ -152,6 +153,7 @@ function contestRebuildJob(contestId: string) {
     runAt: undefined,
     start: SYSTEM_START,
     dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${contestId}`,
+    subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
   };
 }
 
@@ -163,6 +165,7 @@ const activateJob = {
   runAt: undefined,
   start: SYSTEM_START,
   dedupeKey: 'ACTIVATE_EVENT_CONTESTS:sport-event-1',
+  subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };
 
 
@@ -172,6 +175,7 @@ function settleContestRow(contestId: string, settleAt: Date) {
     type: BackgroundJobType.SETTLE_CONTEST,
     payload: { contestId, settleAt: settleAt.toISOString() },
     dedupeKey: `SETTLE_CONTEST:${contestId}`,
+    subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
   }) as unknown;
 }
 
@@ -184,6 +188,7 @@ function rebuildJob() {
     runAt: undefined,
     start: SYSTEM_START,
     dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:sport-event-1',
+    subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
   };
 }
 
@@ -846,6 +851,7 @@ describe('EventLifecycleService — the go-live job waits for the next cutoff (#
       payload: { sportEventId: 'sport-event-1' },
       runAt: start,
       dedupeKey: `ACTIVATE_EVENT_CONTESTS:sport-event-1:${start.toISOString()}`,
+      subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
     })]]]);
   });
 

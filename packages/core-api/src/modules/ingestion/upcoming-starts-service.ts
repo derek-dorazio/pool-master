@@ -10,7 +10,6 @@ import {
   AdminOverrideSubject,
   gameStartWatchActionsOf,
   slotStartWatchActionsOf,
-  StartPrecision,
   StartWatchHorizon,
   startWatchStateOf,
   startWatchWindowOf,
@@ -75,9 +74,8 @@ export class UpcomingStartsService {
 
 function slotRowOf(view: UpcomingStartSlotView, asOf: Date, entered: ReadonlyMap<string, string>): UpcomingStartSlot {
   const eventStatus = view.event?.status ?? null;
-  // Interim until #3097: a slot stores no precision, so a posted start counts as a time of day even
-  // when it was copied from a date-only Game (that slot then reads as starting at 00:00 UTC).
-  const watchState = startWatchStateOf({ start: view.startsAt, startPrecision: view.startsAt === null ? null : StartPrecision.DATE_TIME, status: view.status, eventStatus }, asOf);
+  // A day-only slot start is a missing time (#3097): START_MISSING, as a day-only Game kickoff is.
+  const watchState = startWatchStateOf({ start: view.startsAt, startPrecision: view.startsAtPrecision, status: view.status, eventStatus }, asOf);
   return {
     ...view,
     watchState,

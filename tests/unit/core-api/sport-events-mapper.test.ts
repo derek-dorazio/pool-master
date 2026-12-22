@@ -1,5 +1,5 @@
 import { sportPlay } from '../../support/sport-play';
-import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind, ProviderCode } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestStatus, ContestType, MatchFormat, ReleaseCheckKey, RoundStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportEvent, type SportEventTierSlot, TierSetKind, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import {
   mapSportEventContestsToResponse,
   mapSportEventRoundToDto,
@@ -288,15 +288,16 @@ describe('SportEvent provider sync on the wire', () => {
     const AT = new Date('2026-06-04T12:00:00.000Z');
     const slot = {
       id: 'slot-1', slotDefinitionId: 'def-1', key: 'MASTERS', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: 'Masters Tournament',
-      startsAt: AT, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+      startsAt: AT, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: null, locksAt: AT, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
       pairing: SlotPairing.FIXED, isTestData: true, label: 'QA A', window: null,
     };
     const dto = mapSportEventToDto({ ...summary(event({ syncProviderCode: ProviderCode.BALLDONTLIE, providerMappings: [] }), 72), slots: [slot] }, new Date());
 
     expect(dto).toMatchObject({ isTestData: true, providerName: null, providerMappings: [] });
     // A scheduled slot may be started, completed or cancelled by a root admin (#2013).
-    // The slot's lock is not on the wire yet (#3079).
-    const { locksAt, ...onTheWire } = slot;
+    // The slot's lock is not on the wire yet (#3079), nor whether its start came with its time (#3097).
+    const { locksAt, startsAtPrecision, ...onTheWire } = slot;
+    expect(startsAtPrecision).toBe(StartPrecision.DATE_TIME);
     expect(locksAt).toEqual(AT);
     expect(dto.slots).toEqual([{
       ...onTheWire, startsAt: AT.toISOString(), endsAt: null,

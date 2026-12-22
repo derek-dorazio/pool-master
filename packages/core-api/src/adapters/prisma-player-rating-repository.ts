@@ -94,10 +94,14 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
           sportEventId: true,
           match: { select: { sides: { select: { id: true, sportEventParticipant: { select: { participant: { select: { id: true, participantType: true } } } } } } } },
         },
-        // Newest first: by the slot's start, then the Game's own date; a full tie by id, so a window never depends on read order.
+        // Newest first: by the slot's start, then the Game's kickoff (#2947): its Match's, which is
+        // Game 1's (`gameKickoffOf`), and a series' later Games after its Game 1; a full tie by id,
+        // so a window never depends on read order. Game 1's own column is never read: a seated
+        // bracket leaves it null and a moved kickoff leaves it stale.
         orderBy: [
           { eventSlot: { seasonSlot: { startsAt: { sort: 'desc', nulls: 'last' } } } },
-          { scheduledDate: { sort: 'desc', nulls: 'last' } },
+          { match: { scheduledDate: { sort: 'desc', nulls: 'last' } } },
+          { gameNumber: 'desc' },
           { id: 'asc' },
         ],
       }),

@@ -15,7 +15,7 @@ import { type ProviderCode,
   SYNC_RUN_START } from '@poolmaster/shared/domain';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunUpdate } from '@poolmaster/shared/db';
+import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunMoveWrite } from '@poolmaster/shared/db';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
 import { syncChangedRows, syncWriteStats, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
@@ -163,8 +163,8 @@ export class ProviderSyncRunLedger {
    * Answers false, and logs it, when another writer moved the run first: the caller then skips
    * what follows the move, as the job runner does for a lost claim.
    */
-  private async moveRun(run: Pick<ProviderSyncRun, 'id' | 'kind' | 'providerId'>, update: ProviderSyncRunUpdate): Promise<boolean> {
-    const moved = await this.syncRuns.update(run.id, update);
+  private async moveRun(run: Pick<ProviderSyncRun, 'id' | 'kind' | 'providerId'>, update: ProviderSyncRunMoveWrite): Promise<boolean> {
+    const moved = await this.syncRuns.move(run.id, update);
     if (!moved) {
       this.logger?.warn(
         { action: 'ingestion.syncRun.alreadyMoved', data: { syncRunId: run.id, kind: run.kind, providerId: run.providerId, from: update.move.from, to: update.move.to } },
@@ -330,7 +330,7 @@ export class ProviderSyncRunLedger {
     const check = EVENT_CHECK_OF_SYNC_KIND[syncRun.kind];
     if (this.findings === undefined || check === undefined || syncRun.sportLeagueId === null || syncRun.sportEventId === null) return;
     const { kind } = check;
-    const found = (job.warnings ?? []).some((warning) => warning.code === kind);
+    const found = job.warnings.some((warning) => warning.code === kind);
     if (found && !check.raisedByRun) return;
     // The run's outcome is already recorded: a findings write that fails is logged, never thrown,
     // so it cannot fail a run that succeeded (as the score publisher's, #2068).
@@ -399,7 +399,7 @@ export class ProviderSyncRunLedger {
 }
 
 /** The outcome of a run whose feed answered: COMPLETED with what it changed, or FAILED as the feed's job failed. */
-function completedOutcome(job: IngestionJobRecord): ProviderSyncRunUpdate {
+function completedOutcome(job: IngestionJobRecord): ProviderSyncRunMoveWrite {
   const failed = job.status === IngestionJobStatus.FAILED;
   return {
     move: failed ? SYNC_RUN_FAIL : SYNC_RUN_COMPLETE,
@@ -458,6 +458,8 @@ function toSerializableJob(job: IngestionJobRecord): Record<string, unknown> {
     recordsProcessed: job.recordsProcessed,
     errors: job.errors,
     errorLog: job.errorLog.map((entry) => ({ error: entry.error, at: entry.at.toISOString() })),
+    // What the run found wrong (#3433): its finding kind, the refusal's code when one is, and audit text.
+    warnings: job.warnings.map(({ code, reasonCode, message }) => ({ code, reasonCode, message })),
   };
 }
 

@@ -25,6 +25,7 @@ import {
   type ContestWithPreset,
   type ContestConfigTemplate,
   type ContestTemplateSlot,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
   offeringAtSlot,
@@ -105,7 +106,7 @@ function seasonSlot(slotDefinition: ContestTemplateSlot, daysAhead: number): Off
       slotKind: slotDefinition.slotKind,
       weekNumber: null,
       name: slotDefinition.name,
-      startsAt: new Date(NOW.getTime() + daysAhead * 86_400_000),
+      startsAt: new Date(NOW.getTime() + daysAhead * 86_400_000), startsAtPrecision: StartPrecision.DATE_TIME,
       endsAt: null,
       locksAt: new Date(NOW.getTime() + daysAhead * 86_400_000),
       status: SeasonSlotStatus.SCHEDULED,
@@ -253,7 +254,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
       },
       cups: { ensureCups: async () => undefined },
       planEntitlements: platinumEntitlements(),
-      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), findOfferedScoringProfileIds: async () => new Map<string, string>() },
+      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
       polls: { findPollRankCounts: async () => new Map<string, number>(), findPollRankCountOfSeason: async () => null },
       championshipYears: { findClosedYears: async () => [] },
       domainEvents: testDomainEvents(),

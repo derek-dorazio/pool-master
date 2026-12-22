@@ -34,6 +34,7 @@ import type { SlotResettleService } from '../events/slot-resettle-service';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
 import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers } from './admin-override-offers';
 import { eachFactRead } from './each-fact-read';
+import { lockScopeOfFacts } from './scope-locks';
 
 class AdminOverrideError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -221,7 +222,7 @@ interface OfferedActions {
 }
 
 export interface AdminOverrideActionsDeps {
-  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin'>;
+  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin' | 'lockScope'>;
   facts: StoredFactAccesses;
   findings: Pick<ProviderSyncFindingService, 'resolveOfOverrideByAdmin' | 'overrideHasOpenFinding'>;
   /** Which actions the override offers now: the one rule the Findings rows share (#3349). */
@@ -332,6 +333,11 @@ export class AdminOverrideActions {
 
   /** The override with the consequence of the action, refused when the override does not offer it now. */
   private async offered<Action extends AdminOverrideAction>(overrideId: string, action: Action): Promise<{ override: AdminOverrideRecord; value: AdminOverrideStoredValue | null; consequence: Extract<AdminOverrideConsequence, { action: Action }> }> {
+    // Every action takes its fact's scope lock first, once, here (#3501): a feed's write step of the
+    // same scope waits for the action, or the action for it. The override is read again under the
+    // lock, so what the action decides on is what that write step left.
+    const located = await this.require(overrideId);
+    await lockScopeOfFacts(this.deps.overrides, [located.fact], located.where);
     const override = await this.require(overrideId);
     const state = await storedFactAccessOf(this.deps.facts, override).read(override);
     const { consequences, yearClosed } = await this.consequencesOf(override, state);

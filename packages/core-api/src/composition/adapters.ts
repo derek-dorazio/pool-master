@@ -203,7 +203,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const leaguePayments: LeaguePaymentRepository = new PrismaLeaguePaymentRepository(prisma);
   const leagueChampionshipYears: LeagueChampionshipYearRepository = new PrismaLeagueChampionshipYearRepository(prisma);
   const squads: SquadRepository = new PrismaSquadRepository(prisma, locks);
-  const squadMemberships: SquadMembershipRepository = new PrismaSquadMembershipRepository(prisma);
+  const squadMemberships: SquadMembershipRepository = new PrismaSquadMembershipRepository(prisma, locks);
   const squadOwnerInvitations: SquadOwnerInvitationRepository = new PrismaSquadOwnerInvitationRepository(prisma);
   const invitationEmailTransaction: InvitationEmailTransaction = new PrismaInvitationEmailTransaction(prisma);
   const emailChangeTransaction: EmailChangeTransaction = new PrismaEmailChangeTransaction(prisma, locks);
@@ -257,11 +257,11 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(prisma);
   const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(prisma);
-  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma);
+  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma, locks);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(prisma);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);
-  const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma);
+  const clutchCardOfferings: ClutchCardOfferingReader = new PrismaClutchCardOfferingReader(prisma, locks);
   const pollRanks: PollRankReader = new PrismaPollRankReader(prisma);
   const eventPages: EventPageRepository = new PrismaEventPageRepository(prisma);
   const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(prisma, claims);

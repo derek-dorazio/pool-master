@@ -166,6 +166,8 @@ import { ProviderDocumentRetention } from '../modules/ingestion/persistence/prov
 import { SyncFindingRetention } from '../modules/ingestion/findings/sync-finding-retention';
 import { CurrentSeasonRecompute } from '../modules/sport-catalog/current-season-recompute';
 import { syncFindingsModule } from '../modules/ingestion/findings/routes';
+import { findingsModule } from '../modules/ingestion/findings/findings-routes';
+import { FindingsService } from '../modules/ingestion/findings/findings-service';
 import { AdminOverrideActions, storedFactAccesses } from '../modules/admin-overrides/admin-override-actions';
 import { adminOverridesModule } from '../modules/admin-overrides/routes';
 import { createAdminOverrideFactAccesses } from '../modules/events/admin-override-fact-access';
@@ -177,6 +179,7 @@ import { createContestService, createContestSettlementService } from '../modules
 import { createContestManagementService, createContestOfferingsReader, createContestOpeningReader } from '../modules/contest-management/wiring';
 import { LeaguePickerOrderReader } from '../modules/contest-management/picker-order';
 import { ContestConfigTemplateService } from '../modules/contest-config-templates/service';
+import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
 import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
@@ -186,7 +189,7 @@ import { rebuildLeaderboardsJobHandler } from '../modules/contests/leaderboard-r
 import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
-import { memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
+import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
 import { contestEntryRemindersJobHandler } from '../modules/notifications/entry-reminders-job-handler';
@@ -344,6 +347,15 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     domainEvents,
     logger: app.log,
   });
+  // Activity's one read of background jobs (#1819), and the failed jobs Findings lists (#3309).
+  const activity = new ActivityService({ now: now,
+    jobs: adapters.backgroundJobs,
+    syncRuns: adapters.providerSyncRuns,
+    sportEvents: adapters.sportEvents,
+    sportLeagues: adapters.sportLeagues,
+  });
+  // The Findings list and its one count over sync findings and failed jobs (#3309).
+  const findings = new FindingsService({ syncFindings, failedJobs: activity });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const entryReceipts = createEntryReceipts(adapters, { email, appBaseUrl, logger: app.log });
@@ -623,7 +635,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     joins: adapters.leagueJoinTransaction,
     users: adapters.users,
     contests: adapters.contests,
-    memberJoined,
+    domainEvents,
     squadMemberships: adapters.squadMemberships,
     logger: app.log,
     email,
@@ -670,7 +682,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     leagues: adapters.leagues,
     membershipTransaction: adapters.membershipTransaction,
     email,
-    memberJoined,
+    domainEvents,
     appBaseUrl,
     logger: app.log,
   });
@@ -971,6 +983,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: planPreviewEndingJobHandler(planPreviewNotices, now),
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
+    LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
     LEAGUE_COMMISSIONER_NOTICES: commissionerNoticesJobHandler(commissionerNotices, now),
     LEAGUE_COMMISSIONER_NOTICE: commissionerNoticeJobHandler(commissionerNotices, now),
     SPORT_EVENT_LIVE_STANDINGS: sportEventLiveStandingsJobHandler(liveStandings, now),
@@ -1110,8 +1123,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     eventFieldCache,
     sportLeagueListCache: new ReadCache<SportLeagueListResponse>(publicReadTtlMs),
     sportLeagueService: sportEventServices.sportLeagues,
-    sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings: syncFindings }),
+    sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
     sportLeaguePageService,
+    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeaguePages, findings: adapters.providerSyncFindings, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
     providerIdentityMappingService: providerIdentityMappings,
   });
@@ -1128,12 +1142,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
-  const activity = new ActivityService({ now: now,
-    jobs: adapters.backgroundJobs,
-    syncRuns: adapters.providerSyncRuns,
-    sportEvents: adapters.sportEvents,
-    sportLeagues: adapters.sportLeagues,
-  });
   const providerDocumentScopes = buildProviderDocumentScopes(adapters);
   app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
@@ -1148,7 +1156,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: adapters.providerDocuments }),
     sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
   });
-  app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings, jobs: backgroundJobs });
+  app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings, findings, jobs: backgroundJobs });
+  app.register(findingsModule, { prefix: '/api/v1/ingestion/findings', findings });
   app.register(adminOverridesModule, {
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({

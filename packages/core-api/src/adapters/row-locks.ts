@@ -15,7 +15,7 @@
  * `FOR UPDATE` conflicts with that key-share lock, for a caller that must see or stop new child rows.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { UserStatus, type LeaguePlan } from '@poolmaster/shared/domain';
+import { UserStatus, type LeaguePlan, type LeagueStatus, type SquadStatus } from '@poolmaster/shared/domain';
 import { inUnitOfWork } from '../core/unit-of-work';
 
 export class RowLocks {
@@ -93,9 +93,65 @@ export class RowLocks {
     return rows.map((row) => row.id);
   }
 
-  /** The league's row, `FOR UPDATE`: a plan change, or a contest counted against its plan's cap. */
-  async league(leagueId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+  /**
+   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, or the
+   * league's delete. Answers the league's status as the lock read it, or null when there is no such
+   * league, so the delete decides on what an activation that ran first committed (#3024).
+   */
+  async league(leagueId: string): Promise<LeagueStatus | null> {
+    const [row] = await this.held().$queryRaw<{ status: LeagueStatus }[]>`SELECT status FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+    return row?.status ?? null;
+  }
+
+  /**
+   * The team's row, `FOR NO KEY UPDATE` (#3024, #3552); answers the team's status as the lock read
+   * it, or null when there is no such team. Every write to a team's seats or its status takes it
+   * first, in the adapter that writes, so a seat begun and the team's last seat ending take turns,
+   * and the second decides on what the first committed: an active seat is only ever on an active
+   * team. It changes no key of the team, so it does not wait for the key-share locks a new entry or
+   * a settlement holds on the team (#3532, #3547), and they do not wait for it. Taken after the
+   * league's row and before any contest's (`architecture-rules.md` §5).
+   */
+  async squadForSeats(squadId: string): Promise<SquadStatus | null> {
+    const [row] = await this.held().$queryRaw<{ status: SquadStatus }[]>`SELECT status FROM "squads" WHERE id = ${squadId}::uuid FOR NO KEY UPDATE`;
+    return row?.status ?? null;
+  }
+
+  /**
+   * The team's row, `FOR UPDATE` (#3024, #3552): a team's delete. It conflicts with the key-share
+   * locks a new entry or a settlement holds on the team, so the delete waits for them and they for
+   * it, and no child row names the team once it holds; it conflicts with `squadForSeats` too.
+   * Answers the team's status as the lock read it, or null when there is no such team. Taken after
+   * the league's row and before any contest's (`architecture-rules.md` §5).
+   */
+  async squadForDelete(squadId: string): Promise<SquadStatus | null> {
+    const [row] = await this.held().$queryRaw<{ status: SquadStatus }[]>`SELECT status FROM "squads" WHERE id = ${squadId}::uuid FOR UPDATE`;
+    return row?.status ?? null;
+  }
+
+  /**
+   * The team's row, `FOR KEY SHARE` (#3532): the lock a new contest entry's foreign key to the team
+   * takes anyway, taken up front so an entry holds the team before its contest, the one order
+   * (`architecture-rules.md` §5). A team's delete holds the row `FOR UPDATE` and then its
+   * contests', so the entry waits for it rather than holding a contest the delete needs. Many
+   * entries of one team share it. False when there is no such team: a delete it waited for
+   * committed first.
+   */
+  async squadForEntry(squadId: string): Promise<boolean> {
+    const rows = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "squads" WHERE id = ${squadId}::uuid FOR KEY SHARE`;
+    return rows.length > 0;
+  }
+
+  /**
+   * The rows of the teams with an entry in the contest, `FOR KEY SHARE`, in id order (#3547): the
+   * locks a settlement's finish rows take on their teams anyway, taken before it touches the
+   * contest, so it holds the teams before the contest as the one order puts them
+   * (`architecture-rules.md` §5). A team's delete holds its row `FOR UPDATE` and then its
+   * contests', so either the settlement waits for the delete, which takes the team's entries with
+   * it, or the delete waits for the settlement.
+   */
+  async squadsEnteredIn(contestId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT s.id FROM "squads" s WHERE s.id IN (SELECT e.squad_id FROM "contest_entries" e WHERE e.contest_id = ${contestId}::uuid) ORDER BY s.id FOR KEY SHARE OF s`;
   }
 
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */
@@ -134,6 +190,38 @@ export class RowLocks {
   async sportLeague(sportLeagueId: string): Promise<boolean> {
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR UPDATE`;
     return locked.length > 0;
+  }
+
+  /**
+   * The sport event's row, `FOR NO KEY UPDATE` (#3501): the lock of an override subject whose
+   * feed writer works one event at a time (a Game, a Game side, a field row). A root admin's
+   * override action and the feed's write step of that event each take it first, so they never
+   * interleave: the feed reads its standing overrides under it, in the transaction that writes.
+   * `NO KEY` leaves new rows under the event (a Game, a field row) free to be inserted meanwhile.
+   * False when there is no such event.
+   */
+  async sportEvent(sportEventId: string): Promise<boolean> {
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+    return locked.length > 0;
+  }
+
+  /**
+   * The sport league's row, `FOR NO KEY UPDATE`: an edit of the profiles its Clutch Card offer reads
+   * (#3520). It waits for a player-pick contest being created (`sportLeagueForClutchCardCreate`),
+   * and leaves events, cups and other rows pointing at the league free to be written. Taken before
+   * any Season, event, league, team or contest row (`architecture-rules.md` §5).
+   */
+  async sportLeagueForProfileEdit(sportLeagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The sport league's row, `FOR SHARE`: a player-pick contest being created reads the league's
+   * Clutch Card offer under it (#3520), so a profile edit waits until the contest is in. Two creates
+   * share it. Taken before the league's row the contest's plan cap locks (`architecture-rules.md` §5).
+   */
+  async sportLeagueForClutchCardCreate(sportLeagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR SHARE`;
   }
 
   /** The participant's row, `FOR UPDATE`; false when there is no such participant. */

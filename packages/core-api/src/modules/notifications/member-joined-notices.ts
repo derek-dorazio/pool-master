@@ -18,7 +18,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
+import { isActiveLeague, EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName, itemAt, onlyOne } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
@@ -40,7 +40,12 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /** The at-once emails a join sends, and the next day's job's handler (#2851). The sweep is `MemberJoinedNoticesSweep`. */
 export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
-  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'countActiveByLeagues'>;
+  /**
+   * `lockLeague` comes before each job's told read: the at-once job and the next day job each
+   * decide what to send from what the other sent, so whichever runs second waits for the first to
+   * commit and sees its email (#3526). Joins take the same lock.
+   */
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'countActiveByLeagues' | 'lockLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Each joiner's squad, by name. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
@@ -103,31 +108,33 @@ export class MemberJoinedNotices {
   constructor(private readonly deps: MemberJoinedNoticeDeps) {}
 
   /**
-   * Tells the league's commissioners of `membership`'s join at once, if it is one of the day's
-   * first three. The member has already joined, so a failure is logged rather than thrown.
+   * The LEAGUE_MEMBER_JOINED_EMAIL job (#3446): tells the league's commissioners of the joiner's
+   * join at once, if it is one of the day's first three and nobody was told of it yet. The join
+   * queued the job in its own transaction, so the member has joined; a failure throws, failing this
+   * job alone, and the runner tries it again. A league no longer active, a joiner who left again,
+   * a join past the day's first three or one told already leaves no row.
    */
-  async tellJoined(membership: LeagueMembership): Promise<void> {
-    try {
-      const league = await this.deps.leagues.findById(membership.leagueId);
-      if (!league?.isActive) return;
-      // The league's memberships say whether this join is one of the day's first three, and then
-      // name the members the email goes to, so they are read once (#1355).
-      const memberships = await this.deps.memberships.findByLeagues([league.id]);
-      const today = joinsOn(memberships, easternDateOf(membership.joinedAt));
-      const position = today.findIndex((join) => join.id === membership.id);
-      if (position < 0 || position >= AT_ONCE_PER_DAY) return;
-      const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
-      await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }, members);
-    } catch (error) {
-      this.failedAtOnce(membership, error);
-    }
-  }
-
-  private failedAtOnce(membership: LeagueMembership, error: unknown): void {
-    this.deps.logger?.error({
-      action: 'email.memberJoined.failed',
-      data: { leagueId: membership.leagueId, membershipId: membership.id, error: errorMessage(error) },
-    }, 'Failed to queue the new member joined email');
+  async tellJoined(leagueId: string, userId: string): Promise<BackgroundJobAnswer> {
+    const league = await this.deps.leagues.findById(leagueId);
+    if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
+    // Before the told read, so a next day job running at the same moment waits for this one (#3526).
+    await this.deps.memberships.lockLeague(league.id);
+    // The league's memberships say whether this join is one of the day's first three, and then
+    // name the members the email goes to, so they are read once (#1355).
+    const memberships = await this.deps.memberships.findByLeagues([league.id]);
+    const membership = memberships.find((join) => join.userId === userId);
+    if (membership === undefined) return DISCARD_BACKGROUND_JOB;
+    const today = joinsOn(memberships, easternDateOf(membership.joinedAt));
+    const position = today.findIndex((join) => join.id === membership.id);
+    if (position < 0 || position >= AT_ONCE_PER_DAY) return DISCARD_BACKGROUND_JOB;
+    const about = atOnceAbout(membership);
+    // A retry that comes after the day's next day email listed this join, as not told at once,
+    // tells nobody twice.
+    const nextDay = { kind: EmailSubjectKind.LEAGUE_DAY, leagueId: league.id, day: emailDay(easternDateOf(membership.joinedAt)) } as const;
+    if ((await this.deps.email.toldAbout('LEAGUE_MEMBER_JOINED', [about, nextDay])).some(Boolean)) return DISCARD_BACKGROUND_JOB;
+    const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
+    await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about }, members);
+    return { changedCount: 1, result: { joins: 1 } };
   }
 
   /**
@@ -138,11 +145,14 @@ export class MemberJoinedNotices {
    */
   async tellNextDay(leagueId: string, day: string): Promise<BackgroundJobAnswer> {
     try {
+      // Before the told read, so an at-once job running at the same moment waits for this one, or
+      // this one for it (#3526).
+      await this.deps.memberships.lockLeague(leagueId);
       const [league, memberships] = await Promise.all([
         this.deps.leagues.findById(leagueId),
         this.deps.memberships.findByLeagues([leagueId]),
       ]);
-      if (!league?.isActive) return DISCARD_BACKGROUND_JOB;
+      if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
       const due = (await untoldJoins(this.deps.email, [{ leagueId, joins: joinsOn(memberships, day) }], day)).at(0);
       if (due === undefined) return DISCARD_BACKGROUND_JOB;
       const notice: JoinNotice = { league, timing: MemberJoinedTiming.NEXT_DAY, joins: due.untold, about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay(day) } };
@@ -165,12 +175,17 @@ export class MemberJoinedNotices {
    */
   private async sendNotice(notice: JoinNotice, membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>): Promise<void> {
     const leagueId = notice.league.id;
-    const [counts, squads] = await Promise.all([
+    const [counts, squadNames] = await Promise.all([
       this.deps.memberships.countActiveByLeagues([leagueId]),
-      this.deps.squadMemberships.findByLeagueUsersWithSquadName(notice.joins.map((join) => ({ leagueId, userId: join.userId }))),
+      this.joinersSquadNames(leagueId, notice.joins),
     ]);
-    const squadNames = new Map(squads.map((squad) => [`${squad.leagueId}:${squad.userId}`, squad.squadName]));
     await this.send(notice, membersByLeague.get(leagueId) ?? [], counts.get(leagueId) ?? 0, squadNames);
+  }
+
+  private async joinersSquadNames(leagueId: string, joins: readonly LeagueMembership[]): Promise<ReadonlyMap<string, string>> {
+    const squads = await this.deps.squadMemberships.findByLeagueUsersWithSquadName(joins.map((join) => ({ leagueId, userId: join.userId })));
+    // One notice is one league's, so a joiner's team is found by who they are.
+    return new Map(squads.map((squad) => [squad.userId, squad.squadName]));
   }
 
   private async send(
@@ -182,7 +197,7 @@ export class MemberJoinedNotices {
     const names = new Map(members.map(({ user }) => [user.id, formatPersonName(user)]));
     const joined = joins.map((join): JoinedMember => ({
       name: names.get(join.userId) ?? '',
-      squadName: squadNames.get(`${league.id}:${join.userId}`) ?? null,
+      squadName: squadNames.get(join.userId) ?? null,
     }));
     const membersUrl = buildLeagueMembersAdminUrl(this.deps.appBaseUrl, league.leagueCode);
     // Every commissioner's email in one write (#3003): all are recorded or none is, so a failure

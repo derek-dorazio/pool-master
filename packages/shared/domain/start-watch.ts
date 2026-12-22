@@ -57,32 +57,38 @@ interface EarlierCoveredSlotTiming {
   endsAt: Date | null;
 }
 
-/** A slot with no posted start: its window start, and each covering contest's other covered slots. */
+/** A slot with no posted start, or one that is a day only: its window start, that day, and each covering contest's other covered slots. */
 export interface SlotWithoutStartFacts {
   /** The slot's published or tentative window start (DATE_WINDOW slots); null on every other slot. */
   windowStartsAt: Date | null;
+  /** The day its posted start names when that start is a day only (#3097), stored at 00:00 UTC; null when it has no start. */
+  dayOnlyStart: Date | null;
   /** Each contest open or live covering the slot: its covered slots played before it, in play order (`inPlayOrder`). */
   coveringContests: ReadonlyArray<{ earlierSlots: readonly EarlierCoveredSlotTiming[] }>;
 }
 
 /**
  * The moment a slot's missing start counts as missing, or null when nothing says it is due yet.
- * A slot dated by window is due at its window start. Otherwise it is due once it is a covering
- * contest's next slot: every slot that contest plays before it (cancelled ones aside) is COMPLETED,
- * there is at least one, and the next-start grace has passed since the latest of their ends. A
- * slot played after it never matters, dated or not, and a slot behind another still to play (an
- * undated round 3 behind an undated round 2) is not next. A contest that has completed nothing
- * before the slot says nothing: no date is guessed. The earliest moment over the contests wins.
+ * A slot whose start is a day only (#3097) is due once that day is inside the start watch horizon,
+ * so the finding is up two days before the day, as GAME_KICKOFF_MISSING is for a day-only Game.
+ * A slot dated by window is due at its window start (`windowStartsAt`). Otherwise it is due once it
+ * is a covering contest's next slot: every slot that contest plays before it (cancelled ones aside)
+ * is COMPLETED, there is at least one, and the next-start grace has passed since the latest of their
+ * ends. A slot played after it never matters, dated or not, and a slot behind another still to play
+ * (an undated round 3 behind an undated round 2) is not next. A contest that has completed nothing
+ * before the slot says nothing: no date is guessed. The earliest of these moments wins.
  */
 export function slotStartDueAt(slot: SlotWithoutStartFacts): Date | null {
-  if (slot.windowStartsAt !== null) return slot.windowStartsAt;
+  const byDay = slot.dayOnlyStart === null ? [] : [slot.dayOnlyStart.getTime() - START_WATCH_HORIZON_MS];
+  if (slot.windowStartsAt !== null) return new Date(Math.min(slot.windowStartsAt.getTime(), ...byDay));
   const dues = slot.coveringContests.flatMap(({ earlierSlots }) => {
     const played = earlierSlots.filter((earlier) => earlier.status !== SeasonSlotStatus.CANCELLED);
     if (played.length === 0 || played.some((earlier) => earlier.status !== SeasonSlotStatus.COMPLETED)) return [];
     const ends = played.flatMap((earlier) => (earlier.endsAt === null ? [] : [earlier.endsAt.getTime()]));
     return ends.length === 0 ? [] : [Math.max(...ends) + NEXT_START_GRACE_MS];
   });
-  return dues.length === 0 ? null : new Date(Math.min(...dues));
+  const all = [...byDay, ...dues];
+  return all.length === 0 ? null : new Date(Math.min(...all));
 }
 
 /** The Match statuses that have decided it, after which no Game of it is still to play. */
@@ -149,7 +155,7 @@ export function gameNotStartedAtKickoffHolds(game: GameNotStartedFacts, typicalG
   if (game.status !== MatchStatus.SCHEDULED || game.kickoff?.precision !== StartPrecision.DATE_TIME) return false;
   if (now.getTime() - game.kickoff.at.getTime() < START_GRACE_MS) return false;
   if (typicalGameMinutes === undefined) return true;
-  return gameOverdueExpectedEnd({ status: game.status, scheduledDate: game.kickoff.at }, typicalGameMinutes, now) === null;
+  return gameOverdueExpectedEnd({ status: game.status, latestStart: game.kickoff.at }, typicalGameMinutes, now) === null;
 }
 
 /** The finding kinds that say a start is missing or late, which a row of Upcoming starts shows (#3064, #3068). */

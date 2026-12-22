@@ -20,6 +20,7 @@ import {
   ProviderSyncFindingStatus,
   ProviderSyncRunStatus,
   Sport,
+  SportLeagueSetupCheckKey,
   StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
@@ -71,8 +72,12 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
-import { failedJob } from '../../support/failed-jobs';
+import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { failedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
+import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
+import { zSportLeagueSetupCheckListResponse } from '@poolmaster/contract/sdk/schemas';
+import { undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { SYNCED_PROVIDER_CODE, syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
@@ -307,6 +312,23 @@ async function seedSyncFindings(findings: number) {
 }
 
 /**
+ * `rows` sync findings (as `seedSyncFindings`) and, for each of their leagues, a rating job that
+ * failed for good and is open, and one a newer success of its league's rating did, which Findings
+ * leaves out: every failed job's subject is read with the newest success of it.
+ */
+async function seedFindingsRows(rows: number) {
+  const rootAdmin = await seedSyncFindings(rows);
+  const leagues = await getPrisma().providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT }, select: { sportLeagueId: true }, orderBy: { createdAt: 'desc' }, take: rows });
+  for (const { sportLeagueId } of leagues) {
+    const request = rateLeaguePlayersRequest(systemJobRequests(getAppPrisma()), sportLeagueId);
+    await failedJob(getAppPrisma(), request, JobErrorType.BAD_DATA, new Date(Date.now() - 2 * DAY));
+    await succeededJob(getAppPrisma(), request, new Date(Date.now() - DAY));
+    await failedJob(getAppPrisma(), request, JobErrorType.BAD_DATA);
+  }
+  return rootAdmin;
+}
+
+/**
  * A root admin and a golf tour synced from the PGA TOUR with `slots` name-matched tournament slots,
  * two patterns each, and the OPEN SLOT_NAME_UNMATCHED finding whose "link to existing" offers them.
  */
@@ -335,6 +357,41 @@ async function seedSlotNameChoices(slots: number) {
  * the Sports page reads (#1847): an upcoming event with a scheduled round, a draft its automatic
  * release held, a failed event list run and a completed field run.
  */
+/** A golf league for the setup checks read, switched on or not, with its events provider chosen. */
+async function setupCheckLeague(isActive: boolean) {
+  const prisma = getPrisma();
+  const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), sportId: (await golf()).id, name: `Setup Tour ${randomUUID().slice(0, 8)}`, isActive } });
+  return { sportLeagueId: sportLeague.id, mappingId: await syncLeagueTo(prisma, sportLeague.id, 'pga') };
+}
+
+/** A league not yet switched on with `seasons` Seasons the sync reads, each with a slot placed by its date window and not dated yet. */
+async function seedSetupCheckSeasons(seasons: number) {
+  const prisma = getPrisma();
+  const { sportLeagueId, mappingId } = await setupCheckLeague(false);
+  const first = new Date().getUTCFullYear();
+  const seasonIds = await syncSeasonsTo(prisma, sportLeagueId, mappingId, Array.from({ length: seasons }, (_, index) => first + index));
+  const slotIds = [];
+  for (const seasonId of seasonIds) slotIds.push(await undatedSyncedSlotIdIn(prisma, sportLeagueId, seasonId));
+  const definitions = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: slotIds } }, select: { sportLeagueCompetitionSlotId: true }, distinct: ['sportLeagueCompetitionSlotId'] });
+  await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
+    data: definitions.map(({ sportLeagueCompetitionSlotId }) => ({ sportLeagueId, sportLeagueCompetitionSlotId, sportLeagueProviderMappingId: mappingId, matchType: 'DATE_WINDOW' as const, providerValue: null })),
+  });
+  return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+}
+
+/** A switched-on league with `findings` open slot code findings needing action, one per code the feed sent. */
+async function seedSetupCheckFindings(findings: number) {
+  const { sportLeagueId } = await setupCheckLeague(true);
+  const at = new Date();
+  await getPrisma().providerSyncFinding.createMany({
+    data: Array.from({ length: findings }, () => ({
+      kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN,
+      sportLeagueId, providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerValue: randomUUID(), firstSeenAt: at, lastSeenAt: at, statusChangedAt: at,
+    })),
+  });
+  return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+}
+
 async function seedSportLeagueOverviews(leagues: number) {
   const prisma = getPrisma();
   const sport = await golf();
@@ -369,6 +426,8 @@ async function seedSportLeagueOverviews(leagues: number) {
         syncKind: 'EVENTS', syncRunId: failed.id, providerValue: randomUUID(), firstSeenAt: new Date(), lastSeenAt: new Date(), statusChangedAt: new Date(),
       },
     });
+    // Its rating job failed for good, a failure that needs a root admin, which Findings counts (#3309).
+    await failedJob(getAppPrisma(), rateLeaguePlayersRequest(systemJobRequests(getAppPrisma()), sportLeague.id), JobErrorType.BAD_DATA);
   }
   return { suffix, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
@@ -605,8 +664,8 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         // Every seeded league shows what was seeded for it, so a read that skipped one would show here.
         for (const row of rows) {
           expect(row.issues.map((issue) => [issue.type, issue.count])).toEqual([['FINDINGS', 1], ['SYNC', 1], ['RELEASE', 1]]);
-          // Its Issues number counts the overdue game and the failed sync, findings needing action, but not the held draft (#3303).
-          expect(row.issueCount).toBe(2);
+          // Its Issues number counts the overdue game, the failed sync and its rating job that failed for good, findings needing action, but not the held draft (#3303, #3309).
+          expect(row.issueCount).toBe(3);
           expect(row.season).not.toBeNull();
         }
         return rows.length;
@@ -795,16 +854,43 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET the count of findings needing action: the same statements for 2 leagues, each with an overdue game and a failed sync, as for 20 (#3308, #3303)', async () => {
+  it('GET every Findings row: the same statements for 2 sync findings and 2 open failed jobs, one a newer success did, as for 20 of each (#3309)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/ingestion/findings/',
+      seed: seedFindingsRows,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => okBody(response, zFindingsListResponse).rows.filter((row) => row.failedJob !== null).length,
+    });
+  });
+
+  it('GET the count of findings needing action: the same statements for 2 leagues, each with an overdue game, a failed sync and a failed job, as for 20 (#3308, #3303, #3309)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/ingestion/sync-findings/counts',
       seed: seedSportLeagueOverviews,
       call: ({ rootAdmin }) => get('/api/v1/ingestion/sync-findings/counts', rootAdmin),
       rowsShown: (response) => {
         const body = okBody(response, ProviderSyncFindingCountsResponseSchema);
-        expect(body.needsAction).toBe(body.sportLeagues.reduce((sum, league) => sum + league.count, 0));
+        expect(body.needsAction).toBe(body.sportLeagues.reduce((sum, league) => sum + league.count, 0) + body.withoutSportLeague);
         return body.sportLeagues.length;
       },
+    });
+  });
+
+  it('GET a sport league\'s setup checks before switch-on: the same statements for 2 Seasons, each with a slot needing dates, as for 20 (#3303)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/setup-checks',
+      seed: seedSetupCheckSeasons,
+      call: ({ sportLeagueId, rootAdmin }) => get(`/api/v1/sport-leagues/${sportLeagueId}/setup-checks`, rootAdmin),
+      rowsShown: (response) => okBody(response, zSportLeagueSetupCheckListResponse).checks.find((check) => check.key === SportLeagueSetupCheckKey.SLOTS_DATED)?.failingCount ?? 0,
+    });
+  });
+
+  it('GET a sport league\'s setup checks once switched on: the same statements for 2 open findings needing action as for 20, counted and the first read in two statements (#3303)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/sport-leagues/{sportLeagueId}/setup-checks',
+      seed: seedSetupCheckFindings,
+      call: ({ sportLeagueId, rootAdmin }) => get(`/api/v1/sport-leagues/${sportLeagueId}/setup-checks`, rootAdmin),
+      rowsShown: (response) => okBody(response, zSportLeagueSetupCheckListResponse).checks.find((check) => check.key === SportLeagueSetupCheckKey.SLOTS_MATCHED)?.failingCount ?? 0,
     });
   });
 

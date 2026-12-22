@@ -37,9 +37,9 @@ describe('an NCAA men\'s tournament as an event', () => {
       endDate: new Date('2026-04-07T01:20:00.000Z'),
       teams: ['251', '152', '150', '2561', '194', '2628', '57'],
       providerSlots: [
-        { place: post(1), startsAt: new Date('2026-03-17T23:40:00.000Z'), endsAt: new Date('2026-03-17T23:40:00.000Z') },
-        { place: post(2), startsAt: new Date('2026-03-19T16:15:00.000Z'), endsAt: new Date('2026-03-19T19:00:00.000Z') },
-        { place: post(7), startsAt: new Date('2026-04-07T01:20:00.000Z'), endsAt: new Date('2026-04-07T01:20:00.000Z') },
+        { place: post(1), startsAt: new Date('2026-03-17T23:40:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-03-17T23:40:00.000Z') },
+        { place: post(2), startsAt: new Date('2026-03-19T16:15:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-03-19T19:00:00.000Z') },
+        { place: post(7), startsAt: new Date('2026-04-07T01:20:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-04-07T01:20:00.000Z') },
       ],
     });
   });
@@ -150,9 +150,9 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
       endDate: new Date('2026-04-05T19:00:00.000Z'),
       teams: ['2390', '2569', '41', '2636', '150', '2655', '2579'],
       providerSlots: [
-        { place: post(0), startsAt: new Date('2026-03-18T23:00:00.000Z'), endsAt: new Date('2026-03-18T23:00:00.000Z') },
-        { place: post(1), startsAt: new Date('2026-03-20T19:00:00.000Z'), endsAt: new Date('2026-03-20T21:30:00.000Z') },
-        { place: post(6), startsAt: new Date('2026-04-05T19:00:00.000Z'), endsAt: new Date('2026-04-05T19:00:00.000Z') },
+        { place: post(0), startsAt: new Date('2026-03-18T23:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-03-18T23:00:00.000Z') },
+        { place: post(1), startsAt: new Date('2026-03-20T19:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-03-20T21:30:00.000Z') },
+        { place: post(6), startsAt: new Date('2026-04-05T19:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-04-05T19:00:00.000Z') },
       ],
     });
   });

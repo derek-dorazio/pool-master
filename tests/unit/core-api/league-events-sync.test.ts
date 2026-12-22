@@ -23,6 +23,7 @@ import {
   type ProviderDateSpan,
   SyncWriteDisposition,
   SyncWriteSubject,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
@@ -335,7 +336,7 @@ describe('LeagueEventsSync', () => {
 
   describe('a rating window\'s weeks (#2030, 26.4)', () => {
     const week = { weekNumber: 3, startsAt: new Date('2026-11-02T05:00:00Z'), endsAt: new Date('2026-11-09T05:00:00Z') };
-    const game: ProviderRegularSeasonGame = { providerGameId: '501', startsAt: new Date('2026-11-04T00:00:00Z'), completed: true, teams: ['10', '20'] };
+    const game: ProviderRegularSeasonGame = { providerGameId: '501', startsAt: new Date('2026-11-04T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['10', '20'] };
     const [EVENT_2, EVENT_3, EVENT_4] = [randomUUID(), randomUUID(), randomUUID()];
 
     it('reads only the newest named week of the current Season, adds its games to the Season\'s slate as regular-season plays, and names its slot to the import', async () => {
@@ -354,7 +355,7 @@ describe('LeagueEventsSync', () => {
       const [current, next] = importInputs(sportEvents);
       expect([...(current.ratingSlotIds ?? [])]).toEqual(['week-3']);
       expect(current.providerEvents.find((event) => event.externalId === '2026')?.providerSlots).toEqual([
-        { place: reg(), startsAt: game.startsAt, endsAt: game.startsAt, teams: ['10', '20'], gameIds: ['501'] },
+        { place: reg(), startsAt: game.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: game.startsAt, teams: ['10', '20'], gameIds: ['501'] },
       ]);
       expect(next.ratingSlotIds).toBeUndefined();
     });
@@ -480,7 +481,7 @@ describe('LeagueEventsSync', () => {
     describe('a Season\'s teams read from its regular season when its slate names none of them', () => {
       const lakers: ProviderParticipant = { providerCode: ProviderCode.BALLDONTLIE, externalId: '14', sport: Sport.BASKETBALL, name: 'Lakers', status: SportEventParticipantStatus.ACTIVE };
       const sonics: ProviderParticipant = { providerCode: ProviderCode.BALLDONTLIE, externalId: '41', sport: Sport.BASKETBALL, name: 'SuperSonics', status: SportEventParticipantStatus.ACTIVE };
-      const lakersGame: ProviderRegularSeasonGame = { providerGameId: 'g1', startsAt: new Date('2026-03-01T00:00:00Z'), completed: true, teams: ['14', '2'] };
+      const lakersGame: ProviderRegularSeasonGame = { providerGameId: 'g1', startsAt: new Date('2026-03-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['14', '2'] };
       const unsourced = (findings: ReturnType<typeof build>['findings']) => findings.raiseOfProvider.mock.calls
         .flatMap(([, found]) => found)
         .filter((found) => found.kind === ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED);
@@ -692,16 +693,16 @@ describe('LeagueEventsSync', () => {
         skipped: [],
         unmatched: [],
         placed: [
-          { place: reg(1), startsAt: at('2026-01-20T00:00:00Z'), endsAt: at('2026-01-25T00:00:00Z'), eventName: 'Early' },
-          { place: reg(2), startsAt: at('2026-03-01T00:00:00Z'), endsAt: at('2026-03-04T00:00:00Z'), eventName: 'Inside' },
-          { place: null, startsAt: at('2027-01-25T00:00:00Z'), endsAt: at('2027-02-03T00:00:00Z'), eventName: 'Late' },
-          { place: null, startsAt: at('2027-02-05T00:00:00Z'), endsAt: at('2027-02-06T00:00:00Z'), eventName: 'Late' },
+          { place: reg(1), startsAt: at('2026-01-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-01-25T00:00:00Z'), eventName: 'Early' },
+          { place: reg(2), startsAt: at('2026-03-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-03-04T00:00:00Z'), eventName: 'Inside' },
+          { place: null, startsAt: at('2027-01-25T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2027-02-03T00:00:00Z'), eventName: 'Late' },
+          { place: null, startsAt: at('2027-02-05T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2027-02-06T00:00:00Z'), eventName: 'Late' },
         ],
         unplaced: [
-          ...['2026-12-20T17:00:00Z', '2026-12-20T21:00:00Z', '2026-12-21T01:00:00Z'].map((kickoff) => ({ place: null, startsAt: at(kickoff), endsAt: at(kickoff), eventName: 'Bowls' })),
-          { place: null, startsAt: at('2026-12-22T01:00:00Z'), endsAt: at('2026-12-22T01:00:00Z'), eventName: 'More bowls' },
+          ...['2026-12-20T17:00:00Z', '2026-12-20T21:00:00Z', '2026-12-21T01:00:00Z'].map((kickoff) => ({ place: null, startsAt: at(kickoff), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(kickoff), eventName: 'Bowls' })),
+          { place: null, startsAt: at('2026-12-22T01:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2026-12-22T01:00:00Z'), eventName: 'More bowls' },
           // Last Season's bowl is not this Season's to report.
-          { place: null, startsAt: at('2025-12-20T17:00:00Z'), endsAt: at('2025-12-20T17:00:00Z'), eventName: 'Old bowls' },
+          { place: null, startsAt: at('2025-12-20T17:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at('2025-12-20T17:00:00Z'), eventName: 'Old bowls' },
         ],
         conflicted: [],
         slotsNeedingDates: null,
@@ -1150,7 +1151,7 @@ describe('LeagueEventsSync', () => {
         errorCount: 0,
       });
       // Each event it wrote is a change row (#3283); the Seasons' details keep only what was left alone.
-      const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { seasons: Array<{ sportLeagueSeasonId: string; season: string; skipped: unknown[] }>; writeDiagnostics: { rows: Array<{ disposition: string; entityType: string; name?: string; before?: unknown; after?: unknown }> } };
+      const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { seasons: Array<{ sportLeagueSeasonId: string; season: string; skipped: unknown[] }>; writeDiagnostics: { rows: Array<{ disposition: string; entityType: string; name?: string; before?: unknown; after?: unknown }> } };
       expect(details.seasons.map((season) => [season.sportLeagueSeasonId, season.season, season.skipped.length])).toEqual([[own.current.id, '2026', 1], [own.next.id, '2027', 1]]);
       expect(details.writeDiagnostics.rows.map(({ disposition, entityType, name }) => [disposition, entityType, name])).toEqual([
         [SyncWriteDisposition.CREATED, SyncWriteSubject.SPORT_EVENT, `Open ${own.current.id}`],
@@ -1200,7 +1201,7 @@ describe('LeagueEventsSync', () => {
       await queueScheduled();
       await runner.drain();
 
-      const inProgress = syncRuns.update.mock.calls.filter(([, update]) => update.move.to === ProviderSyncRunStatus.IN_PROGRESS);
+      const inProgress = syncRuns.move.mock.calls.filter(([, update]) => update.move.to === ProviderSyncRunStatus.IN_PROGRESS);
       expect(inProgress.map(([, update]) => [update.stats['seasonsDone'], update.stats['seasonCount'], update.changedCount])).toEqual([[1, 2, null], [2, 2, null]]);
     });
 
@@ -1216,7 +1217,7 @@ describe('LeagueEventsSync', () => {
 
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: expect.stringContaining('PROVIDER_LEAGUE_REFUSED') });
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED });
-      expect(syncRuns.update.mock.calls.at(-1)?.[1].details).toMatchObject({
+      expect(syncRuns.move.mock.calls.at(-1)?.[1].details).toMatchObject({
         failurePayload: { error: { code: 'PROVIDER_LEAGUE_REFUSED', message: 'Your plan does not include the PGA TOUR.' } },
       });
       expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.leagueSync.failed' }), expect.any(String));

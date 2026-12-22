@@ -177,6 +177,16 @@ enum PrismaSquadMembershipStatus {
   INACTIVE
 }
 
+enum PrismaSquadStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum PrismaLeagueStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum PrismaLeagueInviteType {
   EMAIL
   LINK
@@ -279,6 +289,7 @@ enum PrismaBackgroundJobType {
   CHECK_CHAMPIONSHIP_YEAR
   LEAGUE_PLAN_PREVIEW_ENDING_EMAILS
   LEAGUE_MEMBER_JOINED_EMAILS
+  LEAGUE_MEMBER_JOINED_EMAIL
   LEAGUE_COMMISSIONER_NOTICES
   SPORT_EVENT_LIVE_STANDINGS
   CONTEST_LIVE_STANDINGS
@@ -293,6 +304,17 @@ enum PrismaBackgroundJobStatus {
   RUNNING
   SUCCEEDED
   FAILED
+  CLOSED
+}
+
+/// What a failed job's work is about (#3309): BackgroundJobSubjectKind.
+enum PrismaBackgroundJobSubjectKind {
+  CONTEST
+  SEASON_SLOT
+  SPORT_EVENT
+  SPORT_LEAGUE
+  GAME
+  CUP
 }
 
 /// What one system email is about (#2418): EmailSubjectKind.
@@ -1007,6 +1029,7 @@ model User {
   leaguePlanRenewalChanges LeaguePlanRenewalChange[]          @relation("LeaguePlanRenewalChangedBy")
   leaguePayments           LeaguePayment[]                    @relation("LeaguePaymentPayer")
   startedBackgroundJobs    BackgroundJob[]                    @relation("BackgroundJobStartedBy")
+  closedBackgroundJobs     BackgroundJob[]                    @relation("BackgroundJobClosedBy")
   syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
   adminOverridesEntered    AdminOverride[]                    @relation("AdminOverrideEnteredBy")
   providerDocumentsLoaded  ProviderDocument[]                 @relation("ProviderDocumentLoadedBy")
@@ -1128,9 +1151,12 @@ model League {
   name                            String
   /// Source: MEMBER (commissioner). Write: UPDATED.
   description                     String?
-  /// False once a commissioner inactivates it, the step before a permanent delete.
+  /// INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent
+  /// delete; ACTIVE again when one activates it. Only an INACTIVE league is deleted, which the
+  /// delete checks behind the league's row lock (#3024). Moves: `LEAGUE_STATUS_MOVES`, written only
+  /// by `PrismaLeagueRepository`.
   /// Source: MEMBER (commissioner) | ADMIN. Write: UPDATED.
-  isActive                        Boolean                   @default(true) @map("is_active")
+  status                          PrismaLeagueStatus        @default(ACTIVE)
   /// Source: MEMBER (commissioner). Write: UPDATED.
   iconKey                         PrismaLeagueIconKey       @default(TROPHY) @map("icon_key")
   /// The points profile every open cup and the open championship year score with (#2035): a
@@ -1402,8 +1428,13 @@ model Squad {
   name      String             @db.Citext
   /// Source: MEMBER (an owner or a commissioner). Write: UPDATED.
   iconKey   PrismaSquadIconKey @default(CAPTAIN_SMILE_FIELD) @map("icon_key")
-  /// Source: MEMBER (commissioner inactivates it). Write: UPDATED.
-  isActive  Boolean            @default(true) @map("is_active")
+  /// INACTIVE once its last owner leaves or a commissioner inactivates it; ACTIVE again when an
+  /// owner is seated. An active seat is only ever on an active team: every write to a team's seats
+  /// or its status takes the team's row lock first (#3024). An active team with no owner is legal
+  /// while it is handed on (`replaceOwner`). Moves: `SQUAD_STATUS_MOVES`, written only by
+  /// `PrismaSquadRepository`.
+  /// Source: SYSTEM (follows its seats) | MEMBER (commissioner inactivates it). Write: UPDATED.
+  status    PrismaSquadStatus  @default(ACTIVE)
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -1419,7 +1450,7 @@ model Squad {
   @@unique([leagueId, name])
   // The key a row naming a squad of its league points at (#2335): a contest squad finish.
   @@unique([id, leagueId])
-  @@index([leagueId, isActive])
+  @@index([leagueId, status])
   @@index([createdBy])
   @@map("squads")
 }
@@ -2607,6 +2638,8 @@ model SportLeague {
   /// there. Reference data, set by the migration that seeds the league.
   /// Source: MIGRATION. Write: ONCE.
   timeZone                    String                 @map("time_zone") @db.VarChar(64)
+  /// A root admin's switch, not a lifecycle: nothing else moves it and nothing follows a move
+  /// (#3024). Written only by `SportLeagueRepository.setActive`.
   /// Source: MIGRATION | ADMIN (league settings). Write: UPDATED.
   isActive                    Boolean                @default(true) @map("is_active")
   /// The tier profile a new event of the sport league is tiered with (#1844): how many tiers it
@@ -3876,7 +3909,8 @@ model EventPage {
   /// Play's Coming up row). Lower comes first.
   /// Source: MIGRATION. Write: ONCE.
   displayOrder                 Int      @map("display_order")
-  /// False retires the page: its URL redirects to `redirectToPageId`, or says it has moved.
+  /// False retires the page: its URL redirects to `redirectToPageId`, or says it has moved. Set by
+  /// its migration; no route writes it (#3024).
   /// Source: MIGRATION. Write: ONCE.
   isActive                     Boolean  @default(true) @map("is_active")
   /// The page a retired page's URL now goes to; null when it has no successor.
@@ -6818,6 +6852,13 @@ model SportLeagueSeasonCompetitionSlot {
   /// events sync dates it from the provider's games for it.
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
+  /// How precise `startsAt` is (#3097): DATE_TIME for a time of day; DATE when the start it was
+  /// copied from is a day only (stored at 00:00 UTC of that day). A day-only start is a missing time
+  /// (Derek 12-22, #3260): START_TIME_MISSING flags it once its day is inside the start watch
+  /// horizon, the slot locks by its sports league's day-only fallback, and the day alone never
+  /// starts the slot (`hasSeasonSlotStarted`). Set exactly when `startsAt` is (database check).
+  /// Source: COMPUTED (with `startsAt`: its earliest Game's kickoff precision, or the feed's for its games) | ADMIN (a test slot's dates are DATE_TIME). Write: SYNCED.
+  startsAtPrecision              PrismaStartPrecision?   @map("starts_at_precision")
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// When entries and picks on the slot close (#3077, epic #3074): Poolmaster's lock, apart from
@@ -6911,6 +6952,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
   /// The go-live, draft and draw sweeps' slots whose lock has passed (#3078).
   @@index([locksAt], map: "sport_league_season_competition_slots_locks_at_idx")
+  @@index([startsAtPrecision, startsAt], map: "sport_league_season_competition_slots_precision_starts_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 
@@ -7329,9 +7371,14 @@ model ProviderSyncRun {
   /// The SYNC_FAILED findings that name this run as their latest failure (#2092).
   failedFindings ProviderSyncFinding[]
 
+  /// The runs in a time window: each provider's finished and failed counts since a moment
+  /// (countFinishedByProvider), and the retention sweeps' batches of runs older than the cut-off.
+  /// No read leads with the status: the (status, created at) index served only the deleted
+  /// sync-runs list's filter, and was dropped (#3002).
   @@index([createdAt(sort: Desc)])
+  /// The provider foreign key's index: deleting a provider checks it has no runs (Restrict). No
+  /// app read leads with the provider since the sync-runs list was deleted (#3002).
   @@index([providerId, createdAt(sort: Desc)])
-  @@index([status, createdAt(sort: Desc)])
   @@index([backgroundJobId])
   /// The Sports page's latest finished run of each sync kind per sport league (#1847).
   @@index([sportLeagueId, kind, createdAt(sort: Desc)])
@@ -7418,8 +7465,10 @@ model AdminOverride {
   createdAt                            DateTime                        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                            DateTime                        @updatedAt @map("updated_at") @db.Timestamptz
 
-  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
-  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Cascade, map: "admin_overrides_side_result_fkey")
+  /// Restrict (#3500): a bracket reload keeps a match whose Game or side result an override holds, and a deliberate delete removes the overrides first.
+  game       SportEventRoundMatchGame?           @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Restrict)
+  /// Restrict (#3500), as `game`.
+  sideResult SportEventRoundMatchGameSideResult? @relation(fields: [sportEventRoundMatchGameSideResultId], references: [id], onDelete: Restrict, map: "admin_overrides_side_result_fkey")
   /// Restrict (#3499): a writer keeps a field row a standing override holds, and a deliberate delete removes the row's overrides first.
   fieldRow   SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   enteredBy  User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
@@ -7626,6 +7675,17 @@ model BackgroundJob {
   /// the job waits to be retried) queues a fresh job.
   /// Source: SYSTEM (the handler that queues it; cleared on claim). Write: UPDATED.
   dedupeKey       String?                   @unique @map("dedupe_key") @db.VarChar(200)
+  /// What the job's work is about (#3309), from its typed payload through its type's definition
+  /// (`BACKGROUND_JOB_SUBJECTS`), never from its dedupe key: a failed job of a type whose failure a
+  /// newer success of its subject replaces leaves Findings once a newer job of the same type and
+  /// subject succeeds. Null for a type whose failure nothing replaces, or that its next run replaces.
+  /// Set with `subjectId` or not at all (a CHECK constraint).
+  /// Source: SYSTEM (the queue, from the payload). Write: ONCE.
+  subjectKind     PrismaBackgroundJobSubjectKind? @map("subject_kind")
+  /// The id of the thing `subjectKind` names. No foreign key: a job outlives what it was about, as
+  /// its scope columns do.
+  /// Source: SYSTEM (the queue, from the payload). Write: ONCE.
+  subjectId       String?                   @map("subject_id") @db.Uuid
   /// The job's scope (#1819), set from its payload when queued (`BACKGROUND_JOB_SCOPES`), so
   /// Activity filters by sport league and event on indexed columns. A job on an event carries the
   /// event; its league is read through the event.
@@ -7656,8 +7716,15 @@ model BackgroundJob {
   createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz
   /// Source: SYSTEM (the job runner). Write: ONCE.
   completedAt     DateTime?                 @map("completed_at") @db.Timestamptz
+  /// When a root admin closed it from FAILED without running it again (#3309); null unless CLOSED.
+  /// Source: ADMIN (the close on Findings or Activity). Write: ONCE.
+  closedAt        DateTime?                 @map("closed_at") @db.Timestamptz
+  /// The root admin who closed it (#3309). Null unless CLOSED, and once they are deleted.
+  /// Source: FK (User). Write: ONCE.
+  closedByUserId  String?                   @map("closed_by_user_id") @db.Uuid
 
   startedBy User? @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
+  closedBy  User? @relation("BackgroundJobClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
 
   @@index([status, runAt])
   @@index([status, leaseUntil])
@@ -7666,6 +7733,9 @@ model BackgroundJob {
   @@index([sportLeagueId, createdAt(sort: Desc)])
   @@index([sportEventId, createdAt(sort: Desc)])
   @@index([startedByUserId])
+  @@index([closedByUserId])
+  /// Findings' newer-success check (#3309): the SUCCEEDED jobs of a failed job's type and subject.
+  @@index([subjectKind, subjectId, type, status])
   @@map("background_jobs")
 }
 

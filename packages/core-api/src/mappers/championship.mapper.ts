@@ -27,7 +27,7 @@ export function toChampionshipStandingRowDto(row: ChampionshipStandingView): Cha
     squadId: row.squad.id,
     squadName: row.squad.name,
     squadIconKey: row.squad.iconKey,
-    squadIsActive: row.squad.isActive,
+    squadStatus: row.squad.status,
     position: row.position,
     tied: row.tied,
     displayPosition: row.displayPosition,

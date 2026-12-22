@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, GameSideStatus, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -78,6 +78,12 @@ export interface AdminOverrideFactPolicy<Value> {
    * fact's standing overrides. Each sync kind reads its own provider, so a fact names exactly one.
    */
   syncKind: ProviderSyncKind;
+  /**
+   * The scope the fact's feed writer works in (#3501): its lock is the one a root admin's action
+   * on the fact and that writer's write step both take, and the scope the writer reads the fact's
+   * standing overrides in, under that lock.
+   */
+  lockScope: AdminOverrideLockScope;
   /** Whether the value is a full one: a feed's value that is less (a day with no time) leaves a fill standing. */
   isFull(value: Value): boolean;
   /** The one equality: the feed's value against the stored one, and against the one an admin kept theirs over. */
@@ -115,6 +121,7 @@ const kickoff: AdminOverrideFactPolicy<StartWithPrecision> = {
   policy: AdminOverridePolicy.FILL,
   // The event sync writes a Game's kickoff with its schedule.
   syncKind: ProviderSyncKind.EVENTS,
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
   isFull: (value) => value.precision === StartPrecision.DATE_TIME,
   // The same instant at another precision is another value: a day is not that day's midnight kickoff.
   equal: (a, b) => a.at.getTime() === b.at.getTime() && a.precision === b.precision,
@@ -126,6 +133,7 @@ const periodScores: AdminOverrideFactPolicy<readonly SidePeriodScore[]> = {
   policy: AdminOverridePolicy.CORRECT,
   // The score sync writes a side's period scores.
   syncKind: ProviderSyncKind.SCORES,
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
   isFull: (value) => value.length > 0,
   // The whole set agrees or it does not: the same periods, each with the same points.
   equal: (a, b) => JSON.stringify(canonicalPeriods(a)) === JSON.stringify(canonicalPeriods(b)),
@@ -137,6 +145,7 @@ const sideScore: AdminOverrideFactPolicy<SideFinalScore> = {
   policy: AdminOverridePolicy.CORRECT,
   // The score sync writes a side's score in each Game, and a single game's final through its result.
   syncKind: ProviderSyncKind.SCORES,
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
   // Any score the feed states is the whole value.
   isFull: () => true,
   // The same score with the same shoot-out: a final with kicks is another value than one without.
@@ -157,6 +166,7 @@ const strokePlayRound: AdminOverrideFactPolicy<StrokePlayRound> = {
   policy: AdminOverridePolicy.CORRECT,
   // The score sync writes each competitor's rounds of a FIELD event.
   syncKind: ProviderSyncKind.SCORES,
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
   // A round still being played is less than the whole round: a fill stands until the feed's round has ended.
   isFull: (value) => value.status !== null,
   equal: (a, b) => a.strokes === b.strokes && a.scoreToPar === b.scoreToPar && a.thru === b.thru && a.status === b.status,
@@ -172,6 +182,7 @@ function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): Adm
   return {
     policy: AdminOverridePolicy.FILL,
     syncKind: ProviderSyncKind.FIELD,
+    lockScope: AdminOverrideLockScope.SPORT_EVENT,
     isFull: () => true,
     equal: (a, b) => a === b,
     toStored: (value) => value,
@@ -183,6 +194,7 @@ function fieldRowNumber(fact: AdminOverrideFact, schema: z.ZodType<number>): Adm
 const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
   policy: AdminOverridePolicy.CORRECT,
   syncKind: ProviderSyncKind.FIELD,
+  lockScope: AdminOverrideLockScope.SPORT_EVENT,
   isFull: () => true,
   equal: (a, b) => a === b,
   toStored: (value) => value,

@@ -6,7 +6,7 @@
  * Rounds is the league's session type mappings to say (`sessionRounds`), never this file's.
  */
 
-import { GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, type ProviderSession, ProviderCode } from '@poolmaster/shared/domain';
+import { GameSideStatus, ProviderEventIdKind, vendorPlace, type Sport, type ProviderSession, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import type { RaceRunnerUpdate, RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState } from './competition-status';
@@ -43,7 +43,7 @@ export function toF1Event(sport: Sport, event: F1Event & { start_date: string },
     startDate,
     endDate,
     // Once the weekend is under way the grid cannot change.
-    providerSlots: [{ place: vendorPlace(externalId), startsAt: startDate, endsAt: endDate }],
+    providerSlots: [{ place: vendorPlace(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }],
     sessions: sessions.map(toProviderSession),
   };
 }

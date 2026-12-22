@@ -5,6 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
+import { SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
@@ -60,7 +61,9 @@ export async function addSeasonSyncedFrom(run: SeasonRun, urlSegment: string, pr
     path: { sportLeagueId: league.id },
     body: { name: `Season suite ${String(year)}`, championshipYear: year, startsAt: `${String(year)}-01-01T00:00:00Z`, endsAt: `${String(year)}-12-31T00:00:00Z`, providerSeasonId: String(year) },
   }), `Add ${league.name}'s ${String(year)} Season`);
-  await moveSeasonToNow(sportLeagueSeasonId, new Date(Date.now() - DAY_MS), new Date(Date.now() + 30 * DAY_MS));
+  // Two days back, so a day-only start a row brings forward to yesterday (stored at 00:00 UTC of
+  // that day) is still inside the Season.
+  await moveSeasonToNow(sportLeagueSeasonId, new Date(Date.now() - 2 * DAY_MS), new Date(Date.now() + 30 * DAY_MS));
   // The nightly recompute makes it the league's current Season, whose team list the events sync reads.
   await run.whileStopped(runCurrentSeasonRecompute);
 
@@ -254,7 +257,7 @@ export async function seasonCast(run: SeasonRun, label: string): Promise<readonl
 /** A member's active team in a league, made if they have none yet. */
 async function teamIn(person: { client: Client; userId: string }, leagueId: string, key: string): Promise<string> {
   const own = async () => (await must(listLeagueSquads({ client: person.client, path: { id: leagueId } }), 'List the teams')).squads
-    .find((squad) => squad.isActive && squad.members.some((member) => member.userId === person.userId));
+    .find((squad) => squad.status === SquadStatus.ACTIVE && squad.members.some((member) => member.userId === person.userId));
   let squad = await own();
   if (!squad) {
     await must(createLeagueSquad({ client: person.client, path: { id: leagueId }, body: { name: `Team ${key}` } }), `${key} makes a team`);

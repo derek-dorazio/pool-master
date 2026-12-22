@@ -187,8 +187,8 @@ function fakes() {
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
       listBracket: fn([]),
-      loadBracket: fn([]),
-      loadTestBracket: fn([]),
+      loadBracket: fn({ matches: [], kept: [] }),
+      loadTestBracket: fn({ matches: [], kept: [] }),
       updateMatch: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn([]),

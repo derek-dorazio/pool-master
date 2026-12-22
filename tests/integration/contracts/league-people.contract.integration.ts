@@ -15,7 +15,7 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   InvitationStatus,
   InviteType,
   LeagueIconKey,
@@ -23,6 +23,7 @@ import {
   LeaguePlan,
   LeagueRole,
   SquadMembershipStatus,
+  SquadStatus,
   SquadOwnerInvitationStatus,
   TeamIconKey,
   type League,
@@ -41,7 +42,7 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { takenKeyOf, UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+import { cleanupTestData, eachCallAsWriteRoute, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, leagueMembershipCache } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { expectDefined } from '../../support/expect-defined';
 import { rowLocksOver } from '../../support/lock-code';
@@ -82,16 +83,17 @@ function user(w: LeaguePeople, name: Partial<Pick<User, 'firstName' | 'lastName'
   });
 }
 
-function league(w: LeaguePeople, overrides: Partial<Pick<League, 'name' | 'isActive'>> = {}): Promise<League> {
+/** Creates the league ACTIVE, as every league is created; `status: INACTIVE` then inactivates it through the repository's own move. */
+async function league(w: LeaguePeople, { status, ...overrides }: Partial<Pick<League, 'name' | 'status'>> = {}): Promise<League> {
   const suffix = tag();
-  return w.leagues.create({
+  const created = await w.leagues.create({
     leagueCode: `CT${suffix.toUpperCase()}`,
     name: `Contract League ${suffix}`,
-    isActive: true,
     iconKey: LeagueIconKey.GOLF_FLAG,
     cupName: `Contract Cup ${suffix}`,
     ...overrides,
   });
+  return status === LeagueStatus.INACTIVE ? expectDefined(await w.leagues.inactivate(created.id)) : created;
 }
 
 /** Joins the member ACTIVE, as every membership is created; `status: INACTIVE` then removes them through the repository's own move. */
@@ -100,14 +102,18 @@ async function join(w: LeaguePeople, inLeague: League, who: User, { status, ...o
   return status === LeagueMembershipStatus.INACTIVE ? expectDefined(await w.memberships.inactivate(created.id), 'removed membership') : created;
 }
 
-function squad(w: LeaguePeople, inLeague: League, owner: User, overrides: Partial<Pick<Squad, 'name' | 'isActive'>> = {}): Promise<Squad> {
-  return w.squads.create({ leagueId: inLeague.id, createdBy: owner.id, name: `Squad ${tag()}`, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true, ...overrides });
+/** Creates the squad ACTIVE, as every squad is created; `status: INACTIVE` then ends it, ownerless, through the repository's own move. */
+async function squad(w: LeaguePeople, inLeague: League, owner: User, { status, ...overrides }: Partial<Pick<Squad, 'name' | 'status'>> = {}): Promise<Squad> {
+  const created = await w.squads.create({ leagueId: inLeague.id, createdBy: owner.id, name: `Squad ${tag()}`, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, ...overrides });
+  if (status !== SquadStatus.INACTIVE) return created;
+  expect(await w.squads.inactivateIfOwnerless(created.id)).toBe(true);
+  return expectDefined(await w.squads.findById(created.id), 'inactive squad');
 }
 
 /** Seats the owner ACTIVE, as every seat is created; `status: INACTIVE` then ends it through the repository's own move. */
 async function seat(w: LeaguePeople, onSquad: Squad, who: User, { status, ...overrides }: { status?: SquadMembershipStatus; joinedAt?: Date } = {}) {
-  const created = await w.squadMemberships.create({ squadId: onSquad.id, leagueId: onSquad.leagueId, userId: who.id, joinedAt: JOINED, ...overrides });
-  return status === SquadMembershipStatus.INACTIVE ? expectDefined(await w.squadMemberships.inactivate(created.id), 'ended seat') : created;
+  const { seat: created } = await w.squadMemberships.create({ squadId: onSquad.id, leagueId: onSquad.leagueId, userId: who.id, joinedAt: JOINED, ...overrides });
+  return status === SquadMembershipStatus.INACTIVE ? expectDefined((await w.squadMemberships.inactivate(created)).seat, 'ended seat') : created;
 }
 
 /** Creates the invitation PENDING; `status: ACCEPTED` then takes its one use through the repository, and REVOKED revokes it. */
@@ -142,8 +148,9 @@ export function postgresLeaguePeople(): LeaguePeople {
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
     memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
-    squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
+    // Their writes take the team's row lock, which holds only inside a unit of work (#3024).
+    squads: eachCallAsWriteRoute(new PrismaSquadRepository(prisma, rowLocksOver(prisma)), ['activate', 'inactivateIfOwnerless', 'deleteSquadCascade']),
+    squadMemberships: eachCallAsWriteRoute(new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)), ['create', 'reactivate', 'reseat', 'inactivate']),
     leagueInvitations: new PrismaLeagueInvitationRepository(prisma),
     ownerInvitations: new PrismaSquadOwnerInvitationRepository(prisma),
     setPlan: async (leagueId, plan, planRenewsAt) => {
@@ -272,18 +279,32 @@ describeRepositoryContract<LeaguePeople>(
         const w = world();
         const mine = await league(w);
         const other = await league(w);
-        expect((await w.leagues.inactivate(mine.id)).isActive).toBe(false);
-        expect((await w.leagues.findById(other.id))?.isActive).toBe(true);
+        expect((await w.leagues.inactivate(mine.id))?.status).toBe(LeagueStatus.INACTIVE);
+        expect((await w.leagues.findById(other.id))?.status).toBe(LeagueStatus.ACTIVE);
+      });
+
+      it('answers null and writes nothing for a league that is already inactive', async () => {
+        const w = world();
+        const mine = await league(w, { status: LeagueStatus.INACTIVE });
+        await expect(w.leagues.inactivate(mine.id)).resolves.toBeNull();
+        expect((await w.leagues.findById(mine.id))?.status).toBe(LeagueStatus.INACTIVE);
       });
     });
 
     describe('LeagueRepository.activate', () => {
       it('makes that inactive league active again only', async () => {
         const w = world();
-        const mine = await league(w, { isActive: false });
-        const other = await league(w, { isActive: false });
-        expect((await w.leagues.activate(mine.id)).isActive).toBe(true);
-        expect((await w.leagues.findById(other.id))?.isActive).toBe(false);
+        const mine = await league(w, { status: LeagueStatus.INACTIVE });
+        const other = await league(w, { status: LeagueStatus.INACTIVE });
+        expect((await w.leagues.activate(mine.id))?.status).toBe(LeagueStatus.ACTIVE);
+        expect((await w.leagues.findById(other.id))?.status).toBe(LeagueStatus.INACTIVE);
+      });
+
+      it('answers null and writes nothing for a league that is already active', async () => {
+        const w = world();
+        const mine = await league(w);
+        await expect(w.leagues.activate(mine.id)).resolves.toBeNull();
+        expect((await w.leagues.findById(mine.id))?.status).toBe(LeagueStatus.ACTIVE);
       });
     });
 
@@ -339,7 +360,7 @@ describeRepositoryContract<LeaguePeople>(
         const late = await league(w);
         const soon = await league(w);
         const free = await league(w);
-        const closed = await league(w, { isActive: false });
+        const closed = await league(w, { status: LeagueStatus.INACTIVE });
         const outside = await league(w);
         await w.setPlan(late.id, LeaguePlan.PRO, day(8));
         await w.setPlan(soon.id, LeaguePlan.PREMIUM, day(6));
@@ -358,7 +379,7 @@ describeRepositoryContract<LeaguePeople>(
 
       it('[one-ended] answers true once a paid league\'s renewal has passed, active or not', async () => {
         const w = world();
-        const ended = await league(w, { isActive: false });
+        const ended = await league(w, { status: LeagueStatus.INACTIVE });
         await w.setPlan(ended.id, LeaguePlan.PRO, new Date('1970-06-01T00:00:00.000Z'));
         await expect(w.leagues.hasEndedPlans(at)).resolves.toBe(true);
         await w.setPlan(ended.id, LeaguePlan.FREE, new Date('1970-06-01T00:00:00.000Z'));
@@ -522,7 +543,7 @@ describeRepositoryContract<LeaguePeople>(
         const owner = await user(w);
         const first = await squad(w, home, owner);
         await tick();
-        const retired = await squad(w, home, owner, { isActive: false });
+        const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
         await tick();
         const second = await squad(w, home, owner);
         await squad(w, await league(w), owner);
@@ -560,7 +581,7 @@ describeRepositoryContract<LeaguePeople>(
         await join(w, home, owner);
         const first = await squad(w, home, owner);
         await tick();
-        const retired = await squad(w, home, owner, { isActive: false });
+        const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
         await seat(w, first, owner);
         await squad(w, await league(w), owner);
         const details = await w.squads.findDetailsByLeague(home.id);
@@ -568,16 +589,41 @@ describeRepositoryContract<LeaguePeople>(
       });
     });
 
-    describe('SquadRepository.inactivate', () => {
-      it('makes that squad inactive only, keeping its name', async () => {
+    describe('SquadRepository.inactivateIfOwnerless', () => {
+      it('[leaves-others] makes that ownerless active squad inactive only, keeping its name (PrismaSquadRepository.moveStatus)', async () => {
         const w = world();
         const home = await league(w);
         const owner = await user(w);
         const mine = await squad(w, home, owner);
         const other = await squad(w, home, owner);
-        const updated = await w.squads.inactivate(mine.id);
-        expect([updated.isActive, updated.name]).toEqual([false, mine.name]);
-        expect((await w.squads.findById(other.id))?.isActive).toBe(true);
+        expect(await w.squads.inactivateIfOwnerless(mine.id)).toBe(true);
+        expect(await w.squads.findById(mine.id)).toMatchObject({ status: SquadStatus.INACTIVE, name: mine.name });
+        expect((await w.squads.findById(other.id))?.status).toBe(SquadStatus.ACTIVE);
+      });
+
+      it('keeps a squad with an active seat active, and answers false', async () => {
+        const w = world();
+        const home = await league(w);
+        const owner = await user(w);
+        const mine = await squad(w, home, owner);
+        await seat(w, mine, owner);
+        expect(await w.squads.inactivateIfOwnerless(mine.id)).toBe(false);
+        expect((await w.squads.findById(mine.id))?.status).toBe(SquadStatus.ACTIVE);
+      });
+
+      it('inactivates a squad whose only seats are inactive', async () => {
+        const w = world();
+        const home = await league(w);
+        const owner = await user(w);
+        const mine = await squad(w, home, owner);
+        await seat(w, mine, owner, { status: SquadMembershipStatus.INACTIVE });
+        expect(await w.squads.inactivateIfOwnerless(mine.id)).toBe(true);
+      });
+
+      it('answers false for a squad already inactive', async () => {
+        const w = world();
+        const mine = await squad(w, await league(w), await user(w), { status: SquadStatus.INACTIVE });
+        expect(await w.squads.inactivateIfOwnerless(mine.id)).toBe(false);
       });
     });
 
@@ -587,7 +633,7 @@ describeRepositoryContract<LeaguePeople>(
         const home = await league(w);
         const away = await league(w);
         const owner = await user(w);
-        const retired = await squad(w, home, owner, { isActive: false });
+        const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
 
         const refused: unknown = await squad(w, home, owner, { name: retired.name }).catch((error: unknown) => error);
 
@@ -624,7 +670,7 @@ describeRepositoryContract<LeaguePeople>(
         const home = await league(w);
         const owner = await user(w);
         const mine = await squad(w, home, owner);
-        const retired = await squad(w, home, owner, { isActive: false });
+        const retired = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
 
         const refused: unknown = await w.squads.editDetails(mine.id, { name: retired.name }).catch((error: unknown) => error);
 
@@ -651,10 +697,25 @@ describeRepositoryContract<LeaguePeople>(
         const w = world();
         const home = await league(w);
         const owner = await user(w);
-        const mine = await squad(w, home, owner, { isActive: false });
-        const other = await squad(w, home, owner, { isActive: false });
-        expect((await w.squads.activate(mine.id)).isActive).toBe(true);
-        expect((await w.squads.findById(other.id))?.isActive).toBe(false);
+        const mine = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
+        const other = await squad(w, home, owner, { status: SquadStatus.INACTIVE });
+        expect(await w.squads.activate(mine.id)).toBe(true);
+        expect((await w.squads.findById(mine.id))?.status).toBe(SquadStatus.ACTIVE);
+        expect((await w.squads.findById(other.id))?.status).toBe(SquadStatus.INACTIVE);
+      });
+
+      it('answers false for a squad already active, writing nothing', async () => {
+        const w = world();
+        const mine = await squad(w, await league(w), await user(w));
+        expect(await w.squads.activate(mine.id)).toBe(false);
+        expect((await w.squads.findById(mine.id))?.status).toBe(SquadStatus.ACTIVE);
+      });
+    });
+
+    describe('SquadRepository.create', () => {
+      it('creates the squad active', async () => {
+        const w = world();
+        await expect(squad(w, await league(w), await user(w))).resolves.toMatchObject({ status: SquadStatus.ACTIVE });
       });
     });
 
@@ -742,9 +803,9 @@ describeRepositoryContract<LeaguePeople>(
         const mine = await squad(w, home, await user(w));
         const row = await seat(w, mine, await user(w));
         const other = await seat(w, mine, await user(w));
-        const updated = await w.squadMemberships.inactivate(row.id);
-        expect([updated?.status, updated?.squadId]).toEqual([SquadMembershipStatus.INACTIVE, mine.id]);
-        expect(await w.squadMemberships.inactivate(row.id)).toBeNull();
+        const updated = await w.squadMemberships.inactivate(row);
+        expect([updated.seat?.status, updated.seat?.squadId, updated.squadStatus]).toEqual([SquadMembershipStatus.INACTIVE, mine.id, SquadStatus.ACTIVE]);
+        expect((await w.squadMemberships.inactivate(row)).seat).toBeNull();
         expect((await w.squadMemberships.findBySquadAndUser(mine.id, other.userId))?.status).toBe(SquadMembershipStatus.ACTIVE);
       });
     });
@@ -756,10 +817,34 @@ describeRepositoryContract<LeaguePeople>(
         const mine = await squad(w, home, await user(w));
         const row = await seat(w, mine, await user(w), { status: SquadMembershipStatus.INACTIVE });
         const other = await seat(w, mine, await user(w), { status: SquadMembershipStatus.INACTIVE });
-        const back = await w.squadMemberships.reactivate(row.id, day(3));
-        expect([back?.status, back?.joinedAt, back?.squadId]).toEqual([SquadMembershipStatus.ACTIVE, day(3), mine.id]);
-        expect(await w.squadMemberships.reactivate(row.id, day(4))).toBeNull();
+        const back = await w.squadMemberships.reactivate(row, day(3));
+        expect([back.seat?.status, back.seat?.joinedAt, back.seat?.squadId, back.squadStatus]).toEqual([SquadMembershipStatus.ACTIVE, day(3), mine.id, SquadStatus.ACTIVE]);
+        expect((await w.squadMemberships.reactivate(row, day(4))).seat).toBeNull();
         expect((await w.squadMemberships.findBySquadAndUser(mine.id, other.userId))?.status).toBe(SquadMembershipStatus.INACTIVE);
+      });
+    });
+
+    describe('a seat move names the seat with its team', () => {
+      it('writes nothing for a seat paired with another squad\'s id, on reactivate and on inactivate', async () => {
+        const w = world();
+        const home = await league(w);
+        const mine = await squad(w, home, await user(w));
+        const elsewhere = await squad(w, home, await user(w));
+        const ended = await seat(w, mine, await user(w), { status: SquadMembershipStatus.INACTIVE });
+        const active = await seat(w, mine, await user(w));
+        expect((await w.squadMemberships.reactivate({ id: ended.id, squadId: elsewhere.id }, day(3))).seat).toBeNull();
+        expect((await w.squadMemberships.inactivate({ id: active.id, squadId: elsewhere.id })).seat).toBeNull();
+        expect((await w.squadMemberships.findBySquadAndUser(mine.id, ended.userId))?.status).toBe(SquadMembershipStatus.INACTIVE);
+        expect((await w.squadMemberships.findBySquadAndUser(mine.id, active.userId))?.status).toBe(SquadMembershipStatus.ACTIVE);
+      });
+
+      it('answers the status of an inactive squad the seat is written onto, as its lock read it', async () => {
+        const w = world();
+        const home = await league(w);
+        const who = await user(w);
+        const retired = await squad(w, home, who, { status: SquadStatus.INACTIVE });
+        await expect(w.squadMemberships.create({ squadId: retired.id, leagueId: home.id, userId: who.id, joinedAt: JOINED }))
+          .resolves.toMatchObject({ squadStatus: SquadStatus.INACTIVE });
       });
     });
 
@@ -771,9 +856,9 @@ describeRepositoryContract<LeaguePeople>(
         const to = await squad(w, home, await user(w));
         const row = await seat(w, from, await user(w), { status: SquadMembershipStatus.INACTIVE });
         const other = await seat(w, from, await user(w), { status: SquadMembershipStatus.INACTIVE });
-        const moved = await w.squadMemberships.reseat(row.id, to.id, day(3));
-        expect([moved?.squadId, moved?.status, moved?.joinedAt]).toEqual([to.id, SquadMembershipStatus.ACTIVE, day(3)]);
-        expect(await w.squadMemberships.reseat(row.id, from.id, day(4))).toBeNull();
+        const moved = await w.squadMemberships.reseat(row, to.id, day(3));
+        expect([moved.seat?.squadId, moved.seat?.status, moved.seat?.joinedAt, moved.squadStatus]).toEqual([to.id, SquadMembershipStatus.ACTIVE, day(3), SquadStatus.ACTIVE]);
+        expect((await w.squadMemberships.reseat(row, from.id, day(4))).seat).toBeNull();
         expect((await w.squadMemberships.findBySquadAndUser(from.id, other.userId))?.status).toBe(SquadMembershipStatus.INACTIVE);
       });
     });

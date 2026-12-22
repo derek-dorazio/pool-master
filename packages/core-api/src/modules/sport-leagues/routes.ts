@@ -23,6 +23,7 @@ import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-o
 import { buildSportLeagueHandlers } from './handler';
 import type { SportLeagueService } from '../sport-catalog/sport-league-service';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
+import type { SportLeagueSetupChecksService } from '../sport-catalog/sport-league-setup-checks';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
@@ -56,6 +57,8 @@ export interface SportLeaguesModuleOptions {
   sportLeagueService: SportLeagueService;
   sportLeagueOverviewService: SportLeagueOverviewService;
   sportLeaguePageService: SportLeaguePageService;
+  /** The one setup checks read (#3303). */
+  sportLeagueSetupChecksService: SportLeagueSetupChecksService;
   seasonAdminService: SeasonAdminService;
   providerIdentityMappingService: ProviderIdentityMappingService;
 }
@@ -63,7 +66,7 @@ export interface SportLeaguesModuleOptions {
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   const lists = opts.sportLeagueListCache;
-  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, systemClock);
+  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A ranking write changes the participants every event of the sport league shows on its field
@@ -164,7 +167,8 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + '422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). '
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
         + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
-        + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.',
+        + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). '
+        + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520). Root admin only.',
       operationId: 'updateSportLeague',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('UpdateSportLeagueRequest'),
@@ -232,6 +236,22 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 200: schemaRef('SportLeagueSyncListResponse'), ...errors(401, 403, 404) },
     },
     handler: handler.listSyncs,
+  });
+
+  fastify.get('/:sportLeagueId/setup-checks', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    schema: {
+      tags: TAGS,
+      summary: 'List a sport league\'s setup checks, each with its state, its one action and the finding it is',
+      description: 'What must hold for the sport league to run (#3303), always all six checks in check order: switched on, a provider for its syncs, its Season known to the provider, slots matched, Season slots dated, and its next Season added. '
+        + 'Before the league is switched on each check is judged by the one function its finding\'s raiser also asks; once it is on, each check fails while a finding of its home is open, and names the first seen of them. '
+        + 'A failing check carries the one action a root admin takes, with its target. The League page\'s Setup checks card shows it, and Findings lists the same findings. '
+        + 'Read from a fixed number of queries, however many Seasons, slots and findings. Root admin only.',
+      operationId: 'listSportLeagueSetupChecks',
+      params: SPORT_LEAGUE_PARAMS,
+      response: { 200: schemaRef('SportLeagueSetupCheckListResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.listSetupChecks,
   });
 
   fastify.get('/:sportLeagueId/provider-leagues', {

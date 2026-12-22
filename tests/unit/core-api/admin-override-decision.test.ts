@@ -2,6 +2,7 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
+  AdminOverrideLockScope,
   AdminOverrideStatus,
   AdminOverrideSubject,
   PeriodKind,
@@ -60,7 +61,7 @@ describe('decideAutoWrite with no standing override', () => {
   });
 
   it('writes the incoming value of a feed-only fact even if an override row is handed in, since no admin may hold it', () => {
-    const feedOnly: AdminOverrideFactPolicy<number> = { policy: AdminOverridePolicy.FEED_ONLY, syncKind: ProviderSyncKind.SCORES, isFull: () => true, equal: (a, b) => a === b, toStored: (value) => value, fromStored: Number };
+    const feedOnly: AdminOverrideFactPolicy<number> = { policy: AdminOverridePolicy.FEED_ONLY, syncKind: ProviderSyncKind.SCORES, lockScope: AdminOverrideLockScope.SPORT_EVENT, isFull: () => true, equal: (a, b) => a === b, toStored: (value) => value, fromStored: Number };
     expect(decideAutoWrite(feedOnly, standing(), 24, 27)).toEqual({ decision: AutoWriteDecision.WRITE, effect: null, flag: null });
   });
 });

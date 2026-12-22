@@ -6,6 +6,7 @@
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
 import { InviteType, LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
+import { updateLeaguesWhere } from './prisma-league-repository';
 
 export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideRepository {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -15,7 +16,7 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
     const league = await this.prisma.league.findUnique({
       where: { id: leagueId },
       select: {
-        isActive: true,
+        status: true,
         setupGuideReviewedAt: true,
         setupGuideDismissedAt: true,
         setupGuideChampionshipsChosenAt: true,
@@ -36,7 +37,7 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
     });
     const countOf = (type: InviteType) => invitations.find((group) => group.inviteType === type)?._count._all ?? 0;
     return {
-      isActive: league.isActive,
+      status: league.status,
       activeMemberCount: league._count.memberships,
       emailInvitationCount: countOf(InviteType.EMAIL),
       hasJoinLink: countOf(InviteType.LINK) > 0,
@@ -49,10 +50,10 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
   }
 
   async markSettingsReviewed(leagueId: string, at: Date): Promise<void> {
-    await this.prisma.league.updateMany({ where: { id: leagueId, setupGuideReviewedAt: null }, data: { setupGuideReviewedAt: at } });
+    await updateLeaguesWhere(this.prisma, { id: leagueId, setupGuideReviewedAt: null }, { setupGuideReviewedAt: at });
   }
 
   async markDismissed(leagueId: string, at: Date): Promise<void> {
-    await this.prisma.league.updateMany({ where: { id: leagueId, setupGuideDismissedAt: null }, data: { setupGuideDismissedAt: at } });
+    await updateLeaguesWhere(this.prisma, { id: leagueId, setupGuideDismissedAt: null }, { setupGuideDismissedAt: at });
   }
 }

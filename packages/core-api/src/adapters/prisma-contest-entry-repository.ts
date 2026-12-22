@@ -4,7 +4,7 @@
 
 import type {
   ContestEntryCreate,
-  ContestEntryUpdate,
+  ContestEntryEdit,
   ContestEntryCreateLimits,
   ContestEntryCreateResult,
   ContestEntryDeleteResult,
@@ -146,10 +146,19 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     };
   }
 
-  /** Refused once the contest is drawn or full; waits for a draw being recorded (#644). */
+  async lockEnteredTeams(contestId: string): Promise<void> {
+    await this.locks.squadsEnteredIn(contestId);
+  }
+
+  /** Refused once the contest is drawn or full, or the team is gone; waits for a draw being recorded (#644). */
   async create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult> {
     // A new entry's name can be one the team already gave another entry by renaming it.
     return refusingTakenKeys(ENTRY_NAME_KEYS, () => this.prisma.$transaction(async (tx) => {
+      // The team before the contest, the one lock order (architecture-rules §5): the entry's
+      // foreign key would take the team's key-share lock after the contest's, against a team
+      // delete that holds the team and waits for the contest (#3532).
+      // A team deleted while this waited on it is gone: the contest is never taken for it.
+      if (!(await this.locks.squadForEntry(entry.squadId))) return { status: 'squadGone' };
       await this.locks.contest(entry.contestId);
       if (await isContestDrawn(tx, entry.contestId)) return { status: 'contestDrawn' };
       // The cap from the contest's expansion, both read under the lock (#980); an expansion
@@ -190,7 +199,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     }));
   }
 
-  async update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry> {
+  async edit(id: string, updates: ContestEntryEdit): Promise<ContestEntry> {
     // A roster contest's tiebreaker is kept on the entry's one slot row (#2016), which the entry
     // slot owner writes (#3223), in the same transaction as the name.
     const update = this.prisma.contestEntry.update({

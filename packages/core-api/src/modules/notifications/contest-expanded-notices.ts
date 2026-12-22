@@ -9,7 +9,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, LeagueRole, type Contest, formatPersonName } from '@poolmaster/shared/domain';
+import { isActiveLeague, EmailSubjectKind, LeagueRole, type Contest, formatPersonName } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildContestAdminUrl, type EmailService } from '../email';
 import { activeLeagueMembersWithRoles, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
@@ -40,7 +40,7 @@ export class ContestExpandedNotices {
     const { contest, entriesPerContest, expandedById, granted } = notice;
     try {
       const league = await this.deps.leagues.findById(contest.leagueId);
-      if (!league?.isActive) return;
+      if (!league || !isActiveLeague(league)) return;
       const members = await activeLeagueMembersWithRoles(this.deps, league.id);
       const expander = members.find(({ user }) => user.id === expandedById)?.user;
       // A root admin outside the league expanding as a commissioner would is named as the product too.

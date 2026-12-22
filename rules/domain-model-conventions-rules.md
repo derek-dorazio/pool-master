@@ -47,33 +47,40 @@ descriptions and an applied migration cite them by number.
 
 ## 1. Lifecycle
 
-### Active vs Inactive
+### Active vs Inactive: a status or a switch
 
-Default convention for soft-delete-style lifecycle:
+A record that can be active or inactive carries that state in one of two shapes. Pick by
+what moves it and what depends on it, not by how many values it has today.
 
-- use `isActive: boolean`
-- `true` means the record is active in normal product flows
-- `false` means the record remains persisted but should normally be filtered out
-  of active/default views or treated as read-only/inactive
+**A status** (an enum `status` column, a transition table in `packages/shared/domain`, and one
+owner that writes it) when either holds:
 
-Use `isActive` by default for:
+- more than one cause can move it: a person's action and a system follow-on, or two different
+  actions; or
+- another row's write depends on its value (a seat may only begin on an active team).
 
-- soft delete
-- inactive records that remain queryable
-- read-only preserved records
-- eligibility gating before a later hard delete
+**A boolean attribute with one named setter** when both hold:
 
-When an entity uses `isActive`, it must be a first-class persisted field in the
-storage model itself.
+- exactly one admin action moves it, and
+- no other write follows when it moves.
 
-- do not model `isActive` only in DTOs
-- do not hide `isActive` inside JSON/settings blobs when it is a true lifecycle
-  concept for the entity
-- expose the same first-class `isActive` concept consistently through shared
-  domain types and relevant DTOs
+`Squad.status` is a status: a team goes inactive when its last owner leaves
+and active again when an owner is seated, and a seat write depends on the team's status, so the
+team's seats and its status take the team's row lock in the adapter that writes them (#3024).
+`League.status` is a status too: a commissioner or a root admin moves it, and the league's
+delete depends on it, so the delete reads it behind the league's row lock (#3024).
+`SportLeague.isActive` is a switch: a root admin turns a sport league on or off, and nothing
+follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad.
 
-Do not invent multiple lifecycle shapes for the same meaning across entities
-without a documented reason.
+Either way the state is a first-class persisted field on the record itself:
+
+- never model it only in DTOs
+- never hide it inside JSON/settings blobs
+- expose the same field, under the model's name, through shared domain types and DTOs
+
+A reader asks the owner's predicate (`isActiveSquad`, `isActiveLeague`, `isLeagueReadOnly`), never
+compares the value itself; the web app compares against the contract enum, which is the one
+place the values are named.
 
 ### Hard Delete
 
@@ -86,27 +93,16 @@ Permanent delete should usually mean actual row removal.
 
 ### Status
 
-Reserve `status` for workflow or business-state progression, not basic
-soft-delete semantics.
-
-Examples of appropriate `status` usage:
+`status` is also the shape for workflow or business-state progression:
 
 - contest workflow
 - invitation lifecycle
 - member approval flow
 - scoring or processing progress
 
-Examples of what should usually **not** use `status`:
-
-- simple active/inactive lifecycle
-- "soft deleted" records that only need normal filtering
-
-If both concepts are needed, keep both:
-
-- `status` for workflow/business meaning
-- `isActive` for record activity/presence
-
-Do not collapse them together for convenience.
+A status of only `ACTIVE | INACTIVE` is the right shape when the test in *Active vs Inactive*
+says status. Keep a separate switch beside a workflow status only when an admin turns the record
+off independently of where it is in its workflow; do not collapse the two for convenience.
 
 ### Inactive Reasons
 
@@ -131,34 +127,29 @@ product behaviour, and move along this progression only when the product needs t
 step:
 
 1. no lifecycle field, when the entity is always ephemeral or always hard-deleted
-2. `isActive`, when it needs a simple soft-delete / inactive state — `League` and `User`
-   are the reference cases
+2. a boolean switch with one named setter, when one admin action turns it on or off and
+   nothing follows — `SportLeague.isActive` is the reference case
 3. `inactiveReason`, when *why* it is inactive genuinely matters
-4. `status`, when workflow or business-state tracking is required — invitation and contest
-   lifecycles are the reference cases
-
-`LeagueMembership` and `SquadMembership` depart from this: each carries a
-`status` of only `ACTIVE | INACTIVE`, which is step 2's meaning under step 4's name. Do not
-copy that shape onto a new entity.
+4. `status`, when more than one cause moves it, another row's write depends on it, or workflow
+   tracking is required — `Squad`, invitation and contest lifecycles are the reference cases
 
 ### Filtering
 
-Default "active" product views filter on `isActive=true` when the entity uses this
-convention. When inactive records remain user-visible, say so explicitly in the contract and
+Default "active" product views filter on the active value (`status: ACTIVE`, or the switch
+being on). When inactive records remain user-visible, say so explicitly in the contract and
 the UI plan, and make the difference clear in route docs and DTO field descriptions. Do not
-rely on tribal knowledge for whether inactive rows still appear. That `isActive` is a read
-filter and not a write lock is access rule A9 in
+rely on tribal knowledge for whether inactive rows still appear. That an inactive record is
+filtered on read and not locked against writes is access rule A9 in
 [`docs/DOMAIN-OPERATIONS.md`](../docs/DOMAIN-OPERATIONS.md).
 
 ### Lifecycle on the wire
 
-DTOs should preserve the same lifecycle semantics as the domain model.
+DTOs carry the same lifecycle field as the domain model, under the model's name.
 
-- if an entity uses `isActive`, its API-facing DTOs should normally expose
-  `isActive` rather than translating that concept into a different lifecycle
-  field name
-- do not use DTO-only `status` values to represent soft delete when the domain
-  model uses `isActive`
+- a `status` goes out as `status` (or `squadStatus` where a row carries another record's
+  status), typed by the contract enum
+- a switch goes out under its own name
+- never translate one shape into the other in a DTO
 - if a DTO intentionally differs from the domain model, document the boundary
   reason in a code comment at the mapper, where the next reader will be standing
 
@@ -173,9 +164,9 @@ Lifecycle wording should stay consistent across:
 
 ### Questions to ask of any proposed model change
 
-- Is the lifecycle concept soft delete, workflow state, or both?
-- Is `isActive` the right primary field, or is `status` being misused to stand in for
-  simple active/inactive semantics?
+- Can more than one cause move it, or does another row's write depend on it? Then it is a
+  `status` with a table and one owner; otherwise a switch with one named setter.
+- Is it a workflow state as well as an on/off state, and do the two ever disagree?
 - Will the DTOs stay semantically aligned with the proposed model?
 - Is a proposed extra field needed now, or should it be deferred?
 
@@ -1105,6 +1096,12 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      feed sends a new different value. When the feed comes to agree, the override closes.
    - Entering the value the feed already has is refused; nothing is overridden.
    - Removing a fill returns the value to missing.
+   - **An admin's action and the feed's write of the same subject never interleave:** both take
+     the subject's lock, and the feed reads its standing overrides under that lock, in the
+     transaction that writes (#3501). The lock is the feed writer's scope, named per fact in the
+     fact policy table (`lockScope`): the sport event's row for every fact an event sync writes.
+     It is the first lock its unit of work takes, in the order `architecture-rules.md` §5 *What
+     shares a transaction* states; the provider fetch happens before the unit opens.
    - **A write that drops a row an override holds keeps the row** (#3499, architecture ruling
      2026-12-22). Before a writer removes rows the feed (or a root admin's seats) no longer names,
      it asks the one shared function (`rowsHeldByOverrides`) which of them a standing override
@@ -1113,6 +1110,15 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      goes, with them. A deliberate delete (the root admin's removal, an event's delete, test
      clean-up) removes the row's overrides first, as a named step. The override's key is
      `ON DELETE RESTRICT`, so a writer that forgets fails loudly instead of losing the entry.
+   - **A writer that replaces rows by delete and insert writes a held row in place** (#3500).
+     A row with any override on it, open, kept or closed, keeps its id: a draft bracket's reload
+     matches it by the feed's game id where the write names one, else by its round and match
+     number, and writes it in place, its fed kickoff decided by the override as any fed value
+     is; a golf or race round's rewrite does the same for a side result. A Game a slot's
+     tiebreaker names is held the same way. A held row the reload no longer names goes with its
+     overrides and its slot's tiebreaker choice, as named steps before the delete. Free rows are
+     still deleted and inserted, so a row's id is stable only while an override or a tiebreaker
+     holds it, and each held row costs its own few statements.
 5. **A tier the system works out from fed data** follows the same rule: an admin's placement
    holds for that one row, and every other row keeps following the feed.
 6. **The API states each action's consequence** (what the value becomes, whether a settled slot

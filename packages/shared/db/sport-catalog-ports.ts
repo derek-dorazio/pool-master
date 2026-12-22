@@ -10,6 +10,7 @@ import type {
   ContestStatus,
   LockProfile,
   LockTime,
+  StartPrecision,
   StartWithPrecision,
   TierSetKind,
   SeasonSlotStartTiming,
@@ -88,7 +89,8 @@ export interface SportLeagueFilters {
   sportId?: string;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+/** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
+export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -149,7 +151,14 @@ export interface SportLeagueRepository {
    * provider league another task added paces its league like one a migration added.
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
-  update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /** Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023). */
+  edit(id: string, details: SportLeagueEdit): Promise<SportLeague>;
+  /**
+   * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
+   * switch, not a lifecycle: nothing else moves it and nothing follows a move
+   * (`rules/domain-model-conventions-rules.md` §1 *Lifecycle*).
+   */
+  setActive(id: string, isActive: boolean): Promise<SportLeague>;
   /**
    * Writes which provider league each of `write.syncKinds` reads (#3288), in one transaction: the
    * mapping is made when missing, and each kind's row names it, or goes with a null provider league.
@@ -226,7 +235,7 @@ export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegmen
 };
 
 /** undefined leaves a field alone; null clears a nullable one. */
-export interface SportEventUpdate {
+export interface SportEventEdit {
   /** Null only from the events sync, for a week event, which stores no name (#2314). */
   name?: string | null;
   venue?: string | null;
@@ -475,7 +484,7 @@ export interface SportEventRepository {
    * `jobs`, when given, are written in the same transaction as the edit, such as a moved start's
    * "event changed" email jobs (#1464): an edit that fails queues nothing.
    */
-  update(id: string, updates: SportEventUpdate, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
+  edit(id: string, edit: SportEventEdit, options?: { jobs?: readonly BackgroundJobRequest[] }): Promise<SportEvent>;
   /**
    * The one write of a sport event's status (#3160): moves every one of `ids` still in one of the
    * move's `from` statuses to its `to`, in one guarded write, so of two callers making the same
@@ -1055,6 +1064,8 @@ export interface SportLeaguePageLeague {
   id: string;
   sport: Sport;
   isActive: boolean;
+  /** The IANA time zone its calendar reads a day-only start's day in (#3097). */
+  timeZone: string;
   /** The provider mapping each synced kind reads (#3288), with its provider league as the Syncs card names it (#3282). */
   syncProviders: readonly SportLeagueSyncKindProvider<SportLeaguePageMapping>[];
   autoReleaseDaysBeforeStart: number | null;
@@ -1575,9 +1586,12 @@ export interface EventSlotKickoffs {
   sportEventId: string;
   seasonSlotId: string;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. */
+  startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
   status: SeasonSlotStatus;
-  kickoffs: readonly (Date | null)[];
+  /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
+  kickoffs: readonly (StartWithPrecision | null)[];
 }
 
 /** What a lock is worked out by for an event (`findEventLockRule`): its sport league's time zone and lock profile. */
@@ -1598,6 +1612,8 @@ export interface EventLockSlot {
   seasonSlotId: string;
   status: SeasonSlotStatus;
   startsAt: Date | null;
+  /** How precise `startsAt` is (#3097); null exactly when it is. A day-only start locks by the profile's fallback. */
+  startsAtPrecision: StartPrecision | null;
   windowStartsAt: Date | null;
   lock: LockTime | null;
   games: readonly EventLockGame[];
@@ -1626,7 +1642,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }
@@ -1738,8 +1754,23 @@ export interface ClutchCardOfferingReader {
   /** The ids, of those asked about, of the leagues that offer it, in one read however many. */
   findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>>;
   /**
-   * Of those asked about, each league that offers it, with the scoring profile its player picks
-   * are scored by (its `platformScoringProfileId`), which a new Clutch Card copies; one read.
+   * A new player-pick contest's check (#3520): holds the league's row `FOR SHARE` in the caller's
+   * unit of work, then answers, when the league offers the Clutch Card, the scoring profile its
+   * player picks are scored by (its `platformScoringProfileId`), which the contest copies; else null. The hold keeps a profile edit (`holdUnfinishedPlayerPickContests`) waiting until the
+   * contest is in, so the edit sees it.
    */
-  findOfferedScoringProfileIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
+  holdOfferedScoringProfileId(sportLeagueId: string): Promise<string | null>;
+  /**
+   * A profile edit's check (#3520): holds the league's row `FOR NO KEY UPDATE` in the caller's unit of work,
+   * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
+   * (`UNFINISHED_CONTEST_STATUSES`), by name. A player-pick contest being created waits for the
+   * edit, and then reads the league as the edit left it.
+   */
+  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+}
+
+/** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */
+export interface UnfinishedPlayerPickContest {
+  id: string;
+  name: string;
 }

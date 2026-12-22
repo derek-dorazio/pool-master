@@ -1,3 +1,5 @@
+import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { takenKeyError } from '../../support/unique-key-taken';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { expect } from '@jest/globals';
@@ -21,6 +23,7 @@ import {
   LeagueRole,
   SquadMembershipStatus,
   TeamIconKey,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import { buildInvitation, buildLeague, buildMembership, buildSquad, buildUser } from '../../factories';
 import {
@@ -77,7 +80,6 @@ function invitationDeps(
 
 /** A league with no open contests, for the welcome email's list. */
 const NO_CONTESTS = { findOpenByLeague: async () => [] };
-const NOBODY_TOLD = { tellJoined: async () => undefined };
 
 function createMockInvitationRepo(
   overrides: Partial<LeagueInvitationRepository> = {},
@@ -130,6 +132,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
   return fakeSquadRepo({
     create: mockFn<SquadRepository['create']>(async (input) => ({
       ...input,
+      status: SquadStatus.ACTIVE,
       id: 'new-squad-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -144,11 +147,14 @@ function createMockSquadMembershipRepo(
   return fakeSquadMembershipRepo({
     findByLeagueAndUserWithSquadName: JOINERS_TEAM.findByLeagueAndUserWithSquadName,
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
-      ...input,
-      status: SquadMembershipStatus.ACTIVE,
-      id: 'new-squad-membership-id',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      seat: {
+        ...input,
+        status: SquadMembershipStatus.ACTIVE,
+        id: 'new-squad-membership-id',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      squadStatus: SquadStatus.ACTIVE,
     })),
     ...overrides,
   });
@@ -170,14 +176,14 @@ describe('InvitationService', () => {
   describe('sendEmailInvitations', () => {
     it('creates the invitations for every email in one write, after one read of the pending ones', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
         emails: ['alice@example.com', 'bob@example.com'],
@@ -198,7 +204,7 @@ describe('InvitationService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({
@@ -213,8 +219,8 @@ describe('InvitationService', () => {
         appBaseUrl: 'https://app.primetimecommissioner.com/',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
@@ -251,7 +257,7 @@ describe('InvitationService', () => {
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -260,8 +266,8 @@ describe('InvitationService', () => {
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
@@ -286,7 +292,7 @@ describe('InvitationService', () => {
       const transactionOutbox = inMemoryEmailMessages();
       const transaction = passThroughInvitationEmails(invitationRepo, transactionOutbox);
       const run = jest.spyOn(transaction, 'run');
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -294,8 +300,8 @@ describe('InvitationService', () => {
         invitationEmails: transaction,
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
@@ -313,14 +319,14 @@ describe('InvitationService', () => {
 
     it('refuses to invite into a league that does not exist, creating nothing, since its name and code are the email\'s sender', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await expect(service.sendEmailInvitations({
         leagueId: 'missing-league',
@@ -335,14 +341,14 @@ describe('InvitationService', () => {
         findPendingByEmails: jest.fn().mockImplementation(async (_leagueId: string, emails: readonly string[]) =>
           emails.filter((email) => email === 'existing@example.com').map((email) => buildInvitation({ email }))),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       const result = await service.sendEmailInvitations({
         leagueId: 'league-1',
         emails: ['existing@example.com', 'new@example.com'],
@@ -354,14 +360,14 @@ describe('InvitationService', () => {
 
     it('normalises email addresses to lowercase', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await service.sendEmailInvitations({
         leagueId: 'league-1',
         emails: ['ALICE@Example.COM'],
@@ -374,14 +380,14 @@ describe('InvitationService', () => {
   describe('generateInviteLink', () => {
     it('creates a LINK-type invitation', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await service.generateInviteLink({
         leagueId: 'league-1',
         invitedBy: 'owner-1',
@@ -393,14 +399,14 @@ describe('InvitationService', () => {
 
     it('sets unlimited uses when maxUses is not provided', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await service.generateInviteLink({
         leagueId: 'league-1',
         invitedBy: 'owner-1',
@@ -411,15 +417,15 @@ describe('InvitationService', () => {
     it('makes a link that expires the given number of days ahead, logging its days and uses', async () => {
       const invitationRepo = createMockInvitationRepo();
       const logger = fakeLogger();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
+        domainEvents: testDomainEvents(),
         logger,
-      }));
+      })), viaMemberRequest);
       const before = Date.now();
 
       await service.generateInviteLink({ leagueId: 'league-1', invitedBy: 'owner-1', expiresInDays: 3 });
@@ -435,15 +441,15 @@ describe('InvitationService', () => {
     it('logs a link with no expiry or use limit as null days and unlimited uses, and makes it even when the league is not found', async () => {
       const invitationRepo = createMockInvitationRepo();
       const logger = fakeLogger();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
+        domainEvents: testDomainEvents(),
         logger,
-      }));
+      })), viaMemberRequest);
 
       await service.generateInviteLink({ leagueId: 'league-1', invitedBy: 'owner-1', maxUses: 4 });
 
@@ -460,7 +466,7 @@ describe('InvitationService', () => {
       const pendingEmail = buildInvitation({ status: InvitationStatus.PENDING });
       const pendingLink = buildInvitation({ inviteType: InviteType.LINK, email: undefined, maxUses: 0 });
       const expiredEmail = buildInvitation({ expiresAt: new Date('2020-01-01T00:00:00Z') });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo({
           findOutstandingByLeague: jest.fn().mockResolvedValue([pendingEmail, pendingLink, expiredEmail]),
         }),
@@ -468,8 +474,8 @@ describe('InvitationService', () => {
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       const listed = await service.listOutstandingInvitations('league-1');
 
@@ -484,14 +490,14 @@ describe('InvitationService', () => {
   describe('listOutstandingInvitations: the join link to share (#3140)', () => {
     const asOf = new Date('2026-02-01T00:00:00.000Z');
     function listing(invitations: ReturnType<typeof buildInvitation>[]) {
-      return new InvitationService(invitationDeps({ now: () => asOf,
+      return calledVia(new InvitationService(invitationDeps({ now: () => asOf,
         invitations: createMockInvitationRepo({ findOutstandingByLeague: jest.fn().mockResolvedValue(invitations) }),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      })).listOutstandingInvitations('league-1');
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest).listOutstandingInvitations('league-1');
     }
 
     it('names the newest join link still usable, passing over an expired newer one and an email invite, as of the read', async () => {
@@ -519,7 +525,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findById: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService({
+      const service = calledVia(new InvitationService({
         ...invitationDeps({ now: () => new Date(),
           invitations: invitationRepo,
           memberships: createMockMembershipRepo(),
@@ -532,11 +538,11 @@ describe('InvitationService', () => {
           }),
           users: createProvisioningUsers(),
           contests: NO_CONTESTS,
-          memberJoined: NOBODY_TOLD,
+          domainEvents: testDomainEvents(),
           appBaseUrl: 'https://app.example.com',
         }),
         ...(mailDelivery ? withEmail(mailDelivery, invitationRepo) : {}),
-      });
+      }), viaMemberRequest);
       return { invitationRepo, service };
     }
 
@@ -646,14 +652,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await service.revokeInviteLink('league-1', 'abc123');
       expect(invitationRepo.revokePending).toHaveBeenCalledWith(invitation.id);
     });
@@ -665,14 +671,14 @@ describe('InvitationService', () => {
         const invitationRepo = createMockInvitationRepo({
           findByCode: jest.fn().mockResolvedValue(invitation),
         });
-        const service = new InvitationService(invitationDeps({ now: () => new Date(),
+        const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
           invitations: invitationRepo,
           memberships: createMockMembershipRepo(),
           leagues: createMockLeagueRepo(),
           users: fakeUserRepo(),
           contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-        }));
+        domainEvents: testDomainEvents(),
+        })), viaMemberRequest);
         await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toMatchObject({
           code: 'LEAGUE_INVITATION_NOT_CANCELLABLE',
         });
@@ -685,14 +691,14 @@ describe('InvitationService', () => {
         findByCode: jest.fn().mockResolvedValue(buildInvitation({ leagueId: 'league-1', inviteCode: 'abc123' })),
         revokePending: jest.fn().mockResolvedValue(null),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toMatchObject({
         code: 'LEAGUE_INVITATION_NOT_CANCELLABLE',
@@ -700,14 +706,14 @@ describe('InvitationService', () => {
     });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await expect(service.revokeInviteLink('league-1', 'nope')).rejects.toThrow(
         InvitationNotFoundError,
       );
@@ -718,14 +724,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await expect(service.revokeInviteLink('league-1', 'abc123')).rejects.toThrow(
         InvitationNotFoundError,
       );
@@ -746,7 +752,7 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo();
       const squadRepo = createMockSquadRepo();
       const squadMembershipRepo = createMockSquadMembershipRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -754,8 +760,8 @@ describe('InvitationService', () => {
         squadMemberships: squadMembershipRepo,
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await service.acceptInvitation('valid-code', 'new-user');
       expect(membershipRepo.create).toHaveBeenCalledTimes(1);
       expect(squadRepo.create).toHaveBeenCalledTimes(1);
@@ -767,7 +773,7 @@ describe('InvitationService', () => {
     describe('with the team the joiner chose', () => {
       function joining(squadRepo: SquadRepository) {
         const membershipRepo = createMockMembershipRepo();
-        const service = new InvitationService(invitationDeps({ now: () => new Date(),
+        const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
           invitations: createMockInvitationRepo({
             findByCode: jest.fn().mockResolvedValue(buildInvitation({ leagueId: 'league-1', inviteCode: 'valid-code', expiresAt: new Date('2099-01-01') })),
           }),
@@ -777,8 +783,8 @@ describe('InvitationService', () => {
           squadMemberships: createMockSquadMembershipRepo(),
           users: createProvisioningUsers(),
           contests: NO_CONTESTS,
-          memberJoined: NOBODY_TOLD,
-        }));
+          domainEvents: testDomainEvents(),
+        })), viaMemberRequest);
         return { service, membershipRepo };
       }
 
@@ -793,9 +799,9 @@ describe('InvitationService', () => {
       });
 
       function returning(squadRepoOverrides: Partial<SquadRepository> = {}) {
-        const formerTeam = buildSquad({ id: 'former-squad', name: 'Old Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: false });
+        const formerTeam = buildSquad({ id: 'former-squad', name: 'Old Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, status: SquadStatus.INACTIVE });
         const squadRepo = createMockSquadRepo({ findById: jest.fn().mockResolvedValue(formerTeam), ...squadRepoOverrides });
-        const service = new InvitationService(invitationDeps({ now: () => new Date(),
+        const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
           invitations: createMockInvitationRepo({
             findByCode: jest.fn().mockResolvedValue(buildInvitation({ leagueId: 'league-1', inviteCode: 'valid-code', expiresAt: new Date('2099-01-01') })),
           }),
@@ -807,8 +813,8 @@ describe('InvitationService', () => {
           }),
           users: createProvisioningUsers(),
           contests: NO_CONTESTS,
-          memberJoined: NOBODY_TOLD,
-        }));
+          domainEvents: testDomainEvents(),
+        })), viaMemberRequest);
         return { service, squadRepo };
       }
 
@@ -867,14 +873,14 @@ describe('InvitationService', () => {
         recordUse: jest.fn().mockResolvedValue(null),
       });
       const membershipRepo = createMockMembershipRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await expect(service.acceptInvitation('valid-code', 'new-user')).rejects.toMatchObject({ code });
       expect(membershipRepo.create).not.toHaveBeenCalled();
@@ -896,7 +902,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo({
@@ -912,8 +918,8 @@ describe('InvitationService', () => {
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await service.acceptInvitation('valid-code', 'new-user');
 
@@ -953,15 +959,15 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn(),
       };
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
         ...withEmail(mailDelivery, createMockInvitationRepo()),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await expect(service.acceptInvitation('valid-code', 'existing-user')).rejects.toThrow(
         InvitationInvalidError,
@@ -983,7 +989,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -993,8 +999,8 @@ describe('InvitationService', () => {
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await expect(service.acceptInvitation('valid-code', 'new-user')).resolves.toEqual(
         expect.objectContaining({ id: 'new-membership-id' }),
@@ -1030,7 +1036,7 @@ describe('InvitationService', () => {
           leagueId: 'league-1',
           createdBy: 'returning-user',
           name: "Returning User",
-          isActive: true,
+          status: SquadStatus.ACTIVE,
           iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
           createdAt: new Date(),
           updatedAt: new Date(),
@@ -1048,7 +1054,7 @@ describe('InvitationService', () => {
           updatedAt: new Date('2026-01-01'),
         }),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -1056,14 +1062,14 @@ describe('InvitationService', () => {
         squadMemberships: squadMembershipRepo,
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await service.acceptInvitation('valid-code', 'returning-user');
 
       expect(membershipRepo.create).not.toHaveBeenCalled();
       expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership.id, expect.any(Date));
-      expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith('inactive-squad-membership-id', expect.any(Date));
+      expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'inactive-squad-membership-id' }), expect.any(Date));
     });
 
     it('refuses as already a member when another request rejoined the returning member first, writing no team seat', async () => {
@@ -1079,7 +1085,7 @@ describe('InvitationService', () => {
         rejoinAsMember: jest.fn().mockResolvedValue(null),
       });
       const squadMembershipRepo = createMockSquadMembershipRepo();
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -1087,8 +1093,8 @@ describe('InvitationService', () => {
         squadMemberships: squadMembershipRepo,
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await expect(service.acceptInvitation('valid-code', 'returning-user')).rejects.toMatchObject({ code: 'LEAGUE_ALREADY_MEMBER' });
       expect(squadMembershipRepo.create).not.toHaveBeenCalled();
@@ -1096,14 +1102,14 @@ describe('InvitationService', () => {
     });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await expect(service.acceptInvitation('unknown', 'user-1')).rejects.toThrow(
         InvitationNotFoundError,
       );
@@ -1114,14 +1120,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -1135,14 +1141,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -1159,7 +1165,7 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -1167,8 +1173,8 @@ describe('InvitationService', () => {
         squadMemberships: createMockSquadMembershipRepo(),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -1184,14 +1190,14 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
         users: fakeUserRepo(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
       await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
         InvitationInvalidError,
       );
@@ -1212,7 +1218,7 @@ describe('InvitationService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
         findByLeague: jest.fn().mockResolvedValue([]),
       });
-      const service = new InvitationService(invitationDeps({ now: () => new Date(),
+      const service = calledVia(new InvitationService(invitationDeps({ now: () => new Date(),
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
@@ -1220,8 +1226,8 @@ describe('InvitationService', () => {
         squadMemberships: createMockSquadMembershipRepo(),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
-        memberJoined: NOBODY_TOLD,
-      }));
+        domainEvents: testDomainEvents(),
+      })), viaMemberRequest);
 
       await service.acceptInvitation('code', 'user-1');
 

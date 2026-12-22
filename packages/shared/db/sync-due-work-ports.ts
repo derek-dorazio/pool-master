@@ -4,7 +4,7 @@
  * Games there are.
  */
 
-import type { FieldWindowSlot, GameNotStartedFacts, MatchStatus, OverdueGameFacts, ProviderCode, ScoringFamily, SeasonSlotStatus, SlotPlayEndFacts, SlotWithoutStartFacts } from '../domain';
+import type { FieldWindowSlot, GameNotStartedFacts, MatchStatus, OverdueGameFacts, ProviderCode, ScoringFamily, SeasonSlotStatus, SlotPlayEndFacts, SlotWithoutStartFacts, StartWithPrecision } from '../domain';
 
 /** A synced league as the tick reads it: its id and the provider mapping its events are linked under. */
 export interface SyncedLeagueRef {
@@ -34,8 +34,10 @@ export interface BoxScoreGameView {
 export interface LiveEventView {
   sportEventId: string;
   sportLeagueId: string;
-  /** Its Games in play (`gameInPlayWhere`): each one's scheduled start, and whether it is played as a FIELD (a golf round, a race). */
-  games: ReadonlyArray<{ scheduledDate: Date | null; playedAsField: boolean }>;
+  /** Its sport league's time zone, which a day-only kickoff's day is read in (#3098). */
+  timeZone: string;
+  /** Its Games in play (`gameInPlayWhere`): each one's status, kickoff with its precision (`gameKickoffWithPrecisionOf`), and whether it is played as a FIELD (a golf round, a race). */
+  games: ReadonlyArray<{ status: MatchStatus; kickoff: StartWithPrecision | null; playedAsField: boolean }>;
   /** The latest webhook notification about the event or any of its Games; null before the first. */
   lastHeardAt: Date | null;
   /** When a completed scores sync of the event last changed something (#2094); null before the first. */
@@ -134,11 +136,12 @@ export interface SyncDueWorkReader {
    */
   findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]>;
   /**
-   * The leagues with a Season slot in progress at `now` (`seasonSlotInProgressWhere`, #3385): its
-   * posted start passed, its play not over, its posted end not passed. Each league once, with the
-   * earliest posted start of its slots in progress. Judged by the slot's own dates, never by its
-   * Games, so a league whose Games carry no start time (a golf tournament's) counts too. A test slot
-   * never does. In one read.
+   * The leagues with a Season slot in progress at `now` (`seasonSlotInProgressWhere`, #3385): due to
+   * start by the one rule (`isSeasonSlotDue`: a day-only start once its day has begun in its league's
+   * zone, #3097), its play not over, its posted end not passed. Each league once, with the earliest
+   * time its slots in progress were due (`seasonSlotDueAt`). Judged by the slot's own dates, never by
+   * its Games, so a league whose Games carry no start time (a golf tournament's) counts too. A test
+   * slot never does. In two reads.
    * Due: a slot in progress: the findings check judges each expected load of its league against the gap.
    */
   findLeaguesWithSlotInProgress(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LeagueSlotInProgressView[]>;

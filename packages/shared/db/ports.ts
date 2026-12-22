@@ -28,6 +28,8 @@ import type {
   ParticipantType,
   Sport,
   Squad,
+  SquadStatus,
+  LeagueStatus,
   SquadMembership,
   SquadOwnerInvitation,
   SquadOwnerInvitationCreatedIn,
@@ -44,27 +46,27 @@ import type { EmailMessageRepository } from './email-ports';
 // --- Identity ---
 
 /**
- * The writable fields of a `User`, as an update.
- *
- * `passwordHash` is absent by design — it is a secret, set through `create`'s separate
- * `credentials` parameter and rotated by the password operations, never by a general update.
- * `email` and `username` are here because they are ordinary profile fields; uniqueness is
- * the caller's check, via `findHolderOtherThan`. `status` is absent too: it moves only through
- * `UserRepository.moveStatus`, guarded on the status it moves from (#3020).
+ * A profile edit (#3023): the account's address, names and, when it changes, username. Uniqueness
+ * is the caller's check, via `findHolderOtherThan`. `passwordHash` is never here (the password
+ * operations rotate it), nor `status` (`UserRepository.moveStatus`, #3020), nor the root admin
+ * role (`setRootAdmin`).
  */
-export interface UserUpdate {
-  email?: string;
+export interface UserProfileEdit {
+  email: string;
+  firstName: string;
+  lastName: string;
+  /** Left out when the username does not change. */
   username?: string;
-  firstName?: string;
-  lastName?: string;
-  isRootAdmin?: boolean;
-  /** `null` clears it. */
+}
+
+/**
+ * A display preferences edit (#3023): a preference left out is untouched, and one set to `null`
+ * is cleared, a real operation the preferences surface offers.
+ */
+export interface UserPreferencesWrite {
   timezone?: string | null;
-  /** `null` clears it. */
   locale?: string | null;
-  /** `null` clears it. */
   timeFormat?: TimeFormat | null;
-  /** `null` clears it. */
   colorScheme?: ColorScheme | null;
 }
 
@@ -130,15 +132,15 @@ export interface UserRepository {
   ): Promise<User>;
 
   /**
-   * Applies the given fields. A field left out is untouched; a nullable field set to `null`
-   * is CLEARED.
-   *
-   * That distinction is why this takes `UserUpdate` rather than `Partial<User>`. On the
-   * domain type the optional preferences are `string | undefined`, so `Partial<User>` has no
-   * way to say "clear my timezone" — and clearing them is a real operation the preferences
-   * surface offers.
+   * Writes the account's profile (`UserProfileEdit`), one change of its own (#3023). An email or
+   * username another account took after the caller's check refuses the write with that key
+   * (`takenKeyOf`, #3211), as `create` does, so the save answers its own refusal.
    */
-  update(id: string, updates: UserUpdate): Promise<User>;
+  editProfile(id: string, profile: UserProfileEdit): Promise<User>;
+  /** Writes the account's display preferences: one left out is untouched, one set to `null` cleared. */
+  setPreferences(id: string, preferences: UserPreferencesWrite): Promise<User>;
+  /** Gives or takes the root admin role; the last-root-admin check is the caller's, under its lock. */
+  setRootAdmin(id: string, isRootAdmin: boolean): Promise<User>;
 
   /**
    * Moves the account from `from` to `to` in one write that matches only while it still has
@@ -210,7 +212,7 @@ export type LeagueCupSettings = Pick<League, 'cupName' | 'platformPointsProfileI
  * league, and counts of rows that already exist. Nothing else about the guide is stored.
  */
 export interface LeagueSetupFacts {
-  isActive: boolean;
+  status: LeagueStatus;
   /** Active memberships, the league's first (its creator) included. */
   activeMemberCount: number;
   /** Email invitations ever sent, in any state. */
@@ -290,20 +292,28 @@ export interface LeagueRepository {
    * The points table starts STANDARD, the plan PREMIUM renewing six months from now and event
    * emails per event, from the database defaults.
    */
-  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery' | 'championshipSwitch' | 'cupsSwitch'>): Promise<League>;
+  create(league: Omit<League, 'id' | 'status' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery' | 'championshipSwitch' | 'cupsSwitch'>): Promise<League>;
   /** Replaces the league's name, description and icon. Its code is its web address and never changes. */
   replaceDetails(id: string, details: LeagueDetails): Promise<League>;
-  /** Makes the league read-only (inactive). */
-  inactivate(id: string): Promise<League>;
+  /**
+   * Makes the league read-only (inactive), by the move ACTIVE to INACTIVE; null when it was not
+   * ACTIVE when the write ran (another inactivation won, or it is gone).
+   */
+  inactivate(id: string): Promise<League | null>;
   /**
    * Deletes the league and everything it holds (#3004): its contests with their entries, picks and
    * configurations, its invitations, team and league memberships, and its teams. One change of one
    * aggregate. The league's contests' row locks come first, in id order, the order a random draw
-   * takes them in (#646). The caller checks the league may be deleted first.
+   * takes them in (#646). The league's own row lock comes before them (league, then contest,
+   * `architecture-rules.md` §5), and the status read behind it: false, deleting nothing, unless the
+   * league is INACTIVE, so an activation that commits first is never deleted under.
    */
-  deleteLeagueCascade(id: string): Promise<void>;
-  /** Makes an inactive league active again. */
-  activate(id: string): Promise<League>;
+  deleteLeagueCascade(id: string): Promise<boolean>;
+  /**
+   * Makes an inactive league active again, by the move INACTIVE to ACTIVE; null when it was not
+   * INACTIVE when the write ran (another activation won, or it is gone).
+   */
+  activate(id: string): Promise<League | null>;
 
   /**
    * Moves the league to `change.toPlan` and logs who moved it from which plan (#945), in one
@@ -472,25 +482,36 @@ export interface SquadRepository {
   /** Every squad in the league, active and inactive, oldest first, with its owners. */
   findDetailsByLeague(leagueId: string): Promise<SquadDetails[]>;
   countActiveByLeague(leagueId: string): Promise<number>;
-  create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad>;
+  /** Creates the squad in `SQUAD_INITIAL_STATUS` (ACTIVE). */
+  create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<Squad>;
   /** Renames the squad or changes its icon: each given field is written, an omitted one kept. */
   editDetails(id: string, details: SquadDetailsEdit): Promise<Squad>;
-  /** Makes the squad inactive (no owner left, or removed by its commissioner). */
-  inactivate(id: string): Promise<Squad>;
-  /** Makes an inactive squad active again (an owner returns, or it is handed on). */
-  activate(id: string): Promise<Squad>;
   /**
-   * Takes the row locks of the contests the squad's entries are in, in id order (#646): the order
-   * a random draw takes them in, so a squad delete racing a draw waits for it instead of
-   * deadlocking. Holds only inside a unit of work.
+   * An owner was seated on it: INACTIVE to ACTIVE, under the team's row lock (#3024). True when it
+   * moved, false when it was not INACTIVE. Called by `seatOwner` only when the seat writer's lock
+   * read the team INACTIVE.
+   */
+  activate(id: string): Promise<boolean>;
+  /**
+   * Its last owner may have left: ACTIVE to INACTIVE, under the team's row lock, only while no
+   * seat on it is ACTIVE (#3024). True when it moved. A team handed on to a new owner keeps ACTIVE
+   * because its caller does not ask.
+   */
+  inactivateIfOwnerless(id: string): Promise<boolean>;
+  /**
+   * Takes the team's row lock, then the row locks of the contests the squad's entries are in, in
+   * id order (#646, #3024): the one lock order, and the order a random draw takes contests in, so
+   * a squad delete racing a draw or a seat write waits for it instead of deadlocking. Holds only
+   * inside a unit of work.
    */
   lockEnteredContests(squadId: string): Promise<void>;
   /**
-   * Deletes the squad with its entries and their picks, its owner invitations and its memberships
-   * (#3004): one change of one aggregate. The caller takes `lockEnteredContests` first and checks
-   * the squad may be deleted.
+   * Deletes an INACTIVE squad with its entries and their picks, its owner invitations and its
+   * memberships (#3004): one change of one aggregate. It takes the team's row lock first and
+   * deletes nothing, answering false, when the team is not INACTIVE behind it (#3024): an owner
+   * seated meanwhile keeps it. The caller takes `lockEnteredContests` first and checks the rest.
    */
-  deleteSquadCascade(squadId: string): Promise<void>;
+  deleteSquadCascade(squadId: string): Promise<boolean>;
 }
 
 /** What a squad's details edit may change. */
@@ -514,19 +535,45 @@ export interface SquadMembershipRepository {
    * (#1336): one row for each pair that has a squad, in no order.
    */
   findByLeagueUsersWithSquadName(people: readonly LeagueUser[]): Promise<SquadMembershipWithSquadName[]>;
-  /** Creates the membership in `SQUAD_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). */
+  /**
+   * Every seat writer below takes the row lock of the team the seat is on afterwards first, and
+   * answers the team's status as that lock read it (#3024): a team's seats and its status take
+   * turns, so an active seat is only ever on an active team. Called only by `seatOwner` and
+   * `endSeat` (`modules/squads/owner-membership.ts`), which move the team after the seat.
+   *
+   * Creates the membership in `SQUAD_MEMBERSHIP_INITIAL_STATUS` (ACTIVE).
+   */
   create(
     membership: Omit<SquadMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
-  ): Promise<SquadMembership>;
+  ): Promise<SeatWritten>;
   /**
    * Seats an INACTIVE owner on their squad again, joined at `joinedAt`, in one write that applies
-   * only while the membership is still INACTIVE. Null when it is not: another request won.
+   * only while the membership is still INACTIVE and still on `seat.squadId`. A null seat when it is
+   * not: another request won.
    */
-  reactivate(id: string, joinedAt: Date): Promise<SquadMembership | null>;
-  /** `reactivate` on another squad of the league: the user's one membership there moves to `squadId`. */
-  reseat(id: string, squadId: string, joinedAt: Date): Promise<SquadMembership | null>;
-  /** Ends an ACTIVE squad membership (INACTIVE), guarded as `reactivate` is. Null when it was not ACTIVE. */
-  inactivate(id: string): Promise<SquadMembership | null>;
+  reactivate(seat: SeatOnSquad, joinedAt: Date): Promise<SeatMove>;
+  /** `reactivate` on another squad of the league: the user's one membership there moves to `squadId`, whose lock it takes. */
+  reseat(seat: Pick<SquadMembership, 'id'>, squadId: string, joinedAt: Date): Promise<SeatMove>;
+  /** Ends an ACTIVE squad membership (INACTIVE), guarded as `reactivate` is. A null seat when it was not ACTIVE. */
+  inactivate(seat: SeatOnSquad): Promise<SeatMove>;
+}
+
+/** A seat named with the team it sits on, so a writer locks that team and writes only a seat still on it. */
+export type SeatOnSquad = Pick<SquadMembership, 'id' | 'squadId'>;
+
+/** A seat just created, with its team's status as the team's row lock read it before the write. */
+export interface SeatWritten {
+  seat: SquadMembership;
+  squadStatus: SquadStatus;
+}
+
+/**
+ * A guarded seat move: the seat as written, or null when it no longer had the status the move
+ * starts from; and the team's status as the team's row lock read it, null when there is no such team.
+ */
+export interface SeatMove {
+  seat: SquadMembership | null;
+  squadStatus: SquadStatus | null;
 }
 
 export interface SquadOwnerInvitationRepository {
@@ -555,7 +602,7 @@ export interface SquadOwnerInvitationRepository {
  * The repositories a league-membership change writes through, all bound to one transaction.
  *
  * Ending a membership touches up to four tables: the league membership, the squad membership,
- * the squad's `isActive`, and the squad's pending co-owner invitations. They commit together or
+ * the squad's `status`, and the squad's pending co-owner invitations. They commit together or
  * not at all, so a failure part way never leaves a member removed while their team keeps open
  * invitations, or a team inactive while it is being handed to a new owner.
  */
@@ -566,9 +613,13 @@ export interface MembershipRepositories {
   squadOwnerInvitations: SquadOwnerInvitationRepository;
 }
 
-/** Runs `work` in one transaction: every write it makes commits when it resolves, none if it throws. */
+/**
+ * Runs `work` in one transaction: every write it makes commits when it resolves, none if it throws.
+ * `jobsOf` names the background jobs its outcome sets off (a join's, #3446), written in the same
+ * transaction after `work`, so a run that rolls back queues none.
+ */
 export interface MembershipTransaction {
-  run<T>(work: (repos: MembershipRepositories) => Promise<T>): Promise<T>;
+  run<T>(work: (repos: MembershipRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T>;
 }
 
 export interface LeagueInvitationRepository {
@@ -625,10 +676,11 @@ export interface LeagueJoinRepositories {
 /**
  * Runs `work` in one transaction (#2405): a new league, its commissioner and their team, or a
  * joiner's membership, team and invitation use, commit together or not at all, so a failed team
- * step never leaves a member with no team or an invitation counted for nobody.
+ * step never leaves a member with no team or an invitation counted for nobody. `jobsOf` names the
+ * background jobs its outcome sets off (a join's, #3446), written in the same transaction.
  */
 export interface LeagueJoinTransaction {
-  run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>): Promise<T>;
+  run<T>(work: (repos: LeagueJoinRepositories) => Promise<T>, jobsOf?: (result: T) => readonly BackgroundJobRequest[]): Promise<T>;
 }
 
 /** The writes an email invite makes: the invitations, and their invite emails in the outbox. */
@@ -660,7 +712,7 @@ export interface EmailChangeUndoTokenIssue {
 }
 
 export interface EmailChangeRepositories {
-  users: Pick<UserRepository, 'update'>;
+  users: Pick<UserRepository, 'editProfile'>;
   undoTokens: { issue(token: EmailChangeUndoTokenIssue): Promise<void> };
   emails: Pick<EmailMessageRepository, 'recordMany'>;
 }
@@ -1182,7 +1234,7 @@ export interface ContestEntryCreate extends Pick<ContestEntry, 'contestId' | 'sq
 }
 
 /** An entry edit; undefined leaves a field alone. A roster contest's tiebreaker is kept on the entry's one slot row (#2016). */
-export interface ContestEntryUpdate {
+export interface ContestEntryEdit {
   name?: string;
   tiebreakerValue?: number | null;
 }
@@ -1205,7 +1257,9 @@ export type ContestEntryCreateResult =
   /** The contest already holds its most entries (#947), drafts included: the cap that applied. */
   | { status: 'contestFull'; entriesPerContest: number }
   /** The team already holds the most entries the contest allows a team, drafts included. */
-  | { status: 'squadLimitReached'; entriesPerSquad: number };
+  | { status: 'squadLimitReached'; entriesPerSquad: number }
+  /** The team was deleted while the entry waited on its row (#3532): no entry is written. */
+  | { status: 'squadGone' };
 
 /** What an entry write is checked against besides the draw: the contest's entry cap (#947, #980). */
 export interface ContestEntryCreateLimits {
@@ -1272,10 +1326,17 @@ export interface ContestEntryRepository {
    */
   create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult>;
   /**
+   * Takes the key-share locks of the teams with an entry in the contest, in id order, until the
+   * transaction it runs in ends (#3547). A settlement takes them before it reads or writes the
+   * contest's entries: a team deleted while it waited is gone with its entries, and a delete that
+   * comes later waits for the settlement.
+   */
+  lockEnteredTeams(contestId: string): Promise<void>;
+  /**
    * Throws a taken `CONTEST_ENTRY_NAME` key when a rename takes a name another of the team's entries
    * in the contest holds, case ignored: the database's unique key decides it (#3151).
    */
-  update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry>;
+  edit(id: string, edit: ContestEntryEdit): Promise<ContestEntry>;
   delete(id: string): Promise<ContestEntryDeleteResult>;
 }
 

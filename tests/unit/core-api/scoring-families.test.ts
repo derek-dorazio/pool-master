@@ -19,6 +19,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { FIELD_MATCH_WHERE } from '../../../packages/core-api/src/adapters/season-slot-select';
 import { asPrismaClient } from '../../support/prisma-double';
+import { viaJobUnitOfWork, withUnitOfWork } from '../../support/unit-of-work';
 import { buildAdapters } from '../../../packages/core-api/src/composition/adapters';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -50,7 +51,7 @@ describe.each(Object.values(ScoringFamily))('scoring family %s', (family) => {
   const event = expectDefined(EVENT_BY_SCORING_FAMILY.get(family), `an event scored by ${family}`);
 
   it('scores an empty field as no participants', () => {
-    expect(module.scoreField([], { ...event, roundCount: 4, status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] }, defaultScoring(event), { slotDefinitionIds: [] })).toEqual([]);
+    expect(module.scoreField([], { ...event, roundCount: 4, cancelledRoundNumbers: [], status: SportEventStatus.IN_PROGRESS, slotDefinitions: [] }, defaultScoring(event), { slotDefinitionIds: [] })).toEqual([]);
   });
 
   it('is the module an event of its sport league resolves to', () => {
@@ -78,11 +79,12 @@ describe('head to head', () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const findGames = jest.fn().mockResolvedValue([]);
 
-    const result = await writer.persist(
-      { ports: portsOver(asPrismaClient({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames } })), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
+    // In the score sync's unit of work, where the batch first takes the event's lock (#3501).
+    const result = await viaJobUnitOfWork(() => writer.persist(
+      { ports: portsOver(asPrismaClient(withUnitOfWork({ sportEventRoundMatch: { findMany }, sportEventRoundMatchGame: { findMany: findGames }, adminOverride: { findMany: jest.fn().mockResolvedValue([]) } }))), providerCode: ProviderCode.BALLDONTLIE, domainEvents: testDomainEvents(), findings: NO_FINDINGS_RAISED, derivations: recordingDerivations() },
       { id: 'event-1', fieldSource: CompetitionFieldSource.FEED },
       { category: 'GAME', games: [] },
-    );
+    ));
 
     expect(findMany).toHaveBeenCalledTimes(1);
     // The event's head-to-head matches: a FIELD match is read as its side results (#2008).

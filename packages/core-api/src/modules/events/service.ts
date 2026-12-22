@@ -24,7 +24,7 @@ import type {
   SportEventCreate,
   SportEventRoundSchedule,
   SportEventRepository,
-  SportEventUpdate,
+  SportEventEdit,
   SportLeagueRepository,
   SportLeagueSeasonRepository,
   SportRepository,
@@ -320,7 +320,7 @@ export interface ProviderEventDetailsChange {
   externalId: string;
   /** The event's name before the write; null for an event the model names (#2314). */
   name: string | null;
-  changed: ReadonlyArray<keyof Pick<SportEventUpdate, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'>>;
+  changed: ReadonlyArray<keyof Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'>>;
   /** The changed details as they were, and as written (#3283): the sync's change row. */
   before: Record<string, unknown>;
   after: Record<string, unknown>;
@@ -410,7 +410,7 @@ const TEST_EVENT_SLOT_REFUSALS: Readonly<Record<TestEventSlotRefusal, (seasonSlo
 };
 
 /** What a root admin may change on an event: never its dates, which are its slots' (#2004). */
-export type SportEventAdminUpdate = Omit<SportEventUpdate, 'startDate' | 'endDate'>;
+export type SportEventAdminUpdate = Omit<SportEventEdit, 'startDate' | 'endDate'>;
 
 /**
  * Owns sport events: creation, reads, updates, release and deletion; status moves go through
@@ -677,7 +677,7 @@ export class SportEventService {
         if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.set(slot.seasonSlotId, { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId });
         // A slot with a placed Game is dated from its Games alone (#2689, `SeasonSlotDatesService`).
         if (change?.kind === 'MOVE' && !slot.datedByGames) {
-          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
+          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt });
           // Its locks and tiebreakers follow the new dates (#3078).
           if (slot.sportEventId !== null) rescheduledEvents.add(slot.sportEventId);
         }
@@ -1070,7 +1070,7 @@ export class SportEventService {
    */
   private async applyEventUpdate(
     sportEventId: string,
-    updates: SportEventUpdate,
+    updates: SportEventEdit,
     options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
     const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
@@ -1090,7 +1090,7 @@ export class SportEventService {
     // transaction: a failure after it leaves the rounds behind the event's new dates. The round
     // writes only reject a round the event lacks, and they read the event's rounds first, so in
     // practice they don't fail here.
-    await this.deps.sportEvents.update(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
+    await this.deps.sportEvents.edit(sportEventId, updates, written.jobs.length > 0 ? { jobs: written.jobs } : undefined);
     written.queued();
     // Switched back on, the event and its slots catch up with the Matches that went on without them (#2013, #3111).
     if (updates.autoLifecycleEnabled === true && !autoLifecycleEnabled) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.LIFECYCLE_RESUMED]);
@@ -1221,7 +1221,7 @@ export class SportEventService {
     if (days === null) return ReleaseAttemptSkipReason.AUTO_RELEASE_OFF;
     // The window opens before the event's next slot still to start (#2049); with none ahead it never does.
     const now = this.now();
-    if (!isWithinAutoReleaseWindow(nextSlotToStart(slots, event, now), days, now)) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
+    if (sportLeague === null || !isWithinAutoReleaseWindow(nextSlotToStart(slots, event, sportLeague.timeZone, now), days, now)) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
     return null;
   }
 
@@ -1285,13 +1285,13 @@ export class SportEventService {
         format: event.format ?? null,
       }),
       eventPlaysMatches(event) ? this.deps.bracket.releaseBlockers(event) : Promise.resolve(null),
-      pairsBySeed ? this.deps.sportLeagues.findById(event.sportLeagueId) : Promise.resolve(null),
+      this.deps.sportLeagues.findById(event.sportLeagueId),
     ]);
     const now = this.now();
     return evaluateReleaseChecks({
       now,
-      nextSlotStart: nextSlotToStart(slots, event, now),
-      autoReleaseDays: sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
+      nextSlotStart: sportLeague === null ? null : nextSlotToStart(slots, event, sportLeague.timeZone, now),
+      autoReleaseDays: pairsBySeed && sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
       pairsBySeed,
       unseededParticipantCount: facts.unseededParticipantCount,
       emptySeatCount: facts.emptySeatCount,
@@ -1699,7 +1699,7 @@ function providerDetailUpdates(
   event: SportEvent,
   providerEvent: ProviderEventDetail,
   modelName: ModelEventName | undefined,
-): Pick<SportEventUpdate, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'> {
+): Pick<SportEventEdit, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'> {
   // The model's name where it gives one, none for a week event (#2314); else the feed's, which a
   // feed that sends none leaves as it is.
   const name = modelName === undefined ? providerEvent.name ?? event.name : modelName.name;

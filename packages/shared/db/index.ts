@@ -11,7 +11,7 @@ export type {
 } from './account-access-ports';
 export type {
   ContestConfigTemplateRepository,
-  ContestConfigTemplateUpdate,
+  ContestConfigTemplateEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryEventPick,
@@ -39,7 +39,7 @@ export type {
 export type {
   ContestCreate,
   ContestEntryCreate,
-  ContestEntryUpdate,
+  ContestEntryEdit,
   PendingDrawReceipts,
   DrawOwingReceipts,
   ContestStatusMoveTimes,
@@ -105,13 +105,17 @@ export type {
   LeagueUser,
   SquadMembershipWithSquadName,
   SquadMembershipRepository,
+  SeatMove,
+  SeatOnSquad,
+  SeatWritten,
   SquadOwnerInvitationRepository,
   SquadRepository,
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
   UserDeleteDependencyCounts,
   UserRepository,
-  UserUpdate,
+  UserProfileEdit,
+  UserPreferencesWrite,
   LeagueDetails,
   LeagueCupSettings,
   SquadDetailsEdit,
@@ -123,9 +127,10 @@ export type {
   PlatformRuntimeConfigSaveResult,
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
-  ProviderSyncRunUpdate,
+  ProviderSyncRunMoveWrite,
 } from './platform-ports';
 export type {
+  CalledOffRound,
   FieldGameRepository,
   FieldGameWrite,
   FieldResultsApply,
@@ -143,6 +148,8 @@ export type {
   MatchSideFill,
   MatchSideTeam,
   MatchSideWrite,
+  HeldBracket,
+  KeptBracketMatch,
   MatchStatusWrite,
   GameIdScope,
   ProviderMappedGame,
@@ -150,7 +157,7 @@ export type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchGameScoreWrite,
   SportEventRoundMatchGameSync,
-  SportEventRoundMatchPatch,
+  SportEventRoundMatchEdit,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
   FeedMatchWrite,
@@ -208,10 +215,11 @@ export type {
   SportEventSlotTierRepository,
   PlayerTierSetRepository,
   ClutchCardOfferingReader,
+  UnfinishedPlayerPickContest,
   PlayerSetRow,
   PlayerSetPlacement,
   SportEventStatusMoveWrite,
-  SportEventUpdate,
+  SportEventEdit,
   SportLeagueFilters,
   SportLeagueHeldEvent,
   SportLeagueEventFacts,
@@ -264,7 +272,7 @@ export type {
   SportLeagueRepository,
   EventSyncedLeague,
   ProviderLeaguePace,
-  SportLeagueUpdate,
+  SportLeagueEdit,
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
   SportLeagueFeedSource,
@@ -301,7 +309,7 @@ export type {
   SentEmailContent,
 } from './email-ports';
 export type { UnitOfWork } from './unit-of-work-ports';
-export type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
+export type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
 export type {
   CupContest,
   LeagueCupContest,

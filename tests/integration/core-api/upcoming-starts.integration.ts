@@ -25,9 +25,8 @@ import {
   StartWatchState, ProviderCode } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { get } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { createContestRow } from '../../support/contest-rows';
@@ -194,7 +193,7 @@ describe('GET /api/v1/ingestion/upcoming-starts: kickoffs a root admin entered (
     const event = await eventStarting(sportLeagueId, at(2 * HOUR, now));
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const overrides = new PrismaAdminOverrideRepository(getAppPrisma());
+    const overrides = integrationAdapters().adminOverrides;
     const gameWith = async () => (await gameOf(event, at(2 * HOUR, now))).id;
     const enter = (gameId: string) => overrides.open({ subject: { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId }, kind: AdminOverrideKind.FILL, enteredByUserId: rootAdmin.user.id, enteredAt: now, note: 'The league published it.' });
     const [entered, closed, plain] = [await gameWith(), await gameWith(), await gameWith()];

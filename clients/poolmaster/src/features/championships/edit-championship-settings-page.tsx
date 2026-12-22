@@ -1,7 +1,7 @@
 import { formText } from '@/features/shared/ui/form-text';
 import { zUpdateLeagueCupSettingsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { PointsProfileKind, PlanFeature } from '@poolmaster/contract';
+import { PointsProfileKind, PlanFeature, LeagueStatus } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -71,7 +71,7 @@ export function EditChampionshipSettingsPage() {
     return null;
   }
   // An inactive league is read-only; its settings page says why Edit is unavailable.
-  if (!league.isActive) {
+  if (league.status !== LeagueStatus.ACTIVE) {
     return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
   }
   if (!hasPlanFeature(league, PlanFeature.CUP_SETTINGS)) {

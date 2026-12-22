@@ -1,6 +1,6 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../support/balldontlie-provider-rows';
 import { randomUUID } from 'node:crypto';
-import { ContestType, ProviderCode } from '@poolmaster/shared/domain';
+import { LeagueStatus, ContestType, ProviderCode } from '@poolmaster/shared/domain';
 import {
   deleteUser,
   setUserStatus,
@@ -325,7 +325,7 @@ describe('SDK Functional: Root Admin', () => {
           detailsJson: {
             jobPayload: {
               jobType: 'EVENT_PARTICIPANTS_SYNC', providerCode: ProviderCode.BALLDONTLIE, sport: 'GOLF',
-              status: 'COMPLETED', recordsProcessed: 2, errors: 0, errorLog: [],
+              status: 'COMPLETED', recordsProcessed: 2, errors: 0, errorLog: [], warnings: [],
             },
           },
         },
@@ -419,7 +419,7 @@ describe('SDK Functional: Root Admin', () => {
     });
 
     expect(inactivateResponse.data.league.id).toBe(league.id);
-    expect(inactivateResponse.data.league.isActive).toBe(false);
+    expect(inactivateResponse.data.league.status).toBe(LeagueStatus.INACTIVE);
 
     const deleteResponse = await deleteLeague({
       client: rootAdmin.client,

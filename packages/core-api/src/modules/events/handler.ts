@@ -451,7 +451,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<EventParams & { Body: LoadSportEventBracketRequest }>,
     ): Promise<SportEventBracketResponse> => {
       await sportEvents.requireTestEvent(request.params.eventId);
-      const matches = await bracket.loadTestBracket(request.params.eventId, request.body.matches.map((match) => ({
+      const { matches } = await bracket.loadTestBracket(request.params.eventId, request.body.matches.map((match) => ({
         ...match,
         scheduledDate: match.scheduledDate === null ? null : new Date(match.scheduledDate),
       })));

@@ -5,7 +5,7 @@
 
 import type { z } from 'zod';
 import type { PayloadShapeRefusals, PayloadShapesHold } from './payload-shape';
-import { BackgroundJobType, type BackgroundJobScope } from '@poolmaster/shared/domain';
+import { type BACKGROUND_JOB_FINAL_FAILURE, type BackgroundJobFinalFailure, BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobScope, type BackgroundJobSubject } from '@poolmaster/shared/domain';
 import { SyncLeagueEventsJobPayloadSchema } from '../events/league-events-sync-job';
 import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests';
 import {
@@ -44,7 +44,7 @@ import { ContestEntryRemindersJobPayloadSchema } from '../notifications/entry-re
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-receipts-job';
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
 import { PlanPreviewEndingJobPayloadSchema } from '../notifications/plan-preview-ending-job';
-import { MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
+import { MemberJoinedAtOnceJobPayloadSchema, MemberJoinedNextDayJobPayloadSchema } from '../notifications/member-joined-job';
 import { CommissionerNoticeJobPayloadSchema, CommissionerNoticesJobPayloadSchema } from '../notifications/commissioner-notices-job';
 import { ContestLiveStandingsJobPayloadSchema, ContestStandingsMomentJobPayloadSchema, SportEventLiveStandingsJobPayloadSchema } from '../notifications/live-standings-job-requests';
 import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/draft-event-notices-job';
@@ -100,6 +100,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: CheckChampionshipYearJobPayloadSchema,
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: PlanPreviewEndingJobPayloadSchema,
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: MemberJoinedNextDayJobPayloadSchema,
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: MemberJoinedAtOnceJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: CommissionerNoticesJobPayloadSchema,
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: CommissionerNoticeJobPayloadSchema,
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: SportEventLiveStandingsJobPayloadSchema,
@@ -189,6 +190,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: () => ({}),
   // An office league's joins name no sport league or event.
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: () => ({}),
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: () => ({}),
   // An office league's notices span every sport league it hears about, so the job names none.
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: () => ({}),
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: () => ({}),
@@ -200,3 +202,130 @@ export const BACKGROUND_JOB_SCOPES: {
   // Every league whose preview has ended, whatever it plays, so the job names none.
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: () => ({}),
 };
+
+/**
+ * What replaces a job's failure for good, for a type whose failure needs a root admin (#3309):
+ * a newer success of the same type and subject (the subject read from the typed payload), or
+ * nothing, so each failed job stands alone and leaves Findings only by a retry or a close.
+ */
+const FailedJobReplacedBy = {
+  NEWER_SUCCESS_OF_SUBJECT: 'NEWER_SUCCESS_OF_SUBJECT',
+  NOTHING: 'NOTHING',
+} as const;
+
+/** A NEEDS_ADMIN type's definition: what replaces its failure, and for a subject, how its payload names it. */
+type NeedsAdminFailure<T extends BackgroundJobType> =
+  | { replacedBy: typeof FailedJobReplacedBy.NOTHING }
+  | { replacedBy: typeof FailedJobReplacedBy.NEWER_SUCCESS_OF_SUBJECT; subjectOf: (payload: BackgroundJobPayload<T>) => BackgroundJobSubject };
+
+const nothing = { replacedBy: FailedJobReplacedBy.NOTHING } as const;
+const NEWER_SUCCESS = FailedJobReplacedBy.NEWER_SUCCESS_OF_SUBJECT;
+const ofContest = (id: string): BackgroundJobSubject => ({ kind: BackgroundJobSubjectKind.CONTEST, id });
+const ofSlot = (id: string): BackgroundJobSubject => ({ kind: BackgroundJobSubjectKind.SEASON_SLOT, id });
+const ofEvent = (id: string): BackgroundJobSubject => ({ kind: BackgroundJobSubjectKind.SPORT_EVENT, id });
+const ofSportLeague = (id: string): BackgroundJobSubject => ({ kind: BackgroundJobSubjectKind.SPORT_LEAGUE, id });
+
+/**
+ * Each job type's subject (#3309), the other half of its final failure: for a NEEDS_ADMIN type, the
+ * thing whose work a newer success of the same type would have done, read from its typed payload,
+ * or nothing when no later job does the same work; null for a type its next run replaces. Typed
+ * against `BACKGROUND_JOB_FINAL_FAILURE`, so a NEEDS_ADMIN type does not compile without saying
+ * which, and a NEXT_RUN_REPLACES type cannot name one. Never read from the dedupe key.
+ */
+const BACKGROUND_JOB_SUBJECTS: {
+  [T in BackgroundJobType]: (typeof BACKGROUND_JOB_FINAL_FAILURE)[T] extends typeof BackgroundJobFinalFailure.NEEDS_ADMIN ? NeedsAdminFailure<T> : null;
+} = {
+  [BackgroundJobType.SYNC_EVENT_FIELD]: null,
+  [BackgroundJobType.SYNC_EVENT_SCORES]: null,
+  [BackgroundJobType.SYNC_LEAGUE_EVENTS]: null,
+  [BackgroundJobType.SYNC_LEAGUE_ROSTER]: null,
+  [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: null,
+  // One "Contest is live" and one results email per contest: a later job for it sends what was owed.
+  [BackgroundJobType.CONTEST_STARTED_EMAILS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },
+  [BackgroundJobType.CONTEST_SETTLED_EMAILS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },
+  // Each tells of its own change: a later change's email does not tell of this one.
+  [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: nothing,
+  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: nothing,
+  // A settle reads the slot, contest or Game as it stands when it runs, so a later one does it all.
+  [BackgroundJobType.SETTLE_SLOT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ seasonSlotId }) => ofSlot(seasonSlotId) },
+  [BackgroundJobType.SETTLE_CONTEST]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },
+  [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ seasonSlotId }) => ofSlot(seasonSlotId) },
+  // A later Re-settle of the contest settles it again from the slot as it stands.
+  [BackgroundJobType.RESETTLE_CONTEST]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },
+  // A later run resolves the slot's findings last seen before its own, later, request: every finding
+  // an earlier run would have closed.
+  [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ seasonSlotId }) => ofSlot(seasonSlotId) },
+  // Each is keyed to its own Re-settle: a later one's email tells of that one.
+  [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: nothing,
+  [BackgroundJobType.SETTLE_GAME_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventRoundMatchGameId }) => ({ kind: BackgroundJobSubjectKind.GAME, id: sportEventRoundMatchGameId }) },
+  // One contest on one Game: two things, so no one subject a later job shares.
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: nothing,
+  [BackgroundJobType.RELEASE_SPORT_EVENT]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  [BackgroundJobType.REBUILD_LEADERBOARDS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ subject, id }) => (subject === LeaderboardRebuildSubject.EVENT ? ofEvent(id) : ofContest(id)) },
+  [BackgroundJobType.VALUE_SYNCED_FIELD]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  // Each carries its own mapped ids, and no other run resolves those findings.
+  [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: nothing,
+  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  [BackgroundJobType.REFRESH_EVENT_LOCKS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  [BackgroundJobType.RECHECK_EVENT_REMINDERS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  // About every event at once: no one subject.
+  [BackgroundJobType.RECHECK_ALL_REMINDERS]: nothing,
+  // One office league's championship year: two things, so no one subject.
+  [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: nothing,
+  [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: nothing,
+  // Reads every postponed or moved Game of the event as they stand.
+  [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  // Scores the Games it names, which a later job need not name.
+  [BackgroundJobType.SCORE_GAME_PLAYERS]: nothing,
+  [BackgroundJobType.RATE_LEAGUE_PLAYERS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportLeagueId }) => ofSportLeague(sportLeagueId) },
+  [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportLeagueId }) => ofSportLeague(sportLeagueId) },
+  // Builds the set of one slot, which a later job of the league need not build.
+  [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: nothing,
+  [BackgroundJobType.CROWN_DUE_CUPS]: { replacedBy: NEWER_SUCCESS, subjectOf: (payload) => {
+    switch (payload.of) {
+      case CrownDueCupsOf.CONTEST:
+        return ofContest(payload.contestId);
+      case CrownDueCupsOf.SEASON_SLOT:
+        return ofSlot(payload.seasonSlotId);
+      case CrownDueCupsOf.CUP:
+        return { kind: BackgroundJobSubjectKind.CUP, id: payload.cupId };
+    }
+  } },
+  // Each flags one Re-settle's correction.
+  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: nothing,
+  // A re-map onto one mapping from another: no one subject.
+  [BackgroundJobType.REMAP_PROVIDER]: nothing,
+  [BackgroundJobType.DRAW_SQUARES_BOARD]: null,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: null,
+  [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: null,
+  [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: null,
+  [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: null,
+  // One contest's weeks on one event: two things, so no one subject.
+  [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: nothing,
+  [BackgroundJobType.TELL_SETTLED_EVENT_START]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
+  [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: null,
+  [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: null,
+  // One office league's day of joins: no later job covers that day.
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: nothing,
+  [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: null,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: null,
+  [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: null,
+  [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: null,
+  [BackgroundJobType.CONTEST_LIVE_STANDINGS]: null,
+  [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: null,
+  [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: null,
+  [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: null,
+};
+
+/**
+ * The subject of a job of `type` with this schema-checked payload (#3309): what its type's definition reads
+ * from it, or undefined for a type that names none.
+ */
+export function backgroundJobSubjectOf(type: BackgroundJobType, payload: unknown): BackgroundJobSubject | undefined {
+  // The registry is exhaustive over the type, and the payload was checked against the type's
+  // schema, so the definition for `type` reads this payload.
+  const definition = BACKGROUND_JOB_SUBJECTS[type] as { replacedBy: typeof FailedJobReplacedBy.NOTHING } | { replacedBy: typeof NEWER_SUCCESS; subjectOf: (payload: unknown) => BackgroundJobSubject } | null;
+  return definition !== null && definition.replacedBy === FailedJobReplacedBy.NEWER_SUCCESS_OF_SUBJECT ? definition.subjectOf(payload) : undefined;
+}

@@ -10,7 +10,8 @@ import { calendarDayIn, wallClockInstant } from './calendar-weeks';
 import { LockSource, LockSourceOrder, SeasonSlotStatus, StartPrecision } from '@poolmaster/contract';
 
 const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+/** A day of 24 hours in milliseconds: a unit, for a band or a wait, never a calendar day (`dayOnlyStartDay` gives those). */
+export const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** A sport league's lock profile, as the lock rule reads it (`PlatformLockProfile`). */
 export interface LockProfile {
@@ -43,6 +44,31 @@ export function lockStartOf(start: { at: Date; precision: StartPrecision }): Loc
   return start.precision === StartPrecision.DATE
     ? { kind: LockSource.START_DATE, startsOn: start.at }
     : { kind: LockSource.START_TIME, startsAt: start.at };
+}
+
+/** The calendar day a day-only start names, in the sport league's time zone: from its local midnight to the next. */
+export interface StartDay {
+  begins: Date;
+  ends: Date;
+}
+
+/**
+ * The most a zone's day begins or ends away from the same day in UTC (UTC+14 to UTC-12). A database
+ * read cannot work out each row's zone, so it takes a day-only start this much either side of its
+ * stored day and narrows each row by `dayOnlyStartDay` (#3097, #3098).
+ */
+export const DAY_ONLY_START_BAND_MS = 14 * 60 * MINUTE_MS;
+
+/**
+ * The one owner of a day-only start's day (#3097, #3098): a start fed as a day only
+ * (`StartPrecision.DATE`) is stored at 00:00 UTC of that calendar day, and means that day as the sport
+ * league's calendar reads it, as the lock does. Every reader of when such a day begins or ends (a
+ * slot due to start, the scores window, the overdue wait) asks here; nothing reads the stored instant
+ * as a time. It never says play has started: a day only says when play may start.
+ */
+export function dayOnlyStartDay(startsOn: Date, timeZone: string): StartDay {
+  const day = calendarDayIn(startsOn, 'UTC');
+  return { begins: wallClockInstant(day, timeZone), ends: wallClockInstant(day + DAY_MS, timeZone) };
 }
 
 /**

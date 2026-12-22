@@ -594,6 +594,26 @@ export const enUS = {
       SYNC_NOW: 'Sync now',
       LOAD_DOCUMENT: 'Load a document',
     },
+    SportLeagueSetupCheckKey: {
+      SWITCHED_ON: 'League switched on',
+      SYNC_PROVIDERS: 'An events provider, and its syncs running',
+      SEASON_KNOWN: 'Current Season known to the provider',
+      SLOTS_MATCHED: 'Slots, conferences and groups matched',
+      SLOTS_DATED: 'Season slots dated',
+      NEXT_SEASON: 'Next Season exists',
+    },
+    SportLeagueSetupCheckState: {
+      PASSED: 'Passed',
+      FAILING: 'Failing',
+      NOT_CHECKED: 'Not checked yet',
+    },
+    SportLeagueSetupAction: {
+      SWITCH_ON: 'Switch on',
+      CHOOSE_SYNC_PROVIDER: 'Choose a provider',
+      ADD_SEASON: 'Add the next Season',
+      SET_SLOT_DATES: 'Set the dates',
+      OPEN_FINDING: 'Open the finding',
+    },
     ProviderDocumentDownload: {
       LAST_LOADED: 'Download the last loaded document',
       SAMPLE: 'Download a sample',
@@ -868,6 +888,14 @@ export const enUS = {
       ACTIVE: 'Active',
       INACTIVE: 'Inactive',
     },
+    SquadStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+    },
+    LeagueStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+    },
     SquadOwnerInvitationStatus: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
@@ -1086,6 +1114,7 @@ export const enUS = {
       CHECK_CHAMPIONSHIP_YEAR: 'Championship year check',
       LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'Premium preview ending emails',
       LEAGUE_MEMBER_JOINED_EMAILS: 'New member emails',
+      LEAGUE_MEMBER_JOINED_EMAIL: 'New member email',
       LEAGUE_COMMISSIONER_NOTICES: 'Commissioner emails',
       LEAGUE_COMMISSIONER_NOTICE: 'Commissioner email',
       SPORT_EVENT_LIVE_STANDINGS: 'Live standings (event)',
@@ -1115,6 +1144,23 @@ export const enUS = {
       RUNNING: 'Running',
       SUCCEEDED: 'Done',
       FAILED: 'Failed',
+      CLOSED: 'Closed',
+    },
+    BackgroundJobFinalFailure: {
+      NEEDS_ADMIN: 'Needs a root admin',
+      NEXT_RUN_REPLACES: 'The next run replaces it',
+    },
+    BackgroundJobSubjectKind: {
+      CONTEST: 'Contest',
+      SEASON_SLOT: 'Season slot',
+      SPORT_EVENT: 'Event',
+      SPORT_LEAGUE: 'Sport league',
+      GAME: 'Game',
+      CUP: 'Cup',
+    },
+    FindingsRowSource: {
+      SYNC_FINDING: 'Sync finding',
+      FAILED_JOB: 'Failed job',
     },
     ContestEventChangeKind: {
       RESCHEDULED: 'Rescheduled',
@@ -1691,6 +1737,7 @@ export const enUS = {
     SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',
     SPORT_EVENT_TIERS_LOCKED: 'This event has been released, so its tiers and prices are locked.',
+    SPORT_LEAGUE_CLUTCH_CARD_RUNNING: 'A Clutch Card in this league is still running, so it keeps its scoring, rating and player tier profiles until that contest finishes.',
     SPORT_LEAGUE_HAS_NO_SEASON: 'This league has no Season yet.',
     SPORT_LEAGUE_IN_USE: 'This league is in use, so it cannot be deleted.',
     SPORT_LEAGUE_NOT_FOUND: 'Sport league not found.',

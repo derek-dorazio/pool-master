@@ -24,7 +24,7 @@ import {
   viaRootAdminRequest,
 } from '../helpers';
 import { integrationPlanEntitlements } from '../plan-entitlements';
-import { recordStatements, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
+import { recordStatements, statementCounts, statementParams, statementsOn, statementTarget, StatementVerb, type RecordedStatement } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { linkTestSlot } from '../../support/test-slots';
 import { expectDefined } from '../../support/expect-defined';
@@ -265,6 +265,21 @@ describe('ContestService.getLeaderboard reads (#1162)', () => {
       ['Entry 3', -3, 3],
     ]);
     expect(first?.picks).toHaveLength(PICKS_PER_EVENT);
+  });
+
+  it('computes a golf board in a fixed set of statements, one of them the live major\'s called-off rounds (#3359)', async () => {
+    const season = await fourMajors(ContestStatus.ACTIVE, false);
+
+    const { statements } = await recordStatements(() => serviceOn(getAppPrisma()).getLeaderboard(season.contest.id, season.viewerId));
+
+    // The rounds are read three times: twice by the event reads counting an event's Round rows
+    // (#2008), and once for the live major's called-off rounds (#3359), the one statement scoring
+    // adds for a FIELD event. A settled major answers from its frozen standings and reads none.
+    expect(statementCounts(statements).filter(([shape]) => shape.startsWith('SELECT sport_event_round'))).toEqual([
+      ['SELECT sport_event_round_match_sides', 1],
+      ['SELECT sport_event_round_matches', 1],
+      ['SELECT sport_event_rounds', 3],
+    ]);
   });
 
   it('answers a COMPLETED contest from its frozen totals, reading the picks of the shown major alone', async () => {

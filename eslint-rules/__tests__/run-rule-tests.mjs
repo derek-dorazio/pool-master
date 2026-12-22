@@ -1605,17 +1605,24 @@ ruleTester.run('no-catch-all-updates', noCatchAllUpdates, {
     // A typed edit that lists the columns it may change.
     'interface SquadRepository { editDetails(id: string, details: Partial<Pick<Squad, "name" | "iconKey">>): Promise<Squad>; }',
     'type SquadDetailsEdit = Partial<Pick<Squad, "name" | "iconKey">>;',
+    // A named change, and a property named update that is no method.
+    'interface SportLeagueRepository { edit(id: string, details: SportLeagueEdit): Promise<SportLeague>; setActive(id: string, isActive: boolean): Promise<SportLeague>; }',
+    'interface SyncRunCounts { update: number; patch: number; }',
   ],
   invalid: [
     {
       code: 'interface SquadRepository { update(id: string, updates: Partial<Squad>): Promise<Squad>; }',
-      errors: [{ messageId: 'catchAll' }],
+      errors: [{ messageId: 'catchAllName' }, { messageId: 'catchAll' }],
     },
+    // A port method named update or patch is refused whatever it takes (#3023).
+    { code: 'interface SportLeagueRepository { update(id: string, details: SportLeagueEdit): Promise<SportLeague>; }', errors: [{ messageId: 'catchAllName', data: { name: 'update' } }] },
+    { code: 'interface SportEventRoundMatchRepository { patch(id: string, edit: SportEventRoundMatchEdit): Promise<void>; }', errors: [{ messageId: 'catchAllName', data: { name: 'patch' } }] },
+    { code: 'interface UserRepository { update: (id: string, edit: UserProfileEdit) => Promise<User>; }', errors: [{ messageId: 'catchAllName', data: { name: 'update' } }] },
     // An Omit of the entity still takes every other column.
     { code: 'type LeagueUpdates = Partial<Omit<League, "id" | "leagueCode">>;', errors: [{ messageId: 'catchAll' }] },
     {
       code: 'interface ContestConfigurationRepository { update(id: string, updates: Partial<ContestConfigurationWrite> & { contestName?: string }): Promise<void>; }',
-      errors: [{ messageId: 'catchAll' }],
+      errors: [{ messageId: 'catchAllName' }, { messageId: 'catchAll' }],
     },
   ],
 });

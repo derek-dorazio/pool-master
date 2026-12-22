@@ -21,7 +21,7 @@ import type {
   TeamIconKey,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
-import {
+import { isActiveLeague,
   EmailSubjectKind,
   assertNever,
   formatPersonName,
@@ -49,7 +49,7 @@ import {
   type EmailService,
 } from '../email';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import type { MemberJoinedNotices } from '../notifications/member-joined-notices';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 import { errorMessage } from '../../core/error-message';
 import {
   acceptRefusalOf,
@@ -138,8 +138,8 @@ export interface InvitationServiceDeps {
   users: UserRepository;
   /** The league's open contests, listed in the welcome email. */
   contests: Pick<ContestRepository, 'findOpenByLeague'>;
-  /** Tells the league's commissioners someone joined. */
-  memberJoined: Pick<MemberJoinedNotices, 'tellJoined'>;
+  /** A join's follow-ups (#3446): its commissioners' at-once email, queued in the join's transaction. */
+  domainEvents: Pick<DomainEvents, 'collectEach'>;
   /** The joiner's team, named in the welcome email. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>;
   email: EmailService;
@@ -312,7 +312,7 @@ export class InvitationService {
 
   /** An inactive league is read-only, so it neither issues nor honours invitations. */
   private requireActiveLeague(league: League, operation: string): void {
-    if (league.isActive) {
+    if (isActiveLeague(league)) {
       return;
     }
     this.logger?.warn({
@@ -565,7 +565,9 @@ export class InvitationService {
     const joiner = await this.deps.users.findById(userId);
     // One transaction (#2405): the membership, the team and the use land together, and the use is
     // counted by the database, so a failed team step counts nothing and a link's last use goes to
-    // one taker. The emails and the joined notice follow the commit, never a join that rolled back.
+    // one taker. The welcome email follows the commit, never a join that rolled back; the
+    // commissioners' joined notice is a job the join writes in its own transaction (#3446).
+    const followUps = await this.deps.domainEvents.collectEach([{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId: invitation.leagueId, userId }], (event) => event.userId);
     const { membership, used } = await this.deps.joins.run(async (repos) => {
       // The league's row lock first, then the membership read behind it (#2948): of two joins of
       // one person sent at once (a link twice, or a link and a co-owner invitation, which takes
@@ -633,13 +635,13 @@ export class InvitationService {
         });
       }
       return { membership, used };
-    });
+    }, ({ membership: joined }) => followUps.jobsFor([joined.userId]));
+    followUps.queued();
     await this.deliverLeagueJoinSuccessEmail({
       invitationId: invitation.id,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       userId,
     });
-    await this.deps.memberJoined.tellJoined(membership);
     this.logger?.info({
       action: 'leagueInvitation.accept.success',
       data: {

@@ -15,6 +15,8 @@ import {
   getApp,
   getAppPrisma,
   getPrisma,
+  integrationAdapters,
+  asWriteRoute,
   setupIntegrationTests,
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
@@ -36,14 +38,17 @@ async function seedLeagueWithEntry() {
   const suffix = randomUUID().slice(0, 8);
   const commissioner = await createTestUser({ firstName: 'Lock', lastName: `Commish${suffix}` });
   const league = await prisma.league.create({
-    data: { cupName: 'Test Cup', leagueCode: `LCK${suffix.toUpperCase()}`, name: `Lock League ${suffix}`, iconKey: 'TROPHY', isActive: false },
+    data: { cupName: 'Test Cup', leagueCode: `LCK${suffix.toUpperCase()}`, name: `Lock League ${suffix}`, iconKey: 'TROPHY' },
   });
+  await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
   await prisma.leagueMembership.create({
     data: { leagueId: league.id, userId: commissioner.user.id, role: 'COMMISSIONER', status: 'ACTIVE', joinedAt: new Date() },
   });
   const squad = await prisma.squad.create({
-    data: { leagueId: league.id, name: `Lock Team ${suffix}`, createdBy: commissioner.user.id, isActive: false },
+    data: { leagueId: league.id, name: `Lock Team ${suffix}`, createdBy: commissioner.user.id },
   });
+  // A team with no owner seated goes inactive through its owner, as the delete requires.
+  await asWriteRoute(() => integrationAdapters().squads.inactivateIfOwnerless(squad.id));
   const contest = await prisma.contest.create({
     data: { leagueId: league.id, ...await anySeason(prisma, 2026), name: `Lock Contest ${suffix}`, status: 'OPEN', contestType: 'RANDOM_DRAW' },
   });

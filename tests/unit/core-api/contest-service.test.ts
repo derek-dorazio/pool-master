@@ -22,7 +22,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import {
+import { SquadStatus,
   ContestStatus,
   PARTICIPANT_SCORING_DEFINITIONS,
   LeagueMembershipStatus,
@@ -138,7 +138,7 @@ function createMockEntryRepo(overrides: Partial<ContestEntryRepository> = {}): C
         updatedAt: new Date('2026-01-01'),
       },
     })),
-    update: mockFn<ContestEntryRepository['update']>(async (id, { tiebreakerValue, ...updates }) => ({
+    edit: mockFn<ContestEntryRepository['edit']>(async (id, { tiebreakerValue, ...updates }) => ({
       id,
       contestId: 'contest-1',
       squadId: 'squad-1',
@@ -162,7 +162,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
       createdBy: 'user-1',
       name: "Derek's Squad",
       iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
+      status: SquadStatus.ACTIVE,
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
     }),
@@ -172,7 +172,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
       createdBy: 'user-1',
       name: "Derek's Squad",
       iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
+      status: SquadStatus.ACTIVE,
       createdAt: new Date('2026-01-01'),
       updatedAt: new Date('2026-01-01'),
     }),
@@ -220,6 +220,7 @@ function buildService(deps: Partial<ContestServiceDeps> = {}): ContestService {
     seats: NO_BRACKET_SEATS,
     polls: NO_POLLS,
     compositeTotals: { findCompositeTotals: async () => [] },
+    fieldGames: { findCalledOffRounds: async () => [] },
     contests: createMockContestRepo(),
     configurations: createMockContestConfigurationRepo(),
     entries: createMockEntryRepo(),
@@ -1080,6 +1081,58 @@ describe('ContestService', () => {
       expect(entryRepo.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entriesPerSquad: 1 }));
     });
 
+    it('refuses with SQUAD_NOT_FOUND an entry whose team the repository finds deleted while the entry waited on it (#3532)', async () => {
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
+      const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
+      const contestRepo = createMockContestRepo({
+        findById: jest.fn().mockResolvedValue(contest),
+      });
+      const membershipRepo = createMockMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
+      });
+      const squadMembershipRepo = createMockSquadMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue({
+          id: 'squad-membership-1',
+          squadId: 'squad-1',
+          leagueId: 'league-1',
+          userId: 'user-1',
+          status: SquadMembershipStatus.ACTIVE,
+          joinedAt: new Date('2026-01-01'),
+          createdAt: new Date('2026-01-01'),
+          updatedAt: new Date('2026-01-01'),
+        }),
+      });
+      const entryRepo = createMockEntryRepo({
+        findByContestAndSquad: jest.fn().mockResolvedValue([
+          {
+            id: 'entry-1',
+            contestId: 'contest-1',
+            squadId: 'squad-1',
+            entryNumber: 1,
+            name: "Derek's Squad 1",
+            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
+            createdAt: new Date('2026-01-01'),
+            updatedAt: new Date('2026-01-01'),
+          },
+        ]),
+      });
+      const service = buildService({
+        contests: contestRepo,
+        configurations: createMockContestConfigurationRepo({
+          findByContest: jest.fn().mockResolvedValue({ maxEntriesPerSquad: 1 }),
+        }),
+        memberships: membershipRepo,
+        squads: createMockSquadRepo(),
+        squadMemberships: squadMembershipRepo,
+        entries: entryRepo,
+      });
+      jest.mocked(entryRepo.create).mockResolvedValue({ status: 'squadGone' });
+
+      await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
+        code: 'SQUAD_NOT_FOUND',
+      });
+    });
+
     it.each([
       { name: 'counts none of its field', counts: new Map([['sport-event-1', 0]]) },
       { name: 'has no count for it', counts: new Map<string, number>() },
@@ -1490,7 +1543,7 @@ describe('ContestService', () => {
             updatedAt: new Date('2026-01-01'),
           },
         ]),
-        update: mockFn<ContestEntryRepository['update']>(async (id, updates) => ({
+        edit: mockFn<ContestEntryRepository['edit']>(async (id, updates) => ({
           id,
           contestId: 'contest-1',
           squadId: 'squad-1',
@@ -1530,7 +1583,7 @@ describe('ContestService', () => {
         name: '  Renamed Entry  ',
       });
 
-      expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { name: 'Renamed Entry' });
+      expect(entryRepo.edit).toHaveBeenCalledWith('entry-1', { name: 'Renamed Entry' });
       expect(result.name).toBe('Renamed Entry');
     });
 
@@ -1568,7 +1621,7 @@ describe('ContestService', () => {
             updatedAt: new Date('2026-01-01'),
           },
         ]),
-        update: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME)),
+        edit: jest.fn().mockRejectedValue(await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME)),
       });
       const service = buildService({
         contests: contestRepo,
@@ -1595,7 +1648,7 @@ describe('ContestService', () => {
       })).rejects.toMatchObject({
         code: 'CONTEST_ENTRY_NAME_DUPLICATE',
       });
-      expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { name: 'second bullet' });
+      expect(entryRepo.edit).toHaveBeenCalledWith('entry-1', { name: 'second bullet' });
     });
 
     it('rejects renaming a contest entry once the contest is live', async () => {
@@ -1677,7 +1730,7 @@ describe('ContestService', () => {
         tiebreakerValue: -12,
       });
 
-      expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { tiebreakerValue: -12 });
+      expect(entryRepo.edit).toHaveBeenCalledWith('entry-1', { tiebreakerValue: -12 });
       expect(result.tiebreakerValue).toBe(-12);
     });
 
@@ -1714,7 +1767,7 @@ describe('ContestService', () => {
       });
 
       await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', { tiebreakerValue })).rejects.toMatchObject({ code });
-      expect(entryRepo.update).not.toHaveBeenCalled();
+      expect(entryRepo.edit).not.toHaveBeenCalled();
     });
 
     it('sends the Entry submitted confirmation with each tier\'s golfer, the tiebreaker and a link to the entry', async () => {
@@ -1979,7 +2032,7 @@ describe('ContestService', () => {
       }))).resolves.toBeUndefined();
       await deliverQueuedEmail();
       expect(mailDelivery.send).toHaveBeenCalledTimes(1);
-      expect(entryRepo.update).not.toHaveBeenCalled();
+      expect(entryRepo.edit).not.toHaveBeenCalled();
     });
 
     it('sends no confirmation when a complete entry\'s tiebreaker is saved: only submitting the entry sends it', async () => {
@@ -2022,7 +2075,7 @@ describe('ContestService', () => {
 
       await service.updateEntry('contest-1', 'entry-1', 'user-1', { tiebreakerValue: -12 });
 
-      expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { tiebreakerValue: -12 });
+      expect(entryRepo.edit).toHaveBeenCalledWith('entry-1', { tiebreakerValue: -12 });
       await deliverQueuedEmail();
       expect(mailDelivery.send).not.toHaveBeenCalled();
     });
@@ -2156,7 +2209,7 @@ describe('ContestService', () => {
         name: 'ContestEntryAccessError',
         code: 'LEAGUE_MEMBERSHIP_INACTIVE',
       });
-      expect(entries.update).not.toHaveBeenCalled();
+      expect(entries.edit).not.toHaveBeenCalled();
       expect(entries.delete).not.toHaveBeenCalled();
       expect(entries.create).not.toHaveBeenCalled();
     });
@@ -2174,7 +2227,7 @@ describe('ContestService', () => {
 
       await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' }))
         .rejects.toThrow(/with no active team/);
-      expect(entries.update).not.toHaveBeenCalled();
+      expect(entries.edit).not.toHaveBeenCalled();
     });
 
     it('fails as a fault (a 500) for an active league member with no team at all, on a change and on a create alike', async () => {
@@ -2524,7 +2577,7 @@ describe('ContestService entry reads after a write, and readers with no team', (
 
     await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' }))
       .rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
-    expect(entryRepo.update).toHaveBeenCalledWith('entry-1', { name: 'Renamed' });
+    expect(entryRepo.edit).toHaveBeenCalledWith('entry-1', { name: 'Renamed' });
   });
 
   it('shows a league member with no team an entry of a live contest, picks revealed', async () => {

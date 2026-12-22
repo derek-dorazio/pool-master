@@ -106,8 +106,8 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
 
   it('lists runs with their outcome columns and without their detailed diagnostics, and reads one run with them', async () => {
     const run = await submitted();
-    await repo().update(run.id, { move: SYNC_RUN_START, ...syncRunOutcome() });
-    await repo().update(run.id, {
+    await repo().move(run.id, { move: SYNC_RUN_START, ...syncRunOutcome() });
+    await repo().move(run.id, {
       move: SYNC_RUN_COMPLETE,
       outcomeCode: null,
       errorMessage: null,
@@ -134,9 +134,9 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
 
   it('keeps the stored details when an update leaves them out', async () => {
     const run = await submitted();
-    await repo().update(run.id, { move: SYNC_RUN_START, ...syncRunOutcome(), details });
+    await repo().move(run.id, { move: SYNC_RUN_START, ...syncRunOutcome(), details });
 
-    await repo().update(run.id, { move: SYNC_RUN_COMPLETE, ...syncRunOutcome({ changedCount: 0 }) });
+    await repo().move(run.id, { move: SYNC_RUN_COMPLETE, ...syncRunOutcome({ changedCount: 0 }) });
 
     expect((await repo().findById(run.id))?.details).toEqual(details);
   });

@@ -139,6 +139,7 @@ import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
 import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { releaseSeasonChampions } from '../support/teardown-writes';
+import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
 import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
@@ -233,6 +234,30 @@ export function integrationAdapters(prisma: PrismaClient = getAppPrisma()): Adap
  */
 export function asWriteRoute<Result>(work: () => Promise<Result>, prisma: PrismaClient = getAppPrisma()): Promise<Result> {
   return unitOfWork(prisma, work, ROUTE_UNIT_OF_WORK);
+}
+
+/**
+ * `repo` with each named method run as a write route runs it, in a unit of work of its own (#3024):
+ * for a repository test or contract world that calls a method taking a row lock, which holds only
+ * inside a unit of work.
+ */
+export function eachCallAsWriteRoute<Repo extends object>(repo: Repo, methods: readonly (keyof Repo & string)[]): Repo {
+  const wrapped = new Set<string>(methods);
+  return new Proxy(repo, {
+    get(target, property, receiver) {
+      const value: unknown = Reflect.get(target, property, receiver);
+      if (typeof property !== 'string' || !wrapped.has(property) || typeof value !== 'function') return value;
+      return (...args: unknown[]) => asWriteRoute(async () => (value as (...a: unknown[]) => Promise<unknown>).apply(target, args));
+    },
+  });
+}
+
+/**
+ * Runs `work` as the job runner runs a handler whose type commits in one unit of work
+ * (`JOB_COMMITS_EACH_WRITE` false): its writes land together and its row locks hold until the end.
+ */
+export function asJobUnit<Result>(work: () => Promise<Result>, prisma: PrismaClient = getAppPrisma()): Promise<Result> {
+  return unitOfWork(prisma, work, JOB_UNIT_OF_WORK);
 }
 
 /** The methods of a service that answer a promise: the ones a route awaits. */
@@ -614,10 +639,17 @@ export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(
 }
 
 /**
+ * A field sync's write as the SYNC_EVENT_FIELD job runs it: inside the job's one unit of work
+ * (#3061), where the write takes its event's lock before it reads the standing overrides (#3501).
+ * For a test that builds `IngestionPersistence` itself: `calledVia(persistence, viaFieldSyncUnit)`.
+ */
+export const viaFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK));
+
+/**
  * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
  * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
  * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it
- * queues names that person. The games sync runs in the field sync's unit of work as `EventDetailWrite`
+ * queues names that person; a Season slot's seat write opens its route's unit of work. The games sync runs in the field sync's unit of work as `EventDetailWrite`
  * opens it (#3061), since it undoes a refused slate as one step of that unit.
  */
 function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): SportEventServices {
@@ -629,8 +661,10 @@ function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): S
     strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),
-    seats: calledVia(services.seats, { followLoadedBracket: viaJobHandler }),
-    field: calledVia(services.field, { followSeats: viaJobHandler }),
+    // A seat write runs in its route's unit of work, and a seated field follows its seats in the
+    // field sync's: both take the event's lock before they read the field (#3501).
+    seats: eachCallAsWriteRoute(calledVia(services.seats, { followLoadedBracket: inFieldSyncUnit }), ['setSeasonSlotSeats']),
+    field: calledVia(services.field, { followSeats: inFieldSyncUnit }),
   };
 }
 
@@ -767,6 +801,8 @@ const TEST_APP_JOB_TYPES = [
   'CROWN_DUE_CUPS',
   'FLAG_CROWNED_CUP_CORRECTION',
   'SCORE_GAME_PLAYERS',
+  // A join's at-once email to its commissioners (#3446), sent inline before it was a job.
+  'LEAGUE_MEMBER_JOINED_EMAIL',
 ] as const satisfies readonly (keyof BackgroundJobHandlers)[];
 
 /**
@@ -1239,11 +1275,9 @@ async function cleanupSportEventParticipantArtifacts(
 
   // Matches name field rows and each other with RESTRICT foreign keys, so the whole bracket of
   // an event goes before its teams.
-  await database.sportEventRoundMatch.deleteMany({
-    where: {
-      sportEvent: {
-        sportEventParticipants: { some: { id: { in: sportEventParticipantIds } } },
-      },
+  await deleteMatchesAndOverrides(database, {
+    sportEvent: {
+      sportEventParticipants: { some: { id: { in: sportEventParticipantIds } } },
     },
   });
   await database.sportEventParticipantStanding.deleteMany({
@@ -1379,6 +1413,8 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.providerSyncRun.deleteMany();
   await prisma.providerSyncFinding.deleteMany();
   await prisma.backgroundJob.deleteMany();
+  // Every override restricts the delete of its Game, side result or field row (#3499, #3500): they go first.
+  await prisma.adminOverride.deleteMany();
   // Matches name field rows, rounds and each other with RESTRICT foreign keys, so the bracket goes first.
   await prisma.sportEventRoundMatch.deleteMany();
   await prisma.sportEventParticipantStanding.deleteMany();

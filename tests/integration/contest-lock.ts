@@ -47,6 +47,33 @@ export function holdEntryLock<T = unknown>(
   }, work);
 }
 
+/**
+ * Holds a sport event's row lock, as a root admin's override action or entry, or a feed's write step,
+ * takes it first (#3501): the event's overrides and its fed values are then the holder's alone.
+ */
+export function holdSportEventLock<T = unknown>(prisma: PrismaClient, sportEventId: string): ContestLockHolder<T> {
+  return holdRowLocks<T>(prisma, async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+  }, async () => undefined);
+}
+
+/**
+ * Starts `writer` while `holder` holds its lock, waits until Postgres reports the writer blocked
+ * behind it, then releases, and answers what the writer answered: proof it waited, then finished.
+ */
+export async function waitsBehind<R>(prisma: PrismaClient, holder: ContestLockHolder<unknown>, writer: () => Promise<R>): Promise<R> {
+  const holderPid = await holder.ready;
+  const written = writer();
+  // A writer that fails before it blocks must fail the test, not leave its rejection unheard.
+  const settled = written.then(() => undefined, () => undefined);
+  try {
+    await Promise.race([waitUntilBlockedBy(prisma, holderPid), settled.then(() => { throw new Error('The writer finished without waiting on the held lock'); })]);
+  } finally {
+    await holder.release();
+  }
+  return written;
+}
+
 function holdRowLocks<T>(prisma: PrismaClient, lock: Work, work: Work): ContestLockHolder<T> {
   let signalReady!: (pid: number) => void;
   const ready = new Promise<number>((resolve) => { signalReady = resolve; });
@@ -80,6 +107,25 @@ export async function waitUntilBlockedBy(prisma: PrismaClient, holderPid: number
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
   throw new Error(`Nothing waited on the lock held by backend ${String(holderPid)}`);
+}
+
+/**
+ * Waits until `count` sessions are blocked behind the holder's transaction, directly or behind one
+ * another (a writer waiting on a writer that waits on the holder counts); fails if fewer ever are.
+ */
+export async function waitUntilBlockedThrough(prisma: PrismaClient, holderPid: number, count: number): Promise<void> {
+  for (let attempt = 0; attempt < 500; attempt += 1) {
+    const [{ waiting }] = await prisma.$queryRaw<[{ waiting: bigint }]>`
+      WITH RECURSIVE blocked(pid) AS (
+        SELECT pid FROM pg_stat_activity WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))
+        UNION
+        SELECT a.pid FROM pg_stat_activity a JOIN blocked b ON b.pid = ANY(pg_blocking_pids(a.pid))
+      )
+      SELECT count(*)::bigint AS waiting FROM blocked`;
+    if (waiting >= BigInt(count)) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error(`Fewer than ${String(count)} sessions waited on the lock held by backend ${String(holderPid)}`);
 }
 
 /**

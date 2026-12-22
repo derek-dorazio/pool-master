@@ -7,7 +7,7 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
 } from '@poolmaster/shared/db';
-import { EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeagueMembershipStatus, LeaguePlan, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventEmailDelivery, LeagueFeatureSwitch, LeagueIconKey, LeagueMembershipStatus, LeaguePlan, LeagueRole, SquadMembershipStatus, SquadStatus } from '@poolmaster/shared/domain';
 import { buildLeague, buildMembership, buildUser } from '../../factories';
 import {
   fakeLeagueMembershipRepo,
@@ -35,6 +35,7 @@ function withPassThroughJoins<D extends Parameters<typeof passThroughJoins>[0]>(
 function createMockLeagueRepo(overrides: Partial<LeagueRepository> = {}): LeagueRepository {
   return fakeLeagueRepo({
     create: mockFn<LeagueRepository['create']>(async (input) => ({
+      status: LeagueStatus.ACTIVE,
       platformPointsProfileId: STANDARD_PROFILE.id,
       platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id,
       hallOfLameVisible: true,
@@ -71,6 +72,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
   return fakeSquadRepo({
     create: mockFn<SquadRepository['create']>(async (input) => ({
       ...input,
+      status: SquadStatus.ACTIVE,
       id: 'new-squad-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -84,11 +86,14 @@ function createMockSquadMembershipRepo(
 ): SquadMembershipRepository {
   return fakeSquadMembershipRepo({
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
-      ...input,
-      status: SquadMembershipStatus.ACTIVE,
-      id: 'new-squad-membership-id',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      seat: {
+        ...input,
+        status: SquadMembershipStatus.ACTIVE,
+        id: 'new-squad-membership-id',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      squadStatus: SquadStatus.ACTIVE,
     })),
     ...overrides,
   });
@@ -145,7 +150,7 @@ describe('LeagueService', () => {
       expect(leagueRepo.findByCode).toHaveBeenCalledWith('MYLEAGUE');
     });
 
-    it('applies the default first-class lifecycle fields', async () => {
+    it('creates the league with the trophy icon and its cup named after it, leaving its status to the repository', async () => {
       const leagueRepo = createMockLeagueRepo();
       const membershipRepo = createMockMembershipRepo();
       const service = new LeagueService(leagueDeps({
@@ -162,7 +167,7 @@ describe('LeagueService', () => {
       });
       expect(leagueRepo.create).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ isActive: true }),
+        { leagueCode: 'MYLEAGUE', name: 'My League', description: undefined, iconKey: LeagueIconKey.TROPHY, cupName: 'My League Cup' },
       );
     });
 
@@ -388,7 +393,7 @@ describe('LeagueService', () => {
     it('marks an active league inactive', async () => {
       const existingLeague = buildLeague({
         id: 'league-1',
-        isActive: true,
+        status: LeagueStatus.ACTIVE,
       });
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(existingLeague),
@@ -404,7 +409,7 @@ describe('LeagueService', () => {
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(buildLeague({
           id: 'league-1',
-          isActive: false,
+          status: LeagueStatus.INACTIVE,
         })),
       });
       const service = new LeagueService(leagueDeps({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
@@ -420,7 +425,7 @@ describe('LeagueService', () => {
     it('pool-master-4uq: marks an inactive league active', async () => {
       const existingLeague = buildLeague({
         id: 'league-1',
-        isActive: false,
+        status: LeagueStatus.INACTIVE,
       });
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(existingLeague),
@@ -436,7 +441,7 @@ describe('LeagueService', () => {
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(buildLeague({
           id: 'league-1',
-          isActive: true,
+          status: LeagueStatus.ACTIVE,
         })),
       });
       const service = new LeagueService(leagueDeps({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
@@ -453,7 +458,7 @@ describe('LeagueService', () => {
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(buildLeague({
           id: 'league-1',
-          isActive: true,
+          status: LeagueStatus.ACTIVE,
         })),
       });
       const service = new LeagueService(leagueDeps({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
@@ -476,7 +481,7 @@ describe('LeagueService', () => {
       const leagueRepo = createMockLeagueRepo({
         findById: jest.fn().mockResolvedValue(buildLeague({
           id: 'league-1',
-          isActive: false,
+          status: LeagueStatus.INACTIVE,
         })),
       });
       const service = new LeagueService(leagueDeps({ leagues: leagueRepo, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
@@ -500,7 +505,7 @@ describe('LeagueService', () => {
         findById: jest.fn().mockResolvedValue(buildLeague({
           id: 'league-1',
           leagueCode: 'ACTIVE1',
-          isActive: true,
+          status: LeagueStatus.ACTIVE,
         })),
       });
       const service = new LeagueService(leagueDeps({
@@ -520,7 +525,7 @@ describe('LeagueService', () => {
         findById: jest.fn().mockResolvedValue(buildLeague({
           id: 'league-1',
           leagueCode: 'RIGHT123',
-          isActive: false,
+          status: LeagueStatus.INACTIVE,
         })),
       });
       const service = new LeagueService(leagueDeps({
@@ -536,7 +541,7 @@ describe('LeagueService', () => {
     });
 
     const inactive = () => createMockLeagueRepo({
-      findById: jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', leagueCode: 'GONE123', isActive: false })),
+      findById: jest.fn().mockResolvedValue(buildLeague({ id: 'league-1', leagueCode: 'GONE123', status: LeagueStatus.INACTIVE })),
     });
 
     it('deletes a confirmed inactive league through its one cascade write, inside the membership cache\'s write, and forgets the league\'s members', async () => {
@@ -552,6 +557,29 @@ describe('LeagueService', () => {
       expect(forgetLeague).toHaveBeenCalledWith('league-1');
       writing.mockRestore();
       forgetLeague.mockRestore();
+    });
+
+    it('refuses with LEAGUE_DELETE_REQUIRES_INACTIVE, keeping the league\'s members known, when the league was activated before its row was locked', async () => {
+      const leagues = inactive();
+      leagues.deleteLeagueCascade = jest.fn().mockResolvedValue(false);
+      const forgetLeague = jest.spyOn(leagueMembershipCache, 'forgetLeague');
+      const service = new LeagueService(leagueDeps({ leagues, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
+
+      await expect(service.deleteInactiveLeague('league-1', 'GONE123')).rejects.toMatchObject({ code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
+
+      expect(forgetLeague).not.toHaveBeenCalled();
+      forgetLeague.mockRestore();
+    });
+
+    it('answers LEAGUE_NOT_FOUND when another delete removed the league before its row was locked', async () => {
+      const leagues = inactive();
+      leagues.deleteLeagueCascade = jest.fn().mockResolvedValue(false);
+      leagues.findById = jest.fn()
+        .mockResolvedValueOnce(buildLeague({ id: 'league-1', leagueCode: 'GONE123', status: LeagueStatus.INACTIVE }))
+        .mockResolvedValue(null);
+      const service = new LeagueService(leagueDeps({ leagues, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
+
+      await expect(service.deleteInactiveLeague('league-1', 'GONE123')).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
     });
   });
 

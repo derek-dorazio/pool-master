@@ -764,7 +764,10 @@ In each field load's unit of work, after the field, `ProviderGameSlateService.sy
 two teams. Nothing loads while a team is missing from the field. A load a domain rule refuses (a
 `SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
 `GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
-load is not refused); any other failure fails the field sync, writing neither the field nor the
+load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning whose
+`reasonCode` is the refusal's `ApiErrorCode` (#3433; its `message` is audit text only), with the
+run's other warnings in its stored `jobPayload.warnings` (always a list), which the run's details
+read (`GET /ingestion/sync-runs/{syncRunId}`) answers; any other failure fails the field sync, writing neither the field nor the
 games, for the next sync to write both. Spreads stay the admin's. Each round with kickoffs starts
 at its earliest one.
 
@@ -976,7 +979,18 @@ synced leagues' unfinished linked Games that started before the wait (`findOverd
 `GAME_OVERDUE` WARNING on each overdue Game under its provider's game id, once per 4-hour wait it
 stays so, and on every run resolves the Provider's other `GAME_OVERDUE` findings, since their Games
 are no longer overdue. The Sports page counts them under Findings; there is no event-level Overdue
-chip.
+chip. A Game's start here is its kickoff (`gameKickoffOf`: Game 1's is its Match's, which the game
+slate keeps current, #2947), never Game 1's own column. The scores window (`gameInPlayWhere`) and
+the rating window's order read the same kickoff.
+
+**A day-only kickoff (#3098).** When the feed sends a Game's kickoff as a day only (`StartPrecision.DATE`),
+the Game could start at any moment of that day in its league's time zone. `gameStartSpan` (shared/domain
+`game-overdue.ts`) gives its earliest and latest start: the day's local midnight and the next one, from the
+one owner of a day-only day, `dayOnlyStartDay`. A scheduled day-only Game is due for scores from its day's
+start until the overdue wait after its day ends (`isScheduledGameDueForScores`; the adapter pre-reads the
+day-only Games in a 14 h band and narrows them by that rule). A stuck one is overdue from its day's end plus
+its typical length, not from 00:00 UTC. A scheduled day-only Game gives no "play under way" time
+(`playUnderwaySince`), so it raises no false no-live-scores warning before it really starts.
 
 **Postponed with no new date (#2013).** Only the feed postpones a Game: the scores writer marks it
 `POSTPONED` when its provider says so. A feed that leaves the Game out, a scores job the provider
@@ -1011,6 +1025,20 @@ posted start, so the same check watches the starts themselves, under the same ru
   after the end of its contest's last completed slot once no other covered slot with a start is still
   to play. A contest still playing an earlier round, or that has completed none, says nothing: no
   date is guessed.
+  A slot whose posted start is a day only (`startsAtPrecision` `DATE`, #3097: every Game it holds
+  came without a time, or a field event's feed sends only its first day) is missing its time too:
+  it is read with that day (`dayOnlyStart`) and raised 48 hours (`START_WATCH_HORIZON_MS`) before
+  it. Such a slot never starts by the clock (`hasSeasonSlotStarted`): it locks at its lock
+  profile's fallback time that day, and starts once its own status moves to under way or completed.
+  Until a root admin can fill a slot's start (#3498), a golf or race event with only a day goes
+  under way on the feed's status.
+  It is **due** from the first moment of its day in the sport league's time zone (`isSeasonSlotDue`,
+  `seasonSlotDueAt`; the day's one owner is `dayOnlyStartDay`, which the lock reads too). Due is not
+  started: a due slot is passed over as the next to start (auto-release, the draft notice, the field
+  window), its event hears the feed's start notification, it counts as in progress for an overdue
+  document load (`PROVIDER_LOAD_OVERDUE`, from that midnight), and it is read as past its start with
+  no Games (`findCoveredSlotsWithoutGames`). The database reads take the day-only slots within 14
+  hours of now first (`dayOnlySlotsDueInBand`), since a row's zone decides whether its day has begun.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to
@@ -1038,6 +1066,24 @@ posted start, so the same check watches the starts themselves, under the same ru
   `findSeasonSpans`). A league with no Season left to end is SEASON_MISSING's alone. It reads nothing from a feed, so a pushed league is held to it the same way.
   Adding the next Season resolves it inside `createNextSeason`'s transaction; a later run also
   resolves it once nothing holds it.
+
+**A league's setup checks (#3303).** `GET /sport-leagues/{id}/setup-checks` (root admin) lists six
+checks in one order: switched on, an events provider and its syncs running, current Season known,
+slots matched, slots dated, next Season. `sportLeagueSetupChecksOf` (shared domain) judges them.
+Before switch-on each is the one function its finding's raiser asks (`hasSwitchOnProvider`, the
+switch-on refusal's own rule; `isSeasonMissing`; `slotNeedsDates` on a Season the sync reads;
+`isNextSeasonNeeded` at `nextSeasonLeadDays`); slots matched is NOT_CHECKED, since only a sync can
+match them, and switch-on offers CHOOSE_SYNC_PROVIDER until it would go. After switch-on each check
+is its home kinds' open findings that need action (ERROR or WARNING, as Issues counts them; read by
+`findOpenOfLeagueKinds` in two statements), so the checks, Findings and Issues agree. Every kind is
+the home of one check at most (`setupCheckFindingKinds`); per-event, per-game and per-participant
+kinds are no setup check's. Every failing check carries one action (`SportLeagueSetupAction`), its
+target (the league, a Season slot or the finding) and how many things it fails on. After switch-on
+the finding a check is, and its action, come from its earliest seen open finding across its kinds,
+and the action from that finding's kind (`SETUP_ACTION_OF_FINDING_KIND`, exhaustive over the homed
+kinds): ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates,
+and OPEN_FINDING, where the finding's own actions are, for every other kind. A pushed league
+and a fed one are judged the same way.
 
 **How precise a start is (#3068).** Each fed Match and Game start carries `scheduledDatePrecision`:
 `DATE_TIME` when the adapter read a time of day, `DATE` when the feed sent the day alone (the NBA's
@@ -1121,7 +1167,11 @@ Manage › Findings (`/manage/findings`, #3308: the root admin's start page and 
 counted per league, by severity, in the Sports page's Issues column. `listProviderSyncFindings`
 sends them errors first, then warnings, then information only, and marks each `needsAction` (OPEN,
 and an ERROR or a WARNING: `providerSyncFindingNeedsAction`); `countProviderSyncFindings` counts
-the same findings for the Findings menu item. The Open tab lists those that need an action, each
+the same findings for the Findings menu item. `listFindings` (`GET /api/v1/ingestion/findings`,
+#3309) is the one Findings read over both sources: these findings, and the background jobs that
+failed for good and need a root admin (`docs/BACKGROUND-JOBS.md` *Activity*), each a row with its
+source; the count includes those jobs, with `withoutSportLeague` for a job about no league.
+`listProviderSyncFindings` retires once the Findings page reads `listFindings`. The Open tab lists those that need an action, each
 closed in its row with the actions the API offers, and shows the information-only ones once asked. Each finding names its sport league; its event, Provider row and the feed's raw value
 (`provider_value`) are there when its kind has them.
 

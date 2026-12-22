@@ -32,13 +32,13 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   const slotDates = slots.flatMap((slot) => {
     if (slot.startsAt === null) return [];
     const startsAt = new Date(slot.startsAt.getTime() + shift);
-    return [{ seasonSlotId: slot.id, startsAt, endsAt: moved(slot.endsAt) ?? startsAt }];
+    return [{ seasonSlotId: slot.id, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: moved(slot.endsAt) ?? startsAt }];
   });
   await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], confirmedWindows: [], slotDates });
   const ends = new Map(slotDates.map((dates) => [dates.seasonSlotId, dates.endsAt]));
   const after = eventDatesFromSlots(slots.map((slot) => ({ startsAt: moved(slot.startsAt), endsAt: ends.get(slot.id) ?? null })));
   if (after === null) throw new Error(`Sport event ${sportEventId} lost its slots' dates.`);
-  await adaptersOver(prisma).sportEvents.update(sportEventId, { startDate: after.startDate, endDate: after.endDate });
+  await adaptersOver(prisma).sportEvents.edit(sportEventId, { startDate: after.startDate, endDate: after.endDate });
   // The locks move with the starts (#3078): the clock standing in for a test's, no lock has passed
   // until the dates move past it, so each follows its start as the lock-time job moves a lock ahead.
   await refreshEventLockRows(prisma, [sportEventId], BEFORE_EVERY_LOCK, 'queued');

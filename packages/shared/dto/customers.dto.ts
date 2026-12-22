@@ -7,12 +7,13 @@ import { LeaguePlan } from '@poolmaster/shared/domain';
 import { DateTimeSchema } from './common.dto';
 import { MemberUserDtoSchema, UserStatusSchema } from './users.dto';
 import { registerSchema } from './schema-registry';
+import { LeagueStatusSchema } from './leagues.dto';
 
 export const CustomerLeagueDtoSchema = z.object({
   id: z.uuid(),
   leagueCode: z.string().describe('The league\'s code, its web address.'),
   name: z.string(),
-  isActive: z.boolean().describe('False for a league a root admin inactivated: read-only outside its lifecycle actions.'),
+  status: LeagueStatusSchema,
   plan: z.enum(LeaguePlan).describe('The league\'s plan: FREE, PRO, PREMIUM or PLATINUM.'),
   commissioners: z.array(MemberUserDtoSchema).describe('The league\'s active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none.'),
   memberCount: z.number().int().describe('Active members.'),

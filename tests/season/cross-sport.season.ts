@@ -101,8 +101,8 @@ test('a championship year with contests in two sports waits for both, crowns the
     expect([championship.isOver, championship.contestsToGo]).toEqual([false, 1]);
   }
 
-  // The vendor brings the tournament forward to today, then the field finishes in its order.
-  golf.start(tournament, vendorDay(new Date()));
+  // The vendor brings the tournament forward to yesterday, a day whose lock has passed in any zone, then the field finishes in its order.
+  golf.start(tournament, vendorDay(new Date(Date.now() - DAY_MS)));
   await syncEvents(active, pga);
   golf.finish(tournament, golf.golfers);
   await syncScores(active, [golfEvent.id]);

@@ -11,7 +11,7 @@ import type {
 import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf } from './prisma-sync-provider';
 import { eventNameIn, eventNamesOf } from './event-names';
-import { seasonSlotNotStartedWhere } from './prisma-season-slot-started';
+import { dayOnlySlotsDueInBand, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import type { RepositoryClient } from '../core/repository-client';
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
@@ -19,6 +19,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
 
   async readFacts(now: Date): Promise<SportLeagueOverviewFacts> {
     const notCancelled = { not: SportEventStatus.CANCELLED };
+    const dueInBand = await dayOnlySlotsDueInBand(this.prisma, now);
     const [leagues, leaguesWithRuns, failedSyncs, heldEvents, countGroups, nextGroups, findingGroups] = await Promise.all([
       this.prisma.sportLeague.findMany({
         select: {
@@ -43,8 +44,8 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         _count: { _all: true },
       }),
       // Each league's next start is its earliest Season slot still to come (#2977), read from the
-      // slots, never an event's computed start: a synced slot not cancelled whose posted start is
-      // after now (a slot has started once its posted start passes, Derek 12-10, #3010), so a
+      // slots, never an event's computed start: a synced slot not cancelled and not yet due, its posted
+      // start after now (Derek 12-10, #3010) or a day-only start whose day has not begun (#3097), so a
       // slot left open in a past Season never pins it; a test slot, which the sync never moves,
       // by its event, still to start. A league whose only such slots have no start yet has none:
       // only dated slots are read, so every group's earliest start is a date.
@@ -53,7 +54,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         where: {
           startsAt: { not: null },
           OR: [
-            { isTestData: false, ...seasonSlotNotStartedWhere(now) },
+            { isTestData: false, ...seasonSlotNotDueWhere(now, dueInBand) },
             { isTestData: true, eventSlot: { sportEvent: { status: notCancelled, startDate: { gt: now } } } },
           ],
         },

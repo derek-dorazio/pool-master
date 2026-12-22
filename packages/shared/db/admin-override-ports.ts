@@ -4,6 +4,7 @@ import type {
   AdminOverrideKind,
   AdminOverrideRecord,
   AdminOverrideStoredValue,
+  AdminOverrideScope,
   AdminOverrideSubject,
   AdminOverrideKey,
   BackgroundJobStarter,
@@ -72,6 +73,18 @@ export interface AdminOverrideRepository {
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /**
+   * Takes the lock of the scope (#3501): a root admin's action on an override takes it before it
+   * reads the fact, so a feed's write step of the same scope waits for it, and it for that step.
+   * It is held to the end of the open unit of work; with none open it throws.
+   */
+  lockScope(scope: AdminOverrideScope): Promise<void>;
+  /**
+   * The standing overrides of these facts on every row in the scope, read under the scope's lock
+   * (#3501): what a feed's write step reads, in the unit of work that then writes, so no admin's
+   * action can come between its read and its write. With no unit of work open it throws.
+   */
+  standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
+  /**
    * The standing overrides of these facts on these field rows (#3286): one read for a whole field
    * write, however many rows.
    */
@@ -82,6 +95,12 @@ export interface AdminOverrideRepository {
    * removes rows.
    */
   standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]>;
+  /**
+   * Every override, of any status, of these Games or of a side of one (#3500): what a bracket
+   * reload asks before it removes matches, since a closed override still offers its actions and
+   * its key refuses the delete. One read for the whole bracket, none for no Games.
+   */
+  overridesOnGames(gameIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /**
    * The standing overrides of these facts on any row of a sport league's events (a Game, a side of
    * one, a field row), each with its event's name (#3288): what a change of the provider of the syncs that write those facts

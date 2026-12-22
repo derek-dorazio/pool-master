@@ -30,7 +30,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import {
+import { LeagueStatus,
   ContestEntryStatus,
   contestEntryStatusMoveTo,
   type ContestEntryStatusMove,
@@ -350,7 +350,7 @@ function standingAndVoided(predictions: readonly ContestEntryRoundMatchPredictio
  * The contest a preview's games lock as: open, and not drawn, which is how its entries will pick
  * once it opens.
  */
-const OPENED_CONTEST = { status: ContestStatus.OPEN, drawnAt: undefined, leagueIsActive: true } as const;
+const OPENED_CONTEST = { status: ContestStatus.OPEN, drawnAt: undefined, leagueStatus: LeagueStatus.ACTIVE } as const;
 
 /** A change to a week's picks, with the picks that stand after it, which its status is judged on. */
 interface WeekChange {
@@ -512,7 +512,7 @@ function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: Read
  */
 function gameRow(
   setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate'>,
-  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   teams: TeamLookup,
   match: SportEventRoundMatch,
   sides: PredictedSides | undefined,
@@ -1006,7 +1006,7 @@ export class PredictionService {
   private weekChangeRefusal(context: WeekContext): SelectionError | null {
     const { contest } = context;
     if (!context.ownEntry) return selectionErrors.entryAccessDenied();
-    if (isLeagueReadOnly({ isActive: contest.leagueIsActive })) return selectionErrors.leagueReadOnly();
+    if (isLeagueReadOnly({ status: contest.leagueStatus })) return selectionErrors.leagueReadOnly();
     if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) {
       return selectionErrors.weekLocked(contest.id, contest.status);
     }

@@ -2,14 +2,14 @@
  * The root admin's Customers page (#1882): every league's and every user's facts, each read in a
  * fixed number of grouped queries however many rows there are.
  */
-import type { CustomerUser, LeaguePlan } from '@poolmaster/shared/domain';
+import type { CustomerUser, LeaguePlan, LeagueStatus } from '@poolmaster/shared/domain';
 
 /** One league as the Customers read finds it, before its preview is worked out. */
 export interface CustomerLeagueRecord {
   id: string;
   leagueCode: string;
   name: string;
-  isActive: boolean;
+  status: LeagueStatus;
   plan: LeaguePlan;
   /** When the league's gifted plan ends or ended. */
   planRenewsAt: Date;

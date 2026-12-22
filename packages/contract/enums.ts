@@ -2234,6 +2234,76 @@ export const SportLeagueSyncActionOrder = explicitOrder<SportLeagueSyncAction>({
 });
 
 /**
+ * One of a sport league's setup checks (#3303): what must hold for a league to run, each judged by
+ * its one function before the league is switched on, and by the open findings that are its home
+ * after. The setup checks read (`listSportLeagueSetupChecks`) answers every one.
+ */
+export const SportLeagueSetupCheckKey = {
+  /** The league is switched on. Judged before switch-on only; no finding is its home. */
+  SWITCHED_ON: 'SWITCHED_ON',
+  /** Its syncs have a provider, and they run: the events provider the switch-on needs, then SYNC_FAILED and PROVIDER_LEAGUE_UNKNOWN. */
+  SYNC_PROVIDERS: 'SYNC_PROVIDERS',
+  /** Its provider has a Season under way or still to come: SEASON_MISSING. */
+  SEASON_KNOWN: 'SEASON_KNOWN',
+  /** The feed's slots, conferences, divisions and seed groups match ours: the unmatched and unmapped value findings. Needs a sync to judge. */
+  SLOTS_MATCHED: 'SLOTS_MATCHED',
+  /** Every slot its provider places by date window has confirmed dates: SLOT_DATES_NEEDED. */
+  SLOTS_DATED: 'SLOTS_DATED',
+  /** The next Season exists before the current one runs out: NEXT_SEASON_MISSING. */
+  NEXT_SEASON: 'NEXT_SEASON',
+} as const;
+export type SportLeagueSetupCheckKey = (typeof SportLeagueSetupCheckKey)[keyof typeof SportLeagueSetupCheckKey];
+/** The order the values are declared in, the order the checks are listed in. */
+export const SportLeagueSetupCheckKeyOrder = explicitOrder<SportLeagueSetupCheckKey>({
+  [SportLeagueSetupCheckKey.SWITCHED_ON]: 0,
+  [SportLeagueSetupCheckKey.SYNC_PROVIDERS]: 1,
+  [SportLeagueSetupCheckKey.SEASON_KNOWN]: 2,
+  [SportLeagueSetupCheckKey.SLOTS_MATCHED]: 3,
+  [SportLeagueSetupCheckKey.SLOTS_DATED]: 4,
+  [SportLeagueSetupCheckKey.NEXT_SEASON]: 5,
+});
+
+/** Where a sport league's setup check stands (#3303). */
+export const SportLeagueSetupCheckState = {
+  /** It holds. */
+  PASSED: 'PASSED',
+  /** It does not hold: before switch-on by its function, after by an open finding of its home. */
+  FAILING: 'FAILING',
+  /** It cannot be judged yet: before switch-on, a check only a sync can judge. */
+  NOT_CHECKED: 'NOT_CHECKED',
+} as const;
+export type SportLeagueSetupCheckState = (typeof SportLeagueSetupCheckState)[keyof typeof SportLeagueSetupCheckState];
+/** The order the values are declared in. */
+export const SportLeagueSetupCheckStateOrder = explicitOrder<SportLeagueSetupCheckState>({
+  [SportLeagueSetupCheckState.PASSED]: 0,
+  [SportLeagueSetupCheckState.FAILING]: 1,
+  [SportLeagueSetupCheckState.NOT_CHECKED]: 2,
+});
+
+/** The one thing a root admin does about a failing setup check (#3303), decided by the API with its target. */
+export const SportLeagueSetupAction = {
+  /** Switch the league on (`updateSportLeague`, isActive); its target is the league. */
+  SWITCH_ON: 'SWITCH_ON',
+  /** Choose its events provider (`selectSyncProviders`); its target is the league. */
+  CHOOSE_SYNC_PROVIDER: 'CHOOSE_SYNC_PROVIDER',
+  /** Add its next Season (`createSportLeagueSeason`); its target is the league. */
+  ADD_SEASON: 'ADD_SEASON',
+  /** Set the dates of a Season slot; its target is the slot. */
+  SET_SLOT_DATES: 'SET_SLOT_DATES',
+  /** Open the check's finding on Findings, where its own actions are; its target is the finding. */
+  OPEN_FINDING: 'OPEN_FINDING',
+} as const;
+export type SportLeagueSetupAction = (typeof SportLeagueSetupAction)[keyof typeof SportLeagueSetupAction];
+/** The order the values are declared in. */
+export const SportLeagueSetupActionOrder = explicitOrder<SportLeagueSetupAction>({
+  [SportLeagueSetupAction.SWITCH_ON]: 0,
+  [SportLeagueSetupAction.CHOOSE_SYNC_PROVIDER]: 1,
+  [SportLeagueSetupAction.ADD_SEASON]: 2,
+  [SportLeagueSetupAction.SET_SLOT_DATES]: 3,
+  [SportLeagueSetupAction.OPEN_FINDING]: 4,
+});
+
+/**
  * A download of a provider document a sync's row offers (#3283), decided by the API from the
  * row's scope: the last document loaded for it once one is, and a sample of its kind until then.
  * The web shows the downloads it is sent.
@@ -2892,6 +2962,30 @@ export const SquadMembershipStatusOrder = explicitOrder<SquadMembershipStatus>({
   [SquadMembershipStatus.INACTIVE]: 1,
 });
 
+/** A team's own lifecycle (#3024): INACTIVE once its last owner leaves or a commissioner ends it. */
+export const SquadStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+export type SquadStatus = (typeof SquadStatus)[keyof typeof SquadStatus];
+/** The order the values are declared in. */
+export const SquadStatusOrder = explicitOrder<SquadStatus>({
+  [SquadStatus.ACTIVE]: 0,
+  [SquadStatus.INACTIVE]: 1,
+});
+
+/** A league's own lifecycle (#3024): INACTIVE once a commissioner or root admin inactivates it, the step before a delete. */
+export const LeagueStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+export type LeagueStatus = (typeof LeagueStatus)[keyof typeof LeagueStatus];
+/** The order the values are declared in. */
+export const LeagueStatusOrder = explicitOrder<LeagueStatus>({
+  [LeagueStatus.ACTIVE]: 0,
+  [LeagueStatus.INACTIVE]: 1,
+});
+
 /** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */
 export const SquadOwnerInvitationStatus = {
   PENDING: 'PENDING',
@@ -3398,6 +3492,8 @@ export const BackgroundJobType = {
   LEAGUE_PLAN_PREVIEW_ENDING_EMAILS: 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
   /** Tells one league's commissioners of a busy day's joins not told at once (#2851): queued by the member joined sweep, one job per league and day. */
   LEAGUE_MEMBER_JOINED_EMAILS: 'LEAGUE_MEMBER_JOINED_EMAILS',
+  /** Tells one league's commissioners of one join at once, when it is one of the league's day's first three (#3446): queued by the join, in its transaction. */
+  LEAGUE_MEMBER_JOINED_EMAIL: 'LEAGUE_MEMBER_JOINED_EMAIL',
   /** Sends one league's commissioner notices due now (C1, C2, the weekly digest, C4) (#2850): queued by the commissioner notices sweep, one job per league due one. */
   LEAGUE_COMMISSIONER_NOTICES: 'LEAGUE_COMMISSIONER_NOTICES',
   /** Sends one commissioner notice due to one league (C1 or C2 on a slot set, the weekly digest, or C4 on a draft) (#3069): queued by LEAGUE_COMMISSIONER_NOTICES, one job per notice. */
@@ -3491,6 +3587,11 @@ export const BackgroundJobStatus = {
   SUCCEEDED: 'SUCCEEDED',
   /** Its last try failed, or its payload was invalid; it will not run again. */
   FAILED: 'FAILED',
+  /**
+   * A FAILED job a root admin closed without running it again (#3309): its failure is known and
+   * needs nothing more. Final; it leaves Findings.
+   */
+  CLOSED: 'CLOSED',
 } as const;
 export type BackgroundJobStatus = (typeof BackgroundJobStatus)[keyof typeof BackgroundJobStatus];
 /** The order the values are declared in. */
@@ -3499,6 +3600,69 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
   [BackgroundJobStatus.RUNNING]: 1,
   [BackgroundJobStatus.SUCCEEDED]: 2,
   [BackgroundJobStatus.FAILED]: 3,
+  [BackgroundJobStatus.CLOSED]: 4,
+});
+
+/**
+ * What a job's failure for good means (#3309): each job type says it once, on its definition
+ * (`BACKGROUND_JOB_FINAL_FAILURE`).
+ */
+export const BackgroundJobFinalFailure = {
+  /**
+   * No later scheduled run does its work: it shows on Findings until it is run again or closed, or,
+   * for a type whose definition names a subject, until a newer job of the same subject succeeds.
+   */
+  NEEDS_ADMIN: 'NEEDS_ADMIN',
+  /** Its next scheduled run does the same work, so its failure shows on Activity alone. */
+  NEXT_RUN_REPLACES: 'NEXT_RUN_REPLACES',
+} as const;
+export type BackgroundJobFinalFailure = (typeof BackgroundJobFinalFailure)[keyof typeof BackgroundJobFinalFailure];
+/** The order the values are declared in. */
+export const BackgroundJobFinalFailureOrder = explicitOrder<BackgroundJobFinalFailure>({
+  [BackgroundJobFinalFailure.NEEDS_ADMIN]: 0,
+  [BackgroundJobFinalFailure.NEXT_RUN_REPLACES]: 1,
+});
+
+/**
+ * What a failed job's work is about (#3309): the kind of the thing a newer success of the same
+ * job type would have done the work for. Read from the job's typed payload through its definition
+ * (`BACKGROUND_JOB_SUBJECTS`), never from its dedupe key.
+ */
+export const BackgroundJobSubjectKind = {
+  /** A contest (`Contest`). */
+  CONTEST: 'CONTEST',
+  /** A Season slot (`SportLeagueSeasonCompetitionSlot`). */
+  SEASON_SLOT: 'SEASON_SLOT',
+  /** A sport event (`SportEvent`). */
+  SPORT_EVENT: 'SPORT_EVENT',
+  /** A sport league (`SportLeague`). */
+  SPORT_LEAGUE: 'SPORT_LEAGUE',
+  /** A Game (`SportEventRoundMatchGame`). */
+  GAME: 'GAME',
+  /** A cup (`Cup`). */
+  CUP: 'CUP',
+} as const;
+export type BackgroundJobSubjectKind = (typeof BackgroundJobSubjectKind)[keyof typeof BackgroundJobSubjectKind];
+/** The order the values are declared in. */
+export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectKind>({
+  [BackgroundJobSubjectKind.CONTEST]: 0,
+  [BackgroundJobSubjectKind.SEASON_SLOT]: 1,
+  [BackgroundJobSubjectKind.SPORT_EVENT]: 2,
+  [BackgroundJobSubjectKind.SPORT_LEAGUE]: 3,
+  [BackgroundJobSubjectKind.GAME]: 4,
+  [BackgroundJobSubjectKind.CUP]: 5,
+});
+
+/** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */
+export const FindingsRowSource = {
+  SYNC_FINDING: 'SYNC_FINDING',
+  FAILED_JOB: 'FAILED_JOB',
+} as const;
+export type FindingsRowSource = (typeof FindingsRowSource)[keyof typeof FindingsRowSource];
+/** The order the values are declared in. */
+export const FindingsRowSourceOrder = explicitOrder<FindingsRowSource>({
+  [FindingsRowSource.SYNC_FINDING]: 0,
+  [FindingsRowSource.FAILED_JOB]: 1,
 });
 
 /** Why an email was skipped rather than queued. */

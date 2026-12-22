@@ -94,6 +94,7 @@ function buildService(overrides: {
   remapRuns?: { findLatestRemap: jest.Mock };
   polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
+  clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock };
 } = {}) {
   const deps = {
     now: () => new Date(),
@@ -102,7 +103,8 @@ function buildService(overrides: {
     sportLeagues: fakeSportLeagueRepo({
       findById: jest.fn().mockResolvedValue(sportLeague()),
       // A real update returns the whole row, sport included.
-      update: jest.fn().mockImplementation(async (id: string, updates: Partial<SportLeague>) => sportLeague({ id, ...updates })),
+      edit: jest.fn().mockImplementation(async (id: string, updates: Partial<SportLeague>) => sportLeague({ id, ...updates })),
+      setActive: jest.fn().mockImplementation(async (id: string, isActive: boolean) => sportLeague({ id, isActive })),
       // The sync rows the write leaves: those asked, reading the provider league chosen.
       setSyncProviders: jest.fn().mockImplementation(async (id: string, write: SportLeagueSyncProvidersWrite) => sportLeague({
         id,
@@ -142,6 +144,8 @@ function buildService(overrides: {
     },
     // No admin override stands on the league's Games unless a test says so.
     overrides: overrides.overrides ?? { standingOverridesOfLeague: jest.fn().mockResolvedValue([]) },
+    // No Clutch Card is set up, open or live, unless a test says so.
+    clutchCards: overrides.clutchCards ?? { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue([]) },
   };
   return { service: new SportLeagueService(deps), deps };
 }
@@ -195,7 +199,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'tier-profile-gone' }))
       .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_NOT_FOUND', statusCode: 404 });
-    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
   it('refuses a move to an unknown pricing profile with 404 PLATFORM_PRICING_PROFILE_NOT_FOUND, updating nothing', async () => {
@@ -203,7 +207,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
 
     await expect(service.updateSportLeague('sl-pga', { platformPricingProfileId: 'pricing-profile-gone' }))
       .rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NOT_FOUND', statusCode: 404 });
-    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
   it('moves a sport league to another tier profile, checking it against the pricing profile the league already names rather than one it was not sent', async () => {
@@ -221,7 +225,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'seed-ranges' }))
       .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER', statusCode: 422 });
-    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
   it('accepts a tier and a pricing profile sent together that both start with seed, though the league\'s current pricing profile starts with odds', async () => {
@@ -232,7 +236,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     });
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'seed-ranges', platformPricingProfileId: 'standard-by-seed' })).resolves.toBeDefined();
-    expect(deps.sportLeagues.update).toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).toHaveBeenCalled();
   });
 
   it('reads no profile when the update names neither', async () => {
@@ -253,7 +257,7 @@ describe('SportLeagueService — the player tier profile a league lays its playe
 
     await service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: 'clutch-card-stars' });
 
-    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: 'clutch-card-stars', platformTierProfileId: undefined }));
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: 'clutch-card-stars', platformTierProfileId: undefined }));
   });
 
   it('refuses (422 PLAYER_TIER_PROFILE_NOT_BY_RATING) a player tier profile that orders by odds first, updating nothing', async () => {
@@ -261,7 +265,7 @@ describe('SportLeagueService — the player tier profile a league lays its playe
 
     await expect(service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: 'odds-first' }))
       .rejects.toMatchObject({ code: 'PLAYER_TIER_PROFILE_NOT_BY_RATING', statusCode: 422 });
-    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown player tier profile with 404 PLATFORM_TIER_PROFILE_NOT_FOUND, and clears one with null without reading any', async () => {
@@ -272,7 +276,7 @@ describe('SportLeagueService — the player tier profile a league lays its playe
     await service.updateSportLeague('sl-pga', { playerPlatformTierProfileId: null });
 
     expect(deps.platformTierProfiles.findById).toHaveBeenCalledTimes(1);
-    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: null }));
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ playerPlatformTierProfileId: null }));
   });
 });
 
@@ -290,7 +294,7 @@ describe('SportLeagueService — the scoring profile a league scores its players
 
     await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: null })).resolves.toMatchObject({ platformScoringProfileId: null });
     expect(deps.platformScoringProfiles.exists).not.toHaveBeenCalled();
-    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformScoringProfileId: null }));
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformScoringProfileId: null }));
   });
 
   it('refuses an unknown scoring profile with 404 PLATFORM_SCORING_PROFILE_NOT_FOUND, updating nothing', async () => {
@@ -298,7 +302,74 @@ describe('SportLeagueService — the scoring profile a league scores its players
 
     await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: 'scoring-profile-gone' }))
       .rejects.toMatchObject({ code: 'PLATFORM_SCORING_PROFILE_NOT_FOUND', statusCode: 404 });
-    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
+  });
+});
+
+describe('SportLeagueService — a running Clutch Card keeps the profiles it needs (#3520)', () => {
+  /** A league that offers the Clutch Card: its box scores come from a provider with player stats, and it names all three profiles. */
+  const offering = sportLeague({
+    platformScoringProfileId: 'scoring-profile-1',
+    platformRatingProfileId: 'rating-standard',
+    playerPlatformTierProfileId: 'clutch-card-stars',
+    syncProviders: [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: { ...SYNCED_TO_PGA, providerHasPlayerStats: true } }],
+  });
+  const byRating = { id: 'clutch-card-stars', name: '6 tiers of 5, by rating', sources: [FieldOrderBasis.RATING] };
+  const running = [{ id: 'contest-clutch', name: 'Masters Clutch Card' }];
+
+  function withLeague(league: SportLeague, unfinished: Array<{ id: string; name: string }>) {
+    return buildService({
+      sportLeagues: { findById: jest.fn().mockResolvedValue(league) },
+      platformTierProfiles: { findById: jest.fn().mockResolvedValue(byRating) },
+      clutchCards: { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue(unfinished) },
+    });
+  }
+
+  it('refuses (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING) clearing the rating profile of a league with an unfinished Clutch Card, naming the contest, and the profile stays', async () => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null }))
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', statusCode: 409, message: expect.stringContaining('Masters Clutch Card') });
+    expect(deps.clutchCards.holdUnfinishedPlayerPickContests).toHaveBeenCalledWith('sl-pga');
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['scoring', { platformScoringProfileId: null }],
+    ['player tier', { playerPlatformTierProfileId: null }],
+  ] as const)('refuses clearing the %s profile of a league with an unfinished Clutch Card the same way', async (_profile, edit) => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', edit)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', statusCode: 409 });
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
+  });
+
+  it('takes clearing the rating profile of a league with no unfinished Clutch Card', async () => {
+    const { service, deps } = withLeague(offering, []);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null })).resolves.toMatchObject({ platformRatingProfileId: null });
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformRatingProfileId: null }));
+  });
+
+  it('takes swapping a profile for another while a Clutch Card runs, since the league still offers it', async () => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: 'rating-other' })).resolves.toMatchObject({ platformRatingProfileId: 'rating-other' });
+    expect(deps.sportLeagues.edit).toHaveBeenCalled();
+  });
+
+  it('takes an edit of a field the offer does not read while a Clutch Card runs, without holding the league for the check', async () => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', { autoReleaseDaysBeforeStart: 3 })).resolves.toBeDefined();
+    expect(deps.clutchCards.holdUnfinishedPlayerPickContests).not.toHaveBeenCalled();
+  });
+
+  it('takes an edit on a league that did not offer it before, so a league is repaired one profile at a time', async () => {
+    const { service, deps } = withLeague(sportLeague({ ...offering, playerPlatformTierProfileId: null }), running);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null })).resolves.toBeDefined();
+    expect(deps.sportLeagues.edit).toHaveBeenCalled();
   });
 });
 
@@ -323,16 +394,28 @@ describe('SportLeagueService — event sync', () => {
 
     await expect(service.updateSportLeague('sl-pga', { isActive: true }))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
-    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.setActive).not.toHaveBeenCalled();
   });
 
-  it('turns on a league whose events provider is chosen', async () => {
+  it('switching a sport league on writes it through setActive and nothing else changes', async () => {
     const chosen = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) })) };
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: chosen });
 
-    await service.updateSportLeague('sl-pga', { isActive: true });
+    await expect(service.updateSportLeague('sl-pga', { isActive: true })).resolves.toMatchObject({ isActive: true });
 
-    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ isActive: true }));
+    expect(deps.sportLeagues.setActive).toHaveBeenCalledWith('sl-pga', true);
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
+  });
+
+  it('switching a sport league off while renaming it writes the name as a detail and the switch through setActive', async () => {
+    const { service, deps } = buildService();
+
+    await expect(service.updateSportLeague('sl-pga', { name: 'PGA Tour (paused)', isActive: false })).resolves.toMatchObject({ isActive: false });
+
+    expect(deps.sportLeagues.edit).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ name: 'PGA Tour (paused)' }));
+    expect(deps.sportLeagues.edit).not.toHaveBeenCalledWith('sl-pga', expect.objectContaining({ isActive: expect.anything() }));
+    expect(deps.sportLeagues.setActive).toHaveBeenCalledWith('sl-pga', false);
   });
 
   it('refuses turning an active league\'s events sync off with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing; an inactive one turns off (#2624)', async () => {
@@ -612,7 +695,7 @@ describe('SportLeagueService — event sync', () => {
       sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) })) },
     });
     await service.updateSportLeague('sl-pga', { name: 'PGA TOUR' });
-    expect(deps.sportLeagues.update).toHaveBeenCalled();
+    expect(deps.sportLeagues.edit).toHaveBeenCalled();
   });
 });
 

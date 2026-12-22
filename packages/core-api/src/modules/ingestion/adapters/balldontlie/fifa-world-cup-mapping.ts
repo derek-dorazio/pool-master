@@ -18,7 +18,7 @@
  * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport, StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -43,7 +43,8 @@ const matchName = (match: FifaMatch) => `match ${match.id === undefined ? '(no i
  * places a slot. A slate names none of our events (#2442): its competitions do.
  */
 export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: readonly FifaMatch[]): SportEvent {
-  const times = matches.map((match) => Date.parse(required(match.datetime, WORLD_CUP_MATCHES_ENDPOINT.path, matchName(match), 'datetime')));
+  const starts = matches.map((match) => worldCupMatchStart(required(match.datetime, WORLD_CUP_MATCHES_ENDPOINT.path, matchName(match), 'datetime')));
+  const times = starts.map((start) => start.at.getTime());
   return {
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
@@ -60,11 +61,16 @@ export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: 
         ? [unplacedPlayOf(match, new Date(itemAt(times, index, 'match start')))] : [])),
       ...slotPlaysOf(matches.flatMap((match, index) => {
         const place = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
-        return place === null ? [] : [{ place, start: itemAt(times, index, 'match start') }];
+        return place === null ? [] : [{ place, start: itemAt(starts, index, 'match start') }];
       })),
     ].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime()),
     teams: teamsNamedBy(matches.flatMap((match) => [match.home_team?.id, match.away_team?.id])),
   };
+}
+
+/** A match's start: the feed sends every World Cup kick-off with its time. One function for its slot and its schedule. */
+function worldCupMatchStart(datetime: string): StartWithPrecision {
+  return { at: new Date(datetime), precision: StartPrecision.DATE_TIME };
 }
 
 /** A match with no place as a play: its kick-off, its two teams' feed ids and its id. */
@@ -73,6 +79,7 @@ function unplacedPlayOf(match: FifaMatch, startsAt: Date): ProviderSlotPlay {
   return {
     place: null,
     startsAt,
+    startsAtPrecision: StartPrecision.DATE_TIME,
     endsAt: startsAt,
     teams: [
       participantFeedId(required(match.home_team?.id, path, matchName(match), 'home team id')),
@@ -152,7 +159,7 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
       games: [{ providerGameId: String(required(match.id, WORLD_CUP_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
       ...(slotPlace !== null && { slotPlace }),
       teams: home === undefined || away === undefined ? null : { homeExternalId: participantFeedId(home), awayExternalId: participantFeedId(away) },
-      scheduledAt: match.datetime ? { at: new Date(match.datetime), precision: StartPrecision.DATE_TIME } : null,
+      scheduledAt: match.datetime ? worldCupMatchStart(match.datetime) : null,
     }];
   });
 }

@@ -1,28 +1,37 @@
-import { BackgroundJobStatus, BackgroundJobType } from '@poolmaster/shared/domain';
+import { expect, jest } from '@jest/globals';
+import type { BackgroundJobRepository } from '@poolmaster/shared/db';
+import { BACKGROUND_JOB_FINAL_FAILURE, BackgroundJobFinalFailure, BackgroundJobStatus, backgroundJobTypesNeedingAdmin, type BackgroundJobType } from '@poolmaster/shared/domain';
 import { BackgroundJobRetention } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 
 const NOW = new Date('2026-11-07T08:00:00.000Z');
 const DAY_MS = 24 * 60 * 60_000;
+const CUTOFF = new Date(NOW.getTime() - 30 * DAY_MS);
 
-describe('background job retention (#1440)', () => {
-  it('deletes every finished job, succeeded or failed, 30 days after it finished, and keeps newer ones and unfinished ones (#1819)', async () => {
-    const jobs = inMemoryBackgroundJobs(() => NOW);
-    const finished = {
-      succeededLongAgo: { status: BackgroundJobStatus.SUCCEEDED, daysAgo: 31 },
-      succeededLastWeek: { status: BackgroundJobStatus.SUCCEEDED, daysAgo: 8 },
-      failedLongAgo: { status: BackgroundJobStatus.FAILED, daysAgo: 31 },
-      failedLastWeek: { status: BackgroundJobStatus.FAILED, daysAgo: 8 },
-    };
-    for (const [key, { status, daysAgo }] of Object.entries(finished)) {
-      await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { key }, dedupeKey: key, start: TEST_JOB_START }]);
-      const row = jobs.rows[jobs.rows.length - 1];
-      Object.assign(row, { status, completedAt: new Date(NOW.getTime() - daysAgo * DAY_MS) });
-    }
-    await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { key: 'queued' }, dedupeKey: 'queued', start: TEST_JOB_START }]);
+type Retained = Pick<BackgroundJobRepository, 'deleteBatchCompletedBefore' | 'deleteBatchFailedOfTypesBefore' | 'deletePageDoneFailedBefore'>;
 
-    await expect(new BackgroundJobRetention(jobs).purge(NOW)).resolves.toBe(2);
+function repository(): { [Method in keyof Retained]: jest.Mock<Retained[Method]> } {
+  return {
+    deleteBatchCompletedBefore: jest.fn<Retained['deleteBatchCompletedBefore']>(async (status) => (status === BackgroundJobStatus.SUCCEEDED ? 3 : 1)),
+    deleteBatchFailedOfTypesBefore: jest.fn<Retained['deleteBatchFailedOfTypesBefore']>(async () => 2),
+    deletePageDoneFailedBefore: jest.fn<Retained['deletePageDoneFailedBefore']>(async () => ({ deleted: 4, next: null })),
+  };
+}
 
-    expect(jobs.rows.map((row) => row.dedupeKey)).toEqual(['succeededLastWeek', 'failedLastWeek', 'queued']);
+describe('background job retention (#1440, #3309)', () => {
+  it('deletes succeeded and closed jobs 30 days after they finished, failed jobs whose next run replaces them by age, and a failure that needs a root admin only once it is past the window and since done', async () => {
+    const jobs = repository();
+
+    await expect(new BackgroundJobRetention(jobs).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
+
+    expect(jobs.deleteBatchCompletedBefore.mock.calls.map(([status, cutoff]) => [status, cutoff])).toEqual([[BackgroundJobStatus.SUCCEEDED, CUTOFF], [BackgroundJobStatus.CLOSED, CUTOFF]]);
+    const replaced = (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);
+    expect(jobs.deleteBatchFailedOfTypesBefore.mock.calls.map(([types, cutoff]) => [types, cutoff])).toEqual([[replaced, CUTOFF]]);
+    expect(jobs.deletePageDoneFailedBefore.mock.calls.map(([types, cutoff, , after]) => [types, cutoff, after])).toEqual([[backgroundJobTypesNeedingAdmin(), CUTOFF, null]]);
+  });
+
+  it('gives every job type exactly one of the two final failures, so each failed job is deleted by exactly one rule', () => {
+    const replaced = (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);
+
+    expect([...replaced, ...backgroundJobTypesNeedingAdmin()].sort()).toEqual(Object.keys(BACKGROUND_JOB_FINAL_FAILURE).sort());
   });
 });

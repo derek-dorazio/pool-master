@@ -1,3 +1,5 @@
+import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
@@ -27,6 +29,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests, leagueMembershipCache,
   integrationAdapters,
+  asWriteRoute,
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { emailServiceInto } from '../../support/email-service';
@@ -227,18 +230,18 @@ describe('league membership cache: a check that decides a write reads fresh', ()
     });
     const a = task();
     const b = task();
-    const invitations = new InvitationService({ now: () => new Date(),
+    const invitations = calledVia(new InvitationService({ now: () => new Date(),
       invitations: new PrismaLeagueInvitationRepository(getAppPrisma()),
       memberships: a.memberships,
       leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       joins: new PrismaLeagueJoinTransaction(getAppPrisma(), a.cache, rowLocksOver(getAppPrisma())),
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-      memberJoined: { tellJoined: async () => undefined },
-      squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
+      domainEvents: testDomainEvents(),
+      squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       email: emailServiceInto(),
       invitationEmails: new PrismaInvitationEmailTransaction(getAppPrisma()),
-    });
+    }), viaMemberRequest);
 
     const cachedOnA = await request(() => a.memberships.findByLeagueAndUser(league.id, joiner.id));
     await request(() => b.memberships.inactivate(row.id));
@@ -267,7 +270,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
 describe('league membership cache: deleting a league', () => {
   it('forgets every member of the deleted league kept by this task\'s cache', async () => {
     const { league, commissioner } = await seedLeague();
-    await getPrisma().league.update({ where: { id: league.id }, data: { isActive: false } });
+    await asWriteRoute(() => integrationAdapters().leagues.inactivate(league.id));
     const before = await request(() => new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).findByLeagueAndUser(league.id, commissioner.id));
     const memberships = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
     const service = new LeagueService({ now: () => new Date(), membershipCache: leagueMembershipCache,
@@ -281,7 +284,7 @@ describe('league membership cache: deleting a league', () => {
       contests: integrationAdapters().contests,
     });
 
-    await request(() => service.deleteInactiveLeague(league.id, league.leagueCode));
+    await request(() => asWriteRoute(() => service.deleteInactiveLeague(league.id, league.leagueCode)));
     const after = await request(() => memberships.findByLeagueAndUser(league.id, commissioner.id));
 
     expect(before?.status).toBe(LeagueMembershipStatus.ACTIVE);

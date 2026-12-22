@@ -10,7 +10,7 @@
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
 import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart } from '@poolmaster/shared/domain';
-import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, type BackgroundJobPayload } from './background-job-payloads';
+import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, backgroundJobSubjectOf, type BackgroundJobPayload } from './background-job-payloads';
 
 /**
  * The jobs a write carries into its own transaction, and what to call once that write has
@@ -115,6 +115,9 @@ export class BackgroundJobQueue implements JobRequests, JobStarter, JobWake {
     // The registries are exhaustive over the type, so the scope for `type` reads this payload.
     const scopeOf = BACKGROUND_JOB_SCOPES[type] as (payload: unknown) => ReturnType<(typeof BACKGROUND_JOB_SCOPES)[T]>;
     const scope = scopeOf(parsed.data);
+    // What its work is about (#3309), from the payload through its type's definition; none for a
+    // type whose failure nothing or its next run replaces.
+    const subject = backgroundJobSubjectOf(type, parsed.data);
     return {
       type,
       payload: parsed.data,
@@ -125,6 +128,7 @@ export class BackgroundJobQueue implements JobRequests, JobStarter, JobWake {
       // throws when there is none.
       start: this.options.currentStart(),
       ...scope,
+      ...(subject !== undefined && { subject }),
     };
   }
 

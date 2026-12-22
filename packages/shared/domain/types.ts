@@ -41,6 +41,8 @@ import type {
   SlotKind,
   Sport,
   SquadMembershipStatus,
+  SquadStatus,
+  LeagueStatus,
   SquadOwnerInvitationStatus,
   TeamIconKey,
   TierAssignmentMode,
@@ -83,7 +85,8 @@ export interface League extends DomainEntity {
   name: string;
   /** `null` in an update clears it; `undefined` leaves it unchanged. */
   description?: string | null;
-  isActive: boolean;
+  /** Moves only by `LEAGUE_STATUS_MOVES`, in the league repository adapter; read through `isActiveLeague`. */
+  status: LeagueStatus;
   iconKey: LeagueIconKey;
   /** The league championship's name (#863), shown after its year: "2026 Derek's Pool Cup". */
   cupName: string;
@@ -120,7 +123,8 @@ export interface Squad extends DomainEntity {
   createdBy: string;
   name: string;
   iconKey: TeamIconKey;
-  isActive: boolean;
+  /** Moves only by `SQUAD_STATUS_MOVES`, in the squad repository adapter; read through `isActiveSquad`. */
+  status: SquadStatus;
 }
 
 /** User membership within a squad. */
@@ -321,11 +325,11 @@ export interface Contest extends DomainEntity {
   /** The same Season slots with what a screen shows of each (#2014): its event, kind, status and competition. */
   coveredSlots: ContestCoveredSlot[];
   /**
-   * Whether the contest's league is active (#2692), read from the league on every read and never
+   * The contest's league's status (#2692, #3024), read from the league on every read and never
    * stored: an inactive league is read-only (`isLeagueReadOnly`), so its contests take no entries
    * or pick changes, while results and standings go on.
    */
-  leagueIsActive: boolean;
+  leagueStatus: LeagueStatus;
   /** The Season the contest plays in (#2014), fixed at creation: every covered slot is one of its. */
   sportLeagueSeasonId: string;
   /**

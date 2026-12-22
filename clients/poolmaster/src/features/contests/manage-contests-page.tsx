@@ -1,5 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
+import { ContestStatus, formatContestTypeName, LeagueStatus } from '@poolmaster/contract';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router';
@@ -170,7 +170,7 @@ export function ManageContestsPage() {
     <section className="space-y-6" data-testid="manage-contests-page">
       <PageHeader
         actions={
-          league.isActive ? (
+          league.status === LeagueStatus.ACTIVE ? (
             <>
               <LinkButton
                 data-testid="manage-contests-contest-types-link"
@@ -202,7 +202,7 @@ export function ManageContestsPage() {
       ) : !hasContests ? (
         <EmptyState
           action={
-            league.isActive ? (
+            league.status === LeagueStatus.ACTIVE ? (
               <LinkButton to={buildLeagueAdminContestCreatePath(league.leagueCode)} variant="secondary">
                 {displayString('page.contests.contestsCreateContest')}
               </LinkButton>

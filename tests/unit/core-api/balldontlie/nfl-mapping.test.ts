@@ -1,4 +1,4 @@
-import { ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { z } from 'zod';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
@@ -45,7 +45,7 @@ describe('NFL events', () => {
       startDate: new Date('2026-11-26T17:30:00.000Z'),
       endDate: new Date('2026-12-01T01:15:00.000Z'),
       providerSlots: [
-        { place: reg(12), startsAt: new Date('2026-11-26T17:30:00.000Z'), endsAt: new Date('2026-12-01T01:15:00.000Z') },
+        { place: reg(12), startsAt: new Date('2026-11-26T17:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-12-01T01:15:00.000Z') },
       ],
     });
   });
