@@ -94,9 +94,10 @@ export class RowLocks {
   }
 
   /**
-   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, or the
-   * league's delete. Answers the league's status as the lock read it, or null when there is no such
-   * league, so the delete decides on what an activation that ran first committed (#3024).
+   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, a
+   * contest's expansion (#3571), or the league's delete. Answers the league's status as the lock
+   * read it, or null when there is no such league, so each decides on what a status move that ran
+   * first committed (#3024, #3571).
    */
   async league(leagueId: string): Promise<LeagueStatus | null> {
     const [row] = await this.held().$queryRaw<{ status: LeagueStatus }[]>`SELECT status FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;

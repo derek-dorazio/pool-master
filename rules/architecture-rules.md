@@ -1020,7 +1020,11 @@ when it answers and roll back together when it throws, so no failure leaves half
   load or added rounds take the event's before they read the slots or the Games, since one writes
   the Game a slot names and the other deletes or adds Games (#3555); the field valuation job and
   the tier and price writes take it before they read the event (#3506); a root admin's entry or
-  action on an override takes its fact's scope before it reads the fact (#3501).
+  action on an override takes its fact's scope before it reads the fact (#3501). A contest's expansion holds its league's row `FOR UPDATE`
+  (`RowLocks.league`) before its contest's, as its payment line names the league: it writes nothing
+  when a delete took the league first, and it reads the league's status under that lock (a
+  commissioner's expansion only in an active league), which only a lock a status move waits for
+  can make current (#3571).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

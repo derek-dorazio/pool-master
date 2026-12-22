@@ -82,7 +82,7 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 export interface LeagueEventsSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
-  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>;
+  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts'>;
   /** The first games its calendar-week competitions date their weeks from (#2142), read before its Seasons. */
   firstGames: Pick<SeasonFirstGameRead, 'readFirstGames'>;
   /** The calendar-week slots a short player rating window still needs Games from (#2030, 26.4): each gets an unreleased event. */
@@ -354,6 +354,7 @@ export class LeagueEventsSync {
     const seasonTeams = await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
+      timedStarts: (codes) => this.options.seasonSchedule.listTimedStarts(sportLeagueId, providerCode, season.providerSeasonId, codes),
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
     });
     if (imported.unmatched.length > 0) await this.options.findings.raiseOfProvider(providerRow, imported.unmatched.map((value) => ({
@@ -507,7 +508,10 @@ export class LeagueEventsSync {
    * only the newest, so a week the feed never finishes (a postponed game), which stays named until
    * a root admin completes or cancels its slot, holds up no other week. Their games started long
    * ago, so no scheduled sync reads them: the sync tick reads the next slot's field and the scores
-   * of Games due now.
+   * of Games due now. The field sync's load says it placed Games past the scores window
+   * (GAMES_PLACED_PAST_SCORES_WINDOW, #3278), which reads the week's scores at once; the scores
+   * sync queued here is the read for a week whose Games are already placed, or a retry after one
+   * that left the week unfinished, and joins one waiting.
    */
   private ratingWeekJobs(ratingWeeks: readonly RatingWeekSlot[]): BackgroundJobRequest[] {
     return ratingWeeks.flatMap((week) => (week.event === null ? [] : [eventSyncJob(

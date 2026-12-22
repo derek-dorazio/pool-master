@@ -73,7 +73,6 @@ export const API_ROUTES = {
       `/api/v1/leagues/${id}/squads/${squadId}/inactivate`,
     createOwnerInvitation: (id: string, squadId: string) =>
       `/api/v1/leagues/${id}/squads/${squadId}/owner-invitations`,
-    addMember: (id: string, squadId: string) => `/api/v1/leagues/${id}/squads/${squadId}/members`,
     removeMember: (id: string, squadId: string, userId: string) =>
       `/api/v1/leagues/${id}/squads/${squadId}/members/${userId}`,
   },

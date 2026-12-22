@@ -349,6 +349,38 @@ describe('Provider game slate (#1728)', () => {
     expect(dropped.writeDiagnostics.summary).toMatchObject({ created: 1, deleted: 2 });
   });
 
+  describe('a Game the feed still lists keeps its row across slate loads (#3278)', () => {
+    /** Each Game of the event by its provider game id: its row id and when the row was made. */
+    const gameRows = async (sportEventId: string) => Object.fromEntries((await getPrisma().sportEventRoundMatchGame.findMany({
+      where: { sportEventId },
+      select: { id: true, createdAt: true, providerMappings: { select: { externalId: true } } },
+    })).map((row) => [row.providerMappings.map((mapping) => mapping.externalId).join(','), { id: row.id, createdAt: row.createdAt.toISOString() }]));
+
+    it.each([
+      ['a draft week, the same slate again', SportEventStatus.DRAFT, 'same'],
+      ['a draft week, a kickoff moved', SportEventStatus.DRAFT, 'moved'],
+      ['a released week, the same slate again', SportEventStatus.SCHEDULED, 'same'],
+      ['a released week, a game added', SportEventStatus.SCHEDULED, 'added'],
+      ['a released week, a kickoff moved', SportEventStatus.SCHEDULED, 'moved'],
+    // A draft week the feed adds a game to while none is played is placed again whole: its Games are
+    // new rows, which rating-window-events states as the rule (#3278).
+    ] as const)('%s', async (_case, status, change) => {
+      const { event, externalId, game } = await syncedWeek();
+      const { providerGames } = integrationSportEventServices();
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      await sync([game('g1', 'Bears', 'Lions', 0)]);
+      await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status } });
+      const before = await gameRows(event.id);
+
+      const again = change === 'same' ? [game('g1', 'Bears', 'Lions', 0)]
+        : change === 'added' ? [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 3)]
+          : [game('g1', 'Bears', 'Lions', 2)];
+      await sync(again);
+
+      expect((await gameRows(event.id))['g1']).toEqual(before['g1']);
+    });
+  });
+
   describe('a root admin\'s kickoff on a synced Game (#3281)', () => {
     const day = new Date('2026-11-15T00:00:00.000Z');
     const entered = new Date(KICKOFF.getTime() + HOUR);
