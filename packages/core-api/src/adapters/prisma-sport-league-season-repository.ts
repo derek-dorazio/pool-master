@@ -32,9 +32,12 @@ import type {
   SeasonProviderIdAddOutcome,
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
+  SeasonScheduleStateFacts,
+  SeasonScheduleStateWrite,
 } from '@poolmaster/shared/db';
 import { kindMappingIdOf, kindMappingOf, kindSyncSelect } from './prisma-sync-provider';
-import { ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, StartPrecision, gameKickoffWithPrecisionOf, ratingWindowSeasonIds, type LockTime, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, SlotWindowStatus, type SlotWindowStatusMove, type SyncSeasonSlot, type ParticipantType, atMostOne, isSlotStatusSettled, SeasonSlotStatus, type SeasonScheduleState } from '@poolmaster/shared/domain';
+import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -48,6 +51,9 @@ import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGame
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { ensureChampionshipYear } from './prisma-championship-year-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
+
+/** A Season slot not finished yet: neither completed nor cancelled (`isSlotStatusSettled`). */
+const UNFINISHED_SLOT_STATUSES = Object.values(SeasonSlotStatus).filter((status) => !isSlotStatusSettled(status));
 
 const SEASON_SELECT = { id: true, sportLeagueId: true, name: true, championshipYear: true, startsAt: true, endsAt: true } as const;
 const SLOT_WITH_EVENT_SELECT = {
@@ -82,6 +88,37 @@ const CONFIRM_WINDOW: SlotWindowStatusMove<typeof SlotWindowStatus.CONFIRMED> = 
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: RepositoryClient) {}
+
+  /**
+   * Cases:
+   * - a Season of the league: its name, state and unfinished real slots (test slots left out)
+   * - a Season of another league, or none: `season` null
+   * - no such league: null
+   */
+  async findScheduleStateFacts(sportLeagueId: string, sportLeagueSeasonId: string): Promise<SeasonScheduleStateFacts | null> {
+    const [league, season, unfinishedSlotCount] = await Promise.all([
+      this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { id: true } }),
+      this.prisma.sportLeagueSeason.findUnique({ where: { id: sportLeagueSeasonId, sportLeagueId }, select: { name: true, scheduleState: true } }),
+      this.prisma.sportLeagueSeasonCompetitionSlot.count({ where: { sportLeagueId, sportLeagueSeasonId, isTestData: false, status: { in: UNFINISHED_SLOT_STATUSES } } }),
+    ]);
+    if (league === null) return null;
+    return { season: season === null ? null : { name: season.name, scheduleState: season.scheduleState, unfinishedSlotCount } };
+  }
+
+  async findScheduleStates(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonScheduleState | null>> {
+    if (sportLeagueSeasonIds.length === 0) return new Map();
+    const rows = await this.prisma.sportLeagueSeason.findMany({ where: { id: { in: [...sportLeagueSeasonIds] } }, select: { id: true, scheduleState: true } });
+    return new Map(rows.map((row) => [row.id, row.scheduleState] as const));
+  }
+
+  async writeScheduleState({ sportLeagueSeasonId, scheduleState, enterableFacts }: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.sportLeagueSeason.update({ where: { id: sportLeagueSeasonId }, data: { scheduleState }, select: { id: true } });
+      // A feed's write changes the standing override of the value in the same transaction (#3281).
+      await applyAdminOverrideSyncEffects(tx, enterableFacts.overrideEffects, enterableFacts.at);
+      if (jobs.length > 0) await backgroundJobsInsert(tx, jobs);
+    });
+  }
 
   async findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null> {
     const season = await this.prisma.sportLeagueSeason.findUnique({

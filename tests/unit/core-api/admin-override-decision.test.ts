@@ -7,6 +7,7 @@ import {
   AdminOverrideSubject,
   PeriodKind,
   ProviderSyncKind,
+  SeasonScheduleState,
   StartPrecision,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
@@ -207,8 +208,8 @@ describe('the first sync from a new provider after a switch (#3288)', () => {
     expect(decideAutoWrite(periods, standing({ kind: AdminOverrideKind.FILL }), admins, newProviders)).toMatchObject({ decision: AutoWriteDecision.CLOSE_ENTRY_AND_WRITE, flag: AutoWriteFlag.FILL_REPLACED });
   });
 
-  it('names the facts each sync kind writes: kickoffs by the events sync, a side\'s period scores and final score by the scores sync, a field row\'s ranking, seed, odds and status by the field sync, none by the others', () => {
-    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF]);
+  it('names the facts each sync kind writes: kickoffs and a Season\'s stated schedule by the events sync, a side\'s period scores and final score by the scores sync, a field row\'s ranking, seed, odds and status by the field sync, none by the others', () => {
+    expect(adminOverrideFactsWrittenBy([ProviderSyncKind.EVENTS])).toEqual([AdminOverrideFact.GAME_KICKOFF, AdminOverrideFact.SEASON_SCHEDULE_STATE]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.SCORES])).toEqual([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
     expect(adminOverrideFactsWrittenBy([ProviderSyncKind.FIELD])).toEqual([
       AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, AdminOverrideFact.FIELD_ROW_STATUS,
@@ -236,6 +237,20 @@ describe('the kickoff fact', () => {
   it('refuses a stored form it never writes with an error naming the override that holds it, never reading it as no value', () => {
     expect(() => kickoff.fromStored({ at: 'not a time', precision: StartPrecision.DATE }, 'override-7')).toThrow(/^Admin override override-7 holds a GAME_KICKOFF value its codec cannot read/);
     expect(() => kickoff.fromStored(['2027-01-12T01:00:00Z'], 'override-7')).toThrow(/override-7/);
+  });
+});
+
+describe('the Season schedule state fact (#2644)', () => {
+  const schedule = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE];
+
+  it('is a fill-only fact of the events sync, locked by its Season, whose every stated value is full', () => {
+    expect([schedule.policy, schedule.syncKind, schedule.lockScope]).toEqual([AdminOverridePolicy.FILL, ProviderSyncKind.EVENTS, AdminOverrideLockScope.SEASON]);
+    expect([schedule.isFull(SeasonScheduleState.COMPLETE), schedule.isFull(SeasonScheduleState.INCOMPLETE)]).toEqual([true, true]);
+  });
+
+  it('reads back each state it stored, and refuses a stored form it never writes with an error naming the override that holds it', () => {
+    expect(Object.values(SeasonScheduleState).map((state) => schedule.fromStored(schedule.toStored(state), 'override-1'))).toEqual(Object.values(SeasonScheduleState));
+    expect(() => schedule.fromStored('NEARLY', 'override-7')).toThrow(/^Admin override override-7 holds a SEASON_SCHEDULE_STATE value its codec cannot read/);
   });
 });
 

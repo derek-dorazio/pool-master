@@ -171,6 +171,8 @@ import { FindingsService } from '../modules/ingestion/findings/findings-service'
 import { AdminOverrideActions, storedFactAccesses } from '../modules/admin-overrides/admin-override-actions';
 import { adminOverridesModule } from '../modules/admin-overrides/routes';
 import { createAdminOverrideFactAccesses } from '../modules/events/admin-override-fact-access';
+import { SeasonScheduleStateService } from '../modules/sport-catalog/season-schedule-state-service';
+import { AdminOverrideEntries } from '../modules/admin-overrides/admin-entry';
 import { upcomingStartsModule } from '../modules/ingestion/upcoming-starts-routes';
 import { UpcomingStartsService } from '../modules/ingestion/upcoming-starts-service';
 import { resolveMappedParticipantFindingsJobHandler } from '../modules/ingestion/findings/mapped-participant-findings-job';
@@ -1117,6 +1119,16 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     jobs: backgroundJobs,
   });
   app.register(sportsModule, { prefix: '/api/v1/sports', sports: adapters.sports, sportListCache: new ReadCache<SportListResponse>(publicReadTtlMs) });
+  // The one owner of whether a Season's schedule is complete (#2644): its admin entry and its override's actions write through it.
+  const seasonScheduleStates = new SeasonScheduleStateService({
+    seasons: adapters.sportLeagueSeasons,
+    cups: adapters.cups,
+    overrides: adapters.adminOverrides,
+    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides }),
+    domainEvents,
+    now,
+    logger: app.log,
+  });
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
     cdn,
@@ -1127,6 +1139,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeaguePageService,
     sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeaguePages, findings: adapters.providerSyncFindings, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
+    seasonScheduleStateService: seasonScheduleStates,
     providerIdentityMappingService: providerIdentityMappings,
   });
   const profiles = createProfileServices(adapters, app.log);
@@ -1162,7 +1175,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({
       overrides: adapters.adminOverrides,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

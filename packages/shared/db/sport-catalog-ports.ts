@@ -18,6 +18,7 @@ import type {
   SeasonSlotStartTiming,
   SlotWindow,
   SeasonSlotStatus,
+  SeasonScheduleState,
   SportEventStatusMove,
   CompetitionFormat,
   CompetitionFieldSource,
@@ -1373,11 +1374,48 @@ export interface CoverableSeasonSlotRow {
   startsAt: Date | null;
 }
 
+/**
+ * A Season's schedule state (#2644) as a root admin's entry reads it: the Season's name and state,
+ * and how many of its real slots have not finished (neither completed nor cancelled). `season` is
+ * null when the league has no such Season.
+ */
+export interface SeasonScheduleStateFacts {
+  season: {
+    name: string;
+    scheduleState: SeasonScheduleState | null;
+    /** Its real slots (test slots left out) that are neither completed nor cancelled. */
+    unfinishedSlotCount: number;
+  } | null;
+}
+
+/**
+ * One write of a Season's schedule state (#2644), by its one owner (`SeasonScheduleStateService`):
+ * who writes it, when, and what the write does to the standing override of the value (a feed's
+ * write only). Null clears it: a removed fill.
+ */
+export interface SeasonScheduleStateWrite {
+  sportLeagueSeasonId: string;
+  scheduleState: SeasonScheduleState | null;
+  enterableFacts: EnterableFactsWrite;
+}
+
 export interface SportLeagueSeasonRepository {
   /**
    * The league's Seasons, each with its id at the given provider mapping (null where the Season
    * has none), in date order. One read.
    */
+  /**
+   * A Season's schedule state and its unfinished real slots (#2644); null for an unknown league.
+   * A fixed number of reads.
+   */
+  findScheduleStateFacts(sportLeagueId: string, sportLeagueSeasonId: string): Promise<SeasonScheduleStateFacts | null>;
+  /** The schedule state of each of these Seasons, by id (#2644): one read, however many; an unknown id is left out. */
+  findScheduleStates(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonScheduleState | null>>;
+  /**
+   * The one write of a Season's schedule state (#2644): the column, the override effects of a feed's
+   * write, and `jobs`, in one transaction.
+   */
+  writeScheduleState(write: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
   findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null>;
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;

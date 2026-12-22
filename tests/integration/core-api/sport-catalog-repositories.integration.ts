@@ -598,8 +598,8 @@ describe('a Season slot whose end came as a day only (#3570)', () => {
     const { seasonSlotId } = await (async () => {
       const sport = await golfSport();
       const league = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Day-only end ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
-      const draft = await createEvent('day-only end draft', { status: 'DRAFT', ...(await inSeason(league.id, 2026)) });
-      return { seasonSlotId: await linkTestSlot(getPrisma(), draft, false) };
+      const draft = await createEvent('day-only end draft', { unreleased: true, ...(await inSeason(league.id, 2026)) });
+      return { seasonSlotId: draft.seasonSlotId };
     })();
     const ends = async () => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { endsAt: true, endsAtPrecision: true } });
 

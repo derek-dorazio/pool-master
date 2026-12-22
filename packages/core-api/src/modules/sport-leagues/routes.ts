@@ -25,6 +25,7 @@ import type { SportLeagueService } from '../sport-catalog/sport-league-service';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportLeagueSetupChecksService } from '../sport-catalog/sport-league-setup-checks';
 import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
+import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { ProviderIdentityMappingService } from '../ingestion/provider-identity-mapping-service';
 import { AccessRole, PublicReason, type RouteAccess } from '../../plugins/route-access';
 
@@ -60,13 +61,15 @@ export interface SportLeaguesModuleOptions {
   /** The one setup checks read (#3303). */
   sportLeagueSetupChecksService: SportLeagueSetupChecksService;
   seasonAdminService: SeasonAdminService;
+  /** The one owner of whether a Season's schedule is complete (#2644). */
+  seasonScheduleStateService: SeasonScheduleStateService;
   providerIdentityMappingService: ProviderIdentityMappingService;
 }
 
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
   const lists = opts.sportLeagueListCache;
-  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, systemClock);
+  const handler = buildSportLeagueHandlers(opts.sportLeagueService, lists, opts.sportLeagueOverviewService, opts.sportLeaguePageService, opts.seasonAdminService, opts.providerIdentityMappingService, opts.sportLeagueSetupChecksService, opts.seasonScheduleStateService, systemClock);
   const write: { readonly access: RouteAccess } = { access: { roles: [AccessRole.ROOT_ADMIN] } };
 
   // A ranking write changes the participants every event of the sport league shows on its field
@@ -397,6 +400,44 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 201: schemaRef('AddedSportLeagueSeasonProviderIdResponse'), ...errors(400, 401, 403, 404, 409) },
     },
     handler: handler.addSeasonProviderId,
+  });
+
+  // The screen is the front-end phase's (#3504): until then a root admin calls these.
+  const scheduleNoScreen = { decision: '#2644', why: 'A root admin states a Season\'s schedule complete by calling the API until the Sports page shows it.', until: '#3504' } as const;
+
+  fastify.get('/:sportLeagueId/seasons/:sportLeagueSeasonId/schedule-state', {
+    access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: scheduleNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'Read whether a Season\'s schedule is complete',
+      description: 'Whether the Season\'s schedule is complete (#2644): every slot it will play has its Season slot. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE, '
+        + 'since a Season\'s slots can be made as its feed names them. A feed that states it writes it; for every other league a root admin states it (setSportLeagueSeasonScheduleState), a fill the feed\'s own value replaces. '
+        + 'Answers the value (null while no source has said), the standing override holding a root admin\'s entry, and what stating it complete would do: the open all-slots cups of the Season in every league, and its real slots not finished yet. '
+        + '404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league. Root admin only.',
+      operationId: 'getSportLeagueSeasonScheduleState',
+      params: SPORT_LEAGUE_SEASON_PARAMS,
+      response: { 200: schemaRef('SeasonScheduleStateResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.getSeasonScheduleState,
+  });
+
+  fastify.put('/:sportLeagueId/seasons/:sportLeagueSeasonId/schedule-state', {
+    ...write,
+    noScreen: scheduleNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'State a Season\'s schedule complete',
+      description: 'A root admin states the Season\'s schedule complete (#2644), once the league has published its whole schedule, with a note saying where: a fill, recorded as an admin override on the Season with the value in one unit of work. '
+        + 'Its open all-slots cups then crown once every slot has finished and every contest they count is final, at once where that is so already. Answers what it did, the same consequence getSportLeagueSeasonScheduleState offered. '
+        + 'Undo is removeAdminOverride, which clears it. A feed that states the schedule replaces the entry with its own value. '
+        + '404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND; 409 ADMIN_OVERRIDE_SAME_AS_FEED when it is COMPLETE already, SEASON_SCHEDULE_STATE_FED when the feed states INCOMPLETE (its document is then the way to change it). Root admin only.',
+      operationId: 'setSportLeagueSeasonScheduleState',
+      params: SPORT_LEAGUE_SEASON_PARAMS,
+      body: schemaRef('SetSeasonScheduleStateRequest'),
+      response: { 200: schemaRef('SetSeasonScheduleStateResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.setSeasonScheduleState,
   });
 
   fastify.get('/:sportLeagueId/events/overview', {
