@@ -9,7 +9,7 @@
 import type { Prisma } from '@prisma/client';
 import type { WithoutStatus } from './without-status';
 import type { SlotStatusSetBy } from '@poolmaster/shared/db';
-import { isSlotStatusSettled, type SeasonSlotStatusMove, type SlotWindow, type SlotWindowStatusMove } from '@poolmaster/shared/domain';
+import { isSlotStatusSettled, type SeasonSlotStatusMove, type SlotWindow, type SlotWindowStatusMove, type StartPrecision } from '@poolmaster/shared/domain';
 import { resolveSlotNotSettledIn } from './prisma-provider-sync-finding-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
@@ -72,13 +72,23 @@ export function moveSlotWindowStatus(
 /** Data for a Season slot's columns other than its status and its window status. */
 type WithoutSlotStatuses<T> = Omit<WithoutStatus<T>, 'windowStatus'> & { readonly windowStatus?: never };
 
+/**
+ * A start and its precision written together or not at all (#3097): the database check holds them
+ * set together, and this makes a write of one without the other not compile.
+ */
+type WithStartPrecision<T> = Omit<T, 'startsAt' | 'startsAtPrecision'> & (
+  | { readonly startsAt?: never; readonly startsAtPrecision?: never }
+  | { readonly startsAt: Date; readonly startsAtPrecision: StartPrecision }
+  | { readonly startsAt: null; readonly startsAtPrecision: null }
+);
+
 /** A write of a Season slot's columns other than its status and its window status. */
-export type SeasonSlotColumns = WithoutSlotStatuses<Prisma.SportLeagueSeasonCompetitionSlotUncheckedUpdateManyInput>;
+export type SeasonSlotColumns = WithStartPrecision<WithoutSlotStatuses<Prisma.SportLeagueSeasonCompetitionSlotUncheckedUpdateManyInput>>;
 
 /** Creates one Season slot in its first status (the column's default), and its window in any status. Answers it as `select` picks it. */
 export function createSeasonSlot<S extends Prisma.SportLeagueSeasonCompetitionSlotSelect>(
   db: RepositoryClient | RepositoryTransactionClient,
-  data: WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>,
+  data: WithStartPrecision<WithoutStatus<Prisma.SportLeagueSeasonCompetitionSlotCreateManyInput>>,
   select: S,
 ) {
   return db.sportLeagueSeasonCompetitionSlot.create({ data, select });

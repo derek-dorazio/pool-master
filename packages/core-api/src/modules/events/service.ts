@@ -677,7 +677,7 @@ export class SportEventService {
         if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.set(slot.seasonSlotId, { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId });
         // A slot with a placed Game is dated from its Games alone (#2689, `SeasonSlotDatesService`).
         if (change?.kind === 'MOVE' && !slot.datedByGames) {
-          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
+          slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt });
           // Its locks and tiebreakers follow the new dates (#3078).
           if (slot.sportEventId !== null) rescheduledEvents.add(slot.sportEventId);
         }
@@ -1221,7 +1221,7 @@ export class SportEventService {
     if (days === null) return ReleaseAttemptSkipReason.AUTO_RELEASE_OFF;
     // The window opens before the event's next slot still to start (#2049); with none ahead it never does.
     const now = this.now();
-    if (!isWithinAutoReleaseWindow(nextSlotToStart(slots, event, now), days, now)) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
+    if (sportLeague === null || !isWithinAutoReleaseWindow(nextSlotToStart(slots, event, sportLeague.timeZone, now), days, now)) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
     return null;
   }
 
@@ -1285,13 +1285,13 @@ export class SportEventService {
         format: event.format ?? null,
       }),
       eventPlaysMatches(event) ? this.deps.bracket.releaseBlockers(event) : Promise.resolve(null),
-      pairsBySeed ? this.deps.sportLeagues.findById(event.sportLeagueId) : Promise.resolve(null),
+      this.deps.sportLeagues.findById(event.sportLeagueId),
     ]);
     const now = this.now();
     return evaluateReleaseChecks({
       now,
-      nextSlotStart: nextSlotToStart(slots, event, now),
-      autoReleaseDays: sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
+      nextSlotStart: sportLeague === null ? null : nextSlotToStart(slots, event, sportLeague.timeZone, now),
+      autoReleaseDays: pairsBySeed && sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
       pairsBySeed,
       unseededParticipantCount: facts.unseededParticipantCount,
       emptySeatCount: facts.emptySeatCount,

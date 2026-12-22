@@ -1,3 +1,4 @@
+import { StartPrecision } from '@poolmaster/shared/domain';
 import { expect } from '@jest/globals';
 import { EventGrouping, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -79,9 +80,9 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
 
     const teams = [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))];
     expect(games).toEqual([
-      { providerGameId: '1', startsAt: new Date('2025-10-21T23:30:00Z'), completed: true, teams },
-      { providerGameId: '2', startsAt: new Date('2025-10-26T19:00:00Z'), completed: false, teams },
-      { providerGameId: '3', startsAt: new Date('2025-10-27T02:00:00Z'), completed: false, teams },
+      { providerGameId: '1', startsAt: new Date('2025-10-21T23:30:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams },
+      { providerGameId: '2', startsAt: new Date('2025-10-26T19:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams },
+      { providerGameId: '3', startsAt: new Date('2025-10-27T02:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams },
     ]);
     expect(requestLines(harness.api)).toEqual(['/nba/v1/games?seasons[]=2025&season_type=regular&start_date=2025-10-20&end_date=2025-10-27&per_page=100']);
   });
@@ -95,7 +96,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
 
     const games = await harness.adapter.getRegularSeasonGames(Sport.BASEBALL, WEEK, { providerLeague: balldontlieLeague('mlb'), providerSeasonId: '2025' });
 
-    expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-21T23:05:00.000Z'), completed: true, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'away_team'))] }]);
+    expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-21T23:05:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'away_team'))] }]);
     const days = ['2025-10-20', '2025-10-21', '2025-10-22', '2025-10-23', '2025-10-24', '2025-10-25', '2025-10-26', '2025-10-27'].map((day) => `dates[]=${day}`).join('&');
     expect(requestLines(harness.api)).toEqual([`/mlb/v1/games?seasons[]=2025&postseason=false&${days}&per_page=100`]);
   });
@@ -108,7 +109,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
 
     const games = await harness.adapter.getRegularSeasonGames(Sport.BASKETBALL, WEEK, { providerLeague: balldontlieLeague('ncaab'), providerSeasonId: '2025' });
 
-    expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-24T00:00:00.000Z'), completed: false, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))] }]);
+    expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-24T00:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))] }]);
     expect(requestLines(harness.api)).toEqual(['/ncaab/v1/games?start_date=2025-10-20&end_date=2025-10-27&per_page=100']);
   });
 });

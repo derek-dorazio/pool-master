@@ -125,7 +125,7 @@ export class PrismaEventPageRepository implements EventPageRepository {
         seasonSlot: {
           select: {
             sportLeagueCompetitionSlotId: true, status: true, isTestData: true,
-            startsAt: true, endsAt: true, windowStartsAt: true, windowEndsAt: true,
+            startsAt: true, startsAtPrecision: true, endsAt: true, windowStartsAt: true, windowEndsAt: true,
             season: { select: { championshipYear: true } },
           },
         },

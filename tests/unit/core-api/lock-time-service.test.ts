@@ -26,7 +26,7 @@ function game(overrides: Partial<EventLockGame> = {}): EventLockGame {
 }
 
 function slot(overrides: Partial<EventLockSlot> = {}): EventLockSlot {
-  return { seasonSlotId: 'week-5', status: SeasonSlotStatus.SCHEDULED, startsAt: null, windowStartsAt: null, lock: null, games: [], ...overrides };
+  return { seasonSlotId: 'week-5', status: SeasonSlotStatus.SCHEDULED, startsAt: null, startsAtPrecision: null, windowStartsAt: null, lock: null, games: [], ...overrides };
 }
 
 function serviceOver(slots: EventLockSlot[] | null, now = BEFORE_ALL) {
@@ -148,7 +148,7 @@ describe('LockTimeService.refreshEventLocks', () => {
 
   it('locks a slot with no Game kickoff before its posted start, and one with neither at its window\'s fallback time', async () => {
     const { service, written } = serviceOver([
-      slot({ seasonSlotId: 'dated-by-sync', startsAt: at('2027-10-08T00:15:00Z'), games: [game({ kickoff: null })] }),
+      slot({ seasonSlotId: 'dated-by-sync', startsAt: at('2027-10-08T00:15:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, games: [game({ kickoff: null })] }),
       slot({ seasonSlotId: 'bowl-window', windowStartsAt: at('2027-12-19T05:00:00Z') }),
     ]);
 
@@ -157,6 +157,14 @@ describe('LockTimeService.refreshEventLocks', () => {
       { seasonSlotId: 'dated-by-sync', ...timed('2027-10-08T00:10:00Z') },
       { seasonSlotId: 'bowl-window', locksAt: at('2027-12-19T17:00:00Z'), lockSource: LockSource.WINDOW },
     ]);
+  });
+
+  it('locks a slot with no Game kickoff whose posted start is a day only at the profile\'s fallback time that day, not before midnight UTC', async () => {
+    const { service, written } = serviceOver([slot({ startsAt: at('2027-10-08T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, games: [game({ kickoff: null })] })]);
+
+    await service.refreshEventLocks(['event-week-5']);
+    // Noon in New York on 8 October (EDT), as a Game fed a day only locks.
+    expect(written[0]?.slots).toEqual([{ seasonSlotId: 'week-5', locksAt: at('2027-10-08T16:00:00Z'), lockSource: LockSource.START_DATE }]);
   });
 
   it('locks a Game fed a day only at the profile\'s fallback time that day in the league\'s zone, not at midnight UTC, and its slot with it (#3068)', async () => {

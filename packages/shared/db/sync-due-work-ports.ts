@@ -152,11 +152,12 @@ export interface SyncDueWorkReader {
    */
   findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]>;
   /**
-   * The leagues with a Season slot in progress at `now` (`seasonSlotInProgressWhere`, #3385): its
-   * posted start passed, its play not over, its posted end not passed. Each league once, with the
-   * earliest posted start of its slots in progress. Judged by the slot's own dates, never by its
-   * Games, so a league whose Games carry no start time (a golf tournament's) counts too. A test slot
-   * never does. In one read.
+   * The leagues with a Season slot in progress at `now` (`seasonSlotInProgressWhere`, #3385): due to
+   * start by the one rule (`isSeasonSlotDue`: a day-only start once its day has begun in its league's
+   * zone, #3097), its play not over, its posted end not passed. Each league once, with the earliest
+   * time its slots in progress were due (`seasonSlotDueAt`). Judged by the slot's own dates, never by
+   * its Games, so a league whose Games carry no start time (a golf tournament's) counts too. A test
+   * slot never does. In two reads.
    * Due: a slot in progress: the findings check judges each expected load of its league against the gap.
    */
   findLeaguesWithSlotInProgress(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LeagueSlotInProgressView[]>;

@@ -6829,6 +6829,13 @@ model SportLeagueSeasonCompetitionSlot {
   /// events sync dates it from the provider's games for it.
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
+  /// How precise `startsAt` is (#3097): DATE_TIME for a time of day; DATE when the start it was
+  /// copied from is a day only (stored at 00:00 UTC of that day). A day-only start is a missing time
+  /// (Derek 12-22, #3260): START_TIME_MISSING flags it once its day is inside the start watch
+  /// horizon, the slot locks by its sports league's day-only fallback, and the day alone never
+  /// starts the slot (`hasSeasonSlotStarted`). Set exactly when `startsAt` is (database check).
+  /// Source: COMPUTED (with `startsAt`: its earliest Game's kickoff precision, or the feed's for its games) | ADMIN (a test slot's dates are DATE_TIME). Write: SYNCED.
+  startsAtPrecision              PrismaStartPrecision?   @map("starts_at_precision")
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// When entries and picks on the slot close (#3077, epic #3074): Poolmaster's lock, apart from
@@ -6922,6 +6929,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
   /// The go-live, draft and draw sweeps' slots whose lock has passed (#3078).
   @@index([locksAt], map: "sport_league_season_competition_slots_locks_at_idx")
+  @@index([startsAtPrecision, startsAt], map: "sport_league_season_competition_slots_precision_starts_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 

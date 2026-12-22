@@ -14,7 +14,7 @@
 
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
-import type { SportEventRepository, UserRepository } from '@poolmaster/shared/db';
+import type { SportEventRepository, SportLeagueRepository, UserRepository } from '@poolmaster/shared/db';
 import { EmailSubjectKind, nextSlotToStart, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
 import type { SportEventService } from '../events/service';
@@ -34,6 +34,8 @@ const WARN_DAYS = 7;
 /** The reads that find the drafts due a warning: the sweep's for every draft, a job's for its own. */
 export interface DraftsDueDeps {
   sportEvents: Pick<SportEventRepository, 'findDraftsWithSlotStartingWithin' | 'findByIds' | 'findSlots'>;
+  /** Each draft's sport league's time zone, which a day-only start's day is read in (#3097). */
+  sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
 }
 
 /**
@@ -46,9 +48,15 @@ export async function draftsDue(deps: DraftsDueDeps, now: Date, of: { sportEvent
     ? await deps.sportEvents.findDraftsWithSlotStartingWithin(now, warnUntil)
     : (await deps.sportEvents.findByIds([of.sportEventId])).filter((sportEvent) => sportEvent.status === SportEventStatus.DRAFT);
   if (candidates.length === 0) return [];
-  const slotsByEvent = await deps.sportEvents.findSlots(candidates.map((event) => event.id));
+  const [slotsByEvent, sportLeagues] = await Promise.all([
+    deps.sportEvents.findSlots(candidates.map((event) => event.id)),
+    deps.sportLeagues.findByIds([...new Set(candidates.map((event) => event.sportLeagueId))]),
+  ]);
+  const timeZoneOf = new Map(sportLeagues.map((league) => [league.id, league.timeZone]));
   return candidates.flatMap((sportEvent) => {
-    const nextStart = nextSlotToStart(slotsByEvent.get(sportEvent.id) ?? [], sportEvent, now);
+    const timeZone = timeZoneOf.get(sportEvent.sportLeagueId);
+    if (timeZone === undefined) return [];
+    const nextStart = nextSlotToStart(slotsByEvent.get(sportEvent.id) ?? [], sportEvent, timeZone, now);
     return nextStart !== null && nextStart.getTime() <= warnUntil.getTime() ? [{ sportEvent, nextStart }] : [];
   });
 }
