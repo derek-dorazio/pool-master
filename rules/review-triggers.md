@@ -606,3 +606,11 @@ see:
    and a forked one lists its cases; a method whose name or cases would let a second caller's
    question in is split before it merges (`rules/architecture-rules.md` §5 *One function per
    question*).
+5. **Two writers of one value.** Does anything else write this row or value (a feed sync, a job,
+   another route), or the status this write checked before writing? Name what holds them apart,
+   per `rules/architecture-rules.md` §5 *What shares a transaction*, and the two-connection test
+   that proves it (`rules/testing-rules.md` §3 *Two writers of one value*).
+6. **What a delete takes with it.** Does this diff delete rows, delete and re-insert them, or add
+   a relation? List what points at them and each relation's `onDelete`, and for a new relation
+   every writer that deletes its parent, against `rules/model-change-rules.md` *What A Delete
+   Takes With It*.
