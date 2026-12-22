@@ -8,9 +8,10 @@ import type {
   ContestEntryPickRepository,
   ContestEntryRepository,
   ContestEntryWithSquad,
+  FieldGameRepository,
   GamePlayerScoreRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, contestEntrySlotTiebreaker, contestRoundCoverage, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, entryOnlySlotOf, tiebreakerActual, winningScoreToPar, type Contest, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection } from '@poolmaster/shared/domain';
 import type {
   SportEventParticipantService,
   SportEventParticipantView,
@@ -23,7 +24,7 @@ import {
   type ContestScoringConfigurationRow,
   type ParticipantScore,
 } from './contest-leaderboard-calculator';
-import { scoringFamilyForEvent, type FieldScoringEvent } from '../scoring-families';
+import { scoringFamilyForEvent, type FieldScoringEvent, type FieldScoringEventRead } from '../scoring-families';
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
 import { weightedStatPoints } from '../player-scores/composite-score';
 
@@ -31,6 +32,8 @@ export interface ContestLeaderboardReadDeps {
   eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants' | 'listEventPlayers'>;
   /** The players' stored Game scores summed, which a composite total ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
+  /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
+  fieldGames: Pick<FieldGameRepository, 'findCalledOffRounds'>;
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
@@ -74,11 +77,16 @@ export function toParticipantScores(
  * here, so they cannot drift apart.
  */
 export async function scoreContestField(
-  deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals'>,
-  input: { contestId: string; sportEventId: string; field: readonly SportEventParticipantView[]; event: FieldScoringEvent; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
+  deps: Pick<ContestLeaderboardReadDeps, 'compositeTotals' | 'fieldGames'>,
+  input: { contestId: string; sportEventId: string; field: readonly SportEventParticipantView[]; event: FieldScoringEventRead; scoring: ContestScoringSettings; coverage: ContestRoundCoverage },
 ): Promise<ParticipantScore[]> {
   const { contestId, sportEventId, field, event, scoring, coverage } = input;
-  if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) return toParticipantScores(field, event, scoring, coverage);
+  if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) {
+    // The rounds the feed called off (#3359), read here for scoring alone, and only for an event
+    // whose slots play FIELD, as the field read decides it (#2227): a head-to-head event has none.
+    const cancelledRoundNumbers = eventPlaysField(event) ? (await deps.fieldGames.findCalledOffRounds([sportEventId])).map((round) => round.roundNumber) : [];
+    return toParticipantScores(field, { ...event, cancelledRoundNumbers }, scoring, coverage);
+  }
   const totals = new Map((await deps.compositeTotals.findCompositeTotals({
     contestId,
     sportEventId,

@@ -41,6 +41,7 @@ import type {
   SlotKind,
   Sport,
   SquadMembershipStatus,
+  SquadStatus,
   SquadOwnerInvitationStatus,
   TeamIconKey,
   TierAssignmentMode,
@@ -120,7 +121,8 @@ export interface Squad extends DomainEntity {
   createdBy: string;
   name: string;
   iconKey: TeamIconKey;
-  isActive: boolean;
+  /** Moves only by `SQUAD_STATUS_MOVES`, in the squad repository adapter; read through `isActiveSquad`. */
+  status: SquadStatus;
 }
 
 /** User membership within a squad. */

@@ -1,3 +1,4 @@
+import { SquadStatus } from '@poolmaster/contract';
 import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
 
 /** A cup standings row; points in tenths. */
@@ -6,7 +7,7 @@ export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): Cu
     squadId: 'team-1',
     squadName: 'Casey Crushers',
     squadIconKey: 'CAPTAIN_SMILE_FIELD',
-    squadIsActive: true,
+    squadStatus: SquadStatus.ACTIVE,
     position: 1,
     tied: false,
     displayPosition: '1',
@@ -114,7 +115,7 @@ export function buildChampionshipStanding(overrides: Partial<ChampionshipStandin
     squadId: 'team-1',
     squadName: 'Casey Crushers',
     squadIconKey: 'CAPTAIN_SMILE_FIELD',
-    squadIsActive: true,
+    squadStatus: SquadStatus.ACTIVE,
     position: 1,
     tied: false,
     displayPosition: '1',

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { SquadStatus } from '@poolmaster/shared/domain';
 import { acceptInvitation, addEventParticipants, clearSquaresBox, createContest, createParticipant, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getSelectionState, listContestConfigTemplates, listEventParticipants, listSportLeagues, openContest, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
@@ -167,7 +168,7 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     await joinLeague(commissioner, leagueId, alice);
     await joinLeague(commissioner, leagueId, carol);
     // Alice asks Bob, who already has an account, to own her team with her: he is seated on it at once.
-    const aliceSquad = await getFunctionalPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: alice.userId, isActive: true }, select: { id: true } });
+    const aliceSquad = await getFunctionalPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: alice.userId, status: SquadStatus.ACTIVE }, select: { id: true } });
     const invitation = await createSquadOwnerInvitation({ throwOnError: false, client: alice.client, path: { id: leagueId, squadId: aliceSquad.id }, body: { email: bob.email } });
     expect(expectDefined(invitation.data, `co-owner invite: ${JSON.stringify(invitation.error)}`).invitation.status).toBe('ACCEPTED');
 

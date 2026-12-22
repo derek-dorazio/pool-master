@@ -6,6 +6,7 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
+  SquadStatus,
   SquadOwnerInvitationStatus,
   TeamIconKey,
 } from '@poolmaster/shared/domain';
@@ -27,6 +28,7 @@ import {
   SquadOwnerInvitationService,
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
 import {
+  asWriteRoute,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
@@ -82,7 +84,7 @@ function ownerInvitationService() {
     squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(getAppPrisma()),
     leagueMemberships: new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
     squads: new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
-    squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
+    squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     leagues: new PrismaLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     domainEvents: testDomainEvents(),
@@ -248,8 +250,8 @@ describe('PrismaMembershipTransaction', () => {
   /** Ends the membership, the team ownership, the team and its invitation, all through `repos`. */
   async function endEverything(repos: MembershipRepositories, seeded: Awaited<ReturnType<typeof memberWithTeamAndInvitation>>) {
     await repos.leagueMemberships.inactivate(seeded.membership.id);
-    await repos.squadMemberships.inactivate(seeded.squadMembership.id);
-    await repos.squads.inactivate(seeded.squad.id);
+    await repos.squadMemberships.inactivate(seeded.squadMembership);
+    await repos.squads.inactivateIfOwnerless(seeded.squad.id);
     await repos.squadOwnerInvitations.revokePending(seeded.invitation.id);
   }
 
@@ -258,7 +260,7 @@ describe('PrismaMembershipTransaction', () => {
     return {
       membership: (await prisma.leagueMembership.findUniqueOrThrow({ where: { id: seeded.membership.id } })).status,
       squadMembership: (await prisma.squadMembership.findUniqueOrThrow({ where: { id: seeded.squadMembership.id } })).status,
-      squadActive: (await prisma.squad.findUniqueOrThrow({ where: { id: seeded.squad.id } })).isActive,
+      squadStatus: (await prisma.squad.findUniqueOrThrow({ where: { id: seeded.squad.id } })).status,
       invitation: (await prisma.squadOwnerInvitation.findUniqueOrThrow({ where: { id: seeded.invitation.id } })).status,
     };
   }
@@ -271,7 +273,7 @@ describe('PrismaMembershipTransaction', () => {
     expect(await stored(seeded)).toEqual({
       membership: LeagueMembershipStatus.INACTIVE,
       squadMembership: SquadMembershipStatus.INACTIVE,
-      squadActive: false,
+      squadStatus: SquadStatus.INACTIVE,
       invitation: SquadOwnerInvitationStatus.REVOKED,
     });
   });
@@ -287,7 +289,7 @@ describe('PrismaMembershipTransaction', () => {
     expect(await stored(seeded)).toEqual({
       membership: LeagueMembershipStatus.ACTIVE,
       squadMembership: SquadMembershipStatus.ACTIVE,
-      squadActive: true,
+      squadStatus: SquadStatus.ACTIVE,
       invitation: SquadOwnerInvitationStatus.PENDING,
     });
   });
@@ -296,8 +298,13 @@ describe('PrismaMembershipTransaction', () => {
 // #1165 — a squad read with its owners, which the team list and a team page use instead of
 // reading the squad, its memberships and every user in the league per team.
 describe('PrismaSquadRepository squad details', () => {
-  async function createSquad(leagueId: string, name: string, createdBy: string, isActive = true) {
-    return getPrisma().squad.create({ data: { leagueId, name, createdBy, isActive } });
+  /** A squad, created ACTIVE; `status: INACTIVE` then ends it, ownerless, through its owner (#3024). */
+  async function createSquad(leagueId: string, name: string, createdBy: string, status: SquadStatus = SquadStatus.ACTIVE) {
+    const squad = await getPrisma().squad.create({ data: { leagueId, name, createdBy } });
+    if (status === SquadStatus.INACTIVE) {
+      await asWriteRoute(() => new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).inactivateIfOwnerless(squad.id));
+    }
+    return getPrisma().squad.findUniqueOrThrow({ where: { id: squad.id } });
   }
 
   async function addOwner(squadId: string, leagueId: string, userId: string, joinedAt: Date, status: SquadMembershipStatus = SquadMembershipStatus.ACTIVE) {
@@ -315,7 +322,7 @@ describe('PrismaSquadRepository squad details', () => {
     const coOwner = await createTestUser();
     const leftOwner = await createTestUser();
     const first = await createSquad(league.id, 'First Team', commissioner.id);
-    const second = await createSquad(league.id, 'Retired Team', commissioner.id, false);
+    const second = await createSquad(league.id, 'Retired Team', commissioner.id, SquadStatus.INACTIVE);
     await createSquad(other.league.id, 'Other League Team', other.commissioner.id);
     await addOwner(first.id, league.id, coOwner.user.id, new Date('2026-04-02T00:00:00Z'));
     await addOwner(first.id, league.id, commissioner.id, new Date('2026-04-01T00:00:00Z'));
@@ -323,7 +330,7 @@ describe('PrismaSquadRepository squad details', () => {
 
     const details = await new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findDetailsByLeague(league.id);
 
-    expect(details.map((squad) => [squad.name, squad.isActive])).toEqual([['First Team', true], ['Retired Team', false]]);
+    expect(details.map((squad) => [squad.name, squad.status])).toEqual([['First Team', SquadStatus.ACTIVE], ['Retired Team', SquadStatus.INACTIVE]]);
     expect(details[0]?.members.map(({ membership, user }) => [membership.userId, user.id])).toEqual([
       [commissioner.id, commissioner.id],
       [coOwner.user.id, coOwner.user.id],
@@ -375,7 +382,7 @@ describe('PrismaSquadRepository squad details', () => {
     const noTeam = await createTestUser();
     const squad = await createSquad(league.id, 'Commissioner Team', commissioner.id);
     await addOwner(squad.id, league.id, commissioner.id, new Date('2026-04-01T00:00:00Z'));
-    const repo = new PrismaSquadMembershipRepository(getAppPrisma());
+    const repo = new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     const edge = await repo.findByLeagueAndUserWithSquadName(league.id, commissioner.id);
 
@@ -387,7 +394,7 @@ describe('PrismaSquadRepository squad details', () => {
   it('reads a team by id and null for an unknown id, and lists a league\'s active teams by default and every team when asked', async () => {
     const { league, commissioner } = await createLeague('Lists');
     const active = await createSquad(league.id, 'Active Team', commissioner.id);
-    const retired = await createSquad(league.id, 'Retired Team', commissioner.id, false);
+    const retired = await createSquad(league.id, 'Retired Team', commissioner.id, SquadStatus.INACTIVE);
     const repo = new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
     await expect(repo.findById(active.id)).resolves.toMatchObject({ id: active.id, name: 'Active Team' });
@@ -404,8 +411,8 @@ describe('PrismaSquadRepository squad details', () => {
     const withIcon = await repo.editDetails(squad.id, { iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN });
     const renamed = await repo.editDetails(squad.id, { name: 'After' });
 
-    expect(withIcon).toMatchObject({ name: 'Before', iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, isActive: true });
-    expect(renamed).toMatchObject({ name: 'After', iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, isActive: true });
+    expect(withIcon).toMatchObject({ name: 'Before', iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, status: SquadStatus.ACTIVE });
+    expect(renamed).toMatchObject({ name: 'After', iconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, status: SquadStatus.ACTIVE });
   });
 
   it('counts only the league\'s active teams', async () => {
@@ -413,7 +420,7 @@ describe('PrismaSquadRepository squad details', () => {
     const other = await createLeague('Elsewhere');
     await createSquad(league.id, 'Active One', commissioner.id);
     await createSquad(league.id, 'Active Two', commissioner.id);
-    await createSquad(league.id, 'Inactive', commissioner.id, false);
+    await createSquad(league.id, 'Inactive', commissioner.id, SquadStatus.INACTIVE);
     await createSquad(other.league.id, 'Other League', other.commissioner.id);
 
     expect(await new PrismaSquadRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).countActiveByLeague(league.id)).toBe(2);

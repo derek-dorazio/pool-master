@@ -62,7 +62,7 @@ function invitationService(invitationEmails: InvitationEmailTransaction): Invita
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     contests: { findOpenByLeague: async () => [] },
     domainEvents: testDomainEvents(),
-    squadMemberships: new PrismaSquadMembershipRepository(prisma),
+    squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)),
     email: emailServiceInto(),
     invitationEmails,
   });

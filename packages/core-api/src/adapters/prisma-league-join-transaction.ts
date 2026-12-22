@@ -37,7 +37,7 @@ export class PrismaLeagueJoinTransaction implements LeagueJoinTransaction {
         },
         leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
         squads: new PrismaSquadRepository(tx, this.locks),
-        squadMemberships: new PrismaSquadMembershipRepository(tx),
+        squadMemberships: new PrismaSquadMembershipRepository(tx, this.locks),
         leagueInvitations: new PrismaLeagueInvitationRepository(tx),
       });
       // The jobs the outcome sets off, in its transaction (#3446).

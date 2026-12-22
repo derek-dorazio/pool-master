@@ -237,7 +237,7 @@ describe('league membership cache: a check that decides a write reads fresh', ()
       users: new PrismaUserRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       domainEvents: testDomainEvents(),
-      squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
+      squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
       email: emailServiceInto(),
       invitationEmails: new PrismaInvitationEmailTransaction(getAppPrisma()),
     }), viaMemberRequest);

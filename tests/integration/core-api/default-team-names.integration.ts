@@ -14,6 +14,8 @@ import {
   createTestUser,
   getApp,
   getPrisma,
+  integrationAdapters,
+  asWriteRoute,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
@@ -50,12 +52,10 @@ describe('a member joining a league gets a team under their default name', () =>
     const { commissioner, leagueId, inviteCode } = await leagueWithLink('Default Names Taken');
     const last = `Taken${randomUUID().slice(0, 6)}`;
     const name = `Dee ${last}`;
-    await getPrisma().squad.createMany({
-      data: [
-        { leagueId, createdBy: commissioner.user.id, name, iconKey: 'CAPTAIN_SMILE_FIELD', isActive: false },
-        { leagueId, createdBy: commissioner.user.id, name: `${name} 2`, iconKey: 'CAPTAIN_SMILE_FIELD', isActive: true },
-      ],
-    });
+    const inactive = await getPrisma().squad.create({ data: { leagueId, createdBy: commissioner.user.id, name, iconKey: 'CAPTAIN_SMILE_FIELD' } });
+    await getPrisma().squad.create({ data: { leagueId, createdBy: commissioner.user.id, name: `${name} 2`, iconKey: 'CAPTAIN_SMILE_FIELD' } });
+    // No owner is seated on the first, so the owner's move takes it inactive.
+    await asWriteRoute(() => integrationAdapters().squads.inactivateIfOwnerless(inactive.id));
     const member = await createTestUser({ firstName: 'Dee', lastName: last });
 
     const answer = await accept(member.headers, inviteCode);

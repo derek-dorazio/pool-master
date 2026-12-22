@@ -30,7 +30,7 @@ export class PrismaMembershipTransaction implements MembershipTransaction {
       const result = await work({
         leagueMemberships: new PrismaLeagueMembershipRepository(tx, this.cache, this.locks),
         squads: new PrismaSquadRepository(tx, this.locks),
-        squadMemberships: new PrismaSquadMembershipRepository(tx),
+        squadMemberships: new PrismaSquadMembershipRepository(tx, this.locks),
         squadOwnerInvitations: new PrismaSquadOwnerInvitationRepository(tx),
       });
       // The jobs the outcome sets off, in its transaction (#3446).
