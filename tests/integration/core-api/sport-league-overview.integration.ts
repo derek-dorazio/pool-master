@@ -192,6 +192,21 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.nextEventStarts.get(tour.id)).toEqual(timed.startDate);
   });
 
+  it("reads a New York league's next start as the timed slot when it is due at the same moment as a slot whose start came as that day only, since the timed start names the time (#3537)", async () => {
+    const prisma = getPrisma();
+    const tour = await sportLeague('Tied Tour');
+    await prisma.sportLeague.update({ where: { id: tour.id }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T16:00:00Z') });
+    const dayOnlySlot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: dayOnly.id } }, select: { id: true } });
+    await dateSyncedSlot(prisma, dayOnlySlot.id, { startsAt: new Date('2027-04-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: days(6) });
+    // New York's 20 April begins at 04:00 UTC.
+    const timed = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T04:00:00Z') });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+    expect(facts.nextEventStarts.get(tour.id)).toEqual(timed.startDate);
+  });
+
   it('reads a test slot by its event: one whose event starts in 5 days is next, one whose event is cancelled is not', async () => {
     const prisma = getPrisma();
     // A root admin's test slot is made with its start (`createTestSlot`), the event's.

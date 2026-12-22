@@ -17,26 +17,22 @@ import type { RepositoryClient } from '../core/repository-client';
 /**
  * Each league's next start, from the earliest start of each precision: the slot due first in the
  * league's time zone (`slotsDueFirstByLeague`, #3537). When a timed and a day-only slot are due at
- * the same moment, the timed start is the one shown, since it names the time.
+ * the same moment, the timed start is the one shown, since it names the time: the day-only winners
+ * are set first and a timed winner then replaces its league's.
  */
 function nextStartsOf(
   groups: ReadonlyArray<{ sportLeagueId: string; startsAtPrecision: StartPrecision; _min: { startsAt: Date | null } }>,
-  timeZones: ReadonlyMap<string, string>,
+  leagues: ReadonlyArray<{ id: string; timeZone: string }>,
 ): Map<string, Date> {
-  const firsts = groups.flatMap((group) => (group._min.startsAt === null
-    ? []
-    : [{ sportLeagueId: group.sportLeagueId, startsAt: group._min.startsAt, startsAtPrecision: group.startsAtPrecision }]));
+  // A slot holds a precision exactly when it holds a start (database check), so every group's earliest start is a date.
+  const firsts = leagues.flatMap((league) => groups
+    .filter((group): group is typeof group & { _min: { startsAt: Date } } => group.sportLeagueId === league.id && group._min.startsAt !== null)
+    .map((group) => ({ sportLeagueId: league.id, timeZone: league.timeZone, startsAt: group._min.startsAt, startsAtPrecision: group.startsAtPrecision })));
+  const winners = slotsDueFirstByLeague(firsts, (slot) => slot.timeZone);
   const next = new Map<string, Date>();
-  for (const first of slotsDueFirstByLeague(firsts, (slot) => timeZoneOf(timeZones, slot.sportLeagueId))) {
-    if (!next.has(first.sportLeagueId) || first.startsAtPrecision !== StartPrecision.DATE) next.set(first.sportLeagueId, first.startsAt);
-  }
+  for (const winner of winners.filter((slot) => slot.startsAtPrecision === StartPrecision.DATE)) next.set(winner.sportLeagueId, winner.startsAt);
+  for (const winner of winners.filter((slot) => slot.startsAtPrecision !== StartPrecision.DATE)) next.set(winner.sportLeagueId, winner.startsAt);
   return next;
-}
-
-function timeZoneOf(timeZones: ReadonlyMap<string, string>, sportLeagueId: string): string {
-  const timeZone = timeZones.get(sportLeagueId);
-  if (timeZone === undefined) throw new Error(`Sport league ${sportLeagueId} has a Season slot but was not read`);
-  return timeZone;
 }
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
@@ -108,7 +104,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null
         ? []
         : [[league.id, { start: league.currentSeason.startsAt, end: league.currentSeason.endsAt }] as const]))),
-      nextEventStarts: nextStartsOf(nextGroups, new Map(leagues.map((league) => [league.id, league.timeZone]))),
+      nextEventStarts: nextStartsOf(nextGroups, leagues),
       openFindings: findingGroups.map((group) => ({ sportLeagueId: group.sportLeagueId, severity: group.severity, count: group._count._all })),
     };
   }
