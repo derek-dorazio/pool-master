@@ -1007,6 +1007,10 @@ when it answers and roll back together when it throws, so no failure leaves half
   team and its contests rather than meeting it head on (#3532). Settling or re-settling a contest
   takes a key-share lock on every team entered in it (`RowLocks.squadsEnteredIn`, id order)
   before its contest's, for the same reason: its finishes name those teams (#3547).
+  An account's delete holds the account's row `FOR UPDATE` (`RowLocks.memberForDelete`, after the
+  active root admins' rows) before it counts the league and team rows that block it (#3561): a
+  join or a seat inserts its row under a key-share lock on the account, so the two take turns and
+  the delete counts a row inserted first instead of failing on it.
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

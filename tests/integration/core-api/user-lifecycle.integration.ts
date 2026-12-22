@@ -1,6 +1,6 @@
 /**
- * The account delete against Postgres (#202 step 3.3): `UserRepository.deleteUserCascade` and the
- * counts that block it.
+ * The account delete against Postgres (#202 step 3.3): `UserRepository.holdForDelete`, the
+ * counts it answers that block the delete, and `UserRepository.deleteUserCascade`.
  *
  * The FAPI suites already prove the delete PATHS succeed end to end, and because
  * `refresh_tokens` has a foreign key to `users`, a cascade that missed it would fail the
@@ -30,8 +30,21 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-/** The delete as the account delete route runs it: one unit of work, from the statuses it may delete. */
-const deleteUserCascade = (userId: string) => asWriteRoute(() => integrationAdapters().users.deleteUserCascade(userId, DELETABLE_USER_STATUSES));
+/**
+ * The delete as the account delete route runs it: one unit of work that holds the account, from
+ * the statuses it may delete, and deletes it when it has none of the rows that block a delete.
+ * Answers whether it deleted.
+ */
+const deleteUserCascade = (userId: string) => asWriteRoute(async () => {
+  const { users } = integrationAdapters();
+  const counts = await users.holdForDelete(userId, DELETABLE_USER_STATUSES);
+  if (counts === null || hasUserDeleteDependencies(counts)) return false;
+  await users.deleteUserCascade(userId, DELETABLE_USER_STATUSES);
+  return true;
+});
+
+/** The account's blocking counts, read as the delete reads them, behind its row lock. */
+const holdForDelete = (userId: string) => asWriteRoute(() => integrationAdapters().users.holdForDelete(userId, DELETABLE_USER_STATUSES));
 
 /** A test user whose account has left ACTIVE, so the delete may remove it. */
 async function inactiveTestUser(lastName: string) {
@@ -40,7 +53,7 @@ async function inactiveTestUser(lastName: string) {
   return { user };
 }
 
-describe('UserRepository.deleteUserCascade', () => {
+describe('UserRepository.deleteUserCascade, behind UserRepository.holdForDelete', () => {
   it('[leaves-others] clears every dependent row and the user, keeping the invitations they sent and another user\'s tokens', async () => {
     const prisma = getPrisma();
     const { user } = await inactiveTestUser('Cascade');
@@ -160,10 +173,10 @@ describe('UserRepository.deleteUserCascade', () => {
 
 });
 
-describe('UserRepository.countDeleteDependencies', () => {
+describe('UserRepository.holdForDelete counts', () => {
   it('counts league-scoped dependencies that must block a delete', async () => {
     const prisma = getPrisma();
-    const { user } = await createTestUser({ lastName: 'Blocked' });
+    const { user } = await inactiveTestUser('Blocked');
     const league = await prisma.league.create({
       data: {
         cupName: 'Test Cup', leagueCode: `${LEAGUE_CODE_PREFIX}2`,
@@ -180,18 +193,17 @@ describe('UserRepository.countDeleteDependencies', () => {
       },
     });
 
-    const counts = await integrationAdapters().users.countDeleteDependencies(user.id);
+    const counts = await holdForDelete(user.id);
 
-    expect(counts.leagueCount).toBe(1);
-    expect(hasUserDeleteDependencies(counts)).toBe(true);
+    expect(counts?.leagueCount).toBe(1);
+    expect(counts !== null && hasUserDeleteDependencies(counts)).toBe(true);
   });
 
   it('reports no dependencies for an unattached user', async () => {
-    const { user } = await createTestUser({ lastName: 'Unattached' });
+    const { user } = await inactiveTestUser('Unattached');
 
-    const counts = await integrationAdapters().users.countDeleteDependencies(user.id);
+    const counts = await holdForDelete(user.id);
 
     expect(counts).toEqual({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 });
-    expect(hasUserDeleteDependencies(counts)).toBe(false);
   });
 });
