@@ -425,9 +425,11 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     expect(await storedTiebreaker(slot.id)).toBe(created);
   });
 
-  it('makes a draft\'s bracket reload wait while a tiebreaker write holds the event, then land with the slot naming one of the event\'s Games', async () => {
+  it('makes a draft\'s bracket reload wait while a tiebreaker write holds the event, then land with the slot still naming the Game the refresh chose, which the reload keeps', async () => {
     const { event, matchIds, slot } = await week('DRAFT');
     await service(SUNDAY_EARLY).refresh([event.id]);
+    // The week's last kickoff, the rule's choice.
+    const chosen = expectDefined(await storedTiebreaker(slot.id), 'the refresh\'s choice');
     const write = holdEvent(event.id);
     const pid = await write.ready;
 
@@ -443,7 +445,7 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     expect(waited).toBe(true);
     await reloaded;
     const games = await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true } });
-    const named = await storedTiebreaker(slot.id);
-    expect(named === null || games.some((game) => game.id === named)).toBe(true);
+    expect(await storedTiebreaker(slot.id)).toBe(chosen);
+    expect(games.map((game) => game.id)).toContain(chosen);
   });
 });
