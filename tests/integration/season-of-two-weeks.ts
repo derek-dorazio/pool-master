@@ -17,6 +17,8 @@ import {
   contestEntrySlotStatus,
   entrySlotIdsOf,
   matchPlaceOf,
+  ProviderSyncKind,
+  type MatchPlace,
 } from '@poolmaster/shared/domain';
 import { buildPredictionService } from '../../packages/core-api/src/composition/services';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
@@ -204,6 +206,27 @@ export function matchResults() {
   return calledVia(createMatchResultService(integrationAdapters(), testDomainEvents(), integrationSyncFindings(), integrationEventDerivations(), () => new Date()), viaRootAdminRequest, { recordResult: viaJobHandler });
 }
 
+/**
+ * The feed's correction of one game of the completed season (#3060), written as the scores sync
+ * writes it: within its provider's correction window (#2640, #3278), so its league syncs SCORES
+ * from the NFL's seeded provider league (a 48-hour window) and the event ended just now. The
+ * league's sync providers are put back as they were once the result is written.
+ */
+export async function feedCorrection(sportEventId: string, place: MatchPlace, result: Parameters<ReturnType<typeof matchResults>['recordResult']>[2]) {
+  const prisma = getPrisma();
+  const { sportLeagueId } = await prisma.sportEvent.update({ where: { id: sportEventId }, data: { endDate: new Date() }, select: { sportLeagueId: true } });
+  const nfl = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId, providerLeague: { code: 'nfl' } }, select: { id: true } });
+  const before = await prisma.sportLeagueSyncProvider.findMany({ where: { sportLeagueId }, select: { sportLeagueId: true, syncKind: true, sportLeagueProviderMappingId: true } });
+  await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId, syncKind: ProviderSyncKind.SCORES } });
+  await prisma.sportLeagueSyncProvider.create({ data: { sportLeagueId, syncKind: ProviderSyncKind.SCORES, sportLeagueProviderMappingId: nfl.id } });
+  try {
+    return await matchResults().recordResult(sportEventId, place, result, FED_FACTS);
+  } finally {
+    await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId } });
+    await prisma.sportLeagueSyncProvider.createMany({ data: before });
+  }
+}
+
 /** Both weeks of the season completed through the root admin's slot status, and every job that followed run. */
 export async function seasonSettled() {
   const season = await seasonPlayed();
@@ -220,7 +243,7 @@ export async function seasonSettled() {
 export async function seasonResettled() {
   const season = await seasonSettled();
   const game = expectDefined((await integrationAdapters(getAppPrisma()).sportEventRoundMatches.findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
-  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
+  await feedCorrection(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
   await drainBackgroundJobs();
   await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
   await automaticResettlesDueNow(getPrisma(), { sportEventId: season.event.id });

@@ -332,9 +332,9 @@ export class MatchResultService {
    * a new winner once the next match has a result. The feed's own writer: `facts` carries what its
    * write does to the standing overrides of a single game's side scores (#3284), written with it.
    * It writes no derived fact: the score publisher derives the event once after the feed's batch (#3111).
-   * On a draft it asks the publisher's own rule again at the write (`eventTakesScores`): a draft that
-   * plays only rounds of games takes the result (#3278), and any other draft answers 409
-   * SPORT_EVENT_NOT_RELEASED, as the admin's entry does.
+   * It asks the publisher's own rule again at the write (`eventTakesScores`): a draft that plays only
+   * rounds of games takes the result (#3278), any other draft answers 409 SPORT_EVENT_NOT_RELEASED, as
+   * the admin's entry does, and an event past its correction window 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
   async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
@@ -699,13 +699,17 @@ export class MatchResultService {
   }
 
   /**
-   * A draft takes the feed's result only while it takes scores (`eventTakesScores`, the publisher's
-   * rule, #3278): a draft that plays only rounds of games does; any other draft answers 409
-   * SPORT_EVENT_NOT_RELEASED, its bracket can still change. A released event's result is written as
-   * before: the publisher's correction window already decides which of those batches reach here.
+   * The feed's result is written while the event takes scores (`eventTakesScores`, the publisher's
+   * own rule, asked again at the write, #3278): a draft that plays only rounds of games takes it,
+   * any other draft answers 409 SPORT_EVENT_NOT_RELEASED (its bracket can still change), and a
+   * released event that takes none now (completed past its correction window, or called off)
+   * answers 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
   private requireTakesScores(event: SportEvent): void {
-    if (event.status === SportEventStatus.DRAFT && !eventTakesScores(event, this.deps.now())) this.refuseUnreleased(event);
+    if (eventTakesScores(event, this.deps.now())) return;
+    if (event.status === SportEventStatus.DRAFT) this.refuseUnreleased(event);
+    this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
+    throw new SportEventError(`Sport event ${event.id} takes no scores now: it is ${event.status.toLowerCase()} and past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
   }
 
   private refuseUnreleased(event: SportEvent): never {
