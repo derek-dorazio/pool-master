@@ -1367,7 +1367,7 @@ describe('period scores from the feed (#2476)', () => {
 
         const response = await act(admin, overrideId, 'removal');
 
-        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, feedValue: null, feedValueAt: null, automaticResettle: null }]);
+        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }]);
         expect(response.statusCode).toBe(200);
         expect(response.json<AdminOverrideActionResponse>()).toEqual({ adminOverrideId: overrideId, sportEventId: event.id, consequence: before.actions[0], resettleQueued: null });
         expect([await pointsOf(HOME_SIDE), await pointsOf(AWAY_SIDE)]).toEqual([[], [0]]);
@@ -1397,7 +1397,7 @@ describe('period scores from the feed (#2476)', () => {
 
         expect(scoresOf(before.heldFeedValue)).toEqual([3]);
         expect(before.periodsDifferingFromFeed).toEqual([{ kind: PeriodKind.REGULAR, periodNumber: 1 }]);
-        expect(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ removal: AdminOverrideRemoval.SYNCS_FEED, feedValueAt: null, automaticResettle: null });
+        expect(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE)).toMatchObject({ removal: AdminOverrideRemoval.SYNCS_FEED, automaticResettle: null });
         expect(response.statusCode).toBe(200);
         expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE));
         // A league no provider syncs has no feed to bring the value back: Remove is not offered, and the removal is refused whole.
@@ -1512,7 +1512,6 @@ describe('period scores from the feed (#2476)', () => {
           action: ProviderSyncFindingAction.REMOVE_OVERRIDE,
           removal: AdminOverrideRemoval.SYNCS_FEED,
           feedValue: expect.anything(),
-          feedValueAt: null,
           automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
         });
         expect(settled.yearClosed).toBe(false);
@@ -1592,7 +1591,7 @@ describe('period scores from the feed (#2476)', () => {
 
         const offered = consequenceOf(before, ProviderSyncFindingAction.REMOVE_OVERRIDE);
         expect(offered).toEqual({
-          action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, feedValue: null, feedValueAt: null,
+          action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE,
           automaticResettle: { seasonSlotId, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
         });
         expect(preview.json<SlotResettlePreviewResponse>().consequence).toMatchObject({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
@@ -1685,8 +1684,9 @@ describe('period scores from the feed (#2476)', () => {
           fixedBy: 'the actions an override offers, each a member of the finding action enum',
           call: () => getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${overrideId}`, headers: admin.headers }),
           rowsShown: (response) => response.json<AdminOverrideResponse>().adminOverride.actions.length,
-          // One of them the event's sync state, joined in one statement: how a removal brings the feed's value back (#3502).
-          statements: 16,
+          // Two of them how a removal brings the feed's value back (#3502): the event's sync state, and
+          // the feed scope Sync now's check reads the provider and the event's id there by, each one joined statement.
+          statements: 17,
         });
       });
 

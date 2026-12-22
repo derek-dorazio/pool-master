@@ -64,7 +64,7 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
         case AdminOverrideRemoval.SYNCS_FEED:
           return (
             <>
-              Your correction is closed and the feed is asked for this game now. Your value stays until that sync writes the feed&apos;s
+              Your correction is closed and the feed is asked for this event now. Your value stays until that sync writes the feed&apos;s
               {consequence.feedValue === null ? '.' : <>, which last sent <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>.</>}
               {automaticResettleText(consequence.automaticResettle)}
             </>
@@ -73,13 +73,12 @@ function consequenceText(consequence: AdminOverrideConsequenceDto, sport: Sport)
           return (
             <>
               Your correction is closed. The feed can no longer be asked for this event, so the value it last sent
-              {consequence.feedValue === null ? '' : <> (<Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>{consequence.feedValueAt === null ? '' : <>, sent <DateDisplay value={consequence.feedValueAt} /></>})</>}
-              {' is written now.'}
+              {' ('}<Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.feedValue} /></Text>, sent <DateDisplay value={consequence.feedValueAt} />) is written now.
               {automaticResettleText(consequence.automaticResettle)}
             </>
           );
         default:
-          return assertNever(consequence.removal);
+          return assertNever(consequence);
       }
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
       return <>Your value stays over the feed&apos;s <Text as="span" weight="medium"><AdminOverrideValue sport={sport} value={consequence.keptAgainst} /></Text>. You hear about it again only if the feed sends something different.</>;

@@ -100,7 +100,7 @@ describe('toAdminOverrideResponse', () => {
       closeReason: null,
       closedValue: null,
       actions: [
-        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, feedValueAt: null, automaticResettle: RESETTLE },
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, automaticResettle: RESETTLE },
         { action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) } },
       ],
       yearClosed: false,
@@ -115,7 +115,7 @@ describe('toAdminOverrideResponse', () => {
       { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, feedValueAt: HELD_AT.toISOString(), automaticResettle: RESETTLE },
     ]);
     expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null })).toEqual([
-      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, feedValue: null, feedValueAt: null, automaticResettle: null },
+      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null },
     ]);
   });
 

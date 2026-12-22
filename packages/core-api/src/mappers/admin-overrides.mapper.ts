@@ -40,22 +40,23 @@ function toAutomaticResettleDto(resettle: AutomaticResettle | null): AutomaticRe
   return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles), standsYearClosed: toContestReachDto(resettle.standsYearClosed) };
 }
 
-/** The feed's value a removal names, and when the feed sent it where the removal writes it. */
-function removalFeedValueDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideRemovalConsequence): Pick<Extract<AdminOverrideConsequenceDto, { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE }>, 'feedValue' | 'feedValueAt'> {
+/** What a removal does, member by member: each carries only what its removal has (#3502). */
+function toRemovalDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideRemovalConsequence): AdminOverrideConsequenceDto {
+  const automaticResettle = toAutomaticResettleDto(consequence.automaticResettle);
   switch (consequence.removal) {
     case AdminOverrideRemoval.CLEARS_VALUE:
-      return { feedValue: null, feedValueAt: null };
+      return { action: consequence.action, removal: consequence.removal, automaticResettle };
     case AdminOverrideRemoval.SYNCS_FEED:
-      return { feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), feedValueAt: null };
+      return { action: consequence.action, removal: consequence.removal, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), automaticResettle };
     case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
-      return { feedValue: toValueDto(fact, overrideId, consequence.feedValue), feedValueAt: consequence.feedValueAt.toISOString() };
+      return { action: consequence.action, removal: consequence.removal, feedValue: toValueDto(fact, overrideId, consequence.feedValue), feedValueAt: consequence.feedValueAt.toISOString(), automaticResettle };
   }
 }
 
 function toConsequenceDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideConsequence): AdminOverrideConsequenceDto {
   switch (consequence.action) {
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
-      return { action: consequence.action, removal: consequence.removal, ...removalFeedValueDto(fact, overrideId, consequence), automaticResettle: toAutomaticResettleDto(consequence.automaticResettle) };
+      return toRemovalDto(fact, overrideId, consequence);
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
       return { action: consequence.action, keptAgainst: toValueDto(fact, overrideId, consequence.keptAgainst) };
     case ProviderSyncFindingAction.PUT_VALUE_BACK:

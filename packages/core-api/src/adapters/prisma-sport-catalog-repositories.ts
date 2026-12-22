@@ -537,6 +537,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
     // The mapping the event's league's sync of `kind` reads, when it is this provider's (#2338,
     // #3288): the event's Season's id there and its slots' places, never an id held on the event.
     const event = await this.prisma.sportEvent.findUnique({
+      // One statement (#3502): an override's read asks it, through Sync now's check, on every look.
+      relationLoadStrategy: 'join',
       // Only an event whose league this provider syncs the kind of has a feed scope at it.
       where: { id: sportEventId, sportLeagueSeason: { sportLeague: syncsKindFrom(kind, { providerLeague: { provider: { code } } }) } },
       select: {

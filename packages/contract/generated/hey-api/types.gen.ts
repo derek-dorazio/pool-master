@@ -9969,11 +9969,123 @@ export type AdminOverrideNamedWhereDto = {
 export type AdminOverrideConsequenceDto = {
     action: 'REMOVE_OVERRIDE';
     /**
-     * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
+     * A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
      */
-    removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
+    removal: 'WRITES_HELD_FEED_VALUE';
     /**
-     * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
+     * The feed's value written now: what the feed last said against the correction.
+     */
+    feedValue: {
+        fact: 'GAME_KICKOFF';
+        /**
+         * The Game's kickoff.
+         */
+        kickoff: string;
+        /**
+         * Whether the kickoff is a time of day or a day only.
+         */
+        precision: 'DATE' | 'DATE_TIME';
+    } | {
+        fact: 'GAME_PERIOD_SCORES';
+        /**
+         * The side's points in each period, in the order played.
+         */
+        periods: Array<{
+            /**
+             * REGULAR for a period of regulation, OVERTIME for one of overtime.
+             */
+            kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+            /**
+             * The period's number within its kind.
+             */
+            periodNumber: number;
+            /**
+             * The side's points in the period.
+             */
+            score: number;
+        }>;
+    } | {
+        fact: 'GAME_SIDE_SCORE';
+        /**
+         * The side's final score in the Game.
+         */
+        score: number;
+        /**
+         * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+         */
+        shootoutScore: number | null;
+    } | {
+        fact: 'FIELD_ROW_RANKING';
+        /**
+         * The field row's ranking in its event (1 is best).
+         */
+        ranking: number;
+    } | {
+        fact: 'FIELD_ROW_SEED';
+        /**
+         * The field row's seed in its event.
+         */
+        seedNumber: number;
+    } | {
+        fact: 'FIELD_ROW_ODDS_TO_WIN';
+        /**
+         * The field row's odds to win its event.
+         */
+        oddsToWin: number;
+    } | {
+        fact: 'FIELD_ROW_STATUS';
+        /**
+         * The field row's status in its event.
+         */
+        status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+    };
+    /**
+     * When the feed sent feedValue.
+     */
+    feedValueAt: string;
+    /**
+     * The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value.
+     */
+    automaticResettle: {
+        /**
+         * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+    } | null;
+} | {
+    action: 'REMOVE_OVERRIDE';
+    /**
+     * A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+     */
+    removal: 'SYNCS_FEED';
+    /**
+     * What the feed last said against the correction; null where no sync has held a value out.
      */
     feedValue: {
         fact: 'GAME_KICKOFF';
@@ -10040,11 +10152,48 @@ export type AdminOverrideConsequenceDto = {
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
     } | null;
     /**
-     * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+     * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
      */
-    feedValueAt: string | null;
+    automaticResettle: {
+        /**
+         * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+    } | null;
+} | {
+    action: 'REMOVE_OVERRIDE';
     /**
-     * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
+     * A fill: its value is cleared, and the feed's next run writes whatever it states.
+     */
+    removal: 'CLEARS_VALUE';
+    /**
+     * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
      */
     automaticResettle: {
         /**
@@ -10690,11 +10839,123 @@ export type AdminOverrideDto = {
     actions: Array<{
         action: 'REMOVE_OVERRIDE';
         /**
-         * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
+         * A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
          */
-        removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
+        removal: 'WRITES_HELD_FEED_VALUE';
         /**
-         * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
+         * The feed's value written now: what the feed last said against the correction.
+         */
+        feedValue: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | {
+            fact: 'FIELD_ROW_RANKING';
+            /**
+             * The field row's ranking in its event (1 is best).
+             */
+            ranking: number;
+        } | {
+            fact: 'FIELD_ROW_SEED';
+            /**
+             * The field row's seed in its event.
+             */
+            seedNumber: number;
+        } | {
+            fact: 'FIELD_ROW_ODDS_TO_WIN';
+            /**
+             * The field row's odds to win its event.
+             */
+            oddsToWin: number;
+        } | {
+            fact: 'FIELD_ROW_STATUS';
+            /**
+             * The field row's status in its event.
+             */
+            status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        };
+        /**
+         * When the feed sent feedValue.
+         */
+        feedValueAt: string;
+        /**
+         * The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+         */
+        removal: 'SYNCS_FEED';
+        /**
+         * What the feed last said against the correction; null where no sync has held a value out.
          */
         feedValue: {
             fact: 'GAME_KICKOFF';
@@ -10761,11 +11022,48 @@ export type AdminOverrideDto = {
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
         } | null;
         /**
-         * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+         * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
          */
-        feedValueAt: string | null;
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
         /**
-         * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
+         * A fill: its value is cleared, and the feed's next run writes whatever it states.
+         */
+        removal: 'CLEARS_VALUE';
+        /**
+         * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**
@@ -11420,11 +11718,123 @@ export type AdminOverrideResponse = {
         actions: Array<{
             action: 'REMOVE_OVERRIDE';
             /**
-             * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
+             * A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
              */
-            removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
+            removal: 'WRITES_HELD_FEED_VALUE';
             /**
-             * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
+             * The feed's value written now: what the feed last said against the correction.
+             */
+            feedValue: {
+                fact: 'GAME_KICKOFF';
+                /**
+                 * The Game's kickoff.
+                 */
+                kickoff: string;
+                /**
+                 * Whether the kickoff is a time of day or a day only.
+                 */
+                precision: 'DATE' | 'DATE_TIME';
+            } | {
+                fact: 'GAME_PERIOD_SCORES';
+                /**
+                 * The side's points in each period, in the order played.
+                 */
+                periods: Array<{
+                    /**
+                     * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                     */
+                    kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                    /**
+                     * The period's number within its kind.
+                     */
+                    periodNumber: number;
+                    /**
+                     * The side's points in the period.
+                     */
+                    score: number;
+                }>;
+            } | {
+                fact: 'GAME_SIDE_SCORE';
+                /**
+                 * The side's final score in the Game.
+                 */
+                score: number;
+                /**
+                 * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+                 */
+                shootoutScore: number | null;
+            } | {
+                fact: 'FIELD_ROW_RANKING';
+                /**
+                 * The field row's ranking in its event (1 is best).
+                 */
+                ranking: number;
+            } | {
+                fact: 'FIELD_ROW_SEED';
+                /**
+                 * The field row's seed in its event.
+                 */
+                seedNumber: number;
+            } | {
+                fact: 'FIELD_ROW_ODDS_TO_WIN';
+                /**
+                 * The field row's odds to win its event.
+                 */
+                oddsToWin: number;
+            } | {
+                fact: 'FIELD_ROW_STATUS';
+                /**
+                 * The field row's status in its event.
+                 */
+                status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+            };
+            /**
+             * When the feed sent feedValue.
+             */
+            feedValueAt: string;
+            /**
+             * The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value.
+             */
+            automaticResettle: {
+                /**
+                 * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /**
+                 * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+                 */
+                resettles: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+                /**
+                 * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+                 */
+                standsYearClosed: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+            } | null;
+        } | {
+            action: 'REMOVE_OVERRIDE';
+            /**
+             * A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+             */
+            removal: 'SYNCS_FEED';
+            /**
+             * What the feed last said against the correction; null where no sync has held a value out.
              */
             feedValue: {
                 fact: 'GAME_KICKOFF';
@@ -11491,11 +11901,48 @@ export type AdminOverrideResponse = {
                 status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
             } | null;
             /**
-             * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+             * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
              */
-            feedValueAt: string | null;
+            automaticResettle: {
+                /**
+                 * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+                 */
+                seasonSlotId: string;
+                /**
+                 * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+                 */
+                resettles: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+                /**
+                 * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+                 */
+                standsYearClosed: {
+                    /**
+                     * How many contests.
+                     */
+                    contests: number;
+                    /**
+                     * How many leagues those contests are in.
+                     */
+                    leagues: number;
+                };
+            } | null;
+        } | {
+            action: 'REMOVE_OVERRIDE';
             /**
-             * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
+             * A fill: its value is cleared, and the feed's next run writes whatever it states.
+             */
+            removal: 'CLEARS_VALUE';
+            /**
+             * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
              */
             automaticResettle: {
                 /**
@@ -12550,11 +12997,123 @@ export type AdminOverrideActionResponse = {
     consequence: {
         action: 'REMOVE_OVERRIDE';
         /**
-         * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
+         * A correction whose event's sync would not run now: the feed's value the correction held out is written now, as that feed's value.
          */
-        removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
+        removal: 'WRITES_HELD_FEED_VALUE';
         /**
-         * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
+         * The feed's value written now: what the feed last said against the correction.
+         */
+        feedValue: {
+            fact: 'GAME_KICKOFF';
+            /**
+             * The Game's kickoff.
+             */
+            kickoff: string;
+            /**
+             * Whether the kickoff is a time of day or a day only.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        } | {
+            fact: 'GAME_PERIOD_SCORES';
+            /**
+             * The side's points in each period, in the order played.
+             */
+            periods: Array<{
+                /**
+                 * REGULAR for a period of regulation, OVERTIME for one of overtime.
+                 */
+                kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                /**
+                 * The period's number within its kind.
+                 */
+                periodNumber: number;
+                /**
+                 * The side's points in the period.
+                 */
+                score: number;
+            }>;
+        } | {
+            fact: 'GAME_SIDE_SCORE';
+            /**
+             * The side's final score in the Game.
+             */
+            score: number;
+            /**
+             * The kicks the side scored in the shoot-out that settled a level Game; null where none did.
+             */
+            shootoutScore: number | null;
+        } | {
+            fact: 'FIELD_ROW_RANKING';
+            /**
+             * The field row's ranking in its event (1 is best).
+             */
+            ranking: number;
+        } | {
+            fact: 'FIELD_ROW_SEED';
+            /**
+             * The field row's seed in its event.
+             */
+            seedNumber: number;
+        } | {
+            fact: 'FIELD_ROW_ODDS_TO_WIN';
+            /**
+             * The field row's odds to win its event.
+             */
+            oddsToWin: number;
+        } | {
+            fact: 'FIELD_ROW_STATUS';
+            /**
+             * The field row's status in its event.
+             */
+            status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        };
+        /**
+         * When the feed sent feedValue.
+         */
+        feedValueAt: string;
+        /**
+         * The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
+        /**
+         * A correction whose event's sync would run now: the value stays until the feed's sync, queued by the removal, writes the feed's.
+         */
+        removal: 'SYNCS_FEED';
+        /**
+         * What the feed last said against the correction; null where no sync has held a value out.
          */
         feedValue: {
             fact: 'GAME_KICKOFF';
@@ -12621,11 +13180,48 @@ export type AdminOverrideActionResponse = {
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
         } | null;
         /**
-         * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+         * The automatic Re-settle that follows once the feed's sync writes its value. Null where no contest has settled on the value.
          */
-        feedValueAt: string | null;
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+    } | {
+        action: 'REMOVE_OVERRIDE';
         /**
-         * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
+         * A fill: its value is cleared, and the feed's next run writes whatever it states.
+         */
+        removal: 'CLEARS_VALUE';
+        /**
+         * The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**

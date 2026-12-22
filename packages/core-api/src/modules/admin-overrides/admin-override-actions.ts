@@ -18,7 +18,6 @@ import {
   AdminOverrideKind,
   AdminOverrideRemoval,
   eventFeedRef,
-  eventSyncKindsOf,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   type AdminOverrideConsequence,
@@ -250,8 +249,8 @@ export interface AdminOverrideActionsDeps {
   /** Which actions the override offers now: the one rule the Findings rows share (#3349). */
   offers: Pick<AdminOverrideOffers, 'offeredOf'>;
   /** A root admin's Sync now on the override's event: how a removed correction brings the feed's value back while the event can still be synced. */
-  sync: Pick<IngestionService, 'syncSportEvent'>;
-  /** The override's event: whether its syncs can run now (`eventSyncKindsOf`, the rule Sync now refuses by), and the provider each reads. */
+  sync: Pick<IngestionService, 'syncSportEvent' | 'eventSyncCheckOf'>;
+  /** The override's event: whether its syncs can run now, and the provider each reads. */
   events: Pick<SportEventRepository, 'findSyncState'>;
   /** The automatic Re-settle a change to a settled result is followed by (#3060): what it reaches, and when the one queued is due. */
   resettles: Pick<SlotResettleService, 'automaticResettleOf' | 'queuedResettleOf'>;
@@ -283,11 +282,11 @@ export class AdminOverrideActions {
   /**
    * Removes a standing override (R1, R2): a fill's value is cleared, and the feed's next run
    * writes whatever it states; a correction's feed value comes back as `removalOf` answers (#3502):
-   * by the event's sync, queued here as a root admin's Sync now, while the event can still be
-   * synced, and otherwise by writing the feed's value the correction held out, now. The override
+   * by the event's sync, queued here as a root admin's Sync now, while that sync would run, and
+   * otherwise by writing the feed's value the correction held out, now. The override
    * closes as released, carrying what it held, and its open disagreement finding resolves. 404
    * ADMIN_OVERRIDE_NOT_FOUND; 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED for an override that no
-   * longer stands, or a correction whose event can no longer be synced and that holds no feed
+   * longer stands, or a correction whose event's sync would not run and that holds no feed
    * value; 409 ADMIN_OVERRIDE_YEAR_CLOSED by its own rule.
    */
   async remove(overrideId: string, admin: { userId: string; email: string }): Promise<AdminOverrideActionResult> {
@@ -387,8 +386,9 @@ export class AdminOverrideActions {
    * How removing the override brings the feed's value back (#3502; rules/domain-model-conventions-rules.md
    * §17 *A fed value and an admin's override* item 4): the one answer the read offers Remove with
    * and `remove()` takes. A fill's value is cleared. A correction's comes back by the event's sync
-   * while the event can still run every sync that writes the fact (`eventSyncKindsOf`, the rule
-   * Sync now refuses by); otherwise by writing the feed's value the correction held out, as the
+   * while a Sync now of every sync that writes the fact would run (`IngestionService.eventSyncCheckOf`,
+   * the one answer Sync now refuses by: the window, the provider running here, the event's id
+   * there); otherwise by writing the feed's value the correction held out, as the
    * value of the provider the event's sync of the fact reads. Null where the event can no longer be
    * synced and no feed value is held: Remove is then not offered.
    */
@@ -398,8 +398,8 @@ export class AdminOverrideActions {
     const { feed } = storedFactAccessOf(this.deps.facts, override);
     const event = await this.deps.events.findSyncState(override.where.sportEventId);
     if (feed === null || event === null) return null;
-    const runnable = eventSyncKindsOf(event, this.deps.now());
-    if (feed.syncKinds.every((kind) => runnable.includes(kind))) {
+    // The one answer Sync now refuses by (#3502): the window, the provider running here and the event's id there.
+    if ((await this.deps.sync.eventSyncCheckOf({ ...event, id: override.where.sportEventId }, feed.syncKinds)).runs) {
       return { action, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: override.heldFeedValue, automaticResettle };
     }
     const provider = eventFeedRef(event, feed.syncKinds[0]);

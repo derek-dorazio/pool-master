@@ -7,13 +7,14 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderSyncFindingAction, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderCode, ProviderSyncFindingAction, ProviderSyncKind, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type { AdminOverrideActionResponse, AdminOverrideResponse } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, getProviderRegistry, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
+import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -137,10 +138,18 @@ describe('a root admin\'s removal of an Event Field row\'s status correction bri
   const HELD_AT = new Date('2026-04-20T12:00:00.000Z');
   const removalOf = (override: AdminOverrideResponse['adminOverride']) => override.actions.find((each) => each.action === ProviderSyncFindingAction.REMOVE_OVERRIDE);
 
-  it('offers removing a correction on an event its field sync still runs on by queueing that sync, unchanged', async () => {
-    const { read } = await correctedStatus(true);
+  it('removes a correction on an event its field sync still runs on by queueing that sync, unchanged: offered, then done', async () => {
+    // The provider that syncs the event's field runs here.
+    getProviderRegistry().register(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
+    const { read, remove, row } = await correctedStatus(true);
 
-    expect(removalOf(await read())).toMatchObject({ removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE }, feedValueAt: null });
+    const offered = removalOf(await read());
+    const removed = await remove();
+
+    expect(offered).toMatchObject({ removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE } });
+    expect(removed.statusCode).toBe(200);
+    // The correction's status stays until the queued sync writes the feed's.
+    await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.WITHDRAWN });
   });
 
   it('removes a correction on an event past its sync window by writing the status the feed held out: offered with that status and when the feed sent it, then written on the row with the override closed as released', async () => {
@@ -155,6 +164,28 @@ describe('a root admin\'s removal of an Event Field row\'s status correction bri
     expect(removed.json<AdminOverrideActionResponse>()).toMatchObject({ consequence: offered, resettleQueued: null });
     await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.ACTIVE });
     await expect(overrides()).resolves.toEqual([expect.objectContaining({ fact: AdminOverrideFact.FIELD_ROW_STATUS, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+  });
+
+  it('removes a correction on an event whose field sync provider is switched off by writing the status the feed held out, as Sync now would refuse that sync', async () => {
+    const { eventId, read, remove, row, overrides } = await correctedStatus(true);
+    const { sportLeagueSeason } = await getPrisma().sportEvent.findUniqueOrThrow({
+      where: { id: eventId },
+      select: { sportLeagueSeason: { select: { sportLeague: { select: { syncProviders: { where: { syncKind: ProviderSyncKind.FIELD }, select: { sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } } } } } } } },
+    });
+    const { providerId } = expectDefined(sportLeagueSeason.sportLeague.syncProviders[0], 'the provider the golf league syncs its field from').sportLeagueProviderMapping.providerLeague;
+    // Set-up: a root admin switched the provider that syncs the event's field off; switched back on after.
+    await getPrisma().provider.update({ where: { id: providerId }, data: { isEnabled: false } });
+    try {
+      const offered = removalOf(await read());
+      const removed = await remove();
+
+      expect(offered).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE }, feedValueAt: HELD_AT.toISOString(), automaticResettle: null });
+      expect(removed.statusCode).toBe(200);
+      await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.ACTIVE });
+      await expect(overrides()).resolves.toEqual([expect.objectContaining({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+    } finally {
+      await getPrisma().provider.update({ where: { id: providerId }, data: { isEnabled: true } });
+    }
   });
 
   it('offers no Remove for a correction on an event past its sync window that holds no feed status, and refuses one 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, changing nothing', async () => {

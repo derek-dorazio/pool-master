@@ -95,14 +95,36 @@ export const AdminOverrideNamedWhereDtoSchema = adminOverrideWhereSchema({
 export type AdminOverrideNamedWhereDto = z.infer<typeof AdminOverrideNamedWhereDtoSchema>;
 export type AdminOverrideWhereDto = z.infer<typeof AdminOverrideWhereDtoSchema>;
 
-const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
+const RemovalResettleDtoSchema = AutomaticResettleDtoSchema.nullable();
+
+/**
+ * What removing an override does, by how the feed's value comes back (#3502): each removal carries
+ * only what it has, so a written feed value always names the value and when the feed sent it. The
+ * widest member first, so no earlier branch strips a later one's fields (`rules/service-rules.md` §4).
+ */
+const AdminOverrideRemovalDtoSchema = z.discriminatedUnion('removal', [
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
-    removal: z.enum(AdminOverrideRemoval).describe('How the feed\'s value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed\'s next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed\'s value the correction held out (feedValue) is written now.'),
-    feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.'),
-    feedValueAt: DateTimeSchema.nullable().describe('When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.'),
-    automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed\'s sync writes its value. Null where no contest has settled on the value.'),
+    removal: z.literal(AdminOverrideRemoval.WRITES_HELD_FEED_VALUE).describe('A correction whose event\'s sync would not run now: the feed\'s value the correction held out is written now, as that feed\'s value.'),
+    feedValue: AdminOverrideValueDtoSchema.describe('The feed\'s value written now: what the feed last said against the correction.'),
+    feedValueAt: DateTimeSchema.describe('When the feed sent feedValue.'),
+    automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle the written value is followed by, at once. Null where no contest has settled on the value.'),
   }),
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
+    removal: z.literal(AdminOverrideRemoval.SYNCS_FEED).describe('A correction whose event\'s sync would run now: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
+    feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against the correction; null where no sync has held a value out.'),
+    automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle that follows once the feed\'s sync writes its value. Null where no contest has settled on the value.'),
+  }),
+  z.object({
+    action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
+    removal: z.literal(AdminOverrideRemoval.CLEARS_VALUE).describe('A fill: its value is cleared, and the feed\'s next run writes whatever it states.'),
+    automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle the cleared value is followed by, at once. Null where no contest has settled on the value.'),
+  }),
+]).describe('What removing the override does, by how the feed\'s value comes back.');
+
+const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
+  AdminOverrideRemovalDtoSchema,
   z.object({
     action: z.literal(ProviderSyncFindingAction.KEEP_OVERRIDE),
     keptAgainst: AdminOverrideValueDtoSchema.describe('The feed\'s value the correction is kept over: the sync stays quiet until the feed sends another.'),

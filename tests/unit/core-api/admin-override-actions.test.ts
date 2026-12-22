@@ -30,6 +30,7 @@ import { AdminOverrideActions, storedFactAccesses, type AdminOverrideFactAccess,
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type SideFinalScore, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { factAt, type OverrideFixture } from '../../support/standing-overrides';
+import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 
 // What a root admin does with an override after entering it (#3281), and the one decision of the
 // entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
@@ -148,7 +149,13 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       overrideHasOpenFinding: () => Promise.resolve(state.openFinding ?? false),
     },
     events: { findSyncState: () => Promise.resolve(eventOf(state.event ?? EventSyncState.SYNCABLE)) },
-    sync: { syncSportEvent: (sportEventId, kinds) => { calls.push(['sync', sportEventId, kinds]); return Promise.resolve({ sport: 'BASKETBALL', eventId: 'x', requestedKinds: [...kinds], submittedAt: AT, syncRuns: [] }); } },
+    // Sync now's one answer: it would run for an event that can still be synced, and not past its window.
+    sync: {
+      eventSyncCheckOf: () => Promise.resolve((state.event ?? EventSyncState.SYNCABLE) === EventSyncState.SYNCABLE
+        ? { runs: true, provider: fakeSportDataProvider(), eventId: 'feed-event-1' }
+        : { runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: ProviderCode.BALLDONTLIE }),
+      syncSportEvent: (sportEventId, kinds) => { calls.push(['sync', sportEventId, kinds]); return Promise.resolve({ sport: 'BASKETBALL', eventId: 'x', requestedKinds: [...kinds], submittedAt: AT, syncRuns: [] }); },
+    },
     resettles: {
       automaticResettleOf: (slot) => { calls.push(['automaticResettleOf', slot.seasonSlotId]); return Promise.resolve({ automaticResettle: AUTOMATIC_RESETTLE, yearClosed: state.settled?.yearClosed ?? false }); },
       queuedResettleOf: (seasonSlotId) => { calls.push(['queuedResettleOf', seasonSlotId]); return Promise.resolve({ seasonSlotId, dueAt: DUE }); },
