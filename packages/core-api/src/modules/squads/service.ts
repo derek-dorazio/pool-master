@@ -9,6 +9,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import {
+  isActiveSquad,
   LeagueMembershipStatus,
   SquadMembershipStatus,
   TeamIconKey,
@@ -25,7 +26,7 @@ import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
-import { revokePendingOwnerInvitations } from './owner-membership';
+import { revokePendingOwnerInvitations, seatOwner } from './owner-membership';
 import type { SquadActor } from './squad-actor';
 
 /**
@@ -130,14 +131,17 @@ export class SquadService {
         createdBy: userId,
         name,
         iconKey: input.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
-        isActive: true,
       });
       const created = requestedName ? await createNamed(requestedName) : await createUnderDefaultSquadName(user, createNamed);
-      await repos.squadMemberships.create({
-        squadId: created.id,
+      await seatOwner({
         leagueId,
+        squadId: created.id,
         userId,
-        joinedAt: this.now(),
+        now: this.now(),
+        existingSeat: null,
+        ifTeamInactive: 'ACTIVATE',
+        squadRepo: repos.squads,
+        squadMembershipRepo: repos.squadMemberships,
       });
       return created;
     }).catch((error: unknown) => {
@@ -208,7 +212,7 @@ export class SquadService {
       data: { leagueId, squadId, userId },
     }, 'Inactivating squad');
     const squad = await this.requireLeagueScopedSquad(leagueId, squadId);
-    if (!squad.isActive) {
+    if (!isActiveSquad(squad)) {
       this.logger?.warn({
         action: 'squad.inactivate.alreadyInactive',
         data: { leagueId, squadId, userId },
@@ -216,11 +220,14 @@ export class SquadService {
       return this.getSquadDetails(leagueId, squadId);
     }
 
-    const activeMemberships = await this.squadMembershipRepo.findBySquad(squadId);
-
     // One transaction, so the team, every owner's memberships and its invitations end together.
     // Sequential: an interactive transaction runs one statement at a time.
     await this.membershipTransaction.run(async (repos) => {
+      // The owners are read behind the league's row lock, which every co-owner invitation takes
+      // too: an owner seated just before is ended with the rest, and one invited just after waits
+      // and finds the team inactive (#3024).
+      await repos.leagueMemberships.lockLeague(leagueId);
+      const activeMemberships = await repos.squadMemberships.findBySquad(squadId);
       // Ending the team ends every owner's league membership, so it must not take the league's
       // last active commissioner with it (#218).
       await requireCommissionerLeft({
@@ -236,14 +243,13 @@ export class SquadService {
           membershipRepo: repos.leagueMemberships,
           squadRepo: repos.squads,
           squadMembershipRepo: repos.squadMemberships,
+          whenLastOwnerLeaves: 'INACTIVATE_TEAM',
           logger: this.logger,
         });
       }
 
-      const refreshedSquad = await repos.squads.findById(squadId);
-      if (refreshedSquad?.isActive) {
-        await repos.squads.inactivate(squadId);
-      }
+      // Also a team with no owner left to end: one handed on and not yet accepted.
+      await repos.squads.inactivateIfOwnerless(squadId);
 
       await revokePendingOwnerInvitations({
         leagueId,
@@ -280,13 +286,17 @@ export class SquadService {
       return this.answerExistingSeat(squad, existingLeagueMembership, actorUserId);
     }
 
-    let created: SquadMembership;
+    let created: SquadMembership | null;
     try {
-      created = await this.squadMembershipRepo.create({
-        squadId,
+      created = await seatOwner({
         leagueId,
+        squadId,
         userId: targetUserId,
-        joinedAt: this.now(),
+        now: this.now(),
+        existingSeat: null,
+        ifTeamInactive: 'ACTIVATE',
+        squadRepo: this.squadRepo,
+        squadMembershipRepo: this.squadMembershipRepo,
       });
     } catch (error) {
       if (takenKeyOf(error) !== UniqueKey.SQUAD_MEMBERSHIP) throw error;
@@ -296,6 +306,8 @@ export class SquadService {
       if (!seated) throw error;
       return this.answerExistingSeat(squad, seated, actorUserId);
     }
+    // A new seat is never lost to a guarded move: only a moved seat can be.
+    if (!created) throw new Error(`Seating ${targetUserId} on squad ${squadId} answered no seat.`);
     const membershipDto = await this.loadSquadMembershipDto(created);
     this.logger?.info({
       action: 'squad.addOwner.success',
@@ -333,16 +345,22 @@ export class SquadService {
 
     // Only while still INACTIVE: of the same owner added twice at once, the second finds them
     // seated and answers as an add of an active owner does.
-    const reactivated = await this.squadMembershipRepo.reactivate(existing.id, this.now());
+    const reactivated = await seatOwner({
+      leagueId,
+      squadId,
+      userId: targetUserId,
+      now: this.now(),
+      existingSeat: existing,
+      ifTeamInactive: 'ACTIVATE',
+      squadRepo: this.squadRepo,
+      squadMembershipRepo: this.squadMembershipRepo,
+    });
     if (!reactivated) {
       const current = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
       if (current?.status !== SquadMembershipStatus.ACTIVE) {
         throw new Error(`Squad membership ${existing.id} is neither INACTIVE nor ACTIVE after a reactivation lost.`);
       }
       return this.loadSquadMembershipDto(current);
-    }
-    if (!squad.isActive) {
-      await this.squadRepo.activate(squadId);
     }
     this.logger?.info({
       action: 'squad.addOwner.reactivated',
@@ -413,6 +431,7 @@ export class SquadService {
         membershipRepo: repos.leagueMemberships,
         squadRepo: repos.squads,
         squadMembershipRepo: repos.squadMemberships,
+        whenLastOwnerLeaves: 'INACTIVATE_TEAM',
         logger: this.logger,
       });
     });
@@ -442,7 +461,7 @@ export class SquadService {
       data: { leagueId, squadId, userId },
     }, 'Deleting inactive squad');
     const squad = await this.requireLeagueScopedSquad(leagueId, squadId);
-    if (squad.isActive) {
+    if (isActiveSquad(squad)) {
       this.logger?.warn({
         action: 'squad.delete.requiresInactive',
         data: { leagueId, squadId, userId },
@@ -469,7 +488,17 @@ export class SquadService {
         'SQUAD_DELETE_HAS_RESULTS',
       );
     }
-    await this.squadRepo.deleteSquadCascade(squadId);
+    // Read again behind the team's row lock: an owner seated since the check above keeps it (#3024).
+    if (!(await this.squadRepo.deleteSquadCascade(squadId))) {
+      this.logger?.warn({
+        action: 'squad.delete.activatedMeanwhile',
+        data: { leagueId, squadId, userId },
+      }, 'Rejected squad delete because an owner was seated on the team meanwhile');
+      throw new SquadOperationError(
+        `${squad.name} must already be inactive before it can be permanently deleted.`,
+        'SQUAD_DELETE_REQUIRES_INACTIVE',
+      );
+    }
     forgetReads(ReadMemoKey.squad);
     forgetReads(ReadMemoKey.squadMembership);
 

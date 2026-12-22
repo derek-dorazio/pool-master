@@ -1,6 +1,6 @@
 import type { Prisma, Squad as PrismaSquad } from '@prisma/client';
 import type { SquadDetails, SquadDetailsEdit, SquadRepository } from '@poolmaster/shared/db';
-import type { Squad } from '@poolmaster/shared/domain';
+import { SQUAD_INITIAL_STATUS, SquadMembershipStatus, SquadStatus, type Squad, type SquadStatusMove } from '@poolmaster/shared/domain';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { mapToSquadMembership } from './prisma-squad-membership-repository';
 import { mapToUser } from './prisma-user-repository';
@@ -52,7 +52,7 @@ export class PrismaSquadRepository implements SquadRepository {
     const rows = await this.prisma.squad.findMany({
       where: {
         leagueId,
-        ...(includeInactive ? {} : { isActive: true }),
+        ...(includeInactive ? {} : { status: SquadStatus.ACTIVE }),
       },
       orderBy: { createdAt: 'asc' },
     });
@@ -77,17 +77,17 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async countActiveByLeague(leagueId: string): Promise<number> {
-    return this.prisma.squad.count({ where: { leagueId, isActive: true } });
+    return this.prisma.squad.count({ where: { leagueId, status: SquadStatus.ACTIVE } });
   }
 
-  async create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt'>): Promise<Squad> {
+  async create(squad: Omit<Squad, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<Squad> {
     const row = await refusingTakenKeys(SQUAD_UNIQUE_KEYS, () => this.prisma.squad.create({
       data: {
         leagueId: squad.leagueId,
         createdBy: squad.createdBy,
         name: squad.name,
         iconKey: squad.iconKey,
-        isActive: squad.isActive,
+        status: SQUAD_INITIAL_STATUS,
       },
     }));
     return mapToSquad(row);
@@ -103,24 +103,54 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async lockEnteredContests(squadId: string): Promise<void> {
+    // The team before its contests, the one lock order (architecture-rules §5): a seat write
+    // holds the team's row, so this waits for it rather than holding a contest it might need.
+    await this.locks.squad(squadId);
     const entries = await this.prisma.contestEntry.findMany({ where: { squadId }, select: { contestId: true } });
     await this.locks.contests(entries.map((entry) => entry.contestId));
   }
 
-  async deleteSquadCascade(squadId: string): Promise<void> {
+  async deleteSquadCascade(squadId: string): Promise<boolean> {
+    // Behind the team's row lock: an owner seated since the caller's read made it ACTIVE (#3024).
+    if (await this.locks.squad(squadId) !== SquadStatus.INACTIVE) return false;
     await this.prisma.contestEntryPick.deleteMany({ where: { entry: { squadId } } });
     await this.prisma.contestEntry.deleteMany({ where: { squadId } });
     await this.prisma.squadOwnerInvitation.deleteMany({ where: { squadId } });
     await this.prisma.squadMembership.deleteMany({ where: { squadId } });
     await this.prisma.squad.delete({ where: { id: squadId }, select: { id: true } });
+    return true;
   }
 
-  async inactivate(id: string): Promise<Squad> {
-    return this.written(id, { isActive: false });
+  async activate(id: string): Promise<boolean> {
+    // Its guard reads only the team's own status, which the write's row lock re-checks once any
+    // seat write holding the row commits, so it takes no lock read first.
+    return this.moveStatus(id, { from: [SquadStatus.INACTIVE], to: SquadStatus.ACTIVE }, { readsSeats: false });
   }
 
-  async activate(id: string): Promise<Squad> {
-    return this.written(id, { isActive: true });
+  async inactivateIfOwnerless(id: string): Promise<boolean> {
+    return this.moveStatus(id, { from: [SquadStatus.ACTIVE], to: SquadStatus.INACTIVE }, {
+      readsSeats: true,
+      where: { memberships: { none: { status: SquadMembershipStatus.ACTIVE } } },
+    });
+  }
+
+  /**
+   * The one writer of a squad's status after it is created (#3024): one write that moves it by a
+   * declared move of `SQUAD_STATUS_MOVES`, only while it still has a status the move starts from
+   * and matches `where`. True when it moved.
+   *
+   * A move whose guard reads the team's seats takes the team's row lock first, so the team waits
+   * for any seat write in flight on it and the write's own read of its seats, a new statement,
+   * sees that seat committed. Postgres re-checks only the written row itself after waiting on it,
+   * never a subquery over another table, so the lock read cannot be left to the write. A move
+   * whose guard reads only the team's own status needs no lock read: the write waits on the row
+   * and re-checks its status.
+   */
+  private async moveStatus(id: string, move: SquadStatusMove, guard: { readsSeats: boolean; where?: Prisma.SquadWhereInput }): Promise<boolean> {
+    if (guard.readsSeats) await this.locks.squad(id);
+    const { count } = await forgettingReads(ReadMemoKey.squad, () =>
+      this.prisma.squad.updateMany({ where: { id, status: { in: [...move.from] }, ...guard.where }, data: { status: move.to } }));
+    return count > 0;
   }
 
   private async written(id: string, data: Prisma.SquadUncheckedUpdateManyInput): Promise<Squad> {
@@ -136,7 +166,7 @@ function mapToSquad(row: PrismaSquad): Squad {
     createdBy: row.createdBy,
     name: row.name,
     iconKey: row.iconKey,
-    isActive: row.isActive,
+    status: row.status,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };

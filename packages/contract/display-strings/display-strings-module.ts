@@ -139,6 +139,7 @@ export type SharedEnums = {
   GolfCutRuleType: Enums.GolfCutRuleType;
   TeamIconKey: Enums.TeamIconKey;
   SquadMembershipStatus: Enums.SquadMembershipStatus;
+  SquadStatus: Enums.SquadStatus;
   SquadOwnerInvitationStatus: Enums.SquadOwnerInvitationStatus;
   InviteType: Enums.InviteType;
   InvitationStatus: Enums.InvitationStatus;

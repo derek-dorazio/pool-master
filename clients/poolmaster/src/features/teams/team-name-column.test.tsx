@@ -1,3 +1,4 @@
+import { SquadStatus } from '@poolmaster/contract';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -7,7 +8,7 @@ import { buildTeamDirectoryRows } from './team-directory';
 import { teamNameColumn } from './team-name-column';
 
 function renderNameColumn(isActive: boolean) {
-  const rows = buildTeamDirectoryRows([buildLeagueSquad({ id: 'team-7', isActive, name: 'Late Scratch' })]);
+  const rows = buildTeamDirectoryRows([buildLeagueSquad({ id: 'team-7', status: isActive ? SquadStatus.ACTIVE : SquadStatus.INACTIVE, name: 'Late Scratch' })]);
   return render(
     <MemoryRouter>
       <DataGrid columns={[teamNameColumn('BIGDAWGS')]} data={rows} emptyMessage="No teams yet." getRowId={(row) => row.team.id} />

@@ -22,7 +22,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import { InvitationPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { ContestType, TeamIconKey } from '@poolmaster/shared/domain';
+import { ContestType, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, placesOf } from '../support/points-profiles';
 import { randomUUID } from 'node:crypto';
 import { buildRegisteredUser, promoteToRootAdmin, seedContestFixture } from './builders';
@@ -374,7 +374,7 @@ describe('SDK Functional: Leagues', () => {
       where: {
         leagueId: leagueId,
         createdBy: invitee.userId,
-        isActive: true,
+        status: SquadStatus.ACTIVE,
       },
       include: {
         memberships: {
@@ -420,7 +420,7 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expect(joined.response?.status).toBe(201);
-    const team = await prisma.squad.findFirstOrThrow({ where: { leagueId, createdBy: invitee.userId, isActive: true } });
+    const team = await prisma.squad.findFirstOrThrow({ where: { leagueId, createdBy: invitee.userId, status: SquadStatus.ACTIVE } });
     expect(team).toMatchObject({ name: 'Beer Bellies', iconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT });
   });
 
@@ -697,7 +697,7 @@ describe('SDK Functional: Leagues', () => {
       },
     });
 
-    expect(inactiveTeam?.isActive).toBe(false);
+    expect(inactiveTeam?.status).toBe(SquadStatus.INACTIVE);
 
     const secondLeaveResponse = await leaveLeague({
       throwOnError: false,

@@ -887,6 +887,10 @@ export const enUS = {
       ACTIVE: 'Active',
       INACTIVE: 'Inactive',
     },
+    SquadStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+    },
     SquadOwnerInvitationStatus: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',

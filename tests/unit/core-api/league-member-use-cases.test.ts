@@ -6,6 +6,7 @@ import {
   SquadOwnerInvitationStatus,
   type League,
   type Squad,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import {
@@ -146,7 +147,7 @@ describe('MemberService — removing a member', () => {
 
     expect(world.membershipOf(league.id, member.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
     expect(world.squadMembershipOf(league.id, member.id)?.status).toBe(SquadMembershipStatus.INACTIVE);
-    expect(world.tables.squads.get(squad.id)?.isActive).toBe(false);
+    expect(world.tables.squads.get(squad.id)?.status).toBe(SquadStatus.INACTIVE);
     expect(world.tables.users.get(member.id)?.status).toBe('ACTIVE');
   });
 
@@ -159,7 +160,7 @@ describe('MemberService — removing a member', () => {
 
     await memberService(world).removeMember(league.id, coOwner.id);
 
-    expect(world.tables.squads.get(squad.id)?.isActive).toBe(true);
+    expect(world.tables.squads.get(squad.id)?.status).toBe(SquadStatus.ACTIVE);
     expect(world.squadMembershipOf(league.id, owner.id)?.status).toBe(SquadMembershipStatus.ACTIVE);
   });
 
@@ -202,7 +203,7 @@ describe('MemberService — removing a member', () => {
 
     expect(world.membershipOf(league.id, member.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
     expect(world.squadMembershipOf(league.id, member.id)?.status).toBe(SquadMembershipStatus.ACTIVE);
-    expect(world.tables.squads.get(squad.id)?.isActive).toBe(true);
+    expect(world.tables.squads.get(squad.id)?.status).toBe(SquadStatus.ACTIVE);
     expect(world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
 

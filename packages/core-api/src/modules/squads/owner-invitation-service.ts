@@ -21,6 +21,7 @@ import {
   formatPersonName,
   assertNever,
   invitationStateOf,
+  isActiveSquad,
   LeagueMembershipStatus,
   LeagueRole,
   SquadMembershipStatus,
@@ -43,6 +44,7 @@ import { errorMessage } from '../../core/error-message';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import { SquadActorRole, type SquadActor } from './squad-actor';
+import { seatOwner } from './owner-membership';
 import {
   acceptRefusalOf,
   freshInviteTerms,
@@ -180,7 +182,7 @@ export class SquadOwnerInvitationService {
     });
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
-    if (joined) await this.memberJoined.tellJoined(joined);
+    if (joined) await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, this.now());
   }
@@ -221,7 +223,6 @@ export class SquadOwnerInvitationService {
     // abandoned team can change hands. An owner replaces a co-owner: the route lets in only the
     // team's active owners and those who run the league, and the target is another active owner,
     // so an owner acting here always leaves the team at least one.
-    const activeOwners = await this.squadMembershipRepo.findBySquad(input.squadId);
 
     const duplicate = await this.invitationRepo.findPendingByLeagueAndEmail(
       input.leagueId,
@@ -271,13 +272,11 @@ export class SquadOwnerInvitationService {
         membershipRepo: repos.leagueMemberships,
         squadRepo: repos.squads,
         squadMembershipRepo: repos.squadMemberships,
+        // Replacing a sole owner leaves the team ownerless until the replacement accepts. It is
+        // being handed on, not closed, so it stays active and keeps its entries and its pending
+        // invitations, this one included.
+        whenLastOwnerLeaves: 'KEEP_TEAM',
       });
-      // Replacing a sole owner leaves the team ownerless until the replacement accepts, and the
-      // unit above inactivates an ownerless team. It is being handed on, not closed, so it stays
-      // active and keeps its entries and its pending invitations, this one included.
-      if (activeOwners.length < 2) {
-        await repos.squads.activate(input.squadId);
-      }
 
       if (!existingUser) {
         return { invitation: created, joined: null };
@@ -290,7 +289,7 @@ export class SquadOwnerInvitationService {
     });
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
-    if (joined) await this.memberJoined.tellJoined(joined);
+    if (joined) await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, now);
   }
@@ -526,7 +525,7 @@ export class SquadOwnerInvitationService {
       if (taken === UniqueKey.LEAGUE_MEMBERSHIP || taken === UniqueKey.SQUAD_MEMBERSHIP) throw leagueMemberConflictError();
       throw error;
     });
-    await this.memberJoined.tellJoined(joined);
+    await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: seating an owner leaves its name and icon as they were.
     return toInvitationDto(accepted, squad, this.now());
   }
@@ -551,7 +550,7 @@ export class SquadOwnerInvitationService {
     if (!squad || squad.leagueId !== leagueId) {
       throw new SquadOwnerInvitationNotFoundError(`Squad not found: ${squadId}`);
     }
-    if (!squad.isActive) {
+    if (!isActiveSquad(squad)) {
       throw new SquadOwnerInvitationOperationError(
         inactiveMessage,
         'SQUAD_INACTIVE',
@@ -604,24 +603,27 @@ export class SquadOwnerInvitationService {
       });
 
     const squadMembership = await repos.squadMemberships.findByLeagueAndUser(leagueId, userId);
-    if (squadMembership) {
-      // The user was no active league member a moment ago, and an active squad membership comes
-      // only with an active league membership (`domain-model-conventions-rules.md` §12).
-      if (squadMembership.status === SquadMembershipStatus.ACTIVE && squadMembership.squadId !== squadId) {
-        throw new Error(`User ${userId} holds an active team in league ${leagueId} without an active league membership.`);
-      }
-      if (squadMembership.status === SquadMembershipStatus.ACTIVE) {
-        return membership;
-      }
-      if (!(await repos.squadMemberships.reseat(squadMembership.id, squadId, now))) alreadyMember();
-    } else {
-      await repos.squadMemberships.create({
-        squadId,
-        leagueId,
-        userId,
-        joinedAt: now,
-      });
+    // The user was no active league member a moment ago, and an active squad membership comes
+    // only with an active league membership (`domain-model-conventions-rules.md` §12).
+    if (squadMembership?.status === SquadMembershipStatus.ACTIVE && squadMembership.squadId !== squadId) {
+      throw new Error(`User ${userId} holds an active team in league ${leagueId} without an active league membership.`);
     }
+    if (squadMembership?.status === SquadMembershipStatus.ACTIVE) {
+      return membership;
+    }
+    // The team is read again behind its row lock: a commissioner who ended it since the check
+    // before this transaction wins, and nobody is seated on an inactive team (#3024).
+    const seat = await seatOwner({
+      leagueId,
+      squadId,
+      userId,
+      now,
+      existingSeat: squadMembership,
+      ifTeamInactive: 'REFUSE',
+      squadRepo: repos.squads,
+      squadMembershipRepo: repos.squadMemberships,
+    });
+    if (!seat) alreadyMember();
     return membership;
   }
 
