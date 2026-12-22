@@ -34907,6 +34907,24 @@ export interface components {
             /** @description The name to show for it: `seasonName` once set, else `name`. */
             shownName: string;
         };
+        /** @description A seat's choices with one seed group, on a seat whose group the Season sets. */
+        SeasonSlotSeatGroupChoicesDto: {
+            /**
+             * Format: uuid
+             * @description One of the slot's `groups`.
+             */
+            seedGroupId: string;
+            /** @description The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group. */
+            choices: {
+                /**
+                 * Format: uuid
+                 * @description The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /** @description The team's name. */
+                name: string;
+            }[];
+        };
         /** @description One seat of a Season slot. */
         SeasonSlotSeatDto: {
             /**
@@ -34941,6 +34959,24 @@ export interface components {
                 participantId: string;
                 /** @description The team's name. */
                 name: string;
+            }[];
+            /** @description On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat. */
+            groupChoices: {
+                /**
+                 * Format: uuid
+                 * @description One of the slot's `groups`.
+                 */
+                seedGroupId: string;
+                /** @description The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group. */
+                choices: {
+                    /**
+                     * Format: uuid
+                     * @description The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /** @description The team's name. */
+                    name: string;
+                }[];
             }[];
         };
         /** @description A Season slot's bracket seats, set before or after its event exists. */
@@ -35019,6 +35055,24 @@ export interface components {
                     participantId: string;
                     /** @description The team's name. */
                     name: string;
+                }[];
+                /** @description On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat. */
+                groupChoices: {
+                    /**
+                     * Format: uuid
+                     * @description One of the slot's `groups`.
+                     */
+                    seedGroupId: string;
+                    /** @description The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group. */
+                    choices: {
+                        /**
+                         * Format: uuid
+                         * @description The team (ParticipantDto.id).
+                         */
+                        participantId: string;
+                        /** @description The team's name. */
+                        name: string;
+                    }[];
                 }[];
             }[];
             /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */
@@ -35123,6 +35177,24 @@ export interface components {
                         participantId: string;
                         /** @description The team's name. */
                         name: string;
+                    }[];
+                    /** @description On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat. */
+                    groupChoices: {
+                        /**
+                         * Format: uuid
+                         * @description One of the slot's `groups`.
+                         */
+                        seedGroupId: string;
+                        /** @description The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group. */
+                        choices: {
+                            /**
+                             * Format: uuid
+                             * @description The team (ParticipantDto.id).
+                             */
+                            participantId: string;
+                            /** @description The team's name. */
+                            name: string;
+                        }[];
                     }[];
                 }[];
                 /** @description Where a PLAY_IN slot's matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot. */

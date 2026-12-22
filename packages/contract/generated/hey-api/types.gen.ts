@@ -40427,6 +40427,29 @@ export type SeasonSlotSeatGroupDto = {
 };
 
 /**
+ * A seat's choices with one seed group, on a seat whose group the Season sets.
+ */
+export type SeasonSlotSeatGroupChoicesDto = {
+    /**
+     * One of the slot's `groups`.
+     */
+    seedGroupId: string;
+    /**
+     * The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group.
+     */
+    choices: Array<{
+        /**
+         * The team (ParticipantDto.id).
+         */
+        participantId: string;
+        /**
+         * The team's name.
+         */
+        name: string;
+    }>;
+};
+
+/**
  * One seat of a Season slot.
  */
 export type SeasonSlotSeatDto = {
@@ -40470,6 +40493,28 @@ export type SeasonSlotSeatDto = {
          * The team's name.
          */
         name: string;
+    }>;
+    /**
+     * On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat.
+     */
+    groupChoices: Array<{
+        /**
+         * One of the slot's `groups`.
+         */
+        seedGroupId: string;
+        /**
+         * The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group.
+         */
+        choices: Array<{
+            /**
+             * The team (ParticipantDto.id).
+             */
+            participantId: string;
+            /**
+             * The team's name.
+             */
+            name: string;
+        }>;
     }>;
 };
 
@@ -40575,6 +40620,28 @@ export type SeasonSlotBracketSeatsDto = {
              * The team's name.
              */
             name: string;
+        }>;
+        /**
+         * On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat.
+         */
+        groupChoices: Array<{
+            /**
+             * One of the slot's `groups`.
+             */
+            seedGroupId: string;
+            /**
+             * The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group.
+             */
+            choices: Array<{
+                /**
+                 * The team (ParticipantDto.id).
+                 */
+                participantId: string;
+                /**
+                 * The team's name.
+                 */
+                name: string;
+            }>;
         }>;
     }>;
     /**
@@ -40711,6 +40778,28 @@ export type SeasonSlotBracketSeatsResponse = {
                  * The team's name.
                  */
                 name: string;
+            }>;
+            /**
+             * On a seat whose group the Season sets (`groupSetPerSeason`), one entry per group of the slot's `groups`, in their order (#3363): the teams it can take with that group, each of which saves when sent with it. What the Seeds dialog offers once a group is picked. Empty on every other seat.
+             */
+            groupChoices: Array<{
+                /**
+                 * One of the slot's `groups`.
+                 */
+                seedGroupId: string;
+                /**
+                 * The teams of that group the seat can take now, by the Season teams' order: the group's teams (any Season team for a league-wide group) that hold none of the competition's other seats this Season, and the team it holds itself where it is in the group. Empty where another of the slot's seats already holds this seat's seed in the group.
+                 */
+                choices: Array<{
+                    /**
+                     * The team (ParticipantDto.id).
+                     */
+                    participantId: string;
+                    /**
+                     * The team's name.
+                     */
+                    name: string;
+                }>;
             }>;
         }>;
         /**
