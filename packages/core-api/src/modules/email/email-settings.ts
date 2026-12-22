@@ -41,7 +41,6 @@ export const EMAIL_SETTINGS = defineSettingsGroup<EmailConfig>({
       CONTEST_STANDINGS: true,
       CONTEST_RESULTS: true,
       CONTEST_EVENT_CHANGED: true,
-      CONTEST_REOPENED: true,
       CONTEST_RESULTS_CORRECTED: true,
       EVENT_COMING_UP: true,
       EVENT_READY_FOR_CONTESTS: true,

@@ -38,6 +38,28 @@ interface TwoTeamLeague {
 }
 
 /** A league with a commissioner on their own team and one member who owns a team alone. */
+/**
+ * Another add of the same owner, sent at the same moment, commits `seatOf(this add's seat)` first:
+ * this add's insert is refused at the one-seat-per-league key, and its transaction rolls back
+ * with the other's seat in place.
+ */
+function otherAddSeatsFirst(
+  world: InMemoryLeagueWorld,
+  seatOf: (seat: Parameters<InMemoryLeagueWorld['squadMemberships']['create']>[0]) => Parameters<InMemoryLeagueWorld['squadMemberships']['create']>[0],
+): void {
+  const create = world.squadMemberships.create.bind(world.squadMemberships);
+  const run = world.transaction.run.bind(world.transaction);
+  let otherSeat: Parameters<typeof create>[0] | undefined;
+  jest.spyOn(world.squadMemberships, 'create').mockImplementationOnce(async (seat) => {
+    otherSeat = seatOf(seat);
+    throw await takenKeyError(UniqueKey.SQUAD_MEMBERSHIP);
+  });
+  jest.spyOn(world.transaction, 'run').mockImplementationOnce(async (work, jobsOf) => run(work, jobsOf).catch(async (error: unknown) => {
+    if (otherSeat) await create(otherSeat);
+    throw error;
+  }));
+}
+
 function leagueWithTwoTeams(standings: Pick<ContestEntryStandingRepository, 'countFinishedPlacesOfSquad'> = { countFinishedPlacesOfSquad: async () => 0 }): TwoTeamLeague {
   const world = inMemoryLeagueWorld();
   const league = world.addLeague({ name: 'Office Pool', leagueCode: 'OFFICE' });
@@ -428,12 +450,8 @@ describe('Team use cases', () => {
       const { world, league, owner, ownerSquad, service } = leagueWithTwoTeams();
       const newcomer = world.addUser();
       addMemberWithoutTeam(world, league, newcomer);
-      const create = world.squadMemberships.create.bind(world.squadMemberships);
       // The other request's seat lands between this one's check and its write.
-      jest.spyOn(world.squadMemberships, 'create').mockImplementationOnce(async (seat) => {
-        await create(seat);
-        throw await takenKeyError(UniqueKey.SQUAD_MEMBERSHIP);
-      });
+      otherAddSeatsFirst(world, (seat) => seat);
 
       const membership = await service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), newcomer.id);
 
@@ -445,11 +463,7 @@ describe('Team use cases', () => {
       const { world, league, owner, ownerSquad, commissioner, commissionerSquad, service } = leagueWithTwoTeams();
       const newcomer = world.addUser();
       addMemberWithoutTeam(world, league, newcomer);
-      const create = world.squadMemberships.create.bind(world.squadMemberships);
-      jest.spyOn(world.squadMemberships, 'create').mockImplementationOnce(async (seat) => {
-        await create({ ...seat, squadId: commissionerSquad.id });
-        throw await takenKeyError(UniqueKey.SQUAD_MEMBERSHIP);
-      });
+      otherAddSeatsFirst(world, (seat) => ({ ...seat, squadId: commissionerSquad.id }));
 
       await expect(rejectionCode(service.addOwner(league.id, ownerSquad.id, ownerActor(owner.id, ownerSquad.id), newcomer.id))).resolves.toBe('SQUAD_MEMBERSHIP_CONFLICT');
       expect(ownersOf(world, commissionerSquad.id)).toEqual([commissioner.id, newcomer.id].sort());

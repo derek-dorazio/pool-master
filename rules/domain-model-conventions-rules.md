@@ -70,7 +70,9 @@ team's seats and its status take the team's row lock in the adapter that writes 
 `League.status` is a status too: a commissioner or a root admin moves it, and the league's
 delete depends on it, so the delete reads it behind the league's row lock (#3024).
 `SportLeague.isActive` is a switch: a root admin turns a sport league on or off, and nothing
-follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad.
+follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad;
+a league membership's writers take the league's membership lock in the adapter that writes them,
+and a seat taken for an account reads its membership behind that lock (#3503).
 
 Either way the state is a first-class persisted field on the record itself:
 
@@ -1090,8 +1092,9 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      run raises a warning that stays until a root admin acknowledges it or puts the value back
      as a correction.
    - A **correction** is held. While the feed sends a different value, the run raises a warning
-     that stays until a root admin removes the override (the feed's value is then written) or
-     keeps it, with a reason, as a final decision recorded on the override. A kept override is
+     that stays until a root admin removes the override (the feed's value is then written, by
+     the feed's next sync where the event can still be synced, else from the feed value the
+     override held; where neither exists, removal is not offered) or keeps it, with a reason, as a final decision recorded on the override. A kept override is
      quiet while the feed repeats the value the admin ruled on, and is flagged again if the
      feed sends a new different value. When the feed comes to agree, the override closes.
    - Entering the value the feed already has is refused; nothing is overridden.

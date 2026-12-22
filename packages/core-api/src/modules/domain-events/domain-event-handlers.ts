@@ -27,7 +27,6 @@ import { settleFinishedSlotContestsHandler } from '../contests/settle-slot-job-r
 import { syncCreatedSeasonHandler } from '../events/league-events-sync-job';
 import {
   tellCommissionersResultsCorrectedHandler,
-  tellLeagueContestReopenedHandler,
   tellLeagueContestSettledHandler,
   tellLeagueContestStartedHandler,
   tellLeaguesEventCancelledHandler,
@@ -85,7 +84,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   // contest management. Every move rebuilds the contest's boards.
   [DomainEventType.CONTEST_STATUS_CHANGED]: [
     tellLeagueContestStartedHandler,
-    tellLeagueContestReopenedHandler,
     tellLeagueContestSettledHandler,
     rebuildMovedContestLeaderboardsHandler,
     crownContestCupsHandler,

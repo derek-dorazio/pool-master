@@ -249,7 +249,7 @@ describe('PrismaMembershipTransaction', () => {
 
   /** Ends the membership, the team ownership, the team and its invitation, all through `repos`. */
   async function endEverything(repos: MembershipRepositories, seeded: Awaited<ReturnType<typeof memberWithTeamAndInvitation>>) {
-    await repos.leagueMemberships.inactivate(seeded.membership.id);
+    await repos.leagueMemberships.inactivate(seeded.membership);
     await repos.squadMemberships.inactivate(seeded.squadMembership);
     await repos.squads.inactivateIfOwnerless(seeded.squad.id);
     await repos.squadOwnerInvitations.revokePending(seeded.invitation.id);
