@@ -24,6 +24,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { yearClosedSlotsOf } from '../events/slot-resettle-service';
 import type { AdminOverrideAction, StoredFactReadsByFact } from './admin-override-actions';
+import { eachFactRead } from './each-fact-read';
 import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy } from './fact-policies';
 
 /** One override to answer for: the row, what its fact holds now, and whether its replaced-fill finding is open. */
@@ -65,13 +66,6 @@ export interface AdminOverrideOffersDeps {
 /** The actions that change the override's value: refused in a closed championship year (#3346). */
 export const VALUE_CHANGING_ACTIONS: ReadonlySet<AdminOverrideAction> = new Set([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.PUT_VALUE_BACK]);
 
-/** The overrides grouped by fact, each fact that has any once. */
-function byFact<Row>(rows: readonly Row[], overrideOf: (row: Row) => AdminOverrideRecord): Map<AdminOverrideRecord['fact'], Row[]> {
-  const grouped = new Map<AdminOverrideRecord['fact'], Row[]>();
-  for (const row of rows) grouped.set(overrideOf(row).fact, [...grouped.get(overrideOf(row).fact) ?? [], row]);
-  return grouped;
-}
-
 /** Whether a closed override is a fill the feed replaced, which offers Put back or Acknowledge while its finding is open. */
 export function isReplacedFill(override: AdminOverrideRecord): override is AdminOverrideRecord & { closedValue: AdminOverrideStoredValue } {
   return override.status === AdminOverrideStatus.CLOSED && override.closeReason === AdminOverrideCloseReason.FEED_STATED && override.closedValue !== null;
@@ -103,9 +97,8 @@ export class AdminOverrideOffers {
     const changing = offered.filter(({ actions }) => actions.some((action) => VALUE_CHANGING_ACTIONS.has(action)));
     const settled = new Map<string, SlotStatusState | null>();
     for (const { override, settledSlot } of changing) if (settledSlot !== undefined) settled.set(override.id, await settledSlot());
-    for (const [fact, ofFact] of byFact(changing.filter(({ settledSlot }) => settledSlot === undefined), ({ override }) => override)) {
-      for (const [id, slot] of await this.deps.facts[fact].settledSlotsOf(ofFact.map(({ override }) => override))) settled.set(id, slot);
-    }
+    const asked = changing.flatMap(({ override, settledSlot }) => (settledSlot === undefined ? [override] : []));
+    for (const [id, slot] of await eachFactRead(asked, (fact, ofFact) => this.deps.facts[fact].settledSlotsOf(ofFact))) settled.set(id, slot);
     const slots = [...settled.values()].filter((slot): slot is SlotStatusState => slot !== null);
     const closed = await yearClosedSlotsOf(this.deps.resettles, slots.filter((slot, index) => slots.findIndex((each) => each.seasonSlotId === slot.seasonSlotId) === index));
     return new Map(offered.map(({ override, actions }): [string, OverrideOffer] => {
@@ -155,10 +148,6 @@ export class AdminOverrideOffers {
 
   /** What each override's fact holds now, in stored form, by override id: one read per fact among them. */
   private async valuesOf(overrides: readonly AdminOverrideRecord[]): Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>> {
-    const stored = new Map<string, AdminOverrideStoredValue | null>();
-    for (const [fact, ofFact] of byFact(overrides, (override) => override)) {
-      for (const [id, value] of await this.deps.facts[fact].readValues(ofFact)) stored.set(id, value);
-    }
-    return stored;
+    return eachFactRead(overrides, (fact, ofFact) => this.deps.facts[fact].readValues(ofFact));
   }
 }

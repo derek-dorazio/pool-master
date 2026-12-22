@@ -10,3 +10,8 @@
 #   terraform apply -var-file=envs/qa.tfvars
 #
 # See plans/16-aws-deployment.md for full instructions.
+
+# #3293 — the root admin core-api makes when it starts on a database with none. Email and
+# username may live here; set the password via TF_VAR_first_root_admin_password only, never here.
+# first_root_admin_email    = "admin@example.com"
+# first_root_admin_username = "admin"

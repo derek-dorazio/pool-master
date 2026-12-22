@@ -26,10 +26,9 @@ to fix, never a reason to add a sample payload or a "local mode" branch (`rules/
    `JWT_SECRET`, and export `DATABASE_URL` in each shell that runs a command below.
 3. `npm ci`, `npx prisma generate --schema packages/core-api/prisma/schema.prisma`, `npx prisma
    migrate deploy` with the same schema, and build `@poolmaster/shared`.
-4. Create the root admin with `packages/core-api/scripts/bootstrap-users.mjs`, passing a
-   one-user fixture in `FIXTURE_JSON` with `isRootAdmin: true` and a password you generate.
-   It is a fixture script (`rules/architecture-rules.md` §6 *Fixture data goes in a bootstrap
-   script*); never write users into the database by hand.
+4. Set `FIRST_ROOT_ADMIN_EMAIL`, `FIRST_ROOT_ADMIN_USERNAME` and a `FIRST_ROOT_ADMIN_PASSWORD` you
+   generate in `.env`: the API makes that root admin when it starts on a database with none, and
+   refuses to start without them there. Never write users into the database by hand.
 
 ## Step 2 — run it
 

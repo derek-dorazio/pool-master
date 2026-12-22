@@ -24,7 +24,7 @@ import type {
 import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestWithPreset, compareCoveredSlots, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
-import { slotLockingWithinWhere } from './prisma-lock';
+import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { deleteContestConfigurations } from './contest-configuration-delete';
 import { rulesConfigurationCreate } from './contest-rules-rows';
@@ -440,7 +440,7 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
-  async findSweepstakesDueForDraw({ lockedAfter, now }: { lockedAfter: Date; now: Date }): Promise<string[]> {
+  async findSweepstakesDueForDraw(now: Date): Promise<string[]> {
     const rows = await this.prisma.contest.findMany({
       where: {
         contestType: ContestType.RANDOM_DRAW,
@@ -448,9 +448,9 @@ export class PrismaContestRepository implements ContestRepository {
         status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
         draw: { is: null },
         entries: { some: {} },
-        // A covered slot's stored lock has passed, within the draw's window (#3078): the draw runs
-        // at the lock, never by a start or the feed's status.
-        seasonSlots: { some: { seasonSlot: slotLockingWithinWhere(lockedAfter, now) } },
+        // A covered slot's stored lock has passed (#3078), however long ago (#3107): the draw runs
+        // from the lock until it deals, never by a start or the feed's status.
+        seasonSlots: { some: { seasonSlot: slotLockedWhere(now) } },
       },
       orderBy: { id: 'asc' },
       select: { id: true },

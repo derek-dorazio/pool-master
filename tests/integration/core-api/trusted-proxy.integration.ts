@@ -7,6 +7,7 @@
  */
 import { expect } from '@jest/globals';
 import type { FastifyInstance } from 'fastify';
+import { setIntegrationFirstRootAdminSignIn } from '../helpers';
 
 const ALB_ADDRESS = '10.0.1.20';
 const CLOUDFRONT_EDGE = '130.176.0.1';
@@ -27,6 +28,7 @@ beforeEach(async () => {
     POOLMASTER_DISABLE_AUTO_START: 'true',
   });
   // Imported only now: the env above must be in place before the entry point loads.
+  setIntegrationFirstRootAdminSignIn('trusted-proxy');
   const { buildApp } = await import('../../../packages/core-api/src/index');
   app = buildApp();
   await app.ready();
