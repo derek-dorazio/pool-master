@@ -29,7 +29,7 @@ import { upcomingStartName, type UpcomingStartGame, type UpcomingStartRow, type 
 import { useSportLeagueQuery } from './use-sport-league-overviews';
 import { useChangeSyncFindingStatus } from './use-sync-findings';
 import { useAdminOverrideQuery } from './use-admin-overrides';
-import { upcomingStartReads, useEnterGameKickoff } from './use-upcoming-starts';
+import { upcomingStartReads, useEnterGameKickoff, useEnterSeasonSlotStart, useSeasonSlotStartPreviewQuery } from './use-upcoming-starts';
 
 /** A dialog shown while its line asks for it: any request to shut it closes it. */
 function closeOnShut(onClose: () => void) {
@@ -120,6 +120,85 @@ export function EnterKickoffDialog({ eventId, game, name, onClose, sport }: { ev
         <Textarea data-testid={`${testId}-note`} onChange={(event) => setNote(event.target.value)} rows={2} value={note} />
       </FormField>
       {game.kickoffOverrideId === null ? null : <EnteredKickoff overrideId={game.kickoffOverrideId} sport={sport} testId={testId} />}
+    </ConfirmDialog>
+  );
+}
+
+/** What entering the start does, as the API answers it (#3498): how many contests lock, and when. */
+function SlotStartConsequence({ seasonSlotId, startsAt, testId }: { seasonSlotId: string; startsAt: string; testId: string }) {
+  const preview = useSeasonSlotStartPreviewQuery(seasonSlotId, startsAt);
+  return (
+    <QueryState
+      error={extractErrorMessage(preview.error, { fallback: 'We could not work out what entering this start does.' })}
+      loading="Working out what it does..."
+      query={preview}
+      testId={`${testId}-consequence`}
+    >
+      {(consequence) => (
+        <Notice data-testid={`${testId}-consequence-text`} tone={consequence.locksAtOnce ? 'warning' : 'info'}>
+          {consequence.locksAt === null
+            ? 'No event plays this slot yet, so no contest locks by it.'
+            : (
+              <>
+                {`${String(consequence.contestCount)} ${consequence.contestCount === 1 ? 'contest locks' : 'contests lock'} `}
+                {consequence.locksAtOnce ? 'at once.' : <>at <DateDisplay value={consequence.locksAt} />.</>}
+              </>
+            )}
+        </Notice>
+      )}
+    </QueryState>
+  );
+}
+
+/** The Season slot a start is entered for, as a start finding's `slotStart` names it (#3498). */
+export interface SlotStartEntrySlot {
+  seasonSlotId: string;
+  startsAt: string | null;
+}
+
+/**
+ * Enter start (#3498) for a Season slot whose feed sent no start, or its day only, and which has no
+ * Game placed to carry a kickoff: typed in the viewer's time zone, with what it does stated before
+ * it is entered, and held until the feed sends a timed start, which replaces it.
+ */
+export function EnterSlotStartDialog({ slot, name, onClose }: { slot: SlotStartEntrySlot; name: string; onClose: () => void }) {
+  const preferences = useDisplayPreferences();
+  const [value, setValue] = useState(() => toDateTimeLocalValue(slot.startsAt, preferences.timeZone));
+  const [note, setNote] = useState('');
+  const startsAt = dateTimeLocalValueToIso(value, preferences.timeZone);
+  const testId = 'root-admin-slot-start';
+  const mutation = useEnterSeasonSlotStart({
+    onSuccess: () => {
+      showToast({ title: `Start entered: ${name}`, tone: 'success' });
+      onClose();
+    },
+  });
+  return (
+    <ConfirmDialog
+      confirmLabel={enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.ENTER_SLOT_START)}
+      error={mutation.isError ? extractErrorMessage(mutation.error, { fallback: 'We could not enter the start.' }) : null}
+      isConfirmDisabled={startsAt === undefined || formText().parse(note) === ''}
+      isPending={mutation.isPending}
+      onCancel={onClose}
+      onConfirm={() => {
+        if (startsAt !== undefined) mutation.mutate({ seasonSlotId: slot.seasonSlotId, startsAt, note: formText().parse(note) });
+      }}
+      onOpenChange={closeOnShut(onClose)}
+      open
+      pendingLabel="Entering..."
+      testId={testId}
+      title={`Enter start · ${name}`}
+    >
+      <FormField
+        help="The league's published start, with its time, such as the first tee time. It is held until the feed sends a start with its time, which replaces it."
+        label="Start"
+      >
+        <DateTimeField data-testid={`${testId}-value`} onChange={(event) => setValue(event.target.value)} value={value} />
+      </FormField>
+      <FormField help="Kept with the entry, so anyone can see why it is not the feed's." label="Why you are entering it">
+        <Textarea data-testid={`${testId}-note`} onChange={(event) => setNote(event.target.value)} rows={2} value={note} />
+      </FormField>
+      {startsAt === undefined ? null : <SlotStartConsequence seasonSlotId={slot.seasonSlotId} startsAt={startsAt} testId={testId} />}
     </ConfirmDialog>
   );
 }

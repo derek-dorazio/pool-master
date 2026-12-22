@@ -1,6 +1,6 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import { ProviderSyncKind, type StartWatchHorizon } from '@poolmaster/contract';
-import { enterGameKickoff, listUpcomingStartsOptions, listUpcomingStartsQueryKey, submitEventSync, syncLeagueEvents } from '@/lib/api';
+import { enterGameKickoff, enterSeasonSlotStart, listUpcomingStartsOptions, listUpcomingStartsQueryKey, previewSeasonSlotStartOptions, submitEventSync, syncLeagueEvents } from '@/lib/api';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { leagueSyncReads } from './use-sport-league-page';
 import { syncFindingReads } from './sync-finding-reads';
@@ -63,6 +63,36 @@ export function useEnterGameKickoff(options: { onSuccess?: () => void } = {}) {
   return useInvalidatingMutation({
     mutationFn: async ({ eventId, gameId, kickoff, note }: KickoffEntry): Promise<void> => {
       await enterGameKickoff({ path: { eventId, gameId }, body: { kickoff, note } });
+    },
+    invalidates: [...upcomingStartReads(), ...syncFindingReads()],
+    onSuccess: options.onSuccess,
+  });
+}
+
+/** What entering a Season slot's start names: the slot, the start as an instant, and why it is entered. */
+export interface SlotStartEntry {
+  seasonSlotId: string;
+  startsAt: string;
+  note: string;
+}
+
+/**
+ * What entering this start for the slot would do (#3498): the contests on its event and when the
+ * slot then locks, as the API answers it, for the confirm.
+ */
+export function useSeasonSlotStartPreviewQuery(seasonSlotId: string, startsAt: string) {
+  return useQuery({ ...previewSeasonSlotStartOptions({ path: { seasonSlotId }, query: { startsAt } }), retry: false });
+}
+
+/**
+ * Enter start (#3498): writes a Season slot's start where its feed sent none or its day only and no
+ * Game is placed to carry a kickoff. The sync keeps it until the feed sends a timed one, or a Game's
+ * timed kickoff arrives, which replaces it.
+ */
+export function useEnterSeasonSlotStart(options: { onSuccess?: () => void } = {}) {
+  return useInvalidatingMutation({
+    mutationFn: async ({ seasonSlotId, startsAt, note }: SlotStartEntry): Promise<void> => {
+      await enterSeasonSlotStart({ path: { seasonSlotId }, body: { startsAt, note } });
     },
     invalidates: [...upcomingStartReads(), ...syncFindingReads()],
     onSuccess: options.onSuccess,

@@ -58,12 +58,9 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
 
 /** A location with its place's name, as a list of standing overrides reads it: the event's, or the Season's. */
 export function namedAt(where: AdminOverrideLocation, names: { sportEventName?: string; sportLeagueSeasonName?: string } = {}): AdminOverrideNamedLocation {
-  switch (where.subject) {
-    case AdminOverrideSubject.SEASON:
-      return { ...where, sportLeagueSeasonName: names.sportLeagueSeasonName ?? '2026' };
-    case AdminOverrideSubject.SEASON_SLOT:
-      return { ...where, sportLeagueSeasonName: names.sportLeagueSeasonName ?? '2026', seasonSlot: { name: 'The Masters', slotKind: SlotKind.TOURNAMENT, weekNumber: null } };
-    default:
-      return { ...where, sportEventName: { name: names.sportEventName ?? 'Divisional', weekName: null } };
+  if (where.subject === AdminOverrideSubject.SEASON) return { ...where, sportLeagueSeasonName: names.sportLeagueSeasonName ?? '2026' };
+  if (where.subject === AdminOverrideSubject.SEASON_SLOT) {
+    return { ...where, sportLeagueSeasonName: names.sportLeagueSeasonName ?? '2026', seasonSlot: { name: 'The Masters', slotKind: SlotKind.TOURNAMENT, weekNumber: null } };
   }
+  return { ...where, sportEventName: { name: names.sportEventName ?? 'Divisional', weekName: null } };
 }

@@ -197,9 +197,9 @@ const seasonSlotStart: AdminOverrideFactPolicy<StartWithPrecision> = {
   policy: AdminOverridePolicy.FILL,
   syncKind: ProviderSyncKind.EVENTS,
   lockScope: AdminOverrideLockScope.SEASON,
-  isFull: kickoff.isFull,
-  equal: kickoff.equal,
-  toStored: kickoff.toStored,
+  isFull: (value) => kickoff.isFull(value),
+  equal: (a, b) => kickoff.equal(a, b),
+  toStored: (value) => kickoff.toStored(value),
   fromStored: (stored, overrideId) => readStored(storedKickoff, AdminOverrideFact.SEASON_SLOT_START, stored, overrideId),
 };
 

@@ -219,12 +219,9 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
 
 /** Where an override's entry is, by its shown name: its event, its Season, or its Season's slot. */
 function placeNameOf(where: SyncProviderChangeDto['overrides'][number]['where']): string {
-  switch (where.subject) {
-    case AdminOverrideSubject.SEASON:
-      return where.sportLeagueSeason.name;
-    case AdminOverrideSubject.SEASON_SLOT:
-      return `${where.sportLeagueSeason.name}, ${where.seasonSlot.name ?? enumLabel('SlotKind', where.seasonSlot.slotKind)}${where.seasonSlot.weekNumber === null ? '' : ` ${String(where.seasonSlot.weekNumber)}`}`;
-    default:
-      return eventNameLabel(where.sportEvent);
+  if (where.subject === AdminOverrideSubject.SEASON) return where.sportLeagueSeason.name;
+  if (where.subject === AdminOverrideSubject.SEASON_SLOT) {
+    return `${where.sportLeagueSeason.name}, ${where.seasonSlot.name ?? enumLabel('SlotKind', where.seasonSlot.slotKind)}${where.seasonSlot.weekNumber === null ? '' : ` ${String(where.seasonSlot.weekNumber)}`}`;
   }
+  return eventNameLabel(where.sportEvent);
 }
