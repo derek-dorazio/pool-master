@@ -6,7 +6,7 @@
  * matches); a slot's dates come from its Games once the sync matches them.
  */
 import { compareSlotDefinitions } from './sport-league-structure';
-import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type LeaguePhase, type SeasonCompetitionStatus, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
+import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
 export interface SportLeagueSeasonProviderMapping {
@@ -322,4 +322,32 @@ export function eventDatesFromSlots(
   const ends = slots.map((slot) => slot.endsAt?.getTime() ?? null);
   const endDate = ends.includes(null) ? null : new Date(Math.max(...ends.filter((end): end is number => end !== null)));
   return { startDate: new Date(Math.min(...starts)), endDate };
+}
+
+/** The event covering one or more of a Season's slots, as its own row gives it (#3409). */
+export interface SeasonSlotEvent {
+  id: string;
+  name: EventName;
+  status: SportEventStatus;
+  /** Its latest automatic release check's outcome: why a draft is still held, or that it released; null until the first check, and after a release by hand. */
+  autoReleaseOutcome: AutoReleaseCheckOutcome | null;
+}
+
+/** A covering event with its counts, as the Season list sends it (#3409). */
+export interface SeasonSlotEventWithCounts extends SeasonSlotEvent {
+  /** Contests run on it, across every league: the event owner's count. */
+  contestCount: number;
+  /** Its findings that need a root admin's action now: the Findings count's rule, by event. */
+  openFindingCount: number;
+}
+
+/**
+ * A league's Seasons as the Season list sends them (#3409): the Seasons, the event covering each
+ * slot with its counts (by event id, so an event across several slots is one entry), and each
+ * slot's findings needing action (by slot id, a slot with none left out).
+ */
+export interface SportLeagueSeasonList {
+  seasons: SportLeagueSeasonDetail[];
+  events: ReadonlyMap<string, SeasonSlotEventWithCounts>;
+  openFindingsBySlot: ReadonlyMap<string, number>;
 }

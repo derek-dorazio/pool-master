@@ -33313,6 +33313,91 @@
         "additionalProperties": false,
         "description": "What an action on an override did."
       },
+      "SeasonSlotEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weekName": {
+            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "league": {
+                "type": "string",
+                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+              },
+              "weekNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The week's number in its phase, from 1."
+              }
+            },
+            "required": [
+              "league",
+              "weekNumber"
+            ],
+            "additionalProperties": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "SCHEDULED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "CANCELLED"
+            ]
+          },
+          "autoReleaseOutcome": {
+            "description": "Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "RELEASED",
+              "HELD",
+              null
+            ]
+          },
+          "contestCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)"
+          },
+          "openFindingCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "weekName",
+          "status",
+          "autoReleaseOutcome",
+          "contestCount",
+          "openFindingCount"
+        ],
+        "additionalProperties": false,
+        "description": "The event covering a Season slot (#3409). An event across several slots is sent on each of them, alike, so a screen draws it once down those rows by its id."
+      },
       "SportDto": {
         "type": "object",
         "properties": {
@@ -41823,6 +41908,100 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "description": "How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats."
+          },
+          "event": {
+            "description": "The event covering it (#3409), the same event as sportEventId; null while it is free.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "DRAFT",
+                  "SCHEDULED",
+                  "IN_PROGRESS",
+                  "COMPLETED",
+                  "CANCELLED"
+                ]
+              },
+              "autoReleaseOutcome": {
+                "description": "Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "RELEASED",
+                  "HELD",
+                  null
+                ]
+              },
+              "contestCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)"
+              },
+              "openFindingCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "weekName",
+              "status",
+              "autoReleaseOutcome",
+              "contestCount",
+              "openFindingCount"
+            ],
+            "additionalProperties": false
+          },
+          "openFindingCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)"
           }
         },
         "required": [
@@ -41848,7 +42027,9 @@
           "placedByWindow",
           "placedByConfirmedGames",
           "needsDates",
-          "bracketSeatCount"
+          "bracketSeatCount",
+          "event",
+          "openFindingCount"
         ],
         "additionalProperties": false,
         "description": "One slot of one Season, as its Season lists it."
@@ -42569,6 +42750,100 @@
                   "minimum": 0,
                   "maximum": 9007199254740991,
                   "description": "How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats."
+                },
+                "event": {
+                  "description": "The event covering it (#3409), the same event as sportEventId; null while it is free.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "DRAFT",
+                        "SCHEDULED",
+                        "IN_PROGRESS",
+                        "COMPLETED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "autoReleaseOutcome": {
+                      "description": "Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "RELEASED",
+                        "HELD",
+                        null
+                      ]
+                    },
+                    "contestCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)"
+                    },
+                    "openFindingCount": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "weekName",
+                    "status",
+                    "autoReleaseOutcome",
+                    "contestCount",
+                    "openFindingCount"
+                  ],
+                  "additionalProperties": false
+                },
+                "openFindingCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)"
                 }
               },
               "required": [
@@ -42594,7 +42869,9 @@
                 "placedByWindow",
                 "placedByConfirmedGames",
                 "needsDates",
-                "bracketSeatCount"
+                "bracketSeatCount",
+                "event",
+                "openFindingCount"
               ],
               "additionalProperties": false,
               "description": "One slot of one Season, as its Season lists it."
@@ -42886,6 +43163,100 @@
                         "minimum": 0,
                         "maximum": 9007199254740991,
                         "description": "How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats."
+                      },
+                      "event": {
+                        "description": "The event covering it (#3409), the same event as sportEventId; null while it is free.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "weekName": {
+                            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "league": {
+                                "type": "string",
+                                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                              },
+                              "weekNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The week's number in its phase, from 1."
+                              }
+                            },
+                            "required": [
+                              "league",
+                              "weekNumber"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "DRAFT",
+                              "SCHEDULED",
+                              "IN_PROGRESS",
+                              "COMPLETED",
+                              "CANCELLED"
+                            ]
+                          },
+                          "autoReleaseOutcome": {
+                            "description": "Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "RELEASED",
+                              "HELD",
+                              null
+                            ]
+                          },
+                          "contestCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)"
+                          },
+                          "openFindingCount": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "weekName",
+                          "status",
+                          "autoReleaseOutcome",
+                          "contestCount",
+                          "openFindingCount"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "openFindingCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)"
                       }
                     },
                     "required": [
@@ -42911,7 +43282,9 @@
                       "placedByWindow",
                       "placedByConfirmedGames",
                       "needsDates",
-                      "bracketSeatCount"
+                      "bracketSeatCount",
+                      "event",
+                      "openFindingCount"
                     ],
                     "additionalProperties": false,
                     "description": "One slot of one Season, as its Season lists it."
@@ -43292,6 +43665,100 @@
                               "minimum": 0,
                               "maximum": 9007199254740991,
                               "description": "How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats."
+                            },
+                            "event": {
+                              "description": "The event covering it (#3409), the same event as sportEventId; null while it is free.",
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "name": {
+                                  "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "weekName": {
+                                  "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "league": {
+                                      "type": "string",
+                                      "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                                    },
+                                    "weekNumber": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991,
+                                      "description": "The week's number in its phase, from 1."
+                                    }
+                                  },
+                                  "required": [
+                                    "league",
+                                    "weekNumber"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DRAFT",
+                                    "SCHEDULED",
+                                    "IN_PROGRESS",
+                                    "COMPLETED",
+                                    "CANCELLED"
+                                  ]
+                                },
+                                "autoReleaseOutcome": {
+                                  "description": "Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "enum": [
+                                    "RELEASED",
+                                    "HELD",
+                                    null
+                                  ]
+                                },
+                                "contestCount": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)"
+                                },
+                                "openFindingCount": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "weekName",
+                                "status",
+                                "autoReleaseOutcome",
+                                "contestCount",
+                                "openFindingCount"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "openFindingCount": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)"
                             }
                           },
                           "required": [
@@ -43317,7 +43784,9 @@
                             "placedByWindow",
                             "placedByConfirmedGames",
                             "needsDates",
-                            "bracketSeatCount"
+                            "bracketSeatCount",
+                            "event",
+                            "openFindingCount"
                           ],
                           "additionalProperties": false,
                           "description": "One slot of one Season, as its Season lists it."
@@ -43726,6 +44195,100 @@
                                     "minimum": 0,
                                     "maximum": 9007199254740991,
                                     "description": "How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats."
+                                  },
+                                  "event": {
+                                    "description": "The event covering it (#3409), the same event as sportEventId; null while it is free.",
+                                    "type": [
+                                      "object",
+                                      "null"
+                                    ],
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "format": "uuid"
+                                      },
+                                      "name": {
+                                        "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "weekName": {
+                                        "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                                        "type": [
+                                          "object",
+                                          "null"
+                                        ],
+                                        "properties": {
+                                          "league": {
+                                            "type": "string",
+                                            "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                                          },
+                                          "weekNumber": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 9007199254740991,
+                                            "description": "The week's number in its phase, from 1."
+                                          }
+                                        },
+                                        "required": [
+                                          "league",
+                                          "weekNumber"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "status": {
+                                        "type": "string",
+                                        "enum": [
+                                          "DRAFT",
+                                          "SCHEDULED",
+                                          "IN_PROGRESS",
+                                          "COMPLETED",
+                                          "CANCELLED"
+                                        ]
+                                      },
+                                      "autoReleaseOutcome": {
+                                        "description": "Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.",
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ],
+                                        "enum": [
+                                          "RELEASED",
+                                          "HELD",
+                                          null
+                                        ]
+                                      },
+                                      "contestCount": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "description": "Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)"
+                                      },
+                                      "openFindingCount": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 9007199254740991,
+                                        "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "name",
+                                      "weekName",
+                                      "status",
+                                      "autoReleaseOutcome",
+                                      "contestCount",
+                                      "openFindingCount"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  "openFindingCount": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)"
                                   }
                                 },
                                 "required": [
@@ -43751,7 +44314,9 @@
                                   "placedByWindow",
                                   "placedByConfirmedGames",
                                   "needsDates",
-                                  "bracketSeatCount"
+                                  "bracketSeatCount",
+                                  "event",
+                                  "openFindingCount"
                                 ],
                                 "additionalProperties": false,
                                 "description": "One slot of one Season, as its Season lists it."

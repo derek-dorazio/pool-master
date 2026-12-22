@@ -657,6 +657,16 @@ const SportLeagueSeasonSlotResponseSchema = z.object({
 }).describe('One Season slot.');
 export type SportLeagueSeasonSlotResponse = z.infer<typeof SportLeagueSeasonSlotResponseSchema>;
 
+const SeasonSlotEventDtoSchema = registerSchema('SeasonSlotEvent', z.object({
+  id: z.uuid(),
+  ...EVENT_NAME_FIELDS,
+  status: z.enum(SportEventStatus),
+  autoReleaseOutcome: z.enum(AutoReleaseCheckOutcome).nullable().describe('Its latest automatic release check\'s outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin\'s release by hand.'),
+  contestCount: z.number().int().min(0).describe('Contests run on it, across every league. (Admin-only: operational detail no member surface reads.)'),
+  openFindingCount: z.number().int().min(0).describe('Its findings that need a root admin\'s action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.)'),
+}).describe('The event covering a Season slot (#3409). An event across several slots is sent on each of them, alike, so a screen draws it once down those rows by its id.'));
+export type SeasonSlotEventDto = z.infer<typeof SeasonSlotEventDtoSchema>;
+
 const SportLeagueSeasonCompetitionSlotDtoSchema = SportLeagueSeasonSlotDtoSchema.extend({
   sportEventId: z.uuid().nullable().describe('The event covering it; null while it is free, as a test slot is before its test event is made on it.'),
   takesTestEvent: z.boolean().describe('Whether a test event can be made on it now (createEvent): a free test slot of its league\'s current Season whose lock has not passed (#3078).'),
@@ -664,6 +674,8 @@ const SportLeagueSeasonCompetitionSlotDtoSchema = SportLeagueSeasonSlotDtoSchema
   placedByConfirmedGames: z.boolean().describe('Whether the league\'s selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).'),
   needsDates: z.boolean().describe('Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).'),
   bracketSeatCount: z.number().int().min(0).describe('How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.'),
+  event: SeasonSlotEventDtoSchema.nullable().describe('The event covering it (#3409), the same event as sportEventId; null while it is free.'),
+  openFindingCount: z.number().int().min(0).describe('Its findings that need a root admin\'s action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.)'),
 }).describe('One slot of one Season, as its Season lists it.');
 export type SportLeagueSeasonCompetitionSlotDto = z.infer<typeof SportLeagueSeasonCompetitionSlotDtoSchema>;
 

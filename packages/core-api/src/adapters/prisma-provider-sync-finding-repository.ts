@@ -6,6 +6,7 @@ import { testSlotName } from '@poolmaster/shared/display-strings';
 import { Prisma } from '@prisma/client';
 import type {
   ProviderSyncFindingLeagueCount,
+  ProviderSyncFindingSubjectCounts,
   ProviderSyncFindingLeagueValues,
   ProviderSyncFindingMovedSubject,
   ProviderSyncFindingRepository,
@@ -120,6 +121,21 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
       orderBy: { sportLeagueId: 'asc' },
     });
     return groups.map((group) => ({ sportLeagueId: group.sportLeagueId, count: group._count._all }));
+  }
+
+  async countOpenOfSeveritiesBySubject(sportLeagueId: string, severities: readonly ProviderSyncFindingSeverity[]): Promise<ProviderSyncFindingSubjectCounts> {
+    const groups = await this.prisma.providerSyncFinding.groupBy({
+      by: ['seasonSlotId', 'sportEventId'],
+      where: { sportLeagueId, status: ProviderSyncFindingStatus.OPEN, severity: { in: [...severities] }, OR: [{ seasonSlotId: { not: null } }, { sportEventId: { not: null } }] },
+      _count: { _all: true },
+    });
+    const bySeasonSlot = new Map<string, number>();
+    const bySportEvent = new Map<string, number>();
+    for (const group of groups) {
+      if (group.seasonSlotId !== null) bySeasonSlot.set(group.seasonSlotId, (bySeasonSlot.get(group.seasonSlotId) ?? 0) + group._count._all);
+      if (group.sportEventId !== null) bySportEvent.set(group.sportEventId, (bySportEvent.get(group.sportEventId) ?? 0) + group._count._all);
+    }
+    return { bySeasonSlot, bySportEvent };
   }
 
   async resolveOpenOfEvent(question: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string }, resolvedAt: Date): Promise<number> {

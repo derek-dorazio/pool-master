@@ -10142,6 +10142,28 @@ export const zAdminOverrideActionResponse = z.object({
 });
 
 /**
+ * The event covering a Season slot (#3409). An event across several slots is sent on each of them, alike, so a screen draws it once down those rows by its id.
+ */
+export const zSeasonSlotEvent = z.object({
+    id: z.uuid(),
+    name: z.string().nullable(),
+    weekName: z.object({
+        league: z.string(),
+        weekNumber: z.int().gte(1).lte(9007199254740991)
+    }).nullable(),
+    status: z.enum([
+        'DRAFT',
+        'SCHEDULED',
+        'IN_PROGRESS',
+        'COMPLETED',
+        'CANCELLED'
+    ]),
+    autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
+    contestCount: z.int().gte(0).lte(9007199254740991),
+    openFindingCount: z.int().gte(0).lte(9007199254740991)
+});
+
+/**
  * A sport the platform runs contests on.
  */
 export const zSportDto = z.object({
@@ -12407,7 +12429,26 @@ export const zSportLeagueSeasonCompetitionSlotDto = z.object({
     placedByWindow: z.boolean(),
     placedByConfirmedGames: z.boolean(),
     needsDates: z.boolean(),
-    bracketSeatCount: z.int().gte(0).lte(9007199254740991)
+    bracketSeatCount: z.int().gte(0).lte(9007199254740991),
+    event: z.object({
+        id: z.uuid(),
+        name: z.string().nullable(),
+        weekName: z.object({
+            league: z.string(),
+            weekNumber: z.int().gte(1).lte(9007199254740991)
+        }).nullable(),
+        status: z.enum([
+            'DRAFT',
+            'SCHEDULED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED'
+        ]),
+        autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
+        contestCount: z.int().gte(0).lte(9007199254740991),
+        openFindingCount: z.int().gte(0).lte(9007199254740991)
+    }).nullable(),
+    openFindingCount: z.int().gte(0).lte(9007199254740991)
 });
 
 /**
@@ -12612,7 +12653,26 @@ export const zSportLeagueSeasonCompetitionDto = z.object({
         placedByWindow: z.boolean(),
         placedByConfirmedGames: z.boolean(),
         needsDates: z.boolean(),
-        bracketSeatCount: z.int().gte(0).lte(9007199254740991)
+        bracketSeatCount: z.int().gte(0).lte(9007199254740991),
+        event: z.object({
+            id: z.uuid(),
+            name: z.string().nullable(),
+            weekName: z.object({
+                league: z.string(),
+                weekNumber: z.int().gte(1).lte(9007199254740991)
+            }).nullable(),
+            status: z.enum([
+                'DRAFT',
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED'
+            ]),
+            autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
+            contestCount: z.int().gte(0).lte(9007199254740991),
+            openFindingCount: z.int().gte(0).lte(9007199254740991)
+        }).nullable(),
+        openFindingCount: z.int().gte(0).lte(9007199254740991)
     })),
     slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
 });
@@ -12697,7 +12757,26 @@ export const zSportLeagueSeasonPhaseDto = z.object({
             placedByWindow: z.boolean(),
             placedByConfirmedGames: z.boolean(),
             needsDates: z.boolean(),
-            bracketSeatCount: z.int().gte(0).lte(9007199254740991)
+            bracketSeatCount: z.int().gte(0).lte(9007199254740991),
+            event: z.object({
+                id: z.uuid(),
+                name: z.string().nullable(),
+                weekName: z.object({
+                    league: z.string(),
+                    weekNumber: z.int().gte(1).lte(9007199254740991)
+                }).nullable(),
+                status: z.enum([
+                    'DRAFT',
+                    'SCHEDULED',
+                    'IN_PROGRESS',
+                    'COMPLETED',
+                    'CANCELLED'
+                ]),
+                autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
+                contestCount: z.int().gte(0).lte(9007199254740991),
+                openFindingCount: z.int().gte(0).lte(9007199254740991)
+            }).nullable(),
+            openFindingCount: z.int().gte(0).lte(9007199254740991)
         })),
         slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
     }))
@@ -12798,7 +12877,26 @@ export const zSportLeagueSeasonDto = z.object({
                 placedByWindow: z.boolean(),
                 placedByConfirmedGames: z.boolean(),
                 needsDates: z.boolean(),
-                bracketSeatCount: z.int().gte(0).lte(9007199254740991)
+                bracketSeatCount: z.int().gte(0).lte(9007199254740991),
+                event: z.object({
+                    id: z.uuid(),
+                    name: z.string().nullable(),
+                    weekName: z.object({
+                        league: z.string(),
+                        weekNumber: z.int().gte(1).lte(9007199254740991)
+                    }).nullable(),
+                    status: z.enum([
+                        'DRAFT',
+                        'SCHEDULED',
+                        'IN_PROGRESS',
+                        'COMPLETED',
+                        'CANCELLED'
+                    ]),
+                    autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
+                    contestCount: z.int().gte(0).lte(9007199254740991),
+                    openFindingCount: z.int().gte(0).lte(9007199254740991)
+                }).nullable(),
+                openFindingCount: z.int().gte(0).lte(9007199254740991)
             })),
             slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
         }))
@@ -12902,7 +13000,26 @@ export const zSportLeagueSeasonListResponse = z.object({
                     placedByWindow: z.boolean(),
                     placedByConfirmedGames: z.boolean(),
                     needsDates: z.boolean(),
-                    bracketSeatCount: z.int().gte(0).lte(9007199254740991)
+                    bracketSeatCount: z.int().gte(0).lte(9007199254740991),
+                    event: z.object({
+                        id: z.uuid(),
+                        name: z.string().nullable(),
+                        weekName: z.object({
+                            league: z.string(),
+                            weekNumber: z.int().gte(1).lte(9007199254740991)
+                        }).nullable(),
+                        status: z.enum([
+                            'DRAFT',
+                            'SCHEDULED',
+                            'IN_PROGRESS',
+                            'COMPLETED',
+                            'CANCELLED'
+                        ]),
+                        autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
+                        contestCount: z.int().gte(0).lte(9007199254740991),
+                        openFindingCount: z.int().gte(0).lte(9007199254740991)
+                    }).nullable(),
+                    openFindingCount: z.int().gte(0).lte(9007199254740991)
                 })),
                 slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
             }))

@@ -125,10 +125,10 @@ export function buildSportLeagueHandlers(
     },
 
     listSeasons: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
-      const seasons = await page.listSeasons(request.params.sportLeagueId);
-      if (seasons === null) return notFound(reply, request.params.sportLeagueId);
+      const list = await page.listSeasons(request.params.sportLeagueId);
+      if (list === null) return notFound(reply, request.params.sportLeagueId);
       const at = now();
-      return { seasons: seasons.map((season) => mapSportLeagueSeasonToDto(season, at)) } satisfies SportLeagueSeasonListResponse;
+      return { seasons: list.seasons.map((season) => mapSportLeagueSeasonToDto(season, at, list)) } satisfies SportLeagueSeasonListResponse;
     },
 
     getNextSeasonProposal: async (request: FastifyRequest<SportLeagueParams>): Promise<NextSportLeagueSeasonProposalResponse> => {

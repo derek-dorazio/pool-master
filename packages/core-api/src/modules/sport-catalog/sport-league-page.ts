@@ -7,6 +7,7 @@ import type { Clock } from '../../core/clock';
 import type {
   SportEventPageFacts,
   SportEventPlayerFieldRow,
+  SportEventRepository,
   SportLeagueEventFacts,
   SportLeaguePageEvent,
   SportLeaguePageLeague,
@@ -36,7 +37,7 @@ import {
   type SportEventOverview,
   type SportLeagueEventOverview,
   type SportLeagueParticipantOverview,
-  type SportLeagueSeasonDetail,
+  type SportLeagueSeasonList,
   type SportLeagueConference,
   type SportLeaguePosition,
   type SportLeagueStructure,
@@ -47,6 +48,7 @@ import {
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncOffReasonOf } from './sport-league-overview';
 import type { ProviderWebhookSwitch } from '../ingestion/provider-webhook-switch';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderDocumentScopes } from '../ingestion/provider-document-scope';
 
 
@@ -61,6 +63,10 @@ export interface SportLeaguePageServiceDeps {
   now: Clock;
   /** The document downloads a row whose sync takes loaded documents offers (#3283). */
   documentDownloads: Pick<ProviderDocumentScopes, 'downloadsOf'>;
+  /** Each covering event's contest count, from the event owner (#3409). */
+  sportEvents: Pick<SportEventRepository, 'countContests'>;
+  /** Each slot's and event's findings needing action, by the Findings count's rule (#3409). */
+  findings: Pick<ProviderSyncFindingService, 'countNeedingActionBySubject'>;
 }
 
 export class SportLeaguePageService {
@@ -130,9 +136,24 @@ export class SportLeaguePageService {
    * The league's Seasons with their provider ids, phases and slots (#2003), latest first, each in
    * play order. Null when the league does not exist.
    */
-  async listSeasons(sportLeagueId: string): Promise<SportLeagueSeasonDetail[] | null> {
+  async listSeasons(sportLeagueId: string): Promise<SportLeagueSeasonList | null> {
     const seasons = await this.deps.reader.readSeasons(sportLeagueId);
-    return seasons === null ? null : orderSportLeagueSeasons(seasons);
+    if (seasons === null) return null;
+    const eventIds = [...new Set(seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots.flatMap((slot) => (slot.sportEventId === null ? [] : [slot.sportEventId]))))))];
+    const [events, contestCounts, findings] = await Promise.all([
+      this.deps.reader.readSlotEvents(eventIds),
+      eventIds.length === 0 ? new Map<string, number>() : this.deps.sportEvents.countContests(eventIds),
+      this.deps.findings.countNeedingActionBySubject(sportLeagueId),
+    ]);
+    return {
+      seasons: orderSportLeagueSeasons(seasons),
+      events: new Map(events.map((event) => [event.id, {
+        ...event,
+        contestCount: contestCounts.get(event.id) ?? 0,
+        openFindingCount: findings.bySportEvent.get(event.id) ?? 0,
+      }])),
+      openFindingsBySlot: findings.bySeasonSlot,
+    };
   }
 
   /**

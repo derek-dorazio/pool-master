@@ -1094,7 +1094,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     contestConfigTemplateService: new ContestConfigTemplateService(adapters.contestConfigTemplates, adapters.clutchCardOfferings, adapters.pollRanks, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
-  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhooks: providerWebhooks });
+  const sportLeaguePageService = buildSportLeaguePageService(adapters, { now, webhooks: providerWebhooks, findings: syncFindings });
   app.register(eventsModule, {
     prefix: '/api/v1/events',
     ingestionService,

@@ -426,7 +426,7 @@ export function integrationEventsModuleServices(
   const adapters = integrationAdapters(prisma);
   return {
     sportEventServices: wiring.sportEventServices ?? integrationSportEventServices(prisma),
-    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks }),
+    sportLeaguePageService: buildSportLeaguePageService(adapters, { now: () => new Date(), webhooks: wiring.webhooks, findings: integrationSyncFindings(prisma) }),
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, { seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues, wiring.providerRegistry), findingViews: integrationSyncFindings(prisma) }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, { derivations: integrationEventDerivations(prisma, { domainEvents: wiring.domainEvents }) }),
   };

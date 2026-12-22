@@ -15217,6 +15217,31 @@ export interface components {
                 dueAt: string;
             } | null;
         };
+        /** @description The event covering a Season slot (#3409). An event across several slots is sent on each of them, alike, so a screen draws it once down those rows by its id. */
+        SeasonSlotEvent: {
+            /** Format: uuid */
+            id: string;
+            /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+            name: string | null;
+            /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+            weekName: {
+                /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                league: string;
+                /** @description The week's number in its phase, from 1. */
+                weekNumber: number;
+            } | null;
+            /** @enum {string} */
+            status: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+            /**
+             * @description Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+             * @enum {string|null}
+             */
+            autoReleaseOutcome: "RELEASED" | "HELD" | null;
+            /** @description Contests run on it, across every league. (Admin-only: operational detail no member surface reads.) */
+            contestCount: number;
+            /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.) */
+            openFindingCount: number;
+        };
         /** @description A sport the platform runs contests on. */
         SportDto: {
             /**
@@ -18270,6 +18295,33 @@ export interface components {
             needsDates: boolean;
             /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
             bracketSeatCount: number;
+            /** @description The event covering it (#3409), the same event as sportEventId; null while it is free. */
+            event: {
+                /** Format: uuid */
+                id: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+                /** @enum {string} */
+                status: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                /**
+                 * @description Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                 * @enum {string|null}
+                 */
+                autoReleaseOutcome: "RELEASED" | "HELD" | null;
+                /** @description Contests run on it, across every league. (Admin-only: operational detail no member surface reads.) */
+                contestCount: number;
+                /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.) */
+                openFindingCount: number;
+            } | null;
+            /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.) */
+            openFindingCount: number;
         };
         /** @description A labelled test slot for the league's current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season. */
         CreateTestSlotRequest: {
@@ -18561,6 +18613,33 @@ export interface components {
                 needsDates: boolean;
                 /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
                 bracketSeatCount: number;
+                /** @description The event covering it (#3409), the same event as sportEventId; null while it is free. */
+                event: {
+                    /** Format: uuid */
+                    id: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                    /** @enum {string} */
+                    status: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                    /**
+                     * @description Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                     * @enum {string|null}
+                     */
+                    autoReleaseOutcome: "RELEASED" | "HELD" | null;
+                    /** @description Contests run on it, across every league. (Admin-only: operational detail no member surface reads.) */
+                    contestCount: number;
+                    /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.) */
+                    openFindingCount: number;
+                } | null;
+                /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.) */
+                openFindingCount: number;
             }[];
             /** @description How many of its slots need dates (needsDates). */
             slotsNeedingDates: number;
@@ -18683,6 +18762,33 @@ export interface components {
                     needsDates: boolean;
                     /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
                     bracketSeatCount: number;
+                    /** @description The event covering it (#3409), the same event as sportEventId; null while it is free. */
+                    event: {
+                        /** Format: uuid */
+                        id: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
+                        /** @enum {string} */
+                        status: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                        /**
+                         * @description Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                         * @enum {string|null}
+                         */
+                        autoReleaseOutcome: "RELEASED" | "HELD" | null;
+                        /** @description Contests run on it, across every league. (Admin-only: operational detail no member surface reads.) */
+                        contestCount: number;
+                        /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.) */
+                        openFindingCount: number;
+                    } | null;
+                    /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.) */
+                    openFindingCount: number;
                 }[];
                 /** @description How many of its slots need dates (needsDates). */
                 slotsNeedingDates: number;
@@ -18843,6 +18949,33 @@ export interface components {
                         needsDates: boolean;
                         /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
                         bracketSeatCount: number;
+                        /** @description The event covering it (#3409), the same event as sportEventId; null while it is free. */
+                        event: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                            name: string | null;
+                            /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                            weekName: {
+                                /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                                league: string;
+                                /** @description The week's number in its phase, from 1. */
+                                weekNumber: number;
+                            } | null;
+                            /** @enum {string} */
+                            status: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                            /**
+                             * @description Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                             * @enum {string|null}
+                             */
+                            autoReleaseOutcome: "RELEASED" | "HELD" | null;
+                            /** @description Contests run on it, across every league. (Admin-only: operational detail no member surface reads.) */
+                            contestCount: number;
+                            /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.) */
+                            openFindingCount: number;
+                        } | null;
+                        /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.) */
+                        openFindingCount: number;
                     }[];
                     /** @description How many of its slots need dates (needsDates). */
                     slotsNeedingDates: number;
@@ -19008,6 +19141,33 @@ export interface components {
                             needsDates: boolean;
                             /** @description How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats. */
                             bracketSeatCount: number;
+                            /** @description The event covering it (#3409), the same event as sportEventId; null while it is free. */
+                            event: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                                name: string | null;
+                                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                                weekName: {
+                                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                                    league: string;
+                                    /** @description The week's number in its phase, from 1. */
+                                    weekNumber: number;
+                                } | null;
+                                /** @enum {string} */
+                                status: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
+                                /**
+                                 * @description Its latest automatic release check's outcome: HELD while the release job holds a draft (its event page says why), RELEASED once that job released it; null before the first check and after a root admin's release by hand.
+                                 * @enum {string|null}
+                                 */
+                                autoReleaseOutcome: "RELEASED" | "HELD" | null;
+                                /** @description Contests run on it, across every league. (Admin-only: operational detail no member surface reads.) */
+                                contestCount: number;
+                                /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings). (Admin-only: operational detail no member surface reads.) */
+                                openFindingCount: number;
+                            } | null;
+                            /** @description Its findings that need a root admin's action now, by the rule of the Findings count (countProviderSyncFindings) (#3409); 0 when none. (Admin-only: operational detail no member surface reads.) */
+                            openFindingCount: number;
                         }[];
                         /** @description How many of its slots need dates (needsDates). */
                         slotsNeedingDates: number;

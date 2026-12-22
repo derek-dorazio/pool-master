@@ -19,6 +19,8 @@ import {
   type SportLeagueParticipantOverview,
   type SportLeagueProviderMapping,
   type SportLeagueSeasonDetail,
+  type SportLeagueSeasonList,
+  type SeasonSlotEventWithCounts,
   type SportLeagueSeasonSlot,
   type SportLeagueConference,
   type SportLeaguePosition,
@@ -54,6 +56,7 @@ import type {
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
   SyncProviderChangeDto,
+  SeasonSlotEventDto,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { toAdminOverrideNamedWhereDto } from './admin-overrides.mapper';
 import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
@@ -363,8 +366,12 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
   };
 }
 
-/** One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the domain gave them; whether a slot takes a test event as of `now`. */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date): SportLeagueSeasonDto {
+/**
+ * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
+ * domain gave them; whether a slot takes a test event as of `now`; each slot's covering event and
+ * findings count from the Season list's `counts` (#3409).
+ */
+export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: Date, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
       const slots = competition.slots.map((slot) => ({
@@ -376,6 +383,8 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: 
         // The one rule (#1924), for the Seasons the sync reads.
         needsDates: season.readBySync && slotNeedsDates(slot),
         bracketSeatCount: slot.bracketSeatCount,
+        event: slot.sportEventId === null ? null : toSeasonSlotEventDto(coveringEvent(counts.events, slot.sportEventId)),
+        openFindingCount: counts.openFindingsBySlot.get(slot.id) ?? 0,
       }));
       return {
         id: competition.id,
@@ -460,5 +469,24 @@ export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProv
     overrides: change.overrides.map(({ adminOverrideId, fact, where, sportEventName, outcome, newProviderValue }) => ({
       adminOverrideId, fact, where: toAdminOverrideNamedWhereDto(where, sportEventName), outcome, newProviderValue,
     })),
+  };
+}
+
+/** The covering event a Season list read for `sportEventId`; a slot names only an event that exists. */
+function coveringEvent(events: SportLeagueSeasonList['events'], sportEventId: string): SeasonSlotEventWithCounts {
+  const event = events.get(sportEventId);
+  if (event === undefined) throw new Error(`Sport event ${sportEventId} covers a slot but was not among the Season list's events.`);
+  return event;
+}
+
+function toSeasonSlotEventDto(event: SeasonSlotEventWithCounts): SeasonSlotEventDto {
+  return {
+    id: event.id,
+    name: event.name.name,
+    weekName: event.name.weekName,
+    status: event.status,
+    autoReleaseOutcome: event.autoReleaseOutcome,
+    contestCount: event.contestCount,
+    openFindingCount: event.openFindingCount,
   };
 }

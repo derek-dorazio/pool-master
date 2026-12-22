@@ -269,7 +269,7 @@ describe('sport league handlers', () => {
     id: 'sl1', sport: Sport.GOLF, isActive: true, timeZone: 'UTC', syncProviders: pageSyncProviders({ providerId: 'provider-1', providerLeagueId: 'provider-league-1', name: 'BALLDONTLIE', startsOnLoad: false, namesOurKeys: false, loadExpectations: [] }), autoReleaseDaysBeforeStart: null, tierSources: [FieldOrderBasis.ODDS],
   };
   const known = <T>(sportLeagueId: string, facts: T) => Promise.resolve(sportLeagueId === 'sl1' ? facts : null);
-  const page = new SportLeaguePageService({ documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),
+  const page = new SportLeaguePageService({ ...noSeasonListCounts(), documentDownloads: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => new Date(),
     reader: {
       readSyncFacts: (sportLeagueId) => known(sportLeagueId, { league: pageLeague, latestRuns: [], syncsRoster: false, readsBoxScores: false }),
       readEventPageFacts: () => Promise.resolve(null),
@@ -284,6 +284,7 @@ describe('sport league handlers', () => {
         providerCodes: [{ providerCode: 'AFC', provider: ProviderCode.BALLDONTLIE, providerLeagueCode: 'nfl', providerLeagueName: 'NFL' }],
         divisions: [{ id: 'div1', code: 'EAST', name: 'AFC East', description: 'A division of the AFC.', displayOrder: 1, providerCodes: [] }],
       }]),
+      readSlotEvents: () => Promise.resolve([]),
       readSeasons: (sportLeagueId) => known(sportLeagueId, [{
         id: 'season-2026', sportLeagueId: 'sl1', name: '2026', championshipYear: 2026, startsAt: AT, endsAt: new Date('2026-12-31T23:59:59.999Z'),
         isCurrent: true, readBySync: true, providerMappings: [], phases: [],
@@ -480,3 +481,11 @@ describe('sport league handlers', () => {
     expect(seasonAdmin.addProviderSeasonId).toHaveBeenCalledWith('sl1', 's1', body, 'admin-1');
   });
 });
+
+/** A Season list's counts with nothing to count: no contests, no findings (#3409). */
+function noSeasonListCounts() {
+  return {
+    sportEvents: { countContests: async (ids: readonly string[]) => new Map(ids.map((id) => [id, 0])) },
+    findings: { countNeedingActionBySubject: async () => ({ bySeasonSlot: new Map<string, number>(), bySportEvent: new Map<string, number>() }) },
+  };
+}

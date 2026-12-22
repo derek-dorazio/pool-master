@@ -28,6 +28,7 @@ import type {
   SportLeaguePositionProviderCode,
   SportLeagueSeasonCompetitionSlot,
   SportLeagueSeasonDetail,
+  SeasonSlotEvent,
   SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider
 } from '@poolmaster/shared/domain';
 import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
@@ -159,6 +160,17 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         .filter((competition) => competition.sportLeaguePhaseId === phase.id)
         .map(({ sportLeaguePhaseId: _phaseId, ...competition }) => ({ ...competition, slots: slotsByCompetition.get(competition.id) ?? [] })),
     }));
+  }
+
+  async readSlotEvents(sportEventIds: readonly string[]): Promise<SeasonSlotEvent[]> {
+    if (sportEventIds.length === 0) return [];
+    const events = await this.prisma.sportEvent.findMany({
+      where: { id: { in: [...sportEventIds] } },
+      select: { id: true, name: true, status: true, autoReleaseOutcome: true },
+      orderBy: { id: 'asc' },
+    });
+    const names = await eventNamesOf(this.prisma, events);
+    return events.map((event) => ({ id: event.id, name: eventNameIn(names, event.id), status: event.status, autoReleaseOutcome: event.autoReleaseOutcome }));
   }
 
   async readSeasons(sportLeagueId: string): Promise<SportLeagueSeasonDetail[] | null> {
