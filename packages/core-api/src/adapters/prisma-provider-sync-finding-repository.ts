@@ -581,13 +581,15 @@ async function raiseIn(tx: RepositoryTransactionClient, raises: readonly Provide
     // poolmaster-allow-query-in-loop: only a failed run's raise names its run, one finding per raise
     await tx.providerSyncFinding.update({ where: { id: row.id }, data: { syncRunId: raise.syncRunId } });
   }
-  const reopened = seenAgain.filter(({ row }) => row.status === ProviderSyncFindingStatus.RESOLVED);
-  if (reopened.length > 0) {
-    await tx.providerSyncFinding.updateMany({
-      where: { id: { in: reopened.map(({ row }) => row.id) }, status: ProviderSyncFindingStatus.RESOLVED },
-      data: { status: ProviderSyncFindingStatus.OPEN, statusChangedAt: seenAt, statusChangedByUserId: null, waiveNote: null },
-    });
-  }
+  const resolved = seenAgain.filter(({ row }) => row.status === ProviderSyncFindingStatus.RESOLVED);
+  // Only those the guarded write reopened are answered as opened (#3514 review): one an admin
+  // waived or reopened since the read stays as they left it, and no notice goes out for it.
+  const reopenedIds = resolved.length === 0 ? new Set<string>() : new Set((await tx.providerSyncFinding.updateManyAndReturn({
+    where: { id: { in: resolved.map(({ row }) => row.id) }, status: ProviderSyncFindingStatus.RESOLVED },
+    data: { status: ProviderSyncFindingStatus.OPEN, statusChangedAt: seenAt, statusChangedByUserId: null, waiveNote: null },
+    select: { id: true },
+  })).map(({ id }) => id));
+  const reopened = resolved.filter(({ row }) => reopenedIds.has(row.id));
   return [
     ...created,
     ...reopened.map(({ raise, row }) => ({ id: row.id, kind: raise.kind, severity: raise.severity, sportLeagueId: raise.sportLeagueId })),
