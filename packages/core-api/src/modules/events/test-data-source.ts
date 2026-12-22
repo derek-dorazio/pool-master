@@ -21,11 +21,12 @@ async function isTestEventOf(sportEvents: Pick<SportEventRepository, 'isTestEven
 
 /**
  * Whether a root admin's hand entry on an event must say why (#3510): on every event but a test
- * event, whose writes are its own. The rule `handFactSourceOf` refuses by, read
- * by the routes that offer an entry so a screen never works it out. 404 EVENT_NOT_FOUND for no such event.
+ * event, whose writes are its own. The rule `handFactSourceOf` refuses by, read by the routes that
+ * offer an entry so a screen never works it out. The caller has found the event (by a row on it),
+ * so this reads only whether it covers a test slot, not the event.
  */
-export async function handEntryNeedsNote(sportEvents: Pick<SportEventRepository, 'isTestEvent'>, sportEventId: string): Promise<boolean> {
-  return !(await isTestEventOf(sportEvents, sportEventId));
+export async function handEntryNeedsNote(sportEvents: Pick<SportEventRepository, 'coversTestSlot'>, sportEventId: string): Promise<boolean> {
+  return !(await sportEvents.coversTestSlot(sportEventId));
 }
 
 /**
