@@ -53,7 +53,7 @@ describe('a Premier League matchweek as an event', () => {
       endDate: new Date('2026-11-23T20:00:00.000Z'),
       teams: ['12', '9', '1', '6', '11', '8', '4', '10', '2', '17'],
       providerSlots: [
-        { place: reg(11), startsAt: new Date('2026-11-21T12:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-11-23T20:00:00.000Z') },
+        { place: reg(11), startsAt: new Date('2026-11-21T12:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-11-23T20:00:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME },
       ],
     });
   });

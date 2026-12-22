@@ -65,11 +65,12 @@ function createUserWorld(seed: User[]) {
       rows.set(id, next);
       return { ...next };
     },
-    // The delete removes the account only while it still has a status it may be deleted from (#3048).
-    deleteUserCascade: async (id, whileStatusIn) => {
-      if (!whileStatusIn.includes(expectDefined(rows.get(id)).status)) return false;
+    // The hold answers null once the account has left the statuses it may be deleted from (#3048).
+    holdForDelete: async (id, whileStatusIn) => (whileStatusIn.includes(expectDefined(rows.get(id)).status)
+      ? { leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }
+      : null),
+    deleteUserCascade: async (id) => {
       rows.delete(id);
-      return true;
     },
     /** The root admins' row lock answers the active ones' ids; its ordering is proven against Postgres. */
     lockActiveRootAdmins: async () => [...rows.values()]

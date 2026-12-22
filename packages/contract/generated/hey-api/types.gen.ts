@@ -3426,61 +3426,6 @@ export type ChampionshipResponse = {
 };
 
 /**
- * One year of the league championship, with who won or leads it.
- */
-export type ChampionshipYearDto = {
-    year: number;
-    /**
-     * True once the league's year is closed (#2021).
-     */
-    isOver: boolean;
-    /**
-     * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
-     */
-    leaders: Array<{
-        squadId: string;
-        /**
-         * The squad's current name.
-         */
-        squadName: string;
-        /**
-         * The squad's built-in team icon.
-         */
-        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-    }>;
-};
-
-/**
- * The league championship's years.
- */
-export type ChampionshipYearListResponse = {
-    /**
-     * Every year with a counted contest, newest first; years with none are left out.
-     */
-    years: Array<{
-        year: number;
-        /**
-         * True once the league's year is closed (#2021).
-         */
-        isOver: boolean;
-        /**
-         * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
-         */
-        leaders: Array<{
-            squadId: string;
-            /**
-             * The squad's current name.
-             */
-            squadName: string;
-            /**
-             * The squad's built-in team icon.
-             */
-            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-        }>;
-    }>;
-};
-
-/**
  * A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final.
  */
 export type ChampionshipClosingSlotDto = {
@@ -14977,6 +14922,21 @@ export type SportLeagueOverviewDto = {
      */
     providerName: string | null;
     /**
+     * Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").
+     */
+    syncProviders: Array<{
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
+        /**
+         * The provider's name, so no reader looks it up by code.
+         */
+        providerName: string;
+    }>;
+    /**
+     * True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.
+     */
+    hasOneSyncProvider: boolean;
+    /**
      * On: offered to customers and synced. Off: hidden and not synced.
      */
     isActive: boolean;
@@ -15146,6 +15106,21 @@ export type SportLeagueOverviewListResponse = {
          * That provider's name, so no reader looks it up by id (#1999). Null when none syncs it.
          */
         providerName: string | null;
+        /**
+         * Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").
+         */
+        syncProviders: Array<{
+            kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
+            /**
+             * The provider's name, so no reader looks it up by code.
+             */
+            providerName: string;
+        }>;
+        /**
+         * True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.
+         */
+        hasOneSyncProvider: boolean;
         /**
          * On: offered to customers and synced. Off: hidden and not synced.
          */
@@ -42803,16 +42778,6 @@ export type ListCupsQuery = {
 };
 
 /**
- * The championship years in which a league has cups.
- */
-export type CupSeasonListResponse = {
-    /**
-     * Championship years with a cup to show, newest first; empty before the league has a contest.
-     */
-    championshipYears: Array<number>;
-};
-
-/**
  * One squad's place in a cup. Every active squad has a row, at 0 points until it places; a crowned cup's rows are frozen at crowning.
  */
 export type CupStandingRowDto = {
@@ -51707,7 +51672,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -51772,6 +51737,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -51863,6 +51832,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -51982,7 +51955,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -52047,6 +52020,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -52255,6 +52232,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -53215,7 +53196,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -53280,6 +53261,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53359,6 +53344,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53459,7 +53448,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -53524,6 +53513,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53720,6 +53713,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -58003,41 +58000,6 @@ export type ListCupsResponses = {
 
 export type ListCupsResponse = ListCupsResponses[keyof ListCupsResponses];
 
-export type ListCupSeasonsData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/cups/seasons';
-};
-
-export type ListCupSeasonsErrors = {
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    429: ErrorEnvelope;
-};
-
-export type ListCupSeasonsError = ListCupSeasonsErrors[keyof ListCupSeasonsErrors];
-
-export type ListCupSeasonsResponses = {
-    /**
-     * The championship years in which a league has cups.
-     */
-    200: CupSeasonListResponse;
-};
-
-export type ListCupSeasonsResponse = ListCupSeasonsResponses[keyof ListCupSeasonsResponses];
-
 export type GetCupProjectionData = {
     body?: never;
     path: {
@@ -58122,41 +58084,6 @@ export type GetCupSquadPointsResponses = {
 };
 
 export type GetCupSquadPointsResponse = GetCupSquadPointsResponses[keyof GetCupSquadPointsResponses];
-
-export type ListChampionshipYearsData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/championship/';
-};
-
-export type ListChampionshipYearsErrors = {
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    429: ErrorEnvelope;
-};
-
-export type ListChampionshipYearsError = ListChampionshipYearsErrors[keyof ListChampionshipYearsErrors];
-
-export type ListChampionshipYearsResponses = {
-    /**
-     * The league championship's years.
-     */
-    200: ChampionshipYearListResponse;
-};
-
-export type ListChampionshipYearsResponse = ListChampionshipYearsResponses[keyof ListChampionshipYearsResponses];
 
 export type GetChampionshipCalendarData = {
     body?: never;

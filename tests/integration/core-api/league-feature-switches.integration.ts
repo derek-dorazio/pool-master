@@ -63,7 +63,7 @@ describe('League championship and cups switches (#2667)', () => {
 
     expect(off.planEntitlements.switchedOff).toEqual([PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF]);
     expect(off.planEntitlements.features).toContain(PlanFeature.CHAMPIONSHIP);
-    const cups = await get(`/api/v1/leagues/${league.id}/cups/seasons`, commissioner);
+    const cups = await get(`/api/v1/leagues/${league.id}/cups?championshipYear=${String(YEAR)}`, commissioner);
     expect(cups.statusCode).toBe(403);
     expect(cups.json()).toMatchObject({ error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF' } });
   });

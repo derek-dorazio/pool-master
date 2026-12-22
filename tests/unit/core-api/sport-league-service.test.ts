@@ -179,23 +179,24 @@ describe('SportLeagueService — sport leagues', () => {
     ]);
   });
 
-  it('lists sport leagues in the platform\'s order, by sport, then each league\'s place, then unplaced ones by name, so no client re-sorts them', async () => {
+  it('lists sport leagues in the order the repository reads them, the platform\'s order, re-sorting nothing', async () => {
     const { service } = buildService({
       sports: { findAll: jest.fn().mockResolvedValue([{ ...GOLF, displayOrder: 2 }, { ...BASKETBALL, displayOrder: 1 }]) },
       sportLeagues: {
+        // The repository answers the platform's order (SPORT_LEAGUE_ORDER, proven against Postgres).
         findAll: jest.fn().mockResolvedValue([
-          sportLeague({ id: 'sl-zeta', name: 'Zeta Tour', displayOrder: null }),
-          sportLeague({ id: 'sl-wnba', name: 'WNBA', sportId: BASKETBALL.id, displayOrder: 2 }),
-          sportLeague({ id: 'sl-alpha', name: 'Alpha Tour', displayOrder: null }),
-          sportLeague({ id: 'sl-pga', name: 'PGA Tour', displayOrder: 1 }),
           sportLeague({ id: 'sl-nba', name: 'NBA', sportId: BASKETBALL.id, displayOrder: 1 }),
+          sportLeague({ id: 'sl-wnba', name: 'WNBA', sportId: BASKETBALL.id, displayOrder: 2 }),
+          sportLeague({ id: 'sl-pga', name: 'PGA Tour', displayOrder: 1 }),
+          sportLeague({ id: 'sl-zeta', name: 'Zeta Tour', displayOrder: null }),
+          sportLeague({ id: 'sl-alpha', name: 'Alpha Tour', displayOrder: null }),
         ]),
       },
     });
 
     const result = await service.listSportLeagues();
 
-    expect(result.map((row) => row.id)).toEqual(['sl-nba', 'sl-wnba', 'sl-pga', 'sl-alpha', 'sl-zeta']);
+    expect(result.map((row) => row.id)).toEqual(['sl-nba', 'sl-wnba', 'sl-pga', 'sl-zeta', 'sl-alpha']);
   });
 
   it('fails as a fault (a 500) when the sport has no Sport row', async () => {
@@ -999,26 +1000,26 @@ describe('sportContestTypesOf', () => {
     };
   }
 
-  it('gives each sport its active leagues\' contest types, the leagues in display order then by name, each type once', () => {
+  it('gives each sport its active leagues\' contest types in the order the leagues come, each league\'s in its own order, each type once', () => {
     const offers = sportContestTypesOf([
-      summary({ id: 'xfl', name: 'XFL', displayOrder: null, contestTypes: [ContestType.PICK_EM, ContestType.SURVIVOR] }),
-      summary({ id: 'cfp', name: 'NCAA Men\'s Football', displayOrder: 20, contestTypes: [ContestType.BRACKET, ContestType.TIERED] }),
       summary({ id: 'nfl', name: 'NFL', displayOrder: 10, contestTypes: [ContestType.TIERED, ContestType.SQUARES] }),
+      summary({ id: 'cfp', name: 'NCAA Men\'s Football', displayOrder: 20, contestTypes: [ContestType.BRACKET, ContestType.TIERED] }),
+      summary({ id: 'xfl', name: 'XFL', displayOrder: null, contestTypes: [ContestType.PICK_EM, ContestType.SURVIVOR] }),
       summary({ id: 'arena', name: 'Arena League', displayOrder: null, contestTypes: [ContestType.RANDOM_DRAW] }),
     ]);
 
     expect(offers).toEqual([{
       sport: Sport.FOOTBALL,
-      contestTypes: [ContestType.TIERED, ContestType.SQUARES, ContestType.BRACKET, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.SURVIVOR],
+      contestTypes: [ContestType.TIERED, ContestType.SQUARES, ContestType.BRACKET, ContestType.PICK_EM, ContestType.SURVIVOR, ContestType.RANDOM_DRAW],
       isOffered: true,
     }]);
   });
 
-  it('lists the sports in their display order, and leaves a switched-off league\'s types out, a sport whose every league is off offering none and not on offer', () => {
+  it('lists the sports in the order their leagues come, and leaves a switched-off league\'s types out, a sport whose every league is off offering none and not on offer', () => {
     const offers = sportContestTypesOf([
-      summary({ id: 'pga', sport: Sport.GOLF, sportDisplayOrder: 5, name: 'PGA TOUR', contestTypes: [ContestType.TIERED] }),
       summary({ id: 'nfl', name: 'NFL', contestTypes: [ContestType.TIERED, ContestType.PICK_EM] }),
       summary({ id: 'xfl', name: 'XFL', isActive: false, contestTypes: [ContestType.SQUARES] }),
+      summary({ id: 'pga', sport: Sport.GOLF, sportDisplayOrder: 5, name: 'PGA TOUR', contestTypes: [ContestType.TIERED] }),
       summary({ id: 'uci', sport: Sport.CYCLING, sportDisplayOrder: 9, name: 'UCI WorldTour', isActive: false, contestTypes: [ContestType.TIERED] }),
     ]);
 

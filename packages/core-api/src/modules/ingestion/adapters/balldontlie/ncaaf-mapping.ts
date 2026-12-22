@@ -57,6 +57,7 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
         startsAt: new Date(itemAt(times, index, 'game start')),
         startsAtPrecision: StartPrecision.DATE_TIME,
         endsAt: new Date(itemAt(times, index, 'game start')),
+        endsAtPrecision: StartPrecision.DATE_TIME,
         teams: [teams.homeExternalId, teams.awayExternalId],
         gameIds: [providerGameIdOf(game, path)],
       }];

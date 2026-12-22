@@ -36,7 +36,7 @@ import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
@@ -99,8 +99,8 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -328,7 +328,7 @@ describe('SportEventService.updateEvent by a root admin (#2625)', () => {
 
 /** A provider event's one place (a string is a vendor id), its games spanning its dates. */
 function playOf(place: ProviderPlace | string, startDate: Date, endDate: Date | null) {
-  return { place: typeof place === 'string' ? vendor(place) : place, startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate ?? startDate };
+  return { place: typeof place === 'string' ? vendor(place) : place, startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate ?? startDate, endsAtPrecision: StartPrecision.DATE_TIME };
 }
 
 /** A provider event whose games are all in one place, coded by its own id, and whose feed lists its four rounds. */
@@ -793,7 +793,7 @@ describe('SportEventService.importProviderSeason', () => {
     const checks = (firstRoundNeedsDates: boolean) => [{ seasonSlotId: firstRound, failing: firstRoundNeedsDates }, { seasonSlotId: final, failing: true }];
     const playoffOf = (...teams: string[][]) => ({
       ...providerEvent('ncaaf-2026-cfp', 'College Football Playoff', null, kickoff, kickoff),
-      providerSlots: teams.map((pair) => ({ place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, teams: pair })),
+      providerSlots: teams.map((pair) => ({ place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, endsAtPrecision: StartPrecision.DATE_TIME, teams: pair })),
     });
     const slotOf = () => store.seasonSlots.find((slot) => slot.id === firstRound);
 
@@ -832,7 +832,7 @@ describe('SportEventService.importProviderSeason', () => {
     for (const competition of ['bowls-competition', 'cfp-competition']) store.competitionGroupings.set(competition, EventGrouping.ONE_EVENT);
     const seasonOf = (...teams: string[][]) => ({
       ...providerEvent('ncaaf-2026', 'College Football Playoff', null, kickoff, kickoff),
-      providerSlots: teams.map((pair, index) => ({ place: null, startsAt: new Date(kickoff.getTime() + index * 3_600_000), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(kickoff.getTime() + index * 3_600_000), teams: pair, gameIds: [`game-${index}`] })),
+      providerSlots: teams.map((pair, index) => ({ place: null, startsAt: new Date(kickoff.getTime() + index * 3_600_000), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(kickoff.getTime() + index * 3_600_000), endsAtPrecision: StartPrecision.DATE_TIME, teams: pair, gameIds: [`game-${index}`] })),
     });
 
     const made = await service.importProviderSeason(importOf(sportLeague, [seasonOf(['1', '2'], ['8', '9'])]));
@@ -863,8 +863,8 @@ describe('SportEventService.importProviderSeason', () => {
     const season = {
       ...providerEvent('ncaaf-2026', 'College football 2026 season', null, kickoff, later),
       providerSlots: [
-        { place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, teams: ['8', '9'], gameIds: ['bowl'] },
-        { place: null, startsAt: later, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: later, teams: ['1', '2'], gameIds: ['quarterfinal'] },
+        { place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['8', '9'], gameIds: ['bowl'] },
+        { place: null, startsAt: later, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: later, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['1', '2'], gameIds: ['quarterfinal'] },
       ],
     };
 
@@ -886,8 +886,8 @@ describe('SportEventService.importProviderSeason', () => {
     const season = {
       ...providerEvent('ncaaf-2026', 'College football 2026 season', null, kickoff, kickoff),
       providerSlots: [
-        { place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, teams: ['1', '2'], gameIds: ['quarterfinal'] },
-        { place: null, startsAt: new Date(kickoff.getTime() + 3_600_000), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(kickoff.getTime() + 3_600_000), teams: ['8', '9'], gameIds: ['bowl'] },
+        { place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['1', '2'], gameIds: ['quarterfinal'] },
+        { place: null, startsAt: new Date(kickoff.getTime() + 3_600_000), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(kickoff.getTime() + 3_600_000), endsAtPrecision: StartPrecision.DATE_TIME, teams: ['8', '9'], gameIds: ['bowl'] },
       ],
     };
 
