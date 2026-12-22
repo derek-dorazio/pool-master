@@ -235,6 +235,27 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope l
   });
 });
 
+describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a participant (#3285)', () => {
+  it('reads the league\'s standing correction of a participant\'s name named by the participant, leaving out another league\'s', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const [mine, other] = [await footballLeague(), await footballLeague()];
+    const golfer = await getPrisma().participant.create({ data: { sportLeagueId: mine.id, name: 'Standing Golfer', participantType: 'INDIVIDUAL' }, select: { id: true } });
+    const elsewhere = await getPrisma().participant.create({ data: { sportLeagueId: other.id, name: 'Elsewhere Golfer', participantType: 'INDIVIDUAL' }, select: { id: true } });
+    const row = (participantId: string) => ({ fact: AdminOverrideFact.PARTICIPANT_NAME, kind: AdminOverrideKind.CORRECTION, participantId, enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'The tour spells it so.' });
+    const correction = await getPrisma().adminOverride.create({ data: row(golfer.id), select: { id: true } });
+    await getPrisma().adminOverride.create({ data: row(elsewhere.id) });
+
+    const standing = await integrationAdapters().adminOverrides.standingOverridesOfLeague(mine.id, [AdminOverrideFact.PARTICIPANT_NAME]);
+
+    expect(standing.map(({ id, named }) => ({ id, named }))).toEqual([{
+      id: correction.id,
+      named: { subject: AdminOverrideSubject.PARTICIPANT, sportLeagueId: mine.id, participantId: golfer.id, participantName: 'Standing Golfer' },
+    }]);
+    await getPrisma().adminOverride.deleteMany({ where: { participantId: { in: [golfer.id, elsewhere.id] } } });
+    await getPrisma().participant.deleteMany({ where: { id: { in: [golfer.id, elsewhere.id] } } });
+  });
+});
+
 describe('GET /api/v1/admin-overrides/standing (#3283)', () => {
   const get = (headers: Record<string, string>) => getApp().inject({ method: 'GET', url: '/api/v1/admin-overrides/standing', headers });
 
