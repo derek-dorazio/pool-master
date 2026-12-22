@@ -7,7 +7,7 @@ import type {
   LeagueContextResponse,
 } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { SlotKind } from '@poolmaster/contract';
+import { SlotKind, LeagueStatus } from '@poolmaster/contract';
 import { neutralSides } from './game-pick-sides';
 import { TOURNAMENT_ROUND_SLOTS } from './round-slots';
 
@@ -291,7 +291,7 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       leagueCode: 'BIGDAWGS',
       name: 'Big Dawgs',
       description: null,
-      isActive: true,
+      status: LeagueStatus.ACTIVE,
       iconKey: 'TROPHY',
       memberCount: 2,
       activeContestCount: 1,

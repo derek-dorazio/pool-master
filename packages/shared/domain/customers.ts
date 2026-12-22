@@ -2,7 +2,7 @@
  * The root admin's Customers page (#1882): every league and every user on the platform, each one
  * row of a grid that loads them all and filters on the client. Read whole, never paged.
  */
-import type { LeaguePlan, UserStatus } from '@poolmaster/contract';
+import type { LeaguePlan, LeagueStatus, UserStatus } from '@poolmaster/contract';
 
 /**
  * An active commissioner a Customers league row lists (#2416). A league has no owner: every
@@ -19,7 +19,7 @@ export interface CustomerLeague {
   id: string;
   leagueCode: string;
   name: string;
-  isActive: boolean;
+  status: LeagueStatus;
   plan: LeaguePlan;
   /** The league's active commissioners, by last then first name; empty when it has none. */
   commissioners: CustomerCommissioner[];

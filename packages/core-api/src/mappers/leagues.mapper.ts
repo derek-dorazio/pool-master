@@ -30,7 +30,7 @@ export function toLeagueDto(
     leagueCode: league.leagueCode,
     name: league.name,
     description: league.description ?? null,
-    isActive: league.isActive,
+    status: league.status,
     iconKey: league.iconKey,
     memberCount: counts.memberCount,
     activeContestCount: counts.activeContestCount,

@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus } from '@poolmaster/contract';
+import { ContestStatus, LeagueStatus } from '@poolmaster/contract';
 import type { ContestDto, LeagueDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
 
@@ -253,5 +253,5 @@ export function getLeagueSelectorOptions(
   leagues: LeagueDto[],
   commissionerLeagueIds: ReadonlySet<string>,
 ) {
-  return leagues.filter((league) => league.isActive || commissionerLeagueIds.has(league.id));
+  return leagues.filter((league) => league.status === LeagueStatus.ACTIVE || commissionerLeagueIds.has(league.id));
 }

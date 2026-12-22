@@ -3,7 +3,7 @@
  * which sport leagues it favors, and one email per event or a weekly digest, against the
  * in-memory league world and a stand-in favorites store.
  */
-import { EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
+import { LeagueStatus, EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
@@ -58,7 +58,7 @@ describe('LeagueEventEmailSettingsService', () => {
 
   it('refuses an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, and a missing one as not found', async () => {
     const { world, settings } = setup();
-    const closed = world.addLeague({ isActive: false });
+    const closed = world.addLeague({ status: LeagueStatus.INACTIVE });
 
     await expect(settings.update(closed.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.PER_EVENT }))
       .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });

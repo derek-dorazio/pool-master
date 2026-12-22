@@ -1,3 +1,4 @@
+import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
@@ -24,7 +25,7 @@ function league(overrides: Partial<CustomerLeagueDto> = {}): CustomerLeagueDto {
     id: 'league-1',
     leagueCode: 'OFFICE1',
     name: 'Office Pool',
-    isActive: true,
+    status: LeagueStatus.ACTIVE,
     plan: 'PRO',
     commissioners: [{ id: 'user-1', name: 'Ana Diaz' }, { id: 'user-2', name: 'Ben Ruiz' }],
     memberCount: 12,

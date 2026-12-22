@@ -3984,9 +3984,9 @@ export type LeagueDto = {
      */
     description?: string | null;
     /**
-     * Whether the league is currently active for normal write interactions.
+     * The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE';
     /**
      * Selected built-in league icon key from the curated PoolMaster icon catalog.
      */
@@ -4260,9 +4260,9 @@ export type LeagueResponse = {
          */
         description?: string | null;
         /**
-         * Whether the league is currently active for normal write interactions.
+         * The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE';
         /**
          * Selected built-in league icon key from the curated PoolMaster icon catalog.
          */
@@ -4377,9 +4377,9 @@ export type LeagueContextResponse = {
          */
         description?: string | null;
         /**
-         * Whether the league is currently active for normal write interactions.
+         * The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE';
         /**
          * Selected built-in league icon key from the curated PoolMaster icon catalog.
          */
@@ -4598,9 +4598,9 @@ export type LeagueListResponse = {
          */
         description?: string | null;
         /**
-         * Whether the league is currently active for normal write interactions.
+         * The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE';
         /**
          * Selected built-in league icon key from the curated PoolMaster icon catalog.
          */
@@ -50457,9 +50457,9 @@ export type CustomerLeagueDto = {
     leagueCode: string;
     name: string;
     /**
-     * False for a league a root admin inactivated: read-only outside its lifecycle actions.
+     * The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
      */
-    isActive: boolean;
+    status: 'ACTIVE' | 'INACTIVE';
     /**
      * The league's plan: FREE, PRO, PREMIUM or PLATINUM.
      */
@@ -50510,9 +50510,9 @@ export type CustomerLeagueListResponse = {
         leagueCode: string;
         name: string;
         /**
-         * False for a league a root admin inactivated: read-only outside its lifecycle actions.
+         * The league's status: INACTIVE once a commissioner or a root admin inactivates it, the step before a permanent delete; an inactive league is read-only outside its lifecycle actions. ACTIVE again when one activates it.
          */
-        isActive: boolean;
+        status: 'ACTIVE' | 'INACTIVE';
         /**
          * The league's plan: FREE, PRO, PREMIUM or PLATINUM.
          */

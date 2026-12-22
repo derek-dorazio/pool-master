@@ -5,7 +5,7 @@
  * every "can I change this?" answer the API gives is false. Settlement, standings and results go
  * on; only activating the league again lifts it.
  */
-import type { League } from '@poolmaster/shared/domain';
+import { isActiveLeague, type League } from '@poolmaster/shared/domain';
 
 /** What the API answers to a write in an inactive league. */
 export const LEAGUE_READ_ONLY = {
@@ -15,6 +15,6 @@ export const LEAGUE_READ_ONLY = {
 } as const;
 
 /** Whether the league takes no writes now: it has been inactivated. */
-export function isLeagueReadOnly(league: Pick<League, 'isActive'>): boolean {
-  return !league.isActive;
+export function isLeagueReadOnly(league: Pick<League, 'status'>): boolean {
+  return !isActiveLeague(league);
 }

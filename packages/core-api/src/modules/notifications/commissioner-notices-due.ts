@@ -15,7 +15,7 @@ import type {
   SportEventRoundMatchRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import {
+import { isActiveLeague,
   type Contest,
   type ContestConfigTemplate,
   ContestOpening,
@@ -232,7 +232,7 @@ export class CommissionerNoticesDue {
   private async activeLeagues(run: DueRun): Promise<League[]> {
     return run.leagueId === null
       ? this.deps.leagues.findActive()
-      : (await this.deps.leagues.findByIds([run.leagueId])).filter((league) => league.isActive);
+      : (await this.deps.leagues.findByIds([run.leagueId])).filter(isActiveLeague);
   }
 
   /** The contests on the events a run looks at: every league's for the sweep, the job's own league's for a job. */
@@ -370,7 +370,7 @@ export class CommissionerNoticesDue {
     const untold = closing.filter((_closing, index) => !told[index]);
     if (untold.length === 0) return [];
     const leagues = new Map((await this.deps.leagues.findByIds([...new Set(untold.map(({ contest }) => contest.leagueId))]))
-      .filter((league) => league.isActive)
+      .filter(isActiveLeague)
       .map((league) => [league.id, league]));
     return untold.flatMap(({ contest, closesAt }) => {
       const league = leagues.get(contest.leagueId);

@@ -1,3 +1,4 @@
+import { LeagueStatus } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -18,8 +19,8 @@ const { authState, inactivateLeagueMock, activateLeagueMock, deleteLeagueMock } 
 vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => authState }));
 bindApiMocks({ inactivateLeague: inactivateLeagueMock, activateLeague: activateLeagueMock, deleteLeague: deleteLeagueMock });
 
-const ACTIVE = buildLeague({ id: 'league-1', leagueCode: 'BIGDAWGS', isActive: true });
-const INACTIVE = buildLeague({ id: 'league-1', leagueCode: 'BIGDAWGS', isActive: false });
+const ACTIVE = buildLeague({ id: 'league-1', leagueCode: 'BIGDAWGS', status: LeagueStatus.ACTIVE });
+const INACTIVE = buildLeague({ id: 'league-1', leagueCode: 'BIGDAWGS', status: LeagueStatus.INACTIVE });
 
 function renderZone(league = ACTIVE) {
   render(
