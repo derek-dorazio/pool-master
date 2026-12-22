@@ -238,7 +238,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     });
     expect(byOldName.response?.status).toBe(400);
     // The year picker offers the season.
-    expect(expectDefined((await getChampionshipCalendar({ client: member.client, path: { id: league.id } })).data).offeredYears).toContain(SEASON);
+    expect(expectDefined((await getChampionshipCalendar({ client: member.client, path: { id: league.id } })).data).offeredYears).toEqual([SEASON]);
 
     // --- The second race goes the other way: level on everything, so they share 1st -----------
     const valleyContest = await runContest(valley, `Valley Picks ${RUN}`, { Kiplimo: 1, Kipruto: 2, Tola: 3, Abdi: 4, Lemma: 5 });
@@ -292,7 +292,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['T1', true, 1800, [1, 1], 2],
       ['T1', true, 1800, [1, 1], 2],
     ]);
-    expect(expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data).offeredYears).toContain(year);
+    expect(expectDefined((await getChampionshipCalendar({ client: commissioner.client, path: { id: league.id } })).data).offeredYears).toEqual([year]);
 
     // --- Drill-through: the year's contests newest first, then the member's Played and its 1sts --
     const yearContests = async (query: { squadId?: string; place?: number; finishOf?: string; enteredOnly?: boolean }) => ContestResultListResponseSchema.parse(expectDefined((await listContestResults({
