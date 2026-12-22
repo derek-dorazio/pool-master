@@ -121,8 +121,11 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       sides: [...new Map(game.sides.map((side) => [side.sportEventParticipantId, side])).values()],
     }));
     await forgettingReads(ReadMemoKey.sportEventFieldResults, () => this.prisma.$transaction(async (tx) => {
+      // Whether the written rounds are played in a test slot: a test event never holds EVENT_ROUND_NOT_SCORED.
+      let onTestSlot = false;
       if (games.length > 0) {
-        const rounds = await findOrCreateFieldMatches(tx, sportEventId, games);
+        const { rounds, testSlot } = await findOrCreateFieldMatches(tx, sportEventId, games);
+        onTestSlot = testSlot;
         for (const { match, game } of rounds) {
           // One status update per round written, never per competitor.
           await moveMatchStatus(tx, [match.id], matchStatusMoveTo(game.status));
@@ -143,8 +146,9 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
       // A write that decides rounds (a score, a call-off) resolves the event's EVENT_ROUND_NOT_SCORED
       // findings whose slot it left with none undecided (#3523), in this transaction: past the
-      // event's correction window nothing else does.
-      if (games.length > 0 || apply.cancelUnfinished) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
+      // event's correction window nothing else does. A test event holds none (the check never
+      // reads one), so its writes send no resolve.
+      if ((games.length > 0 || apply.cancelUnfinished) && !onTestSlot) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
       await insertBackgroundJobs(tx, apply.jobs ?? []);
     }));
   }
@@ -153,15 +157,19 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
 /**
  * Each round's FIELD Match and its Game 1, in the order of `games`, created for a round that has
  * none yet: four statements at most. Ids are chosen here, so a new Match and Game go in one
- * insert each.
+ * insert each. Also answers whether any of the rounds is in a test slot.
  */
-async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[]): Promise<Array<{ match: FieldMatch; game: FieldGameWrite }>> {
+async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[]): Promise<{ rounds: Array<{ match: FieldMatch; game: FieldGameWrite }>; testSlot: boolean }> {
+  // One joined statement: the rounds, their first FIELD match with its Game 1 and sides, and their slot's test flag.
   const eventRounds = await tx.sportEventRound.findMany({
+    relationLoadStrategy: 'join',
     where: { sportEventId, roundNumber: { in: games.map((game) => game.roundNumber) } },
     select: {
       id: true,
       roundNumber: true,
       sportEventSlotId: true,
+      // Whether its slot is a test slot, read in the same query: a test event's writes resolve no finding.
+      eventSlot: { select: { seasonSlot: { select: { isTestData: true } } } },
       matches: {
         where: FIELD_MATCH_WHERE,
         orderBy: { matchNumber: 'asc' },
@@ -205,7 +213,7 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
     await createMatches(tx, toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round.id) + 1, status: game.status })));
     await createGames(tx, toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })));
   }
-  return resolved;
+  return { rounds: resolved, testSlot: eventRounds.some((round) => round.eventSlot.seasonSlot.isTestData) };
 }
 
 /** Every round's new sides, then its named side results deleted and inserted again: three statements at most. */
