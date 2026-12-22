@@ -7,6 +7,10 @@ import { createClient, createConfig, type Client } from '@poolmaster/contract/sd
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
 import { automaticResettlesDueNow } from '../support/automatic-resettle';
 import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
+import { adaptersOver } from '../support/adapters-over';
+import { systemJobRequests } from '../support/failed-jobs';
+import { closeLeagueChampionshipYearJob } from '../../packages/core-api/src/modules/championship/year-close-job-requests';
+import { activateEventContestsJob } from '../../packages/core-api/src/modules/events/event-contests-job-requests';
 const FUNCTIONAL_TEST_EMAIL_DOMAIN = '@functional.test';
 
 const FunctionalServerStateSchema = z.object({
@@ -163,15 +167,7 @@ async function awaitJobs(what: string, where: JobWhere): Promise<void> {
  */
 export async function runYearEnd(leagueId: string, championshipYear: number): Promise<void> {
   const database = getFunctionalPrisma();
-  const { id } = await database.backgroundJob.create({
-    data: {
-      type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
-      payload: { leagueId, championshipYear },
-      dedupeKey: `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${leagueId}:${String(championshipYear)}`,
-      trigger: 'SCHEDULE',
-    },
-    select: { id: true },
-  });
+  const { id } = await adaptersOver(database).backgroundJobs.enqueueReturning(closeLeagueChampionshipYearJob(systemJobRequests(database), { leagueId, championshipYear }));
   await awaitJobs(`League ${leagueId}'s ${String(championshipYear)} year end`, { id });
   const closed = await database.leagueChampionshipYear.findUnique({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
   if (closed !== null) return;
@@ -214,7 +210,7 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
         // is older than this write: it is waited for whenever it was created, by its key while it
         // waits and once claimed (a claim takes the key away) while it runs. A go-live job waiting
         // for a later lock carries that time in its key and is not waited for until it runs.
-        { dedupeKey: `ACTIVATE_EVENT_CONTESTS:${sportEventId}` },
+        { dedupeKey: activateEventContestsJob(systemJobRequests(getFunctionalPrisma()), sportEventId).dedupeKey },
         { status: 'RUNNING' },
         // A claimed job that failed and waits for its retry has no key either: matched, so its error fails the write.
         { status: 'QUEUED', attempts: { gt: 0 } },
