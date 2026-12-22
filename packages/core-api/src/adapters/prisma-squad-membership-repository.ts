@@ -80,7 +80,7 @@ export class PrismaSquadMembershipRepository implements SquadMembershipRepositor
   async create(
     membership: Omit<SquadMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
   ): Promise<SeatWritten> {
-    const squadStatus = await this.locks.squad(membership.squadId);
+    const squadStatus = await this.locks.squadForSeats(membership.squadId);
     if (squadStatus === null) throw new Error(`Squad ${membership.squadId} does not exist, so no owner can be seated on it.`);
     const row = await forgettingReads(ReadMemoKey.squadMembership, () => refusingTakenKeys(SQUAD_MEMBERSHIP_UNIQUE_KEYS, () => this.prisma.squadMembership.create({
       data: {
@@ -123,7 +123,7 @@ export class PrismaSquadMembershipRepository implements SquadMembershipRepositor
     move: SquadMembershipStatusMove,
     riders: Pick<Prisma.SquadMembershipUncheckedUpdateManyInput, 'squadId' | 'joinedAt'> = {},
   ): Promise<SeatMove> {
-    const squadStatus = await this.locks.squad(lockedSquadId);
+    const squadStatus = await this.locks.squadForSeats(lockedSquadId);
     const onTeam = riders.squadId === undefined ? { squadId: lockedSquadId } : {};
     const rows = await forgettingReads(ReadMemoKey.squadMembership, () =>
       this.prisma.squadMembership.updateManyAndReturn({ where: { id: seat.id, ...onTeam, status: { in: [...move.from] } }, data: { ...riders, status: move.to } }));
