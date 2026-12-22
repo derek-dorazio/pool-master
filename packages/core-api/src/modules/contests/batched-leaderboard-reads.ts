@@ -48,7 +48,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
   const picks = batchedByEntriesAndEvents((entryIds, sportEventIds) => deps.picks.findByEntriesAndEvents(entryIds, sportEventIds), (pick) => pick);
   const sportEvents = batchedByIds((ids) => deps.sportEvents.findByIds(ids), (event) => event.id);
   const matches = batchedByKey((sportEventIds) => deps.matches.findBySportEvents(sportEventIds), (match) => match.sportEventId);
-  const calledOffRounds = batchedByKey((sportEventIds) => deps.fieldGames.findCalledOffRounds(sportEventIds), (round) => round.sportEventId);
+  const fieldRounds = batchedByKey((sportEventIds) => deps.fieldGames.findFieldRounds(sportEventIds), (round) => round.sportEventId);
   const predictions = batchedByEntriesAndEvents(
     (entryIds, sportEventIds) => deps.predictions.findByEntriesAndEvents(entryIds, sportEventIds),
     (prediction) => ({ entryId: prediction.contestEntryId, sportEventId: prediction.sportEventId }),
@@ -83,7 +83,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
     },
     fieldGames: {
       // By event, as the port's read orders them.
-      findCalledOffRounds: async (sportEventIds) => (await Promise.all([...new Set(sportEventIds)].sort().map((sportEventId) => calledOffRounds.load(sportEventId)))).flat(),
+      findFieldRounds: async (sportEventIds) => (await Promise.all([...new Set(sportEventIds)].sort().map((sportEventId) => fieldRounds.load(sportEventId)))).flat(),
     },
     predictions: {
       findByEntriesAndEvent: (entryIds, sportEventId) => predictions.load({ entryIds, sportEventIds: [sportEventId] }),

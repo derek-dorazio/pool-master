@@ -421,6 +421,7 @@ export const enUS = {
       GAME_NONE_ON_DAY: 'No game of its two teams on its day',
       GAME_AMBIGUOUS_ON_DAY: 'More than one game of its two teams on its day',
       SLOT_GAME_NOT_MATCHED: 'The confirmed game\'s Game is not matched',
+      ROUNDS_NOT_SCORED: 'Rounds the feed neither scored nor called off',
     },
     ProviderSyncFindingStatus: {
       OPEN: 'Open',
@@ -518,6 +519,7 @@ export const enUS = {
       FEED_DISAGREES_WITH_OVERRIDE: 'Feed disagrees',
       ADMIN_FILL_REPLACED: 'Replaced your fill',
       PROVIDER_LOAD_OVERDUE: 'Load overdue',
+      EVENT_ROUND_NOT_SCORED: 'Round neither scored nor called off',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
