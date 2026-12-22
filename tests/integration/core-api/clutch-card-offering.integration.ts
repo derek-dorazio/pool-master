@@ -14,7 +14,8 @@ import { rowLocksOver } from '../../support/lock-code';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
-import { asWriteRoute, cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 let providerHadPlayerStats = false;
 
@@ -130,6 +131,19 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
     const unfinished = await asWriteRoute(() => reader().holdUnfinishedPlayerPickContests(own));
 
     expect(unfinished).toEqual([draft, live].sort((a, b) => a.name.localeCompare(b.name)));
+  });
+
+  it('refuses through the API (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING) clearing the rating profile of a league whose Clutch Card is not yet finished, and the profile stays', async () => {
+    await setProviderPlayerStats(true);
+    const own = await league({ scoring: true, playerTiers: true });
+    await contestOn(own, ContestType.CLUTCH_CARD, ContestStatus.OPEN);
+    const rootAdmin = await createTestUser({ displayName: 'Clutch Card Profile Editor', isRootAdmin: true });
+    const before = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: own }, select: { platformRatingProfileId: true } });
+
+    const response = await getApp().inject({ method: 'PATCH', url: `/api/v1/sport-leagues/${own}`, headers: rootAdmin.headers, payload: { platformRatingProfileId: null } });
+
+    expect([response.statusCode, zErrorEnvelope.parse(response.json()).error.code]).toEqual([409, 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING']);
+    expect(await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: own }, select: { platformRatingProfileId: true } })).toEqual(before);
   });
 
   it('makes a profile edit wait for a Clutch Card being created, then count it once it is in', async () => {
