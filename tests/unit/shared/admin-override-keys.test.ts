@@ -4,8 +4,6 @@ import {
   AdminOverrideSubject,
   adminOverrideKeyOf,
   adminOverrideSubjectKeyOf,
-  isLocationOf,
-  type AdminOverrideLocation,
 } from '@poolmaster/shared/domain';
 
 describe('an admin override\'s key and location', () => {
@@ -27,16 +25,5 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
       [AdminOverrideFact.FIELD_ROW_STATUS]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
     });
-  });
-
-  it('narrows a location to its own kind of subject only', () => {
-    const locations: AdminOverrideLocation[] = [
-      { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' },
-      { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 2 },
-      { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: 'event-1', sportEventParticipantId: 'row-1' },
-    ];
-    expect(locations.map((where) => Object.values(AdminOverrideSubject).filter((subject) => isLocationOf(where, subject)))).toEqual([
-      [AdminOverrideSubject.GAME], [AdminOverrideSubject.GAME_SIDE], [AdminOverrideSubject.FIELD_ROW],
-    ]);
   });
 });

@@ -967,7 +967,7 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
 
   describe('a side whose periods a root admin entered (#3281)', () => {
     /** A root admin's override of one side's periods of the first match's Game. */
-    const overrideOf = (sideNumber: number, kind: AdminOverrideKind, overrides: Partial<StandingAdminOverride> = {}) => standingOverrideOn('m1-g1', {
+    const overrideOf = (sideNumber: number, kind: AdminOverrideKind, overrides: Partial<Omit<StandingAdminOverride, 'fact' | 'where'>> = {}) => standingOverrideOn('m1-g1', {
       id: `override-side-${String(sideNumber)}`, fact: AdminOverrideFact.GAME_PERIOD_SCORES, kind, subjectId: `side-result-${String(sideNumber)}`, where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: OVERRIDE_EVENT_ID, gameId: 'm1-g1', sideNumber }, ...overrides,
     });
     const effectsOf = (applySync: ReturnType<typeof writer>['applySync']) => applySync.mock.calls.flatMap(([sync]) => sync.enterableFacts?.overrideEffects ?? []);
