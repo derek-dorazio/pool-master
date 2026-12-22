@@ -952,31 +952,6 @@ describe('contest expanded', () => {
   });
 });
 
-describe('event postponed, picks open again', () => {
-  it('says in one email that the event was postponed to its new day and its contest is open again, with the new start under the event, when picks close and a Make your picks button to the contest', () => {
-    const data = EMAIL_TEMPLATE_FIXTURES.CONTEST_REOPENED;
-    const message = renderSystemEmailTemplate('CONTEST_REOPENED', data, UTC);
-
-    expect(message.subject).toBe('Postponed: The Masters. Picks are open again');
-    expect(message.text).toContain('Event postponed\nThe Masters (PGA Tour), Thu, Apr 15, 2027\n');
-    expect(message.text).toContain('The Masters has been postponed to Thu, Apr 15, 2027.\nMasters Pick 6 is open again, so you can make or change your picks before the new start.');
-    expect(message.text).toContain('Picks close: Apr 15, 2027, 12:00 PM UTC');
-    expect(message.text).toContain(`Make your picks: ${data.contestUrl}`);
-    expect(message.html).toContain(`href="${data.contestUrl}"`);
-    expect(message.text).toContain('Not affiliated with PGA Tour or any sports league.');
-  });
-
-  it('escapes the contest\'s and event\'s names', () => {
-    const data = EMAIL_TEMPLATE_FIXTURES.CONTEST_REOPENED;
-    const message = renderSystemEmailTemplate('CONTEST_REOPENED', { ...data, contestName: 'Pool <b>One</b>', event: { ...data.event, eventName: 'Open <i>' } }, UTC);
-
-    expect(message.html).toContain('Open &lt;i&gt; has been postponed to');
-    expect(message.html).toContain('<strong');
-    expect(message.html).toContain('Pool &lt;b&gt;One&lt;/b&gt;</strong> is open again');
-    expect(message.html).not.toContain('<b>One</b>');
-  });
-});
-
 describe('results corrected after a contest settled', () => {
   it('tells a commissioner which slot was settled again on a corrected result, with the contest in the subject and a See the standings button', () => {
     const data = EMAIL_TEMPLATE_FIXTURES.CONTEST_RESULTS_CORRECTED;
@@ -1062,7 +1037,6 @@ describe('the email template registry', () => {
       LEAGUE_MEMBER_JOINED: EmailCategory.COMMISSIONER_UPDATES,
       CONTEST_EXPANDED: EmailCategory.ACCOUNT,
       LEAGUE_PLAN_PREVIEW_ENDING: EmailCategory.ACCOUNT,
-      CONTEST_REOPENED: EmailCategory.CONTEST_UPDATES,
       CONTEST_RESULTS_CORRECTED: EmailCategory.COMMISSIONER_UPDATES,
     });
   });
@@ -1094,7 +1068,6 @@ describe('the email template registry', () => {
       LEAGUE_MEMBER_JOINED: PlanFeature.EMAIL_LEAGUE_MEMBER_JOINED,
       CONTEST_EXPANDED: null,
       LEAGUE_PLAN_PREVIEW_ENDING: null,
-      CONTEST_REOPENED: PlanFeature.EMAIL_CONTEST_OPENED,
       CONTEST_RESULTS_CORRECTED: null,
     });
   });
@@ -1102,7 +1075,7 @@ describe('the email template registry', () => {
   it('sends every email plan feature from one template, the weekly digest sharing "Coming up soon"\'s and "Picks are open again" "New contest open"\'s, so no email feature on the Plans page switches nothing', () => {
     const emailFeatures = Object.values(PlanFeature).filter((feature) => PLAN_FEATURE_GROUP[feature] === PlanFeatureGroup.EMAILS);
     const sentBy = Object.entries(EMAIL_TEMPLATES)
-      .filter(([key]) => key !== 'EVENT_WEEKLY_DIGEST' && key !== 'CONTEST_REOPENED')
+      .filter(([key]) => key !== 'EVENT_WEEKLY_DIGEST')
       .map(([, template]) => template.planFeature)
       .filter((feature) => feature !== null);
 

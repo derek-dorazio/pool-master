@@ -39,7 +39,6 @@ export interface EmailSubjectByTemplate {
   /** A move (from and to), a cancellation (at its start), a slot's tiebreaker game replaced, or a contest's lock moved. */
   CONTEST_EVENT_CHANGED: Of<'CONTEST_EVENT_RESCHEDULED'> | Of<'CONTEST_EVENT_START'> | Of<'CONTEST_TIEBREAKER_GAME'> | Of<'CONTEST_LOCK_MOVED'>;
   /** Picks open again until the start the postponement left. */
-  CONTEST_REOPENED: Of<'CONTEST_EVENT_START'>;
   EVENT_COMING_UP: Of<'LEAGUE_SLOT_SET'>;
   EVENT_READY_FOR_CONTESTS: Of<'LEAGUE_SLOT_SET'>;
   /** The digest's Monday. */

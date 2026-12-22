@@ -1029,7 +1029,6 @@
           "LEAGUE_MEMBER_JOINED",
           "CONTEST_EXPANDED",
           "LEAGUE_PLAN_PREVIEW_ENDING",
-          "CONTEST_REOPENED",
           "CONTEST_RESULTS_CORRECTED",
           "SLOT_RESETTLED_AUTOMATICALLY"
         ],
@@ -1139,10 +1138,6 @@
                 "type": "boolean",
                 "description": "Whether this email is sent."
               },
-              "CONTEST_REOPENED": {
-                "type": "boolean",
-                "description": "Whether this email is sent."
-              },
               "CONTEST_RESULTS_CORRECTED": {
                 "type": "boolean",
                 "description": "Whether this email is sent."
@@ -1200,7 +1195,6 @@
               "CONTEST_STANDINGS",
               "CONTEST_RESULTS",
               "CONTEST_EVENT_CHANGED",
-              "CONTEST_REOPENED",
               "CONTEST_RESULTS_CORRECTED",
               "EVENT_COMING_UP",
               "EVENT_READY_FOR_CONTESTS",
@@ -77507,7 +77501,6 @@
               "LEAGUE_MEMBER_JOINED",
               "CONTEST_EXPANDED",
               "LEAGUE_PLAN_PREVIEW_ENDING",
-              "CONTEST_REOPENED",
               "CONTEST_RESULTS_CORRECTED",
               "SLOT_RESETTLED_AUTOMATICALLY"
             ],
@@ -77635,7 +77628,6 @@
                     "LEAGUE_MEMBER_JOINED",
                     "CONTEST_EXPANDED",
                     "LEAGUE_PLAN_PREVIEW_ENDING",
-                    "CONTEST_REOPENED",
                     "CONTEST_RESULTS_CORRECTED",
                     "SLOT_RESETTLED_AUTOMATICALLY"
                   ],
@@ -77767,7 +77759,6 @@
               "LEAGUE_MEMBER_JOINED",
               "CONTEST_EXPANDED",
               "LEAGUE_PLAN_PREVIEW_ENDING",
-              "CONTEST_REOPENED",
               "CONTEST_RESULTS_CORRECTED",
               "SLOT_RESETTLED_AUTOMATICALLY"
             ],
@@ -78780,10 +78771,6 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
-                      "CONTEST_REOPENED": {
-                        "type": "boolean",
-                        "description": "Whether this email is sent."
-                      },
                       "CONTEST_RESULTS_CORRECTED": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -78841,7 +78828,6 @@
                       "CONTEST_STANDINGS",
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
-                      "CONTEST_REOPENED",
                       "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
@@ -78975,10 +78961,6 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
-                      "CONTEST_REOPENED": {
-                        "type": "boolean",
-                        "description": "Whether this email is sent."
-                      },
                       "CONTEST_RESULTS_CORRECTED": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -79036,7 +79018,6 @@
                       "CONTEST_STANDINGS",
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
-                      "CONTEST_REOPENED",
                       "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
@@ -81300,10 +81281,6 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
-                            "CONTEST_REOPENED": {
-                              "type": "boolean",
-                              "description": "Whether this email is sent."
-                            },
                             "CONTEST_RESULTS_CORRECTED": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -81361,7 +81338,6 @@
                             "CONTEST_STANDINGS",
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
-                            "CONTEST_REOPENED",
                             "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
@@ -81495,10 +81471,6 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
-                            "CONTEST_REOPENED": {
-                              "type": "boolean",
-                              "description": "Whether this email is sent."
-                            },
                             "CONTEST_RESULTS_CORRECTED": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -81556,7 +81528,6 @@
                             "CONTEST_STANDINGS",
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
-                            "CONTEST_REOPENED",
                             "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
@@ -83395,10 +83366,6 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
-                      "CONTEST_REOPENED": {
-                        "type": "boolean",
-                        "description": "Whether this email is sent."
-                      },
                       "CONTEST_RESULTS_CORRECTED": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -83456,7 +83423,6 @@
                       "CONTEST_STANDINGS",
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
-                      "CONTEST_REOPENED",
                       "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
@@ -85021,10 +84987,6 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
-                      "CONTEST_REOPENED": {
-                        "type": "boolean",
-                        "description": "Whether this email is sent."
-                      },
                       "CONTEST_RESULTS_CORRECTED": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -85082,7 +85044,6 @@
                       "CONTEST_STANDINGS",
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
-                      "CONTEST_REOPENED",
                       "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
@@ -85215,10 +85176,6 @@
                         "type": "boolean",
                         "description": "Whether this email is sent."
                       },
-                      "CONTEST_REOPENED": {
-                        "type": "boolean",
-                        "description": "Whether this email is sent."
-                      },
                       "CONTEST_RESULTS_CORRECTED": {
                         "type": "boolean",
                         "description": "Whether this email is sent."
@@ -85276,7 +85233,6 @@
                       "CONTEST_STANDINGS",
                       "CONTEST_RESULTS",
                       "CONTEST_EVENT_CHANGED",
-                      "CONTEST_REOPENED",
                       "CONTEST_RESULTS_CORRECTED",
                       "EVENT_COMING_UP",
                       "EVENT_READY_FOR_CONTESTS",
@@ -87485,10 +87441,6 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
-                            "CONTEST_REOPENED": {
-                              "type": "boolean",
-                              "description": "Whether this email is sent."
-                            },
                             "CONTEST_RESULTS_CORRECTED": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -87546,7 +87498,6 @@
                             "CONTEST_STANDINGS",
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
-                            "CONTEST_REOPENED",
                             "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
@@ -87679,10 +87630,6 @@
                               "type": "boolean",
                               "description": "Whether this email is sent."
                             },
-                            "CONTEST_REOPENED": {
-                              "type": "boolean",
-                              "description": "Whether this email is sent."
-                            },
                             "CONTEST_RESULTS_CORRECTED": {
                               "type": "boolean",
                               "description": "Whether this email is sent."
@@ -87740,7 +87687,6 @@
                             "CONTEST_STANDINGS",
                             "CONTEST_RESULTS",
                             "CONTEST_EVENT_CHANGED",
-                            "CONTEST_REOPENED",
                             "CONTEST_RESULTS_CORRECTED",
                             "EVENT_COMING_UP",
                             "EVENT_READY_FOR_CONTESTS",
@@ -118151,7 +118097,6 @@
               "CONTEST_STARTED_EMAILS",
               "CONTEST_SETTLED_EMAILS",
               "CONTEST_EVENT_CHANGED_EMAILS",
-              "CONTEST_REOPENED_EMAILS",
               "SETTLE_SLOT_CONTESTS",
               "SETTLE_CONTEST",
               "RESETTLE_SLOT_CONTESTS",
@@ -118548,7 +118493,6 @@
                     "CONTEST_STARTED_EMAILS",
                     "CONTEST_SETTLED_EMAILS",
                     "CONTEST_EVENT_CHANGED_EMAILS",
-                    "CONTEST_REOPENED_EMAILS",
                     "SETTLE_SLOT_CONTESTS",
                     "SETTLE_CONTEST",
                     "RESETTLE_SLOT_CONTESTS",
@@ -118910,7 +118854,6 @@
                   "CONTEST_STARTED_EMAILS",
                   "CONTEST_SETTLED_EMAILS",
                   "CONTEST_EVENT_CHANGED_EMAILS",
-                  "CONTEST_REOPENED_EMAILS",
                   "SETTLE_SLOT_CONTESTS",
                   "SETTLE_CONTEST",
                   "RESETTLE_SLOT_CONTESTS",
@@ -123750,7 +123693,6 @@
                         "CONTEST_STARTED_EMAILS",
                         "CONTEST_SETTLED_EMAILS",
                         "CONTEST_EVENT_CHANGED_EMAILS",
-                        "CONTEST_REOPENED_EMAILS",
                         "SETTLE_SLOT_CONTESTS",
                         "SETTLE_CONTEST",
                         "RESETTLE_SLOT_CONTESTS",
@@ -145061,7 +145003,6 @@
                 "LEAGUE_MEMBER_JOINED",
                 "CONTEST_EXPANDED",
                 "LEAGUE_PLAN_PREVIEW_ENDING",
-                "CONTEST_REOPENED",
                 "CONTEST_RESULTS_CORRECTED",
                 "SLOT_RESETTLED_AUTOMATICALLY"
               ]
@@ -145179,7 +145120,6 @@
                 "LEAGUE_MEMBER_JOINED",
                 "CONTEST_EXPANDED",
                 "LEAGUE_PLAN_PREVIEW_ENDING",
-                "CONTEST_REOPENED",
                 "CONTEST_RESULTS_CORRECTED",
                 "SLOT_RESETTLED_AUTOMATICALLY"
               ]

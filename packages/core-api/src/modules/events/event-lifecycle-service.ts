@@ -487,12 +487,11 @@ export class EventLifecycleService {
     }
 
     let activatedCount = 0;
-    for (const [startsAt, due] of dueByStart) {
+    for (const due of dueByStart.values()) {
       // One guarded write per cutoff moment (the event's start, a squares game's kickoff), not per contest.
       const activated = new Set(await this.contestLifecycle.transitionAll(due.map(({ contest }) => contest.id), {
         from: CONTEST_GOES_LIVE_FROM,
         to: ContestStatus.ACTIVE,
-        startsAt: new Date(startsAt),
         // Its handler tells the league E1, "Contest is live".
         sportEventId: sportEvent.id,
       }));
