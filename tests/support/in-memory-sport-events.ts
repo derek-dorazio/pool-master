@@ -649,6 +649,7 @@ export class InMemorySportEvents {
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
       update: unexercised('SportLeagueRepository.update'),
+      setActive: unexercised('SportLeagueRepository.setActive'),
       deleteUnlessUsed: async () => { throw new Error('not used'); },
       findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),
       findSeasonSlateScope: unexercised('SportLeagueRepository.findSeasonSlateScope'),
