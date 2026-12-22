@@ -1401,6 +1401,8 @@ export const ProviderSyncFindingReason = {
   GAME_AMBIGUOUS_ON_DAY: 'GAME_AMBIGUOUS_ON_DAY',
   /** A game a root admin confirmed on a slot whose Game the re-map did not match. */
   SLOT_GAME_NOT_MATCHED: 'SLOT_GAME_NOT_MATCHED',
+  /** Rounds of a completed event the feed neither scored nor called off; the finding's `reasonCount` says how many (#3523). */
+  ROUNDS_NOT_SCORED: 'ROUNDS_NOT_SCORED',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1422,6 +1424,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.GAME_NONE_ON_DAY]: 14,
   [ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY]: 15,
   [ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED]: 16,
+  [ProviderSyncFindingReason.ROUNDS_NOT_SCORED]: 17,
 });
 
 /**
@@ -1918,6 +1921,16 @@ export const ProviderSyncFindingKind = {
    * check once no covered slot is in progress.
    */
   PROVIDER_LOAD_OVERDUE: 'PROVIDER_LOAD_OVERDUE',
+  /**
+   * A completed event played in FIELD rounds (a golf tournament, a race meeting) with a round the
+   * feed neither scored nor called off (#3523): its FIELD Match is not COMPLETED or CANCELLED, or it
+   * has none. Contest scoring counts such a round for nobody (#2384), so the board may be missing a
+   * round. WARNING, one per event and Season slot, its `reason` ROUNDS_NOT_SCORED with how many
+   * such rounds in `reasonCount`. Raised by the findings check for events still within their
+   * provider's correction window; the feed or a root admin scoring or the feed calling off the last
+   * of them resolves it in that write, and the check resolves the rest of the events it reads.
+   */
+  EVENT_ROUND_NOT_SCORED: 'EVENT_ROUND_NOT_SCORED',
   /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is

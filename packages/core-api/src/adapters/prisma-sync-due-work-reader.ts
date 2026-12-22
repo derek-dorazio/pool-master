@@ -5,13 +5,14 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventView, CorrectionWindowLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
+import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
 import { seasonSlotInProgressWhere, seasonSlotNotStartedWhere } from './prisma-season-slot-started';
+import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 import type { RepositoryClient } from '../core/repository-client';
 
 /** An event of one of the leagues that their provider syncs (#2338). */
@@ -40,7 +41,7 @@ function boxScoreReadingContest(correctionsSince: Date): Prisma.ContestWhereInpu
 }
 
 export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
-  constructor(private readonly prisma: Pick<RepositoryClient, 'sportLeagueSeason' | 'sportLeagueSeasonCompetitionSlot' | 'sportEventRoundMatchGame' | 'providerSyncRun' | 'sportLeaguePositionProviderMapping' | 'contestConfigTemplate'>) {}
+  constructor(private readonly prisma: Pick<RepositoryClient, 'sportLeagueSeason' | 'sportLeagueSeasonCompetitionSlot' | 'sportEventRoundMatchGame' | 'providerSyncRun' | 'sportLeaguePositionProviderMapping' | 'contestConfigTemplate' | 'sportEvent'>) {}
 
   async findPlayerPickLeagueIds(input: { leagues: readonly SyncedLeagueRef[] }): Promise<Set<string>> {
     if (input.leagues.length === 0) return new Set();
@@ -143,6 +144,37 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         endsAt: slot.endsAt,
       }];
     });
+  }
+
+  /** One statement: the events joined to their undecided rounds (`relationLoadStrategy: 'join'`). */
+  async findCompletedFieldEvents(input: { leagues: readonly CorrectionWindowLeagueRef[] }): Promise<CompletedFieldEventView[]> {
+    if (input.leagues.length === 0) return [];
+    const events = await this.prisma.sportEvent.findMany({
+      relationLoadStrategy: 'join',
+      where: {
+        ...NOT_TEST_EVENT,
+        status: SportEventStatus.COMPLETED,
+        OR: input.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, endDate: { gte: league.endedSince } })),
+        roundSchedule: { some: { eventSlot: UNDECIDED_FIELD_ROUND_WHERE.eventSlot } },
+      },
+      select: {
+        id: true,
+        sportLeagueId: true,
+        roundSchedule: {
+          where: UNDECIDED_FIELD_ROUND_WHERE,
+          select: { roundNumber: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+          orderBy: { roundNumber: 'asc' },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return events.map((event) => ({
+      sportLeagueId: event.sportLeagueId,
+      sportEventId: event.id,
+      undecidedRounds: event.roundSchedule
+        .map((round) => ({ seasonSlotId: round.eventSlot.sportLeagueSeasonCompetitionSlotId, roundNumber: round.roundNumber }))
+        .sort((left, right) => left.seasonSlotId.localeCompare(right.seasonSlotId) || left.roundNumber - right.roundNumber),
+    }));
   }
 
   async findCoveredSlotsWithoutStart(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotWithoutStartView[]> {

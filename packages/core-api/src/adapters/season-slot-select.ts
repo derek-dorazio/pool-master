@@ -4,7 +4,7 @@
  * date window (#2012).
  */
 import type { Prisma } from '@prisma/client';
-import { slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { DECIDED_MATCH_STATUSES, slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 
 export const SEASON_SLOT_SELECT = {
   id: true, sportLeagueCompetitionSlotId: true, startsAt: true, endsAt: true, locksAt: true, status: true, statusSetAt: true,
@@ -56,3 +56,14 @@ export function toRoundSlot(eventSlot: Prisma.SportEventSlotGetPayload<typeof RO
 export const FIELD_MATCH_WHERE = {
   sportEventRound: { eventSlot: { seasonSlot: { definition: { matchFormat: 'FIELD' } } } },
 } as const satisfies Prisma.SportEventRoundMatchWhereInput;
+
+/**
+ * A round of a FIELD slot that nothing has decided yet (18.A, #3523): its FIELD Match is not
+ * COMPLETED or CANCELLED, or it has none. The one predicate for it: whether a feed's call-off is
+ * news (`hasUndecidedRounds`), the completed events the findings check raises
+ * EVENT_ROUND_NOT_SCORED for, and the write that resolves that finding all read this.
+ */
+export const UNDECIDED_FIELD_ROUND_WHERE = {
+  eventSlot: { seasonSlot: { definition: { matchFormat: 'FIELD' } } },
+  NOT: { matches: { some: { ...FIELD_MATCH_WHERE, status: { in: [...DECIDED_MATCH_STATUSES] } } } },
+} satisfies Prisma.SportEventRoundWhereInput;

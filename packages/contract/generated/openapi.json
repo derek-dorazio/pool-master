@@ -91090,6 +91090,7 @@
               "FEED_DISAGREES_WITH_OVERRIDE",
               "ADMIN_FILL_REPLACED",
               "PROVIDER_LOAD_OVERDUE",
+              "EVENT_ROUND_NOT_SCORED",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -91271,11 +91272,12 @@
               "GAME_NONE_ON_DAY",
               "GAME_AMBIGUOUS_ON_DAY",
               "SLOT_GAME_NOT_MATCHED",
+              "ROUNDS_NOT_SCORED",
               null
             ]
           },
           "reasonCount": {
-            "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+            "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
             "type": [
               "integer",
               "null"
@@ -91853,6 +91855,7 @@
                     "FEED_DISAGREES_WITH_OVERRIDE",
                     "ADMIN_FILL_REPLACED",
                     "PROVIDER_LOAD_OVERDUE",
+                    "EVENT_ROUND_NOT_SCORED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -92034,11 +92037,12 @@
                     "GAME_NONE_ON_DAY",
                     "GAME_AMBIGUOUS_ON_DAY",
                     "SLOT_GAME_NOT_MATCHED",
+                    "ROUNDS_NOT_SCORED",
                     null
                   ]
                 },
                 "reasonCount": {
-                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                   "type": [
                     "integer",
                     "null"
@@ -92469,6 +92473,7 @@
                   "FEED_DISAGREES_WITH_OVERRIDE",
                   "ADMIN_FILL_REPLACED",
                   "PROVIDER_LOAD_OVERDUE",
+                  "EVENT_ROUND_NOT_SCORED",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -92650,11 +92655,12 @@
                   "GAME_NONE_ON_DAY",
                   "GAME_AMBIGUOUS_ON_DAY",
                   "SLOT_GAME_NOT_MATCHED",
+                  "ROUNDS_NOT_SCORED",
                   null
                 ]
               },
               "reasonCount": {
-                "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                 "type": [
                   "integer",
                   "null"
@@ -93353,6 +93359,7 @@
                     "FEED_DISAGREES_WITH_OVERRIDE",
                     "ADMIN_FILL_REPLACED",
                     "PROVIDER_LOAD_OVERDUE",
+                    "EVENT_ROUND_NOT_SCORED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -93534,11 +93541,12 @@
                     "GAME_NONE_ON_DAY",
                     "GAME_AMBIGUOUS_ON_DAY",
                     "SLOT_GAME_NOT_MATCHED",
+                    "ROUNDS_NOT_SCORED",
                     null
                   ]
                 },
                 "reasonCount": {
-                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                   "type": [
                     "integer",
                     "null"
@@ -94075,6 +94083,7 @@
                         "FEED_DISAGREES_WITH_OVERRIDE",
                         "ADMIN_FILL_REPLACED",
                         "PROVIDER_LOAD_OVERDUE",
+                        "EVENT_ROUND_NOT_SCORED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -94256,11 +94265,12 @@
                         "GAME_NONE_ON_DAY",
                         "GAME_AMBIGUOUS_ON_DAY",
                         "SLOT_GAME_NOT_MATCHED",
+                        "ROUNDS_NOT_SCORED",
                         null
                       ]
                     },
                     "reasonCount": {
-                      "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                      "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                       "type": [
                         "integer",
                         "null"
@@ -119035,6 +119045,7 @@
                           "FEED_DISAGREES_WITH_OVERRIDE",
                           "ADMIN_FILL_REPLACED",
                           "PROVIDER_LOAD_OVERDUE",
+                          "EVENT_ROUND_NOT_SCORED",
                           "PERIOD_SCORES_DISAGREE",
                           "CUP_CHANGED_AFTER_CROWNING",
                           "CUP_WAITING_ON_CONTEST",
@@ -119269,6 +119280,7 @@
                                 "FEED_DISAGREES_WITH_OVERRIDE",
                                 "ADMIN_FILL_REPLACED",
                                 "PROVIDER_LOAD_OVERDUE",
+                                "EVENT_ROUND_NOT_SCORED",
                                 "PERIOD_SCORES_DISAGREE",
                                 "CUP_CHANGED_AFTER_CROWNING",
                                 "CUP_WAITING_ON_CONTEST",

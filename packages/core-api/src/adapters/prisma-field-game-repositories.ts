@@ -9,13 +9,14 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, DECIDED_MATCH_STATUSES, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { readFieldMatchIds } from './field-match-read';
-import { FIELD_MATCH_WHERE } from './season-slot-select';
+import { FIELD_MATCH_WHERE, UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
+import { resolveEventRoundNotScoredIn } from './prisma-provider-sync-finding-repository';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
 type Tx = RepositoryTransactionClient;
@@ -70,8 +71,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
   }
 
   async hasUndecidedRounds(sportEventId: string): Promise<boolean> {
-    const decided = { some: { ...FIELD_MATCH_WHERE, status: { in: [...DECIDED_MATCH_STATUSES] } } };
-    return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, NOT: { matches: decided } }, select: { id: true } })) !== null;
+    return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, ...UNDECIDED_FIELD_ROUND_WHERE }, select: { id: true } })) !== null;
   }
 
   /** One statement: the rounds joined to their called-off FIELD Match, if any (`relationLoadStrategy: 'join'`). */
@@ -141,6 +141,10 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished);
       }
       if (apply.feedFinalAt) await tx.sportEventSlot.updateMany({ where: { sportEventId, feedFinalAt: null }, data: { feedFinalAt: apply.feedFinalAt } });
+      // A write that decides rounds (a score, a call-off) resolves the event's EVENT_ROUND_NOT_SCORED
+      // findings whose slot it left with none undecided (#3523), in this transaction: past the
+      // event's correction window nothing else does.
+      if (games.length > 0 || apply.cancelUnfinished) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
       await insertBackgroundJobs(tx, apply.jobs ?? []);
     }));
   }

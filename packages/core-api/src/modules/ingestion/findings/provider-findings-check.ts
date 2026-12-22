@@ -43,6 +43,13 @@
  *   started, for longer than the expected gap
  *   (`isQuietFor`). One finding per league and sync kind. The next load of the kind resolves it in
  *   the load's own unit of work, and this check resolves the rest.
+ * - EVENT_ROUND_NOT_SCORED (#3523): a completed event, within its provider league's correction
+ *   window (`correctionWindowOpensAt`, the rule `eventTakesScores` goes by), with a round of a
+ *   FIELD slot the feed neither scored nor called off; one per event and Season slot, counting the
+ *   rounds, the count kept current. Every FIELD-playing league alike. Only events inside the window
+ *   are read, so the read stays bounded and only their findings resolve here; the round write that
+ *   decides the last such round resolves it in its own transaction (`applyResults`), the only
+ *   resolve once the event has left its window.
  *
  * The job names the provider by its code; findings are raised under the feed's id its leagues'
  * mappings carry.
@@ -57,9 +64,11 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import type { CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, SportLeagueRepository, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
 import {
+  correctionWindowOpensAt,
   gameNotStartedAtKickoffHolds,
+  ProviderSyncFindingReason,
   gameNotStartedWindowOf,
   gameOverdueExpectedEnd,
   gamePostponedWaitStart,
@@ -92,11 +101,11 @@ import type { ProviderSyncFindingService, SlotFindingKind } from './provider-syn
 
 export interface ProviderFindingsCheckOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findEventSynced'>;
-  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
+  dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents'>;
   registry: Pick<ProviderRegistry, 'builtCodes'>;
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
   documents: Pick<ProviderDocumentRepository, 'findNewestLoadTimes'>;
-  findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld'>;
+  findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld' | 'resolveEventRoundsNotScoredNoLongerHeld'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -182,6 +191,7 @@ export class ProviderFindingsCheck {
       { provider, action: 'ingestion.syncFinding.gamesNotStartedFailed', message: 'Could not raise or resolve the Games not started at kickoff', check: () => this.checkGamesNotStarted(provider, leagues, now) },
       { provider, action: 'ingestion.syncFinding.slotsNotSettledFailed', message: 'Could not raise or resolve the covered slots finished and not settled', check: () => this.checkSlotsNotSettled(provider, leagues, now) },
       { provider, action: 'ingestion.syncFinding.nextSeasonsFailed', message: 'Could not raise or resolve the leagues needing their next Season', check: () => this.checkNextSeasons(provider, leagues, config, now) },
+      { provider, action: 'ingestion.syncFinding.eventRoundsNotScoredFailed', message: 'Could not raise or resolve the completed events with rounds neither scored nor called off', check: () => this.checkEventRoundsNotScored(provider, leagues, now) },
       { provider, action: 'ingestion.syncFinding.overdueLoadsFailed', message: 'Could not raise or resolve the loads overdue while a Season slot is in progress', check: () => this.checkOverdueLoads(provider, leagues, now) },
     ];
     if (config.SCORES.enabled) {
@@ -418,6 +428,36 @@ export class ProviderFindingsCheck {
     return { opened, resolved };
   }
 
+  /**
+   * The completed events with a round of a FIELD slot nothing decided (#3523), from one read of the
+   * leagues' events still within their correction window: one finding per event and Season slot,
+   * its count the rounds, raised again with the count each run so it stays current. The findings of
+   * the events read that no longer hold one resolve; an event past its window is not read, and its
+   * finding waits for the round write that decides it.
+   */
+  private async checkEventRoundsNotScored(provider: ProviderRowRef, leagues: readonly CheckedLeague[], now: Date): Promise<CheckCounts> {
+    const events = await this.options.dueWork.findCompletedFieldEvents({
+      leagues: leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, endedSince: correctionWindowOpensAt(league.pace.statCorrectionHours, now) })),
+    });
+    const held = eventRoundsNotScoredOf(events);
+    const opened = await this.raise(provider, held.map((slot) => ({
+      kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId: slot.sportLeagueId,
+      sportEventId: slot.sportEventId,
+      seasonSlotId: slot.seasonSlotId,
+      providerValue: null,
+      providerValueName: null,
+      reason: ProviderSyncFindingReason.ROUNDS_NOT_SCORED,
+      reasonCount: slot.roundCount,
+    })));
+    const resolved = await this.options.findings.resolveEventRoundsNotScoredNoLongerHeld(provider, {
+      sportEventIds: events.map((event) => event.sportEventId),
+      held: held.map(({ sportEventId, seasonSlotId }) => ({ sportEventId, seasonSlotId })),
+    });
+    return { opened, resolved };
+  }
+
   /** Raises slot findings, each a WARNING naming its Season slot, and the event playing it where the kind names one. */
   private async raiseSlotFindings(provider: ProviderRowRef, raises: ReadonlyArray<{ kind: SlotFindingKind; slot: { sportLeagueId: string; seasonSlotId: string; sportEventId?: string } }>): Promise<number> {
     return this.raise(provider, raises.map(({ kind, slot }) => ({
@@ -520,6 +560,16 @@ function slotsNotSettledOf(leagues: readonly CheckedLeague[], slots: readonly Co
     heldSeasonSlotIds: held.map((slot) => slot.seasonSlotId),
     raises: held.filter((slot) => slotSettleDueSince(slot, leaguesById.get(slot.sportLeagueId)?.typicalGameMinutes, now) !== null),
   };
+}
+
+/** Each event and Season slot with rounds nothing decided, and how many: the EVENT_ROUND_NOT_SCORED findings held. */
+function eventRoundsNotScoredOf(events: readonly CompletedFieldEventView[]) {
+  return events.flatMap((event) => [...groupBy(event.undecidedRounds, (round) => round.seasonSlotId)].map(([seasonSlotId, rounds]) => ({
+    sportLeagueId: event.sportLeagueId,
+    sportEventId: event.sportEventId,
+    seasonSlotId,
+    roundCount: rounds.length,
+  })));
 }
 
 /** The items by a key, each group in the items' order. */

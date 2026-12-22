@@ -749,6 +749,7 @@ enum PrismaProviderSyncFindingReason {
   GAME_NONE_ON_DAY
   GAME_AMBIGUOUS_ON_DAY
   SLOT_GAME_NOT_MATCHED
+  ROUNDS_NOT_SCORED
 }
 
 /// Where a sync finding stands (#1999).
@@ -864,6 +865,7 @@ enum PrismaProviderSyncFindingKind {
   FEED_DISAGREES_WITH_OVERRIDE
   ADMIN_FILL_REPLACED
   PROVIDER_LOAD_OVERDUE
+  EVENT_ROUND_NOT_SCORED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -7485,7 +7487,8 @@ model ProviderSyncFinding {
   /// sentence in `providerValueName`. Not part of the subject; null for kinds that need none.
   /// Source: SYSTEM (the sync that raises it, again on each raise that gives one). Write: UPDATED.
   reason                   PrismaProviderSyncFindingReason?  @map("reason")
-  /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found); null otherwise.
+  /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found;
+  /// ROUNDS_NOT_SCORED: the rounds); null otherwise.
   /// Source: SYSTEM (with `reason`). Write: UPDATED.
   reasonCount              Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no

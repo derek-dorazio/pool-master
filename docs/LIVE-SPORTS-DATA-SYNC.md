@@ -1032,6 +1032,18 @@ posted start, so the same check watches the starts themselves, under the same ru
   Its action is the slot's own Complete move (`COMPLETE_SLOT`, `setEventSlotStatus`). Every settling
   move resolves it in its own transaction (`moveSeasonSlotStatus`), so a rolled-back settle leaves it
   open; a later run also resolves it once nothing holds it.
+- `EVENT_ROUND_NOT_SCORED` (#3523, WARNING): a COMPLETED event with a round of a FIELD slot the
+  feed neither scored nor called off (`UNDECIDED_FIELD_ROUND_WHERE`: its FIELD Match is not
+  COMPLETED or CANCELLED, or it has none; the same predicate `hasUndecidedRounds` asks). Contest
+  scoring counts such a round for nobody (#2384), so the admin is told. One per event and Season
+  slot, `reason` ROUNDS_NOT_SCORED with the round count in `reasonCount`, raised again each run so
+  the count stays current. The check reads only events that ended within their provider league's
+  correction window (`correctionWindowOpensAt`, the rule `eventTakesScores` goes by;
+  `findCompletedFieldEvents`), so its read stays bounded, and it resolves only the findings of the
+  events it read. The round write that decides the last such round (the feed's score or call-off,
+  or a root admin's round entry, all through `FieldGameRepository.applyResults`) resolves it in its
+  own transaction (`resolveEventRoundNotScoredIn`): past the window, nothing else does. No action
+  yet.
 - `NEXT_SEASON_MISSING` (#3303, WARNING, league-level): every Season of the league that has not ended
   ends within `nextSeasonLeadDays` (one platform setting in the ingestion schedule, default 60;
   Manage › Providers › Sync schedules) and no later Season exists (`isNextSeasonNeeded`, read from

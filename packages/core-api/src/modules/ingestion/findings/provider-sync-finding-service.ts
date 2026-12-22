@@ -638,6 +638,17 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * The findings check read these of the Provider's (by its row id) completed events, still within
+   * their correction window, and found these events and Season slots still holding
+   * EVENT_ROUND_NOT_SCORED (#3523). Every other OPEN finding of the kind about an event it read
+   * resolves, in one statement; one about an event it did not read (past its window) stays open
+   * until a round write resolves it. Returns how many did.
+   */
+  async resolveEventRoundsNotScoredNoLongerHeld(provider: ProviderRowRef, read: { sportEventIds: readonly string[]; held: readonly { sportEventId: string; seasonSlotId: string }[] }): Promise<number> {
+    return this.deps.repository.resolveOpenOfProviderEventsExceptSlots({ kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, provider, sportEventIds: read.sportEventIds, except: read.held }, this.now());
+  }
+
+  /**
    * The findings check found these of the Provider's (by its row id) sport leagues
    * still holding a league finding of `kind` (#3303). Every other OPEN finding of that kind of the
    * Provider resolves, in one statement, since its league no longer holds it. Returns how many did.
