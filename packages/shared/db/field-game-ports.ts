@@ -80,6 +80,12 @@ export interface FieldResultsApply {
   cancelUnfinished?: boolean;
 }
 
+/** A round of an event that the feed called off (#3359). */
+export interface CalledOffRound {
+  sportEventId: string;
+  roundNumber: number;
+}
+
 export interface FieldGameRepository {
   /** Every side result in the event's FIELD Games, by round then field row. Empty before the first. */
   findResults(sportEventId: string): Promise<FieldSideResult[]>;
@@ -92,6 +98,13 @@ export interface FieldGameRepository {
    * CANCELLED, or it has none yet (18.A). A feed's call to cancel is news only while one is.
    */
   hasUndecidedRounds(sportEventId: string): Promise<boolean>;
+  /**
+   * The events' rounds the feed called off (#3359), in one read however many events: each Round
+   * whose FIELD Match is CANCELLED (a call-off cancels every round not yet decided, 18.A), by event
+   * then round. None for an event with no FIELD rounds (a bracket's). A round the feed scores
+   * again after the call leaves CANCELLED, and this read, with that write.
+   */
+  findCalledOffRounds(sportEventIds: readonly string[]): Promise<CalledOffRound[]>;
   /**
    * All or none, in one transaction and in a fixed number of statements however big the field: a
    * round's Match and Game are created with its first result, and a competitor new to a round gets
