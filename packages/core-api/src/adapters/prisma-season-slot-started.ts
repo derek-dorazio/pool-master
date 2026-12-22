@@ -72,18 +72,20 @@ export function seasonSlotDueWhere(now: Date, dueInBand: readonly string[]): Pri
 
 /**
  * A slot with a posted start not yet due at `now`, the twin of `seasonSlotDueWhere`: a timed one
- * whose start is after `now` (`startsAt` bounds it), or a day-only one not under way whose day has
+ * whose start is after `now`, or a day-only one not under way whose day has
  * not begun: stored after the band, or in the band and not one of its `dueInBand`.
  */
-export function seasonSlotNotDueWhere(now: Date, dueInBand: readonly string[], startsAt: Prisma.DateTimeNullableFilter = { gt: now }): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+export function seasonSlotNotDueWhere(now: Date, dueInBand: readonly string[]): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return {
     status: { not: SeasonSlotStatus.CANCELLED },
     OR: [
-      { startsAtPrecision: StartPrecision.DATE_TIME, startsAt },
+      { startsAtPrecision: StartPrecision.DATE_TIME, startsAt: { gt: now } },
       {
         startsAtPrecision: StartPrecision.DATE,
         status: { notIn: [...DAY_ONLY_SLOT_STARTED_STATUSES] },
-        AND: [{ startsAt: { gt: bandStart(now) } }, { startsAt }],
+        // Its stored day may be before `now` and its day not yet begun (a western zone between
+        // 00:00 UTC and its local midnight): only the band and the owner decide.
+        startsAt: { gt: bandStart(now) },
         // `notIn: []` is no filter, which is right: no slot of the band is due.
         id: { notIn: [...dueInBand] },
       },

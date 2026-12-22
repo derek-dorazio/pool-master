@@ -227,6 +227,20 @@ describe('the slots each synced league plays next', () => {
     expect(slots.map((slot) => slot.sportEventId)).toEqual([next.id]);
   });
 
+  it("names a slot whose start came as a day only as the next one between 00:00 UTC and its day's local midnight, while its stored day has passed but its day has not begun in its league's time zone (#3097)", async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone: 'America/New_York' } });
+    const tomorrow = await linkedEventStarting(league, at(6 * HOUR), at(2 * 24 * HOUR));
+    await dateSyncedSlot(prisma, await seasonSlotOf(tomorrow), { startsAt: new Date('2027-05-02T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: at(2 * 24 * HOUR) });
+    await linkedEventStarting(league, at(3 * 24 * HOUR));
+
+    // 02:00 UTC on 2 May: New York's 2 May begins at 04:00 UTC.
+    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: new Date('2027-05-02T02:00:00Z') });
+
+    expect(slots.map((slot) => slot.sportEventId)).toEqual([tomorrow.id]);
+  });
+
   it('names a slot the feed calls under way before its posted start as the next one, since it has not started (#3010)', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
