@@ -9,7 +9,7 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isTestEvent } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createSideResults, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
@@ -121,11 +121,11 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       sides: [...new Map(game.sides.map((side) => [side.sportEventParticipantId, side])).values()],
     }));
     await forgettingReads(ReadMemoKey.sportEventFieldResults, () => this.prisma.$transaction(async (tx) => {
-      // Whether the written rounds are played in a test slot: a test event never holds EVENT_ROUND_NOT_SCORED.
-      let onTestSlot = false;
+      // A test event never holds EVENT_ROUND_NOT_SCORED: the check reads only NOT_TEST_EVENT events.
+      let onTestEvent = false;
       if (games.length > 0) {
-        const { rounds, testSlot } = await findOrCreateFieldMatches(tx, sportEventId, games);
-        onTestSlot = testSlot;
+        const { rounds, testEvent } = await findOrCreateFieldMatches(tx, sportEventId, games);
+        onTestEvent = testEvent;
         for (const { match, game } of rounds) {
           // One status update per round written, never per competitor.
           await moveMatchStatus(tx, [match.id], matchStatusMoveTo(game.status));
@@ -148,7 +148,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       // findings whose slot it left with none undecided (#3523), in this transaction: past the
       // event's correction window nothing else does. A test event holds none (the check never
       // reads one), so its writes send no resolve.
-      if ((games.length > 0 || apply.cancelUnfinished) && !onTestSlot) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
+      if ((games.length > 0 || apply.cancelUnfinished) && !onTestEvent) await resolveEventRoundNotScoredIn(tx, sportEventId, apply.writtenAt);
       await insertBackgroundJobs(tx, apply.jobs ?? []);
     }));
   }
@@ -157,9 +157,9 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
 /**
  * Each round's FIELD Match and its Game 1, in the order of `games`, created for a round that has
  * none yet: four statements at most. Ids are chosen here, so a new Match and Game go in one
- * insert each. Also answers whether any of the rounds is in a test slot.
+ * insert each. Also answers whether the event is a test event.
  */
-async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[]): Promise<{ rounds: Array<{ match: FieldMatch; game: FieldGameWrite }>; testSlot: boolean }> {
+async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: readonly FieldGameWrite[]): Promise<{ rounds: Array<{ match: FieldMatch; game: FieldGameWrite }>; testEvent: boolean }> {
   // One joined statement: the rounds, their first FIELD match with its Game 1 and sides, and their slot's test flag.
   const eventRounds = await tx.sportEventRound.findMany({
     relationLoadStrategy: 'join',
@@ -168,8 +168,9 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
       id: true,
       roundNumber: true,
       sportEventSlotId: true,
-      // Whether its slot is a test slot, read in the same query: a test event's writes resolve no finding.
-      eventSlot: { select: { seasonSlot: { select: { isTestData: true } } } },
+      // The event's slots' test flags, read in the same statement, so isTestEvent decides the test
+      // event as NOT_TEST_EVENT does on the raise side: a test event's writes resolve no finding.
+      sportEvent: { select: { slots: { select: { seasonSlot: { select: { isTestData: true } } } } } },
       matches: {
         where: FIELD_MATCH_WHERE,
         orderBy: { matchNumber: 'asc' },
@@ -213,7 +214,8 @@ async function findOrCreateFieldMatches(tx: Tx, sportEventId: string, games: rea
     await createMatches(tx, toCreate.map(({ round, game, match }) => ({ id: match.id, sportEventId, sportEventRoundId: round.id, matchNumber: lastMatchNumberOf(round.id) + 1, status: game.status })));
     await createGames(tx, toCreate.map(({ round, game, match }) => ({ id: match.gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1, status: game.status })));
   }
-  return { rounds: resolved, testSlot: eventRounds.some((round) => round.eventSlot.seasonSlot.isTestData) };
+  const event = eventRounds[0]?.sportEvent;
+  return { rounds: resolved, testEvent: event !== undefined && isTestEvent(event.slots.map(({ seasonSlot }) => seasonSlot)) };
 }
 
 /** Every round's new sides, then its named side results deleted and inserted again: three statements at most. */
