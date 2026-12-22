@@ -143,15 +143,21 @@ describe('AdminOverrideConfirm', () => {
     expect(consequence).not.toHaveTextContent('the feed is asked for this event now');
   });
 
-  it('says a removed correction of a participant\'s name with no feed value held stays until the feed next writes it, naming no time', async () => {
+  it('says a removed correction of a participant\'s name with no feed value held stays until the feed next writes it, naming no time, and removes it on Yes', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'FEEDS_NEXT_WRITE' as const, automaticResettle: null };
+    const participant = { subject: 'PARTICIPANT' as const, sportLeagueId: 'league-1', participantId: 'participant-1' };
     mocks.getAdminOverride.mockResolvedValue({
-      data: override({ fact: 'PARTICIPANT_NAME', kind: 'CORRECTION', where: { subject: 'PARTICIPANT', sportLeagueId: 'league-1', participantId: 'participant-1' }, value: { fact: 'PARTICIPANT_NAME', name: 'Ludvig Åberg', firstName: 'Ludvig', lastName: 'Åberg' }, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'FEEDS_NEXT_WRITE' as const, automaticResettle: null }] }),
+      data: override({ fact: 'PARTICIPANT_NAME', kind: 'CORRECTION', where: participant, value: { fact: 'PARTICIPANT_NAME', name: 'Ludvig Åberg', firstName: 'Ludvig', lastName: 'Åberg' }, actions: [remove] }),
     });
-    openConfirm('REMOVE_OVERRIDE');
+    mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', where: participant, consequence: remove, resettleQueued: null } });
+    const onClose = openConfirm('REMOVE_OVERRIDE');
 
     const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
     expect(consequence).toHaveTextContent('Your correction is closed. Your value stays until the feed next writes it, which can\'t be asked for now.');
     expect(consequence).not.toHaveTextContent(/sent .*2026/);
+    fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
   it.each([

@@ -27,7 +27,7 @@ import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { OVERRIDE_DISPOSITIONS, type SyncWriteDetailRow } from '../ingestion/core/sync-write-diagnostics';
 
 /** A participant's own facts an override may hold (#3285): the facts every participant writer reads the standing overrides of. */
-export const PARTICIPANT_FACTS = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS] as const;
+const PARTICIPANT_FACTS = [AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS] as const;
 
 /** What a feed states of one participant's own facts this run: null for a fact it does not state. */
 export interface FedParticipantFacts {
