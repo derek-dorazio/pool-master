@@ -10,7 +10,7 @@ import {
   Sport,
   SportLeagueIssueTargetType,
   SportLeagueIssueType,
-  SportLeagueSyncHealth, ProviderCode, ProviderSyncStart, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+  SportLeagueSyncHealth, ProviderCode, ProviderSyncStart, StartPrecision, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import type { SportLeagueFailedSync, SportLeagueOverviewFacts, SportLeagueOverviewLeague } from '@poolmaster/shared/db';
 import { SportLeagueOverviewDtoSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { mapSportLeagueOverviewToDto } from '../../../packages/core-api/src/mappers';
@@ -166,19 +166,20 @@ describe('sport league season', () => {
     const row = only(facts());
 
     expect(row.season).toBeNull();
-    expect(row.nextEventStartsAt).toBeNull();
+    expect([row.nextEventStartsAt, row.nextEventStartsAtPrecision]).toEqual([null, null]);
     expect(row.eventCount).toBe(0);
   });
 
   it('is the current Season\'s own span, not one worked out from its events\' dates', () => {
     const row = only(facts({
       currentSeasonSpans: new Map([['mlb', { start: at('2027-03-25T00:00:00.000Z'), end: at('2027-10-31T00:00:00.000Z') }]]),
-      nextEventStarts: new Map([['mlb', at('2027-04-16T00:00:00.000Z')]]),
+      nextEventStarts: new Map([['mlb', { at: at('2027-04-16T00:00:00.000Z'), precision: StartPrecision.DATE }]]),
       eventCounts: new Map([['mlb', 7]]),
     }));
 
     expect(row.season).toEqual({ start: at('2027-03-25T00:00:00.000Z'), end: at('2027-10-31T00:00:00.000Z') });
-    expect(row.nextEventStartsAt).toEqual(at('2027-04-16T00:00:00.000Z'));
+    // A day-only next start goes out with its precision, so its 00:00 UTC is never read as a time (#3599).
+    expect([row.nextEventStartsAt, row.nextEventStartsAtPrecision]).toEqual([at('2027-04-16T00:00:00.000Z'), StartPrecision.DATE]);
     expect(row.eventCount).toBe(7);
   });
 });
@@ -286,7 +287,7 @@ describe('mapSportLeagueOverviewToDto', () => {
       failedSyncs: [failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-SCORES', errorMessage: 'timeout' } })],
       heldEvents: [{ id: '5f0c8a8e-5a0e-4c1e-9d43-2f6f8e3e4b10', sportLeagueId: 'mlb', name: 'World Series', weekName: null, checkedAt: at('2027-04-15T09:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }],
       currentSeasonSpans: new Map([['mlb', { start: at('2027-03-25T00:00:00.000Z'), end: at('2027-10-20T00:00:00.000Z') }]]),
-      nextEventStarts: new Map([['mlb', at('2027-04-16T00:00:00.000Z')]]),
+      nextEventStarts: new Map([['mlb', { at: at('2027-04-16T00:00:00.000Z'), precision: StartPrecision.DATE_TIME }]]),
       openFindings: [{ sportLeagueId: 'mlb', severity: ProviderSyncFindingSeverity.ERROR, count: 2 }],
     }));
     const withIds = { ...row, id: '7b2eac0a-7c2a-4e3a-9f65-4b8a0a5a6d32', issues: row.issues.map((issue) => (issue.type === SportLeagueIssueType.SYNC
@@ -299,12 +300,13 @@ describe('mapSportLeagueOverviewToDto', () => {
     expect(dto).toMatchObject({
       season: { start: '2027-03-25T00:00:00.000Z', end: '2027-10-20T00:00:00.000Z' },
       nextEventStartsAt: '2027-04-16T00:00:00.000Z',
+      nextEventStartsAtPrecision: StartPrecision.DATE_TIME,
       issues: [
         { type: 'FINDINGS', count: 2, items: [{ severity: 'ERROR', count: 2 }] },
         { type: 'SYNC', count: 1, items: [{ label: 'timeout', occurredAt: '2027-04-15T10:00:00.000Z', syncKind: 'SCORES' }] },
         { type: 'RELEASE', count: 1, items: [{ name: 'World Series', weekName: null, failedChecks: ['TIERS_ASSIGNED'] }] },
       ],
     });
-    expect(mapSportLeagueOverviewToDto({ ...withIds, season: null, nextEventStartsAt: null })).toMatchObject({ season: null, nextEventStartsAt: null });
+    expect(mapSportLeagueOverviewToDto({ ...withIds, season: null, nextEventStartsAt: null, nextEventStartsAtPrecision: null })).toMatchObject({ season: null, nextEventStartsAt: null, nextEventStartsAtPrecision: null });
   });
 });

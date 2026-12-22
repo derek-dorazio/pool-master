@@ -1065,9 +1065,10 @@ export interface SportLeagueOverviewFacts {
   /**
    * Each sport league's next start (#2977): the earliest start among its Season slots still to
    * come, a synced slot SCHEDULED whose posted start is after `now` and a test slot by its event
-   * not yet started and not cancelled; absent when none.
+   * not yet started and not cancelled; absent when none. With its precision (#3599): a day-only
+   * start is its day's 00:00 UTC, never a time.
    */
-  nextEventStarts: Map<string, Date>;
+  nextEventStarts: Map<string, StartWithPrecision>;
   /**
    * Each sport league's OPEN sync findings, per severity (#1999); a league with none has no entry.
    * A failed sync whose run is kept is left out, since the Sync chip lists it with its run.
