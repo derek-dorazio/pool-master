@@ -8,7 +8,7 @@ import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-w
 import { OverrideFindings } from './override-findings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, SlotNamePatternChoices, SlotNamePatternRepository } from '@poolmaster/shared/db';
 import {
   syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
@@ -689,6 +689,15 @@ export class ProviderSyncFindingService {
   async countNeedingAction(): Promise<FindingsNeedingAction> {
     const sportLeagues = await this.deps.repository.countOpenOfSeveritiesByLeague(ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
     return { total: sportLeagues.reduce((total, league) => total + league.count, 0), sportLeagues };
+  }
+
+  /**
+   * How many of one sport league's findings that need a root admin's action now name each Season
+   * slot and each event (#3409): the rule of `countNeedingAction`, grouped by subject, for the
+   * league's Season list. One grouped count.
+   */
+  async countNeedingActionBySubject(sportLeagueId: string): Promise<ProviderSyncFindingSubjectCounts> {
+    return this.deps.repository.countOpenOfSeveritiesBySubject(sportLeagueId, ACTION_NEEDED_SYNC_FINDING_SEVERITIES);
   }
 
   /**

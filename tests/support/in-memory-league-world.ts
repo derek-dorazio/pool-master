@@ -202,6 +202,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findByIds: unexercised('UserRepository.findByIds'),
     findByEmail: async (email) => one(users.where((row) => row.email === email)),
     findActiveRootAdmins: unexercised('UserRepository.findActiveRootAdmins'),
+    holdActor: unexercised('UserRepository.holdActor'),
     findActiveByLeague: async (leagueId) => {
       const userIds = new Set(memberships.where((row) => row.leagueId === leagueId && isActiveMembership(row)).map((row) => row.userId));
       return users.where((row) => userIds.has(row.id)).sort(byName);

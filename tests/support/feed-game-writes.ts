@@ -23,11 +23,15 @@ const NOTHING_BUT_SCORES = { providerCode: null, created: [], mapped: [], moved:
 
 /**
  * Moves a Game to `status` as the score sync does (a declared move of the Match status table), with
- * no side scores; `completedAt` only for a COMPLETED one.
+ * no side scores; `completedAt` only for a COMPLETED one. The write's moment, which a Game moved
+ * IN_PROGRESS takes as its play start (#3558), is `at`, or else the Game's kickoff: a feed that
+ * moved it live when it kicked off.
  */
-export async function syncGameStatus(prisma: PrismaClient, game: FeedGame, status: MatchStatus, completedAt: Date | null = null): Promise<void> {
+export async function syncGameStatus(prisma: PrismaClient, game: FeedGame, status: MatchStatus, completedAt: Date | null = null, at?: Date): Promise<void> {
+  const stored = await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: game.id }, select: { scheduledDate: true, match: { select: { scheduledDate: true } } } });
   await adaptersOver(prisma).sportEventRoundMatchGames.applySync({
     ...NOTHING_BUT_SCORES,
+    enterableFacts: { ...FED_FACTS, at: at ?? stored.scheduledDate ?? stored.match.scheduledDate ?? FED_FACTS.at },
     sportEventId: game.sportEventId,
     scores: [{ id: game.id, sportEventRoundMatchId: game.sportEventRoundMatchId, status, sides: [], completedAt }],
   });
