@@ -1026,7 +1026,7 @@ when it answers and roll back together when it throws, so no failure leaves half
   commissioner's expansion only in an active league), which only a lock a status move waits for
   can make current (#3571). A cup's crowning takes the same key shares on its cup's league and on
   the teams its standings name (`RowLocks.leagueAndTeams`, the method settlement uses) before it
-  moves the cup, and crowns nothing when a delete took the league first (#3572).
+  moves the cup, and crowns nothing when a delete took the league first (#3572), or works its standings out once more when a delete took a team they name (#3592).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

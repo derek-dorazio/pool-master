@@ -267,8 +267,8 @@ describe('PrismaCupRepository (#841)', () => {
     const crowned = await repo.crown(cup.id, { crownedAt, pointsProfileId: profile.id, standings });
     const again = await repo.crown(cup.id, { crownedAt, pointsProfileId: STANDARD_PROFILE.id, standings });
 
-    expect(crowned).toMatchObject({ id: cup.id, status: CupStatus.CROWNED, crownedAt, crownedPointsProfileId: profile.id });
-    expect(again).toBeNull();
+    expect(crowned).toMatchObject({ status: 'crowned', cup: { id: cup.id, status: CupStatus.CROWNED, crownedAt, crownedPointsProfileId: profile.id } });
+    expect(again).toEqual({ status: 'notCrowned' });
     await expect(repo.findById(cup.id)).resolves.toMatchObject({ status: CupStatus.CROWNED, crownedPointsProfileId: profile.id });
     await expect(repo.findStandings([cup.id])).resolves.toEqual(standings);
     await expect(repo.findStandings([])).resolves.toEqual([]);

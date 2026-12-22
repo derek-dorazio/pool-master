@@ -4,7 +4,7 @@
  * finishes, crowned cups' frozen standings, the jobs each crowning wrote and each league's points
  * profile (#2035), held in plain arrays so a service test can build a season and read it back.
  */
-import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest, LeagueRepository } from '@poolmaster/shared/db';
+import type { CupContest, CupContestFinish, CupCrownResult, CupKey, CupRepository, CupSeason, CupSeasonSlot, LeagueCupContest, LeagueRepository } from '@poolmaster/shared/db';
 import {
   ContestStatus,
   ContestType,
@@ -224,17 +224,17 @@ export class InMemoryCups implements CupRepository {
   async crown(
     cupId: string,
     crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-  ): Promise<Cup | null> {
+  ): Promise<CupCrownResult> {
     const index = this.cups.findIndex((cup) => cup.id === cupId && cup.status === CupStatus.OPEN);
     if (index < 0) {
-      return null;
+      return { status: 'notCrowned' };
     }
     const cup = this.cups[index];
     const crowned = { ...cup, status: CupStatus.CROWNED, crownedAt: crowning.crownedAt, crownedPointsProfileId: crowning.pointsProfileId };
     this.pointsProfiles.frozenIds.add(crowning.pointsProfileId);
     this.cups[index] = crowned;
     this.standings.push(...crowning.standings);
-    return crowned;
+    return { status: 'crowned', cup: crowned };
   }
 }
 
