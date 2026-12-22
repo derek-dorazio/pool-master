@@ -9,6 +9,7 @@ import {
   StartPrecision,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
+import { type OverrideFixture } from '../../support/standing-overrides';
 import { AutoWriteDecision, AutoWriteFlag, decideAutoWrite } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
@@ -30,7 +31,7 @@ const timedAt = (iso: string) => ({ at: new Date(iso), precision: StartPrecision
 const dayOf = (iso: string) => ({ at: new Date(iso), precision: StartPrecision.DATE });
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 
-function standing(overrides: Partial<StandingAdminOverride> = {}): StandingAdminOverride {
+function standing(overrides: OverrideFixture<StandingAdminOverride> = {}): StandingAdminOverride {
   return {
     id: 'override-1',
     fact: AdminOverrideFact.GAME_PERIOD_SCORES,
@@ -48,7 +49,7 @@ function standing(overrides: Partial<StandingAdminOverride> = {}): StandingAdmin
   };
 }
 
-const fill = (overrides: Partial<StandingAdminOverride> = {}) => standing({ fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, subjectId: 'game-1', where: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' }, ...overrides });
+const fill = (overrides: Partial<Omit<StandingAdminOverride, 'fact' | 'where'>> = {}) => standing({ fact: AdminOverrideFact.GAME_KICKOFF, kind: AdminOverrideKind.FILL, subjectId: 'game-1', where: { subject: AdminOverrideSubject.GAME, sportEventId: 'event-1', gameId: 'game-1' }, ...overrides });
 
 describe('decideAutoWrite with no standing override', () => {
   it('writes the incoming value whatever the fact holds, with nothing to do to an override and no flag', () => {

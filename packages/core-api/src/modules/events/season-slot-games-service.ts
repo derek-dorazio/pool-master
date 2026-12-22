@@ -8,7 +8,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSyncFindingRepository, SeasonSlotGameChoices, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { isRoundlessPostseason, isWholeSeasonWeek, ProviderSyncFindingKind, type ProviderSyncFinding } from '@poolmaster/shared/domain';
+import { isRoundlessPostseason, isWholeSeasonWeek, ProviderSyncFindingKind } from '@poolmaster/shared/domain';
+import type { ProviderSyncFindingService, ProviderSyncFindingView } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
 
@@ -17,6 +18,8 @@ export interface SeasonSlotGamesServiceDeps {
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents'>;
   /** The slot's open findings (#2375), read with its games. */
   findings: Pick<ProviderSyncFindingRepository, 'findOpenOfLeagueValues'>;
+  /** Each finding with the actions it offers now, as the Findings page has it (#3349). */
+  findingViews: Pick<ProviderSyncFindingService, 'viewsOf'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -47,7 +50,7 @@ export interface SeasonSlotGames {
    * The open findings the slot's games answer (#2375): its Season's GAMES_UNPLACED, and a
    * GAME_PLACEMENT_CONFLICT on any game it lists. None for a slot that is not confirmable.
    */
-  findings: ProviderSyncFinding[];
+  findings: ProviderSyncFindingView[];
 }
 
 export class SeasonSlotGamesService {
@@ -120,13 +123,13 @@ export class SeasonSlotGamesService {
    * (raised per league and provider Season) and a GAME_PLACEMENT_CONFLICT on any listed game (raised
    * per game). None for a slot that takes no confirmed games.
    */
-  private async openFindings(choices: SeasonSlotGameChoices, feedGames: ReadonlyArray<{ gameId: string }>): Promise<ProviderSyncFinding[]> {
+  private async openFindings(choices: SeasonSlotGameChoices, feedGames: ReadonlyArray<{ gameId: string }>): Promise<ProviderSyncFindingView[]> {
     const providerSeasonId = choices.provider?.providerSeasonId ?? null;
     if (!choices.confirmable || providerSeasonId === null) return [];
-    return this.deps.findings.findOpenOfLeagueValues([
+    return this.deps.findingViews.viewsOf(await this.deps.findings.findOpenOfLeagueValues([
       { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: choices.sportLeagueId, providerValues: [providerSeasonId] },
       { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: choices.sportLeagueId, providerValues: feedGames.map((game) => game.gameId) },
-    ]);
+    ]));
   }
 
   /**
@@ -153,7 +156,7 @@ function viewOf(
   choices: SeasonSlotGameChoices,
   feedGames: ReadonlyArray<{ gameId: string; startsAt: Date; teams: readonly string[] }>,
   confirmed: ReadonlyMap<string, string>,
-  findings: ProviderSyncFinding[],
+  findings: ProviderSyncFindingView[],
 ): SeasonSlotGames {
   const { window } = choices;
   return {

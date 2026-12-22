@@ -40,6 +40,9 @@ import { SeasonCompetitionStatusService, type SeasonCompetitionStatusServiceDeps
 import { ProviderSyncFindingService, type ProviderSyncFindingServiceDeps } from '../modules/ingestion/findings/provider-sync-finding-service';
 import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/auth/password-reset-service';
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
+import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
+import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
+import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
 export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
   return new SportEventTierService({
@@ -228,6 +231,20 @@ export function buildSportLeaguePageService(adapters: Adapters, deps: Omit<Sport
 /** Which provider document a sync asks for (#3283): the scope every download and the Syncs rows' offer of them resolve. */
 export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumentScopes {
   return new ProviderDocumentScopes({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeagueSeasons, sportEvents: adapters.sportEvents, documents: adapters.providerDocuments });
+}
+
+/** Which actions a root admin override offers now (#3349): the one rule the override's read and the Findings rows share. */
+/**
+ * Which actions a root admin override offers now (#3349): the one rule the override's read and the
+ * Findings rows share, built from the repositories alone, so the findings service can take it.
+ * Build it once in the composition root and hand the same one to both.
+ */
+export function buildAdminOverrideOffers(adapters: Adapters): AdminOverrideOffers {
+  return new AdminOverrideOffers({
+    overrides: adapters.adminOverrides,
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants })),
+    resettles: adapters.contestResettles,
+  });
 }
 
 export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'seasons' | 'findings'>): SeasonSlotGamesService {
