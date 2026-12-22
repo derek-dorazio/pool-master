@@ -20,7 +20,7 @@ afterAll(async () => {
 });
 
 type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'
-  | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf' | 'standingTierPlacementsIn' | 'closeManyByAdmin'>;
+  | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf' | 'standingTierPlacementsIn' | 'closeManyByAdmin' | 'openMany'>;
 
 interface World {
   overrides: FieldRowOverrides;
@@ -156,6 +156,28 @@ describeRepositoryContract<World>(
         ]);
         await close(current, placed.id);
         await expect(current.overrides.standingTierPlacementsIn(current.sportEventId, current.sportEventSlotId)).resolves.toEqual([]);
+      });
+    });
+
+    describe('AdminOverrideRepository.openMany', () => {
+      it('opens every entry together, each standing on its own subject with its fact, kind and note (#3287)', async () => {
+        const current = world();
+        const [first, second] = current.valuations;
+        const entry = (subject: AdminOverrideKey) => ({ subject, kind: AdminOverrideKind.CORRECTION, enteredByUserId: current.adminId, enteredAt: ENTERED_AT, note: 'Placed by hand.' });
+
+        await current.overrides.openMany([entry({ fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first }), entry({ fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: second })]);
+
+        const standing = await current.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, [first, second]);
+        expect(standing.map(({ fact, subjectId, kind, note }) => ({ fact, subjectId, kind, note })).sort((left, right) => left.fact.localeCompare(right.fact))).toEqual([
+          { fact: AdminOverrideFact.SLOT_VALUATION_PRICE, subjectId: second, kind: AdminOverrideKind.CORRECTION, note: 'Placed by hand.' },
+          { fact: AdminOverrideFact.SLOT_VALUATION_TIER, subjectId: first, kind: AdminOverrideKind.CORRECTION, note: 'Placed by hand.' },
+        ]);
+      });
+
+      it('opens nothing for no entries', async () => {
+        const current = world();
+        await current.overrides.openMany([]);
+        expect(await current.overrides.standingOverridesOn(AdminOverrideSubject.SLOT_VALUATION, current.valuations)).toEqual([]);
       });
     });
 
