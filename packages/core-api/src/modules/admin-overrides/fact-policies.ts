@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, gameScoreOf, PeriodKind, PeriodKindOrder, providerSyncFindingActions, ProviderSyncFindingAction, ProviderSyncKind, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type ProviderSyncFinding, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -194,17 +194,6 @@ export function periodsThatDiffer(a: readonly SidePeriodScore[], b: readonly Sid
   const scoreIn = (set: readonly SidePeriodScore[], period: Pick<SidePeriodScore, 'kind' | 'periodNumber'>) => set.find((each) => each.kind === period.kind && each.periodNumber === period.periodNumber)?.score ?? null;
   const every = canonicalPeriods([...a, ...b.filter((period) => scoreIn(a, period) === null)]);
   return every.filter((period) => scoreIn(a, period) !== scoreIn(b, period)).map(({ kind, periodNumber }) => ({ kind, periodNumber }));
-}
-
-/**
- * What a root admin can do with a finding now: its kind's actions (`providerSyncFindingActions`),
- * less putting a replaced fill's value back where the override's fact is one an admin may only
- * fill in, since the feed now states it.
- */
-export function syncFindingActionsOf(finding: Pick<ProviderSyncFinding, 'kind' | 'status' | 'provider' | 'adminOverride'>): ProviderSyncFindingAction[] {
-  const actions = providerSyncFindingActions(finding);
-  if (finding.adminOverride === null || ADMIN_OVERRIDE_FACT_POLICIES[finding.adminOverride.fact].policy === AdminOverridePolicy.CORRECT) return actions;
-  return actions.filter((action) => action !== ProviderSyncFindingAction.PUT_VALUE_BACK);
 }
 
 /** A side's periods of play as the Game holds them, its shoot-out not being one; none played is no value. */

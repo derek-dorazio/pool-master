@@ -6,7 +6,7 @@ import { SportEventError } from '../../../packages/core-api/src/modules/events/e
 import type { SideLineWrite } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
-import { standingOverrideOn } from '../../support/standing-overrides';
+import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 
 // A root admin's line for one side of one Game (#3284): on a test event the admin's own result
 // path; on a synced event the same write, after which each value sent (the side's whole set of
@@ -52,9 +52,9 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
   const overrides = {
     standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing.includes(subject.fact)
-      ? standingOverrideOn('game-1', { id: `override-${subject.fact}`, fact: subject.fact, kind: AdminOverrideKind.CORRECTION, subjectId: subject.subjectId })
+      ? standingOverrideOn('game-1', { id: `override-${subject.fact}`, ...factAt(subject.fact, { gameId: 'game-1' }), kind: AdminOverrideKind.CORRECTION, subjectId: subject.subjectId })
       : null),
-    open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, fact: opening.subject.fact, subjectId: opening.subject.subjectId }); },
+    open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(opening.subject.fact, { gameId: 'game-1' }), subjectId: opening.subject.subjectId }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };
   const findSideResultIds = jest.fn(async () => [{ sideNumber: 1, id: 'side-result-1' }, { sideNumber: 2, id: 'side-result-2' }]);

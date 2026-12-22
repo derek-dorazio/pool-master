@@ -235,6 +235,7 @@ import {
   buildSlotResettleService,
   buildSlotStatusService,
   buildAdminSlotStatusService,
+  buildAdminOverrideOffers,
   buildSportEventTierService,
   buildSportLeaguePageService,
   buildProviderDocumentScopes,
@@ -331,8 +332,11 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   });
   // The one participant service (#3004): the participants routes and the sync findings' resolution.
   const participantService = buildParticipantService(adapters, { domainEvents, now, logger: app.log.child({ module: 'participants.service' }) });
+  // Which actions a root admin override offers now (#3349): one rule for the override's read and its Findings rows.
+  const adminOverrideOffers = buildAdminOverrideOffers(adapters);
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindings = buildProviderSyncFindingService(adapters, {
+    offers: adminOverrideOffers,
     now,
     providers: adapters.providerSettings,
     participants: participantService,
@@ -1088,6 +1092,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, {
       seasonSchedule,
+      findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
     seasonSlotWindowService: buildSeasonSlotWindowService(adapters, {
@@ -1149,8 +1154,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({
       overrides: adapters.adminOverrides,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field })),
       findings: syncFindings,
+      offers: adminOverrideOffers,
       sync: ingestionService,
       resettles: slotResettles,
       now,
