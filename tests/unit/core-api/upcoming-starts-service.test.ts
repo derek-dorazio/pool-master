@@ -9,7 +9,7 @@ import { MatchStatus, ProviderSyncFindingKind, type AdminOverrideFact, SeasonSlo
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { toUpcomingStartsResponse } from '../../../packages/core-api/src/mappers/upcoming-starts.mapper';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
-import { standingOverrideOn } from '../../support/standing-overrides';
+import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 
 const NOW = new Date('2026-12-10T18:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -40,7 +40,7 @@ function serviceReading(views: UpcomingStartSlotView[], entered: readonly string
   const overrides = {
     standingOverridesForGames: async (gameIds: readonly string[], facts: readonly AdminOverrideFact[]) => {
       asked.push([...gameIds]);
-      return gameIds.filter((id) => entered.includes(id)).flatMap((gameId) => facts.map((fact) => standingOverrideOn(gameId, { fact })));
+      return gameIds.filter((id) => entered.includes(id)).flatMap((gameId) => facts.map((fact) => standingOverrideOn(gameId, factAt(fact, { gameId }))));
     },
   };
   return { calls, asked, service: new UpcomingStartsService({ reader, overrides, now: () => NOW }) };
