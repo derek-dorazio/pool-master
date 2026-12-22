@@ -54,6 +54,8 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   app.post('/leagues/:id/tools', { access: { roles: [AccessRole.COMMISSIONER], scope: league } }, queueOne);
   // A provider's signed delivery: no one signed in, the route's verify admits it.
   app.post('/webhooks/provider', { access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: { verify: () => Promise.resolve() } } }, queueOne);
+  // Registering against an invitation: no one signed in yet, the invite code is the authority.
+  app.post('/team-invitations/register', { access: { roles: [AccessRole.INVITE_HOLDER] } }, queueOne);
   app.post('/leagues/:id/picks', { access: { roles: [AccessRole.LEAGUE_MEMBER], scope: league } }, queueOne);
   // A public route (no one signed in), here only to show what queueing a job from one does.
   app.get('/api/v1/contest-config-templates', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } }, queueOne);
@@ -91,6 +93,10 @@ describe('request job start', () => {
   it('records SYSTEM with no person for upkeep a member\'s own request queues', async () => {
     await expect(startOf(`/leagues/${LEAGUE_ID}/picks`, bearer('member-1', false), LeagueRole.MEMBER))
       .resolves.toEqual({ trigger: JobTrigger.SYSTEM, startedByUserId: undefined });
+  });
+
+  it('records SYSTEM with no person for upkeep an invite holder\'s registration queues, such as the join\'s email to the commissioners', async () => {
+    await expect(startOf('/team-invitations/register', {})).resolves.toEqual({ trigger: JobTrigger.SYSTEM, startedByUserId: undefined });
   });
 
   it('records WEBHOOK with no person for a job a provider\'s signed delivery queues', async () => {
