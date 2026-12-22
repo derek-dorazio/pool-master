@@ -316,7 +316,7 @@ describe('the events sync\'s rating-window events', () => {
     await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, [...games]).sync, league.id);
     const sportEventId = (await eventOnSlot(seasonSlotId)).event?.id ?? '';
     await fieldTeams(league.id, sportEventId, games.flatMap((game) => game.teams));
-    return { league, week, seasonSlotId, sportEventId, mappingId };
+    return { league, week, seasonSlotId, sportEventId, mappingId, weeks, current };
   }
 
   it('loads a rating week in which a team plays three games and two teams meet twice as one match per feed game, each Game holding its own provider game id with that game\'s two teams, so the box scores read each game on its own Game (#3265)', async () => {
@@ -400,6 +400,40 @@ describe('the events sync\'s rating-window events', () => {
       .filter((game) => game.sportEventId === sportEventId && gameOverdueExpectedEnd(game, TYPICAL_GAME_MINUTES, now) !== null);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS - MINUTE))).toEqual([]);
     expect(await overdueAt(new Date(placedAt.getTime() + OVERDUE_AFTER_MS + MINUTE))).toHaveLength(3);
+  });
+
+  it('keeps a Game the feed moved into a draft week linked to the week\'s Game holding its provider id when the week is placed again whole, so it still reads as moved (#3575)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const games = busyWeekOf(week);
+    const { league, sportEventId, weeks, current } = await busyWeekEvent(games);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+    const sync = (eventId: string, listed: readonly ProviderRegularSeasonGame[]) => providerGames.syncGames({ sportEventId: eventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(listed) });
+    const weekOne = calendarWeek(OPENER_2027, TIME_ZONE, 1);
+    const earlier: ProviderRegularSeasonGame = { providerGameId: '901', startsAt: new Date(weekOne.startsAt.getTime() + DAY), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['21', '22'] };
+    const weekOneSlotId = weeks[2027].get(1) ?? '';
+    await runSync(buildSync({ seasonSlotId: weekOneSlotId, sportLeagueSeasonId: current, week: weekOne, event: null }, [earlier]).sync, league.id);
+    const fromEventId = (await eventOnSlot(weekOneSlotId)).event?.id ?? '';
+    await fieldTeams(league.id, fromEventId, earlier.teams);
+    await sync(fromEventId, [earlier]);
+    await sync(sportEventId, games.slice(0, 2));
+    const prisma = getPrisma();
+    const gameOf = async (eventId: string, externalId: string) => prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: eventId, providerMappings: { some: { externalId } } }, select: { id: true } });
+    const linkOf = async (gameId: string) => (await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId }, select: { movedToGameId: true } })).movedToGameId;
+    const moved = await gameOf(fromEventId, '901');
+    const placedFirst = await gameOf(sportEventId, '801');
+    // The feed moved the earlier week's game here: its provider id moved to this week's Game with it,
+    // and the earlier Game links to that Game, as the scores read records a move.
+    await prisma.sportEventRoundMatchGameProviderMapping.deleteMany({ where: { sportEventRoundMatchGameId: moved.id } });
+    await prisma.sportEventRoundMatchGame.update({ where: { id: moved.id }, data: { movedToGameId: placedFirst.id } });
+
+    await sync(sportEventId, games);
+    const placedAgain = await gameOf(sportEventId, '801');
+    const linkAfterReload = await linkOf(moved.id);
+    await publishFinals(sportEventId, [{ game: games[0], scores: [101, 99] }]);
+
+    expect(placedAgain.id).not.toBe(placedFirst.id);
+    expect(linkAfterReload).toBe(placedAgain.id);
+    expect(await linkOf(moved.id)).toBe(placedAgain.id);
   });
 
   it('[run-twice] the scores read a late load queues, run again on the week its first run completed, writes nothing (#3278)', async () => {
