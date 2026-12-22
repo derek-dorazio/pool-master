@@ -568,22 +568,27 @@ export class SportEventParticipantService implements EventFieldReads {
     const unseated = field.filter((entry) => !seatedParticipantIds.has(entry.participantId) && (removable === undefined || removable.has(entry.participantId)));
     const unseatedIds = unseated.map((entry) => entry.id);
     const held = unseated.length === 0 ? new Set<string>() : await this.heldRows(sportEventId, unseatedIds);
-    // Read in the unit of work that writes the removals, so an override entered after it is never deleted with its row.
-    const byOverrides = await rowsHeldByOverrides(this.deps.overrides, AdminOverrideSubject.FIELD_ROW, unseatedIds.filter((id) => !held.has(id)));
+    // Every unseated row's overrides, a row a pick or a match side also holds among them, so the admin
+    // hears the seats dropped a team they overrode whatever else keeps the row. Read in the unit of
+    // work that writes the removals, so an override entered after it is never deleted with its row.
+    const byOverrides = await rowsHeldByOverrides(this.deps.overrides, AdminOverrideSubject.FIELD_ROW, unseatedIds);
     const toRemove = unseated.filter((entry) => !held.has(entry.id) && !byOverrides.held.has(entry.id));
+    // The event, read once for whichever step below needs it.
+    let event: SportEvent | null = null;
+    const eventOf = async (): Promise<SportEvent> => (event ??= await this.requireEvent(sportEventId));
     if (toAdd.length > 0 || toRemove.length > 0) {
       const rebuild = await this.rebuild(sportEventId);
       if (toAdd.length > 0) await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), toRemove.length > 0 ? [] : rebuild.jobs);
       if (toRemove.length > 0) await this.deps.field.deleteMany(toRemove.map((entry) => entry.id), rebuild.jobs);
       rebuild.queued();
-      await this.followRoster(await this.requireEvent(sportEventId));
+      await this.followRoster(await eventOf());
     }
     if (byOverrides.overrides.length > 0) {
-      const event = await this.requireEvent(sportEventId);
-      await this.deps.findings.raiseOverrideFlags(null, { sportLeagueId: event.sportLeagueId, sportEventId, flags: byOverrides.overrides.map((override) => ({ overrideId: override.id, flag: AutoWriteFlag.FEED_DISAGREES })) });
+      const { sportLeagueId } = await eventOf();
+      await this.deps.findings.raiseOverrideFlags({ sportLeagueId, sportEventId, flags: byOverrides.overrides.map((override) => ({ overrideId: override.id, flag: AutoWriteFlag.FEED_DISAGREES })) });
       this.deps.logger?.warn({ sportEventId, fieldRowIds: [...byOverrides.held] }, 'Kept unseated field rows a root admin\'s override holds');
     }
-    const kept = held.size + byOverrides.held.size;
+    const kept = new Set([...held, ...byOverrides.held]).size;
     this.deps.logger?.info({ sportEventId, added: toAdd.length, removed: toRemove.length, kept }, 'Set a seated field to its seated teams');
     return { added: toAdd.length, removed: toRemove.length, kept };
   }
