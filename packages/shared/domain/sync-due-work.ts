@@ -5,7 +5,10 @@
  * never an event's status, which slice 14 writes from its Games.
  */
 
+import { StartPrecision } from '@poolmaster/contract';
 import { overdueStartCutoff } from './game-overdue';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** How often the sync tick runs: every due sync waits at most this long to be queued. */
 export const SYNC_TICK_MS = 60_000;
@@ -52,10 +55,14 @@ export function fieldWindowEventIds(slots: readonly FieldWindowSlot[], now: Date
 /**
  * The earliest scheduled start a due Game may have (#2009): a Game left SCHEDULED past this may be
  * overdue (`overdueStartCutoff`), which the tick raises as a GAME_OVERDUE finding, and polling it
- * again changes nothing, so it waits for its event's next Game or a root admin's Sync now.
+ * again changes nothing, so it waits for its event's next Game or a root admin's Sync now. A
+ * kickoff the feed sent as a day only (`StartPrecision.DATE`, #3098) is stored at 00:00 UTC of its
+ * day and may be played at any time in it, so it stays due a whole day longer: across its day and
+ * the overdue wait after it, and a game whose feed never sends a time is still scored.
  */
-export function scoresDueSince(now: Date): Date {
-  return overdueStartCutoff(now);
+export function scoresDueSince(now: Date, precision: StartPrecision = StartPrecision.DATE_TIME): Date {
+  const since = overdueStartCutoff(now);
+  return precision === StartPrecision.DATE ? new Date(since.getTime() - DAY_MS) : since;
 }
 
 /**

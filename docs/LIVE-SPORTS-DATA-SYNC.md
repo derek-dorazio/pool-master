@@ -976,7 +976,16 @@ synced leagues' unfinished linked Games that started before the wait (`findOverd
 `GAME_OVERDUE` WARNING on each overdue Game under its provider's game id, once per 4-hour wait it
 stays so, and on every run resolves the Provider's other `GAME_OVERDUE` findings, since their Games
 are no longer overdue. The Sports page counts them under Findings; there is no event-level Overdue
-chip.
+chip. A Game's start here is its kickoff (`gameKickoffOf`: Game 1's is its Match's, which the game
+slate keeps current, #2947), never Game 1's own column. A kickoff the feed sent as a day only
+(`StartPrecision.DATE`, #3098) has no time to be overdue from, so a scheduled or in-progress Game
+with one is never overdue: `GAME_KICKOFF_MISSING` holds it until a time arrives. A postponed one
+still waits out its 24 hours below.
+
+**Scores due for a day-only kickoff (#3098).** A scheduled Game is due for scores from its kickoff
+until the overdue wait after it (`gameInPlayWhere`, `scoresDueSince`). A day-only kickoff is stored
+at 00:00 UTC of its day and may be played at any time in it, so it stays due across its whole day
+and the wait after it: a Game whose feed never sends a time is still scored.
 
 **Postponed with no new date (#2013).** Only the feed postpones a Game: the scores writer marks it
 `POSTPONED` when its provider says so. A feed that leaves the Game out, a scores job the provider

@@ -6,7 +6,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef, UndatedGameView } from '@poolmaster/shared/db';
-import { ContestStatus, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { ContestStatus, gameKickoffOf, gameKickoffWithPrecisionOf, MatchFormat, MatchStatus, overdueStartCutoff, StartPrecision, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { gameKickoffTimeMissingWhere, gameKickoffWhere } from './prisma-game-kickoff';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from './prisma-contest-repository';
@@ -306,7 +306,9 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: { ...gameInPlayWhere(input.now), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
       select: {
         sportEventId: true,
+        gameNumber: true,
         scheduledDate: true,
+        match: { select: { scheduledDate: true } },
         lastProviderNotificationAt: true,
         eventSlot: {
           select: {
@@ -327,7 +329,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         lastHeardAt: null,
         lastScoresChangedAt: null,
       };
-      event.games.push({ scheduledDate: game.scheduledDate, playedAsField: seasonSlot.definition.matchFormat === MatchFormat.FIELD });
+      event.games.push({ scheduledDate: gameKickoffOf(game, game.match), playedAsField: seasonSlot.definition.matchFormat === MatchFormat.FIELD });
       event.lastHeardAt = latest([event.lastHeardAt, game.lastProviderNotificationAt]);
       events.set(game.sportEventId, event);
     }
@@ -347,15 +349,21 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     if (input.leagues.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: {
-        status: { in: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.POSTPONED] },
-        scheduledDate: { lt: overdueStartCutoff(input.now) },
+        // By its kickoff (Game 1's is its Match's, #2947). A day-only kickoff has no time to be
+        // overdue from, so only a postponed Game waits on one (#3098): GAME_KICKOFF_MISSING holds the rest.
+        OR: [
+          { status: { in: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS] }, ...gameKickoffWhere({ lt: overdueStartCutoff(input.now) }, StartPrecision.DATE_TIME) },
+          { status: MatchStatus.POSTPONED, ...gameKickoffWhere({ lt: overdueStartCutoff(input.now) }) },
+        ],
         movedToGameId: null,
         eventSlot: { sportEvent: syncedEventOf(input.leagues) },
       },
       select: {
         sportEventId: true,
         status: true,
+        gameNumber: true,
         scheduledDate: true,
+        match: { select: { scheduledDate: true } },
         eventSlot: { select: { sportEvent: { select: { sportLeagueId: true } } } },
         providerMappings: { select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } }, orderBy: { sportLeagueProviderMappingId: 'asc' } },
       },
@@ -365,7 +373,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportEventId: game.sportEventId,
       sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
       status: game.status,
-      scheduledDate: game.scheduledDate,
+      scheduledDate: gameKickoffOf(game, game.match),
       providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.sportLeagueProviderMapping.providerLeague.provider.code, externalId: mapping.externalId })),
     }));
   }

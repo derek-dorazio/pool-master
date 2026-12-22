@@ -3,7 +3,10 @@ import {
   isQuietFor,
   isQuietWarningDue,
   isSyncDue,
+  OVERDUE_AFTER_MS,
   playUnderwaySince,
+  scoresDueSince,
+  StartPrecision,
   SYNC_TICK_MS,
 } from '@poolmaster/shared/domain';
 
@@ -58,6 +61,14 @@ describe('fieldWindowEventIds', () => {
       { sportLeagueId: 'ncaab', startsAt: at(minutes(60)), sportEventId: 'march-madness' },
       { sportLeagueId: 'ncaab', startsAt: at(minutes(60)), sportEventId: 'march-madness' },
     ], NOW)).toEqual(['march-madness']);
+  });
+});
+
+describe('scoresDueSince', () => {
+  it('reaches back the overdue wait for a timed kickoff, and a whole day further for a kickoff the feed sent as a day only, so a game whose feed never sends a time is still scored (#3098)', () => {
+    expect(scoresDueSince(NOW)).toEqual(at(-OVERDUE_AFTER_MS));
+    expect(scoresDueSince(NOW, StartPrecision.DATE_TIME)).toEqual(at(-OVERDUE_AFTER_MS));
+    expect(scoresDueSince(NOW, StartPrecision.DATE)).toEqual(at(-OVERDUE_AFTER_MS - minutes(24 * 60)));
   });
 });
 
