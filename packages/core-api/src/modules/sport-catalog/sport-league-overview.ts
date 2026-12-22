@@ -11,7 +11,9 @@ import { type ProviderCode,
   SportLeagueIssueType,
   SportLeagueSyncHealth,
   SportLeagueSyncOffReason,
-  type ProviderSyncKind,
+  ProviderSyncKind,
+  type SportLeagueKindProvider,
+  syncProviderOf,
   type SportLeagueFindingsIssueItem,
   type SportLeagueIssue,
   type SportLeagueOverview,
@@ -24,6 +26,7 @@ import type {
   ProviderSyncFindingOpenCount,
   SportLeagueFailedSync,
   SportLeagueOverviewFacts,
+  SportLeagueOverviewLeague,
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
 
@@ -51,6 +54,7 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needi
 
   const overviews = facts.leagues.map((league): SportLeagueOverview => {
     const providerCode = league.syncProviderCode;
+    const syncProviders = kindProvidersOf(league);
     const failed = failedByLeague.get(league.id) ?? [];
     return {
       id: league.id,
@@ -60,6 +64,8 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needi
       name: league.name,
       providerCode,
       providerName: league.syncProviderName,
+      syncProviders,
+      hasOneSyncProvider: syncProviders.length > 0 && syncProviders.every((each) => each.providerCode === syncProviders[0]?.providerCode),
       isActive: league.isActive,
       syncHealth: syncHealthOf({
         isActive: league.isActive,
@@ -177,6 +183,20 @@ export function issuesOf(
 
 function compareOverviews(left: SportLeagueOverview, right: SportLeagueOverview): number {
   return left.sportDisplayOrder - right.sportDisplayOrder || left.name.localeCompare(right.name);
+}
+
+/**
+ * Each sync the league has a provider for, in the order its Syncs card lists them
+ * (`ProviderSyncKindOrder`), with that provider (#3478): asked of `syncProviderOf`, the one
+ * lookup the league's Syncs rows ask too, so the two never disagree.
+ */
+function kindProvidersOf(league: Pick<SportLeagueOverviewLeague, 'syncProviders'>): SportLeagueKindProvider[] {
+  return Object.values(ProviderSyncKind)
+    .sort(compareByEnumOrder(ProviderSyncKindOrder))
+    .flatMap((kind) => {
+      const mapping = syncProviderOf(league, kind);
+      return mapping === null ? [] : [{ kind, providerCode: mapping.providerCode, providerName: mapping.providerName }];
+    });
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {

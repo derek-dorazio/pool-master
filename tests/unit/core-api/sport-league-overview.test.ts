@@ -10,7 +10,7 @@ import {
   Sport,
   SportLeagueIssueTargetType,
   SportLeagueIssueType,
-  SportLeagueSyncHealth, ProviderCode } from '@poolmaster/shared/domain';
+  SportLeagueSyncHealth, ProviderCode, ProviderSyncStart, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import type { SportLeagueFailedSync, SportLeagueOverviewFacts, SportLeagueOverviewLeague } from '@poolmaster/shared/db';
 import { SportLeagueOverviewDtoSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { mapSportLeagueOverviewToDto } from '../../../packages/core-api/src/mappers';
@@ -26,7 +26,7 @@ const at = (iso: string) => new Date(iso);
 
 function league(overrides: Partial<SportLeagueOverviewLeague> = {}): SportLeagueOverviewLeague {
   return {
-    id: 'mlb', sport: Sport.BASEBALL, sportUrlSegment: 'baseball', sportDisplayOrder: 3, name: 'MLB', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true,
+    id: 'mlb', sport: Sport.BASEBALL, sportUrlSegment: 'baseball', sportDisplayOrder: 3, name: 'MLB', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', syncProviders: [], isActive: true,
     ...overrides,
   };
 }
@@ -195,6 +195,50 @@ describe('sport league overview order', () => {
     }), []);
 
     expect(rows.map((row) => row.id)).toEqual(['nfl', 'mlb', 'ncaa', 'pga']);
+  });
+});
+
+/** A sync's provider mapping as the reader hands it over, of `providerCode`'s provider. */
+function mappingOf(providerCode: ProviderCode, providerName: string): SportLeagueProviderMapping {
+  return {
+    id: `mapping-${providerCode}`, providerLeagueId: `pl-${providerCode}`, providerLeagueCode: 'mlb', providerLeagueName: 'MLB',
+    providerCode, providerName, providerRowId: `p-${providerCode}`, providerIsEnabled: true, providerHasPlayerStats: false,
+    providerSyncStart: ProviderSyncStart.SCHEDULED, providerLeagueStatCorrectionHours: 0,
+  };
+}
+
+describe('sport league overview: the provider of each sync', () => {
+  const feed = mappingOf(ProviderCode.BALLDONTLIE, 'BALLDONTLIE');
+  const loaded = mappingOf(ProviderCode.POOLMASTER, 'PoolMaster');
+
+  it('answers one provider for every sync when all its syncs read the same one, each sync named in the Syncs card\'s order', () => {
+    const row = only(facts({ leagues: [league({ syncProviders: [
+      { syncKind: ProviderSyncKind.SCORES, mapping: feed },
+      { syncKind: ProviderSyncKind.EVENTS, mapping: feed },
+    ] })] }));
+
+    expect(row.syncProviders).toEqual([
+      { kind: ProviderSyncKind.EVENTS, providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE' },
+      { kind: ProviderSyncKind.SCORES, providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE' },
+    ]);
+    expect(row.hasOneSyncProvider).toBe(true);
+  });
+
+  it('answers each sync with its own provider, and not one provider, when two syncs read different ones', () => {
+    const row = only(facts({ leagues: [league({ syncProviders: [
+      { syncKind: ProviderSyncKind.EVENTS, mapping: feed },
+      { syncKind: ProviderSyncKind.SCORES, mapping: loaded },
+    ] })] }));
+
+    expect(row.syncProviders.map((each) => [each.kind, each.providerCode])).toEqual([[ProviderSyncKind.EVENTS, ProviderCode.BALLDONTLIE], [ProviderSyncKind.SCORES, ProviderCode.POOLMASTER]]);
+    expect(row.hasOneSyncProvider).toBe(false);
+  });
+
+  it('answers no sync and not one provider for a league no provider syncs', () => {
+    const row = only(facts({ leagues: [league({ syncProviderCode: null, syncProviderName: null, syncProviders: [] })] }));
+
+    expect(row.syncProviders).toEqual([]);
+    expect(row.hasOneSyncProvider).toBe(false);
   });
 });
 

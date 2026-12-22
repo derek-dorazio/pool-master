@@ -9,7 +9,7 @@ import type {
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
 import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
-import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf } from './prisma-sync-provider';
+import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf, toSyncProviders } from './prisma-sync-provider';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { dayOnlySlotsDueInBand, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import type { RepositoryClient } from '../core/repository-client';
@@ -79,6 +79,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         sportDisplayOrder: league.sport.displayOrder,
         syncProviderCode: syncProviderCodeOf(league, ProviderSyncKind.EVENTS),
         syncProviderName: syncProviderNameOf(league, ProviderSyncKind.EVENTS),
+        syncProviders: toSyncProviders(league),
       })),
       leaguesWithSyncRuns: new Set(leaguesWithRuns.map((league) => league.id)),
       failedSyncs,

@@ -35599,6 +35599,48 @@
               "null"
             ]
           },
+          "syncProviders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "EVENTS",
+                    "FIELD",
+                    "SCORES",
+                    "ROSTER",
+                    "BOX_SCORES"
+                  ]
+                },
+                "providerCode": {
+                  "type": "string",
+                  "enum": [
+                    "BALLDONTLIE",
+                    "POOLMASTER",
+                    "TEST_DATA"
+                  ]
+                },
+                "providerName": {
+                  "type": "string",
+                  "description": "The provider's name, so no reader looks it up by code."
+                }
+              },
+              "required": [
+                "kind",
+                "providerCode",
+                "providerName"
+              ],
+              "additionalProperties": false,
+              "description": "One of a sport league's syncs and the provider it reads (#3478)."
+            },
+            "description": "Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it (\"Off: no provider\")."
+          },
+          "hasOneSyncProvider": {
+            "type": "boolean",
+            "description": "True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them."
+          },
           "isActive": {
             "type": "boolean",
             "description": "On: offered to customers and synced. Off: hidden and not synced."
@@ -35936,6 +35978,8 @@
           "name",
           "providerCode",
           "providerName",
+          "syncProviders",
+          "hasOneSyncProvider",
           "isActive",
           "syncHealth",
           "issues",
@@ -36007,6 +36051,48 @@
                     "string",
                     "null"
                   ]
+                },
+                "syncProviders": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "EVENTS",
+                          "FIELD",
+                          "SCORES",
+                          "ROSTER",
+                          "BOX_SCORES"
+                        ]
+                      },
+                      "providerCode": {
+                        "type": "string",
+                        "enum": [
+                          "BALLDONTLIE",
+                          "POOLMASTER",
+                          "TEST_DATA"
+                        ]
+                      },
+                      "providerName": {
+                        "type": "string",
+                        "description": "The provider's name, so no reader looks it up by code."
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "providerCode",
+                      "providerName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One of a sport league's syncs and the provider it reads (#3478)."
+                  },
+                  "description": "Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it (\"Off: no provider\")."
+                },
+                "hasOneSyncProvider": {
+                  "type": "boolean",
+                  "description": "True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them."
                 },
                 "isActive": {
                   "type": "boolean",
@@ -36345,6 +36431,8 @@
                 "name",
                 "providerCode",
                 "providerName",
+                "syncProviders",
+                "hasOneSyncProvider",
                 "isActive",
                 "syncHealth",
                 "issues",

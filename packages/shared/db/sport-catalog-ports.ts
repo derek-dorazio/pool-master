@@ -1020,6 +1020,8 @@ export interface SportLeagueOverviewLeague {
   syncProviderCode: ProviderCode | null;
   /** That provider's name (#1999). */
   syncProviderName: string | null;
+  /** The provider mapping each synced kind reads (#3288), as `syncProviderOf` takes them. */
+  syncProviders: SportLeagueSyncKindProvider[];
   isActive: boolean;
 }
 

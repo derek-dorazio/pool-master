@@ -14594,6 +14594,21 @@ export type SportLeagueOverviewDto = {
      */
     providerName: string | null;
     /**
+     * Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").
+     */
+    syncProviders: Array<{
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
+        /**
+         * The provider's name, so no reader looks it up by code.
+         */
+        providerName: string;
+    }>;
+    /**
+     * True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.
+     */
+    hasOneSyncProvider: boolean;
+    /**
      * On: offered to customers and synced. Off: hidden and not synced.
      */
     isActive: boolean;
@@ -14763,6 +14778,21 @@ export type SportLeagueOverviewListResponse = {
          * That provider's name, so no reader looks it up by id (#1999). Null when none syncs it.
          */
         providerName: string | null;
+        /**
+         * Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").
+         */
+        syncProviders: Array<{
+            kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
+            /**
+             * The provider's name, so no reader looks it up by code.
+             */
+            providerName: string;
+        }>;
+        /**
+         * True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.
+         */
+        hasOneSyncProvider: boolean;
         /**
          * On: offered to customers and synced. Off: hidden and not synced.
          */

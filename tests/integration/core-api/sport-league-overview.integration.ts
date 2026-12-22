@@ -131,8 +131,13 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const { result: facts, statements } = await recordStatements(() => new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW));
 
     expect(facts.leagues).toEqual(expect.arrayContaining([
-      { id: tour.id, sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 5, name: tour.name, syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true },
+      expect.objectContaining({ id: tour.id, sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 5, name: tour.name, syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true }),
     ]));
+    // Each sync kind's provider comes in the same read as the league (#3478).
+    const tourRow = facts.leagues.find((league) => league.id === tour.id);
+    const kinds = Object.values(ProviderSyncKind);
+    expect(tourRow?.syncProviders.map((each) => [each.syncKind, each.mapping.providerCode])).toEqual(expect.arrayContaining(kinds.map((kind) => [kind, ProviderCode.BALLDONTLIE])));
+    expect(tourRow?.syncProviders).toHaveLength(kinds.length);
     expect(facts.leaguesWithSyncRuns.has(tour.id)).toBe(true);
     expect(facts.leaguesWithSyncRuns.has(other.id)).toBe(false);
     expect(facts.failedSyncs.filter((sync) => sync.sportLeagueId === tour.id).sort((left, right) => left.syncKind.localeCompare(right.syncKind))).toEqual([
