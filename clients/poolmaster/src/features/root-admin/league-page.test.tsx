@@ -131,6 +131,8 @@ function overview(overrides: Partial<SportLeagueOverviewDto>): SportLeagueOvervi
     name: 'NBA',
     providerCode: 'BALLDONTLIE',
     providerName: 'BALLDONTLIE',
+    syncProviders: [{ kind: 'EVENTS', providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE' }],
+    hasOneSyncProvider: true,
     isActive: true,
     syncHealth: 'OK',
     issues: [],
@@ -144,14 +146,14 @@ function overview(overrides: Partial<SportLeagueOverviewDto>): SportLeagueOvervi
 
 const OVERVIEWS = [
   overview({}),
-  overview({ id: 'summer', name: 'Summer League', providerCode: null, providerName: null, syncHealth: 'OFF' }),
+  overview({ id: 'summer', name: 'Summer League', providerCode: null, providerName: null, syncProviders: [], hasOneSyncProvider: false, syncHealth: 'OFF' }),
 ];
 
 function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDto> = {}): SportLeagueSeasonDto {
   return {
     id, name: `${year - 1}-${String(year).slice(2)}`, championshipYear: year,
     startsAt: `${year - 1}-10-01T00:00:00.000Z`, endsAt: `${year}-06-30T00:00:00.000Z`,
-    isCurrent: false, providerMappings: [], phases: [], slotsNeedingDates: 0, ...overrides,
+    isCurrent: false, providerMappings: [], phases: [], slotsNeedingDates: 0, scheduleState: null, ...overrides,
   };
 }
 

@@ -54,7 +54,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   const locked: Array<{ scope: AdminOverrideScope; standingReadsBefore: number }> = [];
   let standingReads = 0;
   const overrides = {
-    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, standingReadsBefore: standingReads }); },
+    lock: async (scope: AdminOverrideScope) => { locked.push({ scope, standingReadsBefore: standingReads }); },
     standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
       standingReads += 1;
       return standing.includes(subject.fact)
@@ -74,7 +74,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     matches: { findBySportEvent: async () => bracketWith(before) },
     games: { findSideResultIds },
     overrides,
-    entries: new AdminOverrideEntries({ overrides }),
+    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
     now: () => NOW,
   });
   const gameId = expectDefined(gameNumbered(expectDefined(written.find((match) => match.matchNumber === 1 && match.roundNumber === 1), 'match 1'), 1), 'game 1').id;

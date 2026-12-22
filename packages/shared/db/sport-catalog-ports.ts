@@ -18,6 +18,7 @@ import type {
   SeasonSlotStartTiming,
   SlotWindow,
   SeasonSlotStatus,
+  SeasonScheduleState,
   SportEventStatusMove,
   CompetitionFormat,
   CompetitionFieldSource,
@@ -143,7 +144,8 @@ export interface SportLeagueRepository {
   /** The sports leagues with these ids that exist. */
   findByIds(ids: readonly string[]): Promise<SportLeague[]>;
   /**
-   * Ordered by name.
+   * In the platform's sport league order: the sport's display order, then the league's own
+   * (unordered ones after), then name (#3140, #3222). Template reads list leagues in the same order.
    * Cases:
    * - every-league: no filter, every sport league
    * - one-sport: the leagues of the named sport
@@ -951,14 +953,6 @@ export interface ValuationTierKeyAndPrice {
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
 export interface SportEventSlotParticipantValuationRepository {
-  /**
-   * Takes the event's row lock (#3506, the lock #3501 adds), first in a unit of work that writes
-   * any of the event's tier sets: the field sync's valuation, the auto-assign buttons, a tier
-   * replace and the hand tier save. Each then reads what it decides on under the lock, so a sync
-   * never writes over a hand placement made since its read, nor onto an event released since. The
-   * field grid's save takes the same lock (#3501). Holds only inside a unit of work.
-   */
-  lockEventSets(sportEventId: string): Promise<void>;
   /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
@@ -1050,6 +1044,12 @@ export interface SportLeagueOverviewLeague {
   syncProviderCode: ProviderCode | null;
   /** That provider's name (#1999). */
   syncProviderName: string | null;
+  /** The provider mapping each synced kind reads (#3288), as `syncProviderOf` takes them. */
+  syncProviders: SportLeagueSyncKindProvider[];
+  /** Whether its roster sync runs, by the condition its Syncs card reads (#3478). */
+  syncsRoster: boolean;
+  /** Whether its box score sync runs, by the condition its Syncs card reads (#3478). */
+  readsBoxScores: boolean;
   isActive: boolean;
 }
 
@@ -1080,6 +1080,7 @@ export interface SportLeagueHeldEvent {
 
 /** Everything the overview is computed from, read in a fixed number of grouped queries. */
 export interface SportLeagueOverviewFacts {
+  /** In the platform's sport league order (#3222): the overview lists them as read. */
   leagues: SportLeagueOverviewLeague[];
   /** The sport leagues with any sync run kept: one with none has not synced yet. */
   leaguesWithSyncRuns: Set<string>;
@@ -1403,11 +1404,48 @@ export interface CoverableSeasonSlotRow {
   startsAt: Date | null;
 }
 
+/**
+ * A Season's schedule state (#2644) as a root admin's entry reads it: the Season's name and state,
+ * and how many of its real slots have not finished (neither completed nor cancelled). `season` is
+ * null when the league has no such Season.
+ */
+export interface SeasonScheduleStateFacts {
+  season: {
+    name: string;
+    scheduleState: SeasonScheduleState | null;
+    /** Its real slots (test slots left out) that are neither completed nor cancelled. */
+    unfinishedSlotCount: number;
+  } | null;
+}
+
+/**
+ * One write of a Season's schedule state (#2644), by its one owner (`SeasonScheduleStateService`):
+ * who writes it, when, and what the write does to the standing override of the value (a feed's
+ * write only). Null clears it: a removed fill.
+ */
+export interface SeasonScheduleStateWrite {
+  sportLeagueSeasonId: string;
+  scheduleState: SeasonScheduleState | null;
+  enterableFacts: EnterableFactsWrite;
+}
+
 export interface SportLeagueSeasonRepository {
   /**
    * The league's Seasons, each with its id at the given provider mapping (null where the Season
    * has none), in date order. One read.
    */
+  /**
+   * A Season's schedule state and its unfinished real slots (#2644); null for an unknown league.
+   * A fixed number of reads.
+   */
+  findScheduleStateFacts(sportLeagueId: string, sportLeagueSeasonId: string): Promise<SeasonScheduleStateFacts | null>;
+  /** The schedule state of each of these Seasons, by id (#2644): one read, however many; an unknown id is left out. */
+  findScheduleStates(sportLeagueSeasonIds: readonly string[]): Promise<ReadonlyMap<string, SeasonScheduleState | null>>;
+  /**
+   * The one write of a Season's schedule state (#2644): the column, the override effects of a feed's
+   * write, and `jobs`, in one transaction.
+   */
+  writeScheduleState(write: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]): Promise<void>;
   /** The Season's sport league and the kind of participant it holds; null when no such Season exists. */
   findLeagueOfSeason(sportLeagueSeasonId: string): Promise<{ sportLeagueId: string; participantType: ParticipantType } | null>;
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
@@ -1660,6 +1698,8 @@ export interface EventSlotKickoffs {
   /** How precise `startsAt` is (#3097); null exactly when it is. */
   startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
+  /** How precise `endsAt` is (#3570); null exactly when it is. */
+  endsAtPrecision: StartPrecision | null;
   status: SeasonSlotStatus;
   /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
   kickoffs: readonly (StartWithPrecision | null)[];
@@ -1713,7 +1753,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }

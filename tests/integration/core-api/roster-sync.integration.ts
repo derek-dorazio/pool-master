@@ -288,6 +288,35 @@ describe('the roster sync', () => {
     expect((await unstated()).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
 
+  it('leaves off a player on a team whose feed sends no position, raising one warning naming them, and resolves it once the feed gives a position', async () => {
+    const { league, seasonId, providerId } = await rosteredLeague();
+    const prisma = getPrisma();
+    let unplaced: ProviderRosterPlayer = { externalId: '36', name: 'Isiah Pacheco', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: null };
+    const { run } = rosterSync(() => [unplaced, { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' }]);
+    const unstated = () => prisma.providerSyncFinding.findMany({
+      where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED },
+      select: { severity: true, status: true, providerId: true, participantId: true, providerValue: true, providerValueName: true },
+    });
+
+    await run(league.id);
+
+    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Patrick Mahomes']);
+    expect(await unstated()).toEqual([{
+      severity: ProviderSyncFindingSeverity.WARNING,
+      status: ProviderSyncFindingStatus.OPEN,
+      providerId,
+      participantId: null,
+      providerValue: '36',
+      providerValueName: 'Isiah Pacheco',
+    }]);
+
+    unplaced = { ...unplaced, positionCode: 'QB' };
+    await run(league.id);
+
+    expect((await rowsOf(seasonId)).map((row) => row.player.name)).toEqual(['Isiah Pacheco', 'Patrick Mahomes']);
+    expect((await unstated()).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+
   it('refuses to write a roster row naming another Season\'s team row', async () => {
     const { league, seasonId, chiefs, providerId } = await rosteredLeague();
     const prisma = getPrisma();

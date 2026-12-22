@@ -3,9 +3,10 @@
  * memory (#3286, #3287): what the field and tier services read standing and record entries through,
  * for unit tests of the hand writes and of the calculation that keeps them.
  */
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideRepository, ScopeLocks } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact as AdminOverrideFactValue,
+  AdminOverrideLockScope as AdminOverrideLockScopeValue,
   AdminOverrideStatus,
   AdminOverrideSubject as AdminOverrideSubjectValue,
   type AdminOverrideCloseReason,
@@ -18,9 +19,9 @@ import {
 } from '@poolmaster/shared/domain';
 import { factAt } from './standing-overrides';
 
-type FieldRowOverrides = Pick<
+type FieldRowOverrides = Pick<ScopeLocks, 'lock'> & Pick<
   AdminOverrideRepository,
-  | 'lockScope' | 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf'
+  | 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'standingOverridesToWrite' | 'standingOverridesOnValuationsOf'
   | 'open' | 'openMany' | 'closeByAdmin' | 'closeManyByAdmin'
 >;
 
@@ -44,7 +45,7 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   /** Each scope locked, in order: an entry takes its event's lock before it reads (#3501). */
   readonly locked: AdminOverrideScope[] = [];
 
-  async lockScope(scope: AdminOverrideScope): Promise<void> {
+  async lock(scope: AdminOverrideScope): Promise<void> {
     this.locked.push(scope);
   }
 
@@ -57,7 +58,9 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   }
 
   async standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
-    return this.rows.filter((row) => row.where.sportEventId === scope.sportEventId && facts.includes(row.fact));
+    // Field rows and their valuations are only ever in an event's scope.
+    if (scope.kind !== AdminOverrideLockScopeValue.SPORT_EVENT) return [];
+    return this.rows.filter((row) => 'sportEventId' in row.where && row.where.sportEventId === scope.sportEventId && facts.includes(row.fact));
   }
 
   async standingOverridesOnValuationsOf(sportEventId: string, sportEventParticipantIds: readonly string[]): Promise<StandingAdminOverride[]> {

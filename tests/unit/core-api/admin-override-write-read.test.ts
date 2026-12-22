@@ -1,5 +1,6 @@
 import { AdminOverrideFact, AdminOverrideLockScope } from '@poolmaster/shared/domain';
 import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
+import { PrismaScopeLocks } from '../../../packages/core-api/src/adapters/prisma-scope-locks';
 import { asPrismaClient } from '../../support/prisma-double';
 import { rowLocksOver } from '../../support/lock-code';
 
@@ -11,7 +12,7 @@ describe('PrismaAdminOverrideRepository.standingOverridesToWrite — the read a 
     const queryRaw = jest.fn(async () => [{ id: 'event-1' }]);
     const findMany = jest.fn(async () => []);
     const prisma = asPrismaClient({ $queryRaw: queryRaw, $executeRaw: jest.fn(), adminOverride: { findMany } });
-    const overrides = new PrismaAdminOverrideRepository(prisma, rowLocksOver(prisma));
+    const overrides = new PrismaAdminOverrideRepository(prisma, new PrismaScopeLocks(rowLocksOver(prisma)));
 
     await expect(overrides.standingOverridesToWrite({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' }, [AdminOverrideFact.GAME_KICKOFF]))
       .rejects.toThrow('A row lock was taken outside a unit of work');

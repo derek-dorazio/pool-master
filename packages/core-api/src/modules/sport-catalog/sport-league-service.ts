@@ -39,8 +39,7 @@ import {
   SyncProviderChangeBlocker,
   SyncProviderChangeState,
   type AdminOverrideFact,
-  type AdminOverrideLocation,
-  type EventName,
+  type AdminOverrideNamedLocation,
   BackgroundJobStatus,
   FieldOrderBasis,
   ProviderSyncFindingSeverity,
@@ -79,20 +78,6 @@ export interface SportLeagueSummary extends SportLeague {
   contestTypes: ContestType[];
 }
 
-/**
- * The platform's sport league order, wherever sport leagues are listed together: by their sport's
- * display order, then the league's own display order within its sport (unordered ones after), then
- * by name (#3140).
- */
-function compareSportLeagues(
-  left: Pick<SportLeagueSummary, 'sportDisplayOrder' | 'displayOrder' | 'name'>,
-  right: Pick<SportLeagueSummary, 'sportDisplayOrder' | 'displayOrder' | 'name'>,
-): number {
-  return left.sportDisplayOrder - right.sportDisplayOrder
-    || (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
-    || left.name.localeCompare(right.name);
-}
-
 /** The contest types a sport offers (#2020): every type any of its active sport leagues offers. */
 export interface SportContestTypes {
   sport: Sport;
@@ -102,15 +87,16 @@ export interface SportContestTypes {
 }
 
 /**
- * Each sport among `sportLeagues`, in the sports' display order, with the contest types its active
- * sport leagues offer: the leagues in their display order (unordered ones after, by name), each
- * league's types in its own template order, each type once (#2020). A sport whose leagues offer
+ * Each sport among `sportLeagues`, with the contest types its active sport leagues offer, read in
+ * the order they come in: `listSportLeagues` answers them in the platform's sport league order
+ * (sport, then league place, then name), so the sports come in their display order and each
+ * sport's types in its leagues' order, each league's types in its own template order, each type
+ * once (#2020, #3222). A sport whose leagues offer
  * none, or are all switched off, has an empty list; a sport is offered while any of its leagues is on.
  */
 export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[]): SportContestTypes[] {
-  const leagues = [...sportLeagues].sort(compareSportLeagues);
   const bySport = new Map<Sport, { contestTypes: Set<ContestType>; isOffered: boolean }>();
-  for (const sportLeague of leagues) {
+  for (const sportLeague of sportLeagues) {
     const offer = bySport.get(sportLeague.sport) ?? { contestTypes: new Set<ContestType>(), isOffered: false };
     if (sportLeague.isActive) {
       sportLeague.contestTypes.forEach((contestType) => offer.contestTypes.add(contestType));
@@ -198,9 +184,8 @@ export interface SyncProviderChangeRequest {
 export interface SyncProviderChangeOverride {
   adminOverrideId: string;
   fact: AdminOverrideFact;
-  /** Where its value is: its subject's ids and event. */
-  where: AdminOverrideLocation;
-  sportEventName: EventName;
+  /** Where its value is: its subject's ids, and its event or Season with its name. */
+  named: AdminOverrideNamedLocation;
   outcome: SyncSwitchOverrideOutcome;
   /** Whether the new provider's value agrees with it, as the newest finished re-map onto it compared them. */
   newProviderValue: SyncSwitchNewProviderValue;
@@ -267,12 +252,12 @@ export class SportLeagueService {
 
   /**
    * Every sport league, or one sport's; the one list that takes a sport (#203 stage 2, decision 5).
-   * In the platform's sport league order (`compareSportLeagues`), so no client re-sorts it (#3140).
+   * In the platform's sport league order, as the repository reads them (#3140, #3222), so no
+   * client re-sorts it.
    */
   async listSportLeagues(filters: { sport?: Sport } = {}): Promise<SportLeagueSummary[]> {
     const sportId = filters.sport ? (await requireSport(this.deps.sports, filters.sport)).id : undefined;
-    const summaries = await this.summarize(await this.deps.sportLeagues.findAll({ sportId }));
-    return summaries.sort(compareSportLeagues);
+    return this.summarize(await this.deps.sportLeagues.findAll({ sportId }));
   }
 
   async getSportLeague(sportLeagueId: string): Promise<SportLeagueSummary | null> {
@@ -519,8 +504,7 @@ export class SportLeagueService {
     const overrides = standing.map((override) => ({
       adminOverrideId: override.id,
       fact: override.fact,
-      where: override.where,
-      sportEventName: override.sportEventName,
+      named: override.named,
       outcome: syncSwitchOutcomeOf(override.kind),
       newProviderValue: newProviderValueOf(override.id),
     }));

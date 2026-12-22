@@ -9,7 +9,7 @@
 
 import { z } from 'zod';
 import { SyncSwitchOverrideOutcome } from '@poolmaster/contract';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameScoreOf, PeriodKind, PeriodKindOrder, ProviderSyncKind, SeasonScheduleState, shootoutScoreOf, SportEventParticipantStatus, StartPrecision, type AdminOverrideStoredValue, type SportEventRoundMatchGame, type StartWithPrecision } from '@poolmaster/shared/domain';
 
 /** What an admin may do to a fact a feed writes, and what the feed's later value does to the entry. */
 export const AdminOverridePolicy = {
@@ -54,6 +54,8 @@ export interface AdminOverrideFactValues {
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: number;
   /** A field row's status in its event. */
   [AdminOverrideFact.FIELD_ROW_STATUS]: SportEventParticipantStatus;
+  /** Whether a Season's schedule is complete (#2644). */
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: SeasonScheduleState;
   /** A field row's tier in one slot's tier set, by the tier's key (#3287): where in the tier the calculation orders it is not part of the value. */
   [AdminOverrideFact.SLOT_VALUATION_TIER]: string;
   /** A field row's price in one slot's tier set (#3287). */
@@ -172,6 +174,21 @@ const fieldRowStatus: AdminOverrideFactPolicy<SportEventParticipantStatus> = {
 };
 
 /**
+ * Whether a Season's schedule is complete (#2644): written by the events sync from a provider that
+ * states it, a fill when a root admin enters it. The sync writes it at Season level, apart from its
+ * events' writes, so its lock is the Season's row. Any stated value is a full one.
+ */
+const seasonScheduleState: AdminOverrideFactPolicy<SeasonScheduleState> = {
+  policy: AdminOverridePolicy.FILL,
+  syncKind: ProviderSyncKind.EVENTS,
+  lockScope: AdminOverrideLockScope.SEASON,
+  isFull: () => true,
+  equal: (a, b) => a === b,
+  toStored: (value) => value,
+  fromStored: (stored, overrideId) => readStored(z.enum(SeasonScheduleState), AdminOverrideFact.SEASON_SCHEDULE_STATE, stored, overrideId),
+};
+
+/**
  * A field row's tier or price in a slot's tier set (#3287): written by the tiering or pricing
  * calculation, which re-runs with each field sync, and a correction when a root admin places the
  * row by hand, so the calculation's differing value is held out until it agrees or the admin
@@ -200,6 +217,7 @@ export const ADMIN_OVERRIDE_FACT_POLICIES: { readonly [Fact in AdminOverrideFact
   // Odds are a decimal (two places): the number, never its spelling.
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: fieldRowNumber(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, z.coerce.number()),
   [AdminOverrideFact.FIELD_ROW_STATUS]: fieldRowStatus,
+  [AdminOverrideFact.SEASON_SCHEDULE_STATE]: seasonScheduleState,
   [AdminOverrideFact.SLOT_VALUATION_TIER]: slotValuation(AdminOverrideFact.SLOT_VALUATION_TIER, z.string().min(1)),
   // A price is a decimal (two places): the number, never its spelling.
   [AdminOverrideFact.SLOT_VALUATION_PRICE]: slotValuation(AdminOverrideFact.SLOT_VALUATION_PRICE, z.coerce.number()),

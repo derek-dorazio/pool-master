@@ -3005,236 +3005,6 @@ export const zChampionshipResponse = z.object({
 });
 
 /**
- * One year of the league championship, with who won or leads it.
- */
-export const zChampionshipYearDto = z.object({
-    year: z.int().gte(-9007199254740991).lte(9007199254740991),
-    isOver: z.boolean(),
-    leaders: z.array(z.object({
-        squadId: z.uuid(),
-        squadName: z.string(),
-        squadIconKey: z.enum([
-            'CAPTAIN_SMILE_SUNSET',
-            'CAPTAIN_SMILE_FIELD',
-            'CAPTAIN_SMILE_OCEAN',
-            'CAPTAIN_SMILE_MIDNIGHT',
-            'CAPTAIN_SMILE_CANDY',
-            'CAPTAIN_WINK_SUNSET',
-            'CAPTAIN_WINK_FIELD',
-            'CAPTAIN_WINK_OCEAN',
-            'CAPTAIN_WINK_MIDNIGHT',
-            'CAPTAIN_WINK_CANDY',
-            'CHAMPION_BEARD_SUNSET',
-            'CHAMPION_BEARD_FIELD',
-            'CHAMPION_BEARD_OCEAN',
-            'CHAMPION_BEARD_MIDNIGHT',
-            'CHAMPION_BEARD_CANDY',
-            'MAVERICK_MASK_SUNSET',
-            'MAVERICK_MASK_FIELD',
-            'MAVERICK_MASK_OCEAN',
-            'MAVERICK_MASK_MIDNIGHT',
-            'MAVERICK_MASK_CANDY',
-            'STARFACE_SUNSET',
-            'STARFACE_FIELD',
-            'STARFACE_OCEAN',
-            'STARFACE_MIDNIGHT',
-            'STARFACE_CANDY',
-            'HELMET_STRIPE_SUNSET',
-            'HELMET_STRIPE_FIELD',
-            'HELMET_STRIPE_OCEAN',
-            'HELMET_STRIPE_MIDNIGHT',
-            'HELMET_STRIPE_CANDY',
-            'HELMET_BOLT_SUNSET',
-            'HELMET_BOLT_FIELD',
-            'HELMET_BOLT_OCEAN',
-            'HELMET_BOLT_MIDNIGHT',
-            'HELMET_BOLT_CANDY',
-            'HELMET_HORN_SUNSET',
-            'HELMET_HORN_FIELD',
-            'HELMET_HORN_OCEAN',
-            'HELMET_HORN_MIDNIGHT',
-            'HELMET_HORN_CANDY',
-            'HELMET_WING_SUNSET',
-            'HELMET_WING_FIELD',
-            'HELMET_WING_OCEAN',
-            'HELMET_WING_MIDNIGHT',
-            'HELMET_WING_CANDY',
-            'HELMET_GRID_SUNSET',
-            'HELMET_GRID_FIELD',
-            'HELMET_GRID_OCEAN',
-            'HELMET_GRID_MIDNIGHT',
-            'HELMET_GRID_CANDY',
-            'GOLF_BAG_SUNSET',
-            'GOLF_BAG_FIELD',
-            'GOLF_BAG_OCEAN',
-            'GOLF_BAG_MIDNIGHT',
-            'GOLF_BAG_CANDY',
-            'WHISTLE_BADGE_SUNSET',
-            'WHISTLE_BADGE_FIELD',
-            'WHISTLE_BADGE_OCEAN',
-            'WHISTLE_BADGE_MIDNIGHT',
-            'WHISTLE_BADGE_CANDY',
-            'STOPWATCH_BADGE_SUNSET',
-            'STOPWATCH_BADGE_FIELD',
-            'STOPWATCH_BADGE_OCEAN',
-            'STOPWATCH_BADGE_MIDNIGHT',
-            'STOPWATCH_BADGE_CANDY',
-            'MEGAPHONE_SUNSET',
-            'MEGAPHONE_FIELD',
-            'MEGAPHONE_OCEAN',
-            'MEGAPHONE_MIDNIGHT',
-            'MEGAPHONE_CANDY',
-            'FOAM_FINGER_SUNSET',
-            'FOAM_FINGER_FIELD',
-            'FOAM_FINGER_OCEAN',
-            'FOAM_FINGER_MIDNIGHT',
-            'FOAM_FINGER_CANDY',
-            'BULL_HEAD_SUNSET',
-            'BULL_HEAD_FIELD',
-            'BULL_HEAD_OCEAN',
-            'BULL_HEAD_MIDNIGHT',
-            'BULL_HEAD_CANDY',
-            'LUCKY_DUCK_SUNSET',
-            'LUCKY_DUCK_FIELD',
-            'LUCKY_DUCK_OCEAN',
-            'LUCKY_DUCK_MIDNIGHT',
-            'LUCKY_DUCK_CANDY',
-            'TURBO_TURTLE_SUNSET',
-            'TURBO_TURTLE_FIELD',
-            'TURBO_TURTLE_OCEAN',
-            'TURBO_TURTLE_MIDNIGHT',
-            'TURBO_TURTLE_CANDY',
-            'FIRE_PIZZA_SUNSET',
-            'FIRE_PIZZA_FIELD',
-            'FIRE_PIZZA_OCEAN',
-            'FIRE_PIZZA_MIDNIGHT',
-            'FIRE_PIZZA_CANDY',
-            'BANANA_BAT_SUNSET',
-            'BANANA_BAT_FIELD',
-            'BANANA_BAT_OCEAN',
-            'BANANA_BAT_MIDNIGHT',
-            'BANANA_BAT_CANDY'
-        ])
-    }))
-});
-
-/**
- * The league championship's years.
- */
-export const zChampionshipYearListResponse = z.object({
-    years: z.array(z.object({
-        year: z.int().gte(-9007199254740991).lte(9007199254740991),
-        isOver: z.boolean(),
-        leaders: z.array(z.object({
-            squadId: z.uuid(),
-            squadName: z.string(),
-            squadIconKey: z.enum([
-                'CAPTAIN_SMILE_SUNSET',
-                'CAPTAIN_SMILE_FIELD',
-                'CAPTAIN_SMILE_OCEAN',
-                'CAPTAIN_SMILE_MIDNIGHT',
-                'CAPTAIN_SMILE_CANDY',
-                'CAPTAIN_WINK_SUNSET',
-                'CAPTAIN_WINK_FIELD',
-                'CAPTAIN_WINK_OCEAN',
-                'CAPTAIN_WINK_MIDNIGHT',
-                'CAPTAIN_WINK_CANDY',
-                'CHAMPION_BEARD_SUNSET',
-                'CHAMPION_BEARD_FIELD',
-                'CHAMPION_BEARD_OCEAN',
-                'CHAMPION_BEARD_MIDNIGHT',
-                'CHAMPION_BEARD_CANDY',
-                'MAVERICK_MASK_SUNSET',
-                'MAVERICK_MASK_FIELD',
-                'MAVERICK_MASK_OCEAN',
-                'MAVERICK_MASK_MIDNIGHT',
-                'MAVERICK_MASK_CANDY',
-                'STARFACE_SUNSET',
-                'STARFACE_FIELD',
-                'STARFACE_OCEAN',
-                'STARFACE_MIDNIGHT',
-                'STARFACE_CANDY',
-                'HELMET_STRIPE_SUNSET',
-                'HELMET_STRIPE_FIELD',
-                'HELMET_STRIPE_OCEAN',
-                'HELMET_STRIPE_MIDNIGHT',
-                'HELMET_STRIPE_CANDY',
-                'HELMET_BOLT_SUNSET',
-                'HELMET_BOLT_FIELD',
-                'HELMET_BOLT_OCEAN',
-                'HELMET_BOLT_MIDNIGHT',
-                'HELMET_BOLT_CANDY',
-                'HELMET_HORN_SUNSET',
-                'HELMET_HORN_FIELD',
-                'HELMET_HORN_OCEAN',
-                'HELMET_HORN_MIDNIGHT',
-                'HELMET_HORN_CANDY',
-                'HELMET_WING_SUNSET',
-                'HELMET_WING_FIELD',
-                'HELMET_WING_OCEAN',
-                'HELMET_WING_MIDNIGHT',
-                'HELMET_WING_CANDY',
-                'HELMET_GRID_SUNSET',
-                'HELMET_GRID_FIELD',
-                'HELMET_GRID_OCEAN',
-                'HELMET_GRID_MIDNIGHT',
-                'HELMET_GRID_CANDY',
-                'GOLF_BAG_SUNSET',
-                'GOLF_BAG_FIELD',
-                'GOLF_BAG_OCEAN',
-                'GOLF_BAG_MIDNIGHT',
-                'GOLF_BAG_CANDY',
-                'WHISTLE_BADGE_SUNSET',
-                'WHISTLE_BADGE_FIELD',
-                'WHISTLE_BADGE_OCEAN',
-                'WHISTLE_BADGE_MIDNIGHT',
-                'WHISTLE_BADGE_CANDY',
-                'STOPWATCH_BADGE_SUNSET',
-                'STOPWATCH_BADGE_FIELD',
-                'STOPWATCH_BADGE_OCEAN',
-                'STOPWATCH_BADGE_MIDNIGHT',
-                'STOPWATCH_BADGE_CANDY',
-                'MEGAPHONE_SUNSET',
-                'MEGAPHONE_FIELD',
-                'MEGAPHONE_OCEAN',
-                'MEGAPHONE_MIDNIGHT',
-                'MEGAPHONE_CANDY',
-                'FOAM_FINGER_SUNSET',
-                'FOAM_FINGER_FIELD',
-                'FOAM_FINGER_OCEAN',
-                'FOAM_FINGER_MIDNIGHT',
-                'FOAM_FINGER_CANDY',
-                'BULL_HEAD_SUNSET',
-                'BULL_HEAD_FIELD',
-                'BULL_HEAD_OCEAN',
-                'BULL_HEAD_MIDNIGHT',
-                'BULL_HEAD_CANDY',
-                'LUCKY_DUCK_SUNSET',
-                'LUCKY_DUCK_FIELD',
-                'LUCKY_DUCK_OCEAN',
-                'LUCKY_DUCK_MIDNIGHT',
-                'LUCKY_DUCK_CANDY',
-                'TURBO_TURTLE_SUNSET',
-                'TURBO_TURTLE_FIELD',
-                'TURBO_TURTLE_OCEAN',
-                'TURBO_TURTLE_MIDNIGHT',
-                'TURBO_TURTLE_CANDY',
-                'FIRE_PIZZA_SUNSET',
-                'FIRE_PIZZA_FIELD',
-                'FIRE_PIZZA_OCEAN',
-                'FIRE_PIZZA_MIDNIGHT',
-                'FIRE_PIZZA_CANDY',
-                'BANANA_BAT_SUNSET',
-                'BANANA_BAT_FIELD',
-                'BANANA_BAT_OCEAN',
-                'BANANA_BAT_MIDNIGHT',
-                'BANANA_BAT_CANDY'
-            ])
-        }))
-    }))
-});
-
-/**
  * A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final.
  */
 export const zChampionshipClosingSlotDto = z.object({
@@ -7318,6 +7088,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'EVENT_NAME_MISSING',
                     'ROSTER_TEAM_NOT_IN_SEASON',
                     'ROSTER_PLAYER_TEAMS_UNSTATED',
+                    'ROSTER_PLAYER_POSITION_UNSTATED',
                     'SEASON_TEAMS_UNSOURCED',
                     'START_TIME_MISSING',
                     'GAME_KICKOFF_MISSING',
@@ -7628,6 +7399,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'SEASON_EXISTS',
                     'SEASON_NOT_AFTER_LATEST',
                     'SEASON_OVERLAPS',
+                    'SEASON_SCHEDULE_STATE_FED',
                     'SEASON_SLOTS_NOT_ONE_SEASON',
                     'SEASON_SLOT_GAME_NOT_IN_FEED',
                     'SEASON_SLOT_LOCK_PASSED',
@@ -7944,6 +7716,10 @@ export const zAdminOverrideValueDto = z.union([
         ])
     }),
     z.object({
+        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+    }),
+    z.object({
         fact: z.enum(['SLOT_VALUATION_TIER']),
         tierKey: z.string()
     }),
@@ -7978,6 +7754,11 @@ export const zAdminOverrideWhereDto = z.union([
         subject: z.enum(['FIELD_ROW']),
         sportEventId: z.uuid(),
         sportEventParticipantId: z.uuid()
+    }),
+    z.object({
+        subject: z.enum(['SEASON']),
+        sportLeagueId: z.uuid(),
+        sportLeagueSeasonId: z.uuid()
     })
 ]);
 
@@ -8034,6 +7815,13 @@ export const zAdminOverrideNamedWhereDto = z.union([
             }).nullable()
         }),
         sportEventParticipantId: z.uuid()
+    }),
+    z.object({
+        subject: z.enum(['SEASON']),
+        sportLeagueSeason: z.object({
+            id: z.uuid(),
+            name: z.string()
+        })
     })
 ]);
 
@@ -8088,6 +7876,10 @@ export const zAdminOverrideConsequenceDto = z.union([
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                 }),
                 z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -8157,6 +7949,10 @@ export const zAdminOverrideConsequenceDto = z.union([
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                 }),
                 z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -8257,6 +8053,10 @@ export const zAdminOverrideConsequenceDto = z.union([
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -8313,6 +8113,10 @@ export const zAdminOverrideConsequenceDto = z.union([
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -8366,6 +8170,10 @@ export const zAdminOverrideConsequenceDto = z.union([
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -8404,6 +8212,7 @@ export const zAdminOverrideDto = z.object({
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
         'FIELD_ROW_STATUS',
+        'SEASON_SCHEDULE_STATE',
         'SLOT_VALUATION_TIER',
         'SLOT_VALUATION_PRICE'
     ]),
@@ -8435,6 +8244,11 @@ export const zAdminOverrideDto = z.object({
             subject: z.enum(['FIELD_ROW']),
             sportEventId: z.uuid(),
             sportEventParticipantId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SEASON']),
+            sportLeagueId: z.uuid(),
+            sportLeagueSeasonId: z.uuid()
         })
     ]),
     note: z.string(),
@@ -8488,6 +8302,10 @@ export const zAdminOverrideDto = z.object({
             ])
         }),
         z.object({
+            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
             fact: z.enum(['SLOT_VALUATION_TIER']),
             tierKey: z.string()
         }),
@@ -8539,6 +8357,10 @@ export const zAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
         }),
         z.object({
             fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -8603,6 +8425,10 @@ export const zAdminOverrideDto = z.object({
             ])
         }),
         z.object({
+            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
             fact: z.enum(['SLOT_VALUATION_TIER']),
             tierKey: z.string()
         }),
@@ -8662,6 +8488,10 @@ export const zAdminOverrideDto = z.object({
             ])
         }),
         z.object({
+            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
             fact: z.enum(['SLOT_VALUATION_TIER']),
             tierKey: z.string()
         }),
@@ -8718,6 +8548,10 @@ export const zAdminOverrideDto = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                     }),
                     z.object({
                         fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -8787,6 +8621,10 @@ export const zAdminOverrideDto = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                     }),
                     z.object({
                         fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -8887,6 +8725,10 @@ export const zAdminOverrideDto = z.object({
                     ])
                 }),
                 z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
                     tierKey: z.string()
                 }),
@@ -8943,6 +8785,10 @@ export const zAdminOverrideDto = z.object({
                     ])
                 }),
                 z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
                     tierKey: z.string()
                 }),
@@ -8996,6 +8842,10 @@ export const zAdminOverrideDto = z.object({
                     ])
                 }),
                 z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
                     tierKey: z.string()
                 }),
@@ -9037,6 +8887,7 @@ export const zAdminOverrideResponse = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
+            'SEASON_SCHEDULE_STATE',
             'SLOT_VALUATION_TIER',
             'SLOT_VALUATION_PRICE'
         ]),
@@ -9068,6 +8919,11 @@ export const zAdminOverrideResponse = z.object({
                 subject: z.enum(['FIELD_ROW']),
                 sportEventId: z.uuid(),
                 sportEventParticipantId: z.uuid()
+            }),
+            z.object({
+                subject: z.enum(['SEASON']),
+                sportLeagueId: z.uuid(),
+                sportLeagueSeasonId: z.uuid()
             })
         ]),
         note: z.string(),
@@ -9121,6 +8977,10 @@ export const zAdminOverrideResponse = z.object({
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -9172,6 +9032,10 @@ export const zAdminOverrideResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
             }),
             z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -9236,6 +9100,10 @@ export const zAdminOverrideResponse = z.object({
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -9295,6 +9163,10 @@ export const zAdminOverrideResponse = z.object({
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -9351,6 +9223,10 @@ export const zAdminOverrideResponse = z.object({
                                 'ELIMINATED',
                                 'DISQUALIFIED'
                             ])
+                        }),
+                        z.object({
+                            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                         }),
                         z.object({
                             fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -9420,6 +9296,10 @@ export const zAdminOverrideResponse = z.object({
                                 'ELIMINATED',
                                 'DISQUALIFIED'
                             ])
+                        }),
+                        z.object({
+                            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                         }),
                         z.object({
                             fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -9520,6 +9400,10 @@ export const zAdminOverrideResponse = z.object({
                         ])
                     }),
                     z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
                         fact: z.enum(['SLOT_VALUATION_TIER']),
                         tierKey: z.string()
                     }),
@@ -9576,6 +9460,10 @@ export const zAdminOverrideResponse = z.object({
                         ])
                     }),
                     z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
                         fact: z.enum(['SLOT_VALUATION_TIER']),
                         tierKey: z.string()
                     }),
@@ -9629,6 +9517,10 @@ export const zAdminOverrideResponse = z.object({
                         ])
                     }),
                     z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                    }),
+                    z.object({
                         fact: z.enum(['SLOT_VALUATION_TIER']),
                         tierKey: z.string()
                     }),
@@ -9670,6 +9562,7 @@ export const zStandingAdminOverrideDto = z.object({
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
         'FIELD_ROW_STATUS',
+        'SEASON_SCHEDULE_STATE',
         'SLOT_VALUATION_TIER',
         'SLOT_VALUATION_PRICE'
     ]),
@@ -9743,6 +9636,13 @@ export const zStandingAdminOverrideDto = z.object({
                 }).nullable()
             }),
             sportEventParticipantId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SEASON']),
+            sportLeagueSeason: z.object({
+                id: z.uuid(),
+                name: z.string()
+            })
         })
     ]),
     note: z.string(),
@@ -9796,6 +9696,10 @@ export const zStandingAdminOverrideDto = z.object({
             ])
         }),
         z.object({
+            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
             fact: z.enum(['SLOT_VALUATION_TIER']),
             tierKey: z.string()
         }),
@@ -9847,6 +9751,10 @@ export const zStandingAdminOverrideDto = z.object({
                 'ELIMINATED',
                 'DISQUALIFIED'
             ])
+        }),
+        z.object({
+            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
         }),
         z.object({
             fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -9903,6 +9811,10 @@ export const zStandingAdminOverrideDto = z.object({
             ])
         }),
         z.object({
+            fact: z.enum(['SEASON_SCHEDULE_STATE']),
+            scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+        }),
+        z.object({
             fact: z.enum(['SLOT_VALUATION_TIER']),
             tierKey: z.string()
         }),
@@ -9929,6 +9841,7 @@ export const zStandingAdminOverridesResponse = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
+            'SEASON_SCHEDULE_STATE',
             'SLOT_VALUATION_TIER',
             'SLOT_VALUATION_PRICE'
         ]),
@@ -10002,6 +9915,13 @@ export const zStandingAdminOverridesResponse = z.object({
                     }).nullable()
                 }),
                 sportEventParticipantId: z.uuid()
+            }),
+            z.object({
+                subject: z.enum(['SEASON']),
+                sportLeagueSeason: z.object({
+                    id: z.uuid(),
+                    name: z.string()
+                })
             })
         ]),
         note: z.string(),
@@ -10055,6 +9975,10 @@ export const zStandingAdminOverridesResponse = z.object({
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -10106,6 +10030,10 @@ export const zStandingAdminOverridesResponse = z.object({
                     'ELIMINATED',
                     'DISQUALIFIED'
                 ])
+            }),
+            z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
             }),
             z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -10162,6 +10090,10 @@ export const zStandingAdminOverridesResponse = z.object({
                 ])
             }),
             z.object({
+                fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+            }),
+            z.object({
                 fact: z.enum(['SLOT_VALUATION_TIER']),
                 tierKey: z.string()
             }),
@@ -10187,7 +10119,35 @@ export const zAdminOverrideNoteRequest = z.object({
  */
 export const zAdminOverrideActionResponse = z.object({
     adminOverrideId: z.uuid(),
-    sportEventId: z.uuid(),
+    where: z.union([
+        z.object({
+            subject: z.enum(['GAME_SIDE']),
+            sportEventId: z.uuid(),
+            gameId: z.uuid(),
+            sideNumber: z.int().gte(-9007199254740991).lte(9007199254740991)
+        }),
+        z.object({
+            subject: z.enum(['GAME']),
+            sportEventId: z.uuid(),
+            gameId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SLOT_VALUATION']),
+            sportEventId: z.uuid(),
+            sportEventParticipantId: z.uuid(),
+            seasonSlotId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['FIELD_ROW']),
+            sportEventId: z.uuid(),
+            sportEventParticipantId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SEASON']),
+            sportLeagueId: z.uuid(),
+            sportLeagueSeasonId: z.uuid()
+        })
+    ]),
     consequence: z.union([
         z.union([
             z.object({
@@ -10236,6 +10196,10 @@ export const zAdminOverrideActionResponse = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                     }),
                     z.object({
                         fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -10305,6 +10269,10 @@ export const zAdminOverrideActionResponse = z.object({
                             'ELIMINATED',
                             'DISQUALIFIED'
                         ])
+                    }),
+                    z.object({
+                        fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                     }),
                     z.object({
                         fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -10405,6 +10373,10 @@ export const zAdminOverrideActionResponse = z.object({
                     ])
                 }),
                 z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
                     tierKey: z.string()
                 }),
@@ -10461,6 +10433,10 @@ export const zAdminOverrideActionResponse = z.object({
                     ])
                 }),
                 z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
+                }),
+                z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
                     tierKey: z.string()
                 }),
@@ -10512,6 +10488,10 @@ export const zAdminOverrideActionResponse = z.object({
                         'ELIMINATED',
                         'DISQUALIFIED'
                     ])
+                }),
+                z.object({
+                    fact: z.enum(['SEASON_SCHEDULE_STATE']),
+                    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE'])
                 }),
                 z.object({
                     fact: z.enum(['SLOT_VALUATION_TIER']),
@@ -10764,6 +10744,7 @@ export const zSyncProviderChangeOverrideDto = z.object({
         'FIELD_ROW_SEED',
         'FIELD_ROW_ODDS_TO_WIN',
         'FIELD_ROW_STATUS',
+        'SEASON_SCHEDULE_STATE',
         'SLOT_VALUATION_TIER',
         'SLOT_VALUATION_PRICE'
     ]),
@@ -10817,6 +10798,13 @@ export const zSyncProviderChangeOverrideDto = z.object({
                 }).nullable()
             }),
             sportEventParticipantId: z.uuid()
+        }),
+        z.object({
+            subject: z.enum(['SEASON']),
+            sportLeagueSeason: z.object({
+                id: z.uuid(),
+                name: z.string()
+            })
         })
     ]),
     outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE']),
@@ -10900,6 +10888,7 @@ export const zSyncProviderChangeDto = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
+            'SEASON_SCHEDULE_STATE',
             'SLOT_VALUATION_TIER',
             'SLOT_VALUATION_PRICE'
         ]),
@@ -10953,6 +10942,13 @@ export const zSyncProviderChangeDto = z.object({
                     }).nullable()
                 }),
                 sportEventParticipantId: z.uuid()
+            }),
+            z.object({
+                subject: z.enum(['SEASON']),
+                sportLeagueSeason: z.object({
+                    id: z.uuid(),
+                    name: z.string()
+                })
             })
         ]),
         outcome: z.enum(['FILL_GIVES_WAY_TO_FULL_FEED_VALUE', 'CORRECTION_HOLDS_OUT_DIFFERING_FEED_VALUE']),
@@ -11238,6 +11234,22 @@ export const zSportLeagueOverviewDto = z.object({
         'TEST_DATA'
     ]).nullable(),
     providerName: z.string().nullable(),
+    syncProviders: z.array(z.object({
+        kind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
+        providerName: z.string()
+    })),
+    hasOneSyncProvider: z.boolean(),
     isActive: z.boolean(),
     syncHealth: z.enum([
         'OK',
@@ -11343,6 +11355,22 @@ export const zSportLeagueOverviewListResponse = z.object({
             'TEST_DATA'
         ]).nullable(),
         providerName: z.string().nullable(),
+        syncProviders: z.array(z.object({
+            kind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
+            providerName: z.string()
+        })),
+        hasOneSyncProvider: z.boolean(),
         isActive: z.boolean(),
         syncHealth: z.enum([
             'OK',
@@ -12854,6 +12882,46 @@ export const zCreateTestSlotRequest = z.object({
 });
 
 /**
+ * What stating a Season's schedule complete does (#2644), in numbers a screen words.
+ */
+export const zSeasonScheduleCompleteConsequenceDto = z.object({
+    openCupCount: z.int().gte(0).lte(9007199254740991),
+    unfinishedSlotCount: z.int().gte(0).lte(9007199254740991)
+});
+
+/**
+ * Whether a Season's schedule is complete, who stated it, and what stating it complete would do.
+ */
+export const zSeasonScheduleStateResponse = z.object({
+    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).nullable(),
+    adminOverrideId: z.uuid().nullable(),
+    completeConsequence: z.object({
+        openCupCount: z.int().gte(0).lte(9007199254740991),
+        unfinishedSlotCount: z.int().gte(0).lte(9007199254740991)
+    }).nullable()
+});
+
+/**
+ * A root admin states a Season's schedule complete (#2644).
+ */
+export const zSetSeasonScheduleStateRequest = z.object({
+    scheduleState: z.enum(['COMPLETE']),
+    note: z.string().min(1).max(500)
+});
+
+/**
+ * A Season stated complete by a root admin.
+ */
+export const zSetSeasonScheduleStateResponse = z.object({
+    scheduleState: z.enum(['COMPLETE']),
+    adminOverrideId: z.uuid(),
+    consequence: z.object({
+        openCupCount: z.int().gte(0).lte(9007199254740991),
+        unfinishedSlotCount: z.int().gte(0).lte(9007199254740991)
+    })
+});
+
+/**
  * A root admin adds the league's next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league's definitions.
  */
 export const zCreateSportLeagueSeasonRequest = z.object({
@@ -13236,7 +13304,8 @@ export const zSportLeagueSeasonDto = z.object({
             slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
         }))
     })),
-    slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
+    slotsNeedingDates: z.int().gte(0).lte(9007199254740991),
+    scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).nullable()
 });
 
 /**
@@ -13340,7 +13409,8 @@ export const zSportLeagueSeasonListResponse = z.object({
                 slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
             }))
         })),
-        slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
+        slotsNeedingDates: z.int().gte(0).lte(9007199254740991),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).nullable()
     }))
 });
 
@@ -24328,6 +24398,7 @@ export const zProviderSyncFindingDto = z.object({
         'EVENT_NAME_MISSING',
         'ROSTER_TEAM_NOT_IN_SEASON',
         'ROSTER_PLAYER_TEAMS_UNSTATED',
+        'ROSTER_PLAYER_POSITION_UNSTATED',
         'SEASON_TEAMS_UNSOURCED',
         'START_TIME_MISSING',
         'GAME_KICKOFF_MISSING',
@@ -24475,6 +24546,7 @@ export const zProviderSyncFindingDto = z.object({
             'FIELD_ROW_SEED',
             'FIELD_ROW_ODDS_TO_WIN',
             'FIELD_ROW_STATUS',
+            'SEASON_SCHEDULE_STATE',
             'SLOT_VALUATION_TIER',
             'SLOT_VALUATION_PRICE'
         ])
@@ -24623,6 +24695,7 @@ export const zProviderSyncFindingListResponse = z.object({
             'EVENT_NAME_MISSING',
             'ROSTER_TEAM_NOT_IN_SEASON',
             'ROSTER_PLAYER_TEAMS_UNSTATED',
+            'ROSTER_PLAYER_POSITION_UNSTATED',
             'SEASON_TEAMS_UNSOURCED',
             'START_TIME_MISSING',
             'GAME_KICKOFF_MISSING',
@@ -24770,6 +24843,7 @@ export const zProviderSyncFindingListResponse = z.object({
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
                 'FIELD_ROW_STATUS',
+                'SEASON_SCHEDULE_STATE',
                 'SLOT_VALUATION_TIER',
                 'SLOT_VALUATION_PRICE'
             ])
@@ -24864,6 +24938,7 @@ export const zProviderSyncFindingResponse = z.object({
             'EVENT_NAME_MISSING',
             'ROSTER_TEAM_NOT_IN_SEASON',
             'ROSTER_PLAYER_TEAMS_UNSTATED',
+            'ROSTER_PLAYER_POSITION_UNSTATED',
             'SEASON_TEAMS_UNSOURCED',
             'START_TIME_MISSING',
             'GAME_KICKOFF_MISSING',
@@ -25011,6 +25086,7 @@ export const zProviderSyncFindingResponse = z.object({
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
                 'FIELD_ROW_STATUS',
+                'SEASON_SCHEDULE_STATE',
                 'SLOT_VALUATION_TIER',
                 'SLOT_VALUATION_PRICE'
             ])
@@ -25178,6 +25254,7 @@ export const zSeasonSlotGamesDto = z.object({
             'EVENT_NAME_MISSING',
             'ROSTER_TEAM_NOT_IN_SEASON',
             'ROSTER_PLAYER_TEAMS_UNSTATED',
+            'ROSTER_PLAYER_POSITION_UNSTATED',
             'SEASON_TEAMS_UNSOURCED',
             'START_TIME_MISSING',
             'GAME_KICKOFF_MISSING',
@@ -25325,6 +25402,7 @@ export const zSeasonSlotGamesDto = z.object({
                 'FIELD_ROW_SEED',
                 'FIELD_ROW_ODDS_TO_WIN',
                 'FIELD_ROW_STATUS',
+                'SEASON_SCHEDULE_STATE',
                 'SLOT_VALUATION_TIER',
                 'SLOT_VALUATION_PRICE'
             ])
@@ -25432,6 +25510,7 @@ export const zSeasonSlotGamesResponse = z.object({
                 'EVENT_NAME_MISSING',
                 'ROSTER_TEAM_NOT_IN_SEASON',
                 'ROSTER_PLAYER_TEAMS_UNSTATED',
+                'ROSTER_PLAYER_POSITION_UNSTATED',
                 'SEASON_TEAMS_UNSOURCED',
                 'START_TIME_MISSING',
                 'GAME_KICKOFF_MISSING',
@@ -25579,6 +25658,7 @@ export const zSeasonSlotGamesResponse = z.object({
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',
                     'FIELD_ROW_STATUS',
+                    'SEASON_SCHEDULE_STATE',
                     'SLOT_VALUATION_TIER',
                     'SLOT_VALUATION_PRICE'
                 ])
@@ -25929,13 +26009,6 @@ export const zClaimSquaresBoxRequest = z.object({
  */
 export const zListCupsQuery = z.object({
     championshipYear: z.int().gte(-9007199254740991).lte(9007199254740991)
-});
-
-/**
- * The championship years in which a league has cups.
- */
-export const zCupSeasonListResponse = z.object({
-    championshipYears: z.array(z.int().gte(-9007199254740991).lte(9007199254740991))
 });
 
 /**
@@ -34210,6 +34283,7 @@ export const zUpcomingStartsResponse = z.object({
                 'EVENT_NAME_MISSING',
                 'ROSTER_TEAM_NOT_IN_SEASON',
                 'ROSTER_PLAYER_TEAMS_UNSTATED',
+                'ROSTER_PLAYER_POSITION_UNSTATED',
                 'SEASON_TEAMS_UNSOURCED',
                 'START_TIME_MISSING',
                 'GAME_KICKOFF_MISSING',
@@ -34331,6 +34405,7 @@ export const zUpcomingStartsResponse = z.object({
                     'EVENT_NAME_MISSING',
                     'ROSTER_TEAM_NOT_IN_SEASON',
                     'ROSTER_PLAYER_TEAMS_UNSTATED',
+                    'ROSTER_PLAYER_POSITION_UNSTATED',
                     'SEASON_TEAMS_UNSOURCED',
                     'START_TIME_MISSING',
                     'GAME_KICKOFF_MISSING',
@@ -34481,7 +34556,7 @@ export const zCustomerUserListResponse = z.object({
 export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -34516,6 +34591,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -34561,6 +34637,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -34614,7 +34691,7 @@ export const zProviderDocument = z.union([
     }),
     z.object({
         kind: z.enum(['FIELD']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -34650,6 +34727,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -34754,6 +34832,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -35137,6 +35216,7 @@ export const zFindingsListResponse = z.object({
                 'EVENT_NAME_MISSING',
                 'ROSTER_TEAM_NOT_IN_SEASON',
                 'ROSTER_PLAYER_TEAMS_UNSTATED',
+                'ROSTER_PLAYER_POSITION_UNSTATED',
                 'SEASON_TEAMS_UNSOURCED',
                 'START_TIME_MISSING',
                 'GAME_KICKOFF_MISSING',
@@ -35284,6 +35364,7 @@ export const zFindingsListResponse = z.object({
                     'FIELD_ROW_SEED',
                     'FIELD_ROW_ODDS_TO_WIN',
                     'FIELD_ROW_STATUS',
+                    'SEASON_SCHEDULE_STATE',
                     'SLOT_VALUATION_TIER',
                     'SLOT_VALUATION_PRICE'
                 ])
@@ -35452,7 +35533,7 @@ export const zFindingsListResponse = z.object({
 export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -35486,7 +35567,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),
@@ -35528,7 +35610,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),
@@ -35578,7 +35661,7 @@ export const zProviderDocumentWritable = z.union([
     }),
     z.object({
         kind: z.enum(['FIELD']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -35613,7 +35696,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),
@@ -35714,7 +35798,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),

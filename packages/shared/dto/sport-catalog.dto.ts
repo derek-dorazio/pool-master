@@ -17,6 +17,7 @@ import {
   MatchFormat,
   PeriodUnit,
   SeasonSlotStatus,
+  SeasonScheduleState,
   SeriesFormat,
   SlotKind,
   SlotPairing,
@@ -287,6 +288,12 @@ export const SportLeagueIssueDtoSchema = z.discriminatedUnion('type', [
 ]).describe('One kind of thing on a sport league that needs a root admin, with a count and every item, each linking to its fix.');
 export type SportLeagueIssueDto = z.infer<typeof SportLeagueIssueDtoSchema>;
 
+const SportLeagueKindProviderDtoSchema = z.object({
+  kind: z.enum(ProviderSyncKind),
+  providerCode: z.enum(ProviderCode),
+  providerName: z.string().describe('The provider\'s name, so no reader looks it up by code.'),
+}).describe('One of a sport league\'s syncs and the provider it reads (#3478).');
+
 export const SportLeagueOverviewDtoSchema = z.object({
   id: z.uuid(),
   sport: z.enum(Sport),
@@ -295,6 +302,8 @@ export const SportLeagueOverviewDtoSchema = z.object({
   name: z.string(),
   providerCode: z.enum(ProviderCode).nullable().describe('The provider that syncs its events. Null when none does.'),
   providerName: z.string().nullable().describe('That provider\'s name, so no reader looks it up by id (#1999). Null when none syncs it.'),
+  syncProviders: z.array(SportLeagueKindProviderDtoSchema).describe('Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").'),
+  hasOneSyncProvider: z.boolean().describe('True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.'),
   isActive: z.boolean().describe('On: offered to customers and synced. Off: hidden and not synced.'),
   syncHealth: z.enum(SportLeagueSyncHealth).describe('From the latest run of each of its syncs (event list, field, live scores and results): OFF while it is off or no provider syncs it; ERROR when any of those runs failed (the SYNC issue names which); NOT_RUN_YET when no sync has run; OK otherwise. A run still under way counts as not failed.'),
   issues: z.array(SportLeagueIssueDtoSchema).describe('Only the types with something to do, always in the order FINDINGS, SYNC, RELEASE. A Game whose result is overdue is a GAME_OVERDUE finding, counted under FINDINGS. Empty when nothing needs attention.'),
@@ -698,6 +707,7 @@ export const SportLeagueSeasonDtoSchema = z.object({
   providerMappings: z.array(SportLeagueSeasonProviderMappingDtoSchema).describe('Each provider\'s id for it, by provider name.'),
   phases: z.array(SportLeagueSeasonPhaseDtoSchema).describe('In the order a Season plays them: PRESEASON, REGULAR, POSTSEASON_CONFERENCE, POSTSEASON.'),
   slotsNeedingDates: z.number().int().min(0).describe('How many of its slots need dates (needsDates), across its competitions.'),
+  scheduleState: z.enum(SeasonScheduleState).nullable().describe('Whether its schedule is complete (#2644): COMPLETE when every slot it will play has its Season slot, INCOMPLETE while more is to be announced, null while neither its feed nor a root admin has said. An all-slots cup (a Season Cup, a Clutch Cup) crowns only once it is COMPLETE. getSportLeagueSeasonScheduleState reads it with who stated it.'),
 }).describe('One Season of a sport league, added by migration.');
 export type SportLeagueSeasonDto = z.infer<typeof SportLeagueSeasonDtoSchema>;
 
@@ -819,6 +829,35 @@ const AddedSportLeagueSeasonProviderIdResponseSchema = z.object({
 }).describe('The Season\'s id a root admin entered for a provider league (#2596).');
 export type AddedSportLeagueSeasonProviderIdResponse = z.infer<typeof AddedSportLeagueSeasonProviderIdResponseSchema>;
 
+const SeasonScheduleCompleteConsequenceDtoSchema = z.object({
+  openCupCount: z.number().int().min(0).describe('How many open all-slots cups of the Season, in every league, then wait only on its slots and contests: each crowns once those have finished.'),
+  unfinishedSlotCount: z.number().int().min(0).describe('How many of the Season\'s real slots have not finished (neither completed nor cancelled) yet.'),
+}).describe('What stating a Season\'s schedule complete does (#2644), in numbers a screen words.');
+
+const SeasonScheduleStateResponseSchema = z.object({
+  scheduleState: z.enum(SeasonScheduleState).nullable().describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while its feed says more is to be announced; null while no source has said.'),
+  adminOverrideId: z.uuid().nullable().describe('The standing override that holds it (getAdminOverride): a root admin\'s entry. Null where the value, if any, is the feed\'s. Removing the override clears it.'),
+  completeConsequence: SeasonScheduleCompleteConsequenceDtoSchema.nullable().describe('What stating it complete (setSportLeagueSeasonScheduleState) would do; null where that is not offered: it is COMPLETE already, or the feed states INCOMPLETE.'),
+}).describe('Whether a Season\'s schedule is complete, who stated it, and what stating it complete would do.');
+export type SeasonScheduleStateResponse = z.infer<typeof SeasonScheduleStateResponseSchema>;
+
+const SetSeasonScheduleStateRequestSchema = z.object({
+  scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters. Undo is removeAdminOverride.'),
+  note: z.string().trim().min(1).max(500).describe('Why: where the league published its whole schedule. Kept with the override.'),
+}).describe('A root admin states a Season\'s schedule complete (#2644).');
+export type SetSeasonScheduleStateRequest = z.infer<typeof SetSeasonScheduleStateRequestSchema>;
+
+const SetSeasonScheduleStateResponseSchema = z.object({
+  scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters.'),
+  adminOverrideId: z.uuid().describe('The override the entry opened (getAdminOverride).'),
+  consequence: SeasonScheduleCompleteConsequenceDtoSchema.describe('What stating it complete did: the same answer getSportLeagueSeasonScheduleState offered before it.'),
+}).describe('A Season stated complete by a root admin.');
+export type SetSeasonScheduleStateResponse = z.infer<typeof SetSeasonScheduleStateResponseSchema>;
+
+registerSchema('SeasonScheduleCompleteConsequenceDto', SeasonScheduleCompleteConsequenceDtoSchema);
+registerSchema('SeasonScheduleStateResponse', SeasonScheduleStateResponseSchema);
+registerSchema('SetSeasonScheduleStateRequest', SetSeasonScheduleStateRequestSchema);
+registerSchema('SetSeasonScheduleStateResponse', SetSeasonScheduleStateResponseSchema);
 registerSchema('CreateSportLeagueSeasonRequest', CreateSportLeagueSeasonRequestSchema);
 registerSchema('AddSportLeagueSeasonProviderIdRequest', AddSportLeagueSeasonProviderIdRequestSchema);
 registerSchema('AddedSportLeagueSeasonProviderIdResponse', AddedSportLeagueSeasonProviderIdResponseSchema);

@@ -1,3 +1,4 @@
+import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
 import type { Prisma } from '@prisma/client';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
@@ -142,12 +143,10 @@ export class PrismaContestConfigTemplateRepository
       where,
       include: TEMPLATE_INCLUDE,
       relationLoadStrategy: 'join',
-      // The catalog order (#3140): the platform's sport league order (sport, league place, name),
+      // The catalog order (#3140): the platform's sport league order (`SPORT_LEAGUE_ORDER`, #3222),
       // then each league's defaults first, then by sort order, so a client lists them as sent.
       orderBy: [
-        { sportLeague: { sport: { displayOrder: 'asc' } } },
-        { sportLeague: { displayOrder: { sort: 'asc', nulls: 'last' } } },
-        { sportLeague: { name: 'asc' } },
+        ...BY_SPORT_LEAGUE_ORDER,
         { isDefault: 'desc' },
         { sortOrder: 'asc' },
         { name: 'asc' },

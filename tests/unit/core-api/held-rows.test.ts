@@ -53,4 +53,10 @@ describe('gamesHeldByOverrides', () => {
 
     await expect(gamesHeldByOverrides({ overridesOnGames: async () => [stray] }, ['game-1'])).rejects.toThrow('Admin override field-row is of a field row or its valuation, read as a Game\'s.');
   });
+
+  it('fails naming an override of a Season, which a read of Games never answers', async () => {
+    const stray = recordAt('season', factAt(AdminOverrideFact.SEASON_SCHEDULE_STATE));
+
+    await expect(gamesHeldByOverrides({ overridesOnGames: async () => [stray] }, ['game-1'])).rejects.toThrow('Admin override season is of a Season, read as a Game\'s.');
+  });
 });

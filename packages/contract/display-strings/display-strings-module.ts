@@ -37,6 +37,7 @@ export type SharedEnums = {
   PlayInOutcome: Enums.PlayInOutcome;
   CompetitionFormat: Enums.CompetitionFormat;
   SeasonSlotStatus: Enums.SeasonSlotStatus;
+  SeasonScheduleState: Enums.SeasonScheduleState;
   SeasonCompetitionStatus: Enums.SeasonCompetitionStatus;
   SlotWindowStatus: Enums.SlotWindowStatus;
   LockSource: Enums.LockSource;

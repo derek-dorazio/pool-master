@@ -564,7 +564,7 @@ export function integrationAdminSlotStatuses(
 /** The slot tiebreaker game rule (#2048) as index.ts builds it. */
 export function integrationSlotTiebreakers(prisma: PrismaClient = getAppPrisma(), domainEvents: DomainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue })): SlotTiebreakerService {
   // Its refresh is the REFRESH_SLOT_TIEBREAKERS job's; its choice a root admin's route (#3414).
-  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobHandler, chooseTiebreakerGame: viaRootAdminRequest });
+  return calledVia(new SlotTiebreakerService({ now: () => new Date(), slots: integrationAdapters(prisma).slotTiebreakers, scopeLocks: integrationAdapters(prisma).scopeLocks, findings: integrationSyncFindings(prisma), domainEvents }), { refresh: viaJobUnit, chooseTiebreakerGame: viaRootAdminWriteRoute });
 }
 
 /**
@@ -1070,6 +1070,15 @@ export async function asRootAdminRequest<T>(work: () => Promise<T>): Promise<T> 
  */
 export const viaRootAdminRequest: AsyncTestEntryPoint = (work) => asRootAdminRequest(work);
 
+/**
+ * A root admin's write route as the app runs it: a request by a root admin made for it, and the
+ * route's unit of work, for a service method that takes a row lock (#3555).
+ */
+export const viaRootAdminWriteRoute: AsyncTestEntryPoint = (work) => asRootAdminRequest(() => asWriteRoute(work));
+
+/** A job's handler in its one unit of work, as the runner opens it, for a job that takes a row lock (#3555). */
+export const viaJobUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => asJobUnit(work));
+
 export async function createTestUser(overrides: {
   email?: string;
   username?: string;
@@ -1472,6 +1481,10 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportLeagueCompetitionSlot.deleteMany({ where: { id: { in: copiedDefinitionIds } } });
   await prisma.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
   await prisma.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: { in: testLeagueIds } } });
+  // A Season's overrides restrict its delete (#2644), and a test's stated schedule must not
+  // outlive the test on a seeded Season: both go, and every Season's schedule is unstated again.
+  await prisma.adminOverride.deleteMany({ where: { sportLeagueSeasonId: { not: null } } });
+  await prisma.sportLeagueSeason.updateMany({ where: { scheduleState: { not: null } }, data: { scheduleState: null } });
   await prisma.sportLeague.deleteMany({ where: { id: { in: testLeagueIds } } });
   await settleMigrationSeasonStatuses(prisma);
 

@@ -87,7 +87,7 @@ function repos() {
     rounds: new PrismaSportEventRoundRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
     tiers: new PrismaSportEventSlotTierRepository(getAppPrisma()),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
+    valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()),
     fieldGames: new PrismaFieldGameRepository(getAppPrisma()),
     participants: new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     mappings: new PrismaParticipantProviderMappingRepository(getAppPrisma()),

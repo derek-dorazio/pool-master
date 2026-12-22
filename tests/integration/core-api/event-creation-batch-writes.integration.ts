@@ -75,7 +75,7 @@ function providerSlate(count: number, year: number) {
       endDate,
       // The feed lists a tournament's rounds (#2355).
       rounds: 4,
-      providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }],
+      providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }],
     };
   });
 }

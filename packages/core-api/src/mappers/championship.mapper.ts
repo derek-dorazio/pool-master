@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto, ChampionshipYearDto } from '@poolmaster/shared/dto';
+import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
@@ -11,7 +11,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ChampionshipCalendarView } from '../modules/championship/calendar-service';
 import type { ChampionshipYearAdminView } from '../modules/championship/year-admin-service';
-import type { ChampionshipProfilesView, ChampionshipStandingView, ChampionshipYearSummaryView, ChampionshipYearView } from '../modules/championship/service';
+import type { ChampionshipProfilesView, ChampionshipStandingView, ChampionshipYearView } from '../modules/championship/service';
 
 /** The championship's name: the year and the league's cup name, "2026 Derek's Pool Cup". */
 export function championshipName(year: number, cupName: string): string {
@@ -57,10 +57,6 @@ export function toChampionshipDto(view: ChampionshipYearView): ChampionshipDto {
       squads: tile.squads.map(toChampionshipSquadDto),
     })),
   };
-}
-
-export function toChampionshipYearDto(view: ChampionshipYearSummaryView): ChampionshipYearDto {
-  return { year: view.year, isOver: view.isOver, leaders: view.leaders.map(toChampionshipSquadDto) };
 }
 
 /** A global championship year for the root admin's Championship years page (#2666). */

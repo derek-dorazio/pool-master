@@ -25,7 +25,7 @@ export function overrideDepsOf(store: InMemorySportEvents) {
     raisedFlags,
     wiring: {
       overrides,
-      entries: new AdminOverrideEntries({ overrides }),
+      entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
       overrideFindings: {
         raiseOverrideFlags: async (input: { flags: readonly unknown[] }) => { raisedFlags.push(...input.flags); },
         resolveOfClosedOverrides: async (ids: readonly string[]) => { resolvedOfClosed.push([...ids]); return ids.length; },

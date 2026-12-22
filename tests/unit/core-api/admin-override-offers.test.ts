@@ -11,6 +11,7 @@ import {
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
+  SeasonScheduleState,
   SportEventParticipantStatus,
   StartPrecision,
   type AdminOverrideRecord,
@@ -95,6 +96,8 @@ function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePer
       [AdminOverrideFact.FIELD_ROW_SEED]: reading('seed', 2, false),
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: reading('odds', 12.5, false),
       [AdminOverrideFact.FIELD_ROW_STATUS]: reading('status', SportEventParticipantStatus.ACTIVE, false),
+      // A Season's stated schedule settles nothing either.
+      [AdminOverrideFact.SEASON_SCHEDULE_STATE]: reading('schedule', SeasonScheduleState.COMPLETE, false),
       // A tier and a price settle nothing either: a released event's are locked.
       [AdminOverrideFact.SLOT_VALUATION_TIER]: reading('tier', 'TIER_1', false),
       [AdminOverrideFact.SLOT_VALUATION_PRICE]: reading('price', 900, false),

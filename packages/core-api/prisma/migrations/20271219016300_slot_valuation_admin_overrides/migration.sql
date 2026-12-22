@@ -29,7 +29,7 @@ ALTER TABLE "admin_overrides" ADD COLUMN "sport_event_slot_participant_valuation
 -- that adds it.
 ALTER TABLE "admin_overrides" DROP CONSTRAINT "admin_overrides_one_subject";
 ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_one_subject"
-  CHECK (num_nonnulls("sport_event_round_match_game_id", "sport_event_round_match_game_side_result_id", "sport_event_participant_id", "sport_event_slot_participant_valuation_id") = 1);
+  CHECK (num_nonnulls("sport_event_round_match_game_id", "sport_event_round_match_game_side_result_id", "sport_event_participant_id", "sport_league_season_id", "sport_event_slot_participant_valuation_id") = 1);
 ALTER TABLE "admin_overrides" ADD CONSTRAINT "admin_overrides_valuation_subject"
   CHECK (("fact"::text IN ('SLOT_VALUATION_TIER', 'SLOT_VALUATION_PRICE')) = ("sport_event_slot_participant_valuation_id" IS NOT NULL));
 

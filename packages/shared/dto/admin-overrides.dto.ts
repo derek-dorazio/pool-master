@@ -12,6 +12,7 @@ import {
   AdminOverrideSubject,
   PeriodKind,
   ProviderSyncFindingAction,
+  SeasonScheduleState,
   Sport,
   SportEventParticipantStatus,
   StartPrecision,
@@ -57,6 +58,10 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     status: z.enum(SportEventParticipantStatus).describe('The field row\'s status in its event.'),
   }).describe('A field row\'s status.'),
   z.object({
+    fact: z.literal(AdminOverrideFact.SEASON_SCHEDULE_STATE),
+    scheduleState: z.enum(SeasonScheduleState).describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while more is to be announced.'),
+  }).describe('Whether a Season\'s schedule is complete.'),
+  z.object({
     fact: z.literal(AdminOverrideFact.SLOT_VALUATION_TIER),
     tierKey: z.string().describe('The key of the tier the field row is in, in its slot\'s tier set (SportEventTierDto tierKey).'),
   }).describe('A field row\'s tier in one slot\'s tier set.'),
@@ -69,9 +74,10 @@ export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 
 /**
  * Where an override's value is, by the kind of row it is keyed by (#3286): the ids a screen links
- * out by, each subject's own. `event` is how the member names the event its subject is in.
+ * out by, each subject's own. `event` is how a member names the event its subject is in, `season`
+ * how the Season's member names its Season (#2644), the one subject in no event.
  */
-function adminOverrideWhereSchema<Event extends z.ZodRawShape>(event: Event) {
+function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.ZodRawShape>(event: Event, season: Season) {
   return z.discriminatedUnion('subject', [
     // The side's branch first: its fields are a superset of the Game's, so no generated client's
     // union strips its side number.
@@ -98,15 +104,23 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape>(event: Event) {
       ...event,
       sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) whose fact it is.'),
     }).describe('A fact of one row of an event\'s field: its ranking, seed, odds or status.'),
+    z.object({
+      subject: z.literal(AdminOverrideSubject.SEASON),
+      ...season,
+    }).describe('A Season\'s own fact: whether its schedule is complete. It is in no event.'),
   ]).describe('Where the override\'s value is, by the kind of row it is keyed by.');
 }
 
-const AdminOverrideWhereDtoSchema = adminOverrideWhereSchema({ sportEventId: z.uuid().describe('The event its row is in.') });
+const AdminOverrideWhereDtoSchema = adminOverrideWhereSchema(
+  { sportEventId: z.uuid().describe('The event its row is in.') },
+  { sportLeagueId: z.uuid().describe('The Season\'s sport league.'), sportLeagueSeasonId: z.uuid().describe('The Season (SportLeagueSeasonDto id) whose fact it is.') },
+);
 
 /** Where an override's value is, with its event's shown name: what a list of overrides links out by. */
-export const AdminOverrideNamedWhereDtoSchema = adminOverrideWhereSchema({
-  sportEvent: z.object({ id: z.uuid().describe('The event (SportEventDto id).'), ...EVENT_NAME_FIELDS }).describe('The event its row is in, with its shown name: where its value is seen and changed.'),
-});
+export const AdminOverrideNamedWhereDtoSchema = adminOverrideWhereSchema(
+  { sportEvent: z.object({ id: z.uuid().describe('The event (SportEventDto id).'), ...EVENT_NAME_FIELDS }).describe('The event its row is in, with its shown name: where its value is seen and changed.') },
+  { sportLeagueSeason: z.object({ id: z.uuid().describe('The Season (SportLeagueSeasonDto id).'), name: z.string().describe('The Season\'s name ("2026").') }).describe('The Season whose fact it is, with its name: where its value is seen and changed.') },
+);
 export type AdminOverrideNamedWhereDto = z.infer<typeof AdminOverrideNamedWhereDtoSchema>;
 export type AdminOverrideWhereDto = z.infer<typeof AdminOverrideWhereDtoSchema>;
 
@@ -194,7 +208,7 @@ const StandingAdminOverrideDtoSchema = z.object({
   fact: AdminOverrideDtoSchema.shape.fact,
   kind: AdminOverrideDtoSchema.shape.kind,
   status: z.enum([AdminOverrideStatus.OPEN, AdminOverrideStatus.KEPT_OVER_FEED]).describe('OPEN while it stands; KEPT_OVER_FEED once a root admin kept it over a feed value.'),
-  sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.') }).describe('The sport league of its event.'),
+  sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.') }).describe('The sport league of its event or Season.'),
   where: AdminOverrideNamedWhereDtoSchema,
   note: AdminOverrideDtoSchema.shape.note,
   enteredBy: AdminOverrideDtoSchema.shape.enteredBy,
@@ -219,7 +233,7 @@ export type AdminOverrideNoteRequest = z.infer<typeof AdminOverrideNoteRequestSc
 
 const AdminOverrideActionResponseSchema = z.object({
   adminOverrideId: z.uuid().describe('The override the action was taken on.'),
-  sportEventId: z.uuid().describe('Its event: what a screen reads again.'),
+  where: AdminOverrideWhereDtoSchema.describe('Where its value is: what a screen reads again (its event, or its Season).'),
   consequence: AdminOverrideConsequenceDtoSchema,
   resettleQueued: z.object({
     seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),

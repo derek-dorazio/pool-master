@@ -272,8 +272,8 @@ describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dat
     };
     const undated = await slotOf(2034, {});
     const windowed = await slotOf(2033, { windowStartsAt: new Date('2033-01-22T00:00:00.000Z'), windowEndsAt: new Date('2033-01-24T00:00:00.000Z'), windowStatus: 'TENTATIVE' });
-    const started = await slotOf(2032, { status: 'IN_PROGRESS', startsAt: new Date('2032-01-24T20:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2032-01-25T03:00:00.000Z') });
-    const finished = await slotOf(2031, { status: 'COMPLETED', startsAt: new Date('2031-01-25T20:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2031-01-26T03:00:00.000Z') });
+    const started = await slotOf(2032, { status: 'IN_PROGRESS', startsAt: new Date('2032-01-24T20:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2032-01-25T03:00:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME });
+    const finished = await slotOf(2031, { status: 'COMPLETED', startsAt: new Date('2031-01-25T20:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2031-01-26T03:00:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME });
 
     const [slots] = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([definitionId], new Date('2032-01-24T21:00:00.000Z'));
 

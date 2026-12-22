@@ -2,7 +2,7 @@
  * A root admin's standing override for tests that hand one to a writer or a screen read (#3281): a
  * fill of a Game's kickoff unless the test says otherwise.
  */
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, type AdminOverrideFactAt, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, type AdminOverrideFactAt, type AdminOverrideLocation, type AdminOverrideNamedLocation, type StandingAdminOverride } from '@poolmaster/shared/domain';
 
 /**
  * What a test changes on an override it builds: any of its own fields, and its fact only together
@@ -31,10 +31,10 @@ export function standingOverrideOn(gameId: string, overrides: OverrideFixture<St
   };
 }
 
-/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, slot slot-1, valuation valuation-1. */
-export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string; seasonSlotId?: string; valuationId?: string }
+/** Where a test's override stands, any part left out taken from the tests' event: Game game-1, side 1, field row field-row-1, Season season-1 of league-1, slot slot-1, valuation valuation-1. */
+export interface OverridePlace { sportEventId?: string; gameId?: string; sideNumber?: number; sportEventParticipantId?: string; sportLeagueId?: string; sportLeagueSeasonId?: string; seasonSlotId?: string; valuationId?: string }
 
-/** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, or its valuation in one slot. */
+/** A fact with the location of its own subject at the place given: a Game, one side of it, an Event Field row, a Season, or a field row's valuation in one slot. */
 export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): AdminOverrideFactAt {
   const sportEventId = place.sportEventId ?? OVERRIDE_EVENT_ID;
   const game = { sportEventId, gameId: place.gameId ?? 'game-1' };
@@ -49,6 +49,8 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
     case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN:
     case AdminOverrideFact.FIELD_ROW_STATUS:
       return { fact, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId, sportEventParticipantId: place.sportEventParticipantId ?? 'field-row-1' } };
+    case AdminOverrideFact.SEASON_SCHEDULE_STATE:
+      return { fact, where: { subject: AdminOverrideSubject.SEASON, sportLeagueId: place.sportLeagueId ?? 'league-1', sportLeagueSeasonId: place.sportLeagueSeasonId ?? 'season-1' } };
     case AdminOverrideFact.SLOT_VALUATION_TIER:
     case AdminOverrideFact.SLOT_VALUATION_PRICE:
       return {
@@ -62,4 +64,11 @@ export function factAt(fact: AdminOverrideFact, place: OverridePlace = {}): Admi
         },
       };
   }
+}
+
+/** A location with its place's name, as a list of standing overrides reads it: the event's, or the Season's. */
+export function namedAt(where: AdminOverrideLocation, names: { sportEventName?: string; sportLeagueSeasonName?: string } = {}): AdminOverrideNamedLocation {
+  return where.subject === AdminOverrideSubject.SEASON
+    ? { ...where, sportLeagueSeasonName: names.sportLeagueSeasonName ?? '2026' }
+    : { ...where, sportEventName: { name: names.sportEventName ?? 'Divisional', weekName: null } };
 }

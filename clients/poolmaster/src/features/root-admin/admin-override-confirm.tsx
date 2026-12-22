@@ -37,6 +37,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{String(value.oddsToWin)}</span>;
     case AdminOverrideFact.FIELD_ROW_STATUS:
       return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
+    case AdminOverrideFact.SEASON_SCHEDULE_STATE:
+      return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
     case AdminOverrideFact.SLOT_VALUATION_TIER:
       return <span>{value.tierKey}</span>;
     case AdminOverrideFact.SLOT_VALUATION_PRICE:

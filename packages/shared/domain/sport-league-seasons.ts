@@ -6,7 +6,7 @@
  * matches); a slot's dates come from its Games once the sync matches them.
  */
 import { compareSlotDefinitions } from './sport-league-structure';
-import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type LeaguePhase, type SeasonCompetitionStatus, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
+import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type LeaguePhase, type SeasonCompetitionStatus, type SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
 export interface SportLeagueSeasonProviderMapping {
@@ -126,6 +126,8 @@ export interface SportLeagueSeasonDetail extends SportLeagueSeason {
   isCurrent: boolean;
   /** Whether the events sync reads it (`seasonsToSync`): the current Season or a later one. */
   readBySync: boolean;
+  /** Whether its schedule is complete (#2644, `SportLeagueSeason.scheduleState`); null while no source has said. */
+  scheduleState: SeasonScheduleState | null;
   providerMappings: SportLeagueSeasonProviderMapping[];
   phases: SportLeagueSeasonPhase[];
 }
