@@ -86,7 +86,7 @@ function repos() {
     rounds: new PrismaSportEventRoundRepository(getAppPrisma()),
     field: new PrismaSportEventParticipantRepository(getAppPrisma()),
     tiers: new PrismaSportEventSlotTierRepository(getAppPrisma()),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()),
+    valuations: new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     fieldGames: new PrismaFieldGameRepository(getAppPrisma()),
     participants: new PrismaParticipantRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     mappings: new PrismaParticipantProviderMappingRepository(getAppPrisma()),
@@ -851,7 +851,7 @@ describe('FIELD Game repository (#2008)', () => {
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);
   });
 
-  it('answers the rounds the feed called off, each a round whose FIELD Match is CANCELLED, none before the call and none once the feed scores it again (#3359)', async () => {
+  it('answers the event\'s rounds, a round called off once its FIELD Match is CANCELLED, none before the call and none once the feed scores it again (#3359, #3523)', async () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
     const round2 = (status: MatchStatus, cancelUnfinished = false) => fieldGames.applyResults(event.id, {
@@ -861,11 +861,12 @@ describe('FIELD Game repository (#2008)', () => {
       ...(cancelUnfinished && { cancelUnfinished }),
     });
 
-    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+    const calledOff = async () => (await fieldGames.findFieldRounds([event.id])).filter((round) => round.calledOff).map((round) => round.roundNumber);
+    await expect(calledOff()).resolves.toEqual([]);
     await round2(MatchStatus.IN_PROGRESS, true);
-    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([{ sportEventId: event.id, roundNumber: 2 }]);
+    await expect(calledOff()).resolves.toEqual([2]);
     await round2(MatchStatus.COMPLETED);
-    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+    await expect(calledOff()).resolves.toEqual([]);
   });
 
   it('refuses a round the event does not have, naming it', async () => {

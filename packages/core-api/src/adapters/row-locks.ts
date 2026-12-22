@@ -143,14 +143,19 @@ export class RowLocks {
   }
 
   /**
-   * The rows of the teams with an entry in the contest, `FOR KEY SHARE`, in id order (#3547): the
-   * locks a settlement's finish rows take on their teams anyway, taken before it touches the
-   * contest, so it holds the teams before the contest as the one order puts them
+   * The contest's league's row, then the rows of the teams with an entry in the contest, all
+   * `FOR KEY SHARE`, the teams in id order (#3547, #3556): the locks a settlement's finish rows
+   * take on them anyway, taken before it touches the contest, so it holds them before the
+   * contest as the one order puts them
    * (`architecture-rules.md` §5). A team's delete holds its row `FOR UPDATE` and then its
    * contests', so either the settlement waits for the delete, which takes the team's entries with
-   * it, or the delete waits for the settlement.
+   * it, or the delete waits for the settlement. The contest's league's row, `FOR KEY SHARE`, comes
+   * first (#3556): the finish rows name the league too, and a league's delete holds it `FOR UPDATE`
+   * and then its teams, so the settlement waits for the delete there rather than holding a team
+   * the delete needs.
    */
-  async squadsEnteredIn(contestId: string): Promise<void> {
+  async leagueAndTeamsEnteredIn(contestId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT l.id FROM "leagues" l WHERE l.id = (SELECT c.league_id FROM "contests" c WHERE c.id = ${contestId}::uuid) FOR KEY SHARE OF l`;
     await this.held().$queryRaw`SELECT s.id FROM "squads" s WHERE s.id IN (SELECT e.squad_id FROM "contest_entries" e WHERE e.contest_id = ${contestId}::uuid) ORDER BY s.id FOR KEY SHARE OF s`;
   }
 
@@ -222,6 +227,35 @@ export class RowLocks {
    */
   async sportLeagueForClutchCardCreate(sportLeagueId: string): Promise<void> {
     await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR SHARE`;
+  }
+
+  /**
+   * The sport leagues' rows in id order, `FOR NO KEY UPDATE`, in one statement: turning a
+   * provider's player stats off holds every league whose box scores sync reads it, as a profile
+   * edit holds one (`sportLeagueForProfileEdit`, #3536). Taken after the provider's row and before
+   * any Season, event, league, team or contest row (`architecture-rules.md` §5).
+   */
+  async sportLeaguesForProfileEdit(sportLeagueIds: readonly string[]): Promise<void> {
+    if (sportLeagueIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ANY(${[...sportLeagueIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The provider's row, `FOR NO KEY UPDATE`: turning its player stats off (#3536). It waits for a
+   * sync change reading the flag (`providerOfLeagueForStatsRead`). Taken before any sport league row
+   * (`architecture-rules.md` §5).
+   */
+  async providerForStatsEdit(providerId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "providers" WHERE id = ${providerId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The row of the provider league's provider, `FOR SHARE`: a sync change moving the box scores
+   * sync reads its player stats under it (#3536), so turning them off waits. Taken before the sport
+   * league's row (`architecture-rules.md` §5).
+   */
+  async providerOfLeagueForStatsRead(providerLeagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT p.id FROM "providers" p JOIN "provider_leagues" pl ON pl.provider_id = p.id WHERE pl.id = ${providerLeagueId}::uuid FOR SHARE OF p`;
   }
 
   /** The participant's row, `FOR UPDATE`; false when there is no such participant. */

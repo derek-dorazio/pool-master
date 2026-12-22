@@ -1,5 +1,5 @@
 import { ProviderCode, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings } from '@poolmaster/shared/domain';
-import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
+import type { ProviderSettingsRepository, StatsReadingLeague } from '@poolmaster/shared/db';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider, poolmasterTestProvider, providerRowOf } from '../../support/balldontlie-provider-rows';
@@ -51,7 +51,7 @@ function rowsRepository(initial: ProviderSettings[]): ProviderSettingsRepository
   };
 }
 
-async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })], allowsTestData = true }: { secret?: string; rows?: ProviderSettings[]; allowsTestData?: boolean } = {}) {
+async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled: false })], allowsTestData = true, readingStats = [] }: { secret?: string; rows?: ProviderSettings[]; allowsTestData?: boolean; readingStats?: StatsReadingLeague[] } = {}) {
   const repository = rowsRepository(rows);
   // What the Provider table holds after a save, as every task reads it at its next piece of work (#3383).
   const table = {
@@ -62,7 +62,8 @@ async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled
   };
   const logger = fakeLogger();
   const webhooks = new ProviderWebhookSwitch(repository, secret === undefined ? {} : { [ProviderCode.BALLDONTLIE]: secret });
-  return { service: new ProviderSettingsService({ repository, webhooks, allowsTestData, logger }), table, logger, repository };
+  const clutchCards = { holdLeaguesReadingStatsFrom: jest.fn().mockResolvedValue(readingStats) };
+  return { service: new ProviderSettingsService({ repository, webhooks, allowsTestData, logger, clutchCards }), table, logger, repository, clutchCards };
 }
 
 const PROVIDER_ID = balldontlieTestProvider().id;
@@ -115,6 +116,42 @@ describe('ProviderSettingsService (#1997)', () => {
 
     await expect(service.updateLeague(PROVIDER_ID, '00000000-0000-4000-8000-000000000000', { isEnabled: false }))
       .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
+  });
+
+  describe('turning a provider\'s player stats off while a Clutch Card runs (#3536)', () => {
+    /** A sport league whose box scores sync reads the provider, offering the Clutch Card while the provider sends player stats. */
+    const reading = (name: string, unfinished: StatsReadingLeague['unfinished'], hasPlayerStats = true): StatsReadingLeague => ({
+      id: `sl-${name}`,
+      name,
+      platformScoringProfileId: 'scoring-1',
+      platformRatingProfileId: 'rating-1',
+      playerPlatformTierProfileId: 'tiers-1',
+      syncProviders: [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: { providerHasPlayerStats: hasPlayerStats } }],
+      unfinished,
+    });
+    const withStats = () => [balldontlieTestProvider({ webhooksEnabled: false, hasPlayerStats: true })];
+
+    it('refuses with 409 PROVIDER_CLUTCH_CARD_RUNNING, naming each league\'s unfinished Clutch Cards, and saves nothing', async () => {
+      const { service, table, clutchCards } = await setup({
+        rows: withStats(),
+        readingStats: [reading('PGA Tour', [{ id: 'c1', name: 'Masters Clutch Card' }]), reading('LPGA Tour', [])],
+      });
+
+      const refused: unknown = await service.updateProvider(PROVIDER_ID, { hasPlayerStats: false }).catch((error: unknown) => error);
+      expect(refused).toMatchObject({ code: 'PROVIDER_CLUTCH_CARD_RUNNING', statusCode: 409 });
+      expect(refused instanceof Error ? refused.message : '').toContain('PGA Tour: Masters Clutch Card');
+      expect(clutchCards.holdLeaguesReadingStatsFrom).toHaveBeenCalledWith(PROVIDER_ID);
+      expect(table.byCode(ProviderCode.BALLDONTLIE)?.hasPlayerStats).toBe(true);
+    });
+
+    it('turns them off when no league offering the Clutch Card has one unfinished, and holds nothing for any other edit', async () => {
+      const off = await setup({ rows: withStats(), readingStats: [reading('LPGA Tour', []), reading('Old Tour', [{ id: 'c2', name: 'Not offered' }], false)] });
+      expect(await off.service.updateProvider(PROVIDER_ID, { hasPlayerStats: false })).toMatchObject({ provider: { hasPlayerStats: false } });
+
+      const other = await setup({ rows: withStats() });
+      await other.service.updateProvider(PROVIDER_ID, { hasPlayerStats: true, connection: { requestsPerMinute: 9 } });
+      expect(other.clutchCards.holdLeaguesReadingStatsFrom).not.toHaveBeenCalled();
+    });
   });
 
   describe('a provider league\'s expected gaps between loads (#3282)', () => {

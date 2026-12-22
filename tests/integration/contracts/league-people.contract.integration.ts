@@ -99,7 +99,7 @@ async function league(w: LeaguePeople, { status, ...overrides }: Partial<Pick<Le
 /** Joins the member ACTIVE, as every membership is created; `status: INACTIVE` then removes them through the repository's own move. */
 async function join(w: LeaguePeople, inLeague: League, who: User, { status, ...overrides }: Partial<Pick<LeagueMembership, 'role' | 'status' | 'joinedAt'>> = {}): Promise<LeagueMembership> {
   const created = await w.memberships.create({ leagueId: inLeague.id, userId: who.id, role: LeagueRole.MEMBER, joinedAt: JOINED, ...overrides });
-  return status === LeagueMembershipStatus.INACTIVE ? expectDefined(await w.memberships.inactivate(created.id), 'removed membership') : created;
+  return status === LeagueMembershipStatus.INACTIVE ? expectDefined(await w.memberships.inactivate(created), 'removed membership') : created;
 }
 
 /** Creates the squad ACTIVE, as every squad is created; `status: INACTIVE` then ends it, ownerless, through the repository's own move. */
@@ -147,7 +147,8 @@ export function postgresLeaguePeople(): LeaguePeople {
   return {
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
-    memberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
+    // Their writes take the league's membership lock, which holds only inside a unit of work (#3503).
+    memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)), ['create', 'changeRole', 'rejoinAsMember', 'inactivate']),
     // Their writes take the team's row lock, which holds only inside a unit of work (#3024).
     squads: eachCallAsWriteRoute(new PrismaSquadRepository(prisma, rowLocksOver(prisma)), ['activate', 'inactivateIfOwnerless', 'deleteSquadCascade']),
     squadMemberships: eachCallAsWriteRoute(new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)), ['create', 'reactivate', 'reseat', 'inactivate']),
@@ -505,7 +506,7 @@ describeRepositoryContract<LeaguePeople>(
         const home = await league(w);
         const mine = await join(w, home, await user(w));
         const other = await join(w, home, await user(w));
-        const updated = await w.memberships.changeRole(mine.id, LeagueRole.COMMISSIONER);
+        const updated = expectDefined(await w.memberships.changeRole(mine, LeagueRole.COMMISSIONER), 'promoted membership');
         expect([updated.role, updated.status]).toEqual([LeagueRole.COMMISSIONER, LeagueMembershipStatus.ACTIVE]);
         expect((await w.memberships.findByLeagueAndUser(home.id, other.userId))?.role).toBe(LeagueRole.MEMBER);
       });
@@ -517,9 +518,9 @@ describeRepositoryContract<LeaguePeople>(
         const home = await league(w);
         const mine = await join(w, home, await user(w), { role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE });
         const other = await join(w, home, await user(w), { status: LeagueMembershipStatus.INACTIVE });
-        const back = await w.memberships.rejoinAsMember(mine.id, day(3));
+        const back = await w.memberships.rejoinAsMember(mine, day(3));
         expect([back?.role, back?.status, back?.joinedAt]).toEqual([LeagueRole.MEMBER, LeagueMembershipStatus.ACTIVE, day(3)]);
-        expect(await w.memberships.rejoinAsMember(mine.id, day(4))).toBeNull();
+        expect(await w.memberships.rejoinAsMember(mine, day(4))).toBeNull();
         expect((await w.memberships.findByLeagueAndUser(home.id, other.userId))?.status).toBe(LeagueMembershipStatus.INACTIVE);
       });
     });
@@ -530,8 +531,8 @@ describeRepositoryContract<LeaguePeople>(
         const home = await league(w);
         const mine = await join(w, home, await user(w));
         const other = await join(w, home, await user(w));
-        expect((await w.memberships.inactivate(mine.id))?.status).toBe(LeagueMembershipStatus.INACTIVE);
-        expect(await w.memberships.inactivate(mine.id)).toBeNull();
+        expect((await w.memberships.inactivate(mine))?.status).toBe(LeagueMembershipStatus.INACTIVE);
+        expect(await w.memberships.inactivate(mine)).toBeNull();
         expect((await w.memberships.findByLeagueAndUser(home.id, other.userId))?.status).toBe(LeagueMembershipStatus.ACTIVE);
       });
     });

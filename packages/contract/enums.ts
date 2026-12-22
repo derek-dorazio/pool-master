@@ -1401,6 +1401,8 @@ export const ProviderSyncFindingReason = {
   GAME_AMBIGUOUS_ON_DAY: 'GAME_AMBIGUOUS_ON_DAY',
   /** A game a root admin confirmed on a slot whose Game the re-map did not match. */
   SLOT_GAME_NOT_MATCHED: 'SLOT_GAME_NOT_MATCHED',
+  /** Rounds of a completed event the feed neither scored nor called off; the finding's `reasonCount` says how many (#3523). */
+  ROUNDS_NOT_SCORED: 'ROUNDS_NOT_SCORED',
 } as const;
 export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
 /** The order the reasons are listed in. */
@@ -1422,6 +1424,7 @@ export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingR
   [ProviderSyncFindingReason.GAME_NONE_ON_DAY]: 14,
   [ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY]: 15,
   [ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED]: 16,
+  [ProviderSyncFindingReason.ROUNDS_NOT_SCORED]: 17,
 });
 
 /**
@@ -1919,6 +1922,18 @@ export const ProviderSyncFindingKind = {
    */
   PROVIDER_LOAD_OVERDUE: 'PROVIDER_LOAD_OVERDUE',
   /**
+   * A completed event played in FIELD rounds (a golf tournament, a race meeting) with a round the
+   * feed neither scored nor called off (#3523): its FIELD Match is not COMPLETED or CANCELLED, or it
+   * has none. Contest scoring counts such a round for nobody (#2384), so the board may be missing a
+   * round. WARNING, one per event and Season slot, its `reason` ROUNDS_NOT_SCORED with how many
+   * such rounds in `reasonCount`. Raised by the findings check for events still within their
+   * provider's correction window; the feed scoring or calling off the last of them resolves it in
+   * that write, and the check resolves the rest of the events it reads. Past the window the feed's
+   * scores are refused and a root admin's round entry is test-event only (until the override of
+   * field round results lands), so a root admin waives or resolves it.
+   */
+  EVENT_ROUND_NOT_SCORED: 'EVENT_ROUND_NOT_SCORED',
+  /**
    * A final game whose periods the feed sends do not fit it (#2476): their count of periods of play
    * is not its slot's, or its periods do not add up to its final score. The game's score is
    * written; its periods are not, and any written while it was played are cleared, so a squares
@@ -2350,6 +2365,8 @@ export const SyncProviderChangeBlocker = {
   OPEN_ERROR_FINDINGS: 'OPEN_ERROR_FINDINGS',
   /** A ranked pick'em not yet final needs a poll the new provider league does not rank far enough. */
   RANKED_POLL_TOO_SHORT: 'RANKED_POLL_TOO_SHORT',
+  /** A Clutch Card not yet final needs player stats the league would no longer get: let it finish, or keep a provider that sends them (#3536). */
+  CLUTCH_CARD_RUNNING: 'CLUTCH_CARD_RUNNING',
 } as const;
 export type SyncProviderChangeBlocker = (typeof SyncProviderChangeBlocker)[keyof typeof SyncProviderChangeBlocker];
 /** The order the values are declared in. */
@@ -2357,6 +2374,7 @@ export const SyncProviderChangeBlockerOrder = explicitOrder<SyncProviderChangeBl
   [SyncProviderChangeBlocker.REMAP_NOT_FINISHED]: 0,
   [SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS]: 1,
   [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT]: 2,
+  [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING]: 3,
 });
 
 /**
@@ -3306,7 +3324,6 @@ export const EmailTemplateKey = {
   /** A league's Premium preview period ends in 30, 7 or 1 days, for its commissioners (#986). */
   LEAGUE_PLAN_PREVIEW_ENDING: 'LEAGUE_PLAN_PREVIEW_ENDING',
   /** A postponement took a live contest back to open before the event's new start, for the league (#1808). */
-  CONTEST_REOPENED: 'CONTEST_REOPENED',
   /** A root admin re-settled a slot of a contest after a result was corrected, for the league's commissioners (18.B). */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
   /** A correction re-settled a slot by itself, or could not, for the root admins (#3060). */
@@ -3416,8 +3433,6 @@ export const BackgroundJobType = {
   CONTEST_SETTLED_EMAILS: 'CONTEST_SETTLED_EMAILS',
   /** Queues "New date" or "Event cancelled" (C6, C7) to the league of one contest on the event (#1458). */
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
-  /** Queues "Event postponed, picks are open again" to the league of one contest a postponement took back to open (#1808, #1910). */
-  CONTEST_REOPENED_EMAILS: 'CONTEST_REOPENED_EMAILS',
   /** Queues a settle job for each contest covering one Season slot that just completed or was cancelled (18.A). */
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
   /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */
@@ -4361,4 +4376,24 @@ export const AdminOverrideCloseReasonOrder = explicitOrder<AdminOverrideCloseRea
   [AdminOverrideCloseReason.FEED_AGREED]: 1,
   [AdminOverrideCloseReason.RELEASED_BY_ADMIN]: 2,
   [AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN]: 3,
+});
+
+/**
+ * How removing an override brings the feed's value back (#3502): the one answer the read offers
+ * Remove with and the removal takes.
+ */
+export const AdminOverrideRemoval = {
+  /** A fill: its value is cleared, and the feed's next run writes whatever it states. */
+  CLEARS_VALUE: 'CLEARS_VALUE',
+  /** A correction on an event that can still be synced: the feed's sync of the event is queued, and writes the feed's value. */
+  SYNCS_FEED: 'SYNCS_FEED',
+  /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
+  WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
+} as const;
+export type AdminOverrideRemoval = (typeof AdminOverrideRemoval)[keyof typeof AdminOverrideRemoval];
+/** The order the values are declared in. */
+export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
+  [AdminOverrideRemoval.CLEARS_VALUE]: 0,
+  [AdminOverrideRemoval.SYNCS_FEED]: 1,
+  [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
 });

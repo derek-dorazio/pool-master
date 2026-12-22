@@ -61,7 +61,7 @@ const RESETTLE = { seasonSlotId: 'slot-1', resettles: { contests: 3, leagues: 2 
 
 describe('AdminOverrideConfirm', () => {
   it('says removing a fill clears the value, names who entered it, and removes it on Yes with no note asked', async () => {
-    const remove = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, automaticResettle: null };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
     mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: remove, resettleQueued: null } });
     const onClose = openConfirm('REMOVE_OVERRIDE');
@@ -81,7 +81,7 @@ describe('AdminOverrideConfirm', () => {
   });
 
   it('words the automatic Re-settle the API names for clearing a fill on a settled result, with its counts and who is emailed, and toasts when the Re-settle it queued is due', async () => {
-    const remove = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, automaticResettle: RESETTLE };
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: RESETTLE };
     mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [remove] }) });
     mocks.removeAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: remove, resettleQueued: { seasonSlotId: 'slot-1', dueAt: '2026-11-22T18:30:00.000Z' } } });
     openConfirm('REMOVE_OVERRIDE');
@@ -105,7 +105,7 @@ describe('AdminOverrideConfirm', () => {
 
   it('says a removed correction stays until the feed is asked, with no feed value named when the feed has sent none', async () => {
     mocks.getAdminOverride.mockResolvedValue({
-      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: null, automaticResettle: null }] }),
+      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', status: 'KEPT_OVER_FEED', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: quarters(7, 3), enteredBy: null, actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: null, automaticResettle: null }] }),
     });
     openConfirm('REMOVE_OVERRIDE');
 
@@ -115,6 +115,19 @@ describe('AdminOverrideConfirm', () => {
     expect(screen.getByTestId(`${TEST_ID}-kind`)).toHaveTextContent('Admin · Correction');
     expect(screen.getByTestId(`${TEST_ID}-kept`)).toHaveTextContent('Kept over feed');
     expect(screen.getByTestId(`${TEST_ID}-who`)).not.toHaveTextContent('Ada Admin');
+  });
+
+  it('says a removed correction on an event the feed can no longer be asked for writes the value the feed last sent, with when, and the Re-settle it causes', async () => {
+    mocks.getAdminOverride.mockResolvedValue({
+      data: override({ fact: 'GAME_PERIOD_SCORES', kind: 'CORRECTION', where: { subject: 'GAME_SIDE', sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 }, value: quarters(7, 3), actions: [{ action: 'REMOVE_OVERRIDE', removal: 'WRITES_HELD_FEED_VALUE' as const, feedValue: quarters(7, 3, 12), feedValueAt: '2026-11-22T18:30:00.000Z', automaticResettle: RESETTLE }] }),
+    });
+    openConfirm('REMOVE_OVERRIDE');
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent('Your correction is closed. The feed can no longer be asked for this event, so the value it last sent');
+    expect(consequence).toHaveTextContent(/sent .*2026.*\) is written now\./);
+    expect(consequence).toHaveTextContent('its slot settles again by itself after the change, reaching 3 contests in 2 leagues.');
+    expect(consequence).not.toHaveTextContent('the feed is asked for this event now');
   });
 
   it.each([

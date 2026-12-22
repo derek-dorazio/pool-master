@@ -37,7 +37,7 @@ import { type ProviderCode,
   SyncWriteSubject,
   type AdminOverrideSyncEffect,
   type EnterableFactsWrite,
-  type FactSource } from '@poolmaster/shared/domain';
+  type FactSource, unheldFactsWriteOf } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -323,14 +323,18 @@ export class StrokePlayResultService {
       final = false,
       cancelled = false,
       feed,
-      hand,
+      direct,
     }: {
       final?: boolean;
       cancelled?: boolean;
       /** The feed's write: each round a root admin's override stands on is decided against it (#3284). Absent for an admin's own write. */
       feed?: { providerCode: ProviderCode };
-      /** A root admin's write through an override's action or entry (#3284): who writes it, and when. */
-      hand?: { source: HandSource; at: Date };
+      /**
+       * A write outside the feed's sync, which no override is decided against: a root admin's entry or
+       * an override's action (#3284), or the feed's round a removed correction held out, written back
+       * as the feed's (#3502). Who writes it, and when.
+       */
+      direct?: { source: FactSource; at: Date };
     } = {},
   ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; overrideFlags: AdminOverrideFlagRaise[]; closedOverrideIds: string[] }> {
     // The feed's last word on the tournament, FINAL (#2013) or its call-off (#2384), is recorded once:
@@ -383,7 +387,7 @@ export class StrokePlayResultService {
     const uncancelled = stored.some((result) => result.gameStatus === MatchStatus.CANCELLED && writtenRounds.has(result.roundNumber));
     const enterableFacts: EnterableFactsWrite | undefined = feed !== undefined
       ? { source: { kind: 'FEED', providerCode: feed.providerCode }, at: asOf, overrideEffects: decided.effects }
-      : hand === undefined ? undefined : { source: hand.source, at: hand.at, overrideEffects: [] };
+      : direct === undefined ? undefined : unheldFactsWriteOf(direct.source, direct.at);
     if (games.length > 0 || changedStandings.length > 0 || feedFinal || cancelUnfinished || decided.effects.length > 0) {
       // The event's boards are rebuilt from the write, so the rebuild job commits with it or not at all (#1466).
       const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
@@ -569,7 +573,7 @@ export class StrokePlayResultService {
       // Left out, the golfer's cut and the round's finish keep what is stored.
       missedCut: patch.missedCut ?? null,
       completedAt: patch.completedAt ? new Date(patch.completedAt) : null,
-    }], { hand: { source, at: this.deps.now() } });
+    }], { direct: { source, at: this.deps.now() } });
     await this.deps.derivations.afterWrite([sportEventId], wrote);
   }
 
@@ -579,9 +583,10 @@ export class StrokePlayResultService {
    * the admin's entry and an override's actions write. A null round clears it (the removal of a
    * fill, the golfer having had no round): the side keeps its row, which the override is keyed by,
    * with no strokes, to par, holes or status, and a round with no strokes is one the golfer has not
-   * played. 404 EVENT_PARTICIPANT_NOT_FOUND for a side the Game does not have.
+   * played. A FEED source writes the feed's round a removed correction held out, as the feed's
+   * (#3502). 404 EVENT_PARTICIPANT_NOT_FOUND for a side the Game does not have.
    */
-  async correctRound(sportEventId: string, at: { gameId: string; sideNumber: number }, round: StrokePlayRound | null, source: HandSource, when: Date): Promise<void> {
+  async correctRound(sportEventId: string, at: { gameId: string; sideNumber: number }, round: StrokePlayRound | null, source: FactSource, when: Date): Promise<void> {
     const result = (await this.deps.fieldGames.findResultsOfGames([at.gameId])).find((each) => each.sideNumber === at.sideNumber);
     if (result === undefined) {
       throw new StrokePlayResultError(`FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
@@ -598,7 +603,7 @@ export class StrokePlayResultService {
       // The round's fact holds neither: the golfer's cut and the round's finish keep what is stored.
       missedCut: null,
       completedAt: null,
-    }], { hand: { source, at: when } });
+    }], { direct: { source, at: when } });
     await this.deps.derivations.afterWrite([sportEventId], wrote);
   }
 

@@ -242,7 +242,7 @@ describe('league member lifecycle helpers', () => {
       whenLastOwnerLeaves: 'INACTIVATE_TEAM',
     });
 
-    expect(membershipRepo.inactivate).toHaveBeenCalledWith('membership-1');
+    expect(membershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'membership-1', leagueId: 'league-1' }));
     expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'squad-membership-1' }));
     expect(result).toEqual({ inactivatedSquadId: 'squad-1' });
     // The account guarantee is structural now, not conditional: the unit takes no Prisma client,

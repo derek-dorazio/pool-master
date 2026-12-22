@@ -1,7 +1,7 @@
 /**
  * The contest email jobs: "Contest is live" and "Final results" as a contest's move writes them
  * (#1387), and the event moved and cancelled emails one job per contest on the event
- * (#1458), and the tiebreaker game changed email one job per contest covering the slot (#2016), and "Event postponed, picks are open again" as a postponement reopens a contest (#1808). Their payloads
+ * (#1458), and the tiebreaker game changed email one job per contest covering the slot (#2016). Their payloads
  * and the requests that build them; the handlers are in contest-email-jobs.
  */
 
@@ -23,8 +23,6 @@ export const ContestSettledEmailsJobPayloadSchema = z.object({
   contestId: z.string().min(1),
 });
 export type ContestSettledEmailsJobPayload = z.infer<typeof ContestSettledEmailsJobPayloadSchema>;
-
-const isoInstant = z.iso.datetime();
 
 /**
  * What happened to the event, as the job carries it: ids only (#3039). The job reads the event's
@@ -61,15 +59,6 @@ export const ContestEventChangedEmailsJobPayloadSchema = z.object({
   change: ContestEventChangedEmailsChangeSchema,
 });
 export type ContestEventChangedEmailsJobPayload = z.infer<typeof ContestEventChangedEmailsJobPayloadSchema>;
-
-export const ContestReopenedEmailsJobPayloadSchema = z.object({
-  contestId: z.string().min(1),
-  /** The postponed event whose later start reopened the contest. */
-  sportEventId: z.string().min(1),
-  /** The contest's start the reopen set, when its picks close again. */
-  startsAt: isoInstant,
-});
-export type ContestReopenedEmailsJobPayload = z.infer<typeof ContestReopenedEmailsJobPayloadSchema>;
 
 export const ContestResultsCorrectedEmailsJobPayloadSchema = z.object({
   contestId: z.string().min(1),
@@ -172,30 +161,6 @@ export function lockMovedEmailsJob(
 }
 
 /**
- * A reopen in its job's dedupe key: the contest, the event and the start it reopened to, so a
- * second postponement to a later start queues again and a retry does not. A job key only, never parsed.
- */
-function contestReopenedAbout(payload: ContestReopenedEmailsJobPayload): string {
-  return `${payload.contestId}:${payload.sportEventId}:reopened-${payload.startsAt}`;
-}
-
-/**
- * "Event postponed, picks are open again" for one contest a postponement took back to open (#1808), written with
- * its move. Its dedupe key is the reopen itself, so the same reopen told twice queues one job.
- */
-export function contestReopenedEmailsJob(
-  jobs: ContestEmailJobRequests,
-  contestId: string,
-  sportEventId: string,
-  startsAt: Date,
-): BackgroundJobRequest {
-  const payload: ContestReopenedEmailsJobPayload = { contestId, sportEventId, startsAt: startsAt.toISOString() };
-  return jobs.request(BackgroundJobType.CONTEST_REOPENED_EMAILS, payload, {
-    dedupeKey: `${BackgroundJobType.CONTEST_REOPENED_EMAILS}:${contestReopenedAbout(payload)}`,
-  });
-}
-
-/**
  * A cancellation tells the leagues on the event (C7) by one job per contest written with the
  * status, while the contests are still open: its settle job finishes them after. A contest the
  * cancellation leaves no event to play gets its no-scores result (F2) instead, so no job.
@@ -235,8 +200,8 @@ export const tellLeaguesEventRescheduledHandler: DomainEventHandler<typeof Domai
 };
 
 /**
- * The event a contest's move names as its cause. A contest goes live, or reopens, only because
- * its event started or was postponed, so a move without one is a caller's mistake: it fails the
+ * The event a contest's move names as its cause. A contest goes live only because its event
+ * started, so a move without one is a caller's mistake: it fails the
  * write rather than queue an email that names no event.
  */
 function causingSportEventId(event: ContestStatusChanged): string {
@@ -252,22 +217,6 @@ export const tellLeagueContestStartedHandler: DomainEventHandler<typeof DomainEv
   queues: [BackgroundJobType.CONTEST_STARTED_EMAILS],
   when: (event) => event.to === ContestStatus.ACTIVE && event.from.includes(ContestStatus.OPEN),
   jobs: (event, { queue }) => [contestStartedEmailsJob(queue, event.contest.id, causingSportEventId(event))],
-};
-
-/**
- * "Event postponed, picks are open again" (#1808, #1910): a live contest a postponement took back
- * to open, told the start its picks close at again.
- */
-export const tellLeagueContestReopenedHandler: DomainEventHandler<typeof DomainEventType.CONTEST_STATUS_CHANGED> = {
-  key: 'tell-league-contest-reopened',
-  queues: [BackgroundJobType.CONTEST_REOPENED_EMAILS],
-  when: (event) => event.to === ContestStatus.OPEN && event.from.includes(ContestStatus.ACTIVE),
-  jobs: (event, { queue }) => {
-    if (event.startsAt === undefined) {
-      throw new Error(`Contest ${event.contest.id} reopened without the start its picks close at again`);
-    }
-    return [contestReopenedEmailsJob(queue, event.contest.id, causingSportEventId(event), event.startsAt)];
-  },
 };
 
 /** F1 or F2, the final results: a contest settlement completed (#1387). */

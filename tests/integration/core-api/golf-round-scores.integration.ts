@@ -20,7 +20,8 @@ import {
   viaRootAdminRequest,
   viaScoreSyncUnit,
 } from '../helpers';
-import { AdminOverrideCloseReason, AdminOverrideFact, BackgroundJobType, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, BackgroundJobType, JobTrigger, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchFormat, SlotKind, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { recordStatements } from '../statement-log';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -490,6 +491,29 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 70, scoreToPar: -2 });
   });
 
+  it('removes a correction on a synced event past its sync window by writing the feed\'s round it held out, as the feed\'s, closed RELEASED_BY_ADMIN with no sync asked (#3502)', async () => {
+    const { event, rory, tick, patch, act, overrides } = await syncedRound('round-released-held');
+    await tick(70, -2);
+    expect((await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' })).statusCode).toBe(200);
+    await tick(70, -2);
+    const [{ id }] = await overrides();
+    // The event's league syncs its scores from the feed, as its settings Save makes it; the event finished a month ago, so that sync no longer runs on it.
+    const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await selectSyncProvider(getPrisma(), event.sportLeagueId, mapping.id);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+
+    try {
+      const removed = await act(id, 'removal');
+
+      expect(removed.statusCode).toBe(200);
+      expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+      expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 70, scoreToPar: -2 });
+      await expect(getPrisma().providerSyncRun.count({ where: { sportEventId: event.id, trigger: JobTrigger.ADMIN } })).resolves.toBe(0);
+    } finally {
+      await selectSyncProvider(getPrisma(), event.sportLeagueId, null);
+    }
+  });
+
   it('keeps a kept correction\'s round while the feed sends the value it was kept against, and opens and flags it again, still held, when the feed sends a new value', async () => {
     const { rory, tick, patch, act, overrides, findingsOf } = await syncedRound('round-kept');
     await tick(70, -2);
@@ -825,15 +849,19 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
   });
 });
 
+/** The statements the live-score publish's read of its event takes: one per relation Prisma reads. */
+const LIVE_SCORE_TARGET_STATEMENTS = 9;
+
 describe('SportEventRepository', () => {
   describe('findLiveScoreTarget', () => {
-    it('reads the event\'s status, end, league, sport and scoring family, its fed field, then SEATS once its competition is seats-fed, and null for an unknown event', async () => {
+    it('reads the event\'s status, end, league, sport and scoring family, its slots\' kinds and match formats (#3278), its fed field, then SEATS once its competition is seats-fed, and null for an unknown event, in the same statements as before', async () => {
       const prisma = getPrisma();
       const { event } = await createField('Live Score Target');
       const sportEvents = integrationAdapters().sportEvents;
       const { sportLeagueSeason } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeason: { select: { sportLeagueId: true } } } });
 
-      await expect(sportEvents.findLiveScoreTarget(event.id)).resolves.toEqual({
+      const { result: target, statements } = await recordStatements(() => sportEvents.findLiveScoreTarget(event.id));
+      expect(target).toEqual({
         id: event.id,
         status: SportEventStatus.IN_PROGRESS,
         endDate: null,
@@ -842,7 +870,10 @@ describe('SportEventRepository', () => {
         sport: Sport.GOLF,
         scoringFamily: ScoringFamily.STROKE_PLAY,
         fieldSource: CompetitionFieldSource.FEED,
+        slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
       });
+      // The slots' kinds ride the read of their competitions' field source: no statement is added.
+      expect(statements.length).toBe(LIVE_SCORE_TARGET_STATEMENTS);
 
       const { slots: [slot] } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { id: true, fieldSource: true } } } } } } } } } });
       const { competition } = expectDefined(slot).seasonSlot.definition;

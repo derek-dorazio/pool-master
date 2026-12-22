@@ -881,6 +881,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     registry,
     schedule: ingestionConfigService,
     documents: adapters.providerDocuments,
+    failedJobs: adapters.backgroundJobs,
     findings: syncFindings,
     logger: app.log.child({ module: 'ingestion.providerFindings' }),
   });
@@ -945,7 +946,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),
-    CONTEST_REOPENED_EMAILS: (payload) => contestEmailJobs.contestReopened(payload),
     CONTEST_RESULTS_CORRECTED_EMAILS: (payload) => contestEmailJobs.contestResultsCorrected(payload),
     SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
     SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
@@ -1166,6 +1166,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,
+      events: adapters.sportEvents,
       resettles: slotResettles,
       now,
       logger: app.log.child({ module: 'admin-overrides.service' }),

@@ -1042,7 +1042,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
   it('values a released event\'s later slot from each field sync, reporting the locked tier-set slot', async () => {
     const { store, event, service, roundOf32 } = await knockout(SportEventStatus.SCHEDULED);
 
-    const outcome = await service.valueSyncedField(store.events.find((row) => row.id === event.id) as typeof event);
+    const outcome = await service.valueSyncedField(event.id);
 
     expect(outcome).toEqual({ outcome: 'SKIPPED', reason: 'LOCKED' });
     expect([placed(await service.getEffectiveTiersForSportEvent(event.id, { seasonSlotId: roundOf32 })), store.tierSlotsOf(event.id).find((slot) => slot.seasonSlotId === roundOf32)?.pricing]).toEqual([12, inMemoryStandardPricing()]);

@@ -51,7 +51,8 @@ async function league() {
   const { leagueCode } = buildCreateLeaguePayload('Taken Key League');
   const created = await leagues.create({ leagueCode, name: 'Taken Key League', iconKey: LeagueIconKey.TROPHY, cupName: 'Taken Key Cup' });
   const commissioner = await createTestUser({ displayName: 'Taken Commissioner' });
-  await new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache, rowLocksOver(getPrisma())).create({ leagueId: created.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, joinedAt: new Date() });
+  // A membership write takes the league's lock, which holds only inside a unit of work (#3503).
+  await asWriteRoute(() => new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache, rowLocksOver(getPrisma())).create({ leagueId: created.id, userId: commissioner.user.id, role: LeagueRole.COMMISSIONER, joinedAt: new Date() }));
   return { leagues, league: created, commissioner };
 }
 
@@ -83,7 +84,7 @@ describe('a repository create that meets a held unique key', () => {
     const { league: held, commissioner } = await league();
     const memberships = new PrismaLeagueMembershipRepository(getPrisma(), leagueMembershipCache, rowLocksOver(getPrisma()));
 
-    await expect(keyLostBy(() => memberships.create({ leagueId: held.id, userId: commissioner.user.id, role: LeagueRole.MEMBER, joinedAt: new Date() })))
+    await expect(keyLostBy(() => asWriteRoute(() => memberships.create({ leagueId: held.id, userId: commissioner.user.id, role: LeagueRole.MEMBER, joinedAt: new Date() }))))
       .resolves.toBe(UniqueKey.LEAGUE_MEMBERSHIP);
   });
 

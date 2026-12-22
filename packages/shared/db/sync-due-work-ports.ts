@@ -69,6 +69,24 @@ export interface CoveredSlotAwaitingSettleView extends SlotPlayEndFacts {
   matchStatuses: MatchStatus[];
 }
 
+/** A league whose completed events are read while still within its provider's correction window (#3523). */
+export interface CorrectionWindowLeagueRef extends SyncedLeagueRef {
+  /** The earliest end an event of the league can have and still take corrections (`correctionWindowOpensAt`). */
+  endedSince: Date;
+}
+
+/** A completed event played in FIELD rounds, within its provider's correction window (#3523). */
+export interface CompletedFieldEventView {
+  sportLeagueId: string;
+  sportEventId: string;
+  /**
+   * Its rounds nothing has decided: their FIELD Match is not COMPLETED or CANCELLED, or they have
+   * none (the predicate `FieldGameRepository.hasUndecidedRounds` asks), by Season slot then round.
+   * Empty when the feed scored or called off every one.
+   */
+  undecidedRounds: { seasonSlotId: string; roundNumber: number }[];
+}
+
 /** A Season slot a contest open or live covers, past its posted start with no Game in it (#2383, #3064). */
 export interface CoveredSlotWithoutGamesView {
   sportLeagueId: string;
@@ -175,6 +193,15 @@ export interface SyncDueWorkReader {
    * SLOT_NOT_SETTLED once a typical game length has passed.
    */
   findCoveredSlotsAwaitingSettle(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotAwaitingSettleView[]>;
+  /**
+   * The leagues' COMPLETED events with a round of a FIELD slot that ended at or after their league's
+   * `endedSince`: the events still within their provider's correction window, and no older, so the
+   * read stays bounded however many events a league completes. Each with its rounds nothing has
+   * decided. A test event never is; an event with no end is never within a window. In one statement.
+   * Due: a completed event with a round neither scored nor called off: the check raises
+   * EVENT_ROUND_NOT_SCORED for it, and resolves the findings of every event it read that has none.
+   */
+  findCompletedFieldEvents(input: { leagues: readonly CorrectionWindowLeagueRef[] }): Promise<CompletedFieldEventView[]>;
   /**
    * The leagues' Season slots that a contest open or live covers, not over, with no posted start
    * (#3064), each with its window start and, for each covering contest, the slots it plays before

@@ -13,9 +13,11 @@
  *
  * It also asserts that every ACTIVE SquadMembership is on an ACTIVE squad (#3024): a team's seats
  * and its status take turns on the team's row lock, so no seat begins on a team that is going
- * inactive. The same fault one level up, a league membership ending while a seat is taken on a
- * path that takes no league lock, is #3503.
+ * inactive. One level up, every league membership write takes the league's membership lock, and
+ * a seat taken for a member reads their membership behind it (#3503), so a membership never ends
+ * while a seat is taken for it: `league-membership-lock-race.integration.ts` races the two.
  */
+import { findInvariantViolations } from '../membership-invariant';
 import {
   buildCreateLeaguePayload,
   setupIntegrationTests,
@@ -40,45 +42,6 @@ afterAll(async () => {
   await cleanupTestData();
   await teardownIntegrationTests();
 });
-
-/**
- * Reads the invariant straight from the database for one league and returns every violation.
- * An empty array is the only passing result.
- */
-async function findInvariantViolations(leagueId: string): Promise<string[]> {
-  const prisma = getPrisma();
-  const [leagueMemberships, squadMemberships] = await Promise.all([
-    prisma.leagueMembership.findMany({ where: { leagueId, status: 'ACTIVE' } }),
-    prisma.squadMembership.findMany({ where: { leagueId, status: 'ACTIVE' }, include: { squad: { select: { status: true } } } }),
-  ]);
-
-  const activeSquadsByUser = new Map<string, number>();
-  for (const membership of squadMemberships) {
-    activeSquadsByUser.set(membership.userId, (activeSquadsByUser.get(membership.userId) ?? 0) + 1);
-  }
-
-  const violations: string[] = [];
-  for (const membership of leagueMemberships) {
-    const count = activeSquadsByUser.get(membership.userId) ?? 0;
-    if (count !== 1) {
-      violations.push(
-        `active league member ${membership.userId} has ${count} active squad memberships, expected 1`,
-      );
-    }
-  }
-  // The other direction: an active squad membership for somebody who is not an active member.
-  for (const [userId] of activeSquadsByUser) {
-    if (!leagueMemberships.some((membership) => membership.userId === userId)) {
-      violations.push(`user ${userId} owns an active squad without an active league membership`);
-    }
-  }
-  for (const membership of squadMemberships) {
-    if (membership.squad.status !== 'ACTIVE') {
-      violations.push(`user ${membership.userId} holds an active seat on team ${membership.squadId}, which is ${membership.squad.status}`);
-    }
-  }
-  return violations;
-}
 
 describe('League/squad membership invariant', () => {
   let commissionerHeaders: Record<string, string>;

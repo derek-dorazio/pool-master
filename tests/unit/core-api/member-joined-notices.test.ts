@@ -266,7 +266,7 @@ describe('MemberJoinedNotices', () => {
       const joined = await join(name, new Date(THURSDAY_MORNING.getTime() + index * MINUTE));
       joins.push(joined);
     }
-    await world.memberships.inactivate(expectDefined(joins[2]).membership.id);
+    await world.memberships.inactivate(expectDefined(joins[2]).membership);
 
     await sweep(FRIDAY_OVERNIGHT);
 

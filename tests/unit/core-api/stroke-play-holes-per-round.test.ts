@@ -20,12 +20,21 @@ describe('holesPerRound', () => {
 });
 
 describe('buildUnplayedRoundContext scheduled rounds', () => {
+  // The event's Round rows by number, each called off or not.
+  const roundRows = (roundNumbers: number[], calledOff: number[] = []) => roundNumbers.map((roundNumber) => ({ roundNumber, calledOff: calledOff.includes(roundNumber) }));
   const rounds = (roundCount: number, status: SportEventStatus, cancelledRoundNumbers: number[] = []) =>
-    buildUnplayedRoundContext([], { roundCount, cancelledRoundNumbers, status, slotDefinitions: [slot('open', 18)] }, 8).scheduledRoundNumbers;
+    scheduled(roundRows(Array.from({ length: roundCount }, (_, index) => index + 1), cancelledRoundNumbers), status);
+  const scheduled = (eventRounds: ReturnType<typeof roundRows>, status: SportEventStatus) =>
+    buildUnplayedRoundContext([], { rounds: eventRounds, status, slotDefinitions: [slot('open', 18)] }, 8).scheduledRoundNumbers;
 
   it('schedules every round of an event under way, and only the rounds the field played for an event with no rounds set', () => {
     expect(rounds(4, SportEventStatus.IN_PROGRESS)).toEqual([1, 2, 3, 4]);
     expect(rounds(0, SportEventStatus.IN_PROGRESS)).toEqual([]);
+  });
+
+  it('schedules the event\'s own Round rows by their numbers, in round order however they are read, never a count from 1 (#3523)', () => {
+    expect(scheduled(roundRows([3, 1, 2]), SportEventStatus.IN_PROGRESS)).toEqual([1, 2, 3]);
+    expect(scheduled(roundRows([1, 2, 4]), SportEventStatus.IN_PROGRESS)).toEqual([1, 2, 4]);
   });
 
   it('schedules no round for a completed event whose field reached none, so a called-off round penalises nobody (#2384)', () => {

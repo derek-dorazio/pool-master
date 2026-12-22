@@ -264,8 +264,8 @@ export function buildEventSyncJobs(adapters: Adapters, deps: Omit<EventSyncJobsD
   return new EventSyncJobs({ ...deps, sportEvents: adapters.sportEvents, syncRuns: adapters.providerSyncRuns });
 }
 
-export function buildProviderSettingsService(adapters: Adapters, deps: Omit<ProviderSettingsServiceDeps, 'repository'>): ProviderSettingsService {
-  return new ProviderSettingsService({ ...deps, repository: adapters.providerSettings });
+export function buildProviderSettingsService(adapters: Adapters, deps: Omit<ProviderSettingsServiceDeps, 'repository' | 'clutchCards'>): ProviderSettingsService {
+  return new ProviderSettingsService({ ...deps, repository: adapters.providerSettings, clutchCards: adapters.clutchCardOfferings });
 }
 
 /** Loading a provider document (#3282). */

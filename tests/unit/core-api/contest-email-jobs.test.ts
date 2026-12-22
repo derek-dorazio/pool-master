@@ -7,7 +7,6 @@ import { BackgroundJobSubjectKind, BackgroundJobType, ContestStatus, ContestType
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
-  contestReopenedEmailsJob,
   contestSettledEmailsJob,
   contestStartedEmailsJob,
   type ContestEmailJobDeps,
@@ -24,7 +23,7 @@ const NOW = new Date('2026-04-14T15:00:00.000Z');
 
 const SPORT_EVENT = { id: 'sport-event-1', name: 'Masters Tournament', startDate: new Date('2026-04-23T11:40:00.000Z') } as SportEvent;
 
-/** The tiered rules a reopened contest's cutoff is computed with: at its event's start, since it covers no synced slot here. */
+/** The tiered rules the contest's configuration answers with. */
 const TIERED_RULES = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 };
 
 /** One slot of the event as the tiebreaker read gives it, with its tiebreaker game. */
@@ -43,7 +42,6 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contestStarted: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestStarted']>>(async () => 2),
     contestSettled: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestSettled']>>(async () => 2),
     contestEventChanged: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestEventChanged']>>(async () => 2),
-    contestReopened: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestReopened']>>(async () => 2),
     contestResultsCorrected: jest.fn<Promise<number>, Parameters<ContestEmailJobDeps['notices']['contestResultsCorrected']>>(async () => 2),
   };
   const at = new Date('2026-04-13T00:00:00.000Z');
@@ -105,7 +103,7 @@ describe('ContestEmailJobs', () => {
     }
   });
 
-  it('sends no good luck email, and says why, for a contest reopened or finished before the job ran (#3112)', async () => {
+  it('sends no good luck email, and says why, for a contest no longer live or finished before the job ran (#3112)', async () => {
     for (const status of [ContestStatus.OPEN, ContestStatus.COMPLETED]) {
       const { jobs, notices, logger } = setup({ contest: buildContest({ id: 'contest-1', status }) });
 
@@ -300,60 +298,6 @@ describe('contest email job requests', () => {
 
       expect(queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, old as BackgroundJobPayload<typeof BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS>, { dedupeKey: null }).payload)
         .toEqual({ contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'RESCHEDULED' } });
-    });
-  });
-
-  describe('contestReopened (#1808)', () => {
-    const reopen = { contestId: 'contest-1', sportEventId: SPORT_EVENT.id, startsAt: '2026-04-30T11:40:00.000Z' };
-    const reopenedContest = () => buildContest({ id: 'contest-1', status: ContestStatus.OPEN });
-    /** The postponed event as it stands when the job runs: scheduled again to `startDate`. */
-    const movedTo = (startDate: string) => ({ ...SPORT_EVENT, status: SportEventStatus.SCHEDULED, startDate: new Date(startDate) }) as SportEvent;
-
-    it('asks for the picks are open again emails of a contest whose computed cutoff is still the start its job names', async () => {
-      const sportEvent = movedTo(reopen.startsAt);
-      const { jobs, notices, contest } = setup({ contest: reopenedContest(), sportEvent });
-
-      await jobs.contestReopened(reopen);
-
-      expect(notices.contestReopened).toHaveBeenCalledWith(contest, sportEvent, reopen);
-    });
-
-    it('sends nothing, and says why, when the contest went live again or its cutoff moved to another start before the job ran', async () => {
-      for (const moved of [
-        { contest: buildContest({ id: 'contest-1', status: ContestStatus.ACTIVE }), sportEvent: movedTo(reopen.startsAt) },
-        { contest: reopenedContest(), sportEvent: movedTo('2026-05-07T11:40:00.000Z') },
-      ]) {
-        const { jobs, notices, logger } = setup(moved);
-
-        await jobs.contestReopened(reopen);
-
-        expect(notices.contestReopened).not.toHaveBeenCalled();
-        expect(logger.warn).toHaveBeenCalledWith({ action: 'email.contestReopened.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
-      }
-    });
-
-    it('sends nothing, and says why, when the contest or its event is gone', async () => {
-      for (const gone of [{ contest: null }, { contest: reopenedContest(), sportEvent: null }]) {
-        const { jobs, notices, logger } = setup(gone);
-
-        await jobs.contestReopened(reopen);
-
-        expect(notices.contestReopened).not.toHaveBeenCalled();
-        expect(logger.warn).toHaveBeenCalledWith({ action: 'email.contestReopened.skipped', data: { contestId: 'contest-1' } }, expect.any(String));
-      }
-    });
-
-    it('builds a job keyed by the contest, the event and the new start, so a later reopen is its own job', () => {
-      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
-
-      expect(contestReopenedEmailsJob(queue, 'contest-1', 'sport-event-1', new Date(reopen.startsAt))).toEqual({
-        type: BackgroundJobType.CONTEST_REOPENED_EMAILS,
-        payload: { contestId: 'contest-1', sportEventId: 'sport-event-1', startsAt: reopen.startsAt },
-        sportEventId: 'sport-event-1',
-        runAt: undefined,
-        start: TEST_JOB_START,
-        dedupeKey: 'CONTEST_REOPENED_EMAILS:contest-1:sport-event-1:reopened-2026-04-30T11:40:00.000Z',
-      });
     });
   });
 });

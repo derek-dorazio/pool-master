@@ -4,6 +4,7 @@ import type {
   ContestEntryStandingRepository,
   LeagueMembershipRepository,
   MembershipTransaction,
+  MembershipRepositories,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
@@ -115,7 +116,7 @@ export class SquadService {
       action: 'squad.create.enter',
       data: { leagueId, userId, hasName: Boolean(input.name?.trim()), iconKey: input.iconKey ?? null },
     }, 'Creating squad');
-    await this.requireActiveLeagueMembership(leagueId, userId);
+    await this.requireActiveLeagueMembership(this.leagueMembershipRepo, leagueId, userId);
     await this.ensureUserCanJoinLeagueSquad(leagueId, userId);
 
     const user = await this.requireUser(userId);
@@ -279,41 +280,42 @@ export class SquadService {
       data: { leagueId, squadId, actorUserId, targetUserId },
     }, 'Adding squad owner');
     const squad = await this.requireLeagueScopedSquad(leagueId, squadId);
-    await this.requireActiveLeagueMembership(leagueId, targetUserId);
 
-    const existingLeagueMembership = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId);
-    if (existingLeagueMembership) {
-      return this.answerExistingSeat(squad, existingLeagueMembership, actorUserId);
-    }
-
-    let created: SquadMembership | null;
-    try {
-      created = await seatOwner({
+    // One transaction, behind the league's membership lock, which every league membership write
+    // takes (#3503): the target's membership is read fresh behind it, so a member who left the
+    // league a moment ago, on this task or another, is refused rather than seated again, and a
+    // leave sent after this waits and then ends the seat this wrote.
+    const seatOrAnswer = () => this.membershipTransaction.run(async (repos) => {
+      await repos.leagueMemberships.lockLeague(leagueId);
+      await this.requireActiveLeagueMembership(repos.leagueMemberships, leagueId, targetUserId);
+      const existing = await repos.squadMemberships.findByLeagueAndUser(leagueId, targetUserId);
+      if (existing) return this.answerExistingSeat(repos, squad, existing, actorUserId);
+      const created = await seatOwner({
         leagueId,
         squadId,
         userId: targetUserId,
         now: this.now(),
         existingSeat: null,
         ifTeamInactive: 'ACTIVATE',
-        squadRepo: this.squadRepo,
-        squadMembershipRepo: this.squadMembershipRepo,
+        squadRepo: repos.squads,
+        squadMembershipRepo: repos.squadMemberships,
       });
-    } catch (error) {
+      // A new seat is never lost to a guarded move: only a moved seat can be.
+      if (!created) throw new Error(`Seating ${targetUserId} on squad ${squadId} answered no seat.`);
+      this.logger?.info({
+        action: 'squad.addOwner.success',
+        data: { leagueId, squadId, actorUserId, targetUserId },
+      }, 'Added squad owner');
+      return created;
+    });
+    const seat = await seatOrAnswer().catch(async (error: unknown) => {
       if (takenKeyOf(error) !== UniqueKey.SQUAD_MEMBERSHIP) throw error;
-      // The same add sent at the same moment seated them first (#2869). The create forgot the
-      // remembered read of their seat, so one fresh read answers exactly as a repeat does.
-      const seated = await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId);
-      if (!seated) throw error;
-      return this.answerExistingSeat(squad, seated, actorUserId);
-    }
-    // A new seat is never lost to a guarded move: only a moved seat can be.
-    if (!created) throw new Error(`Seating ${targetUserId} on squad ${squadId} answered no seat.`);
-    const membershipDto = await this.loadSquadMembershipDto(created);
-    this.logger?.info({
-      action: 'squad.addOwner.success',
-      data: { leagueId, squadId, actorUserId, targetUserId },
-    }, 'Added squad owner');
-    return membershipDto;
+      // The same add sent at the same moment seated them first (#2869). Once a seat can be read,
+      // one more run finds it and answers exactly as a repeat does; with none, nothing is retried.
+      if (!(await this.squadMembershipRepo.findByLeagueAndUser(leagueId, targetUserId))) throw error;
+      return seatOrAnswer();
+    });
+    return this.loadSquadMembershipDto(seat);
   }
 
   /**
@@ -321,7 +323,12 @@ export class SquadService {
    * active seat on this team is the answer as it stands, and an inactive one is reactivated with
    * its team.
    */
-  private async answerExistingSeat(squad: Squad, existing: SquadMembership, actorUserId: string): Promise<SquadMembershipDto> {
+  private async answerExistingSeat(
+    repos: Pick<MembershipRepositories, 'squads' | 'squadMemberships'>,
+    squad: Squad,
+    existing: SquadMembership,
+    actorUserId: string,
+  ): Promise<SquadMembership> {
     const { leagueId, id: squadId } = squad;
     const targetUserId = existing.userId;
     if (existing.squadId !== squadId) {
@@ -340,7 +347,7 @@ export class SquadService {
         action: 'squad.addOwner.alreadyActive',
         data: { leagueId, squadId, actorUserId, targetUserId },
       }, 'Owner already active in squad');
-      return this.loadSquadMembershipDto(existing);
+      return existing;
     }
 
     // Only while still INACTIVE: of the same owner added twice at once, the second finds them
@@ -352,21 +359,21 @@ export class SquadService {
       now: this.now(),
       existingSeat: existing,
       ifTeamInactive: 'ACTIVATE',
-      squadRepo: this.squadRepo,
-      squadMembershipRepo: this.squadMembershipRepo,
+      squadRepo: repos.squads,
+      squadMembershipRepo: repos.squadMemberships,
     });
     if (!reactivated) {
-      const current = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
+      const current = await repos.squadMemberships.findBySquadAndUser(squadId, targetUserId);
       if (current?.status !== SquadMembershipStatus.ACTIVE) {
         throw new Error(`Squad membership ${existing.id} is neither INACTIVE nor ACTIVE after a reactivation lost.`);
       }
-      return this.loadSquadMembershipDto(current);
+      return current;
     }
     this.logger?.info({
       action: 'squad.addOwner.reactivated',
       data: { leagueId, squadId, actorUserId, targetUserId },
     }, 'Reactivated historical squad owner');
-    return this.loadSquadMembershipDto(reactivated);
+    return reactivated;
   }
 
   async removeOwner(
@@ -547,8 +554,8 @@ export class SquadService {
     return squad;
   }
 
-  private async requireActiveLeagueMembership(leagueId: string, userId: string) {
-    const membership = await this.leagueMembershipRepo.findByLeagueAndUser(leagueId, userId);
+  private async requireActiveLeagueMembership(memberships: Pick<LeagueMembershipRepository, 'findByLeagueAndUser'>, leagueId: string, userId: string) {
+    const membership = await memberships.findByLeagueAndUser(leagueId, userId);
     if (!membership || membership.status !== LeagueMembershipStatus.ACTIVE) {
       this.logger?.warn({
         action: 'squad.requireLeagueMembership.missing',

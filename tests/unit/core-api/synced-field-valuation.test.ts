@@ -4,7 +4,6 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SyncedFieldValuationService, type FieldValuationOutcome } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import type { SyncedFieldValuation } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
@@ -26,7 +25,8 @@ function tierDefinitions(count: number) {
 async function setup(options: { status?: SportEventStatus; fieldSize?: number; tierCount?: number; pricing?: BudgetPricingProfile } = {}) {
   const store = new InMemorySportEvents();
   const league = options.pricing && store.addLeagueWithPlatformPricingProfile(options.pricing);
-  const event = store.addSlottedEvent({ status: options.status ?? SportEventStatus.DRAFT, providerRef: SYNCED, ...(league && { sportLeagueId: league.id }) });
+  // Its one slot starts in a month: a draft with a slot left to start is valued (#3278).
+  const event = store.addSlottedEvent({ status: options.status ?? SportEventStatus.DRAFT, startDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), providerRef: SYNCED, ...(league && { sportLeagueId: league.id }) });
   await store.addTiers(event.id, tierDefinitions(options.tierCount ?? 2));
   for (let index = 1; index <= (options.fieldSize ?? 4); index++) {
     // p-01 has the shortest odds.
@@ -103,7 +103,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       ratings: store.ratingRepo(),
     });
 
-    const outcome = await watched.valueSyncedField(expectDefined(await store.sportEventRepo().findById(event.id)));
+    const outcome = await watched.valueSyncedField(event.id);
 
     expect(outcome).toMatchObject({ tiers: { result: 'UNCHANGED', tierCount: 2 }, prices: { result: 'UNCHANGED', pricedCount: 4 } });
     expect(assignTiers).not.toHaveBeenCalled();
@@ -294,6 +294,17 @@ describe('SyncedFieldValuationService.run — the VALUE_SYNCED_FIELD job', () =>
     expect(findings.checkEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
   });
 
+  it('values no draft whose every slot has started, before any later slot, and resolves its FIELD_HAS_NO_ORDER finding, since no contest can be made on it (#3278)', async () => {
+    const { store, event, valuation, findings } = await setup();
+    for (const row of store.field) Object.assign(row, { oddsToWin: null });
+    Object.assign(store.eventSlotOf(event.id), { startsAt: new Date(Date.now() - 60_000) });
+
+    expect(await valuation.value(event.id)).toEqual({ outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' });
+    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    expect(findings.checkEvent).toHaveBeenCalledWith(expect.objectContaining({ kind: 'FIELD_HAS_NO_ORDER', found: false }));
+    expect(store.valuationRows).toEqual([]);
+  });
+
   it('leaves the FIELD_HAS_NO_ORDER finding alone when the event is locked or gone, since neither says whether the field has an order', async () => {
     const { event, valuation, findings } = await setup({ status: SportEventStatus.SCHEDULED });
 
@@ -309,7 +320,7 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
   function runOf(outcome: FieldValuationOutcome) {
     const service = calledVia(new SyncedFieldValuationService({
       sportEvents: { findById: async (id: string) => (id === 'e' ? { id, sportLeagueId: 'league' } as SportEvent : null) },
-      tiers: { valueSyncedField: async () => outcome as SyncedFieldValuation },
+      tiers: { valueSyncedField: async () => outcome },
       findings: { checkEvent: async () => undefined },
     }), viaJobHandler);
     return service.run({ sportEventId: 'e', provider: PROVIDER_ROW });

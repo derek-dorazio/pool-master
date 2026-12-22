@@ -725,6 +725,7 @@ export class InMemorySportEvents {
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
       findLinks: unexercised('SportEventRepository.findLinks'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
+      findSyncState: unexercised('SportEventRepository.findSyncState'),
       findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
       findByProviderRefs: async (providerCode, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerCode) ?? '')),
       deleteProviderRefs: async (providerCode, sportEventIds) => {
@@ -839,6 +840,14 @@ export class InMemorySportEvents {
         .map((tier) => tier.tierNumber)])),
       countContests: async (ids) => count(ids, (id) => this.contestsByEvent.get(id) ?? 0),
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])]])),
+      findSlotStartTiming: async (id) => {
+        const event = this.events.find((row) => row.id === id);
+        if (event === undefined) return null;
+        const league = this.sportLeagues.find((candidate) => candidate.id === event.sportLeagueId);
+        const slots = (this.slotsByEvent.get(id) ?? []).map(({ status, startsAt, startsAtPrecision, isTestData }) => ({ status, startsAt, startsAtPrecision, isTestData }));
+        // An event a test places in no stored league reads the zone every league the store adds has.
+        return { timeZone: league?.timeZone ?? 'UTC', slots };
+      },
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
       countBySportLeagues: unexercised('SportEventRepository.countBySportLeagues'),
       // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
@@ -1124,6 +1133,8 @@ export class InMemorySportEvents {
       }
     };
     return {
+      // A lock: one process has no other writer to wait for.
+      lockEventSets: async () => undefined,
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
       assignTiers: async (slot, assignments) => place(slot, assignments),
@@ -1427,9 +1438,9 @@ export class InMemorySportEvents {
       hasFeedFinal: async (sportEventId) => this.feedFinalAtByEvent.has(sportEventId),
       hasUndecidedRounds: async (sportEventId) => this.roundRows.some((round) => round.sportEventId === sportEventId
         && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),
-      findCalledOffRounds: async (sportEventIds) => this.roundRows
-        .filter((round) => sportEventIds.includes(round.sportEventId) && this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED)
-        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber }))
+      findFieldRounds: async (sportEventIds) => this.roundRows
+        .filter((round) => sportEventIds.includes(round.sportEventId))
+        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED }))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);

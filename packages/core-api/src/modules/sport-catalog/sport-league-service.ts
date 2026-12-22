@@ -58,7 +58,8 @@ import {
   type ProviderRowRef,
   onlyOne,
   CLUTCH_CARD_PROFILE_COLUMNS,
-  editTakesClutchCardAway,
+  changeTakesClutchCardAway,
+  CLUTCH_CARD_STATS_SYNC,
 } from '@poolmaster/shared/domain';
 import { SportCatalogError } from './errors';
 import { requireSport } from './sport-row';
@@ -122,7 +123,7 @@ export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[])
 
 /** A provider league with its provider, as far as choosing a sport league's sync needs them. */
 export interface SyncProviderLeagueCandidate {
-  provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>;
+  provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled' | 'hasPlayerStats'>;
   league: Pick<ProviderLeagueSettings, 'id' | 'name' | 'sport' | 'isEnabled' | 'code'>;
 }
 
@@ -180,7 +181,7 @@ export interface SportLeagueServiceDeps {
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague'>;
   /** A league's unfinished player-pick contests, which keep the profiles its Clutch Card offer reads (#3520). */
-  clutchCards: Pick<ClutchCardOfferingReader, 'holdUnfinishedPlayerPickContests'>;
+  clutchCards: Pick<ClutchCardOfferingReader, 'holdUnfinishedPlayerPickContests' | 'findUnfinishedPlayerPickContests' | 'holdStatsProviderOf'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -218,6 +219,11 @@ export interface SyncProviderChange {
   openErrorFindings: number;
   /** The ranked pick'em contests not yet final the new provider league's poll cannot cover (RANKED_POLL_TOO_SHORT). */
   strandedRankedContests: UnfinishedRankedContest[];
+  /**
+   * The Clutch Cards not yet final that would lose the player stats they need (CLUTCH_CARD_RUNNING,
+   * #3536): the change takes the box scores sync to a provider that sends none, or turns it off.
+   */
+  strandedClutchCards: UnfinishedPlayerPickContest[];
   overrides: SyncProviderChangeOverride[];
   /**
    * Whether Run re-mapping onto the provider league is what the change waits for and can be queued
@@ -230,8 +236,20 @@ export interface SyncProviderChange {
 }
 
 /** The stranded ranked contests a refusal names, each with its top N. */
-function strandedText(contests: readonly UnfinishedRankedContest[]): string {
-  return contests.length === 0 ? '' : `; ranked pick'em contests the new poll cannot cover: ${contests.map((contest) => `${contest.name} (top ${contest.rankedTopN})`).join(', ')}`;
+function strandedText(change: Pick<SyncProviderChange, 'strandedRankedContests' | 'strandedClutchCards'>): string {
+  const ranked = change.strandedRankedContests.length === 0 ? '' : `; ranked pick'em contests the new poll cannot cover: ${change.strandedRankedContests.map((contest) => `${contest.name} (top ${contest.rankedTopN})`).join(', ')}`;
+  const clutchCards = change.strandedClutchCards.length === 0 ? '' : `; Clutch Cards that need the player stats it would lose: ${change.strandedClutchCards.map((contest) => contest.name).join(', ')}`;
+  return ranked + clutchCards;
+}
+
+/**
+ * Whether a change may write the sync a Clutch Card reads its player stats from (#3536): it names
+ * that sync, or names none (every sync the provider league offers), or turns the events sync off,
+ * which turns every sync off. Read before the change is worked out, to hold the league first.
+ */
+function mayWriteClutchCardStats(request: SyncProviderChangeRequest): boolean {
+  if (request.syncKinds === undefined || request.syncKinds.includes(CLUTCH_CARD_STATS_SYNC)) return true;
+  return request.providerLeagueId === null && request.syncKinds.includes(ProviderSyncKind.EVENTS);
 }
 
 /** Which of a sport league's syncs read a provider after a change. */
@@ -398,11 +416,19 @@ export class SportLeagueService {
    * Answers which syncs read a provider now.
    */
   async selectSyncProviders(sportLeagueId: string, request: SyncProviderChangeRequest): Promise<SyncProvidersSelected> {
+    // Held before the league is read (#3536), as a profile edit holds it (#3520): no Clutch Card is
+    // made on it while the change takes away the player stats one needs, and the new provider's
+    // player stats are not turned off meanwhile. The provider first (`architecture-rules.md` §5).
+    let held: UnfinishedPlayerPickContest[] = [];
+    if (mayWriteClutchCardStats(request)) {
+      if (request.providerLeagueId !== null) await this.deps.clutchCards.holdStatsProviderOf(request.providerLeagueId);
+      held = await this.deps.clutchCards.holdUnfinishedPlayerPickContests(sportLeagueId);
+    }
     const sportLeague = await this.requireSportLeague(sportLeagueId);
-    const change = await this.syncProviderChangeOf(sportLeague, request);
+    const change = await this.syncProviderChangeOf(sportLeague, request, () => Promise.resolve(held));
     if (change.state !== SyncProviderChangeState.READY) {
       throw new SportCatalogError(
-        `${sportLeague.name} cannot change the provider of ${change.syncKinds.join(', ')} yet: ${change.state === SyncProviderChangeState.CHECKING ? 'its re-map is still running' : change.blockers.join(', ')}${strandedText(change.strandedRankedContests)}.`,
+        `${sportLeague.name} cannot change the provider of ${change.syncKinds.join(', ')} yet: ${change.state === SyncProviderChangeState.CHECKING ? 'its re-map is still running' : change.blockers.join(', ')}${strandedText(change)}.`,
         'PROVIDER_SWITCH_NOT_READY',
         409,
       );
@@ -422,7 +448,8 @@ export class SportLeagueService {
    * change is refused by. 404 SPORT_LEAGUE_NOT_FOUND.
    */
   async previewSyncProviderChange(sportLeagueId: string, request: SyncProviderChangeRequest): Promise<SyncProviderChange> {
-    return this.syncProviderChangeOf(await this.requireSportLeague(sportLeagueId), request);
+    // A preview writes nothing, so it reads the unfinished contests with no hold.
+    return this.syncProviderChangeOf(await this.requireSportLeague(sportLeagueId), request, () => this.deps.clutchCards.findUnfinishedPlayerPickContests(sportLeagueId));
   }
 
   /**
@@ -439,19 +466,28 @@ export class SportLeagueService {
    *   open, since without the re-map the new provider's first roster sync would make a second
    *   Participant of every player; and a switch of the events sync may not leave a ranked pick'em
    *   not yet final waiting for a poll that never comes (#2567). Turning a sync on or off is no switch;
+   * - whether it takes the Clutch Card away while one is not yet final (#3536): a change of the box
+   *   scores sync, a switch or a turn-off alike, to a provider that sends no player stats or none.
+   *   `unfinishedPlayerPicks` reads the league's unfinished player-pick contests, held by a change
+   *   that writes and read plainly by a preview;
    * - the standing admin overrides of the facts the switching syncs write, and what the first sync
    *   from the new provider does to each by its fact's policy. The new provider's values are not read
    *   here: that sync meets each override as any sync does.
    */
-  private async syncProviderChangeOf(sportLeague: SportLeague, request: SyncProviderChangeRequest): Promise<SyncProviderChange> {
+  private async syncProviderChangeOf(
+    sportLeague: SportLeague,
+    request: SyncProviderChangeRequest,
+    unfinishedPlayerPicks: () => Promise<UnfinishedPlayerPickContest[]>,
+  ): Promise<SyncProviderChange> {
     const { providerLeagueId } = request;
     const kindOrder = Object.values(ProviderSyncKind);
     const asked = request.syncKinds === undefined ? null : kindOrder.filter((kind) => request.syncKinds?.includes(kind));
     let syncKinds: ProviderSyncKind[];
+    let provider: SyncProviderLeagueCandidate['provider'] | null = null;
     if (providerLeagueId === null) {
       syncKinds = asked === null || asked.includes(ProviderSyncKind.EVENTS) ? kindOrder : asked;
     } else {
-      await this.assertEventSyncFits(sportLeague, providerLeagueId);
+      provider = (await this.assertEventSyncFits(sportLeague, providerLeagueId)).provider;
       const offered = syncKindsOffered(await this.deps.sportLeagues.findSyncKindOffer(sportLeague.id, providerLeagueId));
       const notOffered = (asked ?? []).filter((kind) => !offered.includes(kind));
       if (notOffered.length > 0) {
@@ -496,14 +532,21 @@ export class SportLeagueService {
       const now = syncProviderOf(sportLeague, kind);
       return now === null || leaguesReadAfter.has(now.providerLeagueId) ? [] : [[now.providerRowId, providerRowOf(now)] as const];
     })).values()];
-    const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides, providersLeft };
-    if (providerLeagueId === null || switching.length === 0) return { ...base, state: SyncProviderChangeState.READY, blockers: [], strandedRankedContests: [], remapOffered: false };
+    const takesClutchCardAway = syncKinds.includes(CLUTCH_CARD_STATS_SYNC)
+      && changeTakesClutchCardAway(sportLeague, { statsProvider: provider === null ? null : { hasPlayerStats: provider.hasPlayerStats } });
+    const strandedClutchCards = takesClutchCardAway ? await unfinishedPlayerPicks() : [];
+    const base = { syncKinds, switching, covered, uncovered, openErrorFindings, overrides, providersLeft, strandedClutchCards };
+    if (providerLeagueId === null || switching.length === 0) {
+      const blockers = strandedClutchCards.length > 0 ? [SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING] : [];
+      return { ...base, state: blockers.length === 0 ? SyncProviderChangeState.READY : SyncProviderChangeState.BLOCKED, blockers, strandedRankedContests: [], remapOffered: false };
+    }
     const strandedRankedContests = switching.includes(ProviderSyncKind.EVENTS) ? await this.strandedRankedContests(sportLeague, providerLeagueId) : [];
     if (remap?.status === BackgroundJobStatus.QUEUED || remap?.status === BackgroundJobStatus.RUNNING) return { ...base, state: SyncProviderChangeState.CHECKING, blockers: [], strandedRankedContests, remapOffered: false };
     const blockers: SyncProviderChangeBlocker[] = [];
     if (remap?.status !== BackgroundJobStatus.SUCCEEDED) blockers.push(SyncProviderChangeBlocker.REMAP_NOT_FINISHED);
     if (openErrorFindings > 0) blockers.push(SyncProviderChangeBlocker.OPEN_ERROR_FINDINGS);
     if (strandedRankedContests.length > 0) blockers.push(SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT);
+    if (strandedClutchCards.length > 0) blockers.push(SyncProviderChangeBlocker.CLUTCH_CARD_RUNNING);
     // A re-map maps the league to the provider league first when it is not yet (#3288), so one is offered either way.
     const readFromOne = new Set(switching.map((kind) => syncProviderOf(sportLeague, kind)?.id)).size === 1;
     const remapOffered = blockers.includes(SyncProviderChangeBlocker.REMAP_NOT_FINISHED) && readFromOne;
@@ -552,7 +595,7 @@ export class SportLeagueService {
   }
 
   /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */
-  private async assertEventSyncFits(sportLeague: SportLeague, providerLeagueId: string): Promise<void> {
+  private async assertEventSyncFits(sportLeague: SportLeague, providerLeagueId: string): Promise<SyncProviderLeagueCandidate> {
     const found = await this.deps.providers.findLeague(providerLeagueId);
     if (found === null) {
       throw new SportCatalogError(`Provider league ${providerLeagueId} was not found.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
@@ -573,6 +616,7 @@ export class SportLeagueService {
         422,
       );
     }
+    return found;
   }
 
   /**
@@ -670,7 +714,7 @@ export class SportLeagueService {
 
   /**
    * Refuses (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING) an edit that takes the Clutch Card away
-   * (`editTakesClutchCardAway`) while the league has a player-pick contest not yet finished (#3520):
+   * (`changeTakesClutchCardAway`) while the league has a player-pick contest not yet finished (#3520):
    * its next round could neither rate nor tier the league's players.
    */
   private assertClutchCardsKeepProfiles(
@@ -678,7 +722,7 @@ export class SportLeagueService {
     updates: Partial<Pick<SportLeague, (typeof CLUTCH_CARD_PROFILE_COLUMNS)[number]>>,
     unfinished: readonly UnfinishedPlayerPickContest[],
   ): void {
-    if (unfinished.length === 0 || !editTakesClutchCardAway(sportLeague, updates)) return;
+    if (unfinished.length === 0 || !changeTakesClutchCardAway(sportLeague, { profiles: updates })) return;
     this.deps.logger?.warn({ sportLeagueId: sportLeague.id, contestIds: unfinished.map((contest) => contest.id) }, 'Refused a sport league profile edit that would strand its running Clutch Cards');
     throw new SportCatalogError(
       `${sportLeague.name} would no longer offer the Clutch Card, which ${unfinished.map((contest) => contest.name).join(', ')} still ${unfinished.length === 1 ? 'needs' : 'need'}: keep its scoring, rating and player tier profiles until those contests finish.`,

@@ -4,12 +4,12 @@ import { ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindi
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationOverrideOffers } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute, integrationSportEventServices, asRootAdminRequest } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -19,6 +19,9 @@ import { tierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { rowLocksOver } from '../../support/lock-code';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { holdSportEventLock, holdTransaction, waitsBehind, waitUntilBlockedBy, waitUntilBlockedThrough } from '../contest-lock';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -40,12 +43,12 @@ function valuationService(findings: ConstructorParameters<typeof SyncedFieldValu
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     tiers: integrationTiers(),
     findings,
-  }), viaJobHandler);
+  }), viaFieldSyncUnit);
 }
 
 /** A golf event of `golfers` golfers on two empty tiers, each with the feed's odds unless `withOdds` is false. */
-async function syncedEvent(golfers: number, status: SportEventStatus = SportEventStatus.DRAFT, withOdds = true) {
-  const { event, field } = await seedEventWithField(golfers, { status });
+async function syncedEvent(golfers: number, status: SportEventStatus = SportEventStatus.DRAFT, withOdds = true, startsInDays = 30) {
+  const { event, field } = await seedEventWithField(golfers, { status, startsInDays });
   if (withOdds) {
     for (const [index, row] of field.entries()) {
       await getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 5 + index } });
@@ -59,6 +62,22 @@ async function syncedEvent(golfers: number, status: SportEventStatus = SportEven
   const ref = { sportEventId: event.id, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: `valuation-${event.id}` };
   await mapEventToProvider(getPrisma(), event.id, { providerCode: ref.providerCode, externalId: ref.externalId });
   return { event, field, ref };
+}
+
+/** The valuation job with the real findings service, which raises and resolves FIELD_HAS_NO_ORDER. */
+async function withFindings() {
+  const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+  const followUps = valuationService(new ProviderSyncFindingService({
+    jobs: testJobQueue(),
+    domainEvents: testDomainEvents(),
+    repository: new PrismaProviderSyncFindingRepository(getPrisma()),
+    offers: integrationOverrideOffers(getPrisma()),
+    providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
+    participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
+    slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
+    now: () => new Date(),
+  }));
+  return { provider, followUps };
 }
 
 function valuationsOf(sportEventId: string) {
@@ -125,17 +144,7 @@ describe('Synced field valuation (#1822)', () => {
 
   it('raises a FIELD_HAS_NO_ORDER finding on a synced field with no odds, seeds or ranks, and resolves it once the feed brings odds', async () => {
     const { event, field, ref } = await syncedEvent(3, SportEventStatus.DRAFT, false);
-    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
-    const followUps = valuationService(new ProviderSyncFindingService({
-      jobs: testJobQueue(),
-      domainEvents: testDomainEvents(),
-      repository: new PrismaProviderSyncFindingRepository(getPrisma()),
-      offers: integrationOverrideOffers(getPrisma()),
-      providers: providerRowsReading([balldontlieTestProvider({ id: provider.id, leagues: [] })]),
-      participants: new ParticipantService(new PrismaParticipantRepository(getPrisma(), rowLocksOver(getPrisma())), new PrismaParticipantProviderMappingRepository(getPrisma()), testDomainEvents(), () => new Date()),
-      slotNamePatterns: new PrismaSlotNamePatternRepository(getPrisma()),
-      now: () => new Date(),
-    }));
+    const { provider, followUps } = await withFindings();
     const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER } });
 
     await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
@@ -146,5 +155,161 @@ describe('Synced field valuation (#1822)', () => {
     }
     await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
     expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+  it('values no draft whose every slot has started and raises no FIELD_HAS_NO_ORDER on it, resolving one raised before the start (#3278), since no contest can be made on it any more', async () => {
+    const { event, ref } = await syncedEvent(3, SportEventStatus.DRAFT, false);
+    const { followUps } = await withFindings();
+    const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER } });
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
+    expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.OPEN]);
+
+    // The event's one slot starts: the feed dates it yesterday.
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { startDate: yesterday } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { eventSlot: { sportEventId: event.id } }, data: { startsAt: yesterday } });
+
+    expect(await valuationService().value(ref.sportEventId)).toEqual({ outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' });
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
+    expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+    expect(await valuationsOf(event.id)).toEqual([]);
+  });
+
+  it('raises no FIELD_HAS_NO_ORDER on a draft first field-synced after its every slot started (#3278)', async () => {
+    const { event, ref } = await syncedEvent(3, SportEventStatus.DRAFT, false, -1);
+    const { followUps } = await withFindings();
+
+    await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
+
+    expect(await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.FIELD_HAS_NO_ORDER } })).toEqual([]);
+  });
+});
+
+/**
+ * The valuation job and every other writer of an event's tiers and prices take the event's lock
+ * first (#3506, the lock #3501 adds), and the job reads the event, its editable check and the
+ * valuations under it. Each test holds the event's row from a connection of its own, as the other
+ * writer would, with its write made and not yet committed.
+ */
+describe('a synced field valuation and another writer of the event at once (#3506)', () => {
+  /** Holds the event's row as an admin's tier or price save, or a release, would; `work` is that write. */
+  const holdEvent = (sportEventId: string, work: Parameters<typeof holdTransaction>[1] = async () => undefined) =>
+    holdTransaction(getPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+      await work(tx);
+    });
+
+  /** True when `write` waited for the holder; false when it finished without waiting. */
+  const waitedFor = (holderPid: number, write: Promise<unknown>): Promise<boolean> =>
+    Promise.race([waitUntilBlockedBy(getPrisma(), holderPid).then(() => true), write.then(() => false, () => false)]);
+
+  /**
+   * What a release needs beyond its tiered and priced field: a scheduled round and a tiered setup
+   * over the event's slot. Answers the setup's id: the test deletes it, as clean-up keeps the
+   * setups of a league that has them.
+   */
+  async function readyToRelease(event: { id: string; sportLeagueId: string; startDate: Date }): Promise<string> {
+    const slot = await tierSetSlot(getPrisma(), event.id);
+    await getPrisma().sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: slot.id, roundNumber: 1, scheduledDate: event.startDate } });
+    const { seasonSlot } = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
+    const setup = await getPrisma().contestConfigTemplate.create({
+      select: { id: true },
+      data: {
+        scoringConfigurationId: await newScoringConfigurationId(getPrisma()),
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
+        sportLeagueId: event.sportLeagueId, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, active: true,
+        templateKey: `valuation-release-${event.id}`,
+        slots: { create: { sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId } },
+      },
+    });
+    return setup.id;
+  }
+
+  /** A valued field whose feed has since turned its odds round, so a valuation now would re-tier and re-price every row. */
+  async function valuedThenReordered() {
+    const synced = await syncedEvent(4);
+    await valuationService().value(synced.ref.sportEventId);
+    for (const [index, row] of synced.field.entries()) {
+      await getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 50 - index } });
+    }
+    const [row] = await getPrisma().sportEventSlotParticipantValuation.findMany({ where: { sportEventParticipantId: expectDefined(synced.field[0]).id } });
+    return { ...synced, row: expectDefined(row, 'the first golfer\'s valuation') };
+  }
+
+  it('makes the valuation job and an admin\'s tier save each wait while the other holds the event, then both finish', async () => {
+    const { event, field, ref } = await valuedThenReordered();
+    const holder = holdEvent(event.id);
+    const pid = await holder.ready;
+
+    const valued = valuationService().value(ref.sportEventId);
+    const jobWaited = await waitedFor(pid, valued);
+    const saved = asWriteRoute(() => integrationTiers().replaceTierAssignments({
+      sportEventId: event.id,
+      assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, tierKey: 'tier-2', tierOrderIndex: 0 }],
+    }));
+    // The save is the second writer waiting behind the holder, directly or behind the job.
+    const saveWaited = await waitUntilBlockedThrough(getPrisma(), pid, 2).then(() => true, () => false);
+    await holder.release();
+
+    expect(jobWaited).toBe(true);
+    expect(saveWaited).toBe(true);
+    await expect(valued).resolves.toMatchObject({ outcome: 'VALUED' });
+    await expect(saved).resolves.toBeDefined();
+  });
+
+  it.each([
+    ['tier', { tierAssignedSource: 'MANUAL' }, (row: { tierAssignedSource: string | null }) => row.tierAssignedSource],
+    ['price', { price: 12_345, priceAssignedSource: 'MANUAL' }, (row: { priceAssignedSource: string | null }) => row.priceAssignedSource],
+  ] as const)('keeps a %s an admin set by hand while the valuation job was under way, marked as set by hand', async (_what, handWrite, sourceOf) => {
+    const { event, ref, row } = await valuedThenReordered();
+    // The admin's save has written its row and not yet committed, holding the event as its unit of work does.
+    const save = holdEvent(event.id, (tx) => tx.sportEventSlotParticipantValuation.update({ where: { id: row.id }, data: handWrite }));
+    const pid = await save.ready;
+
+    const valued = valuationService().value(ref.sportEventId);
+    const jobWaited = await waitedFor(pid, valued);
+    await save.release();
+    expect(jobWaited).toBe(true);
+    await valued;
+
+    const after = await getPrisma().sportEventSlotParticipantValuation.findUniqueOrThrow({ where: { id: row.id } });
+    expect(sourceOf(after)).toBe('MANUAL');
+    // A price is stored as a decimal; compared as the number the admin typed.
+    expect({ ...after, price: after.price === null ? null : Number(after.price) }).toMatchObject(handWrite);
+  });
+
+  it('leaves the tiers and prices of an event released while the valuation job was under way, answering LOCKED', async () => {
+    const { event, ref } = await syncedEvent(4);
+    const release = holdEvent(event.id, (tx) => tx.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } }));
+    const pid = await release.ready;
+
+    const valued = valuationService().value(ref.sportEventId);
+    const jobWaited = await waitedFor(pid, valued);
+    await release.release();
+
+    expect(jobWaited).toBe(true);
+    await expect(valued).resolves.toEqual({ outcome: 'SKIPPED', reason: 'LOCKED' });
+    expect(await valuationsOf(event.id)).toEqual([]);
+  });
+
+  it('makes the root admin\'s real release wait while the valuation job holds the event, and a valuation after it answers LOCKED with the released tiers kept', async () => {
+    const { event, ref } = await syncedEvent(4);
+    await valuationService().value(ref.sportEventId);
+    const setupId = await readyToRelease(event);
+    try {
+      const services = integrationSportEventServices();
+      expect(await services.sportEvents.releaseBlockersOf(event.id)).toEqual([]);
+      const releasedSet = await valuationsOf(event.id);
+
+      // The job holds the event as `valueSyncedField` takes it first; the release is the status owner's real move.
+      const job = holdSportEventLock(getPrisma(), event.id);
+      const released = await waitsBehind(getPrisma(), job, () => asRootAdminRequest(() => asWriteRoute(() => services.sportEvents.releaseEvent(event.id))));
+
+      expect(released).toMatchObject({ sportEventId: event.id });
+      expect(await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: event.id } })).toMatchObject({ status: SportEventStatus.SCHEDULED });
+      await expect(valuationService().value(ref.sportEventId)).resolves.toEqual({ outcome: 'SKIPPED', reason: 'LOCKED' });
+      expect(await valuationsOf(event.id)).toEqual(releasedSet);
+    } finally {
+      await getPrisma().contestConfigTemplate.delete({ where: { id: setupId } });
+    }
   });
 });

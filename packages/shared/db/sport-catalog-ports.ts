@@ -7,6 +7,8 @@
 import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  ClutchCardLeague,
+  SportEventSlotDefinition,
   ContestStatus,
   LockProfile,
   LockTime,
@@ -333,6 +335,16 @@ export interface FieldSyncTarget {
   }>;
 }
 
+/**
+ * An event as `eventSyncKindsOf` and `eventFeedRef` read it (`SportEventRepository.findSyncState`):
+ * its status and end, its league's sync providers and correction window (none for a test event or
+ * an unsynced league), and the provider ids it has.
+ */
+export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'> & {
+  /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
+  readonly slotDefinitions: ReadonlyArray<Pick<SportEvent['slotDefinitions'][number], 'slotKind' | 'matchFormat'>>;
+};
+
 /** An event as a live-score publish reads it (`SportEventRepository.findLiveScoreTarget`). */
 export interface LiveScoreTargetRead {
   id: string;
@@ -345,6 +357,8 @@ export interface LiveScoreTargetRead {
   scoringFamily: ScoringFamily;
   /** SEATS when any of its slots' competitions takes its field from its seats (10h.2d); an event never crosses competitions. */
   fieldSource: CompetitionFieldSource;
+  /** Each slot it covers, by kind and match format: a draft takes scores when it plays only rounds of games (`eventTakesScores`, #3278). */
+  slotDefinitions: Array<Pick<SportEventSlotDefinition, 'slotKind' | 'matchFormat'>>;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */
@@ -383,6 +397,11 @@ export interface SportEventRepository {
    * comes from. Null when no such event exists.
    */
   findLiveScoreTarget(id: string): Promise<LiveScoreTargetRead | null>;
+  /**
+   * Whether the event's syncs can run now, and the provider each reads (#3502): what a root admin's
+   * removal of a correction asks, read in one statement. Null for no such event.
+   */
+  findSyncState(id: string): Promise<SportEventSyncState | null>;
   /**
    * The event a provider's field sync writes (#2182), by our id: its status, Season and league with
    * the kind of participant it holds, and each of its slots' match format, where its competition's
@@ -528,6 +547,12 @@ export interface SportEventRepository {
    */
   findSlots(sportEventIds: readonly string[]): Promise<Map<string, SportLeagueSeasonSlot[]>>;
   /**
+   * What is still to start on one event is judged from (#3278, `hasSlotLeftToStart`): its sport
+   * league's time zone, a day-only start's day is read in (#3097), and each Season slot it covers
+   * with its status and posted start. Null for an unknown event. One read.
+   */
+  findSlotStartTiming(sportEventId: string): Promise<EventSlotStartTiming | null>;
+  /**
    * Whether the event is a test event, one covering a test slot (#2074): null when there is no such
    * event. One read, for the admin result writes' guard.
    */
@@ -640,11 +665,12 @@ export type AdminFieldFactsWrite = Extract<EnterableFactsWrite, { overrideEffect
 export type FedFieldFactsWrite = Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>;
 
 /**
- * One save of field rows by hand (#3286): a save that writes any of a row's ranking, seed, odds or
- * status says who writes them; one that writes only prices and tier moves carries none of them.
+ * One save of field rows outside the sync (#3286): a save that writes any of a row's ranking, seed,
+ * odds or status says who writes them (a root admin's, or the feed's value a removed correction
+ * held out, #3502); one that writes only prices and tier moves carries none of them.
  */
 export type SportEventParticipantFieldUpdates =
-  | { enterableFacts: AdminFieldFactsWrite; entries: readonly SportEventParticipantFieldUpdate[] }
+  | { enterableFacts: EnterableFactsWrite; entries: readonly SportEventParticipantFieldUpdate[] }
   | { enterableFacts: null; entries: readonly SportEventParticipantFieldUpdate<NoFieldFacts>[] };
 
 /** A patch that writes none of a field row's enterable facts. */
@@ -908,6 +934,14 @@ export interface PriceAssignment {
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
 export interface SportEventSlotParticipantValuationRepository {
+  /**
+   * Takes the event's row lock (#3506, the lock #3501 adds), first in a unit of work that writes
+   * any of the event's tier sets: the field sync's valuation, the auto-assign buttons, a tier
+   * replace and the hand tier save. Each then reads what it decides on under the lock, so a sync
+   * never writes over a hand placement made since its read, nor onto an event released since. The
+   * field grid's save takes the same lock (#3501). Holds only inside a unit of work.
+   */
+  lockEventSets(sportEventId: string): Promise<void>;
   /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
@@ -1112,6 +1146,13 @@ export interface SportLeaguePageEvent {
   slots: SeasonSlotStartTiming[];
   releasedAt: Date | null;
   lastReleaseCheck: AutoReleaseCheck | null;
+}
+
+/** An event's Season slots' start timing and the time zone they are judged in (`findSlotStartTiming`). */
+export interface EventSlotStartTiming {
+  /** Its sport league's IANA time zone (never an office league's). */
+  timeZone: string;
+  slots: SeasonSlotStartTiming[];
 }
 
 /** What the Events grid is computed from, in a fixed number of grouped reads. */
@@ -1767,6 +1808,32 @@ export interface ClutchCardOfferingReader {
    * edit, and then reads the league as the edit left it.
    */
   holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  /**
+   * The same contests read with no hold (#3536): for a preview, which writes nothing. A change that
+   * writes holds the league first (`holdUnfinishedPlayerPickContests`).
+   */
+  findUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+  /**
+   * A sync change's hold on the player stats flag of the provider it moves the box scores sync to
+   * (#3536): the provider's row `FOR SHARE`, taken before the sport league's
+   * (`architecture-rules.md` §5), so a provider's player stats are not turned off between the
+   * change reading them and its commit.
+   */
+  holdStatsProviderOf(providerLeagueId: string): Promise<void>;
+  /**
+   * Turning a provider's player stats off (#3536): holds the provider's row `FOR NO KEY UPDATE`,
+   * then the row of each sport league whose box scores sync reads one of its provider leagues, in
+   * id order (`architecture-rules.md` §5), then answers each such league, as the Clutch Card offer
+   * judges it, with its player-pick contests not yet finished.
+   */
+  holdLeaguesReadingStatsFrom(providerId: string): Promise<StatsReadingLeague[]>;
+}
+
+/** A sport league whose box scores sync reads a provider, with its unfinished player-pick contests (#3536). */
+export interface StatsReadingLeague extends ClutchCardLeague {
+  id: string;
+  name: string;
+  unfinished: UnfinishedPlayerPickContest[];
 }
 
 /** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */

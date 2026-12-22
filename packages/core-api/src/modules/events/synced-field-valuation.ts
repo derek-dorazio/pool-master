@@ -42,9 +42,7 @@ export class SyncedFieldValuationService {
 
   /** Tiers and prices the event's field as it is stored now. A failure throws, so the job runs again. */
   async value(sportEventId: string): Promise<FieldValuationOutcome> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
-    return this.deps.tiers.valueSyncedField(event);
+    return this.deps.tiers.valueSyncedField(sportEventId);
   }
 
   /**
@@ -66,11 +64,14 @@ export class SyncedFieldValuationService {
 
   /**
    * The event's FIELD_HAS_NO_ORDER finding: raised when no listed source orders the field, resolved
-   * once one valuation orders it. A locked or missing event says nothing of its order.
+   * once one valuation orders it, or once the event is a draft with no slot left to start (#3278):
+   * nothing will read its tiers, so its order no longer matters. A locked or missing event says
+   * nothing of its order.
    */
   private async checkOrder(payload: ValueSyncedFieldJobPayload, valuation: FieldValuationOutcome): Promise<void> {
     const found = valuation.outcome === 'SKIPPED' && valuation.reason === 'NO_ORDER';
-    if (!found && valuation.outcome !== 'VALUED') return;
+    const noLongerMatters = valuation.outcome === 'SKIPPED' && valuation.reason === 'NOTHING_LEFT_TO_START';
+    if (!found && !noLongerMatters && valuation.outcome !== 'VALUED') return;
     const event = await this.deps.sportEvents.findById(payload.sportEventId);
     if (event === null) return;
     await this.deps.findings.checkEvent({

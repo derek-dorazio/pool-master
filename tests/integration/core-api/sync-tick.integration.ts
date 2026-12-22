@@ -7,7 +7,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ContestStatus, JobErrorType, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, scoresDueSince, MATCH_INITIAL_STATUS, SeasonSlotStatus, Sport, SportEventStatus, SyncSeasonState, syncSeasonStateOf, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
@@ -17,12 +17,14 @@ import { createGames, createMatches, moveMatchStatus } from '../../../packages/c
 import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
 import { FEED_SOURCE } from '../../support/fed-facts';
 import { adaptersOver } from '../../support/adapters-over';
-import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
+import { PrismaProviderSyncFindingRepository, resolveEventRoundNotScoredIn } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
+import { PrismaFieldGameRepository } from '../../../packages/core-api/src/adapters/prisma-field-game-repositories';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
+import { failedJob, systemJobRequests } from '../../support/failed-jobs';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -837,6 +839,7 @@ describe('the Games that may be overdue (#2013)', () => {
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
       documents: new PrismaProviderDocumentRepository(getAppPrisma()),
+      failedJobs: jobs,
       findings,
       now: () => now,
     });
@@ -860,6 +863,39 @@ describe('the Games that may be overdue (#2013)', () => {
   const findingsOf = (kind: ProviderSyncFindingKind, sportLeagueId: string) => getPrisma().providerSyncFinding.findMany({
     where: { kind, sportLeagueId },
     select: { status: true, severity: true, sportEventId: true, providerId: true, providerValue: true },
+  });
+
+  it('raises EVENT_ROUND_NOT_SCORED on a completed tournament for its rounds neither scored nor called off, moves the count from 2 to 1, keeps it open once the event leaves its correction window, and resolves it in the write that scores the last round (#3523)', async () => {
+    const league = await syncedLeague();
+    const event = await linkedEventStarting(league, at(-4 * 24 * HOUR), at(-6 * HOUR));
+    const seasonSlotId = await seasonSlotOf(event);
+    await scoreRounds(event.id, [1, 2], MatchStatus.COMPLETED);
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.COMPLETED, endDate: at(-6 * HOUR) } });
+    const { provider, syncTick, advance } = await realTick();
+    const notScored = () => getPrisma().providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, sportLeagueId: league.sportLeagueId },
+      select: { status: true, severity: true, sportEventId: true, seasonSlotId: true, providerId: true, reason: true, reasonCount: true },
+    });
+
+    await syncTick.tick();
+    expect(await notScored()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: 'WARNING', sportEventId: event.id, seasonSlotId, providerId: provider.id, reason: 'ROUNDS_NOT_SCORED', reasonCount: 2 }]);
+
+    // The feed scores round 3: one round is left, and the next run counts it.
+    await scoreRounds(event.id, [3], MatchStatus.COMPLETED);
+    advance(MINUTE);
+    await syncTick.tick();
+    expect(await notScored()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, reasonCount: 1 })]);
+
+    // Past its correction window the check reads the event no more, and leaves its finding open.
+    advance(STAT_CORRECTION_HOURS * HOUR);
+    await syncTick.tick();
+    expect(await notScored()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, reasonCount: 1 })]);
+
+    // A late score of round 4 through the one round writer resolves it there. No real-event writer
+    // reaches this past the window today (the feed's scores are refused, a root admin's round entry
+    // is test-event only) until the override of field round results lands: this pins the mechanism.
+    await scoreRounds(event.id, [4], MatchStatus.COMPLETED);
+    expect(await notScored()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
   });
 
   it('raises GAME_OVERDUE on the Game under its provider id on the tick its wait (its own provider league\'s typical game length, read with the league for a provider league written after the app started, #3384) runs out, and resolves it on a tick after the Game completes', async () => {
@@ -1112,6 +1148,36 @@ describe('the Games that may be overdue (#2013)', () => {
     expect(await notSettled()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
   });
 
+  it('shows a slot whose settle job failed for good once: the run after the failure resolves the slot\'s SLOT_NOT_SETTLED, none is raised while the failure is open, and one is raised again once a root admin closes it (#3546)', async () => {
+    const league = await syncedLeague();
+    const prisma = getPrisma();
+    const rootAdminId = (await createTestUser({ isRootAdmin: true })).user.id;
+    const finished = await coveredSlotEnded(league, 2 * HOUR);
+    await setSlotStatusByHand(prisma, [finished.seasonSlotId], SeasonSlotStatus.IN_PROGRESS, rootAdminId);
+    await prisma.sportEventSlot.update({ where: { id: finished.event.sportEventSlotId }, data: { feedFinalAt: at(-TYPICAL_GAME_MINUTES * MINUTE - 30_000) } });
+    const { syncTick, advance } = await realTick();
+    const notSettled = async () => (await prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.SLOT_NOT_SETTLED, seasonSlotId: finished.seasonSlotId },
+      select: { status: true }, orderBy: { firstSeenAt: 'asc' },
+    })).map((row) => row.status);
+
+    await syncTick.tick();
+    expect(await notSettled()).toEqual([ProviderSyncFindingStatus.OPEN]);
+
+    const settle = systemJobRequests(getAppPrisma()).request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: finished.seasonSlotId, sportEventId: finished.event.id, settleAt: at(-HOUR).toISOString() }, { dedupeKey: null });
+    const failedId = await failedJob(getAppPrisma(), settle, JobErrorType.BAD_DATA);
+    advance(60_000);
+    await syncTick.tick();
+    advance(60_000);
+    await syncTick.tick();
+    expect(await notSettled()).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+
+    await prisma.backgroundJob.update({ where: { id: failedId }, data: { status: BackgroundJobStatus.CLOSED, closedAt: new Date(), closedByUserId: rootAdminId } });
+    advance(60_000);
+    await syncTick.tick();
+    expect((await notSettled()).filter((status) => status === ProviderSyncFindingStatus.OPEN)).toHaveLength(1);
+  });
+
   it('raises NEXT_SEASON_MISSING once over two runs on a league whose Season ends inside the platform lead with none after it, and resolves it on the run after the next Season is there', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
@@ -1236,6 +1302,87 @@ async function seasonSlotOf(event: { sportEventSlotId: string }): Promise<string
   const slot = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: event.sportEventSlotId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return slot.sportLeagueSeasonCompetitionSlotId;
 }
+
+/** The event's rounds written by the one FIELD round writer, as the feed's or a root admin's score is, with no golfer's line. */
+async function scoreRounds(sportEventId: string, roundNumbers: readonly number[], status: MatchStatus, cancelUnfinished = false): Promise<void> {
+  await new PrismaFieldGameRepository(getAppPrisma()).applyResults(sportEventId, {
+    writtenAt: NOW,
+    games: roundNumbers.map((roundNumber) => ({ roundNumber, status, completedAt: status === MatchStatus.COMPLETED ? NOW : null, sides: [] })),
+    standings: [],
+    ...(cancelUnfinished && { cancelUnfinished }),
+  });
+}
+
+/** A linked event of the league in `status`, ended `endedAgoMs` ago, its rounds 1 and 2 decided as given. */
+async function endedTournament(league: SyncedLeagueRef, endedAgoMs: number, status: SportEventStatus = SportEventStatus.COMPLETED) {
+  const event = await linkedEventStarting(league, at(-endedAgoMs - 4 * 24 * HOUR), at(-endedAgoMs));
+  await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status, endDate: at(-endedAgoMs) } });
+  return { ...event, seasonSlotId: await seasonSlotOf(event) };
+}
+
+describe('the completed FIELD events within their correction window (#3523)', () => {
+  it('reads each completed event of the leagues that ended within its league\'s window with its rounds neither scored nor called off, and none past the window, still in progress, or of a league not read', async () => {
+    const [league, other] = [await syncedLeague(), await syncedLeague()];
+    const missing = await endedTournament(league, 6 * HOUR);
+    await scoreRounds(missing.id, [1], MatchStatus.COMPLETED);
+    await scoreRounds(missing.id, [2], MatchStatus.CANCELLED);
+    const decided = await endedTournament(league, 6 * HOUR);
+    await scoreRounds(decided.id, [1, 2], MatchStatus.COMPLETED);
+    await scoreRounds(decided.id, [], MatchStatus.CANCELLED, true);
+    const pastWindow = await endedTournament(league, (STAT_CORRECTION_HOURS + 1) * HOUR);
+    const playing = await endedTournament(league, 6 * HOUR, SportEventStatus.IN_PROGRESS);
+    const otherLeagues = await endedTournament(other, 6 * HOUR);
+    const endedSince = at(-STAT_CORRECTION_HOURS * HOUR);
+
+    const events = await new PrismaSyncDueWorkReader(getAppPrisma()).findCompletedFieldEvents({ leagues: [{ ...league, endedSince }] });
+
+    expect(events.map((event) => event.sportEventId).sort()).toEqual([missing.id, decided.id].sort());
+    expect(events.find((event) => event.sportEventId === missing.id)).toEqual({
+      sportLeagueId: league.sportLeagueId, sportEventId: missing.id, undecidedRounds: [{ seasonSlotId: missing.seasonSlotId, roundNumber: 3 }, { seasonSlotId: missing.seasonSlotId, roundNumber: 4 }],
+    });
+    expect(events.find((event) => event.sportEventId === decided.id)?.undecidedRounds).toEqual([]);
+    expect([pastWindow.id, playing.id, otherLeagues.id].filter((id) => events.some((event) => event.sportEventId === id))).toEqual([]);
+  });
+
+  it('reads in the same statements however many leagues have completed events in their window', async () => {
+    const leagues: (SyncedLeagueRef & { endedSince: Date })[] = [];
+    await expectSameStatementCount({
+      seed: async (count) => {
+        for (let index = 0; index < count; index += 1) {
+          const league = await syncedLeague();
+          leagues.push({ ...league, endedSince: at(-STAT_CORRECTION_HOURS * HOUR) });
+          await endedTournament(league, HOUR);
+        }
+        return new PrismaSyncDueWorkReader(getAppPrisma());
+      },
+      call: (reader) => reader.findCompletedFieldEvents({ leagues }),
+      rowsShown: (events) => events.length,
+    });
+  });
+});
+
+describe('resolveEventRoundNotScoredIn', () => {
+  it('[leaves-others] resolveEventRoundNotScoredIn: a round write leaving the event\'s slot with no round undecided resolves its own finding at the write\'s time, and leaves it open while a round is undecided and another event\'s finding open', async () => {
+    const league = await syncedLeague();
+    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
+    const [scored, other] = [await endedTournament(league, HOUR), await endedTournament(league, HOUR)];
+    await new PrismaProviderSyncFindingRepository(getAppPrisma()).raise([scored, other].map((event) => ({
+      kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: league.sportLeagueId,
+      sportEventId: event.id, seasonSlotId: event.seasonSlotId, providerId: provider.id, providerValue: null, providerValueName: null,
+    })), at(-HOUR));
+    const statuses = async () => Object.fromEntries((await getPrisma().providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, sportLeagueId: league.sportLeagueId },
+      select: { sportEventId: true, status: true, statusChangedAt: true },
+    })).map((row) => [row.sportEventId === scored.id ? 'scored' : 'other', { status: row.status, at: row.statusChangedAt }]));
+
+    await scoreRounds(scored.id, [1, 2, 3], MatchStatus.COMPLETED);
+    expect((await statuses())['scored'].status).toBe(ProviderSyncFindingStatus.OPEN);
+    await scoreRounds(scored.id, [4], MatchStatus.COMPLETED);
+    expect(await statuses()).toEqual({ scored: { status: ProviderSyncFindingStatus.RESOLVED, at: NOW }, other: { status: ProviderSyncFindingStatus.OPEN, at: at(-HOUR) } });
+    // The predicate is the one the write and the check share: called directly, it resolves nothing more.
+    await expect(getAppPrisma().$transaction((tx) => resolveEventRoundNotScoredIn(tx, other.id, NOW))).resolves.toBe(0);
+  });
+});
 
 describe('the covered Season slots whose play is over and not settled (#3301)', () => {
   it('reads a covered slot still scheduled or in progress whose event the feed called final, or whose every Match is decided, and none with a Match to play, completed, covered only by a settled contest, or a test slot', async () => {
