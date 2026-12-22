@@ -335,7 +335,7 @@ export class SportLeagueService {
    */
   async updateSportLeague(
     sportLeagueId: string,
-    updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>
+    updates: SportLeagueUpdate & { isActive?: boolean }
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
     if (updates.isActive === true) this.assertActiveLeagueSynced(sportLeague, { hasEvents: hasSwitchOnProvider(sportLeague) });
@@ -343,16 +343,19 @@ export class SportLeagueService {
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
     await this.assertPlayerTierProfileFits(updates.playerPlatformTierProfileId);
-    const updated = await this.deps.sportLeagues.update(sportLeagueId, {
+    const details: SportLeagueUpdate = {
       name: updates.name,
-      isActive: updates.isActive,
       autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart,
       platformTierProfileId: updates.platformTierProfileId,
       platformPricingProfileId: updates.platformPricingProfileId,
       platformScoringProfileId: updates.platformScoringProfileId,
       platformRatingProfileId: updates.platformRatingProfileId,
       playerPlatformTierProfileId: updates.playerPlatformTierProfileId,
-    });
+    };
+    // Whether the league is on is its own switch (#3024); a request may carry it, its details, or both.
+    let updated = sportLeague;
+    if (Object.values(details).some((value: unknown) => value !== undefined)) updated = await this.deps.sportLeagues.update(sportLeagueId, details);
+    if (updates.isActive !== undefined) updated = await this.deps.sportLeagues.setActive(sportLeagueId, updates.isActive);
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
     }

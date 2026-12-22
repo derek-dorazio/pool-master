@@ -89,7 +89,8 @@ export interface SportLeagueFilters {
   sportId?: string;
 }
 
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+/** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
+export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -151,6 +152,12 @@ export interface SportLeagueRepository {
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
   update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /**
+   * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
+   * switch, not a lifecycle: nothing else moves it and nothing follows a move
+   * (`rules/domain-model-conventions-rules.md` §1 *Lifecycle*).
+   */
+  setActive(id: string, isActive: boolean): Promise<SportLeague>;
   /**
    * Writes which provider league each of `write.syncKinds` reads (#3288), in one transaction: the
    * mapping is made when missing, and each kind's row names it, or goes with a null provider league.

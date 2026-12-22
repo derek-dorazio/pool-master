@@ -329,6 +329,25 @@ describe('rating a league\'s players', () => {
   });
 });
 
+describe('the rating window\'s order (#2947)', () => {
+  it("orders a slot's Games newest first by their Match's kickoff, not Game 1's own column, which a seated bracket leaves null and a moved kickoff leaves stale", async () => {
+    const ratings = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
+    const fixture = await ratedLeague({ teams: 4, playersPerTeam: 1, weeks: 1 });
+    const [earlier, later] = fixture.weeks[0]?.games ?? [];
+    const prisma = getPrisma();
+    const kickoff = (await prisma.sportEventRoundMatch.findUniqueOrThrow({ where: { id: earlier.matchId }, select: { scheduledDate: true } })).scheduledDate ?? new Date();
+    // The second Match kicks off three hours later; Game 1's own columns say otherwise.
+    await prisma.sportEventRoundMatch.update({ where: { id: later.matchId }, data: { scheduledDate: new Date(kickoff.getTime() + 3 * 60 * 60 * 1000) } });
+    await prisma.sportEventRoundMatchGame.update({ where: { id: later.id }, data: { scheduledDate: null, scheduledDatePrecision: null } });
+    await prisma.sportEventRoundMatchGame.update({ where: { id: earlier.id }, data: { scheduledDate: new Date(kickoff.getTime() + 5 * 60 * 60 * 1000) } });
+    const edition = await getAppPrisma().sportLeague.findUniqueOrThrow({ where: { id: fixture.league.id }, select: { currentSeasonId: true } });
+
+    const history = await ratings.findWindowGames(fixture.league.id, edition.currentSeasonId ?? '');
+
+    expect(history.games.map((game) => game.sportEventRoundMatchGameId)).toEqual([later.id, earlier.id]);
+  });
+});
+
 describe('a field\'s stored ratings', () => {
   it('reads the rated players of an event\'s Season in one statement for 2 players as for 20, leaving out a team and an unrated player', async () => {
     const ratings = new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
