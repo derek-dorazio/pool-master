@@ -7328,9 +7328,14 @@ model ProviderSyncRun {
   /// The SYNC_FAILED findings that name this run as their latest failure (#2092).
   failedFindings ProviderSyncFinding[]
 
+  /// The runs in a time window: each provider's finished and failed counts since a moment
+  /// (countFinishedByProvider), and the retention sweeps' batches of runs older than the cut-off.
+  /// No read leads with the status: the (status, created at) index served only the deleted
+  /// sync-runs list's filter, and was dropped (#3002).
   @@index([createdAt(sort: Desc)])
+  /// The provider foreign key's index: deleting a provider checks it has no runs (Restrict). No
+  /// app read leads with the provider since the sync-runs list was deleted (#3002).
   @@index([providerId, createdAt(sort: Desc)])
-  @@index([status, createdAt(sort: Desc)])
   @@index([backgroundJobId])
   /// The Sports page's latest finished run of each sync kind per sport league (#1847).
   @@index([sportLeagueId, kind, createdAt(sort: Desc)])
