@@ -345,7 +345,7 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
 });
 
 describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
-  it('flags a seat with a seed and no group as one whose group the Season sets, seats a team there only with its group, refuses a second seat of that group and seed, a group on a fixed seat, a group of another competition and a group the team is not in, and corrects the group', async () => {
+  it('flags a seat with a seed and no group as one whose group the Season sets, seats a team there only with its group, refuses a second seat of that group and seed, a group on a fixed seat, a group of another competition and a group the team is not in, and corrects the group; it offers such a seat each group\'s free teams, every one of which saves with that group (#3363)', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Thirds Admin' });
     await promoteToRootAdmin(admin);
@@ -384,7 +384,7 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
     created.sportEventIds.add(eventId);
     const [semifinal] = expectDefined(event.data).event.slots;
     const { sportLeagueSeasonId } = await db.sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueSeasonId: true } });
-    await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season') }, body: { teams: teamIds.map((participantId) => ({ participantId, conferenceId: null, divisionId: null })) } });
+    await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: expectDefined(sportLeagueSeasonId, 'the event\'s Season') }, body: { teams: teamIds.map((participantId, index) => ({ participantId, conferenceId: index === 3 ? northConference.id : null, divisionId: null })) } });
 
     const seats = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot;
     const inBracketOrder = [...seats.seats].sort((left, right) => (left.matchNumber ?? 0) - (right.matchNumber ?? 0) || (left.seed ?? 0) - (right.seed ?? 0));
@@ -392,6 +392,12 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
     const [eastWinner, firstThird, westWinner, secondThird] = inBracketOrder.map((seat) => seat.id);
     const [owls, hawks, crows] = teamIds;
     const save = (body: { seatId: string; participantId: string | null; seedGroupId?: string | null }[]) => setSeasonSlotBracketSeats({ throwOnError: false, client: a, path: { seasonSlotId: semifinal.id }, body: { seats: body } });
+    // Each group's free teams, by the groups' codes: the two league-wide groups take any Season team, NORTH only its conference's (#3363).
+    const codeOf = new Map([[east.id, 'EAST'], [west.id, 'WEST'], [north.id, 'NORTH']]);
+    const groupChoicesOf = (slot: typeof seats, seatId: string | undefined) => slot.seats.find((seat) => seat.id === seatId)?.groupChoices.map((group) => [codeOf.get(group.seedGroupId), group.choices.map((team) => team.participantId).sort()]);
+    const everyTeam = [...teamIds].sort();
+    expect(groupChoicesOf(seats, firstThird)).toEqual([['EAST', everyTeam], ['WEST', everyTeam], ['NORTH', [teamIds[3]]]]);
+    expect(groupChoicesOf(seats, eastWinner)).toEqual([]);
 
     expectFunctionalError(await save([{ seatId: firstThird, participantId: owls }]), { status: 422, code: 'BRACKET_SEAT_GROUP_REQUIRED' });
     expectFunctionalError(await save([{ seatId: eastWinner, participantId: owls, seedGroupId: east.id }]), { status: 422, code: 'BRACKET_SEAT_GROUP_FIXED' });
@@ -399,6 +405,12 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
     expectFunctionalError(await save([{ seatId: firstThird, participantId: owls, seedGroupId: north.id }]), { status: 422, code: 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' });
     const saved = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await save([{ seatId: firstThird, participantId: owls, seedGroupId: west.id }])).data).slot;
     expect(saved.seats.find((seat) => seat.id === firstThird)).toMatchObject({ participantId: owls, seedGroupId: west.id, groupSetPerSeason: true });
+    // The other third now offers no team with WEST, whose seed 3 the first holds, and none it holds, with the other groups.
+    expect(groupChoicesOf(saved, secondThird)).toEqual([['EAST', everyTeam.filter((id) => id !== owls)], ['WEST', []], ['NORTH', [teamIds[3]]]]);
+    // Every team offered with a group saves with it: the NORTH team, which the league-wide list offers with any group.
+    const northSaved = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await save([{ seatId: secondThird, participantId: teamIds[3], seedGroupId: north.id }])).data).slot;
+    expect(northSaved.seats.find((seat) => seat.id === secondThird)).toMatchObject({ participantId: teamIds[3], seedGroupId: north.id });
+    await save([{ seatId: secondThird, participantId: null, seedGroupId: null }]);
     expectFunctionalError(await save([{ seatId: secondThird, participantId: hawks, seedGroupId: west.id }]), { status: 422, code: 'BRACKET_SEAT_GROUP_SEED_TAKEN' });
 
     const corrected = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await save([

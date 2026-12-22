@@ -320,6 +320,7 @@ export type { UnitOfWork } from './unit-of-work-ports';
 export type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
 export type {
   CupContest,
+  CupCrownResult,
   LeagueCupContest,
   CupContestFinish,
   CupKey,

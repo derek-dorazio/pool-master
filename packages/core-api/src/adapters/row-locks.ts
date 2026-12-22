@@ -162,14 +162,17 @@ export class RowLocks {
    * holds the league `FOR UPDATE` and then its teams, and a team's delete holds the team, so either
    * the unit waits for the delete or the delete for the unit, never each for the other. A key share
    * conflicts with nothing but `FOR UPDATE`, so the unit waits for no other writer of those rows.
-   * Answers whether the league is there: false when a delete took it first.
+   * Answers whether the league is there (false when a delete took it first), and which of the
+   * given teams are gone: deleted before, or by a delete this waited for (#3592).
    */
-  async leagueAndTeams(leagueId: string, squadIds: readonly string[]): Promise<boolean> {
+  async leagueAndTeams(leagueId: string, squadIds: readonly string[]): Promise<LeagueAndTeamsHeld> {
     const league = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR KEY SHARE`;
-    if (squadIds.length > 0) {
-      await this.held().$queryRaw`SELECT id FROM "squads" WHERE id = ANY(${[...squadIds]}::uuid[]) ORDER BY id FOR KEY SHARE`;
-    }
-    return league.length > 0;
+    if (league.length === 0) return { league: false };
+    const asked = [...new Set(squadIds)];
+    if (asked.length === 0) return { league: true, goneSquadIds: [] };
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "squads" WHERE id = ANY(${asked}::uuid[]) ORDER BY id FOR KEY SHARE`;
+    const present = new Set(locked.map((row) => row.id));
+    return { league: true, goneSquadIds: asked.filter((id) => !present.has(id)) };
   }
 
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */
@@ -340,3 +343,6 @@ export class RowLocks {
     await this.held().$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(id::text, 0)) FROM unnest(${[...gameIds].sort()}::uuid[]) AS id ORDER BY id`;
   }
 }
+/** `RowLocks.leagueAndTeams`'s answer: whether the league is there and, when it is, the asked-for teams that are not. */
+export type LeagueAndTeamsHeld = { league: false } | { league: true; goneSquadIds: readonly string[] };
+

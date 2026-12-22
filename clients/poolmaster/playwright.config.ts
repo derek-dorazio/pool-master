@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const browserChannel = process.env.POOLMASTER_E2E_BROWSER_CHANNEL;
+const device = { ...devices['Desktop Chrome'], ...(browserChannel ? { channel: browserChannel } : {}) };
+/** A spec that moves the loaded world forward: it starts or plays a loaded event's games. */
+const MOVES_WORLD = /.*\.moves-world\.e2e\.ts/;
 
 export default defineConfig({
   testDir: './e2e',
@@ -24,14 +27,24 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
+  // Two phases over the one loaded world (rules/testing-rules.md §6 *Two phases over the loaded
+  // world*): every spec that only adds its own rows runs first, in parallel; a spec that moves a
+  // loaded event or Game forward is named `*.moves-world.e2e.ts` and runs after them, one at a time
+  // in file order, and only when they pass. The job is not sharded, so a project dependency orders them.
   projects: [
     {
       name: 'chromium',
       testMatch: /.*\.e2e\.ts/,
-      use: {
-        ...devices['Desktop Chrome'],
-        ...(browserChannel ? { channel: browserChannel } : {}),
-      },
+      testIgnore: MOVES_WORLD,
+      use: device,
+    },
+    {
+      name: 'moves-world',
+      testMatch: MOVES_WORLD,
+      dependencies: ['chromium'],
+      fullyParallel: false,
+      workers: 1,
+      use: device,
     },
   ],
 });
