@@ -67,7 +67,7 @@ const NOW = new Date('2027-03-01T12:00:00Z');
 type SlateEvent = ProviderEventDetailSummary & { externalId: string };
 
 /** A play of one place, its games from `start` to `end`. */
-const play = (place: ProviderPlace, start: string, end = start): { place: ProviderPlace; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date } => ({ place, startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end) });
+const play = (place: ProviderPlace, start: string, end = start): { place: ProviderPlace; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision } => ({ place, startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end), endsAtPrecision: StartPrecision.DATE_TIME });
 
 /** A provider event whose games are in `plays`, its dates their span: one of our events unless `idKind` says its id names a Season's slate. */
 function slateEvent(externalId: string, name: string | null, plays: ReturnType<typeof play>[], idKind: ProviderEventIdKind = ProviderEventIdKind.EVENT): SlateEvent {
@@ -134,13 +134,15 @@ async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() 
 }
 
 /** The league's events sync over `slate`, a list the test can change between runs. */
-function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts'>, now: () => Date = () => NOW) {
+function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>, now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   return new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [] } : slate,
+    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null } : slate,
     firstGames: { readFirstGames: async () => [] },
+    // No feed here states whether a Season's schedule is whole (#2644).
+    seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
@@ -835,8 +837,8 @@ async function windowedLeague(slots: ReadonlyArray<{ key: string; window: TestSl
 
 /** A game with no code, as the college football adapter sends it: its kickoff and its two teams' feed ids. */
 /** One game with no code, as the college football adapter sends it, with its feed id where a test names one. */
-const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]): { place: ProviderPlace | null; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; teams: readonly string[]; gameIds?: readonly string[] } => ({
-  place: null, startsAt: new Date(iso), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(iso), teams, ...(gameIds !== undefined && { gameIds }),
+const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]): { place: ProviderPlace | null; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; teams: readonly string[]; gameIds?: readonly string[], endsAtPrecision: StartPrecision; } => ({
+  place: null, startsAt: new Date(iso), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(iso), endsAtPrecision: StartPrecision.DATE_TIME, teams, ...(gameIds !== undefined && { gameIds }),
 });
 
 /**
@@ -870,7 +872,7 @@ function seasonSlate(plays: ReturnType<typeof kickoff>[]): SlateEvent {
 describe('The events sync times a day-only slot from its provider\'s first timed start (#2781)', () => {
   /** A tournament its feed dates by the day only, coded by the vendor's id for it. */
   const dayOnlyTournament = (code: string, firstDay: string, lastDay: string) => slateEvent(`tour-${code}`, `Tournament ${code}`, [
-    { place: vendor(code), startsAt: new Date(`${firstDay}T00:00:00Z`), startsAtPrecision: StartPrecision.DATE, endsAt: new Date(`${lastDay}T00:00:00Z`) },
+    { place: vendor(code), startsAt: new Date(`${firstDay}T00:00:00Z`), startsAtPrecision: StartPrecision.DATE, endsAt: new Date(`${lastDay}T00:00:00Z`), endsAtPrecision: StartPrecision.DATE },
   ]);
   /** A schedule whose provider times the codes in `teeTimes`, recording each set of codes it is asked for. */
   const timedSchedule = (events: () => SlateEvent[], teeTimes: () => ReadonlyMap<string, Date>) => {
@@ -881,6 +883,7 @@ describe('The events sync times a day-only slot from its provider\'s first timed
         listSeasonEvents: async () => events(),
         listLeagueTeams: async () => [],
         listRegularSeasonGames: async () => [],
+        readSeasonScheduleState: async () => null,
         listTimedStarts: async (_sportLeagueId: string, _providerCode: ProviderCode, _providerSeasonId: string, codes: readonly string[]) => {
           asked.push([...codes]);
           return codes.flatMap((code) => {
@@ -1410,7 +1413,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     const { league, seasonId } = await weekLeague();
     const team = (externalId: string): ProviderParticipant => ({ externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
     const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; startsAtPrecision: StartPrecision; teams: readonly [string, string] }> = [];
-    const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason, listTimedStarts: async () => [] });
+    const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason, listTimedStarts: async () => [], readSeasonScheduleState: async () => null });
     const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
 
     await runSync(sync, league.id);
@@ -1656,7 +1659,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
 
 describe('The events sync places a series playoffs\' games by the bracket match their two teams hold (#2182)', () => {
   /** A series game as the series adapters send it, on its Season's slate: the postseason with no round (#3214), its two teams by feed id. */
-  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: post(), startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end), teams });
+  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: post(), startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end), endsAtPrecision: StartPrecision.DATE_TIME, teams });
   const slate = (plays: ReturnType<typeof series>[]) => {
     const starts = plays.map((each) => each.startsAt.getTime());
     const ends = plays.map((each) => each.endsAt.getTime());

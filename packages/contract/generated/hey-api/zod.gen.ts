@@ -3005,236 +3005,6 @@ export const zChampionshipResponse = z.object({
 });
 
 /**
- * One year of the league championship, with who won or leads it.
- */
-export const zChampionshipYearDto = z.object({
-    year: z.int().gte(-9007199254740991).lte(9007199254740991),
-    isOver: z.boolean(),
-    leaders: z.array(z.object({
-        squadId: z.uuid(),
-        squadName: z.string(),
-        squadIconKey: z.enum([
-            'CAPTAIN_SMILE_SUNSET',
-            'CAPTAIN_SMILE_FIELD',
-            'CAPTAIN_SMILE_OCEAN',
-            'CAPTAIN_SMILE_MIDNIGHT',
-            'CAPTAIN_SMILE_CANDY',
-            'CAPTAIN_WINK_SUNSET',
-            'CAPTAIN_WINK_FIELD',
-            'CAPTAIN_WINK_OCEAN',
-            'CAPTAIN_WINK_MIDNIGHT',
-            'CAPTAIN_WINK_CANDY',
-            'CHAMPION_BEARD_SUNSET',
-            'CHAMPION_BEARD_FIELD',
-            'CHAMPION_BEARD_OCEAN',
-            'CHAMPION_BEARD_MIDNIGHT',
-            'CHAMPION_BEARD_CANDY',
-            'MAVERICK_MASK_SUNSET',
-            'MAVERICK_MASK_FIELD',
-            'MAVERICK_MASK_OCEAN',
-            'MAVERICK_MASK_MIDNIGHT',
-            'MAVERICK_MASK_CANDY',
-            'STARFACE_SUNSET',
-            'STARFACE_FIELD',
-            'STARFACE_OCEAN',
-            'STARFACE_MIDNIGHT',
-            'STARFACE_CANDY',
-            'HELMET_STRIPE_SUNSET',
-            'HELMET_STRIPE_FIELD',
-            'HELMET_STRIPE_OCEAN',
-            'HELMET_STRIPE_MIDNIGHT',
-            'HELMET_STRIPE_CANDY',
-            'HELMET_BOLT_SUNSET',
-            'HELMET_BOLT_FIELD',
-            'HELMET_BOLT_OCEAN',
-            'HELMET_BOLT_MIDNIGHT',
-            'HELMET_BOLT_CANDY',
-            'HELMET_HORN_SUNSET',
-            'HELMET_HORN_FIELD',
-            'HELMET_HORN_OCEAN',
-            'HELMET_HORN_MIDNIGHT',
-            'HELMET_HORN_CANDY',
-            'HELMET_WING_SUNSET',
-            'HELMET_WING_FIELD',
-            'HELMET_WING_OCEAN',
-            'HELMET_WING_MIDNIGHT',
-            'HELMET_WING_CANDY',
-            'HELMET_GRID_SUNSET',
-            'HELMET_GRID_FIELD',
-            'HELMET_GRID_OCEAN',
-            'HELMET_GRID_MIDNIGHT',
-            'HELMET_GRID_CANDY',
-            'GOLF_BAG_SUNSET',
-            'GOLF_BAG_FIELD',
-            'GOLF_BAG_OCEAN',
-            'GOLF_BAG_MIDNIGHT',
-            'GOLF_BAG_CANDY',
-            'WHISTLE_BADGE_SUNSET',
-            'WHISTLE_BADGE_FIELD',
-            'WHISTLE_BADGE_OCEAN',
-            'WHISTLE_BADGE_MIDNIGHT',
-            'WHISTLE_BADGE_CANDY',
-            'STOPWATCH_BADGE_SUNSET',
-            'STOPWATCH_BADGE_FIELD',
-            'STOPWATCH_BADGE_OCEAN',
-            'STOPWATCH_BADGE_MIDNIGHT',
-            'STOPWATCH_BADGE_CANDY',
-            'MEGAPHONE_SUNSET',
-            'MEGAPHONE_FIELD',
-            'MEGAPHONE_OCEAN',
-            'MEGAPHONE_MIDNIGHT',
-            'MEGAPHONE_CANDY',
-            'FOAM_FINGER_SUNSET',
-            'FOAM_FINGER_FIELD',
-            'FOAM_FINGER_OCEAN',
-            'FOAM_FINGER_MIDNIGHT',
-            'FOAM_FINGER_CANDY',
-            'BULL_HEAD_SUNSET',
-            'BULL_HEAD_FIELD',
-            'BULL_HEAD_OCEAN',
-            'BULL_HEAD_MIDNIGHT',
-            'BULL_HEAD_CANDY',
-            'LUCKY_DUCK_SUNSET',
-            'LUCKY_DUCK_FIELD',
-            'LUCKY_DUCK_OCEAN',
-            'LUCKY_DUCK_MIDNIGHT',
-            'LUCKY_DUCK_CANDY',
-            'TURBO_TURTLE_SUNSET',
-            'TURBO_TURTLE_FIELD',
-            'TURBO_TURTLE_OCEAN',
-            'TURBO_TURTLE_MIDNIGHT',
-            'TURBO_TURTLE_CANDY',
-            'FIRE_PIZZA_SUNSET',
-            'FIRE_PIZZA_FIELD',
-            'FIRE_PIZZA_OCEAN',
-            'FIRE_PIZZA_MIDNIGHT',
-            'FIRE_PIZZA_CANDY',
-            'BANANA_BAT_SUNSET',
-            'BANANA_BAT_FIELD',
-            'BANANA_BAT_OCEAN',
-            'BANANA_BAT_MIDNIGHT',
-            'BANANA_BAT_CANDY'
-        ])
-    }))
-});
-
-/**
- * The league championship's years.
- */
-export const zChampionshipYearListResponse = z.object({
-    years: z.array(z.object({
-        year: z.int().gte(-9007199254740991).lte(9007199254740991),
-        isOver: z.boolean(),
-        leaders: z.array(z.object({
-            squadId: z.uuid(),
-            squadName: z.string(),
-            squadIconKey: z.enum([
-                'CAPTAIN_SMILE_SUNSET',
-                'CAPTAIN_SMILE_FIELD',
-                'CAPTAIN_SMILE_OCEAN',
-                'CAPTAIN_SMILE_MIDNIGHT',
-                'CAPTAIN_SMILE_CANDY',
-                'CAPTAIN_WINK_SUNSET',
-                'CAPTAIN_WINK_FIELD',
-                'CAPTAIN_WINK_OCEAN',
-                'CAPTAIN_WINK_MIDNIGHT',
-                'CAPTAIN_WINK_CANDY',
-                'CHAMPION_BEARD_SUNSET',
-                'CHAMPION_BEARD_FIELD',
-                'CHAMPION_BEARD_OCEAN',
-                'CHAMPION_BEARD_MIDNIGHT',
-                'CHAMPION_BEARD_CANDY',
-                'MAVERICK_MASK_SUNSET',
-                'MAVERICK_MASK_FIELD',
-                'MAVERICK_MASK_OCEAN',
-                'MAVERICK_MASK_MIDNIGHT',
-                'MAVERICK_MASK_CANDY',
-                'STARFACE_SUNSET',
-                'STARFACE_FIELD',
-                'STARFACE_OCEAN',
-                'STARFACE_MIDNIGHT',
-                'STARFACE_CANDY',
-                'HELMET_STRIPE_SUNSET',
-                'HELMET_STRIPE_FIELD',
-                'HELMET_STRIPE_OCEAN',
-                'HELMET_STRIPE_MIDNIGHT',
-                'HELMET_STRIPE_CANDY',
-                'HELMET_BOLT_SUNSET',
-                'HELMET_BOLT_FIELD',
-                'HELMET_BOLT_OCEAN',
-                'HELMET_BOLT_MIDNIGHT',
-                'HELMET_BOLT_CANDY',
-                'HELMET_HORN_SUNSET',
-                'HELMET_HORN_FIELD',
-                'HELMET_HORN_OCEAN',
-                'HELMET_HORN_MIDNIGHT',
-                'HELMET_HORN_CANDY',
-                'HELMET_WING_SUNSET',
-                'HELMET_WING_FIELD',
-                'HELMET_WING_OCEAN',
-                'HELMET_WING_MIDNIGHT',
-                'HELMET_WING_CANDY',
-                'HELMET_GRID_SUNSET',
-                'HELMET_GRID_FIELD',
-                'HELMET_GRID_OCEAN',
-                'HELMET_GRID_MIDNIGHT',
-                'HELMET_GRID_CANDY',
-                'GOLF_BAG_SUNSET',
-                'GOLF_BAG_FIELD',
-                'GOLF_BAG_OCEAN',
-                'GOLF_BAG_MIDNIGHT',
-                'GOLF_BAG_CANDY',
-                'WHISTLE_BADGE_SUNSET',
-                'WHISTLE_BADGE_FIELD',
-                'WHISTLE_BADGE_OCEAN',
-                'WHISTLE_BADGE_MIDNIGHT',
-                'WHISTLE_BADGE_CANDY',
-                'STOPWATCH_BADGE_SUNSET',
-                'STOPWATCH_BADGE_FIELD',
-                'STOPWATCH_BADGE_OCEAN',
-                'STOPWATCH_BADGE_MIDNIGHT',
-                'STOPWATCH_BADGE_CANDY',
-                'MEGAPHONE_SUNSET',
-                'MEGAPHONE_FIELD',
-                'MEGAPHONE_OCEAN',
-                'MEGAPHONE_MIDNIGHT',
-                'MEGAPHONE_CANDY',
-                'FOAM_FINGER_SUNSET',
-                'FOAM_FINGER_FIELD',
-                'FOAM_FINGER_OCEAN',
-                'FOAM_FINGER_MIDNIGHT',
-                'FOAM_FINGER_CANDY',
-                'BULL_HEAD_SUNSET',
-                'BULL_HEAD_FIELD',
-                'BULL_HEAD_OCEAN',
-                'BULL_HEAD_MIDNIGHT',
-                'BULL_HEAD_CANDY',
-                'LUCKY_DUCK_SUNSET',
-                'LUCKY_DUCK_FIELD',
-                'LUCKY_DUCK_OCEAN',
-                'LUCKY_DUCK_MIDNIGHT',
-                'LUCKY_DUCK_CANDY',
-                'TURBO_TURTLE_SUNSET',
-                'TURBO_TURTLE_FIELD',
-                'TURBO_TURTLE_OCEAN',
-                'TURBO_TURTLE_MIDNIGHT',
-                'TURBO_TURTLE_CANDY',
-                'FIRE_PIZZA_SUNSET',
-                'FIRE_PIZZA_FIELD',
-                'FIRE_PIZZA_OCEAN',
-                'FIRE_PIZZA_MIDNIGHT',
-                'FIRE_PIZZA_CANDY',
-                'BANANA_BAT_SUNSET',
-                'BANANA_BAT_FIELD',
-                'BANANA_BAT_OCEAN',
-                'BANANA_BAT_MIDNIGHT',
-                'BANANA_BAT_CANDY'
-            ])
-        }))
-    }))
-});
-
-/**
  * A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final.
  */
 export const zChampionshipClosingSlotDto = z.object({
@@ -11025,6 +10795,22 @@ export const zSportLeagueOverviewDto = z.object({
         'TEST_DATA'
     ]).nullable(),
     providerName: z.string().nullable(),
+    syncProviders: z.array(z.object({
+        kind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
+        providerName: z.string()
+    })),
+    hasOneSyncProvider: z.boolean(),
     isActive: z.boolean(),
     syncHealth: z.enum([
         'OK',
@@ -11130,6 +10916,22 @@ export const zSportLeagueOverviewListResponse = z.object({
             'TEST_DATA'
         ]).nullable(),
         providerName: z.string().nullable(),
+        syncProviders: z.array(z.object({
+            kind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
+            providerName: z.string()
+        })),
+        hasOneSyncProvider: z.boolean(),
         isActive: z.boolean(),
         syncHealth: z.enum([
             'OK',
@@ -24312,6 +24114,7 @@ export const zProviderSyncFindingDto = z.object({
         'WRITE_IDENTITY_MAPPINGS',
         'COMPLETE_SLOT',
         'RERUN_RATINGS',
+        'ENTER_KICKOFF',
         'RESETTLE',
         'REMOVE_OVERRIDE',
         'KEEP_OVERRIDE',
@@ -24320,7 +24123,14 @@ export const zProviderSyncFindingDto = z.object({
         'RESOLVE',
         'WAIVE',
         'REOPEN'
-    ]))
+    ])),
+    kickoffGame: z.object({
+        id: z.uuid(),
+        sportEventId: z.uuid(),
+        kickoff: z.iso.datetime().nullable(),
+        kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+        kickoffOverrideId: z.uuid().nullable()
+    }).nullable()
 });
 
 /**
@@ -24607,6 +24417,7 @@ export const zProviderSyncFindingListResponse = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -24615,7 +24426,14 @@ export const zProviderSyncFindingListResponse = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     }))
 });
 
@@ -24848,6 +24666,7 @@ export const zProviderSyncFindingResponse = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -24856,7 +24675,14 @@ export const zProviderSyncFindingResponse = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     })
 });
 
@@ -25162,6 +24988,7 @@ export const zSeasonSlotGamesDto = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -25170,7 +24997,14 @@ export const zSeasonSlotGamesDto = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     }))
 });
 
@@ -25416,6 +25250,7 @@ export const zSeasonSlotGamesResponse = z.object({
                 'WRITE_IDENTITY_MAPPINGS',
                 'COMPLETE_SLOT',
                 'RERUN_RATINGS',
+                'ENTER_KICKOFF',
                 'RESETTLE',
                 'REMOVE_OVERRIDE',
                 'KEEP_OVERRIDE',
@@ -25424,7 +25259,14 @@ export const zSeasonSlotGamesResponse = z.object({
                 'RESOLVE',
                 'WAIVE',
                 'REOPEN'
-            ]))
+            ])),
+            kickoffGame: z.object({
+                id: z.uuid(),
+                sportEventId: z.uuid(),
+                kickoff: z.iso.datetime().nullable(),
+                kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+                kickoffOverrideId: z.uuid().nullable()
+            }).nullable()
         }))
     })
 });
@@ -25741,13 +25583,6 @@ export const zClaimSquaresBoxRequest = z.object({
  */
 export const zListCupsQuery = z.object({
     championshipYear: z.int().gte(-9007199254740991).lte(9007199254740991)
-});
-
-/**
- * The championship years in which a league has cups.
- */
-export const zCupSeasonListResponse = z.object({
-    championshipYears: z.array(z.int().gte(-9007199254740991).lte(9007199254740991))
 });
 
 /**
@@ -34295,7 +34130,7 @@ export const zCustomerUserListResponse = z.object({
 export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -34330,6 +34165,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -34375,6 +34211,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -34424,11 +34261,12 @@ export const zProviderDocument = z.union([
             startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
             completed: z.boolean(),
             teams: z.tuple([z.string().min(1).max(255), z.string().min(1).max(255)]).readonly()
-        })).optional()
+        })).optional(),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).optional()
     }),
     z.object({
         kind: z.enum(['FIELD']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -34464,6 +34302,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -34568,6 +34407,7 @@ export const zProviderDocument = z.union([
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
                     teams: z.array(z.string().min(1).max(255)).readonly().optional(),
                     gameIds: z.array(z.string().min(1).max(255)).readonly().optional()
                 })),
@@ -35123,6 +34963,7 @@ export const zFindingsListResponse = z.object({
                 'WRITE_IDENTITY_MAPPINGS',
                 'COMPLETE_SLOT',
                 'RERUN_RATINGS',
+                'ENTER_KICKOFF',
                 'RESETTLE',
                 'REMOVE_OVERRIDE',
                 'KEEP_OVERRIDE',
@@ -35131,7 +34972,14 @@ export const zFindingsListResponse = z.object({
                 'RESOLVE',
                 'WAIVE',
                 'REOPEN'
-            ]))
+            ])),
+            kickoffGame: z.object({
+                id: z.uuid(),
+                sportEventId: z.uuid(),
+                kickoff: z.iso.datetime().nullable(),
+                kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+                kickoffOverrideId: z.uuid().nullable()
+            }).nullable()
         }).nullable(),
         failedJob: z.object({
             id: z.uuid(),
@@ -35266,7 +35114,7 @@ export const zFindingsListResponse = z.object({
 export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -35300,7 +35148,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),
@@ -35342,7 +35191,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),
@@ -35388,11 +35238,12 @@ export const zProviderDocumentWritable = z.union([
             startsAt: z.iso.datetime(),
             startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
             completed: z.boolean()
-        })).optional()
+        })).optional(),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).optional()
     }),
     z.object({
         kind: z.enum(['FIELD']),
-        shapeVersion: z.literal(2),
+        shapeVersion: z.literal(3),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -35427,7 +35278,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),
@@ -35528,7 +35380,8 @@ export const zProviderDocumentWritable = z.union([
                     ]).nullable(),
                     startsAt: z.iso.datetime(),
                     startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
-                    endsAt: z.iso.datetime()
+                    endsAt: z.iso.datetime(),
+                    endsAtPrecision: z.enum(['DATE', 'DATE_TIME'])
                 })),
                 sessions: z.array(z.object({
                     providerSessionId: z.string().min(1).max(255),

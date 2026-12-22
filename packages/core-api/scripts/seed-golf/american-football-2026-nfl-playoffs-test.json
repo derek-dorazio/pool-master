@@ -20,7 +20,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-12-04",
-    "gatheredBy": "load-sport-data, the 2025 season NFL playoffs as played: seeds from Wikipedia, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Odds to win are made up. Super Bowl LX's quarter scores (Seattle 3, 9, 12 after the first three quarters; New England 0) from the ESPN game page's linescore, cross-checked against the Pro Football Reference scoring summary. Box scores (#2031): the conference championships' and Super Bowl LX's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against nflverse's weekly player stats, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and player's BALLDONTLIE id, read from the BALLDONTLIE NFL teams and players endpoints on 2026-12-04 and matched by name and team. Birth countries from ESPN's team rosters.",
+    "gatheredBy": "load-sport-data, the 2025 season NFL playoffs as played: seeds from Wikipedia, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Odds to win are made up. Super Bowl LX's quarter scores (Seattle 3, 9, 12 after the first three quarters; New England 0) from the ESPN game page's linescore, cross-checked against the Pro Football Reference scoring summary. Box scores (#2031): the conference championships' and Super Bowl LX's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against nflverse's weekly player stats, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and player's BALLDONTLIE id, read from the BALLDONTLIE NFL teams and players endpoints on 2026-12-04 and matched by name and team. Birth countries from ESPN's team rosters. Roster players' positions from the BALLDONTLIE NFL players endpoint, read by each player's BALLDONTLIE id on 2026-12-22 (#3225). The test data roster's provider league takes BALLDONTLIE's NFL league's code and timing. The file carries no regular-season games by design: before the Wild Card every player is rated at their position's baseline (the rating of a player with no completed Game), which fills every Clutch Card tier, so no history needs adding.",
     "sources": [
       {
         "name": "ESPN NFL scoreboard, Wild Card round",
@@ -245,7 +245,8 @@
           },
           "name": "Adam Prentice",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "FB"
         },
         {
           "key": "nfl-courtland-sutton",
@@ -254,7 +255,8 @@
           },
           "name": "Courtland Sutton",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "WR"
         },
         {
           "key": "nfl-elijah-moore",
@@ -263,7 +265,8 @@
           },
           "name": "Elijah Moore",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "WR"
         },
         {
           "key": "nfl-evan-engram",
@@ -272,7 +275,8 @@
           },
           "name": "Evan Engram",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "TE"
         },
         {
           "key": "nfl-jaleel-mclaughlin",
@@ -281,7 +285,8 @@
           },
           "name": "Jaleel McLaughlin",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "RB"
         },
         {
           "key": "nfl-jarrett-stidham",
@@ -290,7 +295,8 @@
           },
           "name": "Jarrett Stidham",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "QB"
         },
         {
           "key": "nfl-lil-jordan-humphrey",
@@ -299,7 +305,8 @@
           },
           "name": "Lil'Jordan Humphrey",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "WR"
         },
         {
           "key": "nfl-marvin-mims-jr",
@@ -308,7 +315,8 @@
           },
           "name": "Marvin Mims Jr.",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "WR"
         },
         {
           "key": "nfl-pat-bryant",
@@ -317,7 +325,8 @@
           },
           "name": "Pat Bryant",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "WR"
         },
         {
           "key": "nfl-rj-harvey",
@@ -326,7 +335,8 @@
           },
           "name": "RJ Harvey",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "RB"
         },
         {
           "key": "nfl-tyler-badie",
@@ -335,7 +345,8 @@
           },
           "name": "Tyler Badie",
           "countryCode": "US",
-          "team": "nfl-denver-broncos"
+          "team": "nfl-denver-broncos",
+          "position": "RB"
         },
         {
           "key": "nfl-blake-corum",
@@ -344,7 +355,8 @@
           },
           "name": "Blake Corum",
           "countryCode": "US",
-          "team": "nfl-los-angeles-rams"
+          "team": "nfl-los-angeles-rams",
+          "position": "RB"
         },
         {
           "key": "nfl-colby-parkinson",
@@ -353,7 +365,8 @@
           },
           "name": "Colby Parkinson",
           "countryCode": "US",
-          "team": "nfl-los-angeles-rams"
+          "team": "nfl-los-angeles-rams",
+          "position": "TE"
         },
         {
           "key": "nfl-davante-adams",
@@ -362,7 +375,8 @@
           },
           "name": "Davante Adams",
           "countryCode": "US",
-          "team": "nfl-los-angeles-rams"
+          "team": "nfl-los-angeles-rams",
+          "position": "WR"
         },
         {
           "key": "nfl-kyren-williams",
@@ -371,7 +385,8 @@
           },
           "name": "Kyren Williams",
           "countryCode": "US",
-          "team": "nfl-los-angeles-rams"
+          "team": "nfl-los-angeles-rams",
+          "position": "RB"
         },
         {
           "key": "nfl-matthew-stafford",
@@ -380,7 +395,8 @@
           },
           "name": "Matthew Stafford",
           "countryCode": "US",
-          "team": "nfl-los-angeles-rams"
+          "team": "nfl-los-angeles-rams",
+          "position": "QB"
         },
         {
           "key": "nfl-puka-nacua",
@@ -389,7 +405,8 @@
           },
           "name": "Puka Nacua",
           "countryCode": "US",
-          "team": "nfl-los-angeles-rams"
+          "team": "nfl-los-angeles-rams",
+          "position": "WR"
         },
         {
           "key": "nfl-tyler-higbee",
@@ -398,7 +415,8 @@
           },
           "name": "Tyler Higbee",
           "countryCode": "US",
-          "team": "nfl-los-angeles-rams"
+          "team": "nfl-los-angeles-rams",
+          "position": "TE"
         },
         {
           "key": "nfl-austin-hooper",
@@ -407,7 +425,8 @@
           },
           "name": "Austin Hooper",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "TE"
         },
         {
           "key": "nfl-demario-douglas",
@@ -416,7 +435,8 @@
           },
           "name": "DeMario Douglas",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "WR"
         },
         {
           "key": "nfl-drake-maye",
@@ -425,7 +445,8 @@
           },
           "name": "Drake Maye",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "QB"
         },
         {
           "key": "nfl-hunter-henry",
@@ -434,7 +455,8 @@
           },
           "name": "Hunter Henry",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "TE"
         },
         {
           "key": "nfl-kayshon-boutte",
@@ -443,7 +465,8 @@
           },
           "name": "Kayshon Boutte",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "WR"
         },
         {
           "key": "nfl-kyle-williams",
@@ -452,7 +475,8 @@
           },
           "name": "Kyle Williams",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "WR"
         },
         {
           "key": "nfl-mack-hollins",
@@ -461,7 +485,8 @@
           },
           "name": "Mack Hollins",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "WR"
         },
         {
           "key": "nfl-rhamondre-stevenson",
@@ -470,7 +495,8 @@
           },
           "name": "Rhamondre Stevenson",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "RB"
         },
         {
           "key": "nfl-stefon-diggs",
@@ -479,7 +505,8 @@
           },
           "name": "Stefon Diggs",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "WR"
         },
         {
           "key": "nfl-treveyon-henderson",
@@ -488,7 +515,8 @@
           },
           "name": "TreVeyon Henderson",
           "countryCode": "US",
-          "team": "nfl-new-england-patriots"
+          "team": "nfl-new-england-patriots",
+          "position": "RB"
         },
         {
           "key": "nfl-aj-barner",
@@ -497,7 +525,8 @@
           },
           "name": "AJ Barner",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "TE"
         },
         {
           "key": "nfl-cooper-kupp",
@@ -506,7 +535,8 @@
           },
           "name": "Cooper Kupp",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "WR"
         },
         {
           "key": "nfl-george-holani",
@@ -515,7 +545,8 @@
           },
           "name": "George Holani",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "RB"
         },
         {
           "key": "nfl-jake-bobo",
@@ -524,7 +555,8 @@
           },
           "name": "Jake Bobo",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "WR"
         },
         {
           "key": "nfl-jaxon-smith-njigba",
@@ -533,7 +565,8 @@
           },
           "name": "Jaxon Smith-Njigba",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "WR"
         },
         {
           "key": "nfl-kenneth-walker-iii",
@@ -542,7 +575,8 @@
           },
           "name": "Kenneth Walker III",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "RB"
         },
         {
           "key": "nfl-rashid-shaheed",
@@ -551,7 +585,8 @@
           },
           "name": "Rashid Shaheed",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "WR"
         },
         {
           "key": "nfl-sam-darnold",
@@ -560,9 +595,16 @@
           },
           "name": "Sam Darnold",
           "countryCode": "US",
-          "team": "nfl-seattle-seahawks"
+          "team": "nfl-seattle-seahawks",
+          "position": "QB"
         }
       ],
+      "testDataRoster": {
+        "providerLeagueCode": "nfl",
+        "quietAfterMinutes": 90,
+        "typicalGameMinutes": 210,
+        "statCorrectionHours": 48
+      },
       "events": [
         {
           "key": "nfl-playoffs-2025-season",

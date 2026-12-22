@@ -3426,61 +3426,6 @@ export type ChampionshipResponse = {
 };
 
 /**
- * One year of the league championship, with who won or leads it.
- */
-export type ChampionshipYearDto = {
-    year: number;
-    /**
-     * True once the league's year is closed (#2021).
-     */
-    isOver: boolean;
-    /**
-     * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
-     */
-    leaders: Array<{
-        squadId: string;
-        /**
-         * The squad's current name.
-         */
-        squadName: string;
-        /**
-         * The squad's built-in team icon.
-         */
-        squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-    }>;
-};
-
-/**
- * The league championship's years.
- */
-export type ChampionshipYearListResponse = {
-    /**
-     * Every year with a counted contest, newest first; years with none are left out.
-     */
-    years: Array<{
-        year: number;
-        /**
-         * True once the league's year is closed (#2021).
-         */
-        isOver: boolean;
-        /**
-         * The squads in 1st, several on a tie: the champions once the year is over, the leaders before.
-         */
-        leaders: Array<{
-            squadId: string;
-            /**
-             * The squad's current name.
-             */
-            squadName: string;
-            /**
-             * The squad's built-in team icon.
-             */
-            squadIconKey: 'CAPTAIN_SMILE_SUNSET' | 'CAPTAIN_SMILE_FIELD' | 'CAPTAIN_SMILE_OCEAN' | 'CAPTAIN_SMILE_MIDNIGHT' | 'CAPTAIN_SMILE_CANDY' | 'CAPTAIN_WINK_SUNSET' | 'CAPTAIN_WINK_FIELD' | 'CAPTAIN_WINK_OCEAN' | 'CAPTAIN_WINK_MIDNIGHT' | 'CAPTAIN_WINK_CANDY' | 'CHAMPION_BEARD_SUNSET' | 'CHAMPION_BEARD_FIELD' | 'CHAMPION_BEARD_OCEAN' | 'CHAMPION_BEARD_MIDNIGHT' | 'CHAMPION_BEARD_CANDY' | 'MAVERICK_MASK_SUNSET' | 'MAVERICK_MASK_FIELD' | 'MAVERICK_MASK_OCEAN' | 'MAVERICK_MASK_MIDNIGHT' | 'MAVERICK_MASK_CANDY' | 'STARFACE_SUNSET' | 'STARFACE_FIELD' | 'STARFACE_OCEAN' | 'STARFACE_MIDNIGHT' | 'STARFACE_CANDY' | 'HELMET_STRIPE_SUNSET' | 'HELMET_STRIPE_FIELD' | 'HELMET_STRIPE_OCEAN' | 'HELMET_STRIPE_MIDNIGHT' | 'HELMET_STRIPE_CANDY' | 'HELMET_BOLT_SUNSET' | 'HELMET_BOLT_FIELD' | 'HELMET_BOLT_OCEAN' | 'HELMET_BOLT_MIDNIGHT' | 'HELMET_BOLT_CANDY' | 'HELMET_HORN_SUNSET' | 'HELMET_HORN_FIELD' | 'HELMET_HORN_OCEAN' | 'HELMET_HORN_MIDNIGHT' | 'HELMET_HORN_CANDY' | 'HELMET_WING_SUNSET' | 'HELMET_WING_FIELD' | 'HELMET_WING_OCEAN' | 'HELMET_WING_MIDNIGHT' | 'HELMET_WING_CANDY' | 'HELMET_GRID_SUNSET' | 'HELMET_GRID_FIELD' | 'HELMET_GRID_OCEAN' | 'HELMET_GRID_MIDNIGHT' | 'HELMET_GRID_CANDY' | 'GOLF_BAG_SUNSET' | 'GOLF_BAG_FIELD' | 'GOLF_BAG_OCEAN' | 'GOLF_BAG_MIDNIGHT' | 'GOLF_BAG_CANDY' | 'WHISTLE_BADGE_SUNSET' | 'WHISTLE_BADGE_FIELD' | 'WHISTLE_BADGE_OCEAN' | 'WHISTLE_BADGE_MIDNIGHT' | 'WHISTLE_BADGE_CANDY' | 'STOPWATCH_BADGE_SUNSET' | 'STOPWATCH_BADGE_FIELD' | 'STOPWATCH_BADGE_OCEAN' | 'STOPWATCH_BADGE_MIDNIGHT' | 'STOPWATCH_BADGE_CANDY' | 'MEGAPHONE_SUNSET' | 'MEGAPHONE_FIELD' | 'MEGAPHONE_OCEAN' | 'MEGAPHONE_MIDNIGHT' | 'MEGAPHONE_CANDY' | 'FOAM_FINGER_SUNSET' | 'FOAM_FINGER_FIELD' | 'FOAM_FINGER_OCEAN' | 'FOAM_FINGER_MIDNIGHT' | 'FOAM_FINGER_CANDY' | 'BULL_HEAD_SUNSET' | 'BULL_HEAD_FIELD' | 'BULL_HEAD_OCEAN' | 'BULL_HEAD_MIDNIGHT' | 'BULL_HEAD_CANDY' | 'LUCKY_DUCK_SUNSET' | 'LUCKY_DUCK_FIELD' | 'LUCKY_DUCK_OCEAN' | 'LUCKY_DUCK_MIDNIGHT' | 'LUCKY_DUCK_CANDY' | 'TURBO_TURTLE_SUNSET' | 'TURBO_TURTLE_FIELD' | 'TURBO_TURTLE_OCEAN' | 'TURBO_TURTLE_MIDNIGHT' | 'TURBO_TURTLE_CANDY' | 'FIRE_PIZZA_SUNSET' | 'FIRE_PIZZA_FIELD' | 'FIRE_PIZZA_OCEAN' | 'FIRE_PIZZA_MIDNIGHT' | 'FIRE_PIZZA_CANDY' | 'BANANA_BAT_SUNSET' | 'BANANA_BAT_FIELD' | 'BANANA_BAT_OCEAN' | 'BANANA_BAT_MIDNIGHT' | 'BANANA_BAT_CANDY';
-        }>;
-    }>;
-};
-
-/**
  * A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final.
  */
 export type ChampionshipClosingSlotDto = {
@@ -14943,6 +14888,21 @@ export type SportLeagueOverviewDto = {
      */
     providerName: string | null;
     /**
+     * Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").
+     */
+    syncProviders: Array<{
+        kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+        providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
+        /**
+         * The provider's name, so no reader looks it up by code.
+         */
+        providerName: string;
+    }>;
+    /**
+     * True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.
+     */
+    hasOneSyncProvider: boolean;
+    /**
      * On: offered to customers and synced. Off: hidden and not synced.
      */
     isActive: boolean;
@@ -15112,6 +15072,21 @@ export type SportLeagueOverviewListResponse = {
          * That provider's name, so no reader looks it up by id (#1999). Null when none syncs it.
          */
         providerName: string | null;
+        /**
+         * Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").
+         */
+        syncProviders: Array<{
+            kind: 'EVENTS' | 'FIELD' | 'SCORES' | 'ROSTER' | 'BOX_SCORES';
+            providerCode: 'BALLDONTLIE' | 'POOLMASTER' | 'TEST_DATA';
+            /**
+             * The provider's name, so no reader looks it up by code.
+             */
+            providerName: string;
+        }>;
+        /**
+         * True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.
+         */
+        hasOneSyncProvider: boolean;
         /**
          * On: offered to customers and synced. Off: hidden and not synced.
          */
@@ -41020,9 +40995,34 @@ export type ProviderSyncFindingDto = {
      */
     needsAction: boolean;
     /**
-     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+     * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
      */
-    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+    /**
+     * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+     */
+    kickoffGame: {
+        /**
+         * The Game: what enterGameKickoff is called with.
+         */
+        id: string;
+        /**
+         * Its event: what enterGameKickoff is called with.
+         */
+        sportEventId: string;
+        /**
+         * Its kickoff now; null when the feed sent none.
+         */
+        kickoff: string | null;
+        /**
+         * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+         */
+        kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+        /**
+         * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+         */
+        kickoffOverrideId: string | null;
+    } | null;
 };
 
 /**
@@ -41296,9 +41296,34 @@ export type ProviderSyncFindingListResponse = {
          */
         needsAction: boolean;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        /**
+         * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+         */
+        kickoffGame: {
+            /**
+             * The Game: what enterGameKickoff is called with.
+             */
+            id: string;
+            /**
+             * Its event: what enterGameKickoff is called with.
+             */
+            sportEventId: string;
+            /**
+             * Its kickoff now; null when the feed sent none.
+             */
+            kickoff: string | null;
+            /**
+             * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+             */
+            kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+            /**
+             * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+             */
+            kickoffOverrideId: string | null;
+        } | null;
     }>;
 };
 
@@ -41507,9 +41532,34 @@ export type ProviderSyncFindingResponse = {
          */
         needsAction: boolean;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        /**
+         * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+         */
+        kickoffGame: {
+            /**
+             * The Game: what enterGameKickoff is called with.
+             */
+            id: string;
+            /**
+             * Its event: what enterGameKickoff is called with.
+             */
+            sportEventId: string;
+            /**
+             * Its kickoff now; null when the feed sent none.
+             */
+            kickoff: string | null;
+            /**
+             * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+             */
+            kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+            /**
+             * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+             */
+            kickoffOverrideId: string | null;
+        } | null;
     };
 };
 
@@ -41873,9 +41923,34 @@ export type SeasonSlotGamesDto = {
          */
         needsAction: boolean;
         /**
-         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+         * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
          */
-        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+        /**
+         * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+         */
+        kickoffGame: {
+            /**
+             * The Game: what enterGameKickoff is called with.
+             */
+            id: string;
+            /**
+             * Its event: what enterGameKickoff is called with.
+             */
+            sportEventId: string;
+            /**
+             * Its kickoff now; null when the feed sent none.
+             */
+            kickoff: string | null;
+            /**
+             * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+             */
+            kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+            /**
+             * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+             */
+            kickoffOverrideId: string | null;
+        } | null;
     }>;
 };
 
@@ -42139,9 +42214,34 @@ export type SeasonSlotGamesResponse = {
              */
             needsAction: boolean;
             /**
-             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
              */
-            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            /**
+             * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+             */
+            kickoffGame: {
+                /**
+                 * The Game: what enterGameKickoff is called with.
+                 */
+                id: string;
+                /**
+                 * Its event: what enterGameKickoff is called with.
+                 */
+                sportEventId: string;
+                /**
+                 * Its kickoff now; null when the feed sent none.
+                 */
+                kickoff: string | null;
+                /**
+                 * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                 */
+                kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+                /**
+                 * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                 */
+                kickoffOverrideId: string | null;
+            } | null;
         }>;
     };
 };
@@ -42766,16 +42866,6 @@ export type ListCupsQuery = {
      * The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one.
      */
     championshipYear: number;
-};
-
-/**
- * The championship years in which a league has cups.
- */
-export type CupSeasonListResponse = {
-    /**
-     * Championship years with a cup to show, newest first; empty before the league has a contest.
-     */
-    championshipYears: Array<number>;
 };
 
 /**
@@ -51673,7 +51763,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -51738,6 +51828,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -51829,6 +51923,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -51943,12 +52041,16 @@ export type ProviderDocument = {
             string
         ];
     }>;
+    /**
+     * Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.
+     */
+    scheduleState?: 'INCOMPLETE' | 'COMPLETE';
 } | {
     kind: 'FIELD';
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -52013,6 +52115,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -52221,6 +52327,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -52958,9 +53068,34 @@ export type FindingsListResponse = {
              */
             needsAction: boolean;
             /**
-             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
+             * What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.
              */
-            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            actions: Array<'MAP_PARTICIPANT' | 'LINK_SLOT' | 'WRITE_IDENTITY_MAPPINGS' | 'COMPLETE_SLOT' | 'RERUN_RATINGS' | 'ENTER_KICKOFF' | 'RESETTLE' | 'REMOVE_OVERRIDE' | 'KEEP_OVERRIDE' | 'PUT_VALUE_BACK' | 'ACKNOWLEDGE_REPLACED_FILL' | 'RESOLVE' | 'WAIVE' | 'REOPEN'>;
+            /**
+             * The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.
+             */
+            kickoffGame: {
+                /**
+                 * The Game: what enterGameKickoff is called with.
+                 */
+                id: string;
+                /**
+                 * Its event: what enterGameKickoff is called with.
+                 */
+                sportEventId: string;
+                /**
+                 * Its kickoff now; null when the feed sent none.
+                 */
+                kickoff: string | null;
+                /**
+                 * How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                 */
+                kickoffPrecision: 'DATE' | 'DATE_TIME' | null;
+                /**
+                 * The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                 */
+                kickoffOverrideId: string | null;
+            } | null;
         } | null;
         /**
          * The failed job as its Activity row, with canRetry (retryActivityJob) and canClose (closeActivityJob); null for a sync finding.
@@ -53101,7 +53236,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -53166,6 +53301,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53245,6 +53384,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53340,12 +53483,16 @@ export type ProviderDocumentWritable = {
         startsAtPrecision: 'DATE' | 'DATE_TIME';
         completed: boolean;
     }>;
+    /**
+     * Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.
+     */
+    scheduleState?: 'INCOMPLETE' | 'COMPLETE';
 } | {
     kind: 'FIELD';
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -53410,6 +53557,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53606,6 +53757,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -57889,41 +58044,6 @@ export type ListCupsResponses = {
 
 export type ListCupsResponse = ListCupsResponses[keyof ListCupsResponses];
 
-export type ListCupSeasonsData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/cups/seasons';
-};
-
-export type ListCupSeasonsErrors = {
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    429: ErrorEnvelope;
-};
-
-export type ListCupSeasonsError = ListCupSeasonsErrors[keyof ListCupSeasonsErrors];
-
-export type ListCupSeasonsResponses = {
-    /**
-     * The championship years in which a league has cups.
-     */
-    200: CupSeasonListResponse;
-};
-
-export type ListCupSeasonsResponse = ListCupSeasonsResponses[keyof ListCupSeasonsResponses];
-
 export type GetCupProjectionData = {
     body?: never;
     path: {
@@ -58008,41 +58128,6 @@ export type GetCupSquadPointsResponses = {
 };
 
 export type GetCupSquadPointsResponse = GetCupSquadPointsResponses[keyof GetCupSquadPointsResponses];
-
-export type ListChampionshipYearsData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/championship/';
-};
-
-export type ListChampionshipYearsErrors = {
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    429: ErrorEnvelope;
-};
-
-export type ListChampionshipYearsError = ListChampionshipYearsErrors[keyof ListChampionshipYearsErrors];
-
-export type ListChampionshipYearsResponses = {
-    /**
-     * The league championship's years.
-     */
-    200: ChampionshipYearListResponse;
-};
-
-export type ListChampionshipYearsResponse = ListChampionshipYearsResponses[keyof ListChampionshipYearsResponses];
 
 export type GetChampionshipCalendarData = {
     body?: never;

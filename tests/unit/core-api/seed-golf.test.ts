@@ -201,6 +201,13 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
     expect(playoffs.field.map((entry) => entry.seed)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]);
   });
 
+  it('names each roster player\'s position and the test data provider league, so a site with no roster sync rosters the players its box scores name', () => {
+    expect(nfl.testDataRoster).toEqual({ providerLeagueCode: 'nfl', quietAfterMinutes: 90, typicalGameMinutes: 210, statCorrectionHours: 48 });
+    const positions = new Set((nfl.rosterPlayers ?? []).map((player) => player.position));
+    expect([...positions].sort((left, right) => (left ?? '').localeCompare(right ?? ''))).toEqual(['FB', 'QB', 'RB', 'TE', 'WR']);
+    expect((nfl.rosterPlayers ?? []).find((player) => player.name === 'Drake Maye')?.position).toBe('QB');
+  });
+
   it('plays the 2025 season as it went: six Wild Card games, the 1 seeds on a bye, and the Seahawks beating the Patriots 29-13', () => {
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
     // The Divisional and conference rounds are both placed by the reseed, so the games before them link nowhere.

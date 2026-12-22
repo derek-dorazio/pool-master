@@ -445,7 +445,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           // A root admin's test slot dates are times of day (#3097).
           startsAt: input.startsAt,
           startsAtPrecision: StartPrecision.DATE_TIME,
-          endsAt: input.endsAt,
+          ...(input.endsAt === null ? { endsAt: null, endsAtPrecision: null } : { endsAt: input.endsAt, endsAtPrecision: StartPrecision.DATE_TIME }),
           isTestData: true,
           label: input.label,
         }, SEASON_SLOT_SELECT);
@@ -485,6 +485,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         startsAt: true,
         startsAtPrecision: true,
         endsAt: true,
+        endsAtPrecision: true,
         windowStartsAt: true,
         windowEndsAt: true,
         windowStatus: true,
@@ -536,6 +537,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         startsAt: row.startsAt,
         startsAtPrecision: row.startsAtPrecision,
         endsAt: row.endsAt,
+        endsAtPrecision: row.endsAtPrecision,
         datedByGames: (row.eventSlot?.games.length ?? 0) > 0,
         status: row.status,
         matchFormat: row.definition.matchFormat,
@@ -737,7 +739,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       where: { sportEventId: { in: [...sportEventIds] }, seasonSlot: { isTestData: false } },
       select: {
         sportEventId: true,
-        seasonSlot: { select: { id: true, startsAt: true, startsAtPrecision: true, endsAt: true, status: true } },
+        seasonSlot: { select: { id: true, startsAt: true, startsAtPrecision: true, endsAt: true, endsAtPrecision: true, status: true } },
         games: {
           // The Games `DATED_GAME_WHERE` counts, read through `gameKickoffOf`: the two must agree.
           where: { movedToGameId: null },
@@ -752,6 +754,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       startsAt: seasonSlot.startsAt,
       startsAtPrecision: seasonSlot.startsAtPrecision,
       endsAt: seasonSlot.endsAt,
+      endsAtPrecision: seasonSlot.endsAtPrecision,
       status: seasonSlot.status,
       kickoffs: games.map((game) => gameKickoffWithPrecisionOf(game, game.match)),
     }));
@@ -837,7 +840,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         skipDuplicates: true,
       })]),
       // One update per slot whose games moved, each to its own dates; after a Season's first sync, only the slots whose games the provider rescheduled (waits on #2836)
-      ...input.slotDates.map((change) => updateSeasonSlot(this.prisma, change.seasonSlotId, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt })),
+      ...input.slotDates.map((change) => updateSeasonSlot(this.prisma, change.seasonSlotId, { startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision })),
       ...(input.confirmedWindows.length === 0 ? [] : [moveSlotWindowStatus(this.prisma, input.confirmedWindows, CONFIRM_WINDOW)]),
     ]));
   }

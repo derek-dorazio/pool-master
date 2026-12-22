@@ -74,11 +74,15 @@ function EnteredKickoff({ overrideId, sport, testId }: { overrideId: string; spo
   );
 }
 
+/** The Game a kickoff is entered for, as Starting soon's Game row and a start finding's `kickoffGame` (#3497) both name it. */
+export type KickoffEntryGame = Pick<UpcomingStartGame, 'id' | 'kickoff' | 'kickoffOverrideId'>;
+
 /**
  * Enter kickoff (#3066) for a Game the feed sent no kickoff for, or its day only: typed in the
  * viewer's time zone, and held until the feed sends a kickoff with its time, which replaces it.
+ * Starting soon's Game rows and a start finding's row (#3497) open it.
  */
-export function EnterKickoffDialog({ eventId, game, name, onClose, sport }: { eventId: string; game: UpcomingStartGame; name: string; onClose: () => void; sport: Sport }) {
+export function EnterKickoffDialog({ eventId, game, name, onClose, sport }: { eventId: string; game: KickoffEntryGame; name: string; onClose: () => void; sport: Sport }) {
   const preferences = useDisplayPreferences();
   const [value, setValue] = useState(() => toDateTimeLocalValue(game.kickoff, preferences.timeZone));
   const [note, setNote] = useState('');

@@ -140,7 +140,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
 
       expect(listed.map((event) => [event.externalId, event.providerSlots.map((play) => play.place)])).toEqual([['2024', [playIn()]]]);
       expect(detail?.providerSlots).toEqual([
-        { place: playIn(), startsAt: new Date('2025-04-16T02:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
+        { place: playIn(), startsAt: new Date('2025-04-16T02:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2025-04-17T01:30:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, gameIds: ['18443001', '18443002'] },
       ]);
       expect(detail?.games?.map((game) => game.slotPlace)).toEqual([playIn(), playIn()]);
       expect(detail?.participants.map((team) => team.externalId)).toEqual(['10', '18', '6', '20']);
@@ -157,7 +157,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
         [playIn(), [{ providerGameId: '18443002', gameNumber: 1 }], '6', '20'],
       ]);
       expect(detail?.providerSlots.filter((play) => play.place !== null && !isRoundlessPostseason(play.place))).toEqual([
-        { place: playIn(), startsAt: new Date('2025-04-16T02:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2025-04-17T01:30:00Z'), gameIds: ['18443001', '18443002'] },
+        { place: playIn(), startsAt: new Date('2025-04-16T02:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2025-04-17T01:30:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, gameIds: ['18443001', '18443002'] },
       ]);
     });
 

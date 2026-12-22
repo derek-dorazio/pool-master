@@ -5,7 +5,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
  */
 import { beforeEach, expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import type { ChampionshipYearAdminListResponse } from '@poolmaster/shared/dto';
 import { PrismaChampionshipYearRepository, PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
@@ -17,7 +17,7 @@ import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { testSlotIdIn } from '../../support/test-slots';
+import { dateSyncedSlot, testSlotIdIn } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { anySeasonId } from '../../support/contest-rows';
 import { StatementVerb, recordStatements, statementsOn } from '../statement-log';
@@ -287,6 +287,17 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
 
     await testSlotIdIn(getPrisma(), year.sportLeague.id, year.sportLeagueSeasonId, new Date('2088-02-15T20:00:00.000Z'), null, false);
     await expect(check(AFTER_SETTLE).checkYear(YEAR - 1)).resolves.toMatchObject({ outcome: 'NOT_DUE' });
+  });
+
+  it("reads a Season whose last slot ends on a day only as ending at the end of that day in its league's time zone, so its correction window counts from there and not from 00:00 UTC (#3570)", async () => {
+    const year = await footballYear(YEAR - 1);
+    await getPrisma().sportLeague.update({ where: { id: year.sportLeague.id }, data: { timeZone: 'America/New_York' } });
+    // The feed names the Super Bowl's last day, 9 February, and no time: it ends at New York's midnight, 05:00 UTC on the 10th.
+    await dateSyncedSlot(getPrisma(), year.superBowl.seasonSlotId, { startsAt: new Date('2026-02-08T23:30:00Z'), endsAt: new Date('2026-02-09T00:00:00Z'), endsAtPrecision: StartPrecision.DATE });
+
+    const seasons = (await new PrismaChampionshipYearRepository(getAppPrisma()).readSettleSeasons([YEAR - 1])).get(YEAR - 1)?.filter((season) => season.sportLeagueId === year.sportLeague.id);
+
+    expect(seasons).toEqual([{ sportLeagueId: year.sportLeague.id, slotCount: 2, datedSlotCount: 2, latestEndsAt: new Date('2026-02-10T05:00:00Z'), statCorrectionHours: 0 }]);
   });
 
   it('[late-data] waits before the settle date, raises a finding past it while a contest is live, queues each league\'s year end once all are final, closes the league\'s year once however often its job runs, and settles the year once every league closed', async () => {

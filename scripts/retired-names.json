@@ -531,7 +531,12 @@
     "contestReopenedEmailsJob": "epic #3074: #3105: none: no live contest reopens since #3078",
     "tellLeagueContestReopenedHandler": "epic #3074: #3105: none: no live contest reopens since #3078",
     "ContestReopenedEmailsJobPayload": "epic #3074: #3105: none: no live contest reopens since #3078",
-    "ContestReopenedEmailData": "epic #3074: #3105: none: the CONTEST_REOPENED email is removed"
+    "ContestReopenedEmailData": "epic #3074: #3105: none: the CONTEST_REOPENED email is removed",
+    "listChampionshipYears": "epic #3017: #3206: the championship calendar's offeredYears",
+    "listCupSeasons": "epic #3017: #3206: the championship calendar's offeredYears",
+    "ChampionshipYearListResponse": "epic #3017: #3206: the championship calendar's offeredYears",
+    "CupSeasonListResponse": "epic #3017: #3206: the championship calendar's offeredYears",
+    "compareSportLeagues": "epic #3017: #3222: SPORT_LEAGUE_ORDER, the one sport league order the adapters hold"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1063,5 +1068,10 @@
   "contestReopenedEmailsJob": 0,
   "tellLeagueContestReopenedHandler": 0,
   "ContestReopenedEmailsJobPayload": 0,
-  "ContestReopenedEmailData": 0
+  "ContestReopenedEmailData": 0,
+  "listChampionshipYears": 0,
+  "listCupSeasons": 0,
+  "ChampionshipYearListResponse": 0,
+  "CupSeasonListResponse": 0,
+  "compareSportLeagues": 0
 }

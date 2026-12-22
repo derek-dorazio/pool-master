@@ -211,8 +211,9 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
   [ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED]: [],
   [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
-  [ProviderSyncFindingKind.START_TIME_MISSING]: [],
-  [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
+  // The root admin's kickoff for the finding's Game (#3497), offered only while that Game can be filled (`kickoffGameOfStartFinding`).
+  [ProviderSyncFindingKind.START_TIME_MISSING]: [ProviderSyncFindingAction.ENTER_KICKOFF],
+  [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [ProviderSyncFindingAction.ENTER_KICKOFF],
   [ProviderSyncFindingKind.GAME_NOT_STARTED_AT_KICKOFF]: [],
   [ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START]: [],
   // The slot's own Complete move, the same move its slot line offers (setEventSlotStatus).
