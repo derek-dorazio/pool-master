@@ -1,6 +1,7 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
 import { AdminOverrideFact, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideStoredValue, type AutomaticResettle, type EventName } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, AdminEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import type { AdminEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
 import type { AdminOverrideActionResult, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
@@ -40,6 +41,15 @@ function toNullableValueDto(fact: AdminOverrideFact, overrideId: string, stored:
 
 function toAutomaticResettleDto(resettle: AutomaticResettle | null): AutomaticResettleDto | null {
   return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles), standsYearClosed: toContestReachDto(resettle.standsYearClosed) };
+}
+
+/** What a root admin's entry of a result did to a settled slot (#3284); null where the entry opened no override (a test event). */
+export function toAdminEntryConsequenceDto(entry: AdminEntryConsequence | null): AdminEntryConsequenceDto | null {
+  if (entry === null) return null;
+  return {
+    automaticResettle: toAutomaticResettleDto(entry.automaticResettle),
+    resettleQueued: entry.resettleQueued === null ? null : { seasonSlotId: entry.resettleQueued.seasonSlotId, dueAt: entry.resettleQueued.dueAt.toISOString() },
+  };
 }
 
 function toConsequenceDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideConsequence): AdminOverrideConsequenceDto {

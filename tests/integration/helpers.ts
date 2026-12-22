@@ -624,7 +624,7 @@ export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
   const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue });
-  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents)));
+  return fedAsTheSyncJobs(prisma, createSportEventServices(integrationAdapters(prisma), undefined, integrationTiers(prisma), integrationEventLifecycle(prisma), domainEvents, integrationSyncFindings(prisma), integrationEmailConfig, providers, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), (input) => writePlayerFieldRows(integrationAdapters(prisma), input, domainEvents), integrationEventFieldCache, integrationEventDerivations(prisma, { domainEvents }), true, integrationBoxScoreScoring(prisma, domainEvents), integrationSlotResettles(prisma, { domainEvents })));
 }
 
 /**

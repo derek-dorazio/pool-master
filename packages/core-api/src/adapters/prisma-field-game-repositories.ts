@@ -53,7 +53,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       where,
       include: {
         side: { select: { sportEventParticipantId: true, sideNumber: true } },
-        game: { select: { status: true, match: { select: { sportEventRound: { select: { roundNumber: true } } } } } },
+        game: { select: { status: true, completedAt: true, match: { select: { sportEventRound: { select: { roundNumber: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } } } } } } },
       },
     });
     return rows
@@ -71,7 +71,9 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
           startPosition: row.startPosition,
           status: row.status,
           roundNumber: row.game.match.sportEventRound.roundNumber,
+          seasonSlotId: row.game.match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId,
           gameStatus: row.game.status,
+          gameCompletedAt: row.game.completedAt,
           updatedAt: row.updatedAt,
         }] : [];
       })

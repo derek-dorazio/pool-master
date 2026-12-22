@@ -4,12 +4,13 @@ import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import type { LiveScoreResult, SportEventParticipantResponse } from '@poolmaster/shared/dto';
+import { GolfRoundEntryResponseSchema, type LiveScoreResult, type SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import {
   cleanupTestData,
   createTestUser,
   getApp,
   getPrisma,
+  getProviderRegistry,
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
@@ -19,7 +20,7 @@ import {
   viaRootAdminRequest,
   viaScoreSyncUnit,
 } from '../helpers';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, BackgroundJobType, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -41,6 +42,8 @@ import { expectDefined } from '../../support/expect-defined';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { createSlottedEvent } from '../../support/slotted-events';
+import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
+import { selectSyncProvider } from '../../support/league-sync';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
@@ -424,6 +427,124 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
       .resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN }]);
     const same = await patch({ strokes: 69, scoreToPar: -3, note: 'Again.' });
     expect([same.statusCode, same.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+  });
+
+  /** A synced event whose feed sends Rory's round 1, with the root admin's PATCH of that round and the override actions. */
+  async function syncedRound(name: string) {
+    const { event, rory } = await createField(name, 1, false);
+    const prisma = getPrisma();
+    await prisma.participantProviderMapping.create({
+      data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
+    });
+    /** One score sync sending Rory's finished round. */
+    const tick = (strokes: number, scoreToPar: number) => publishLinked({
+      category: 'GOLF',
+      externalEventId: event.externalId,
+      rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' }],
+    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    const admin = await createTestUser({ isRootAdmin: true });
+    const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`, headers: admin.headers, payload });
+    const act = (overrideId: string, action: 'removal' | 'keep', note?: string) => getApp().inject({
+      method: 'POST', url: `/api/v1/admin-overrides/${overrideId}/${action}`, ...(note === undefined ? { headers: { authorization: `Bearer ${admin.accessToken}` } } : { headers: admin.headers, payload: { note } }),
+    });
+    /** Rory's round overrides, oldest first: kind, status, why it closed. */
+    const overrides = () => prisma.adminOverride.findMany({
+      where: { sideResult: { side: { sportEventParticipantId: rory.sep.id } } },
+      select: { id: true, kind: true, status: true, closeReason: true },
+      orderBy: { enteredAt: 'asc' },
+    });
+    const findingsOf = (adminOverrideId: string) => prisma.providerSyncFinding.findMany({ where: { adminOverrideId }, select: { kind: true, status: true, seenCount: true }, orderBy: { kind: 'asc' } });
+    return { event, rory, tick, patch, act, overrides, findingsOf };
+  }
+
+  it('closes a correction as FEED_AGREED once the feed sends the admin\'s round, which then stands as the feed\'s', async () => {
+    const { rory, tick, patch, overrides } = await syncedRound('round-agreed');
+    await tick(70, -2);
+    expect((await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' })).statusCode).toBe(200);
+
+    await tick(69, -3);
+
+    expect(await overrides()).toEqual([expect.objectContaining({ kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.FEED_AGREED })]);
+    expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 69, scoreToPar: -3 });
+  });
+
+  it('writes the feed\'s round on the next sync once the root admin removes the correction, closed RELEASED_BY_ADMIN', async () => {
+    const { event, rory, tick, patch, act, overrides } = await syncedRound('round-released');
+    await tick(70, -2);
+    expect((await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' })).statusCode).toBe(200);
+    await tick(70, -2);
+    const [{ id }] = await overrides();
+    // A removed correction asks for the feed's scores sync, so the event's league is synced, as its settings Save makes it.
+    getProviderRegistry().register(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
+    const mapping = await getPrisma().sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await selectSyncProvider(getPrisma(), event.sportLeagueId, mapping.id);
+
+    try {
+      expect((await act(id, 'removal')).statusCode).toBe(200);
+      await tick(70, -2);
+    } finally {
+      await selectSyncProvider(getPrisma(), event.sportLeagueId, null);
+    }
+
+    expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+    expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 70, scoreToPar: -2 });
+  });
+
+  it('keeps a kept correction\'s round while the feed sends the value it was kept against, and opens and flags it again, still held, when the feed sends a new value', async () => {
+    const { rory, tick, patch, act, overrides, findingsOf } = await syncedRound('round-kept');
+    await tick(70, -2);
+    expect((await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' })).statusCode).toBe(200);
+    await tick(70, -2);
+    const [{ id }] = await overrides();
+
+    expect((await act(id, 'keep', 'The committee confirmed 69.')).statusCode).toBe(200);
+    await tick(70, -2);
+    expect(await findingsOf(id)).toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.RESOLVED, seenCount: expect.any(Number) }]);
+    await tick(71, -1);
+
+    // The feed's new value is one the keep did not decide against: the correction stands open again, flagged.
+    expect(await overrides()).toEqual([expect.objectContaining({ id, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN })]);
+    expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: 69, scoreToPar: -3 });
+    expect(await findingsOf(id)).toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN, seenCount: expect.any(Number) }]);
+  });
+
+  it('refuses a round equal to the one it holds with 409 and opens no second override', async () => {
+    const { tick, patch, overrides } = await syncedRound('round-same');
+    await tick(70, -2);
+    expect((await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' })).statusCode).toBe(200);
+
+    const again = await patch({ strokes: 69, scoreToPar: -3, note: 'Again.' });
+
+    expect(again.statusCode).toBe(409);
+    expect(await overrides()).toHaveLength(1);
+  });
+
+  it('removes a fill the feed never sent a round for, so the golfer\'s round goes back to having no score', async () => {
+    const { rory, patch, act, overrides } = await syncedRound('round-fill-removed');
+    expect((await patch({ strokes: 69, scoreToPar: -3, note: 'From the signed card.' })).statusCode).toBe(200);
+    const [{ id, kind }] = await overrides();
+    expect(kind).toBe(AdminOverrideKind.FILL);
+
+    const removed = await act(id, 'removal');
+
+    expect(removed.statusCode).toBe(200);
+    expect(await overrides()).toEqual([expect.objectContaining({ id, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+    expect(await onlyRoundOf(rory.sep.id)).toMatchObject({ score: null, scoreToPar: null });
+  });
+
+  it('answers a round entered in a COMPLETED slot with the automatic Re-settle it is followed by and the Re-settle it left queued', async () => {
+    const { event, tick, patch } = await syncedRound('round-settled-slot');
+    await tick(70, -2);
+    const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await setSlotStatusByHand(getPrisma(), [seasonSlotId], SeasonSlotStatus.COMPLETED, (await createTestUser({ isRootAdmin: true })).user.id);
+
+    const entered = await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' });
+
+    expect(entered.statusCode).toBe(200);
+    const { entry } = GolfRoundEntryResponseSchema.parse(entered.json());
+    expect(entry?.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 0, leagues: 0 }, standsYearClosed: { contests: 0, leagues: 0 } });
+    const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true } });
+    expect(queued.map(({ runAt }) => runAt.toISOString())).toEqual(entry?.resettleQueued === null || entry?.resettleQueued === undefined ? [] : [entry.resettleQueued.dueAt]);
   });
 
   /** A synced event where the root admin entered a round for each of two golfers, each held by its override. */

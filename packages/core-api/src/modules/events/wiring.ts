@@ -12,6 +12,7 @@ import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
 import { GameSideLineEntry } from './game-side-line-entry';
 import { GolfRoundEntry } from './golf-round-entry';
+import { AdminEntryConsequences, type AdminEntryConsequencesDeps } from '../admin-overrides/admin-entry-consequence';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
 import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
@@ -399,6 +400,8 @@ export function createSportEventServices(
    * event update, undo only their own writes (#3061, #3069).
    */
   boxScoreScoring: Pick<GamePlayerStatWriterOptions, 'scores' | 'unitOfWork'>,
+  /** The app's slot Re-settles (18.B): what a root admin's entry of a result is followed by, and whether a closed year refuses it (#3284). */
+  entryResettles: AdminEntryConsequencesDeps['resettles'],
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -438,6 +441,8 @@ export function createSportEventServices(
   });
   const matchResults = createMatchResultService(ports, domainEvents, findings, derivations, systemClock, logger);
   const overrideEntries = new AdminOverrideEntries({ overrides: ports.adminOverrides });
+  // The one step every result entry route takes for a settled slot (#3284): refused in a closed year, else answered with its Re-settle.
+  const entryConsequences = new AdminEntryConsequences({ slots: ports.slotStatuses, contests: ports.contests, resettles: entryResettles });
   const strokePlayResults = createStrokePlayResultService(ports, domainEvents, findings, derivations, logger);
   return {
     rounds,
@@ -473,6 +478,8 @@ export function createSportEventServices(
       fieldGames: ports.fieldGames,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
+      eventRounds: ports.sportEventRounds,
+      consequences: entryConsequences,
       now: systemClock,
       logger,
     }),
@@ -483,6 +490,7 @@ export function createSportEventServices(
       games: ports.sportEventRoundMatchGames,
       overrides: ports.adminOverrides,
       entries: overrideEntries,
+      consequences: entryConsequences,
       now: systemClock,
       logger,
     }),

@@ -180,9 +180,9 @@ function fakes() {
     matchResults: {
       enterResult: fn([]), cancelMatch: fn([]),
     },
-    sideLineEntries: { enter: fn([]) },
+    sideLineEntries: { enter: fn({ matches: [], entry: null }) },
     kickoffEntries: { enter: fn([]) },
-    golfRoundEntries: { enter: fn(undefined) },
+    golfRoundEntries: { enter: fn(null) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -559,7 +559,7 @@ describe('results', () => {
 
     expect(services.golfRoundEntries.enter).toHaveBeenCalledWith(EVENT_ID, 2, 'sep-1', { strokes: 70 }, { userId: admin.userId, note: 'The card was signed for 70.' });
     expect(services.field.getEventParticipant).toHaveBeenCalledWith(EVENT_ID, 'sep-1');
-    expect(reply.body).toMatchObject({ participant: { id: 'sep-1' } });
+    expect(reply.body).toMatchObject({ participant: { id: 'sep-1' }, entry: null });
   });
 });
 
@@ -602,7 +602,8 @@ describe('bracket', () => {
       [handlers.saveGameSideLine, stubRequest({ params: lineParams, body: line, authUser: admin })],
       [handlers.cancelEventMatch, stubRequest({ params: matchParams })],
     ] as const) {
-      expect((await callHandler(handler, request)).body).toEqual({ matches: [] });
+      // The side's line answers what the entry did as well: nothing on a test event.
+      expect((await callHandler(handler, request)).body).toEqual(handler === handlers.saveGameSideLine ? { matches: [], entry: null } : { matches: [] });
     }
     // The line reaches the side's line entry as sent, with the root admin and the note: on a
     // synced event each value sent is an override of that side's fact (#3284).

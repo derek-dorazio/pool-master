@@ -101,6 +101,16 @@ export const AutomaticResettleDtoSchema = z.object({
 }).describe('The automatic Re-settle a change to a settled result is followed by: the slot settles again by itself once the correction\'s quiet window after the change has passed (the action\'s answer names when: resettleQueued.dueAt), reaching the contests a Re-settle of the slot counts (previewEventSlotResettle). Like every automatic Re-settle, it emails the root admins how it ended, and each contest\'s commissioners "Results corrected" where its results change.');
 export type AutomaticResettleDto = z.infer<typeof AutomaticResettleDtoSchema>;
 
+/** What a root admin's entry of a result did beyond its values (#3284, in #3346's shape). */
+export const AdminEntryConsequenceDtoSchema = z.object({
+  automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.'),
+  resettleQueued: z.object({
+    seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),
+    dueAt: z.iso.datetime().describe('When the Re-settle is due: the end of the correction\'s quiet window after the change, or the time of the Re-settle already waiting that it joined.'),
+  }).nullable().describe('The automatic Re-settle the change left waiting; null where it reached no settled contest.'),
+}).describe('What a root admin\'s entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is.');
+export type AdminEntryConsequenceDto = z.infer<typeof AdminEntryConsequenceDtoSchema>;
+
 /** What a root admin's release of a draft event does (releaseEvent). Carried on the event's root admin read. */
 export const EventReleaseConsequenceDtoSchema = z.object({
   eventBecomes: z.enum(SportEventStatus).describe('The status the event lands at: SCHEDULED, or, with its automatic lifecycle on, the status its slots give it once the release\'s status refresh runs (a late release, #2049).'),
@@ -138,6 +148,7 @@ const SetFieldRowStatusResponseSchema = z.object({
 export type SetFieldRowStatusResponse = z.infer<typeof SetFieldRowStatusResponseSchema>;
 
 registerSchema('ConsequenceContestReachDto', ConsequenceContestReachDtoSchema);
+registerSchema('AdminEntryConsequenceDto', AdminEntryConsequenceDtoSchema);
 registerSchema('SlotStatusMoveConsequenceDto', SlotStatusMoveConsequenceDtoSchema);
 registerSchema('SlotStatusMovesResponse', SlotStatusMovesResponseSchema);
 registerSchema('SetSlotStatusResponse', SetSlotStatusResponseSchema);

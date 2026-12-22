@@ -13380,6 +13380,107 @@
         "additionalProperties": false,
         "description": "The contests a root admin action reaches and the leagues they are in: counts only."
       },
+      "AdminEntryConsequenceDto": {
+        "type": "object",
+        "properties": {
+          "automaticResettle": {
+            "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "seasonSlotId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+              },
+              "resettles": {
+                "type": "object",
+                "properties": {
+                  "contests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many contests."
+                  },
+                  "leagues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many leagues those contests are in."
+                  }
+                },
+                "required": [
+                  "contests",
+                  "leagues"
+                ],
+                "additionalProperties": false,
+                "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+              },
+              "standsYearClosed": {
+                "type": "object",
+                "properties": {
+                  "contests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many contests."
+                  },
+                  "leagues": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "How many leagues those contests are in."
+                  }
+                },
+                "required": [
+                  "contests",
+                  "leagues"
+                ],
+                "additionalProperties": false,
+                "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+              }
+            },
+            "required": [
+              "seasonSlotId",
+              "resettles",
+              "standsYearClosed"
+            ],
+            "additionalProperties": false
+          },
+          "resettleQueued": {
+            "description": "The automatic Re-settle the change left waiting; null where it reached no settled contest.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "seasonSlotId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The settled Season slot (SportLeagueSeasonSlotDto.id)."
+              },
+              "dueAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined."
+              }
+            },
+            "required": [
+              "seasonSlotId",
+              "dueAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "automaticResettle",
+          "resettleQueued"
+        ],
+        "additionalProperties": false,
+        "description": "What a root admin's entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is."
+      },
       "SlotStatusMoveConsequenceDto": {
         "description": "What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.",
         "anyOf": [
@@ -16194,6 +16295,549 @@
         ],
         "additionalProperties": false,
         "description": "An event's bracket."
+      },
+      "SaveGameSideLineResponse": {
+        "type": "object",
+        "properties": {
+          "matches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sportEventId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "roundNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The round the match is played in."
+                },
+                "slot": {
+                  "type": "object",
+                  "properties": {
+                    "seasonSlotId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Season slot (SportLeagueSeasonSlotDto) the round is played in. Rounds that share it, such as a golf tournament's four, are named by number rather than by the slot."
+                    },
+                    "name": {
+                      "description": "The slot's proper name (\"Super Bowl\", \"Sweet 16\"); null when it is called by its kind's word.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "slotKind": {
+                      "type": "string",
+                      "enum": [
+                        "WEEK",
+                        "PLAY_IN",
+                        "ROUND_OF_64",
+                        "ROUND_OF_32",
+                        "ROUND_OF_16",
+                        "QUARTERFINAL",
+                        "SEMIFINAL",
+                        "THIRD_PLACE",
+                        "FINAL",
+                        "TOURNAMENT"
+                      ],
+                      "description": "The slot's kind. FINAL is the event's final: never found by round position."
+                    },
+                    "weekNumber": {
+                      "description": "A WEEK slot's week (\"Week 14\"); null for every other kind.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "periods": {
+                      "description": "What a game of the slot is played in (#2047); null for a game that keeps no score by period, such as a race or a tennis match.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "QUARTER",
+                            "HALF",
+                            "PERIOD",
+                            "INNING",
+                            "HOLE"
+                          ],
+                          "description": "What a game of the slot is played in: QUARTER, HALF, PERIOD, INNING or HOLE. Its words come from the display strings."
+                        },
+                        "count": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "How many periods a game has, overtime aside: 4 quarters, 2 halves, 9 innings, 18 holes. The last period's score is the final score."
+                        }
+                      },
+                      "required": [
+                        "unit",
+                        "count"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "seasonSlotId",
+                    "name",
+                    "slotKind",
+                    "weekNumber",
+                    "periods"
+                  ],
+                  "additionalProperties": false,
+                  "description": "The slot the match's round is played in: the round's label and whether the match is the final."
+                },
+                "matchNumber": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Unique within its round (#2161): the match's place in the round and its display order. Two rounds each have a match 1, so a match is named by roundNumber and matchNumber together."
+                },
+                "isNeutralSite": {
+                  "type": "boolean",
+                  "description": "True when neither side is at home: screens then say \"vs\" rather than \"at\"."
+                },
+                "scheduledDate": {
+                  "description": "Tip-off or kickoff; null until it is announced.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "SCHEDULED",
+                    "IN_PROGRESS",
+                    "COMPLETED",
+                    "CANCELLED",
+                    "POSTPONED"
+                  ],
+                  "description": "Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set."
+                },
+                "isFinal": {
+                  "type": "boolean",
+                  "description": "True once the match is decided (COMPLETED): its score and its winner, or its tie, stand. The server's own fact, so a client never re-derives it from the status."
+                },
+                "isUnplayed": {
+                  "type": "boolean",
+                  "description": "True while the match is still to be played: scheduled, or postponed to be played later. The server's own `isMatchUnplayed`, so a client never re-derives it from the status."
+                },
+                "ending": {
+                  "type": "string",
+                  "enum": [
+                    "PLAYED",
+                    "RETIREMENT",
+                    "WALKOVER",
+                    "DEFAULT"
+                  ],
+                  "description": "How the match ended; PLAYED for a match without a result. A WALKOVER has no scores."
+                },
+                "completedAt": {
+                  "description": "When the result was last recorded: each COMPLETED result sets it, a correction included. Null in every other status.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "advancesTo": {
+                  "description": "Where the winner moves on to; null for the final, and for a match whose winner is placed by seed in a league that reseeds.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "matchId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The match the winner moves on to."
+                    },
+                    "sideNumber": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2,
+                      "description": "The side of that match the winner fills."
+                    }
+                  },
+                  "required": [
+                    "matchId",
+                    "sideNumber"
+                  ],
+                  "additionalProperties": false
+                },
+                "seedGroupId": {
+                  "description": "The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "seedGroupCode": {
+                  "description": "That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seedGroupName": {
+                  "description": "That group's name to show (\"AFC\", \"East\"): its name this Season where it takes one, else its own. Null with `seedGroupId`.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "sides": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "sideNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2,
+                        "description": "The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway."
+                      },
+                      "sportEventParticipantId": {
+                        "description": "The field row playing the side; null until it is decided, such as a later round waiting on its feeder match.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "PENDING",
+                          "WON",
+                          "LOST",
+                          "TIED"
+                        ],
+                        "description": "How a side came out of its match: PENDING until the match is decided, then WON or LOST, or TIED for both sides of a game of a week that ended level (#792)."
+                      },
+                      "score": {
+                        "description": "The side's score in the match, summed by the server from its games: its game 1 score in a single game, and in a best-of series the games it has won. Null until it has one.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "spread": {
+                        "description": "The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2. A pick'em contest scored against the spread reads it.",
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sideNumber",
+                      "sportEventParticipantId",
+                      "outcome",
+                      "score",
+                      "spread"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One side of a match (#2046)."
+                  },
+                  "description": "Side 1 then side 2. The winner is the side whose outcome is WON."
+                },
+                "games": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Game's own id: what a squares contest is played on, and what its board names (#2019)."
+                      },
+                      "gameNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "1 for a single game; a best-of series numbers its games in the order they are played."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "SCHEDULED",
+                          "IN_PROGRESS",
+                          "COMPLETED",
+                          "CANCELLED",
+                          "POSTPONED"
+                        ],
+                        "description": "Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set."
+                      },
+                      "isFinal": {
+                        "type": "boolean",
+                        "description": "True once the game is decided (COMPLETED). The server's own fact, so a client never re-derives it from the status."
+                      },
+                      "scheduledDate": {
+                        "description": "The game's start; null until it is announced.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date-time"
+                      },
+                      "sideResults": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "sideNumber": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2,
+                              "description": "The match side the result is for."
+                            },
+                            "score": {
+                              "description": "The side's score in the game, overtime included and a shoot-out never; null until the game starts.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "homeAway": {
+                              "type": "string",
+                              "enum": [
+                                "HOME",
+                                "AWAY",
+                                "NONE"
+                              ],
+                              "description": "Where a side played a game: HOME, AWAY, or NONE at a neutral site. Screens say \"at\" or \"vs\" from it."
+                            },
+                            "shootoutScore": {
+                              "description": "The side's kicks scored in the shoot-out that settled a game level after extra time; null when there was none. Not part of the score.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "periodScores": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "REGULAR",
+                                      "OVERTIME",
+                                      "SHOOTOUT"
+                                    ],
+                                    "description": "REGULAR for a period of regulation, OVERTIME for one of overtime. A shoot-out is not a period here: it is the side result's shootoutScore."
+                                  },
+                                  "periodNumber": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "1 for the first period of its kind."
+                                  },
+                                  "score": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "The side's score at the end of the period, earlier periods included, as the scoreboard shows it: summed by the server from each period's own points."
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "periodNumber",
+                                  "score"
+                                ],
+                                "additionalProperties": false,
+                                "description": "One side's running score at the end of one period of play of a game (#772, #2046)."
+                              },
+                              "description": "The side's running score at the end of each period of play entered so far, regulation then overtime, in play order; empty for a sport whose games keep no score by period."
+                            }
+                          },
+                          "required": [
+                            "sideNumber",
+                            "score",
+                            "homeAway",
+                            "shootoutScore",
+                            "periodScores"
+                          ],
+                          "additionalProperties": false,
+                          "description": "One side's result in one game of a match (#2046)."
+                        },
+                        "description": "Each side's result in the game, side 1 first, from the moment the game is loaded: where the side plays it, then its scores once they are in."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "gameNumber",
+                      "status",
+                      "isFinal",
+                      "scheduledDate",
+                      "sideResults"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One game of a match (#2007): a single game is its match's game 1, a best-of series one game per game played."
+                  },
+                  "description": "The match's games in game-number order: a single game has its game 1 from the moment the match is loaded."
+                }
+              },
+              "required": [
+                "id",
+                "sportEventId",
+                "roundNumber",
+                "slot",
+                "matchNumber",
+                "isNeutralSite",
+                "scheduledDate",
+                "status",
+                "isFinal",
+                "isUnplayed",
+                "ending",
+                "completedAt",
+                "advancesTo",
+                "seedGroupId",
+                "seedGroupCode",
+                "seedGroupName",
+                "sides",
+                "games"
+              ],
+              "additionalProperties": false,
+              "description": "One game or match of an event, which in a bracket is also a slot naming where its winner goes."
+            },
+            "description": "Every match of the event in round order, then match-number order within each round; empty until the bracket is loaded."
+          },
+          "entry": {
+            "description": "What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "automaticResettle": {
+                "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                  },
+                  "resettles": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                  },
+                  "standsYearClosed": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "resettles",
+                  "standsYearClosed"
+                ],
+                "additionalProperties": false
+              },
+              "resettleQueued": {
+                "description": "The automatic Re-settle the change left waiting; null where it reached no settled contest.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The settled Season slot (SportLeagueSeasonSlotDto.id)."
+                  },
+                  "dueAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined."
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "dueAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "automaticResettle",
+              "resettleQueued"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "matches",
+          "entry"
+        ],
+        "additionalProperties": false,
+        "description": "The event's bracket after a side's line was saved, with what the entry did."
       },
       "SportEventRoundMatchResponse": {
         "type": "object",
@@ -21417,6 +22061,7 @@
                             "ROUND_SCORE_ROWS_UNRESOLVED",
                             "ROUND_THRU_BEYOND_HOLES",
                             "ROUND_VALUES_REQUIRED",
+                            "ROUND_VALUE_FEED_ONLY",
                             "SEARCH_TERM_REQUIRED",
                             "SEASON_DATES_INVALID",
                             "SEASON_EXISTS",
@@ -52780,6 +53425,612 @@
         ],
         "additionalProperties": false,
         "description": "One field row."
+      },
+      "GolfRoundEntryResponse": {
+        "type": "object",
+        "properties": {
+          "participant": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Field row identifier."
+              },
+              "sportEventId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "participantId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "WITHDRAWN",
+                  "ELIMINATED",
+                  "DISQUALIFIED"
+                ],
+                "description": "The field row's place in its event (#2184): ACTIVE while it competes; WITHDRAWN, ELIMINATED (a missed cut or a knock-out) or DISQUALIFIED once it is out."
+              },
+              "ranking": {
+                "description": "The participant's rank coming into this event — seeded from the provider's ranking (a world ranking, say), then editable. Not their place in the event: that is `standing.position`.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "oddsToWin": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "seedNumber": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "participant": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "description": "Participant identifier."
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The one sport league the participant competes in; the sport is the league's."
+                  },
+                  "ranking": {
+                    "description": "Current rank in the sport league; 1 is best. Null when unranked.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Primary participant display name."
+                  },
+                  "participantType": {
+                    "type": "string",
+                    "enum": [
+                      "INDIVIDUAL",
+                      "TEAM"
+                    ],
+                    "description": "Whether the participant is an individual or team."
+                  },
+                  "externalId": {
+                    "description": "Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.",
+                    "type": "string"
+                  },
+                  "firstName": {
+                    "description": "First name when the participant is a person.",
+                    "type": "string"
+                  },
+                  "lastName": {
+                    "description": "Last name when the participant is a person.",
+                    "type": "string"
+                  },
+                  "shortName": {
+                    "description": "Short-form display name for compact UI surfaces.",
+                    "type": "string"
+                  },
+                  "nationality": {
+                    "description": "Participant nationality or country code when known.",
+                    "type": "string"
+                  },
+                  "abbreviation": {
+                    "description": "A team's abbreviation as its feed sends it (KC); null for a player and for a team its feed gives none. A player's team and position are their roster row's.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE",
+                      "RETIRED",
+                      "SUSPENDED"
+                    ],
+                    "description": "Current participant lifecycle or availability status."
+                  },
+                  "externalIds": {
+                    "description": "Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.",
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string"
+                    }
+                  },
+                  "createdAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the participant record was created."
+                  },
+                  "updatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the participant record was last updated."
+                  }
+                },
+                "required": [
+                  "id",
+                  "sportLeagueId",
+                  "ranking",
+                  "name",
+                  "participantType",
+                  "status",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false,
+                "description": "The canonical participant."
+              },
+              "valuation": {
+                "description": "Null until a tier or price is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sportEventTierId": {
+                    "description": "The tier the participant is placed in; null when untiered.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "tierOrderIndex": {
+                    "description": "Order within the tier.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "tierAssignedSource": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "AUTO_ODDS",
+                      "AUTO_SEED",
+                      "AUTO_RANKING",
+                      "AUTO_RATING",
+                      "MANUAL",
+                      null
+                    ]
+                  },
+                  "price": {
+                    "description": "Price in a budget contest; null when unpriced.",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "priceAssignedSource": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "AUTO_ODDS",
+                      "AUTO_SEED",
+                      "AUTO_RANKING",
+                      "AUTO_RATING",
+                      "MANUAL",
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "sportEventTierId",
+                  "tierOrderIndex",
+                  "tierAssignedSource",
+                  "price",
+                  "priceAssignedSource"
+                ],
+                "additionalProperties": false
+              },
+              "standing": {
+                "description": "Null until the participant has a scored round, or a race result.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "position": {
+                    "description": "The participant's place within this event as it stands — its leaderboard position, direction-free: 1 is best in every sport. Not their rank coming in: that is the field row's `ranking`.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "displayPosition": {
+                    "description": "Position as shown, e.g. \"T3\".",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "IN_PROGRESS",
+                      "COMPLETE",
+                      "WITHDRAWN",
+                      "ELIMINATED"
+                    ],
+                    "description": "ELIMINATED covers a missed cut; golf surfaces show it as \"Cut\"."
+                  },
+                  "asOf": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time",
+                    "description": "ISO 8601 datetime string."
+                  },
+                  "currentRound": {
+                    "description": "The highest round the participant has a score in, read off its rounds; null before it has one, and for a participant scored by match or by finish.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "golf": {
+                    "description": "Present for a golf event with scores; null otherwise.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "eventScoreToPar": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "eventStrokes": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "eventScoreToPar",
+                      "eventStrokes"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "id",
+                  "position",
+                  "displayPosition",
+                  "status",
+                  "asOf",
+                  "currentRound",
+                  "golf"
+                ],
+                "additionalProperties": false
+              },
+              "rounds": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "sportEventRoundId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "roundNumber": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "status": {
+                      "description": "How the participant's part in the round ended, as the round's Game records it; null while they are still playing it. A missed cut is not a round status: it is the standing's ELIMINATED.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "FINISHED",
+                        "DID_NOT_FINISH",
+                        "DISQUALIFIED",
+                        "DID_NOT_START",
+                        null
+                      ]
+                    },
+                    "periodsCompleted": {
+                      "description": "How many of the round's periods the participant has completed (holes, in golf), as the feed reports it; null when it reports none.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "completedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "description": "ISO 8601 datetime string."
+                    },
+                    "golf": {
+                      "description": "Present once a golf round is scored.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "strokes": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scoreToPar": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "scoreText": {
+                          "type": "string",
+                          "description": "The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par (\"E\", \"+2\"), while still being played or when it ended short (a withdrawal or a missed cut)."
+                        }
+                      },
+                      "required": [
+                        "strokes",
+                        "scoreToPar",
+                        "scoreText"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sportEventRoundId",
+                    "roundNumber",
+                    "status",
+                    "periodsCompleted",
+                    "completedAt",
+                    "golf"
+                  ],
+                  "additionalProperties": false,
+                  "description": "A field row's part in one round."
+                },
+                "description": "By round number."
+              },
+              "race": {
+                "description": "Present once a race result is entered for a finish-position event (a horse race); null otherwise.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "finishPosition": {
+                    "description": "Finishing place, 1 for the winner; runners in a dead heat share a place. Set only when resultStatus is FINISHED; null until entered.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "startPosition": {
+                    "description": "Post position (or grid slot, or starting spot); null when not entered.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "resultStatus": {
+                    "type": "string",
+                    "enum": [
+                      "FINISHED",
+                      "DID_NOT_FINISH",
+                      "DISQUALIFIED",
+                      "DID_NOT_START"
+                    ],
+                    "description": "How the race ended for this runner. Every status but FINISHED scores the contest's \"did not finish\" points."
+                  },
+                  "isOfficial": {
+                    "type": "boolean",
+                    "description": "Whether the race's result is official. Contest scoring counts a result only once it is."
+                  }
+                },
+                "required": [
+                  "finishPosition",
+                  "startPosition",
+                  "resultStatus",
+                  "isOfficial"
+                ],
+                "additionalProperties": false
+              },
+              "affiliatedWithSportLeague": {
+                "type": "boolean",
+                "description": "Whether the participant is affiliated with the event's sport league; false flags an invite from elsewhere. (Admin-only: operational detail no member surface reads.)"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              },
+              "updatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "ISO 8601 datetime string."
+              }
+            },
+            "required": [
+              "id",
+              "sportEventId",
+              "participantId",
+              "status",
+              "ranking",
+              "oddsToWin",
+              "seedNumber",
+              "participant",
+              "valuation",
+              "standing",
+              "rounds",
+              "race",
+              "affiliatedWithSportLeague",
+              "createdAt",
+              "updatedAt"
+            ],
+            "additionalProperties": false,
+            "description": "A participant on an event's field, with everything the event records about them."
+          },
+          "entry": {
+            "description": "What the entry did to a settled slot on a synced event; null on a test event, whose round opens no override.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "automaticResettle": {
+                "description": "The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The settled Season slot the change is in (SportLeagueSeasonSlotDto.id)."
+                  },
+                  "resettles": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told \"Results corrected\"."
+                  },
+                  "standsYearClosed": {
+                    "type": "object",
+                    "properties": {
+                      "contests": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many contests."
+                      },
+                      "leagues": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "How many leagues those contests are in."
+                      }
+                    },
+                    "required": [
+                      "contests",
+                      "leagues"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them."
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "resettles",
+                  "standsYearClosed"
+                ],
+                "additionalProperties": false
+              },
+              "resettleQueued": {
+                "description": "The automatic Re-settle the change left waiting; null where it reached no settled contest.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The settled Season slot (SportLeagueSeasonSlotDto.id)."
+                  },
+                  "dueAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined."
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "dueAt"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "automaticResettle",
+              "resettleQueued"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "participant",
+          "entry"
+        ],
+        "additionalProperties": false,
+        "description": "The golfer's field row after a root admin's round was saved, with what the entry did."
       },
       "ContestRulesLimitsDto": {
         "type": "object",
@@ -91235,7 +92486,7 @@
             "type": "boolean"
           },
           "completedAt": {
-            "description": "Null clears it.",
+            "description": "Kept for a test event's admin path: a round's completion time is its Game's, stamped when its last golfer finished, so it changes nothing that is stored. On a synced event it and `missedCut` come from the feed, and sending either is refused with 422 ROUND_VALUE_FEED_ONLY.",
             "type": [
               "string",
               "null"
@@ -138949,7 +140200,7 @@
         "tags": [
           "Events"
         ],
-        "description": "One golfer's round on a test or a synced event alike (#3284). Stores each value exactly as sent and derives none from another; omitted values keep what is stored. On a test event it is the admin's own result path, and `note` is null. On a synced event the round (strokes, to par, holes thru and status together) is a correction over the feed, or a fill where the feed sent none, which needs a `note` saying why: one override on the golfer's round, opened with the write. The score sync leaves the round standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event's round without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the round the golfer already holds. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round's holes (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "One golfer's round on a test or a synced event alike (#3284). Stores each value exactly as sent and derives none from another; omitted values keep what is stored. On a test event it is the admin's own result path, and `note` is null. On a synced event the round (strokes, to par, holes thru and status together) is a correction over the feed, or a fill where the feed sent none, which needs a `note` saying why: one override on the golfer's round, opened with the write. The score sync leaves the round standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. 422 ADMIN_OVERRIDE_NOTE_REQUIRED for a synced event's round without a note; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the round the golfer already holds. 422 ROUND_VALUE_FEED_ONLY for `missedCut` or `completedAt` on a synced event: the feed states both. A round changed in a slot whose contests settled answers, in `entry`, the automatic Re-settle it is followed by and the one it left queued; 409 ADMIN_OVERRIDE_YEAR_CLOSED where every contest of that slot is in a championship year its league closed, writing nothing. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round's holes (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -138998,11 +140249,11 @@
         },
         "responses": {
           "200": {
-            "description": "One field row.",
+            "description": "The golfer's field row after a root admin's round was saved, with what the entry did.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SportEventParticipantResponse"
+                  "$ref": "#/components/schemas/GolfRoundEntryResponse"
                 }
               }
             }
@@ -141697,7 +142948,7 @@
         "tags": [
           "Events"
         ],
-        "description": "One side's periods of play and final score in one Game (#3284), saved together with one note, each left out keeping what is stored. The periods are the side's own points in each period, and replace the side's whole set; the final goes where the feed's goes (a decided single game's through its result, with every check of a result, the winner the one its scores name). Nothing is worked out from another value: a final the periods do not add up to is saved as sent. On a test event it is the admin's own result path, and `note` is null. On a synced event each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side's set of periods and its final each take their own override on the side, opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed's does. 400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, a period of regulation past the slot's count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game's final its result refuses. 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. 422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "One side's periods of play and final score in one Game (#3284), saved together with one note, each left out keeping what is stored. The periods are the side's own points in each period, and replace the side's whole set; the final goes where the feed's goes (a decided single game's through its result, with every check of a result, the winner the one its scores name). Nothing is worked out from another value: a final the periods do not add up to is saved as sent. On a test event it is the admin's own result path, and `note` is null. On a synced event each value sent is a correction over the feed (or a fill where the feed sent none), which needs a `note` saying why: the side's set of periods and its final each take their own override on the side, opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed's does. 400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, a period of regulation past the slot's count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game's final its result refuses. 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. 422 ADMIN_OVERRIDE_NOTE_REQUIRED on a synced event with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED when a value sent is the one the side already holds, and nothing is written. 409 ADMIN_OVERRIDE_YEAR_CLOSED where the Game's settled slot reaches only contests of a championship year their league closed, writing nothing. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket, and in `entry` the automatic Re-settle the change is followed by and the one it left queued (null on a test event). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -141746,11 +142997,11 @@
         },
         "responses": {
           "200": {
-            "description": "An event's bracket.",
+            "description": "The event's bracket after a side's line was saved, with what the entry did.",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SportEventBracketResponse"
+                  "$ref": "#/components/schemas/SaveGameSideLineResponse"
                 }
               }
             }

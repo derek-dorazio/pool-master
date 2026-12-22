@@ -36,7 +36,7 @@ import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers } from
 import { eachFactRead } from './each-fact-read';
 import { lockScopeOfFacts } from './scope-locks';
 
-class AdminOverrideError extends Error {
+export class AdminOverrideError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'AdminOverrideError';

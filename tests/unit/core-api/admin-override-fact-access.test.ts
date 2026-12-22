@@ -55,8 +55,9 @@ const SETTLED_SLOT: SlotStatusState = {
 const SHOOTOUT: GamePeriodScore = { kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: 4 };
 /** A golf round's FIELD Game: side 1's golfer finished at 70, two under; side 2's has no strokes yet. */
 const FIELD_GAME_ID = 'field-game-1';
+const FIELD_SLOT_ID = 'season-slot-golf';
 const golfSide = (sideNumber: number, values: Pick<FieldSideResult, 'score' | 'scoreToPar' | 'periodsCompleted' | 'status'>): FieldSideResult => ({
-  sideResultId: `side-result-${String(sideNumber)}`, gameId: FIELD_GAME_ID, sideNumber, roundNumber: 1, gameStatus: MatchStatus.IN_PROGRESS, updatedAt: AT,
+  sideResultId: `side-result-${String(sideNumber)}`, gameId: FIELD_GAME_ID, sideNumber, roundNumber: 1, seasonSlotId: FIELD_SLOT_ID, gameStatus: MatchStatus.IN_PROGRESS, gameCompletedAt: null, updatedAt: AT,
   sportEventParticipantId: `field-row-${String(sideNumber)}`, position: null, startPosition: null, ...values,
 });
 const GOLF_ROUNDS: FieldSideResult[] = [
@@ -389,16 +390,29 @@ describe('a golfer\'s round, for the override actions (#3284)', () => {
     await expect(rounds.readValues([atRound(9)])).rejects.toThrow('Override override-1 names side 9');
   });
 
-  it('writes a round back through the stroke-play results\' one round correction, refuses to clear one, settles nothing again and waits on the scores sync', async () => {
+  it('writes a round back through the stroke-play results\' one round correction, clears a removed fill\'s round there with a null, and waits on the scores sync', async () => {
     const { accesses, atRound, correctRound } = setup();
     const rounds = accesses[AdminOverrideFact.STROKE_PLAY_ROUND];
     const round = { strokes: 71, scoreToPar: -1, thru: 18, status: GameSideStatus.FINISHED };
 
     await rounds.write(atRound(1), round, ADMIN, AT);
-    await expect(rounds.write(atRound(1), null, ADMIN, AT)).rejects.toThrow('asked to clear it');
+    await rounds.write(atRound(1), null, ADMIN, AT);
 
-    expect(correctRound.mock.calls).toEqual([[EVENT_ID, expect.objectContaining({ gameId: FIELD_GAME_ID, sideNumber: 1 }), round, ADMIN, AT]]);
-    await expect(rounds.settledSlotsOf([atRound(1)])).resolves.toEqual(new Map([['override-1', null]]));
+    expect(correctRound.mock.calls).toEqual([
+      [EVENT_ID, expect.objectContaining({ gameId: FIELD_GAME_ID, sideNumber: 1 }), round, ADMIN, AT],
+      [EVENT_ID, expect.objectContaining({ gameId: FIELD_GAME_ID, sideNumber: 1 }), null, ADMIN, AT],
+    ]);
     expect(rounds.syncKinds).toEqual([ProviderSyncKind.SCORES]);
+  });
+
+  it('answers the round\'s own Season slot as the settled slot a change leaves behind once it has COMPLETED, by the writers\' one rule, and none while another slot is the one completed', async () => {
+    const { accesses, atRound, slotsOf } = setup();
+    const rounds = accesses[AdminOverrideFact.STROKE_PLAY_ROUND];
+
+    await expect(rounds.settledSlotsOf([atRound(1)])).resolves.toEqual(new Map([['override-1', null]]));
+    slotsOf.mockResolvedValueOnce([{ ...SETTLED_SLOT, seasonSlotId: FIELD_SLOT_ID }]);
+    await expect(rounds.settledSlotsOf([atRound(1)])).resolves.toEqual(new Map([['override-1', { ...SETTLED_SLOT, seasonSlotId: FIELD_SLOT_ID }]]));
+    slotsOf.mockResolvedValueOnce([{ ...SETTLED_SLOT, seasonSlotId: FIELD_SLOT_ID }]);
+    await expect((await rounds.read(atRound(1))).settledSlot()).resolves.toEqual({ ...SETTLED_SLOT, seasonSlotId: FIELD_SLOT_ID });
   });
 });

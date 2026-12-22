@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -7,6 +7,9 @@ import type { SideLineWrite } from '../../../packages/core-api/src/modules/scori
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
+import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
+import type { AdminEntryConsequence, AdminEntryConsequences } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
+import { sideFinalChangeOf, sidePeriodScoresChangeOf } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 
 // A root admin's line for one side of one Game (#3284): on a test event the admin's own result
 // path; on a synced event the same write, after which each value sent (the side's whole set of
@@ -41,10 +44,15 @@ function bracketWith({ firstPeriod, score }: SideHolds): SportEventRoundMatch[] 
 }
 
 /** The entry over a bracket whose side 1 holds `before`, with the facts in `standing` already the admin's. */
-function entry({ isTest = false, before = { firstPeriod: null, score: null }, standing = [] }: {
+function entry({ isTest = false, before = { firstPeriod: null, score: null }, standing = [], consequence = NOTHING_SETTLED, completed = false, refusal }: {
   isTest?: boolean | null;
   before?: SideHolds;
   standing?: readonly AdminOverrideFact[];
+  consequence?: AdminEntryConsequence;
+  /** Whether match 1 and its Game are COMPLETED, so a change to them is one the settled rule asks about. */
+  completed?: boolean;
+  /** What the settled-slot step refuses the entry with, before it writes (a closed year). */
+  refusal?: Error;
 } = {}) {
   const written = bracketWith({ firstPeriod: 3, score: 17 });
   const saveSideLine = jest.fn(async () => written);
@@ -65,27 +73,46 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };
   const findSideResultIds = jest.fn(async () => [{ sideNumber: 1, id: 'side-result-1' }, { sideNumber: 2, id: 'side-result-2' }]);
+  const recording = recordingEntryConsequences(consequence);
+  const settled: { consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite'> } = refusal === undefined
+    ? recording
+    : { consequences: { ...recording.consequences, beforeWrite: async () => { throw refusal; } } };
+  const bracketBefore = completed ? completeMatchOne(bracketWith(before)) : bracketWith(before);
   const lineEntry = new GameSideLineEntry({
     sportEvents: { isTestEvent: async () => isTest },
     results: { saveSideLine },
-    matches: { findBySportEvent: async () => bracketWith(before) },
+    matches: { findBySportEvent: async () => bracketBefore },
     games: { findSideResultIds },
     overrides,
     entries: new AdminOverrideEntries({ overrides }),
+    consequences: settled.consequences,
     now: () => NOW,
   });
   const gameId = expectDefined(gameNumbered(expectDefined(written.find((match) => match.matchNumber === 1 && match.roundNumber === 1), 'match 1'), 1), 'game 1').id;
   const enter = (line: SideLineWrite, admin: { userId: string; note: string | null } = ADMIN, game = gameId) => lineEntry.enter(EVENT_ID, game, SIDE, line, admin);
-  return { enter, written, saveSideLine, findSideResultIds, opened, closed, gameId, locked };
+  return { enter, written, saveSideLine, findSideResultIds, opened, closed, gameId, locked, asked: recording.asked, bracketBefore };
 }
 
 const subjectOf = (fact: AdminOverrideFact) => ({ fact, subjectId: 'side-result-1' });
+
+/** The bracket with match 1 and its Games COMPLETED. */
+function completeMatchOne(bracket: SportEventRoundMatch[]): SportEventRoundMatch[] {
+  return bracket.map((match) => (match.matchNumber !== 1 || match.roundNumber !== 1 ? match : {
+    ...match, status: MatchStatus.COMPLETED, games: match.games.map((game) => ({ ...game, status: MatchStatus.COMPLETED })),
+  }));
+}
+
+/** An automatic Re-settle of the slot, as the settled-slot step answers it. */
+const RESETTLE: AdminEntryConsequence = {
+  automaticResettle: { seasonSlotId: 'season-slot-1', resettles: { contests: 2, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } },
+  resettleQueued: { seasonSlotId: 'season-slot-1', dueAt: NOW },
+};
 
 describe('GameSideLineEntry', () => {
   it('saves a test event\'s line as the admin\'s own result path, with no note and no override', async () => {
     const { enter, written, saveSideLine, opened, gameId } = entry({ isTest: true });
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).resolves.toBe(written);
+    await expect(enter({ periodScores: PERIODS, final: FINAL }, { userId: 'admin-1', note: null })).resolves.toEqual({ matches: written, entry: null });
 
     expect(saveSideLine).toHaveBeenCalledWith(EVENT_ID, gameId, SIDE, { periodScores: PERIODS, final: FINAL }, { kind: 'TEST_DATA', userId: 'admin-1' });
     expect(opened).toEqual([]);
@@ -102,7 +129,7 @@ describe('GameSideLineEntry', () => {
   it('saves a synced side\'s periods and final in one request and opens two FILLs on its result, one per fact, with the one note, the admin and the moment', async () => {
     const { enter, written, saveSideLine, opened, closed, gameId } = entry();
 
-    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toBe(written);
+    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ matches: written, entry: NOTHING_SETTLED });
 
     expect(saveSideLine).toHaveBeenCalledTimes(1);
     expect(saveSideLine).toHaveBeenCalledWith(EVENT_ID, gameId, SIDE, { periodScores: PERIODS, final: FINAL }, { kind: 'ADMIN', ...ADMIN });
@@ -146,6 +173,25 @@ describe('GameSideLineEntry', () => {
     await expect(enter({ periodScores: PERIODS })).rejects.toThrow(/already holds that set of period scores/);
 
     expect(saveSideLine).not.toHaveBeenCalled();
+  });
+
+  it('asks the settled-slot step about the change each value sent makes to a completed Game, before it writes, and answers what it did with the bracket (#3284)', async () => {
+    const { enter, written, asked, gameId, bracketBefore } = entry({ completed: true, consequence: RESETTLE });
+    const match = expectDefined(bracketBefore.find((each) => each.matchNumber === 1 && each.roundNumber === 1), 'match 1');
+
+    await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ matches: written, entry: RESETTLE });
+
+    expect(asked).toEqual([[sidePeriodScoresChangeOf(match, gameId), sideFinalChangeOf(match, gameId)]]);
+  });
+
+  it('refuses a synced line the settled-slot step refuses (a closed championship year), saving nothing and opening no override', async () => {
+    const refusal = new Error('closed year');
+    const { enter, saveSideLine, opened } = entry({ completed: true, refusal });
+
+    await expect(enter({ final: FINAL })).rejects.toBe(refusal);
+
+    expect(saveSideLine).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
   });
 
   it('refuses a synced line with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED before saving anything', async () => {

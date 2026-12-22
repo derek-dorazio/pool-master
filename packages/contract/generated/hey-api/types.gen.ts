@@ -5745,6 +5745,60 @@ export type ConsequenceContestReachDto = {
 };
 
 /**
+ * What a root admin's entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is.
+ */
+export type AdminEntryConsequenceDto = {
+    /**
+     * The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.
+     */
+    automaticResettle: {
+        /**
+         * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+         */
+        resettles: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+        /**
+         * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+         */
+        standsYearClosed: {
+            /**
+             * How many contests.
+             */
+            contests: number;
+            /**
+             * How many leagues those contests are in.
+             */
+            leagues: number;
+        };
+    } | null;
+    /**
+     * The automatic Re-settle the change left waiting; null where it reached no settled contest.
+     */
+    resettleQueued: {
+        /**
+         * The settled Season slot (SportLeagueSeasonSlotDto.id).
+         */
+        seasonSlotId: string;
+        /**
+         * When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
+         */
+        dueAt: string;
+    } | null;
+};
+
+/**
  * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
  */
 export type SlotStatusMoveConsequenceDto = {
@@ -7091,6 +7145,255 @@ export type SportEventBracketResponse = {
             }>;
         }>;
     }>;
+};
+
+/**
+ * The event's bracket after a side's line was saved, with what the entry did.
+ */
+export type SaveGameSideLineResponse = {
+    /**
+     * Every match of the event in round order, then match-number order within each round; empty until the bracket is loaded.
+     */
+    matches: Array<{
+        id: string;
+        sportEventId: string;
+        /**
+         * The round the match is played in.
+         */
+        roundNumber: number;
+        /**
+         * The slot the match's round is played in: the round's label and whether the match is the final.
+         */
+        slot: {
+            /**
+             * The Season slot (SportLeagueSeasonSlotDto) the round is played in. Rounds that share it, such as a golf tournament's four, are named by number rather than by the slot.
+             */
+            seasonSlotId: string;
+            /**
+             * The slot's proper name ("Super Bowl", "Sweet 16"); null when it is called by its kind's word.
+             */
+            name: string | null;
+            /**
+             * The slot's kind. FINAL is the event's final: never found by round position.
+             */
+            slotKind: 'WEEK' | 'PLAY_IN' | 'ROUND_OF_64' | 'ROUND_OF_32' | 'ROUND_OF_16' | 'QUARTERFINAL' | 'SEMIFINAL' | 'THIRD_PLACE' | 'FINAL' | 'TOURNAMENT';
+            /**
+             * A WEEK slot's week ("Week 14"); null for every other kind.
+             */
+            weekNumber: number | null;
+            /**
+             * What a game of the slot is played in (#2047); null for a game that keeps no score by period, such as a race or a tennis match.
+             */
+            periods: {
+                /**
+                 * What a game of the slot is played in: QUARTER, HALF, PERIOD, INNING or HOLE. Its words come from the display strings.
+                 */
+                unit: 'QUARTER' | 'HALF' | 'PERIOD' | 'INNING' | 'HOLE';
+                /**
+                 * How many periods a game has, overtime aside: 4 quarters, 2 halves, 9 innings, 18 holes. The last period's score is the final score.
+                 */
+                count: number;
+            } | null;
+        };
+        /**
+         * Unique within its round (#2161): the match's place in the round and its display order. Two rounds each have a match 1, so a match is named by roundNumber and matchNumber together.
+         */
+        matchNumber: number;
+        /**
+         * True when neither side is at home: screens then say "vs" rather than "at".
+         */
+        isNeutralSite: boolean;
+        /**
+         * Tip-off or kickoff; null until it is announced.
+         */
+        scheduledDate: string | null;
+        /**
+         * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
+         */
+        status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
+        /**
+         * True once the match is decided (COMPLETED): its score and its winner, or its tie, stand. The server's own fact, so a client never re-derives it from the status.
+         */
+        isFinal: boolean;
+        /**
+         * True while the match is still to be played: scheduled, or postponed to be played later. The server's own `isMatchUnplayed`, so a client never re-derives it from the status.
+         */
+        isUnplayed: boolean;
+        /**
+         * How the match ended; PLAYED for a match without a result. A WALKOVER has no scores.
+         */
+        ending: 'PLAYED' | 'RETIREMENT' | 'WALKOVER' | 'DEFAULT';
+        /**
+         * When the result was last recorded: each COMPLETED result sets it, a correction included. Null in every other status.
+         */
+        completedAt: string | null;
+        /**
+         * Where the winner moves on to; null for the final, and for a match whose winner is placed by seed in a league that reseeds.
+         */
+        advancesTo: {
+            /**
+             * The match the winner moves on to.
+             */
+            matchId: string;
+            /**
+             * The side of that match the winner fills.
+             */
+            sideNumber: number;
+        } | null;
+        /**
+         * The seed group the match is played inside (a region, conference or draw quarter); null where it is in no one group, such as a final. Group a bracket's matches by it. In a reseeded round each team stays in its group.
+         */
+        seedGroupId: string | null;
+        /**
+         * That group's code in the competition (AFC, REGION_1): what a test bracket names it by. Null with `seedGroupId`.
+         */
+        seedGroupCode: string | null;
+        /**
+         * That group's name to show ("AFC", "East"): its name this Season where it takes one, else its own. Null with `seedGroupId`.
+         */
+        seedGroupName: string | null;
+        /**
+         * Side 1 then side 2. The winner is the side whose outcome is WON.
+         */
+        sides: Array<{
+            /**
+             * The side's fixed place in the match: 1 or 2. A synced game has its away team on side 1 and its home team on side 2; where each side played a game is its game side result's homeAway.
+             */
+            sideNumber: number;
+            /**
+             * The field row playing the side; null until it is decided, such as a later round waiting on its feeder match.
+             */
+            sportEventParticipantId: string | null;
+            /**
+             * How a side came out of its match: PENDING until the match is decided, then WON or LOST, or TIED for both sides of a game of a week that ended level (#792).
+             */
+            outcome: 'PENDING' | 'WON' | 'LOST' | 'TIED';
+            /**
+             * The side's score in the match, summed by the server from its games: its game 1 score in a single game, and in a best-of series the games it has won. Null until it has one.
+             */
+            score: number | null;
+            /**
+             * The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2. A pick'em contest scored against the spread reads it.
+             */
+            spread: number | null;
+        }>;
+        /**
+         * The match's games in game-number order: a single game has its game 1 from the moment the match is loaded.
+         */
+        games: Array<{
+            /**
+             * The Game's own id: what a squares contest is played on, and what its board names (#2019).
+             */
+            id: string;
+            /**
+             * 1 for a single game; a best-of series numbers its games in the order they are played.
+             */
+            gameNumber: number;
+            /**
+             * Where a match stands. COMPLETED once its result is in; CANCELLED when it was never played; POSTPONED when it was put off before it began and is still to be played, at its scheduledDate once a new time is set.
+             */
+            status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
+            /**
+             * True once the game is decided (COMPLETED). The server's own fact, so a client never re-derives it from the status.
+             */
+            isFinal: boolean;
+            /**
+             * The game's start; null until it is announced.
+             */
+            scheduledDate: string | null;
+            /**
+             * Each side's result in the game, side 1 first, from the moment the game is loaded: where the side plays it, then its scores once they are in.
+             */
+            sideResults: Array<{
+                /**
+                 * The match side the result is for.
+                 */
+                sideNumber: number;
+                /**
+                 * The side's score in the game, overtime included and a shoot-out never; null until the game starts.
+                 */
+                score: number | null;
+                /**
+                 * Where a side played a game: HOME, AWAY, or NONE at a neutral site. Screens say "at" or "vs" from it.
+                 */
+                homeAway: 'HOME' | 'AWAY' | 'NONE';
+                /**
+                 * The side's kicks scored in the shoot-out that settled a game level after extra time; null when there was none. Not part of the score.
+                 */
+                shootoutScore: number | null;
+                /**
+                 * The side's running score at the end of each period of play entered so far, regulation then overtime, in play order; empty for a sport whose games keep no score by period.
+                 */
+                periodScores: Array<{
+                    /**
+                     * REGULAR for a period of regulation, OVERTIME for one of overtime. A shoot-out is not a period here: it is the side result's shootoutScore.
+                     */
+                    kind: 'REGULAR' | 'OVERTIME' | 'SHOOTOUT';
+                    /**
+                     * 1 for the first period of its kind.
+                     */
+                    periodNumber: number;
+                    /**
+                     * The side's score at the end of the period, earlier periods included, as the scoreboard shows it: summed by the server from each period's own points.
+                     */
+                    score: number;
+                }>;
+            }>;
+        }>;
+    }>;
+    /**
+     * What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override.
+     */
+    entry: {
+        /**
+         * The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+        /**
+         * The automatic Re-settle the change left waiting; null where it reached no settled contest.
+         */
+        resettleQueued: {
+            /**
+             * The settled Season slot (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
+             */
+            dueAt: string;
+        } | null;
+    } | null;
 };
 
 /**
@@ -9547,7 +9850,7 @@ export type ProviderSyncRunDetailDto = {
                 /**
                  * The domain refusal's code behind the warning, worded by error.<CODE>: for a refused games slate, e.g. BRACKET_INVALID. Null when the warning has no refusal behind it.
                  */
-                reasonCode: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH' | 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' | 'ACCOUNT_DELETE_REQUIRES_INACTIVE' | 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_LAST_ROOT_ADMIN' | 'ACCOUNT_STATUS_CHANGED' | 'ACCOUNT_SUSPENDED' | 'ACCOUNT_USERNAME_TAKEN' | 'ACTIVITY_JOB_NOT_FAILED' | 'ACTIVITY_JOB_NOT_FOUND' | 'ACTIVITY_WINDOW_INVALID' | 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' | 'ADMIN_OVERRIDE_NOTE_REQUIRED' | 'ADMIN_OVERRIDE_NOT_FOUND' | 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' | 'ADMIN_OVERRIDE_SAME_AS_FEED' | 'ADMIN_OVERRIDE_YEAR_CLOSED' | 'AUTH_ACCESS_TOKEN_INVALID' | 'AUTH_CSRF_INVALID' | 'AUTH_SESSION_REQUIRED' | 'BAD_REQUEST' | 'BOX_SCORE_GAME_NOT_FOUND' | 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE' | 'BOX_SCORE_TEAM_NOT_IN_GAME' | 'BRACKET_INVALID' | 'BRACKET_MATCH_NOT_FOUND' | 'BRACKET_NOT_RESEEDED' | 'BRACKET_ROUND_ALREADY_PLAYED' | 'BRACKET_ROUND_NOT_FINISHED' | 'BRACKET_SEATS_SET_IN_FUTURE' | 'BRACKET_SEAT_FED_BY_PLAY_IN' | 'BRACKET_SEAT_GROUP_FIXED' | 'BRACKET_SEAT_GROUP_REQUIRED' | 'BRACKET_SEAT_GROUP_SEED_TAKEN' | 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' | 'BRACKET_SEAT_TEAM_TAKEN' | 'BRACKET_SEED_GROUP_UNKNOWN' | 'BUSY_TRY_AGAIN' | 'CHAMPIONSHIP_PROFILE_NOT_FOUND' | 'CHAMPIONSHIP_YEAR_CLOSED' | 'CLIENT_LOG_BATCH_TOO_LARGE' | 'CLIENT_LOG_RATE_LIMITED' | 'CONTEST_ALREADY_RUNNING' | 'CONTEST_BRACKET_SINGLE_EVENT' | 'CONTEST_BUDGET_FIELD_OUT_OF_RANGE' | 'CONTEST_BUDGET_SALARY_CAP_MISMATCH' | 'CONTEST_BUDGET_UNFILLABLE' | 'CONTEST_CLUTCH_CARD_NOT_OFFERED' | 'CONTEST_CLUTCH_CARD_SINGLE_EVENT' | 'CONTEST_CONFIGURATION_INVALID' | 'CONTEST_CONFIGURATION_LOCKED' | 'CONTEST_CONFIGURATION_REQUIRED' | 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS' | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT' | 'CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' | 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND' | 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS' | 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT' | 'CONTEST_COVERAGE_NO_LISTED_SLOT' | 'CONTEST_COVERAGE_SLOT_NOT_CHOSEN' | 'CONTEST_COVERAGE_SLOT_NOT_COVERABLE' | 'CONTEST_DELETE_STATUS_INVALID' | 'CONTEST_DRAW_ALREADY_RUN' | 'CONTEST_DRAW_ENTRIES_CHANGED' | 'CONTEST_DRAW_FIELD_OUT_OF_RANGE' | 'CONTEST_DRAW_FIELD_TOO_SMALL' | 'CONTEST_DRAW_NOT_OPEN' | 'CONTEST_DRAW_NO_ENTRIES' | 'CONTEST_DRAW_SINGLE_EVENT' | 'CONTEST_ENTRY_FIELD_NOT_LOADED' | 'CONTEST_ENTRY_LIMIT_FIXED' | 'CONTEST_ENTRY_LIMIT_REACHED' | 'CONTEST_ENTRY_LOCKED' | 'CONTEST_ENTRY_NAME_DUPLICATE' | 'CONTEST_ENTRY_NOT_FOUND' | 'CONTEST_EVENTS_LEAGUE_MISMATCH' | 'CONTEST_EVENTS_LOCKED' | 'CONTEST_EVENTS_SEASON_MISMATCH' | 'CONTEST_EVENT_ALREADY_STARTED' | 'CONTEST_EVENT_GAME_UNDECIDED' | 'CONTEST_EVENT_HAS_NO_GAMES' | 'CONTEST_EVENT_NOT_A_BRACKET' | 'CONTEST_EVENT_NOT_IN_CONTEST' | 'CONTEST_EVENT_NOT_PRICED' | 'CONTEST_EVENT_REQUIRED' | 'CONTEST_EVENT_SPREAD_MISSING' | 'CONTEST_EXPANSION_BAND_UNAVAILABLE' | 'CONTEST_EXPANSION_CLOSED' | 'CONTEST_EXPANSION_NOT_ABOVE_CAP' | 'CONTEST_FIELD_NOT_DECIDED' | 'CONTEST_FIRST_GAME_STARTED' | 'CONTEST_FORMAT_MISMATCH' | 'CONTEST_FORMAT_NOT_ALLOWED' | 'CONTEST_FULL' | 'CONTEST_LEADERBOARD_PICKS_HIDDEN' | 'CONTEST_LEADERBOARD_SCORING_MISMATCH' | 'CONTEST_NOT_DRAFT' | 'CONTEST_NOT_FOUND' | 'CONTEST_NOT_RANDOM_DRAW' | 'CONTEST_PICKS_NOT_TIERED' | 'CONTEST_RULES_CONTEST_TYPE_MISMATCH' | 'CONTEST_SAME_FORMAT_RUNNING' | 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED' | 'CONTEST_SLOT_NOT_IN_CONTEST' | 'CONTEST_SPREAD_NOT_OFFERED' | 'CONTEST_SQUARES_GAME_INVALID' | 'CONTEST_SQUARES_GAME_REQUIRED' | 'CONTEST_SQUARES_GAME_STARTED' | 'CONTEST_SQUARES_SINGLE_EVENT' | 'CONTEST_TIEBREAKER_NOT_TAKEN' | 'CONTEST_TIEBREAKER_OUT_OF_RANGE' | 'CONTEST_TIER_FIELD_OUT_OF_RANGE' | 'CUP_CROWNED' | 'CUP_CUSTOM_POINTS_INVALID' | 'CUP_NOT_FOUND' | 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' | 'EMAIL_CHANGE_UNDO_LINK_INVALID' | 'EMAIL_CHANGE_UNDO_RATE_LIMITED' | 'EMAIL_EVENT_UNVERIFIED' | 'EMAIL_UNSUBSCRIBE_LINK_INVALID' | 'ENTRY_ACCESS_DENIED' | 'ENTRY_COMPLETE' | 'ENTRY_LINEUP_INCOMPLETE' | 'ENTRY_OVER_BUDGET' | 'EVENT_HAS_CONTESTS' | 'EVENT_NOT_FOUND' | 'EVENT_NOT_LINKED' | 'EVENT_PAGE_NOT_FOUND' | 'EVENT_PARTICIPANT_HAS_PICKS' | 'EVENT_PARTICIPANT_IN_BRACKET' | 'EVENT_PARTICIPANT_NOT_FOUND' | 'EVENT_ROUNDS_FROM_SLOTS' | 'EVENT_SCORING_FAMILY_MISMATCH' | 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS' | 'EVENT_SYNC_KIND_UNAVAILABLE' | 'FIELD_HAS_NO_ORDER' | 'FIELD_ROW_VALUE_FROM_FEED' | 'FST_ERR_VALIDATION' | 'GAME_KICKOFF_FED' | 'GAME_KICKOFF_GAME_NOT_FOUND' | 'GAME_KICKOFF_TEST_EVENT' | 'GAME_NOT_UNDER_WAY' | 'INTERNAL_ERROR' | 'INVALID_CREDENTIALS' | 'INVALID_CURRENT_PASSWORD' | 'INVALID_REFRESH_TOKEN' | 'LEAGUE_ALREADY_ACTIVE' | 'LEAGUE_ALREADY_INACTIVE' | 'LEAGUE_ALREADY_MEMBER' | 'LEAGUE_CODE_CONFLICT' | 'LEAGUE_CODE_RESERVED' | 'LEAGUE_DELETE_CONFIRMATION_MISMATCH' | 'LEAGUE_DELETE_REQUIRES_INACTIVE' | 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' | 'LEAGUE_FEATURE_SWITCHED_OFF' | 'LEAGUE_INACTIVE' | 'LEAGUE_INVITATION_ALREADY_ACCEPTED' | 'LEAGUE_INVITATION_EMAIL_MISMATCH' | 'LEAGUE_INVITATION_EXHAUSTED' | 'LEAGUE_INVITATION_EXPIRED' | 'LEAGUE_INVITATION_NOT_CANCELLABLE' | 'LEAGUE_INVITATION_NOT_FOUND' | 'LEAGUE_INVITATION_NOT_RESENDABLE' | 'LEAGUE_INVITATION_REVOKED' | 'LEAGUE_LAST_COMMISSIONER_REQUIRED' | 'LEAGUE_MEMBERSHIP_INACTIVE' | 'LEAGUE_MEMBERSHIP_REQUIRED' | 'LEAGUE_MEMBER_ALREADY_INACTIVE' | 'LEAGUE_MEMBER_INACTIVE' | 'LEAGUE_MEMBER_NOT_FOUND' | 'LEAGUE_MEMBER_ROLE_UNCHANGED' | 'LEAGUE_NOT_FOUND' | 'LEAGUE_PERMISSION_DENIED' | 'LEAGUE_PLAN_CHANGED' | 'LEAGUE_PLAN_NOT_AVAILABLE' | 'LOCALE_UNKNOWN' | 'MATCH_ALREADY_PLAYED' | 'MATCH_CANCELLED' | 'MATCH_IN_BRACKET' | 'MATCH_PERIOD_INVALID' | 'MATCH_RESULT_INVALID' | 'MATCH_SIDES_NOT_SET' | 'MATCH_SPREAD_LOCKED' | 'MATCH_SPREAD_REQUIRED' | 'PARTICIPANT_FEED_ID_REQUIRED' | 'PARTICIPANT_FEED_ID_TAKEN' | 'PARTICIPANT_IN_USE' | 'PARTICIPANT_NOT_FOUND' | 'PARTICIPANT_NOT_IN_EVENT' | 'PARTICIPANT_NOT_SELECTABLE' | 'PARTICIPANT_UNAVAILABLE' | 'PASSWORD_CONFIRMATION_MISMATCH' | 'PASSWORD_RESET_LINK_INVALID' | 'PASSWORD_RESET_RATE_LIMITED' | 'PAYMENTS_CHECKOUT_UNAVAILABLE' | 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' | 'PICK_FED_SIDE_BY_SEAT' | 'PICK_SEAT_NOT_FED' | 'PLAN_FEATURE_NOT_INCLUDED' | 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED' | 'PLATFORM_PRICING_PROFILE_CODE_TAKEN' | 'PLATFORM_PRICING_PROFILE_INVALID' | 'PLATFORM_PRICING_PROFILE_IN_USE' | 'PLATFORM_PRICING_PROFILE_NAME_TAKEN' | 'PLATFORM_PRICING_PROFILE_NOT_FOUND' | 'PLATFORM_RATING_PROFILE_NOT_FOUND' | 'PLATFORM_SCORING_PROFILE_NOT_FOUND' | 'PLATFORM_TIER_PROFILE_CODE_TAKEN' | 'PLATFORM_TIER_PROFILE_INVALID' | 'PLATFORM_TIER_PROFILE_IN_USE' | 'PLATFORM_TIER_PROFILE_NAME_TAKEN' | 'PLATFORM_TIER_PROFILE_NOT_FOUND' | 'PLAYER_TIER_PROFILE_NOT_BY_RATING' | 'PLAY_IN_DECIDED' | 'PLAY_IN_LINK_CYCLE' | 'PLAY_IN_LINK_LISTED_TWICE' | 'PLAY_IN_LINK_MATCH_NOT_IN_SLOT' | 'PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND' | 'PLAY_IN_LINK_SEAT_TAKEN' | 'PLAY_IN_LINK_SIDE_NOT_OPEN' | 'PLAY_IN_LINK_SLOT_NOT_PLAY_IN' | 'PLAY_IN_LINK_TARGET_INVALID' | 'PLAY_IN_LINK_TARGET_TAKEN' | 'POINTS_PROFILE_NOT_ALLOWED' | 'PREDICTION_CONFIDENCE_INVALID' | 'PREDICTION_ENTRY_ELIMINATED' | 'PREDICTION_GAME_NOT_FOUND' | 'PREDICTION_GAME_NOT_IN_SLATE' | 'PREDICTION_GAME_STARTED' | 'PREDICTION_ONE_PICK_REQUIRED' | 'PREDICTION_SLATE_NOT_SET' | 'PREDICTION_TEAM_ALREADY_USED' | 'PREDICTION_TEAM_NOT_IN_GAME' | 'PREDICTION_TIEBREAKER_MISSING' | 'PREDICTION_WEEK_INCOMPLETE' | 'PRICE_MISSING' | 'PRICING_CONFIG_INVALID' | 'PROFILE_FIRST_SOURCES_DIFFER' | 'PROVIDER_DOCUMENT_EVENT_REQUIRED' | 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' | 'PROVIDER_DOCUMENT_NOT_LOADED' | 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN' | 'PROVIDER_DOCUMENT_SHAPE_VERSION' | 'PROVIDER_DOCUMENT_UNREADABLE' | 'PROVIDER_LEAGUES_NOT_ADDABLE' | 'PROVIDER_LEAGUE_CODE_TAKEN' | 'PROVIDER_LEAGUE_DISABLED' | 'PROVIDER_LEAGUE_NOT_FOUND' | 'PROVIDER_LEAGUE_REFUSED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'PROVIDER_NAMES_ITS_OWN_VALUES' | 'PROVIDER_NOT_CALLED' | 'PROVIDER_NOT_FOUND' | 'PROVIDER_PLAYOFF_SEEDS_NOT_SENT' | 'PROVIDER_REMAP_KINDS_DIFFER' | 'PROVIDER_REMAP_NOT_A_SWITCH' | 'PROVIDER_SEASON_ID_SET' | 'PROVIDER_SEASON_ID_TAKEN' | 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_SWITCH_NOT_READY' | 'PROVIDER_TAKES_NO_DOCUMENTS' | 'PROVIDER_WEBHOOK_SECRET_MISSING' | 'PROVIDER_WEBHOOK_UNVERIFIED' | 'RACE_RESULT_FIELD_INCOMPLETE' | 'RACE_RESULT_POSITIONS_INVALID' | 'RACE_RESULT_ROWS_INVALID' | 'RATE_LIMITED' | 'REASSIGN_TARGET_TIER_NOT_FOUND' | 'ROOT_ADMIN_ACCESS_REQUIRED' | 'ROUND_BEYOND_SCHEDULE' | 'ROUND_NOT_FOUND' | 'ROUND_SCORE_ROWS_UNRESOLVED' | 'ROUND_THRU_BEYOND_HOLES' | 'ROUND_VALUES_REQUIRED' | 'SEARCH_TERM_REQUIRED' | 'SEASON_DATES_INVALID' | 'SEASON_EXISTS' | 'SEASON_NOT_AFTER_LATEST' | 'SEASON_OVERLAPS' | 'SEASON_SLOTS_NOT_ONE_SEASON' | 'SEASON_SLOT_GAME_NOT_IN_FEED' | 'SEASON_SLOT_LOCK_PASSED' | 'SEASON_SLOT_NOT_COMPLETED' | 'SEASON_SLOT_NOT_CURRENT' | 'SEASON_SLOT_NOT_FOUND' | 'SEASON_SLOT_NOT_TEST' | 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' | 'SEASON_SLOT_TAKEN' | 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES' | 'SEASON_SLOT_TAKES_NO_WINDOW' | 'SEASON_SLOT_WINDOW_INVALID' | 'SEASON_SLOT_WINDOW_LOCKED' | 'SEASON_SLOT_WINDOW_OVERLAPS' | 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' | 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' | 'SEASON_TEAM_LISTED_TWICE' | 'SEASON_TEAM_NOT_IN_LEAGUE' | 'SEED_GROUP_LISTED_TWICE' | 'SEED_GROUP_NOT_IN_COMPETITION' | 'SEED_GROUP_NOT_NAMED_PER_SEASON' | 'SELECTION_DEALT_BY_DRAW' | 'SETTINGS_CONFLICT' | 'SETTINGS_GROUP_NOT_FOUND' | 'SETTINGS_INVALID' | 'SETTINGS_KEY_MISMATCH' | 'SIGN_IN_RATE_LIMITED' | 'SIGN_UP_RATE_LIMITED' | 'SLOT_COMPETITION_NOT_IN_SEASON' | 'SLOT_DEFINITION_NOT_FOUND' | 'SLOT_HOLDS_NO_TIER_SET' | 'SLOT_NAME_PATTERN_TAKEN' | 'SPORT_EVENT_BRACKET_LOCKED' | 'SPORT_EVENT_FIELD_NOT_LOADED' | 'SPORT_EVENT_FILTER_REQUIRED' | 'SPORT_EVENT_GAMES_LOCKED' | 'SPORT_EVENT_HAS_NO_SLOT' | 'SPORT_EVENT_NOT_BRACKET' | 'SPORT_EVENT_NOT_DRAFT' | 'SPORT_EVENT_NOT_FOUND' | 'SPORT_EVENT_NOT_READY' | 'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_NOT_TEST_DATA' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' | 'SPORT_EVENT_SEEDS_FROM_SEATS' | 'SPORT_EVENT_SEEDS_LOCKED' | 'SPORT_EVENT_SLOT_NOT_FOUND' | 'SPORT_EVENT_TIERS_LOCKED' | 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING' | 'SPORT_LEAGUE_HAS_NO_SEASON' | 'SPORT_LEAGUE_IN_USE' | 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'SPORT_LEAGUE_SEASON_NOT_FOUND' | 'SPORT_LEAGUE_SEASON_NOT_MAPPED' | 'SPORT_PROVIDER_NOT_FOUND' | 'SQUAD_DELETE_HAS_RESULTS' | 'SQUAD_DELETE_REQUIRES_INACTIVE' | 'SQUAD_ID_REQUIRED' | 'SQUAD_INACTIVE' | 'SQUAD_MEMBERSHIP_CONFLICT' | 'SQUAD_NAME_REQUIRED' | 'SQUAD_NAME_TAKEN' | 'SQUAD_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS' | 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED' | 'SQUAD_OWNER_INVITATION_DUPLICATE' | 'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH' | 'SQUAD_OWNER_INVITATION_EXPIRED' | 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' | 'SQUAD_OWNER_INVITATION_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_NOT_PENDING' | 'SQUAD_OWNER_INVITATION_REVOKED' | 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS' | 'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN' | 'SQUAD_OWNER_REQUIRED' | 'SQUAD_OWNER_RESOLUTION_FAILED' | 'SQUAD_OWNER_SCOPE_FORBIDDEN' | 'SQUARES_ALREADY_DRAWN' | 'SQUARES_BOX_LIMIT_REACHED' | 'SQUARES_BOX_NOT_CLAIMED' | 'SQUARES_BOX_TAKEN' | 'SQUARES_CLAIMING_CLOSED' | 'SQUARES_DRAW_CLOSED' | 'SYNC_FINDING_ACTION_NOT_OFFERED' | 'SYNC_FINDING_NOT_FOUND' | 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE' | 'SYNC_FINDING_STATUS_CHANGED' | 'SYNC_FINDING_WAIVE_NOTE_REQUIRED' | 'SYNC_KIND_NOT_OFFERED' | 'SYNC_PROVIDER_EVENTS_REQUIRED' | 'SYNC_RUN_NOT_FOUND' | 'SYSTEM_EMAIL_NOT_SENT' | 'TEST_DATA_NOT_ALLOWED' | 'TEST_PARTICIPANT_FEED_ID' | 'TEST_PARTICIPANT_NOT_ON_TEST_SLOT' | 'TEST_SERIES_GAME_INVALID' | 'TEST_SLOT_ENDS_BEFORE_START' | 'TEST_SLOT_LABEL_TAKEN' | 'TIEBREAKER_GAME_NOT_ELIGIBLE' | 'TIEBREAKER_GAME_NOT_IN_SLOT' | 'TIEBREAKER_GAME_STARTED' | 'TIER_MISSING' | 'TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS' | 'TIER_SIZE_NOT_FOR_RANGES' | 'TIME_ZONE_UNKNOWN' | 'UNKNOWN_TIER_KEY' | 'USER_NOT_FOUND' | 'USER_READ_FORBIDDEN' | 'USER_WRITE_FORBIDDEN' | null;
+                reasonCode: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH' | 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' | 'ACCOUNT_DELETE_REQUIRES_INACTIVE' | 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_LAST_ROOT_ADMIN' | 'ACCOUNT_STATUS_CHANGED' | 'ACCOUNT_SUSPENDED' | 'ACCOUNT_USERNAME_TAKEN' | 'ACTIVITY_JOB_NOT_FAILED' | 'ACTIVITY_JOB_NOT_FOUND' | 'ACTIVITY_WINDOW_INVALID' | 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED' | 'ADMIN_OVERRIDE_NOTE_REQUIRED' | 'ADMIN_OVERRIDE_NOT_FOUND' | 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' | 'ADMIN_OVERRIDE_SAME_AS_FEED' | 'ADMIN_OVERRIDE_YEAR_CLOSED' | 'AUTH_ACCESS_TOKEN_INVALID' | 'AUTH_CSRF_INVALID' | 'AUTH_SESSION_REQUIRED' | 'BAD_REQUEST' | 'BOX_SCORE_GAME_NOT_FOUND' | 'BOX_SCORE_PLAYER_NOT_IN_LEAGUE' | 'BOX_SCORE_TEAM_NOT_IN_GAME' | 'BRACKET_INVALID' | 'BRACKET_MATCH_NOT_FOUND' | 'BRACKET_NOT_RESEEDED' | 'BRACKET_ROUND_ALREADY_PLAYED' | 'BRACKET_ROUND_NOT_FINISHED' | 'BRACKET_SEATS_SET_IN_FUTURE' | 'BRACKET_SEAT_FED_BY_PLAY_IN' | 'BRACKET_SEAT_GROUP_FIXED' | 'BRACKET_SEAT_GROUP_REQUIRED' | 'BRACKET_SEAT_GROUP_SEED_TAKEN' | 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' | 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' | 'BRACKET_SEAT_TEAM_TAKEN' | 'BRACKET_SEED_GROUP_UNKNOWN' | 'BUSY_TRY_AGAIN' | 'CHAMPIONSHIP_PROFILE_NOT_FOUND' | 'CHAMPIONSHIP_YEAR_CLOSED' | 'CLIENT_LOG_BATCH_TOO_LARGE' | 'CLIENT_LOG_RATE_LIMITED' | 'CONTEST_ALREADY_RUNNING' | 'CONTEST_BRACKET_SINGLE_EVENT' | 'CONTEST_BUDGET_FIELD_OUT_OF_RANGE' | 'CONTEST_BUDGET_SALARY_CAP_MISMATCH' | 'CONTEST_BUDGET_UNFILLABLE' | 'CONTEST_CLUTCH_CARD_NOT_OFFERED' | 'CONTEST_CLUTCH_CARD_SINGLE_EVENT' | 'CONTEST_CONFIGURATION_INVALID' | 'CONTEST_CONFIGURATION_LOCKED' | 'CONTEST_CONFIGURATION_REQUIRED' | 'CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS' | 'CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT' | 'CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED' | 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND' | 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' | 'CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS' | 'CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT' | 'CONTEST_COVERAGE_NO_LISTED_SLOT' | 'CONTEST_COVERAGE_SLOT_NOT_CHOSEN' | 'CONTEST_COVERAGE_SLOT_NOT_COVERABLE' | 'CONTEST_DELETE_STATUS_INVALID' | 'CONTEST_DRAW_ALREADY_RUN' | 'CONTEST_DRAW_ENTRIES_CHANGED' | 'CONTEST_DRAW_FIELD_OUT_OF_RANGE' | 'CONTEST_DRAW_FIELD_TOO_SMALL' | 'CONTEST_DRAW_NOT_OPEN' | 'CONTEST_DRAW_NO_ENTRIES' | 'CONTEST_DRAW_SINGLE_EVENT' | 'CONTEST_ENTRY_FIELD_NOT_LOADED' | 'CONTEST_ENTRY_LIMIT_FIXED' | 'CONTEST_ENTRY_LIMIT_REACHED' | 'CONTEST_ENTRY_LOCKED' | 'CONTEST_ENTRY_NAME_DUPLICATE' | 'CONTEST_ENTRY_NOT_FOUND' | 'CONTEST_EVENTS_LEAGUE_MISMATCH' | 'CONTEST_EVENTS_LOCKED' | 'CONTEST_EVENTS_SEASON_MISMATCH' | 'CONTEST_EVENT_ALREADY_STARTED' | 'CONTEST_EVENT_GAME_UNDECIDED' | 'CONTEST_EVENT_HAS_NO_GAMES' | 'CONTEST_EVENT_NOT_A_BRACKET' | 'CONTEST_EVENT_NOT_IN_CONTEST' | 'CONTEST_EVENT_NOT_PRICED' | 'CONTEST_EVENT_REQUIRED' | 'CONTEST_EVENT_SPREAD_MISSING' | 'CONTEST_EXPANSION_BAND_UNAVAILABLE' | 'CONTEST_EXPANSION_CLOSED' | 'CONTEST_EXPANSION_NOT_ABOVE_CAP' | 'CONTEST_FIELD_NOT_DECIDED' | 'CONTEST_FIRST_GAME_STARTED' | 'CONTEST_FORMAT_MISMATCH' | 'CONTEST_FORMAT_NOT_ALLOWED' | 'CONTEST_FULL' | 'CONTEST_LEADERBOARD_PICKS_HIDDEN' | 'CONTEST_LEADERBOARD_SCORING_MISMATCH' | 'CONTEST_NOT_DRAFT' | 'CONTEST_NOT_FOUND' | 'CONTEST_NOT_RANDOM_DRAW' | 'CONTEST_PICKS_NOT_TIERED' | 'CONTEST_RULES_CONTEST_TYPE_MISMATCH' | 'CONTEST_SAME_FORMAT_RUNNING' | 'CONTEST_SCORING_DEFINITION_NOT_ALLOWED' | 'CONTEST_SLOT_NOT_IN_CONTEST' | 'CONTEST_SPREAD_NOT_OFFERED' | 'CONTEST_SQUARES_GAME_INVALID' | 'CONTEST_SQUARES_GAME_REQUIRED' | 'CONTEST_SQUARES_GAME_STARTED' | 'CONTEST_SQUARES_SINGLE_EVENT' | 'CONTEST_TIEBREAKER_NOT_TAKEN' | 'CONTEST_TIEBREAKER_OUT_OF_RANGE' | 'CONTEST_TIER_FIELD_OUT_OF_RANGE' | 'CUP_CROWNED' | 'CUP_CUSTOM_POINTS_INVALID' | 'CUP_NOT_FOUND' | 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' | 'EMAIL_CHANGE_UNDO_LINK_INVALID' | 'EMAIL_CHANGE_UNDO_RATE_LIMITED' | 'EMAIL_EVENT_UNVERIFIED' | 'EMAIL_UNSUBSCRIBE_LINK_INVALID' | 'ENTRY_ACCESS_DENIED' | 'ENTRY_COMPLETE' | 'ENTRY_LINEUP_INCOMPLETE' | 'ENTRY_OVER_BUDGET' | 'EVENT_HAS_CONTESTS' | 'EVENT_NOT_FOUND' | 'EVENT_NOT_LINKED' | 'EVENT_PAGE_NOT_FOUND' | 'EVENT_PARTICIPANT_HAS_PICKS' | 'EVENT_PARTICIPANT_IN_BRACKET' | 'EVENT_PARTICIPANT_NOT_FOUND' | 'EVENT_ROUNDS_FROM_SLOTS' | 'EVENT_SCORING_FAMILY_MISMATCH' | 'EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS' | 'EVENT_SYNC_KIND_UNAVAILABLE' | 'FIELD_HAS_NO_ORDER' | 'FIELD_ROW_VALUE_FROM_FEED' | 'FST_ERR_VALIDATION' | 'GAME_KICKOFF_FED' | 'GAME_KICKOFF_GAME_NOT_FOUND' | 'GAME_KICKOFF_TEST_EVENT' | 'GAME_NOT_UNDER_WAY' | 'INTERNAL_ERROR' | 'INVALID_CREDENTIALS' | 'INVALID_CURRENT_PASSWORD' | 'INVALID_REFRESH_TOKEN' | 'LEAGUE_ALREADY_ACTIVE' | 'LEAGUE_ALREADY_INACTIVE' | 'LEAGUE_ALREADY_MEMBER' | 'LEAGUE_CODE_CONFLICT' | 'LEAGUE_CODE_RESERVED' | 'LEAGUE_DELETE_CONFIRMATION_MISMATCH' | 'LEAGUE_DELETE_REQUIRES_INACTIVE' | 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' | 'LEAGUE_FEATURE_SWITCHED_OFF' | 'LEAGUE_INACTIVE' | 'LEAGUE_INVITATION_ALREADY_ACCEPTED' | 'LEAGUE_INVITATION_EMAIL_MISMATCH' | 'LEAGUE_INVITATION_EXHAUSTED' | 'LEAGUE_INVITATION_EXPIRED' | 'LEAGUE_INVITATION_NOT_CANCELLABLE' | 'LEAGUE_INVITATION_NOT_FOUND' | 'LEAGUE_INVITATION_NOT_RESENDABLE' | 'LEAGUE_INVITATION_REVOKED' | 'LEAGUE_LAST_COMMISSIONER_REQUIRED' | 'LEAGUE_MEMBERSHIP_INACTIVE' | 'LEAGUE_MEMBERSHIP_REQUIRED' | 'LEAGUE_MEMBER_ALREADY_INACTIVE' | 'LEAGUE_MEMBER_INACTIVE' | 'LEAGUE_MEMBER_NOT_FOUND' | 'LEAGUE_MEMBER_ROLE_UNCHANGED' | 'LEAGUE_NOT_FOUND' | 'LEAGUE_PERMISSION_DENIED' | 'LEAGUE_PLAN_CHANGED' | 'LEAGUE_PLAN_NOT_AVAILABLE' | 'LOCALE_UNKNOWN' | 'MATCH_ALREADY_PLAYED' | 'MATCH_CANCELLED' | 'MATCH_IN_BRACKET' | 'MATCH_PERIOD_INVALID' | 'MATCH_RESULT_INVALID' | 'MATCH_SIDES_NOT_SET' | 'MATCH_SPREAD_LOCKED' | 'MATCH_SPREAD_REQUIRED' | 'PARTICIPANT_FEED_ID_REQUIRED' | 'PARTICIPANT_FEED_ID_TAKEN' | 'PARTICIPANT_IN_USE' | 'PARTICIPANT_NOT_FOUND' | 'PARTICIPANT_NOT_IN_EVENT' | 'PARTICIPANT_NOT_SELECTABLE' | 'PARTICIPANT_UNAVAILABLE' | 'PASSWORD_CONFIRMATION_MISMATCH' | 'PASSWORD_RESET_LINK_INVALID' | 'PASSWORD_RESET_RATE_LIMITED' | 'PAYMENTS_CHECKOUT_UNAVAILABLE' | 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' | 'PICK_FED_SIDE_BY_SEAT' | 'PICK_SEAT_NOT_FED' | 'PLAN_FEATURE_NOT_INCLUDED' | 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED' | 'PLATFORM_PRICING_PROFILE_CODE_TAKEN' | 'PLATFORM_PRICING_PROFILE_INVALID' | 'PLATFORM_PRICING_PROFILE_IN_USE' | 'PLATFORM_PRICING_PROFILE_NAME_TAKEN' | 'PLATFORM_PRICING_PROFILE_NOT_FOUND' | 'PLATFORM_RATING_PROFILE_NOT_FOUND' | 'PLATFORM_SCORING_PROFILE_NOT_FOUND' | 'PLATFORM_TIER_PROFILE_CODE_TAKEN' | 'PLATFORM_TIER_PROFILE_INVALID' | 'PLATFORM_TIER_PROFILE_IN_USE' | 'PLATFORM_TIER_PROFILE_NAME_TAKEN' | 'PLATFORM_TIER_PROFILE_NOT_FOUND' | 'PLAYER_TIER_PROFILE_NOT_BY_RATING' | 'PLAY_IN_DECIDED' | 'PLAY_IN_LINK_CYCLE' | 'PLAY_IN_LINK_LISTED_TWICE' | 'PLAY_IN_LINK_MATCH_NOT_IN_SLOT' | 'PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND' | 'PLAY_IN_LINK_SEAT_TAKEN' | 'PLAY_IN_LINK_SIDE_NOT_OPEN' | 'PLAY_IN_LINK_SLOT_NOT_PLAY_IN' | 'PLAY_IN_LINK_TARGET_INVALID' | 'PLAY_IN_LINK_TARGET_TAKEN' | 'POINTS_PROFILE_NOT_ALLOWED' | 'PREDICTION_CONFIDENCE_INVALID' | 'PREDICTION_ENTRY_ELIMINATED' | 'PREDICTION_GAME_NOT_FOUND' | 'PREDICTION_GAME_NOT_IN_SLATE' | 'PREDICTION_GAME_STARTED' | 'PREDICTION_ONE_PICK_REQUIRED' | 'PREDICTION_SLATE_NOT_SET' | 'PREDICTION_TEAM_ALREADY_USED' | 'PREDICTION_TEAM_NOT_IN_GAME' | 'PREDICTION_TIEBREAKER_MISSING' | 'PREDICTION_WEEK_INCOMPLETE' | 'PRICE_MISSING' | 'PRICING_CONFIG_INVALID' | 'PROFILE_FIRST_SOURCES_DIFFER' | 'PROVIDER_DOCUMENT_EVENT_REQUIRED' | 'PROVIDER_DOCUMENT_IS_THE_SAMPLE' | 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' | 'PROVIDER_DOCUMENT_NOT_LOADED' | 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' | 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN' | 'PROVIDER_DOCUMENT_SHAPE_VERSION' | 'PROVIDER_DOCUMENT_UNREADABLE' | 'PROVIDER_LEAGUES_NOT_ADDABLE' | 'PROVIDER_LEAGUE_CODE_TAKEN' | 'PROVIDER_LEAGUE_DISABLED' | 'PROVIDER_LEAGUE_NOT_FOUND' | 'PROVIDER_LEAGUE_REFUSED' | 'PROVIDER_LEAGUE_UNKNOWN' | 'PROVIDER_NAMES_ITS_OWN_VALUES' | 'PROVIDER_NOT_CALLED' | 'PROVIDER_NOT_FOUND' | 'PROVIDER_PLAYOFF_SEEDS_NOT_SENT' | 'PROVIDER_REMAP_KINDS_DIFFER' | 'PROVIDER_REMAP_NOT_A_SWITCH' | 'PROVIDER_SEASON_ID_SET' | 'PROVIDER_SEASON_ID_TAKEN' | 'PROVIDER_SPORT_MISMATCH' | 'PROVIDER_SWITCH_NOT_READY' | 'PROVIDER_TAKES_NO_DOCUMENTS' | 'PROVIDER_WEBHOOK_SECRET_MISSING' | 'PROVIDER_WEBHOOK_UNVERIFIED' | 'RACE_RESULT_FIELD_INCOMPLETE' | 'RACE_RESULT_POSITIONS_INVALID' | 'RACE_RESULT_ROWS_INVALID' | 'RATE_LIMITED' | 'REASSIGN_TARGET_TIER_NOT_FOUND' | 'ROOT_ADMIN_ACCESS_REQUIRED' | 'ROUND_BEYOND_SCHEDULE' | 'ROUND_NOT_FOUND' | 'ROUND_SCORE_ROWS_UNRESOLVED' | 'ROUND_THRU_BEYOND_HOLES' | 'ROUND_VALUES_REQUIRED' | 'ROUND_VALUE_FEED_ONLY' | 'SEARCH_TERM_REQUIRED' | 'SEASON_DATES_INVALID' | 'SEASON_EXISTS' | 'SEASON_NOT_AFTER_LATEST' | 'SEASON_OVERLAPS' | 'SEASON_SLOTS_NOT_ONE_SEASON' | 'SEASON_SLOT_GAME_NOT_IN_FEED' | 'SEASON_SLOT_LOCK_PASSED' | 'SEASON_SLOT_NOT_COMPLETED' | 'SEASON_SLOT_NOT_CURRENT' | 'SEASON_SLOT_NOT_FOUND' | 'SEASON_SLOT_NOT_TEST' | 'SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED' | 'SEASON_SLOT_TAKEN' | 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES' | 'SEASON_SLOT_TAKES_NO_WINDOW' | 'SEASON_SLOT_WINDOW_INVALID' | 'SEASON_SLOT_WINDOW_LOCKED' | 'SEASON_SLOT_WINDOW_OVERLAPS' | 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' | 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' | 'SEASON_TEAM_LISTED_TWICE' | 'SEASON_TEAM_NOT_IN_LEAGUE' | 'SEED_GROUP_LISTED_TWICE' | 'SEED_GROUP_NOT_IN_COMPETITION' | 'SEED_GROUP_NOT_NAMED_PER_SEASON' | 'SELECTION_DEALT_BY_DRAW' | 'SETTINGS_CONFLICT' | 'SETTINGS_GROUP_NOT_FOUND' | 'SETTINGS_INVALID' | 'SETTINGS_KEY_MISMATCH' | 'SIGN_IN_RATE_LIMITED' | 'SIGN_UP_RATE_LIMITED' | 'SLOT_COMPETITION_NOT_IN_SEASON' | 'SLOT_DEFINITION_NOT_FOUND' | 'SLOT_HOLDS_NO_TIER_SET' | 'SLOT_NAME_PATTERN_TAKEN' | 'SPORT_EVENT_BRACKET_LOCKED' | 'SPORT_EVENT_FIELD_NOT_LOADED' | 'SPORT_EVENT_FILTER_REQUIRED' | 'SPORT_EVENT_GAMES_LOCKED' | 'SPORT_EVENT_HAS_NO_SLOT' | 'SPORT_EVENT_NOT_BRACKET' | 'SPORT_EVENT_NOT_DRAFT' | 'SPORT_EVENT_NOT_FOUND' | 'SPORT_EVENT_NOT_READY' | 'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_NOT_TEST_DATA' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' | 'SPORT_EVENT_SEEDS_FROM_SEATS' | 'SPORT_EVENT_SEEDS_LOCKED' | 'SPORT_EVENT_SLOT_NOT_FOUND' | 'SPORT_EVENT_TIERS_LOCKED' | 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING' | 'SPORT_LEAGUE_HAS_NO_SEASON' | 'SPORT_LEAGUE_IN_USE' | 'SPORT_LEAGUE_NOT_FOUND' | 'SPORT_LEAGUE_NOT_SYNCED' | 'SPORT_LEAGUE_SEASON_NOT_FOUND' | 'SPORT_LEAGUE_SEASON_NOT_MAPPED' | 'SPORT_PROVIDER_NOT_FOUND' | 'SQUAD_DELETE_HAS_RESULTS' | 'SQUAD_DELETE_REQUIRES_INACTIVE' | 'SQUAD_ID_REQUIRED' | 'SQUAD_INACTIVE' | 'SQUAD_MEMBERSHIP_CONFLICT' | 'SQUAD_NAME_REQUIRED' | 'SQUAD_NAME_TAKEN' | 'SQUAD_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS' | 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED' | 'SQUAD_OWNER_INVITATION_DUPLICATE' | 'SQUAD_OWNER_INVITATION_EMAIL_MISMATCH' | 'SQUAD_OWNER_INVITATION_EXPIRED' | 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' | 'SQUAD_OWNER_INVITATION_NOT_FOUND' | 'SQUAD_OWNER_INVITATION_NOT_PENDING' | 'SQUAD_OWNER_INVITATION_REVOKED' | 'SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS' | 'SQUAD_OWNER_REPLACE_SELF_FORBIDDEN' | 'SQUAD_OWNER_REQUIRED' | 'SQUAD_OWNER_RESOLUTION_FAILED' | 'SQUAD_OWNER_SCOPE_FORBIDDEN' | 'SQUARES_ALREADY_DRAWN' | 'SQUARES_BOX_LIMIT_REACHED' | 'SQUARES_BOX_NOT_CLAIMED' | 'SQUARES_BOX_TAKEN' | 'SQUARES_CLAIMING_CLOSED' | 'SQUARES_DRAW_CLOSED' | 'SYNC_FINDING_ACTION_NOT_OFFERED' | 'SYNC_FINDING_NOT_FOUND' | 'SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE' | 'SYNC_FINDING_STATUS_CHANGED' | 'SYNC_FINDING_WAIVE_NOTE_REQUIRED' | 'SYNC_KIND_NOT_OFFERED' | 'SYNC_PROVIDER_EVENTS_REQUIRED' | 'SYNC_RUN_NOT_FOUND' | 'SYSTEM_EMAIL_NOT_SENT' | 'TEST_DATA_NOT_ALLOWED' | 'TEST_PARTICIPANT_FEED_ID' | 'TEST_PARTICIPANT_NOT_ON_TEST_SLOT' | 'TEST_SERIES_GAME_INVALID' | 'TEST_SLOT_ENDS_BEFORE_START' | 'TEST_SLOT_LABEL_TAKEN' | 'TIEBREAKER_GAME_NOT_ELIGIBLE' | 'TIEBREAKER_GAME_NOT_IN_SLOT' | 'TIEBREAKER_GAME_STARTED' | 'TIER_MISSING' | 'TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS' | 'TIER_SIZE_NOT_FOR_RANGES' | 'TIME_ZONE_UNKNOWN' | 'UNKNOWN_TIER_KEY' | 'USER_NOT_FOUND' | 'USER_READ_FORBIDDEN' | 'USER_WRITE_FORBIDDEN' | null;
                 /**
                  * Audit text as the run recorded it, for investigation only; never shown as the warning's wording.
                  */
@@ -21893,6 +22196,270 @@ export type SportEventParticipantResponse = {
          */
         updatedAt: string;
     };
+};
+
+/**
+ * The golfer's field row after a root admin's round was saved, with what the entry did.
+ */
+export type GolfRoundEntryResponse = {
+    /**
+     * A participant on an event's field, with everything the event records about them.
+     */
+    participant: {
+        /**
+         * Field row identifier.
+         */
+        id: string;
+        sportEventId: string;
+        participantId: string;
+        /**
+         * The field row's place in its event (#2184): ACTIVE while it competes; WITHDRAWN, ELIMINATED (a missed cut or a knock-out) or DISQUALIFIED once it is out.
+         */
+        status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
+        /**
+         * The participant's rank coming into this event — seeded from the provider's ranking (a world ranking, say), then editable. Not their place in the event: that is `standing.position`.
+         */
+        ranking: number | null;
+        oddsToWin: number | null;
+        seedNumber: number | null;
+        /**
+         * The canonical participant.
+         */
+        participant: {
+            /**
+             * Participant identifier.
+             */
+            id: string;
+            /**
+             * The one sport league the participant competes in; the sport is the league's.
+             */
+            sportLeagueId: string;
+            /**
+             * Current rank in the sport league; 1 is best. Null when unranked.
+             */
+            ranking: number | null;
+            /**
+             * Primary participant display name.
+             */
+            name: string;
+            /**
+             * Whether the participant is an individual or team.
+             */
+            participantType: 'INDIVIDUAL' | 'TEAM';
+            /**
+             * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
+             */
+            externalId?: string;
+            /**
+             * First name when the participant is a person.
+             */
+            firstName?: string;
+            /**
+             * Last name when the participant is a person.
+             */
+            lastName?: string;
+            /**
+             * Short-form display name for compact UI surfaces.
+             */
+            shortName?: string;
+            /**
+             * Participant nationality or country code when known.
+             */
+            nationality?: string;
+            /**
+             * A team's abbreviation as its feed sends it (KC); null for a player and for a team its feed gives none. A player's team and position are their roster row's.
+             */
+            abbreviation?: string | null;
+            /**
+             * Current participant lifecycle or availability status.
+             */
+            status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
+            /**
+             * Deprecated (#2040): always empty. Optional since #3137 and removed by #3212 once #3137 has deployed (a stored leaderboard carries it). A participant's feed ids are its provider mappings.
+             */
+            externalIds?: {
+                [key: string]: string;
+            };
+            /**
+             * When the participant record was created.
+             */
+            createdAt: string;
+            /**
+             * When the participant record was last updated.
+             */
+            updatedAt: string;
+        };
+        /**
+         * Null until a tier or price is set.
+         */
+        valuation: {
+            id: string;
+            /**
+             * The tier the participant is placed in; null when untiered.
+             */
+            sportEventTierId: string | null;
+            /**
+             * Order within the tier.
+             */
+            tierOrderIndex: number | null;
+            tierAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+            /**
+             * Price in a budget contest; null when unpriced.
+             */
+            price: number | null;
+            priceAssignedSource: 'AUTO_ODDS' | 'AUTO_SEED' | 'AUTO_RANKING' | 'AUTO_RATING' | 'MANUAL' | null;
+        } | null;
+        /**
+         * Null until the participant has a scored round, or a race result.
+         */
+        standing: {
+            id: string;
+            /**
+             * The participant's place within this event as it stands — its leaderboard position, direction-free: 1 is best in every sport. Not their rank coming in: that is the field row's `ranking`.
+             */
+            position: number | null;
+            /**
+             * Position as shown, e.g. "T3".
+             */
+            displayPosition: string | null;
+            /**
+             * ELIMINATED covers a missed cut; golf surfaces show it as "Cut".
+             */
+            status: 'ACTIVE' | 'IN_PROGRESS' | 'COMPLETE' | 'WITHDRAWN' | 'ELIMINATED';
+            /**
+             * ISO 8601 datetime string.
+             */
+            asOf: string | null;
+            /**
+             * The highest round the participant has a score in, read off its rounds; null before it has one, and for a participant scored by match or by finish.
+             */
+            currentRound: number | null;
+            /**
+             * Present for a golf event with scores; null otherwise.
+             */
+            golf: {
+                eventScoreToPar: number;
+                eventStrokes: number;
+            } | null;
+        } | null;
+        /**
+         * By round number.
+         */
+        rounds: Array<{
+            id: string;
+            sportEventRoundId: string;
+            roundNumber: number;
+            /**
+             * How the participant's part in the round ended, as the round's Game records it; null while they are still playing it. A missed cut is not a round status: it is the standing's ELIMINATED.
+             */
+            status: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START' | null;
+            /**
+             * How many of the round's periods the participant has completed (holes, in golf), as the feed reports it; null when it reports none.
+             */
+            periodsCompleted: number | null;
+            /**
+             * ISO 8601 datetime string.
+             */
+            completedAt: string | null;
+            /**
+             * Present once a golf round is scored.
+             */
+            golf: {
+                strokes: number;
+                scoreToPar: number;
+                /**
+                 * The round as golf's to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut).
+                 */
+                scoreText: string;
+            } | null;
+        }>;
+        /**
+         * Present once a race result is entered for a finish-position event (a horse race); null otherwise.
+         */
+        race: {
+            /**
+             * Finishing place, 1 for the winner; runners in a dead heat share a place. Set only when resultStatus is FINISHED; null until entered.
+             */
+            finishPosition: number | null;
+            /**
+             * Post position (or grid slot, or starting spot); null when not entered.
+             */
+            startPosition: number | null;
+            /**
+             * How the race ended for this runner. Every status but FINISHED scores the contest's "did not finish" points.
+             */
+            resultStatus: 'FINISHED' | 'DID_NOT_FINISH' | 'DISQUALIFIED' | 'DID_NOT_START';
+            /**
+             * Whether the race's result is official. Contest scoring counts a result only once it is.
+             */
+            isOfficial: boolean;
+        } | null;
+        /**
+         * Whether the participant is affiliated with the event's sport league; false flags an invite from elsewhere. (Admin-only: operational detail no member surface reads.)
+         */
+        affiliatedWithSportLeague: boolean;
+        /**
+         * ISO 8601 datetime string.
+         */
+        createdAt: string;
+        /**
+         * ISO 8601 datetime string.
+         */
+        updatedAt: string;
+    };
+    /**
+     * What the entry did to a settled slot on a synced event; null on a test event, whose round opens no override.
+     */
+    entry: {
+        /**
+         * The automatic Re-settle the change is followed by, where it changed a result its slot has settled contests on; null where it reached none.
+         */
+        automaticResettle: {
+            /**
+             * The settled Season slot the change is in (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * The contests settled again from the results stored now: every one covering the slot past draft (only its completed squares contests while the slot is still in play) whose league has not closed the championship year. Each one whose results change has its standings, totals and finishes rewritten, and its league's commissioners are told "Results corrected".
+             */
+            resettles: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+            /**
+             * The contests covering the slot whose league has closed the championship year: their results stand, and Re-settle skips them.
+             */
+            standsYearClosed: {
+                /**
+                 * How many contests.
+                 */
+                contests: number;
+                /**
+                 * How many leagues those contests are in.
+                 */
+                leagues: number;
+            };
+        } | null;
+        /**
+         * The automatic Re-settle the change left waiting; null where it reached no settled contest.
+         */
+        resettleQueued: {
+            /**
+             * The settled Season slot (SportLeagueSeasonSlotDto.id).
+             */
+            seasonSlotId: string;
+            /**
+             * When the Re-settle is due: the end of the correction's quiet window after the change, or the time of the Re-settle already waiting that it joined.
+             */
+            dueAt: string;
+        } | null;
+    } | null;
 };
 
 /**
@@ -39366,7 +39933,7 @@ export type UpdateGolfRoundScoreRequest = {
      */
     missedCut?: boolean;
     /**
-     * Null clears it.
+     * Kept for a test event's admin path: a round's completion time is its Game's, stamped when its last golfer finished, so it changes nothing that is stored. On a synced event it and `missedCut` come from the feed, and sending either is refused with 422 ROUND_VALUE_FEED_ONLY.
      */
     completedAt?: string | null;
     /**
@@ -59516,9 +60083,9 @@ export type UpdateEventParticipantGolfRoundScoreError = UpdateEventParticipantGo
 
 export type UpdateEventParticipantGolfRoundScoreResponses = {
     /**
-     * One field row.
+     * The golfer's field row after a root admin's round was saved, with what the entry did.
      */
-    200: SportEventParticipantResponse;
+    200: GolfRoundEntryResponse;
 };
 
 export type UpdateEventParticipantGolfRoundScoreResponse = UpdateEventParticipantGolfRoundScoreResponses[keyof UpdateEventParticipantGolfRoundScoreResponses];
@@ -60694,12 +61261,12 @@ export type SaveGameSideLineError = SaveGameSideLineErrors[keyof SaveGameSideLin
 
 export type SaveGameSideLineResponses = {
     /**
-     * An event's bracket.
+     * The event's bracket after a side's line was saved, with what the entry did.
      */
-    200: SportEventBracketResponse;
+    200: SaveGameSideLineResponse;
 };
 
-export type SaveGameSideLineResponse = SaveGameSideLineResponses[keyof SaveGameSideLineResponses];
+export type SaveGameSideLineResponse2 = SaveGameSideLineResponses[keyof SaveGameSideLineResponses];
 
 export type EnterGameKickoffData = {
     body: EnterGameKickoffRequest;

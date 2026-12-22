@@ -167,11 +167,14 @@ export interface StrokePlayResultServiceDeps {
 interface RoundWrite {
   sportEventParticipantId: string;
   round: SportEventRound;
-  strokes: number;
-  scoreToPar: number;
+  /** The golfer's strokes and to par; null only for a round a root admin cleared, which the golfer has not played. */
+  strokes: number | null;
+  scoreToPar: number | null;
   thru: number | null;
   status: GolfRoundStatus;
-  missedCut: boolean;
+  /** Whether the golfer missed the cut; null keeps what their standing holds (an admin's round that says nothing of the cut). */
+  missedCut: boolean | null;
+  /** When the golfer finished the round, as sent; null for none sent, which keeps the round's Game's stored completion. */
   completedAt: Date | null;
   /** The golfer's place as the feed states it (#2352); none from admin scores or a feed that states none. */
   place?: { position: number; tied: boolean };
@@ -361,7 +364,7 @@ export class StrokePlayResultService {
     for (const { write, side } of changed) {
       merged.set(roundKey(write.sportEventParticipantId, write.round.roundNumber), { ...side, roundNumber: write.round.roundNumber });
     }
-    const games = gameWritesOf(changed.map((plan) => plan.write), [...merged.values()], asOf);
+    const games = gameWritesOf(changed.map((plan) => plan.write), [...merged.values()], stored, asOf);
 
     const standingWrites = standingWritesOf(writes, [...merged.values()], standings, asOf);
     const standingByEntry = new Map(standings.map((standing) => [standing.sportEventParticipantId, standing]));
@@ -563,7 +566,8 @@ export class StrokePlayResultService {
       scoreToPar,
       thru,
       status: patch.status !== undefined ? patch.status : before?.status ?? null,
-      missedCut: patch.missedCut ?? false,
+      // Left out, the golfer's cut and the round's finish keep what is stored.
+      missedCut: patch.missedCut ?? null,
       completedAt: patch.completedAt ? new Date(patch.completedAt) : null,
     }], { hand: { source, at: this.deps.now() } });
     await this.deps.derivations.afterWrite([sportEventId], wrote);
@@ -572,24 +576,27 @@ export class StrokePlayResultService {
   /**
    * A root admin's round for one golfer, where an override of it is (#3284): the side of the round's
    * FIELD Game, written whole through the same write as every round, in the admin's name. What
-   * the admin's entry and an override's actions write. 404 EVENT_PARTICIPANT_NOT_FOUND for a side
-   * the Game does not have.
+   * the admin's entry and an override's actions write. A null round clears it (the removal of a
+   * fill, the golfer having had no round): the side keeps its row, which the override is keyed by,
+   * with no strokes, to par, holes or status, and a round with no strokes is one the golfer has not
+   * played. 404 EVENT_PARTICIPANT_NOT_FOUND for a side the Game does not have.
    */
-  async correctRound(sportEventId: string, at: { gameId: string; sideNumber: number }, round: StrokePlayRound, source: HandSource, when: Date): Promise<void> {
+  async correctRound(sportEventId: string, at: { gameId: string; sideNumber: number }, round: StrokePlayRound | null, source: HandSource, when: Date): Promise<void> {
     const result = (await this.deps.fieldGames.findResultsOfGames([at.gameId])).find((each) => each.sideNumber === at.sideNumber);
     if (result === undefined) {
       throw new StrokePlayResultError(`FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
     }
     const eventRound = await this.requireRound(sportEventId, result.roundNumber);
-    requireThruWithinRound(eventRound, round.thru);
+    requireThruWithinRound(eventRound, round?.thru ?? null);
     const { wrote } = await this.writeRounds(sportEventId, [{
       sportEventParticipantId: result.sportEventParticipantId,
       round: eventRound,
-      strokes: round.strokes,
-      scoreToPar: round.scoreToPar,
-      thru: round.thru,
-      status: round.status,
-      missedCut: false,
+      strokes: round?.strokes ?? null,
+      scoreToPar: round?.scoreToPar ?? null,
+      thru: round?.thru ?? null,
+      status: round?.status ?? null,
+      // The round's fact holds neither: the golfer's cut and the round's finish keep what is stored.
+      missedCut: null,
       completedAt: null,
     }], { hand: { source, at: when } });
     await this.deps.derivations.afterWrite([sportEventId], wrote);
@@ -655,17 +662,21 @@ function roundValuesOf(result: FieldSideResult): GolfRoundValues {
   return { strokes: result.score, scoreToPar: result.scoreToPar ?? 0, thru: result.periodsCompleted, status: result.status };
 }
 
-/** Each round the write changes: its Game is COMPLETED once every golfer in it has finished, at the latest finish sent. */
-function gameWritesOf(changed: readonly RoundWrite[], merged: ReadonlyArray<FieldSideWrite & { roundNumber: number }>, asOf: Date): FieldGameWrite[] {
+/** Each round the write changes: its Game is COMPLETED once every golfer in it has finished, at the latest finish sent, else when it was completed already. */
+function gameWritesOf(changed: readonly RoundWrite[], merged: ReadonlyArray<FieldSideWrite & { roundNumber: number }>, stored: readonly FieldSideResult[], asOf: Date): FieldGameWrite[] {
   const roundNumbers = [...new Set(changed.map((write) => write.round.roundNumber))];
   return roundNumbers.map((roundNumber) => {
     const inRound = changed.filter((write) => write.round.roundNumber === roundNumber);
-    const finished = merged.filter((result) => result.roundNumber === roundNumber).every((result) => result.status !== null);
+    // A side with no strokes is a round its golfer has not played (one a root admin cleared): it does not hold the round open.
+    const played = merged.filter((result) => result.roundNumber === roundNumber && result.score !== null);
+    const finished = played.length > 0 && played.every((result) => result.status !== null);
     const lastFinish = inRound.reduce<Date | null>((last, write) => (write.completedAt !== null && (last === null || write.completedAt > last) ? write.completedAt : last), null);
     return {
       roundNumber,
       status: finished ? MatchStatus.COMPLETED : MatchStatus.IN_PROGRESS,
-      completedAt: finished ? lastFinish ?? asOf : null,
+      // A finished round without a finish sent keeps the completion its Game has: a correction of a
+      // golfer's strokes does not move when the round ended.
+      completedAt: finished ? lastFinish ?? stored.find((result) => result.roundNumber === roundNumber)?.gameCompletedAt ?? asOf : null,
       sides: inRound.map(sideWriteOf),
     };
   });
@@ -689,7 +700,8 @@ function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<F
   const named = new Set(writes.map((write) => write.sportEventParticipantId));
   const byEntry = new Map<string, FieldStandingWrite>(standings.map((standing) => [standing.sportEventParticipantId, { ...standing, asOf: standing.asOf ?? asOf }]));
   for (const entryId of named) {
-    const rounds = merged.filter((result) => result.sportEventParticipantId === entryId);
+    // The rounds the golfer has played: a cleared one, with no strokes, is none of them.
+    const rounds = merged.filter((result) => result.sportEventParticipantId === entryId && result.score !== null);
     const latestRound = latestParticipantRound(rounds, (result) => result);
     const latestWrite = writes.find((write) => write.sportEventParticipantId === entryId && write.round.roundNumber === latestRound?.roundNumber);
     const before = byEntry.get(entryId);
@@ -697,7 +709,7 @@ function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<F
       sportEventParticipantId: entryId,
       position: before?.position ?? null,
       displayPosition: before?.displayPosition ?? null,
-      status: latestWrite ? standingStatusOf(latestWrite) : before?.status ?? ParticipantStandingStatus.IN_PROGRESS,
+      status: latestWrite ? standingStatusOf(latestWrite, before?.status ?? null) : before?.status ?? ParticipantStandingStatus.IN_PROGRESS,
       asOf,
       total: rounds.reduce((sum, result) => sum + (result.score ?? 0), 0),
       scoreToPar: rounds.reduce((sum, result) => sum + (result.scoreToPar ?? 0), 0),
@@ -724,9 +736,12 @@ function standingWritesOf(writes: readonly RoundWrite[], merged: ReadonlyArray<F
   return sorted.map((standing, index) => ({ ...standing, ...ranks[index] }));
 }
 
-/** A golfer's standing after the round the write names last: cut, withdrawn, done, or still playing. */
-function standingStatusOf(write: Pick<RoundWrite, 'status' | 'missedCut'>): ParticipantStandingStatus {
-  if (write.missedCut) {
+/**
+ * A golfer's standing after the round the write names last: cut, withdrawn, done, or still playing.
+ * A write that says nothing of the cut (an admin's round) keeps a cut the standing holds.
+ */
+function standingStatusOf(write: Pick<RoundWrite, 'status' | 'missedCut'>, before: ParticipantStandingStatus | null): ParticipantStandingStatus {
+  if (write.missedCut ?? before === ParticipantStandingStatus.ELIMINATED) {
     return ParticipantStandingStatus.ELIMINATED;
   }
   switch (write.status) {

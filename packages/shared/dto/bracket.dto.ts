@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, PeriodUnit, SlotKind } from '@poolmaster/shared/domain';
+import { AdminEntryConsequenceDtoSchema } from './admin-consequence.dto';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -184,6 +185,11 @@ export const SaveGameSideLineRequestSchema = z.object({
 }).describe('One side\'s line in one Game (#3284): its periods of play, its final score, or both, saved together with one note. Nothing is worked out from another value: a final the periods do not add up to is saved as sent.');
 export type SaveGameSideLineRequest = z.infer<typeof SaveGameSideLineRequestSchema>;
 
+export const SaveGameSideLineResponseSchema = SportEventBracketResponseSchema.extend({
+  entry: AdminEntryConsequenceDtoSchema.nullable().describe('What the entry did to a settled slot on a synced event; null on a test event, whose line opens no override.'),
+}).describe('The event\'s bracket after a side\'s line was saved, with what the entry did.');
+export type SaveGameSideLineResponse = z.infer<typeof SaveGameSideLineResponseSchema>;
+
 const EnterGameKickoffRequestSchema = z.object({
   kickoff: DateTimeSchema.describe('The Game\'s kickoff, a time of day: the league\'s published start.'),
   note: z.string().trim().min(1).max(500).describe('Why the admin is entering the kickoff, such as where the league published it.'),
@@ -225,6 +231,7 @@ registerSchema('SlotPeriodsDto', SlotPeriodsDtoSchema);
 registerSchema('SportEventRoundSlotDto', SportEventRoundSlotDtoSchema);
 registerSchema('SportEventRoundMatchDto', SportEventRoundMatchDtoSchema);
 registerSchema('SportEventBracketResponse', SportEventBracketResponseSchema);
+registerSchema('SaveGameSideLineResponse', SaveGameSideLineResponseSchema);
 registerSchema('SportEventRoundMatchResponse', SportEventRoundMatchResponseSchema);
 registerSchema('SquaresGameChoiceDto', SquaresGameChoiceDtoSchema);
 registerSchema('SquaresGameChoicesResponse', SquaresGameChoicesResponseSchema);

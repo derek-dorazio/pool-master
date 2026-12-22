@@ -31,7 +31,11 @@ export interface FieldSideResult extends FieldSideWrite {
   gameId: string;
   sideNumber: number;
   roundNumber: number;
+  /** The Season slot the round is played in: what a change to the round leaves settled behind (18.B). */
+  seasonSlotId: string;
   gameStatus: MatchStatus;
+  /** When the round's Game was completed; null while it is not. */
+  gameCompletedAt: Date | null;
   updatedAt: Date;
 }
 

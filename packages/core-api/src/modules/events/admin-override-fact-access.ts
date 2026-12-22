@@ -91,6 +91,12 @@ async function settledSlotOfChange(deps: AdminOverrideFactReadDeps, change: Resu
   return settled?.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null;
 }
 
+/** The settled slot a write to the round leaves behind, from the round a read already holds: the same rule as `settledSlotsOfRounds`. */
+async function settledSlotOfRound(deps: AdminOverrideFactReadDeps, sportEventId: string, result: FieldSideResult): Promise<SlotStatusState | null> {
+  const [settled] = await settledSlotsOf(deps, [roundChangeOf(sportEventId, result)]);
+  return settled?.find((slot) => slot.seasonSlotId === result.seasonSlotId) ?? null;
+}
+
 /** No settled slot for any override: a fact no contest settles on. Reads nothing. */
 const settlesNothing = (overrides: readonly AdminOverrideWhere[]): Promise<ReadonlyMap<string, SlotStatusState | null>> => Promise.resolve(new Map(overrides.map((override) => [override.id, null] as const)));
 
@@ -134,6 +140,31 @@ async function roundsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldGames'>, ove
   });
 }
 
+/**
+ * What a write to a golfer's round changes of settled play: the round's own Season slot, as the
+ * round's writer raises a change by (`writeRounds`). Round results name no Game a squares contest
+ * is played on.
+ */
+function roundChangeOf(sportEventId: string, result: FieldSideResult): ResultChange {
+  return { sportEventId, seasonSlotIds: [result.seasonSlotId], changedGames: [] };
+}
+
+/** The settled slot a change to each round override's value leaves behind, by override id (null for none): the rounds in one read, then the one settled rule. */
+async function settledSlotsOfRounds(deps: AdminOverrideFactReadDeps, overrides: readonly RoundWhere[]): Promise<ReadonlyMap<string, SlotStatusState | null>> {
+  const found = await roundsOf(deps, overrides);
+  const whereById = new Map(overrides.map((override) => [override.id, override.where] as const));
+  const changes = found.map(({ id, result }) => roundChangeOf(expectWhere(whereById, id).sportEventId, result));
+  const settled = await settledSlotsOf(deps, changes);
+  return new Map(found.map(({ id, result }, index) => [id, settled[index]?.find((slot) => slot.seasonSlotId === result.seasonSlotId) ?? null] as const));
+}
+
+/** The place of an override asked about: always one of those asked. */
+function expectWhere<Where>(whereById: ReadonlyMap<string, Where>, id: string): Where {
+  const where = whereById.get(id);
+  if (where === undefined) throw new Error(`Override ${id} was read but not asked about.`);
+  return where;
+}
+
 /** A golfer's round as the override fact holds it; null where the side has no strokes yet. */
 function strokePlayRoundOf(result: FieldSideResult): StrokePlayRound | null {
   return result.score === null || result.scoreToPar === null ? null : { strokes: result.score, scoreToPar: result.scoreToPar, thru: result.periodsCompleted, status: result.status };
@@ -162,8 +193,7 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
     },
     [AdminOverrideFact.STROKE_PLAY_ROUND]: {
       readValues: async (overrides) => new Map((await roundsOf(deps, overrides)).map(({ id, result }) => [id, strokePlayRoundOf(result)] as const)),
-      // A corrected round in a settled slot raises its own warning through the round's write (18.B), as the feed's does.
-      settledSlotsOf: settlesNothing,
+      settledSlotsOf: (overrides) => settledSlotsOfRounds(deps, overrides),
     },
     [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowReads(deps, numberOf('ranking')),
     [AdminOverrideFact.FIELD_ROW_SEED]: fieldRowReads(deps, numberOf('seedNumber')),
@@ -233,13 +263,11 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       ...reads[AdminOverrideFact.STROKE_PLAY_ROUND],
       read: async (override) => {
         const [found] = await roundsOf(deps, [override]);
-        return { value: found === undefined ? null : strokePlayRoundOf(found.result), settledSlot: () => Promise.resolve(null) };
+        if (found === undefined) return { value: null, settledSlot: () => Promise.resolve(null) };
+        return { value: strokePlayRoundOf(found.result), settledSlot: () => settledSlotOfRound(deps, override.where.sportEventId, found.result) };
       },
-      write: async ({ id, where }, round, source, at) => {
-        // A golfer's round is never cleared: its side result stays, so a fill's removal has no value to return to.
-        if (round === null) throw new Error(`Admin override ${id} of a golfer's round was asked to clear it.`);
-        await deps.strokePlay.correctRound(where.sportEventId, where, round, source, at);
-      },
+      // A removed fill clears the round (null): the golfer had none before it, so the round returns to missing.
+      write: async ({ where }, round, source, at) => deps.strokePlay.correctRound(where.sportEventId, where, round, source, at),
       // A removed correction brings the feed's round back with the event's score sync.
       syncKinds: [ProviderSyncKind.SCORES],
     },

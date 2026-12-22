@@ -5208,6 +5208,27 @@ export const zConsequenceContestReachDto = z.object({
 });
 
 /**
+ * What a root admin's entry of a result on a synced event did to a settled slot. An entry whose change reaches only contests of a championship year their league closed is refused with 409 ADMIN_OVERRIDE_YEAR_CLOSED, as removing an override is.
+ */
+export const zAdminEntryConsequenceDto = z.object({
+    automaticResettle: z.object({
+        seasonSlotId: z.uuid(),
+        resettles: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        }),
+        standsYearClosed: z.object({
+            contests: z.int().gte(0).lte(9007199254740991),
+            leagues: z.int().gte(0).lte(9007199254740991)
+        })
+    }).nullable(),
+    resettleQueued: z.object({
+        seasonSlotId: z.uuid(),
+        dueAt: z.iso.datetime()
+    }).nullable()
+});
+
+/**
  * What setting a slot to `toStatus` by hand does (setEventSlotStatus), one shape per status a root admin may set.
  */
 export const zSlotStatusMoveConsequenceDto = z.union([
@@ -5975,6 +5996,131 @@ export const zSportEventBracketResponse = z.object({
             }))
         }))
     }))
+});
+
+/**
+ * The event's bracket after a side's line was saved, with what the entry did.
+ */
+export const zSaveGameSideLineResponse = z.object({
+    matches: z.array(z.object({
+        id: z.uuid(),
+        sportEventId: z.uuid(),
+        roundNumber: z.int().gte(-9007199254740991).lte(9007199254740991),
+        slot: z.object({
+            seasonSlotId: z.uuid(),
+            name: z.string().nullable(),
+            slotKind: z.enum([
+                'WEEK',
+                'PLAY_IN',
+                'ROUND_OF_64',
+                'ROUND_OF_32',
+                'ROUND_OF_16',
+                'QUARTERFINAL',
+                'SEMIFINAL',
+                'THIRD_PLACE',
+                'FINAL',
+                'TOURNAMENT'
+            ]),
+            weekNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+            periods: z.object({
+                unit: z.enum([
+                    'QUARTER',
+                    'HALF',
+                    'PERIOD',
+                    'INNING',
+                    'HOLE'
+                ]),
+                count: z.int().gte(1).lte(9007199254740991)
+            }).nullable()
+        }),
+        matchNumber: z.int().gte(-9007199254740991).lte(9007199254740991),
+        isNeutralSite: z.boolean(),
+        scheduledDate: z.iso.datetime().nullable(),
+        status: z.enum([
+            'SCHEDULED',
+            'IN_PROGRESS',
+            'COMPLETED',
+            'CANCELLED',
+            'POSTPONED'
+        ]),
+        isFinal: z.boolean(),
+        isUnplayed: z.boolean(),
+        ending: z.enum([
+            'PLAYED',
+            'RETIREMENT',
+            'WALKOVER',
+            'DEFAULT'
+        ]),
+        completedAt: z.iso.datetime().nullable(),
+        advancesTo: z.object({
+            matchId: z.uuid(),
+            sideNumber: z.int().gte(1).lte(2)
+        }).nullable(),
+        seedGroupId: z.uuid().nullable(),
+        seedGroupCode: z.string().nullable(),
+        seedGroupName: z.string().nullable(),
+        sides: z.array(z.object({
+            sideNumber: z.int().gte(1).lte(2),
+            sportEventParticipantId: z.uuid().nullable(),
+            outcome: z.enum([
+                'PENDING',
+                'WON',
+                'LOST',
+                'TIED'
+            ]),
+            score: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+            spread: z.number().nullable()
+        })),
+        games: z.array(z.object({
+            id: z.uuid(),
+            gameNumber: z.int().gte(1).lte(9007199254740991),
+            status: z.enum([
+                'SCHEDULED',
+                'IN_PROGRESS',
+                'COMPLETED',
+                'CANCELLED',
+                'POSTPONED'
+            ]),
+            isFinal: z.boolean(),
+            scheduledDate: z.iso.datetime().nullable(),
+            sideResults: z.array(z.object({
+                sideNumber: z.int().gte(1).lte(2),
+                score: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+                homeAway: z.enum([
+                    'HOME',
+                    'AWAY',
+                    'NONE'
+                ]),
+                shootoutScore: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+                periodScores: z.array(z.object({
+                    kind: z.enum([
+                        'REGULAR',
+                        'OVERTIME',
+                        'SHOOTOUT'
+                    ]),
+                    periodNumber: z.int().gte(1).lte(9007199254740991),
+                    score: z.int().gte(0).lte(9007199254740991)
+                }))
+            }))
+        }))
+    })),
+    entry: z.object({
+        automaticResettle: z.object({
+            seasonSlotId: z.uuid(),
+            resettles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            standsYearClosed: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            })
+        }).nullable(),
+        resettleQueued: z.object({
+            seasonSlotId: z.uuid(),
+            dueAt: z.iso.datetime()
+        }).nullable()
+    }).nullable()
 });
 
 /**
@@ -7631,6 +7777,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'ROUND_SCORE_ROWS_UNRESOLVED',
                     'ROUND_THRU_BEYOND_HOLES',
                     'ROUND_VALUES_REQUIRED',
+                    'ROUND_VALUE_FEED_ONLY',
                     'SEARCH_TERM_REQUIRED',
                     'SEASON_DATES_INVALID',
                     'SEASON_EXISTS',
@@ -15122,6 +15269,135 @@ export const zSportEventParticipantResponse = z.object({
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime()
     })
+});
+
+/**
+ * The golfer's field row after a root admin's round was saved, with what the entry did.
+ */
+export const zGolfRoundEntryResponse = z.object({
+    participant: z.object({
+        id: z.uuid(),
+        sportEventId: z.uuid(),
+        participantId: z.uuid(),
+        status: z.enum([
+            'ACTIVE',
+            'WITHDRAWN',
+            'ELIMINATED',
+            'DISQUALIFIED'
+        ]),
+        ranking: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+        oddsToWin: z.number().nullable(),
+        seedNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+        participant: z.object({
+            id: z.string(),
+            sportLeagueId: z.uuid(),
+            ranking: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+            name: z.string(),
+            participantType: z.enum(['INDIVIDUAL', 'TEAM']),
+            externalId: z.string().optional(),
+            firstName: z.string().optional(),
+            lastName: z.string().optional(),
+            shortName: z.string().optional(),
+            nationality: z.string().optional(),
+            abbreviation: z.string().nullish(),
+            status: z.enum([
+                'ACTIVE',
+                'INACTIVE',
+                'RETIRED',
+                'SUSPENDED'
+            ]),
+            externalIds: z.record(z.string(), z.string()).optional(),
+            createdAt: z.iso.datetime(),
+            updatedAt: z.iso.datetime()
+        }),
+        valuation: z.object({
+            id: z.uuid(),
+            sportEventTierId: z.uuid().nullable(),
+            tierOrderIndex: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+            tierAssignedSource: z.enum([
+                'AUTO_ODDS',
+                'AUTO_SEED',
+                'AUTO_RANKING',
+                'AUTO_RATING',
+                'MANUAL'
+            ]).nullable(),
+            price: z.number().nullable(),
+            priceAssignedSource: z.enum([
+                'AUTO_ODDS',
+                'AUTO_SEED',
+                'AUTO_RANKING',
+                'AUTO_RATING',
+                'MANUAL'
+            ]).nullable()
+        }).nullable(),
+        standing: z.object({
+            id: z.uuid(),
+            position: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+            displayPosition: z.string().nullable(),
+            status: z.enum([
+                'ACTIVE',
+                'IN_PROGRESS',
+                'COMPLETE',
+                'WITHDRAWN',
+                'ELIMINATED'
+            ]),
+            asOf: z.iso.datetime().nullable(),
+            currentRound: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+            golf: z.object({
+                eventScoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                eventStrokes: z.int().gte(-9007199254740991).lte(9007199254740991)
+            }).nullable()
+        }).nullable(),
+        rounds: z.array(z.object({
+            id: z.uuid(),
+            sportEventRoundId: z.uuid(),
+            roundNumber: z.int().gte(-9007199254740991).lte(9007199254740991),
+            status: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]).nullable(),
+            periodsCompleted: z.int().gte(-9007199254740991).lte(9007199254740991).nullable(),
+            completedAt: z.iso.datetime().nullable(),
+            golf: z.object({
+                strokes: z.int().gte(-9007199254740991).lte(9007199254740991),
+                scoreToPar: z.int().gte(-9007199254740991).lte(9007199254740991),
+                scoreText: z.string()
+            }).nullable()
+        })),
+        race: z.object({
+            finishPosition: z.int().gte(1).lte(9007199254740991).nullable(),
+            startPosition: z.int().gte(1).lte(9007199254740991).nullable(),
+            resultStatus: z.enum([
+                'FINISHED',
+                'DID_NOT_FINISH',
+                'DISQUALIFIED',
+                'DID_NOT_START'
+            ]),
+            isOfficial: z.boolean()
+        }).nullable(),
+        affiliatedWithSportLeague: z.boolean(),
+        createdAt: z.iso.datetime(),
+        updatedAt: z.iso.datetime()
+    }),
+    entry: z.object({
+        automaticResettle: z.object({
+            seasonSlotId: z.uuid(),
+            resettles: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            }),
+            standsYearClosed: z.object({
+                contests: z.int().gte(0).lte(9007199254740991),
+                leagues: z.int().gte(0).lte(9007199254740991)
+            })
+        }).nullable(),
+        resettleQueued: z.object({
+            seasonSlotId: z.uuid(),
+            dueAt: z.iso.datetime()
+        }).nullable()
+    }).nullable()
 });
 
 /**

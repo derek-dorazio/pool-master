@@ -14,6 +14,7 @@ import type {
   SportEventListResponse,
   SportEventParticipantListResponse,
   SportEventParticipantResponse,
+  GolfRoundEntryResponse,
   SportEventResponse,
   SportEventContestListResponse,
   SportEventRoundListResponse,
@@ -39,6 +40,7 @@ import type {
   EnterGameKickoffRequest,
   LoadSportEventBracketRequest,
   SaveGameSideLineRequest,
+  SaveGameSideLineResponse,
   RecordSportEventRoundMatchResultRequest,
   SetSportEventRoundMatchupsRequest,
   SportEventBracketResponse,
@@ -67,6 +69,7 @@ import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
 import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
+import { toAdminEntryConsequenceDto } from '../../mappers/admin-overrides.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
 import type { SlotResettleService } from './slot-resettle-service';
@@ -419,11 +422,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     updateGolfRoundScore: async (
       request: FastifyRequest<{ Params: { eventId: string; roundNumber: number; sportEventParticipantId: string }; Body: UpdateGolfRoundScoreRequest }>,
-    ): Promise<SportEventParticipantResponse> => {
+    ): Promise<GolfRoundEntryResponse> => {
       const { eventId, roundNumber, sportEventParticipantId } = request.params;
       const { note, ...patch } = request.body;
-      await golfRoundEntries.enter(eventId, roundNumber, sportEventParticipantId, patch, { userId: rootAdminUserId(request), note });
-      return fieldRowResponse(eventId, sportEventParticipantId);
+      const entry = await golfRoundEntries.enter(eventId, roundNumber, sportEventParticipantId, patch, { userId: rootAdminUserId(request), note });
+      return { ...(await fieldRowResponse(eventId, sportEventParticipantId)), entry: toAdminEntryConsequenceDto(entry) };
     },
 
     getEventBracket: async (request: FastifyRequest<EventParams>): Promise<SportEventBracketResponse> => {
@@ -615,11 +618,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
 
     saveGameSideLine: async (
       request: FastifyRequest<{ Params: { eventId: string; gameId: string; sideNumber: number }; Body: SaveGameSideLineRequest }>,
-    ): Promise<SportEventBracketResponse> => {
+    ): Promise<SaveGameSideLineResponse> => {
       const { eventId, gameId, sideNumber } = request.params;
       const { periodScores, final, note } = request.body;
-      const matches = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
-      return { matches: matches.map(mapSportEventRoundMatchToDto) };
+      const { matches, entry } = await sideLineEntries.enter(eventId, gameId, sideNumber, { ...(periodScores !== undefined && { periodScores }), ...(final !== undefined && { final }) }, { userId: rootAdminUserId(request), note });
+      return { matches: matches.map(mapSportEventRoundMatchToDto), entry: toAdminEntryConsequenceDto(entry) };
     },
 
     enterGameKickoff: async (

@@ -5,6 +5,9 @@ import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/adm
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import type { GolfRoundScorePatch } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
+import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
+import type { AdminEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
+import { SlotKind, SlotPairing, type SportEventRound } from '@poolmaster/shared/domain';
 
 // A root admin's round for one golfer (#3284): on a test event the admin's own result, with no
 // note; on a synced event a correction over the feed, or a fill where it sent none, with one
@@ -14,17 +17,25 @@ const EVENT_ID = 'event-golf';
 const GOLFER = 'field-row-ana';
 const NOW = new Date('2027-04-10T12:00:00.000Z');
 const NOTE = 'The card was signed for 69.';
+const SLOT_ID = 'season-slot-1';
+
+/** The event's round 1, played in its one Season slot. */
+const ROUND_ONE: SportEventRound = {
+  id: 'round-1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: NOW, scheduledEndAt: null, createdAt: NOW, updatedAt: NOW,
+  slot: { seasonSlotId: SLOT_ID, slotDefinitionId: 'slot-definition-1', name: null, slotKind: SlotKind.TOURNAMENT, weekNumber: null, seriesGames: 1, pairing: SlotPairing.FIXED, canEndTied: false, isNeutralSite: false, squaresEligible: false, periods: null, tiebreakerMatchId: null },
+};
 
 /** Ana's round 1 as the feed stored it: 70 strokes, two under, finished. */
 function fedRound(): FieldSideResult {
   return {
-    sideResultId: 'side-result-1', gameId: 'game-1', sideNumber: 1, roundNumber: 1, gameStatus: MatchStatus.COMPLETED, updatedAt: NOW,
+    sideResultId: 'side-result-1', gameId: 'game-1', sideNumber: 1, roundNumber: 1, seasonSlotId: 'season-slot-1', gameStatus: MatchStatus.COMPLETED, gameCompletedAt: NOW, updatedAt: NOW,
     sportEventParticipantId: GOLFER, score: 70, scoreToPar: -2, periodsCompleted: 18, position: null, startPosition: null, status: GameSideStatus.FINISHED,
   };
 }
 
 /** The entry over an event that is a test event or not, with Ana's round 1 stored or none yet. */
-function entry({ isTest = false, stored = true }: { isTest?: boolean; stored?: boolean } = {}) {
+function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED }: { isTest?: boolean; stored?: boolean; consequence?: AdminEntryConsequence } = {}) {
+  const settled = recordingEntryConsequences(consequence);
   const results: FieldSideResult[] = stored ? [fedRound()] : [];
   const updateRoundScore = jest.fn(async (_eventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, _source: Exclude<FactSource, { kind: 'FEED' }>) => {
     const index = results.findIndex((each) => each.roundNumber === roundNumber && each.sportEventParticipantId === sportEventParticipantId);
@@ -48,9 +59,11 @@ function entry({ isTest = false, stored = true }: { isTest?: boolean; stored?: b
     fieldGames: { findResults: async () => { steps.push('read rounds'); return results; } },
     overrides,
     entries: new AdminOverrideEntries({ overrides }),
+    eventRounds: { findBySportEvent: async () => [ROUND_ONE] },
+    consequences: settled.consequences,
     now: () => NOW,
   });
-  return { golfRoundEntry, updateRoundScore, opened, results, steps };
+  return { golfRoundEntry, updateRoundScore, opened, results, steps, asked: settled.asked };
 }
 
 describe('GolfRoundEntry', () => {
@@ -83,9 +96,28 @@ describe('GolfRoundEntry', () => {
   it('saves a test event\'s round as the admin\'s own result with no note, and opens no override', async () => {
     const { golfRoundEntry, updateRoundScore, opened } = entry({ isTest: true });
 
-    await golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69 }, { userId: 'admin-1', note: null });
+    await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69 }, { userId: 'admin-1', note: null })).resolves.toBeNull();
 
     expect(updateRoundScore).toHaveBeenCalledWith(EVENT_ID, 1, GOLFER, { strokes: 69 }, expect.objectContaining({ kind: 'TEST_DATA' }));
+    expect(opened).toEqual([]);
+  });
+
+  it('asks the settled-slot step about the round\'s own Season slot before it writes, and answers what the entry did (#3284)', async () => {
+    const resettle = { automaticResettle: { seasonSlotId: SLOT_ID, resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } }, resettleQueued: { seasonSlotId: SLOT_ID, dueAt: NOW } };
+    const { golfRoundEntry, asked } = entry({ consequence: resettle });
+
+    await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69, scoreToPar: -3 }, { userId: 'admin-1', note: NOTE })).resolves.toEqual(resettle);
+
+    expect(asked).toEqual([[{ sportEventId: EVENT_ID, seasonSlotIds: [SLOT_ID], changedGames: [] }]]);
+  });
+
+  it('refuses a cut or a finish time on a synced event with 422 ROUND_VALUE_FEED_ONLY, saving nothing: neither is part of the round an override holds', async () => {
+    const { golfRoundEntry, updateRoundScore, opened } = entry();
+
+    for (const patch of [{ strokes: 69, missedCut: true }, { strokes: 69, completedAt: '2027-04-10T18:00:00.000Z' }]) {
+      await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, patch, { userId: 'admin-1', note: NOTE })).rejects.toMatchObject({ code: 'ROUND_VALUE_FEED_ONLY', statusCode: 422 });
+    }
+    expect(updateRoundScore).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
   });
 
