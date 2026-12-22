@@ -1011,7 +1011,16 @@ when it answers and roll back together when it throws, so no failure leaves half
   (`RowLocks.leagueAndTeamsEnteredIn`, id order) before its contest's, for the same reason: its finishes
   name the league and those teams (#3547, #3556). A league's delete holds the league's row, then
   each of its teams `FOR UPDATE` (`RowLocks.squadForDelete`, id order), then its contests, as a
-  team's delete does (#3556). A contest's expansion holds its league's row `FOR UPDATE`
+  team's delete does (#3556). Every scope lock (the
+  sport event's row, and each kind the fact policy table names) is taken through one port,
+  `ScopeLocks` (`FOR NO KEY UPDATE`; several of one kind in one statement in id order), first in its
+  unit; `RowLocks` is called for a scope lock only by that port's adapter, and the standing-override
+  read for a feed's write takes its lock inside its own adapter through the same adapter (#3501,
+  #3555). A slot's tiebreaker write (the rule's refresh and a root admin's choice) and a bracket
+  load or added rounds take the event's before they read the slots or the Games, since one writes
+  the Game a slot names and the other deletes or adds Games (#3555); the field valuation job and
+  the tier and price writes take it before they read the event (#3506); a root admin's entry or
+  action on an override takes its fact's scope before it reads the fact (#3501). A contest's expansion holds its league's row `FOR UPDATE`
   (`RowLocks.league`) before its contest's, as its payment line names the league: it writes nothing
   when a delete took the league first, and it reads the league's status under that lock (a
   commissioner's expansion only in an active league), which only a lock a status move waits for

@@ -212,6 +212,16 @@ export class RowLocks {
   }
 
   /**
+   * Several sport events' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportEvent`
+   * takes one (#3555): a unit that writes many events' values at once, such as the slot
+   * tiebreaker refresh, takes them all before it reads, as `contestsAtOnce` takes contests.
+   */
+  async sportEventsAtOnce(sportEventIds: readonly string[]): Promise<void> {
+    if (sportEventIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "sport_events" WHERE id = ANY(${[...sportEventIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+  }
+
+  /**
    * The Season's row, `FOR NO KEY UPDATE` (#2644): the lock of an override subject whose feed
    * writer writes a Season's own facts (whether its schedule is complete). A root admin's entry or
    * override action on such a fact and the feed's write of it each take it first, so they never
@@ -222,6 +232,15 @@ export class RowLocks {
   async sportLeagueSeason(sportLeagueSeasonId: string): Promise<boolean> {
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_league_seasons" WHERE id = ${sportLeagueSeasonId}::uuid FOR NO KEY UPDATE`;
     return locked.length > 0;
+  }
+
+  /**
+   * Several Seasons' rows in one statement, in id order, `FOR NO KEY UPDATE` as `sportLeagueSeason`
+   * takes one (#3555): the scope lock of many Seasons at once.
+   */
+  async sportLeagueSeasonsAtOnce(sportLeagueSeasonIds: readonly string[]): Promise<void> {
+    if (sportLeagueSeasonIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "sport_league_seasons" WHERE id = ANY(${[...sportLeagueSeasonIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
   }
 
   /**

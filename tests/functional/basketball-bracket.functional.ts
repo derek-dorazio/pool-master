@@ -21,6 +21,7 @@ import {
 } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
 import {
+  awaitEventJobsStopped,
   cleanupFunctionalData,
   disconnectFunctionalPrisma,
   expectFunctionalError,
@@ -56,6 +57,8 @@ const created = {
 async function cleanup(): Promise<void> {
   const db = getFunctionalPrisma();
   const eventIds = [...created.sportEventIds];
+  // The events' own jobs (a tiebreaker refresh the bracket load queued) finish first (#3555).
+  await awaitEventJobsStopped(eventIds);
   if (eventIds.length) {
     await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
     await db.sportEventSlotParticipantValuation.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
