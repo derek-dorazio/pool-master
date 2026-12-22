@@ -402,7 +402,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       where: { id },
       select: {
         id: true, status: true, endDate: true,
-        slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { fieldSource: true } } } } } } } },
+        slots: { select: { seasonSlot: { select: { definition: { select: { slotKind: true, matchFormat: true, competition: { select: { fieldSource: true } } } } } } } },
         sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT } } } },
       },
     });
@@ -420,6 +420,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       fieldSource: row.slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === CompetitionFieldSource.SEATS)
         ? CompetitionFieldSource.SEATS
         : CompetitionFieldSource.FEED,
+      slotDefinitions: row.slots.map(({ seasonSlot: { definition } }) => ({ slotKind: definition.slotKind, matchFormat: definition.matchFormat })),
     };
   }
 

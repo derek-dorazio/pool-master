@@ -58,6 +58,20 @@ function slotToStartNext<Slot extends SeasonSlotStartTiming>(
   ), null);
 }
 
+/**
+ * Whether some slot of the event is still to start (#3278): not cancelled, and not started by the
+ * one rule (`hasSeasonSlotStarted`). Unlike `slotToStartNext`, a slot with no start yet counts:
+ * it has not started, it only has no date to give. An event with none left can take no contest
+ * any more, so a release serves nothing and the field sync does not tier or price it.
+ */
+export function hasSlotLeftToStart(
+  slots: readonly SeasonSlotStartTiming[],
+  event: { status: SportEventStatus; startDate: Date | string | null },
+  now: Date,
+): boolean {
+  return slots.some((slot) => slot.status !== SeasonSlotStatus.CANCELLED && !hasSeasonSlotStarted(slot, event, now));
+}
+
 /** When the event's next slot still to start (`slotToStartNext`) starts, or null when none is ahead. */
 export function nextSlotToStart(
   slots: readonly SeasonSlotStartTiming[],

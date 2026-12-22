@@ -7,6 +7,7 @@
 import type { EventWeekName, ProviderSyncStart } from '@poolmaster/contract';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
+  SportEventSlotDefinition,
   ContestStatus,
   LockProfile,
   LockTime,
@@ -336,6 +337,8 @@ export interface LiveScoreTargetRead {
   scoringFamily: ScoringFamily;
   /** SEATS when any of its slots' competitions takes its field from its seats (10h.2d); an event never crosses competitions. */
   fieldSource: CompetitionFieldSource;
+  /** Each slot it covers, by kind and match format: a draft takes scores when it plays only rounds of games (`eventTakesScores`, #3278). */
+  slotDefinitions: Array<Pick<SportEventSlotDefinition, 'slotKind' | 'matchFormat'>>;
 }
 
 /** A DRAFT event the automatic release sweep may try (#1823). */

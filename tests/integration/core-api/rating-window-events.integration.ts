@@ -55,8 +55,12 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 const DAY = 24 * 60 * 60 * 1000;
-/** The jobs a rating week's completed slot queues: none a member sees (no release, contest or email job). */
-const RATING_WEEK_FOLLOW_UPS: readonly string[] = [];
+/**
+ * The jobs a rating week's finals queue (#3278): the rating its completed slot is for, and the
+ * follow-ups of any completed Game and slot, which read the contests and cups covering them. An
+ * unreleased event has none, so they change nothing a member sees. No release, no email job.
+ */
+const RATING_WEEK_FOLLOW_UPS: readonly string[] = ['CROWN_DUE_CUPS', 'RATE_LEAGUE_PLAYERS', 'SETTLE_GAME_CONTESTS', 'SETTLE_SLOT_CONTESTS'];
 /** Mid-week 4 of the 2027 Season: weeks 1 to 3 have ended. */
 const NOW = new Date('2026-11-12T12:00:00Z');
 
@@ -335,7 +339,7 @@ describe('the events sync\'s rating-window events', () => {
     const { providerGames } = integrationSportEventServices(getAppPrisma());
     const sync = (games: readonly ProviderRegularSeasonGame[]) => providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
     await sync([first, second]);
-    await publishFinals(sportEventId, [{ game: first, scores: [99, 101] }, { game: second, scores: [90, 88] }]);
+    await publishFinals(sportEventId, [{ game: first, scores: [101, 99] }, { game: second, scores: [88, 90] }]);
 
     const playedIds = (await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId }, select: { id: true } })).map((game) => game.id).sort();
 
@@ -383,5 +387,7 @@ describe('the events sync\'s rating-window events', () => {
     expect(await getPrisma().emailMessage.count()).toBe(emailsBefore);
     const queued = (await getPrisma().backgroundJob.findMany({ select: { id: true, type: true } })).filter((job) => !jobsBefore.has(job.id));
     expect([...new Set(queued.map((job) => job.type))].sort()).toEqual(RATING_WEEK_FOLLOW_UPS);
+    // No contest covers the week, so the settle and crown jobs find nothing to move.
+    expect(await getPrisma().contestSeasonSlot.count({ where: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } })).toBe(0);
   });
 });
