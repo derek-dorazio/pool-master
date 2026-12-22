@@ -242,7 +242,7 @@ describe('sport league handlers', () => {
       state: SyncProviderChangeState.BLOCKED, syncKinds: [ProviderSyncKind.EVENTS], switching: [ProviderSyncKind.EVENTS], covered: [ProviderSyncKind.EVENTS], uncovered: [],
       blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0, providersLeft: [], remapOffered: false,
       strandedRankedContests: [{ id: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      strandedClutchCards: [],
+      strandedClutchCards: { contests: [], total: 0 },
       overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, named: { subject: AdminOverrideSubject.GAME, sportEventId: 'e1', gameId: 'g1', sportEventName: { name: 'Opening Night', weekName: null } }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
     })),
   } satisfies Partial<SportLeagueService>;
@@ -333,7 +333,7 @@ describe('sport league handlers', () => {
     expect(listed.body).toEqual({
       sportLeagues: [{
         id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', isActive: true,
-        syncHealth: 'NOT_RUN_YET', syncProviders: [], hasOneSyncProvider: false, issues: [], issueCount: 0, season: null, nextEventStartsAt: null, eventCount: 2,
+        syncHealth: 'NOT_RUN_YET', syncProviders: [], hasOneSyncProvider: false, issues: [], issueCount: 0, season: null, nextEventStartsAt: null, nextEventStartsAtPrecision: null, eventCount: 2,
       }],
     });
   });
@@ -395,6 +395,7 @@ describe('sport league handlers', () => {
       state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT],
       strandedRankedContests: [{ contestId: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
       strandedClutchCards: [],
+      strandedClutchCardTotal: 0,
       overrides: [{ adminOverrideId: 'ov-1', where: { subject: AdminOverrideSubject.GAME, sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, gameId: 'g1' }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
       remapOffered: false,
     });

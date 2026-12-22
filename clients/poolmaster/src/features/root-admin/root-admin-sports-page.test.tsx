@@ -81,6 +81,7 @@ function overview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueO
     issues: [],
     season: { start: '2027-03-25T17:00:00.000Z', end: '2027-11-01T23:00:00.000Z' },
     nextEventStartsAt: '2027-03-25T17:00:00.000Z',
+    nextEventStartsAtPrecision: 'DATE_TIME',
     issueCount: 0,
     eventCount: 3,
     ...overrides,
@@ -97,6 +98,7 @@ function overviews(): SportLeagueOverviewDto[] {
       name: 'NBA',
       syncHealth: 'ERROR',
       nextEventStartsAt: null,
+      nextEventStartsAtPrecision: null,
       eventCount: 2,
       issues: [
         {
@@ -121,7 +123,7 @@ function overviews(): SportLeagueOverviewDto[] {
       ],
     }),
     overview({ id: 'ncaa', sport: 'BASKETBALL', name: "NCAA Men's Basketball", eventCount: 2 }),
-    overview({ id: 'pwhl', sport: 'HOCKEY', name: 'PWHL', providerCode: null, providerName: null, syncProviders: [], hasOneSyncProvider: false, isActive: false, syncHealth: 'OFF', season: null, nextEventStartsAt: null, eventCount: 0 }),
+    overview({ id: 'pwhl', sport: 'HOCKEY', name: 'PWHL', providerCode: null, providerName: null, syncProviders: [], hasOneSyncProvider: false, isActive: false, syncHealth: 'OFF', season: null, nextEventStartsAt: null, nextEventStartsAtPrecision: null, eventCount: 0 }),
   ];
 }
 

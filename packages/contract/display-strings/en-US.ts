@@ -1605,6 +1605,7 @@ export const enUS = {
     MATCH_SIDES_NOT_SET: 'This match does not have both sides yet.',
     MATCH_SPREAD_LOCKED: 'This match already has picks, so its spread can no longer change.',
     MATCH_SPREAD_REQUIRED: 'This match has been released, so its spread can be changed but not cleared.',
+    OUTBOUND_CALL_IN_UNIT_OF_WORK: 'Something went wrong. Please try again.',
     PARTICIPANT_FEED_ID_REQUIRED: 'This league’s participants come from its feed. Give the feed’s id for them, or make a test participant.',
     PARTICIPANT_FEED_ID_TAKEN: 'Another participant of this league already has that feed id.',
     PARTICIPANT_IN_USE: 'This participant is in use, so it cannot be deleted.',
@@ -1816,6 +1817,7 @@ export const enUS = {
     USER_NOT_FOUND: 'User not found.',
     USER_READ_FORBIDDEN: 'You may only read your own account.',
     USER_WRITE_FORBIDDEN: 'You may only change your own account.',
+    WRITE_OUTSIDE_UNIT_OF_WORK: 'Something went wrong. Please try again.',
   },
   /**
    * A screen's own wording of an error code, by code then context: the screen passes its

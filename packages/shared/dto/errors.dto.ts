@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
+import './error-details.dto';
 
 const ErrorEnvelopeSchema = z.object({
   error: z.object({
