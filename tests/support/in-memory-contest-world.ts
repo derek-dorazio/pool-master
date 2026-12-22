@@ -61,6 +61,7 @@ import {
   Sport,
   SportEventStatus,
   SquadMembershipStatus,
+  SquadStatus,
   TeamIconKey, SportEventParticipantStatus, OFFERABLE_SPORT_EVENT_STATUSES } from '@poolmaster/shared/domain';
 import type { ContestServiceDeps, StoredLeaderboard } from '../../packages/core-api/src/modules/contests/service';
 import type { SetTier } from '../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -212,7 +213,7 @@ export class InMemoryContestWorld {
       createdBy: 'seed',
       name,
       iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
+      status: SquadStatus.ACTIVE,
       createdAt: T0,
       updatedAt: T0,
       ...overrides,
@@ -619,6 +620,10 @@ export class InMemoryContestWorld {
     return updated;
   }
 
+  private squadStatusOf(squadId: string): SquadStatus | null {
+    return this.squads.get(squadId)?.status ?? null;
+  }
+
   private patchSquadMembership(id: string, change: Partial<SquadMembership>): SquadMembership {
     const existing = this.squadMemberships.get(id);
     if (!existing) throw new Error(`Record to update not found: squad membership ${id}`);
@@ -832,8 +837,8 @@ export class InMemoryContestWorld {
       countActiveByLeague: unexercised('SquadRepository.countActiveByLeague'),
       create: async (input) => this.addSquad(input.leagueId, input.name, input),
       editDetails: async (id, details) => this.patchSquad(id, details),
-      inactivate: async (id) => this.patchSquad(id, { isActive: false }),
-      activate: async (id) => this.patchSquad(id, { isActive: true }),
+      activate: unexercised('SquadRepository.activate'),
+      inactivateIfOwnerless: unexercised('SquadRepository.inactivateIfOwnerless'),
       lockEnteredContests: unexercised('SquadRepository.lockEnteredContests'),
       deleteSquadCascade: unexercised('SquadRepository.deleteSquadCascade'),
     };
@@ -855,16 +860,26 @@ export class InMemoryContestWorld {
       },
       findByLeagueAndUserWithSquadName: unexercised('SquadMembershipRepository.findByLeagueAndUserWithSquadName'),
       findByLeagueUsersWithSquadName: unexercised('SquadMembershipRepository.findByLeagueUsersWithSquadName'),
-      create: async (input) => this.addSquadMember(input.squadId, input.userId, input),
-      reactivate: async (id, joinedAt) => this.squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
-        ? this.patchSquadMembership(id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
-        : null,
-      reseat: async (id, squadId, joinedAt) => this.squadMemberships.get(id)?.status === SquadMembershipStatus.INACTIVE
-        ? this.patchSquadMembership(id, { squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })
-        : null,
-      inactivate: async (id) => this.squadMemberships.get(id)?.status === SquadMembershipStatus.ACTIVE
-        ? this.patchSquadMembership(id, { status: SquadMembershipStatus.INACTIVE })
-        : null,
+      // The adapter's seat writers: each answers the status of the team the seat is on afterwards.
+      create: async (input) => ({ seat: this.addSquadMember(input.squadId, input.userId, input), squadStatus: this.squadStatusOf(input.squadId) ?? SquadStatus.ACTIVE }),
+      reactivate: async (seat, joinedAt) => ({
+        seat: this.squadMemberships.get(seat.id)?.status === SquadMembershipStatus.INACTIVE && this.squadMemberships.get(seat.id)?.squadId === seat.squadId
+          ? this.patchSquadMembership(seat.id, { status: SquadMembershipStatus.ACTIVE, joinedAt })
+          : null,
+        squadStatus: this.squadStatusOf(seat.squadId),
+      }),
+      reseat: async (seat, squadId, joinedAt) => ({
+        seat: this.squadMemberships.get(seat.id)?.status === SquadMembershipStatus.INACTIVE
+          ? this.patchSquadMembership(seat.id, { squadId, status: SquadMembershipStatus.ACTIVE, joinedAt })
+          : null,
+        squadStatus: this.squadStatusOf(squadId),
+      }),
+      inactivate: async (seat) => ({
+        seat: this.squadMemberships.get(seat.id)?.status === SquadMembershipStatus.ACTIVE && this.squadMemberships.get(seat.id)?.squadId === seat.squadId
+          ? this.patchSquadMembership(seat.id, { status: SquadMembershipStatus.INACTIVE })
+          : null,
+        squadStatus: this.squadStatusOf(seat.squadId),
+      }),
     };
   }
 

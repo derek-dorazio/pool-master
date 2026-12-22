@@ -183,8 +183,8 @@ describe('MemberService', () => {
     await service.removeMember('league-1', 'user-1');
 
     expect(membershipRepo.inactivate).toHaveBeenCalledWith(membership.id);
-    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith('squad-membership-1');
-    expect(squadRepo.inactivate).toHaveBeenCalledWith('squad-1');
+    expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'squad-membership-1' }));
+    expect(squadRepo.inactivateIfOwnerless).toHaveBeenCalledWith('squad-1');
     // The league and squad memberships end; the account does not. A commissioner removing a
     // member must not be able to stop them signing in — that is the user's own call, or a root
     // admin's. `findByUser` was the last-league check that gated the old cascade. The account

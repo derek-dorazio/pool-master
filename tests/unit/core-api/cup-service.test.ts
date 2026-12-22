@@ -17,6 +17,7 @@ import {
   TeamIconKey,
   type RankedContestEntry,
   type Squad,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import { CupService, compareCupViews } from '../../../packages/core-api/src/modules/cups/service';
 import { InMemoryCups, seasonCupDefinition, type InMemoryCupContest } from '../../support/in-memory-cups';
@@ -48,7 +49,7 @@ function squad(id: string, name: string, overrides: Partial<Squad> = {}): Squad 
     createdBy: 'user-1',
     name,
     iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-    isActive: true,
+    status: SquadStatus.ACTIVE,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
     ...overrides,
@@ -333,8 +334,8 @@ describe('CupService (#841)', () => {
   });
 
   it('shows every active squad at 0, and an inactive squad only once it has placed', async () => {
-    const retired = squad('retired', 'Retired', { isActive: false });
-    const gone = squad('gone', 'Gone', { isActive: false });
+    const retired = squad('retired', 'Retired', { status: SquadStatus.INACTIVE });
+    const gone = squad('gone', 'Gone', { status: SquadStatus.INACTIVE });
     const { service, contest, ensure } = build([EAGLES, BIRDIES, retired, gone]);
     await ensure(KEY);
     contest('masters', [['retired', 1]]);

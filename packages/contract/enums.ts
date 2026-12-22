@@ -2962,6 +2962,18 @@ export const SquadMembershipStatusOrder = explicitOrder<SquadMembershipStatus>({
   [SquadMembershipStatus.INACTIVE]: 1,
 });
 
+/** A team's own lifecycle (#3024): INACTIVE once its last owner leaves or a commissioner ends it. */
+export const SquadStatus = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+export type SquadStatus = (typeof SquadStatus)[keyof typeof SquadStatus];
+/** The order the values are declared in. */
+export const SquadStatusOrder = explicitOrder<SquadStatus>({
+  [SquadStatus.ACTIVE]: 0,
+  [SquadStatus.INACTIVE]: 1,
+});
+
 /** Stored lifecycle only; whether a pending one has expired is `invitationStateOf`'s answer. */
 export const SquadOwnerInvitationStatus = {
   PENDING: 'PENDING',

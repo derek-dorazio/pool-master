@@ -115,8 +115,8 @@ describe('joining a league happens whole or not at all', () => {
     const joined = await accept(joiner.headers, link.inviteCode, { teamName: 'Beer Bellies', teamIconKey: 'TURBO_TURTLE_MIDNIGHT' });
 
     expect(joined.statusCode).toBe(201);
-    await expect(getPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: joiner.user.id }, select: { name: true, iconKey: true, isActive: true } }))
-      .resolves.toEqual({ name: 'Beer Bellies', iconKey: 'TURBO_TURTLE_MIDNIGHT', isActive: true });
+    await expect(getPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: joiner.user.id }, select: { name: true, iconKey: true, status: true } }))
+      .resolves.toEqual({ name: 'Beer Bellies', iconKey: 'TURBO_TURTLE_MIDNIGHT', status: 'ACTIVE' });
   });
 
   it('refuses the whole join with SQUAD_NAME_TAKEN when the chosen team name is another team\'s, leaving no membership, no team and the link unused', async () => {

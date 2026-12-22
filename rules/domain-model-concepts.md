@@ -576,7 +576,7 @@ not choices (the small-field even split) stay in code, not in a definition.
   `RESEEDED` **reseeds**: the round before's winners go to no fixed match, and the feed or a
   test's admin places them by seed within their group (the NFL's Divisional round). The pairing
   is the slot definition's, never the league's.
-- **Active**: `isActive` on a league or squad (present in normal views), a field row's status
+- **Active**: a squad's `status` `ACTIVE` and `isActive` on a league (present in normal views), a field row's status
   `ACTIVE` (still in the event: not withdrawn, eliminated or disqualified), and the contest
   status `ACTIVE` (its first covered slot has started and it has not settled). Different things.
 

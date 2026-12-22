@@ -40,6 +40,7 @@ import {
   type PointsProfile,
   type CupStanding,
   type RankedContestEntry,
+  isActiveSquad,
   type Squad,
   type SquadContestFinish,
   squadContestFinishes,
@@ -631,7 +632,7 @@ function seasonOf(cup: Cup, profile: PointsProfile, contests: readonly CupContes
 function cupSquads(leagueSquads: readonly Squad[], counted: readonly SettledContest[]): Squad[] {
   const placed = new Set(counted.flatMap((row) => row.finishes.map((finish) => finish.squadId)));
   return leagueSquads
-    .filter((squad) => squad.isActive || placed.has(squad.id))
+    .filter((squad) => isActiveSquad(squad) || placed.has(squad.id))
     .sort((left, right) => left.name.localeCompare(right.name));
 }
 

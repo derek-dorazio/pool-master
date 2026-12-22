@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, ContestType, entrySlotIdsOf, type Contest } from '@poolmaster/shared/domain';
-import { cleanupTestData, createTestUser, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedContest, seedEvent, seedLeague } from '../contracts/postgres-rows';
 import { expectDefined } from '../../support/expect-defined';
 
@@ -18,7 +18,10 @@ const NO_LIMITS = { entriesPerContest: () => null, entriesPerSquad: null };
 
 async function squad(leagueId: string, name: string, options: { isActive?: boolean } = {}): Promise<string> {
   const owner = (await createTestUser({ displayName: `Owner ${randomUUID().slice(0, 8)}` })).user.id;
-  return (await getPrisma().squad.create({ data: { leagueId, createdBy: owner, name, isActive: options.isActive ?? true } })).id;
+  const { id } = await getPrisma().squad.create({ data: { leagueId, createdBy: owner, name } });
+  // No owner is seated here, so the owner's move takes it inactive.
+  if (options.isActive === false) await asWriteRoute(() => integrationAdapters().squads.inactivateIfOwnerless(id));
+  return id;
 }
 
 async function openContest(leagueId: string): Promise<Contest> {

@@ -21,6 +21,7 @@ import {
   LeagueRole,
   SquadMembershipStatus,
   TeamIconKey,
+  SquadStatus,
 } from '@poolmaster/shared/domain';
 import { buildInvitation, buildLeague, buildMembership, buildSquad, buildUser } from '../../factories';
 import {
@@ -130,6 +131,7 @@ function createMockSquadRepo(overrides: Partial<SquadRepository> = {}): SquadRep
   return fakeSquadRepo({
     create: mockFn<SquadRepository['create']>(async (input) => ({
       ...input,
+      status: SquadStatus.ACTIVE,
       id: 'new-squad-id',
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -144,11 +146,14 @@ function createMockSquadMembershipRepo(
   return fakeSquadMembershipRepo({
     findByLeagueAndUserWithSquadName: JOINERS_TEAM.findByLeagueAndUserWithSquadName,
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
-      ...input,
-      status: SquadMembershipStatus.ACTIVE,
-      id: 'new-squad-membership-id',
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      seat: {
+        ...input,
+        status: SquadMembershipStatus.ACTIVE,
+        id: 'new-squad-membership-id',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+      squadStatus: SquadStatus.ACTIVE,
     })),
     ...overrides,
   });
@@ -793,7 +798,7 @@ describe('InvitationService', () => {
       });
 
       function returning(squadRepoOverrides: Partial<SquadRepository> = {}) {
-        const formerTeam = buildSquad({ id: 'former-squad', name: 'Old Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: false });
+        const formerTeam = buildSquad({ id: 'former-squad', name: 'Old Name', iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, status: SquadStatus.INACTIVE });
         const squadRepo = createMockSquadRepo({ findById: jest.fn().mockResolvedValue(formerTeam), ...squadRepoOverrides });
         const service = new InvitationService(invitationDeps({ now: () => new Date(),
           invitations: createMockInvitationRepo({
@@ -1063,7 +1068,7 @@ describe('InvitationService', () => {
 
       expect(membershipRepo.create).not.toHaveBeenCalled();
       expect(membershipRepo.rejoinAsMember).toHaveBeenCalledWith(inactiveMembership.id, expect.any(Date));
-      expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith('inactive-squad-membership-id', expect.any(Date));
+      expect(squadMembershipRepo.reactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'inactive-squad-membership-id' }), expect.any(Date));
     });
 
     it('refuses as already a member when another request rejoined the returning member first, writing no team seat', async () => {
