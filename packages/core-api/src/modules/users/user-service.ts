@@ -142,20 +142,23 @@ export class UserService {
     if (changesRole) await this.setRootAdmin(actor, user.id, updates.isRootAdmin === true);
     const profile = { email, firstName: updates.firstName.trim(), lastName: updates.lastName.trim(), ...(renames ? { username } : {}) };
     // A new address is written with its undo link and the notice to the old one, or not at all (#2680).
-    const updated = await (email === user.email
-      ? this.users.update(user.id, profile)
-      : this.emailChanged.changeEmail({
-        user,
-        updates: profile,
-        changedBy: actor.userId === user.id ? EmailChangedBy.ACCOUNT_OWNER : EmailChangedBy.ROOT_ADMIN,
-        changedAt: this.now(),
-      })).catch(async (error: unknown) => {
+    let updated: User;
+    try {
+      updated = email === user.email
+        ? await this.users.update(user.id, profile)
+        : await this.emailChanged.changeEmail({
+          user,
+          updates: profile,
+          changedBy: actor.userId === user.id ? EmailChangedBy.ACCOUNT_OWNER : EmailChangedBy.ROOT_ADMIN,
+          changedAt: this.now(),
+        });
+    } catch (error: unknown) {
       const taken = takenKeyOf(error);
       if (taken === null) throw error;
       await this.assertIdentifierAvailable(email, user.id, 'ACCOUNT_EMAIL_TAKEN');
       if (renames) await this.assertIdentifierAvailable(username, user.id, 'ACCOUNT_USERNAME_TAKEN');
       throw identifierTakenError(taken === UniqueKey.USER_EMAIL ? 'ACCOUNT_EMAIL_TAKEN' : 'ACCOUNT_USERNAME_TAKEN');
-    });
+    }
     this.logger?.info({
       action: 'userService.updateProfile.success',
       data: { userId: updated.id, actorUserId: actor.userId, renamed: renames, roleChanged: changesRole },

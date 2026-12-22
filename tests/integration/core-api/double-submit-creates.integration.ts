@@ -161,14 +161,18 @@ describe('a profile save sent at the same moment as another account\'s, both tak
     payload: { firstName: 'Same', lastName: 'Moment', ...changes },
   });
 
-  it('updateUserProfile gives the address to one account and refuses the other save with 409 ACCOUNT_EMAIL_TAKEN, not a 500', async () => {
-    const [first, second] = await Promise.all([createTestUser({ displayName: 'Email One' }), createTestUser({ displayName: 'Email Two' })]);
+  it('updateUserProfile refuses a save with 409 ACCOUNT_EMAIL_TAKEN when another account takes the address after the save\'s check and before its write commits, not a 500', async () => {
+    const [saver, taker] = await Promise.all([createTestUser({ displayName: 'Email Saver' }), createTestUser({ displayName: 'Email Taker' })]);
     const email = `same-moment-${randomUUID()}@integration.test`;
+    // The other account's save, under way on another connection: it has written the address and not yet committed.
+    const holder = holdMemberLock(getPrisma(), taker.user.id, (tx) => tx.user.update({ where: { id: taker.user.id }, data: { email } }));
+    const holderPid = await holder.ready;
 
-    const { other } = successAndOther(await Promise.all([saveProfile(first, { email }), saveProfile(second, { email })]), 200);
+    const saving = saveProfile(saver, { email });
+    await waitUntilBlockedBy(getPrisma(), holderPid).finally(() => holder.release());
 
-    expect(refusal(other)).toEqual([409, 'ACCOUNT_EMAIL_TAKEN']);
-    await expect(getPrisma().user.count({ where: { email } })).resolves.toBe(1);
+    expect(refusal(await saving)).toEqual([409, 'ACCOUNT_EMAIL_TAKEN']);
+    await expect(getPrisma().user.findMany({ where: { email }, select: { id: true } })).resolves.toEqual([{ id: taker.user.id }]);
   });
 
   it('updateUserProfile refuses a save with 409 ACCOUNT_USERNAME_TAKEN when another account takes the username after the save\'s check and before its write commits, not a 500', async () => {
