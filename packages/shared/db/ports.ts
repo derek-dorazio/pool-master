@@ -488,9 +488,10 @@ export interface SquadRepository {
    */
   inactivateIfOwnerless(id: string): Promise<boolean>;
   /**
-   * Takes the row locks of the contests the squad's entries are in, in id order (#646): the order
-   * a random draw takes them in, so a squad delete racing a draw waits for it instead of
-   * deadlocking. Holds only inside a unit of work.
+   * Takes the team's row lock, then the row locks of the contests the squad's entries are in, in
+   * id order (#646, #3024): the one lock order, and the order a random draw takes contests in, so
+   * a squad delete racing a draw or a seat write waits for it instead of deadlocking. Holds only
+   * inside a unit of work.
    */
   lockEnteredContests(squadId: string): Promise<void>;
   /**

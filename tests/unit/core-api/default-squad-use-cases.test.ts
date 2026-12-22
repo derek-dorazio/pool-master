@@ -142,24 +142,4 @@ describe('Default team provisioning', () => {
         .sort(),
     ).toEqual([owner.id, returning.id].sort());
   });
-
-  it('moves a returning member\'s ownership onto a new team when their original team is gone', async () => {
-    const world = inMemoryLeagueWorld();
-    const league = world.addLeague();
-    const user = world.addUser({ firstName: 'Ray', lastName: 'Turner' });
-    const { squad: original } = world.addMember({ league, user });
-    const ownership = expectDefined(world.squadMembershipOf(league.id, user.id));
-    world.tables.squadMemberships.patch(ownership.id, { status: SquadMembershipStatus.INACTIVE });
-    world.tables.squads.remove(original.id);
-
-    const squad = await provision(world, league.id, user.id);
-
-    expect(squad.id).not.toBe(original.id);
-    expect(squad.name).toBe("Ray Turner");
-    expect(world.squadMembershipOf(league.id, user.id)).toMatchObject({
-      id: ownership.id,
-      squadId: squad.id,
-      status: SquadMembershipStatus.ACTIVE,
-    });
-  });
 });

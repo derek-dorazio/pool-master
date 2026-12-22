@@ -182,7 +182,7 @@ export class SquadOwnerInvitationService {
     });
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
-    if (joined) await this.memberJoined.tellJoined(joined);
+    if (joined) await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, this.now());
   }
@@ -289,7 +289,7 @@ export class SquadOwnerInvitationService {
     });
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
-    if (joined) await this.memberJoined.tellJoined(joined);
+    if (joined) await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, now);
   }
@@ -525,7 +525,7 @@ export class SquadOwnerInvitationService {
       if (taken === UniqueKey.LEAGUE_MEMBERSHIP || taken === UniqueKey.SQUAD_MEMBERSHIP) throw leagueMemberConflictError();
       throw error;
     });
-    await this.memberJoined.tellJoined(joined);
+    await this.memberJoined.tellJoined(joined, squad.name);
     // The team as read above: seating an owner leaves its name and icon as they were.
     return toInvitationDto(accepted, squad, this.now());
   }

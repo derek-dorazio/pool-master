@@ -32,7 +32,7 @@ import {
   asWriteRouteCalls,
 } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
-import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
+import { holdContestLocks, holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -294,6 +294,22 @@ describe('SquadRepository', () => {
 
       const locking = asWriteRoute(() => integrationAdapters().squads.lockEnteredContests(seeded.ownerSquad.id));
       await waitUntilBlockedBy(getPrisma(), holderPid);
+      await holder.release();
+
+      await expect(locking).resolves.toBeUndefined();
+    });
+
+    it('takes the team\'s row before any contest row, the one lock order, so it waits on a held team row while holding no contest', async () => {
+      const seeded = await seedLeagueWithContestHistory();
+      const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "squads" WHERE id = ${seeded.ownerSquad.id}::uuid FOR UPDATE`);
+      const holderPid = await holder.ready;
+
+      const locking = asWriteRoute(() => integrationAdapters().squads.lockEnteredContests(seeded.ownerSquad.id));
+      await waitUntilBlockedBy(getPrisma(), holderPid);
+      // While it waits on the team, the contest it entered is free for a draw to take.
+      const contestFree = holdContestLocks(getPrisma(), [seeded.ownerEntry.contestId]);
+      await contestFree.ready;
+      await contestFree.release();
       await holder.release();
 
       await expect(locking).resolves.toBeUndefined();

@@ -103,6 +103,9 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async lockEnteredContests(squadId: string): Promise<void> {
+    // The team before its contests, the one lock order (architecture-rules §5): a seat write
+    // holds the team's row, so this waits for it rather than holding a contest it might need.
+    await this.locks.squad(squadId);
     const entries = await this.prisma.contestEntry.findMany({ where: { squadId }, select: { contestId: true } });
     await this.locks.contests(entries.map((entry) => entry.contestId));
   }
@@ -119,25 +122,34 @@ export class PrismaSquadRepository implements SquadRepository {
   }
 
   async activate(id: string): Promise<boolean> {
-    return this.moveStatus(id, { from: [SquadStatus.INACTIVE], to: SquadStatus.ACTIVE });
+    // Its guard reads only the team's own status, which the write's row lock re-checks once any
+    // seat write holding the row commits, so it takes no lock read first.
+    return this.moveStatus(id, { from: [SquadStatus.INACTIVE], to: SquadStatus.ACTIVE }, { readsSeats: false });
   }
 
   async inactivateIfOwnerless(id: string): Promise<boolean> {
-    return this.moveStatus(id, { from: [SquadStatus.ACTIVE], to: SquadStatus.INACTIVE }, { memberships: { none: { status: SquadMembershipStatus.ACTIVE } } });
+    return this.moveStatus(id, { from: [SquadStatus.ACTIVE], to: SquadStatus.INACTIVE }, {
+      readsSeats: true,
+      where: { memberships: { none: { status: SquadMembershipStatus.ACTIVE } } },
+    });
   }
 
   /**
-   * The one writer of a squad's status after it is created (#3024): the team's row lock, then one
-   * write that moves it by a declared move of `SQUAD_STATUS_MOVES`, only while it still has a
-   * status the move starts from and matches `extraWhere`. True when it moved.
+   * The one writer of a squad's status after it is created (#3024): one write that moves it by a
+   * declared move of `SQUAD_STATUS_MOVES`, only while it still has a status the move starts from
+   * and matches `where`. True when it moved.
    *
-   * The lock comes first so that the team waits for any seat write in flight on it, and the
-   * write's own read of its seats sees that seat committed.
+   * A move whose guard reads the team's seats takes the team's row lock first, so the team waits
+   * for any seat write in flight on it and the write's own read of its seats, a new statement,
+   * sees that seat committed. Postgres re-checks only the written row itself after waiting on it,
+   * never a subquery over another table, so the lock read cannot be left to the write. A move
+   * whose guard reads only the team's own status needs no lock read: the write waits on the row
+   * and re-checks its status.
    */
-  private async moveStatus(id: string, move: SquadStatusMove, extraWhere: Prisma.SquadWhereInput = {}): Promise<boolean> {
-    await this.locks.squad(id);
+  private async moveStatus(id: string, move: SquadStatusMove, guard: { readsSeats: boolean; where?: Prisma.SquadWhereInput }): Promise<boolean> {
+    if (guard.readsSeats) await this.locks.squad(id);
     const { count } = await forgettingReads(ReadMemoKey.squad, () =>
-      this.prisma.squad.updateMany({ where: { id, status: { in: [...move.from] }, ...extraWhere }, data: { status: move.to } }));
+      this.prisma.squad.updateMany({ where: { id, status: { in: [...move.from] }, ...guard.where }, data: { status: move.to } }));
     return count > 0;
   }
 

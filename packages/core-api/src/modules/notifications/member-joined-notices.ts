@@ -105,8 +105,9 @@ export class MemberJoinedNotices {
   /**
    * Tells the league's commissioners of `membership`'s join at once, if it is one of the day's
    * first three. The member has already joined, so a failure is logged rather than thrown.
+   * `teamName` is the team the caller seated them on in the same request, so it is not read again.
    */
-  async tellJoined(membership: LeagueMembership): Promise<void> {
+  async tellJoined(membership: LeagueMembership, teamName: string): Promise<void> {
     try {
       const league = await this.deps.leagues.findById(membership.leagueId);
       if (!league?.isActive) return;
@@ -117,7 +118,8 @@ export class MemberJoinedNotices {
       const position = today.findIndex((join) => join.id === membership.id);
       if (position < 0 || position >= AT_ONCE_PER_DAY) return;
       const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
-      await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }, members);
+      const squadNames = new Map([[`${league.id}:${membership.userId}`, teamName]]);
+      await this.sendNotice({ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }, members, squadNames);
     } catch (error) {
       this.failedAtOnce(membership, error);
     }
@@ -160,17 +162,21 @@ export class MemberJoinedNotices {
 
   /**
    * One notice's email to its league's commissioners, given the league's members. The member count
-   * and the joiners' squads are read once for it, not once per joiner (#1336). A send that fails
-   * throws to the caller (#3069).
+   * and the joiners' squads are read once for it, not once per joiner (#1336); a caller that
+   * seated the joiner names their team instead. A send that fails throws to the caller (#3069).
    */
-  private async sendNotice(notice: JoinNotice, membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>): Promise<void> {
+  private async sendNotice(notice: JoinNotice, membersByLeague: ReadonlyMap<string, LeagueMemberWithRole[]>, known?: ReadonlyMap<string, string>): Promise<void> {
     const leagueId = notice.league.id;
-    const [counts, squads] = await Promise.all([
+    const [counts, squadNames] = await Promise.all([
       this.deps.memberships.countActiveByLeagues([leagueId]),
-      this.deps.squadMemberships.findByLeagueUsersWithSquadName(notice.joins.map((join) => ({ leagueId, userId: join.userId }))),
+      known ?? this.joinersSquadNames(leagueId, notice.joins),
     ]);
-    const squadNames = new Map(squads.map((squad) => [`${squad.leagueId}:${squad.userId}`, squad.squadName]));
     await this.send(notice, membersByLeague.get(leagueId) ?? [], counts.get(leagueId) ?? 0, squadNames);
+  }
+
+  private async joinersSquadNames(leagueId: string, joins: readonly LeagueMembership[]): Promise<ReadonlyMap<string, string>> {
+    const squads = await this.deps.squadMemberships.findByLeagueUsersWithSquadName(joins.map((join) => ({ leagueId, userId: join.userId })));
+    return new Map(squads.map((squad) => [`${squad.leagueId}:${squad.userId}`, squad.squadName]));
   }
 
   private async send(

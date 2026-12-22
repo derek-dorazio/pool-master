@@ -971,6 +971,13 @@ when it answers and roll back together when it throws, so no failure leaves half
   read (`RowLocks`), or writes guarded by the value it read, or both go through one owner writer.
   The same holds for a status a write checks before it writes. A read followed by an unconditional
   write is a defect. Where both take locks, they take them in the one order this section states.
+- **Row locks are taken in one order:** sport league, Season, sport event, then league, team,
+  contest. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
+  needs two teams takes the lower id first). A unit of work that needs a later lock and then an
+  earlier one releases neither, so it is a deadlock waiting for its second request: take every
+  lock a unit needs in this order, before its reads. A team's row lock (`RowLocks.squad`) is
+  taken inside its seat writers and status moves (#3024), so a unit that also locks the league
+  takes the league first.
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.

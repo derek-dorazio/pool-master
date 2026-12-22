@@ -70,23 +70,21 @@ export async function ensureDefaultSquadForLeagueMember(
     );
   }
 
-  const existingSquad = existingMembership
-    ? await input.squadRepo.findById(existingMembership.squadId)
-    : null;
-
-  if (existingMembership && existingSquad) {
+  // A seat always has its team (the foreign key refuses a team delete that would leave one), so
+  // the member's old team is read once, after they are seated on it again (#3024).
+  if (existingMembership) {
     // Their seat on their old team again, and the team brought back with them when it is inactive
     // behind its row lock (#3024).
-    await reseated(seatOn(input, existingSquad.id, existingMembership), existingMembership.id);
+    await reseated(seatOn(input, existingMembership.squadId, existingMembership), existingMembership.id);
 
-    const reloadedSquad = await input.squadRepo.findById(existingSquad.id);
+    const reloadedSquad = await input.squadRepo.findById(existingMembership.squadId);
     if (!reloadedSquad) {
       input.logger?.error({
         action: 'squad.ensureDefault.reloadFailed',
-        data: { leagueId: input.leagueId, userId: input.userId, squadId: existingSquad.id },
+        data: { leagueId: input.leagueId, userId: input.userId, squadId: existingMembership.squadId },
       }, 'Failed to reload reactivated squad');
-      // Read back right after its own update, and a squad is deleted only once inactive with no owner: a 500.
-      throw new Error(`Squad ${existingSquad.id} vanished while it was being reactivated.`);
+      // Read back right after its own seat write, and a team with a seat cannot be deleted: a 500.
+      throw new Error(`Squad ${existingMembership.squadId} vanished while it was being reactivated.`);
     }
     input.logger?.info({
       action: 'squad.ensureDefault.reactivated',
@@ -109,15 +107,6 @@ export async function ensureDefaultSquadForLeagueMember(
     // #202: named after the owner, made unique in the league. This runs on league creation and on
     // member join, so a taken name moves to the next one instead of blocking the join (#3158).
     : await createUnderDefaultSquadName(user, createNamed);
-
-  if (existingMembership) {
-    await reseated(seatOn(input, createdSquad.id, existingMembership), existingMembership.id);
-    input.logger?.info({
-      action: 'squad.ensureDefault.reassignedHistoricalMembership',
-      data: { leagueId: input.leagueId, userId: input.userId, squadId: createdSquad.id },
-    }, 'Created default squad and reassigned historical membership');
-    return createdSquad;
-  }
 
   await seatOn(input, createdSquad.id, null);
 
