@@ -12,12 +12,10 @@ import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrat
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
-  ChampionshipYearListResponseSchema,
   ContestListResponseSchema,
   ContestResultListResponseSchema,
   SquadLatestContestsResponseSchema,
   CupListResponseSchema,
-  CupSeasonListResponseSchema,
   CupSquadPointsResponseSchema,
   HistorySummaryResponseSchema,
   LeagueListResponseSchema,
@@ -364,15 +362,6 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
     });
   });
 
-  it("GET a league's championship years: the same statements for 2 years as for 20 (#1213)", async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/championship/',
-      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1 }),
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/championship/`, commissioner),
-      rowsShown: (response) => okBody(response, ChampionshipYearListResponseSchema).years.length,
-    });
-  });
-
   it("GET a year's final contests: the same statements for 2 contests as for 20 (#1213)", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/history/contests',
@@ -453,15 +442,6 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       seed: (contestsPerYear) => seedTrophyRoom({ years: 1, contestsPerYear }),
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/?championshipYear=${String(LAST_SEEDED_YEAR)}`, commissioner),
       rowsShown: (response) => okBody(response, CupListResponseSchema).cups.reduce((total, cup) => total + cup.contests.length, 0),
-    });
-  });
-
-  it('GET the seasons with cups: the same statements for 2 seasons as for 20', async () => {
-    await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/cups/seasons',
-      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1 }),
-      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/cups/seasons`, commissioner),
-      rowsShown: (response) => okBody(response, CupSeasonListResponseSchema).championshipYears.length,
     });
   });
 

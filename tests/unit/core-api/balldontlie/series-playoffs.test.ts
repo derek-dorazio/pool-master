@@ -34,7 +34,7 @@ function seasonSlot(seasonSlotId: string, providerPlace: ProviderPlace | null, c
   return {
     seasonSlotId, status: SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null,
     providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: false, sportEventId: null, eventGrouping: EventGrouping.EVENT_PER_SLOT, seasonCompetitionId: 'competition', competitionName: null,
-    restOfPhase: false, startsAt: null, startsAtPrecision: null, endsAt: null, datedByGames: false, window: null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek,
+    restOfPhase: false, startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, datedByGames: false, window: null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek,
   };
 }
 
@@ -112,7 +112,7 @@ describe('a play-in the feed sends apart from the series', () => {
     const event = toPlayoffsEvent(Sport.BASKETBALL, '2025', { series: semifinals(), playIn: games });
 
     expect(event.startDate).toEqual(new Date(Date.UTC(2026, 3, 0)));
-    expect(event.providerSlots[0]).toEqual({ place: playIn(), startsAt: new Date(Date.UTC(2026, 3, 0)), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(Date.UTC(2026, 3, 0)), gameIds: games.map((each) => String(each.id)) });
+    expect(event.providerSlots[0]).toEqual({ place: playIn(), startsAt: new Date(Date.UTC(2026, 3, 0)), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(Date.UTC(2026, 3, 0)), endsAtPrecision: StartPrecision.DATE_TIME, gameIds: games.map((each) => String(each.id)) });
     expect(event.providerSlots.slice(1).map((play) => play.place)).toEqual([post(), post()]);
   });
 

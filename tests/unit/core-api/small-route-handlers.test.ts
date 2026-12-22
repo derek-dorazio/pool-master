@@ -60,14 +60,6 @@ describe('championship handlers', () => {
     expect(reply).toMatchObject({ statusCode: 200, body: { currentYear: 2026, years: [{ championshipYear: 2026, isClosed: false }, { championshipYear: 2025, isClosed: true }] } });
   });
 
-  it('lists a league\'s championship years', async () => {
-    const handlers = createChampionshipHandlers(service(jest.fn()), calendar);
-
-    const reply = await callHandler(handlers.listChampionshipYears, stubRequest({ params: { id: 'league-1' } }));
-
-    expect(reply).toMatchObject({ statusCode: 200, body: { years: [] } });
-  });
-
   it('answers a league\'s championship year with it', async () => {
     const year = { leagueId: 'league-1', year: 2026, cupName: 'Cup', isOver: false, contestsCounted: 2, contestsToGo: 1, standings: [], tiles: [] };
     const handlers = createChampionshipHandlers(service(() => Promise.resolve(year)), calendar);

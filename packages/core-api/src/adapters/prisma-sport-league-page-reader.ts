@@ -31,7 +31,8 @@ import type {
   SeasonSlotEvent,
   SportLeagueSlotDefinition, EventName, SportLeagueSyncProvider
 } from '@poolmaster/shared/domain';
-import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
+import { buildEventPagePath, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
+import { BOX_SCORES_SYNC_RUNS_WHERE, ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import { kindMappingIdOf, kindSyncSelect, SELECTED_MAPPING_SELECT, toSelectedProviderMapping } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -70,16 +71,8 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         where: { sportLeagueId },
         _max: { createdAt: true },
       }),
-      // The roster sync runs where the mapping it reads names a position code (#2025, #3288).
-      this.prisma.sportLeaguePositionProviderMapping.findFirst({
-        where: { sportLeagueId, sportLeagueProviderMapping: { syncKinds: { some: { syncKind: ProviderSyncKind.ROSTER } } } },
-        select: { id: true },
-      }),
-      // The box score sync runs where the league offers a contest picking players (#2026).
-      this.prisma.contestConfigTemplate.findFirst({
-        where: { sportLeagueId, contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] }, active: true },
-        select: { id: true },
-      }),
+      this.prisma.sportLeaguePositionProviderMapping.findFirst({ where: { sportLeagueId, ...ROSTER_SYNC_RUNS_WHERE }, select: { id: true } }),
+      this.prisma.contestConfigTemplate.findFirst({ where: { sportLeagueId, ...BOX_SCORES_SYNC_RUNS_WHERE }, select: { id: true } }),
     ]);
     const keys = latest.flatMap((group) => (group._max.createdAt === null
       ? []

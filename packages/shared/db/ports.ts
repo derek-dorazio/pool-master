@@ -176,17 +176,25 @@ export interface UserRepository {
    */
   lockActiveRootAdmins(): Promise<string[]>;
 
-  /** How many league memberships, team memberships and created teams still name the user. */
-  countDeleteDependencies(id: string): Promise<UserDeleteDependencyCounts>;
+  /**
+   * Takes the account's row `FOR UPDATE` for the rest of the unit of work, then answers how many
+   * league memberships, team memberships and created teams still name it, or null when the
+   * account no longer has one of `whileStatusIn`, read behind the lock (#3048, #3561). A join or a
+   * seat inserts its row under a key-share lock on the account, which this lock waits for and
+   * then blocks: an insert that ran first is counted here, and one that comes after waits for the
+   * delete and then finds the account gone. Taken after the active root admins' lock, in the
+   * order every account write takes them.
+   */
+  holdForDelete(id: string, whileStatusIn: readonly UserStatus[]): Promise<UserDeleteDependencyCounts | null>;
 
   /**
-   * Deletes the user with their refresh tokens and password reset links, behind the member's
-   * row lock (#1264), while the account still has one of `whileStatusIn`, read behind that lock
-   * (#3048): an account another request moved out of them meanwhile is left as it is, nothing
-   * written, and the answer is false. The rows a league or a team holds for the user are not
-   * deleted here: the caller checks `countDeleteDependencies` first and refuses while any remain.
+   * Deletes the user with their refresh tokens and password reset links. The caller holds the
+   * account first with `holdForDelete`, which answered its status and counts behind the lock, and
+   * refuses while any league or team row still names it: the rows a league or a team holds for the
+   * user are not deleted here. Guarded on `whileStatusIn` as well, and throws, writing nothing,
+   * should the account have left them.
    */
-  deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<boolean>;
+  deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<void>;
 }
 
 /**

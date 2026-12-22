@@ -129,6 +129,8 @@ export function mapSportLeagueOverviewToDto(overview: SportLeagueOverview): Spor
     name: overview.name,
     providerCode: overview.providerCode,
     providerName: overview.providerName,
+    syncProviders: overview.syncProviders.map((each) => ({ kind: each.kind, providerCode: each.providerCode, providerName: each.providerName })),
+    hasOneSyncProvider: overview.hasOneSyncProvider,
     isActive: overview.isActive,
     syncHealth: overview.syncHealth,
     issues: overview.issues.map(mapSportLeagueIssueToDto),

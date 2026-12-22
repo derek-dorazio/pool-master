@@ -81,6 +81,7 @@ function unplacedPlayOf(match: FifaMatch, startsAt: Date): ProviderSlotPlay {
     startsAt,
     startsAtPrecision: StartPrecision.DATE_TIME,
     endsAt: startsAt,
+    endsAtPrecision: StartPrecision.DATE_TIME,
     teams: [
       participantFeedId(required(match.home_team?.id, path, matchName(match), 'home team id')),
       participantFeedId(required(match.away_team?.id, path, matchName(match), 'away team id')),

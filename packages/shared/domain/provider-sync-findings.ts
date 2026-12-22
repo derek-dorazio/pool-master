@@ -209,6 +209,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW]: [],
   [ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE]: [],
   [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
+  [ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED]: [],
   [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
   [ProviderSyncFindingKind.START_TIME_MISSING]: [],
   [ProviderSyncFindingKind.GAME_KICKOFF_MISSING]: [],
@@ -326,6 +327,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE]: [],
   // The player's feed id, in providerValue: a player left off the roster may have no row of ours.
   [ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED]: [],
+  [ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED]: [],
   [ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED]: [],
   [ProviderSyncFindingKind.START_TIME_MISSING]: ['seasonSlotId'],
   // The provider's game id, in providerValue.

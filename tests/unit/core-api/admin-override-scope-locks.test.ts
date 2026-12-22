@@ -9,12 +9,12 @@ describe('the lock scope of override facts', () => {
     const locked: AdminOverrideScope[] = [];
     const read: Array<{ scope: AdminOverrideScope; facts: readonly AdminOverrideFact[] }> = [];
     const facts = [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE];
+    const scopeLocks = { lock: async (scope: AdminOverrideScope) => { locked.push(scope); } };
     const overrides = {
-      lockScope: async (scope: AdminOverrideScope) => { locked.push(scope); },
       standingOverridesToWrite: async (scope: AdminOverrideScope, asked: readonly AdminOverrideFact[]) => { read.push({ scope, facts: asked }); return []; },
     };
 
-    await lockScopeOfFacts(overrides, facts, { sportEventId: 'event-1' });
+    await lockScopeOfFacts(scopeLocks, facts, { sportEventId: 'event-1' });
     await standingOverridesToWrite(overrides, facts, { sportEventId: 'event-1' });
 
     const eventScope = { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' };
@@ -24,22 +24,22 @@ describe('the lock scope of override facts', () => {
 
   it('locks the Season\'s scope for a Season\'s own fact (#2644), and refuses a place that does not name the fact\'s scope, at compile time and, cast past it, at run time, taking no lock', async () => {
     const locked: AdminOverrideScope[] = [];
-    const overrides = { lockScope: async (scope: AdminOverrideScope) => { locked.push(scope); } };
+    const scopeLocks = { lock: async (scope: AdminOverrideScope) => { locked.push(scope); } };
 
-    await lockScopeOfFacts(overrides, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportLeagueSeasonId: 'season-1' });
+    await lockScopeOfFacts(scopeLocks, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportLeagueSeasonId: 'season-1' });
     // @ts-expect-error A Season's fact is locked at its Season, never at an event.
-    await expect(lockScopeOfFacts(overrides, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportEventId: 'event-1' })).rejects.toThrow('SEASON_SCHEDULE_STATE locks its SEASON');
+    await expect(lockScopeOfFacts(scopeLocks, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportEventId: 'event-1' })).rejects.toThrow('SEASON_SCHEDULE_STATE locks its SEASON');
     // @ts-expect-error An event's fact is locked at its event, never at a Season.
-    await expect(lockScopeOfFacts(overrides, [AdminOverrideFact.GAME_KICKOFF], { sportLeagueSeasonId: 'season-1' })).rejects.toThrow('GAME_KICKOFF locks its SPORT_EVENT');
+    await expect(lockScopeOfFacts(scopeLocks, [AdminOverrideFact.GAME_KICKOFF], { sportLeagueSeasonId: 'season-1' })).rejects.toThrow('GAME_KICKOFF locks its SPORT_EVENT');
 
     expect(locked).toEqual([{ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: 'season-1' }]);
   });
 
   it('refuses a lock of no facts, which names no scope, taking no lock', async () => {
-    const lockScope = jest.fn(async () => undefined);
+    const lock = jest.fn(async () => undefined);
 
-    await expect(lockScopeOfFacts<AdminOverrideFact>({ lockScope }, [], { sportEventId: 'event-1' })).rejects.toThrow('do not share one lock scope');
-    expect(lockScope).not.toHaveBeenCalled();
+    await expect(lockScopeOfFacts<AdminOverrideFact>({ lock }, [], { sportEventId: 'event-1' })).rejects.toThrow('do not share one lock scope');
+    expect(lock).not.toHaveBeenCalled();
   });
 });
 
@@ -47,7 +47,7 @@ describe('the lock scope of override facts', () => {
 describe('AdminOverrideEntries.record under its lock', () => {
   it('refuses to record an entry of a fact the lock was not taken for, opening nothing', async () => {
     const open = jest.fn();
-    const entries = new AdminOverrideEntries({ overrides: { lockScope: async () => undefined, open, closeByAdmin: jest.fn() } });
+    const entries = new AdminOverrideEntries({ overrides: { open, closeByAdmin: jest.fn() }, scopeLocks: { lock: async () => undefined } });
     const lock = await entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId: 'event-1' });
 
     await expect(entries.record(lock, { fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: 'side-result-1' }, { refused: null, kind: AdminOverrideKind.FILL, supersedes: null, replaced: null }, { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' }, new Date()))

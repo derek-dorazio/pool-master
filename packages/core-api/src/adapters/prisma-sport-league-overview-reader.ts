@@ -9,10 +9,12 @@ import type {
   SportLeagueOverviewReader,
 } from '@poolmaster/shared/db';
 import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncKind, ProviderSyncFindingStatus, slotsDueFirstByLeague, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
-import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf } from './prisma-sync-provider';
+import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf, toSyncProviders } from './prisma-sync-provider';
+import { BOX_SCORES_SYNC_RUNS_WHERE, ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { dayOnlySlotsDueInBand, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import type { RepositoryClient } from '../core/repository-client';
+import { SPORT_LEAGUE_ORDER } from './sport-league-order';
 
 /**
  * Each league's next start, from the earliest start of each precision: the slot due first in the
@@ -40,7 +42,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
 
   async readFacts(now: Date): Promise<SportLeagueOverviewFacts> {
     const dueInBand = await dayOnlySlotsDueInBand(this.prisma, now);
-    const [leagues, leaguesWithRuns, failedSyncs, heldEvents, countGroups, nextGroups, findingGroups] = await Promise.all([
+    const [leagues, leaguesWithRuns, failedSyncs, heldEvents, countGroups, nextGroups, findingGroups, rosterLeagues, boxScoreLeagues] = await Promise.all([
       this.prisma.sportLeague.findMany({
         select: {
           id: true,
@@ -51,6 +53,8 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
           sport: { select: { sport: true, urlSegment: true, displayOrder: true } },
           currentSeason: { select: { startsAt: true, endsAt: true } },
         },
+        // The platform's sport league order (#3222), so the overview lists them as read.
+        orderBy: SPORT_LEAGUE_ORDER,
       }),
       // The leagues with any run, on the (sport league, kind, created at) index.
       this.prisma.sportLeague.findMany({ where: { syncRuns: { some: {} } }, select: { id: true } }),
@@ -82,7 +86,12 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         where: { status: ProviderSyncFindingStatus.OPEN, NOT: { kind: ProviderSyncFindingKind.SYNC_FAILED, syncRunId: { not: null } } },
         _count: { _all: true },
       }),
+      // The leagues whose roster and box score syncs run, by the conditions their Syncs card reads (#3478).
+      this.prisma.sportLeaguePositionProviderMapping.groupBy({ by: ['sportLeagueId'], where: ROSTER_SYNC_RUNS_WHERE }),
+      this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: BOX_SCORES_SYNC_RUNS_WHERE }),
     ]);
+    const syncsRoster = new Set(rosterLeagues.map((row) => row.sportLeagueId));
+    const readsBoxScores = new Set(boxScoreLeagues.map((row) => row.sportLeagueId));
     const names = await eventNamesOf(this.prisma, heldEvents);
     return {
       leagues: leagues.map((league) => ({
@@ -94,6 +103,9 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         sportDisplayOrder: league.sport.displayOrder,
         syncProviderCode: syncProviderCodeOf(league, ProviderSyncKind.EVENTS),
         syncProviderName: syncProviderNameOf(league, ProviderSyncKind.EVENTS),
+        syncProviders: toSyncProviders(league),
+        syncsRoster: syncsRoster.has(league.id),
+        readsBoxScores: readsBoxScores.has(league.id),
       })),
       leaguesWithSyncRuns: new Set(leaguesWithRuns.map((league) => league.id)),
       failedSyncs,
