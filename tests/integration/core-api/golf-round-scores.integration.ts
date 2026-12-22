@@ -18,7 +18,7 @@ import {
   integrationEventDerivations, providerRowIdOf,
   viaRootAdminRequest,
 } from '../helpers';
-import { CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -56,7 +56,7 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-async function createField(suffix: string, rounds = 1) {
+async function createField(suffix: string, rounds = 1, isTestData = true) {
   const prisma = getPrisma();
   await prisma.sport.upsert({
     where: { sport: Sport.GOLF },
@@ -64,7 +64,7 @@ async function createField(suffix: string, rounds = 1) {
     update: {},
   });
   // The admin score correction writes only on a test event (#2074).
-  const created = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Round Scores Open ${suffix}`, status: 'IN_PROGRESS', slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }], isTestData: true, rounds });
+  const created = await createSlottedEvent(prisma, { ...(await freshEventEdition(prisma)), name: `Round Scores Open ${suffix}`, status: 'IN_PROGRESS', slots: [{ startsAt: new Date('2026-05-07T12:00:00.000Z') }], isTestData, rounds });
   // A round of it is 18 holes, its slot's period count (#2047).
   await setEventSlotPeriods(prisma, created.id, { unit: PeriodUnit.HOLE, count: 18 });
   // The provider's id for the event, which a live-score sync names it by (#2004).
@@ -211,7 +211,7 @@ describe('Golf round scores — admin correction surface', () => {
       method: 'PATCH',
       url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`,
       headers: admin.headers,
-      payload: { strokes: 73, scoreToPar: 1, completedAt: '2026-05-07T22:15:00.000Z' },
+      payload: { strokes: 73, scoreToPar: 1, completedAt: '2026-05-07T22:15:00.000Z', note: null },
     });
 
     expect(res.statusCode).toBe(200);
@@ -243,7 +243,7 @@ describe('Golf round scores — admin correction surface', () => {
       method: 'PATCH',
       url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`,
       headers: admin.headers,
-      payload: { completedAt: null },
+      payload: { completedAt: null, note: null },
     });
 
     expect(res.statusCode).toBe(200);
@@ -263,7 +263,7 @@ describe('Golf round scores — admin correction surface', () => {
       method: 'PATCH',
       url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`,
       headers: admin.headers,
-      payload: { thru: null },
+      payload: { thru: null, note: null },
     });
 
     expect(res.statusCode).toBe(200);
@@ -321,7 +321,7 @@ describe('Golf round scores — holes completed are bounded by the round\'s slot
       method: 'PATCH',
       url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`,
       headers: admin.headers,
-      payload: { thru: 19 },
+      payload: { thru: 19, note: null },
     });
     const upload = await getApp().inject({
       method: 'POST',
@@ -393,6 +393,39 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
 
 // #1164 — a live tick re-sends the whole field every few minutes, and most of it has not moved.
 // Only the golfers whose scores changed are written; the rest keep their rows untouched.
+describe('Golf round scores — a root admin\'s round on a synced event (#3284)', () => {
+  it('opens a correction on the golfer\'s round with the note, which the score sync keeps while the feed differs, raising FEED_DISAGREES_WITH_OVERRIDE, and refuses a round with no note with 422', async () => {
+    const { event, rory } = await createField('synced-round', 1, false);
+    const prisma = getPrisma();
+    await prisma.participantProviderMapping.create({
+      data: { providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'INDIVIDUAL', externalId: 'ext-rory', participantId: rory.participant.id, sportLeagueId: rory.participant.sportLeagueId },
+    });
+    const tick = () => publishLinked({
+      category: 'GOLF',
+      externalEventId: event.externalId,
+      rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 70, scoreToPar: -2, thru: 18, status: 'FINISHED' }],
+    }, { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
+    await tick();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const patch = (payload: Record<string, unknown>) => getApp().inject({ method: 'PATCH', url: `/api/v1/events/${event.id}/rounds/1/golf-scores/${rory.sep.id}`, headers: admin.headers, payload });
+
+    const unnoted = await patch({ strokes: 69, scoreToPar: -3, note: null });
+    expect([unnoted.statusCode, unnoted.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    const entered = await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' });
+    expect(entered.statusCode).toBe(200);
+    await tick();
+
+    const round = await onlyRoundOf(rory.sep.id);
+    expect([round.score, round.scoreToPar]).toEqual([69, -3]);
+    const override = await prisma.adminOverride.findFirstOrThrow({ where: { sportEventRoundMatchGameSideResultId: round.id }, select: { id: true, fact: true, kind: true, status: true, note: true, enteredByUserId: true } });
+    expect(override).toMatchObject({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, note: 'The card was signed for 69.', enteredByUserId: admin.user.id });
+    await expect(prisma.providerSyncFinding.findMany({ where: { adminOverrideId: override.id }, select: { kind: true, status: true } }))
+      .resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, status: ProviderSyncFindingStatus.OPEN }]);
+    const same = await patch({ strokes: 69, scoreToPar: -3, note: 'Again.' });
+    expect([same.statusCode, same.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_SAME_AS_FEED']);
+  });
+});
+
 describe('Golf round scores — a live sync writes only what changed', () => {
   it('a repeated tick leaves every round and standing row untouched, and a changed golfer\'s rows are rewritten while the rest are only re-ranked', async () => {
     const { event, rory, jordan } = await createField('unchanged-sync');

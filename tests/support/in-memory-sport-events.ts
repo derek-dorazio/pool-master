@@ -1425,7 +1425,7 @@ export class InMemorySportEvents {
           this.fieldMatchStatusByRound.set(round.id, game.status);
           for (const side of game.sides) {
             const index = this.fieldSideRows.findIndex((candidate) => candidate.sportEventParticipantId === side.sportEventParticipantId && candidate.roundNumber === game.roundNumber);
-            const existing = this.fieldSideRows[index];
+            const existing = index === -1 ? undefined : this.fieldSideRows[index];
             const sideResultId = existing?.sideResultId ?? this.id('side-result');
             const sideNumber = existing?.sideNumber ?? this.fieldSideRows.filter((candidate) => candidate.sportEventRoundId === round.id).length + 1;
             const row = { ...side, sideResultId, gameId: `field-game-${round.id}`, sideNumber, sportEventId, sportEventRoundId: round.id, roundNumber: game.roundNumber, gameStatus: game.status, gameCompletedAt: game.completedAt, updatedAt: now };

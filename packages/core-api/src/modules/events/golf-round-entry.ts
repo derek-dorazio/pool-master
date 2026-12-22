@@ -67,8 +67,9 @@ export class GolfRoundEntry {
     if (decision.refused !== null) throw new SportEventError('The golfer already holds that round: send only a round that changes.', 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
 
     await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);
-    // The write made the round's side result where the golfer had none.
-    const sideResultId = before?.sideResultId ?? (await resultOf())?.sideResultId;
+    // The round's side result as the write left it: a free row is deleted and inserted again (only
+    // a row an override holds keeps its id), and the write makes one where the golfer had none.
+    const sideResultId = (await resultOf())?.sideResultId;
     if (sideResultId === undefined) throw new Error(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId} after it was saved.`);
     await this.deps.entries.record(adminOverrideKeyOf({ fact: AdminOverrideFact.STROKE_PLAY_ROUND, subjectId: sideResultId }), decision, source, this.deps.now());
     this.deps.logger?.info({ sportEventId, roundNumber, sportEventParticipantId }, 'A root admin entered a golfer\'s round on a synced event; the feed leaves it to the admin');
