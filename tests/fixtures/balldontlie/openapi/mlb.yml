@@ -1,5 +1,5 @@
 # Vendored copy of BALLDONTLIE's published MLB OpenAPI document, unchanged below this header.
-# Source: https://www.balldontlie.io/openapi/mlb.yml, fetched 2026-11-12 (sha256 b1daca5f6eb92f43cf126ca5a9ec8855507ca352998f482f632bbff7e90b8fea).
+# Source: https://www.balldontlie.io/openapi/mlb.yml, fetched 2026-12-22 (sha256 c881c5c78ab48d732ac2d3b8061344eb636102de7cfe4a6e1a169fb743cd575c).
 # The contract tests hold the adapter to it. Refresh it with `npm run balldontlie:contract-check -- --update-spec`.
 openapi: 3.1.0
 info:
@@ -372,6 +372,44 @@ components:
       type: object
       required: [deeplinks]
       properties:
+        alternate_spreads:
+          type: array
+          description: Always empty when include_alternates is true. Omitted by default.
+          maxItems: 0
+          example: []
+          items:
+            type: object
+            required: [spread_home_value, spread_home_odds, spread_away_value, spread_away_odds, updated_at]
+            properties:
+              spread_home_value:
+                type: string
+              spread_home_odds:
+                type: integer
+              spread_away_value:
+                type: string
+              spread_away_odds:
+                type: integer
+              updated_at:
+                type: string
+                format: date-time
+        alternate_totals:
+          type: array
+          description: Available alternate totals with both American prices, sorted by total from lowest to highest. Omitted unless include_alternates is true.
+          maxItems: 4
+          example: [{"total_value":"4.5","total_over_odds":-330,"total_under_odds":237,"updated_at":"2026-12-16T21:38:21.084Z"}]
+          items:
+            type: object
+            required: [total_value, total_over_odds, total_under_odds, updated_at]
+            properties:
+              total_value:
+                type: string
+              total_over_odds:
+                type: integer
+              total_under_odds:
+                type: integer
+              updated_at:
+                type: string
+                format: date-time
         deeplinks:
           $ref: "#/components/schemas/OddsDeeplinks"
           description: "Available sportsbook links. Selection keys: moneyline_home, moneyline_away, spread_home, spread_away, total_over, total_under; only keys corresponding to returned prices and available links are included. Supported books: DraftKings, FanDuel, BetMGM, BetRivers, and Caesars."
@@ -3168,6 +3206,13 @@ paths:
       tags:
         - MLB
       parameters:
+        - name: include_alternates
+          in: query
+          required: false
+          description: "Include available full-game totals 1 or 2 runs above and below each sportsbook's main total. Only lines with both American prices are returned. An empty array means no qualifying lines. alternate_spreads is always empty."
+          schema:
+            type: boolean
+            default: false
         - $ref: "#/components/parameters/CursorParam"
         - $ref: "#/components/parameters/PerPageParam"
         - name: dates

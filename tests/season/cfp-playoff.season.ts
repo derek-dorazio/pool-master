@@ -2,8 +2,9 @@
  * College football's playoff (test code): a fixed twelve-team bracket whose four best seeds skip the
  * first round, placed by the date windows a root admin sets on its rounds, seeded by the root admin
  * (the vendor sends no seeds), released, and every contest it offers set up in both of the cast's
- * leagues: a bracket, a playoff survivor, tiered and budget rosters, a random draw and squares on a
- * first-round game. Each round's games are scheduled from the bracket as it stands, the better seed
+ * leagues: a bracket, a playoff survivor, tiered and budget rosters, a random draw, squares on a
+ * first-round game, and Clutch Cards on the semifinals and the championship, each once its round's
+ * teams are known and its players rated on the rounds before (#2930). Each round's games are scheduled from the bracket as it stands, the better seed
  * hosting and winning. See `season.season.ts` for what the suite proves and `README.md` for how a
  * run is built.
  */
@@ -18,9 +19,10 @@ import {
   runContestDraw,
   setSeasonSlotBracketSeats,
   setSeasonSlotWindow,
+  updateIngestionSchedule,
 } from '@poolmaster/contract/sdk';
-import { must } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { awaitJobsIdle, must } from './harness';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow, type NcaafTeam } from './world/ncaaf-world';
@@ -40,6 +42,8 @@ const MOVED_WINDOW_MS = 60_000;
 const PLAYOFF_WEEK = 17;
 /** Every game's final score: the better seed, at home, wins 28 (7 a quarter) to 12 (3 a quarter). */
 const FINAL_SCORE = [28, 12] as const;
+/** The Clutch Cards, by the round (its index in `ROUNDS`) each covers. */
+const CLUTCH_CARDS: ReadonlyMap<number, string> = new Map([[2, 'ncaamf-clutch-card-semifinals'], [3, 'ncaamf-clutch-card-championship']]);
 
 let run: SeasonRun | undefined;
 
@@ -63,10 +67,14 @@ interface LeaguePlay {
   survivor: { id: string; name: string };
   survivorSlots: Awaited<ReturnType<typeof coveredSlots>>;
   survivorEntries: Map<Member, string>;
+  cards: Array<{ id: string; name: string }>;
 }
 
 test('a synced fixed playoff with first-round byes, placed by date windows, is seeded, set up in two leagues with every contest it offers, picked round by round, played and settled through the API', async () => {
   const world = new NcaafWorld(4);
+  world.rosterPlayers();
+  // The better a team's seed, the bigger its players' stat lines.
+  for (const [index, team] of world.teams.slice(0, 12).entries()) world.strength(team, 2 * (12 - index));
   const active = await SeasonRun.start(['ncaaf'], () => world.routes());
   run = active;
   const year = await championshipYearOfItsOwn(active.admin);
@@ -76,6 +84,8 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   for (const [index, team] of world.teams.entries()) {
     if (index % 2 === 0 || index === world.teams.length - 1) world.finish(world.schedule(year, 1, team, world.teams[(index + 1) % world.teams.length], regularSeasonDay), 21, 14);
   }
+  // The roster and box score syncs every minute, so a Clutch Card's players and stats are read in time.
+  await must(updateIngestionSchedule({ client: active.admin, body: { ROSTER: { intervals: { IN_SEASON: { intervalMinutes: 1 } } }, BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 1 } } } } }), 'Sync rosters and box scores every minute');
   const league = await addSyncedSeason(active, 'ncaamf', 'ncaaf', year);
 
   // The root admin sets each round's window from the published schedule, one after another.
@@ -88,8 +98,12 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
     await must(setSeasonSlotWindow({ client: active.admin, path: { seasonSlotId: slot.id }, body: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), status: 'CONFIRMED' } }), `Set ${slot.key}'s window`);
   }
 
-  // The first sync maps the league's teams, so the root admin can seat them: seed n is the world's nth team.
+  // The first sync maps the league's teams, so the root admin can seat them: seed n is the world's nth
+  // team. The roster sync reads the players once their teams are mapped.
+  const rosterSince = new Date();
   await syncAndRelease(active, league, async () => undefined);
+  await awaitJob(active.admin, 'SYNC_LEAGUE_ROSTER', rosterSince);
+  await awaitJobsIdle(active.admin, rosterSince);
   const seedOf = new Map(world.teams.slice(0, 12).map((team, index) => [team.id, index + 1]));
   await seatTheField(active, world, roundSlots);
 
@@ -145,7 +159,7 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
     const survivorSlots = await coveredSlots(commissioner, survivor.id);
     const survivorEntries = new Map<Member, string>();
     for (const [member] of leans) survivorEntries.set(member, await enter(member, survivor.id));
-    plays.push({ castLeague, bracket, rosters, drawn, squares, survivor, survivorSlots, survivorEntries });
+    plays.push({ castLeague, bracket, rosters, drawn, squares, survivor, survivorSlots, survivorEntries, cards: [] });
   }
   const pickSurvivorRound = async (round: number) => {
     for (const { castLeague, survivor, survivorSlots, survivorEntries } of plays) {
@@ -158,6 +172,20 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
     }
   };
   await pickSurvivorRound(0);
+  // A Clutch Card on a round: a BEST member picks the best-rated players, a WORST member the worst.
+  const clutchCardOn = async (templateKey: string) => {
+    for (const { castLeague, cards } of plays) {
+      const { commissioner: { client: commissioner }, leagueId, leans } = castLeague;
+      const card = await contestFromSetup(commissioner, leagueId, league.id, templateKey, [eventId], `${castLeague.name} ${templateKey}`);
+      const entrySlotId = await entrySlotOf(commissioner, card.id);
+      for (const [member, lean] of leans) {
+        const entryId = await enter(member, card.id);
+        await awaitPickRoom(member, card.id, entryId);
+        await pickRoster(member, card.id, entryId, entrySlotId, lean);
+      }
+      cards.push(card);
+    }
+  };
 
   // Each round: the root admin moves its window to now and the vendor brings its games into it, the
   // better seed wins, the scores sync reads it, and the vendor schedules the next round's games from
@@ -171,13 +199,20 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
     const thisRound = games;
     await kickOffNow(active, league, [eventId], (to) => world.bringForward(thisRound, to), new Date(moved + KICKOFF_INTO_WINDOW_MS));
     for (const game of games) world.finish(game, ...FINAL_SCORE);
+    const scoredAt = new Date();
     await syncScores(active, [eventId]);
     if (round === ROUNDS.length - 1) break;
+    // A Clutch Card on the next round picks from a tier set built once this round has completed,
+    // its Games' final box scores are read and its players rated again: until then a card on it
+    // cannot open (CONTEST_PICKS_NOT_TIERED).
+    const nextCard = CLUTCH_CARDS.get(round + 1);
+    if (nextCard !== undefined) await awaitJob(active.admin, 'BUILD_PLAYER_TIER_SETS', scoredAt);
     games = scheduleRound(world, year, await nextRound(active, world, eventId, seedOf), kickoffOf(round + 1));
     // The events sync places the new games by their window and teams, and the field sync seats them.
     await syncEvents(active, league);
     await syncField(active, eventId);
     await pickSurvivorRound(round + 1);
+    if (nextCard !== undefined) await clutchCardOn(nextCard);
   }
 
   expect(active.vendor.unscripted).toEqual([]);
@@ -188,11 +223,13 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   const { matches } = await must(getEventBracket({ client: active.admin, path: { eventId } }), 'Read the bracket');
   expect(matches.filter((match) => match.isFinal).length).toBe(world.games.filter((game) => game.week === PLAYOFF_WEEK).length);
   expect(unexpected(await openFindings(active.admin), league.id, roundSlots)).toEqual([]);
-  for (const { castLeague, bracket, rosters, drawn, squares, survivor } of plays) {
-    const winners = await settledWinners(castLeague, year, [bracket, survivor, ...rosters, drawn].map((contest) => contest.id), 120_000);
+  for (const { castLeague, bracket, rosters, drawn, squares, survivor, cards } of plays) {
+    expect(cards.length).toBe(CLUTCH_CARDS.size);
+    // A Clutch Card settles only once its Games' final box scores are read, a minute or two after the last game.
+    const winners = await settledWinners(castLeague, year, [bracket, survivor, ...rosters, ...cards, drawn].map((contest) => contest.id), 300_000);
     // Every contest the results decide is won by the league's BEST members: alone in South, tied
-    // (each sharing first place) in North.
-    const contests = [bracket, survivor, ...rosters];
+    // (each sharing first place) in North. A Clutch Card goes to the members who picked the best-rated players.
+    const contests = [bracket, survivor, ...rosters, ...cards];
     expect(contests.map((contest) => [contest.name, winners(contest.id)])).toEqual(contests.map((contest) => [contest.name, keysLeaning(castLeague, 'BEST')]));
     const drawWinners = winners(drawn.id) ?? [];
     expect(drawWinners.length).toBeGreaterThan(0);

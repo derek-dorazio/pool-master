@@ -3,6 +3,7 @@ import { balldontliePaginationSchema } from '../../../../packages/core-api/src/m
 import {
   ncaafGameListSchema,
   ncaafGameSchema,
+  ncaafPlayerListSchema,
   ncaafTeamListSchema,
   ncaafTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
@@ -24,6 +25,7 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 
 const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
   ['teams.json', '/ncaaf/v1/teams', ncaafTeamListSchema],
+  ['players-active.json', '/ncaaf/v1/players/active', ncaafPlayerListSchema],
   ['games-2025-season.json', '/ncaaf/v1/games', ncaafGameListSchema],
   ['games-periods.json', '/ncaaf/v1/games', ncaafGameListSchema],
   ['games-2026-season-partial.json', '/ncaaf/v1/games', ncaafGameListSchema],
@@ -45,6 +47,7 @@ describe('BALLDONTLIE college football contract', () => {
   it.each([
     ['NCAAFGame', ncaafGameSchema],
     ['NCAAFTeam', ncaafTeamSchema],
+    ['NCAAFPlayer', ncaafPlayerListSchema.shape.data.element],
     ['Pagination', balldontliePaginationSchema],
   ])('documents every field read from %s with a type, nullability and value set the adapter accepts', (component, adapterSchema) => {
     const ours = z.toJSONSchema(adapterSchema, { io: 'input' }) as Record<string, unknown>;

@@ -1,0 +1,107 @@
+{
+  "data": [
+    {
+      "id": 9001,
+      "first_name": "Fernando",
+      "last_name": "Mendoza",
+      "position": "Quarterback",
+      "position_abbreviation": "QB",
+      "height": "6' 2\"",
+      "weight": "215 lbs",
+      "jersey_number": "7",
+      "team": {
+        "id": 64,
+        "conference": "Big Ten",
+        "city": "Bloomington",
+        "name": "Hoosiers",
+        "full_name": "Indiana Hoosiers",
+        "abbreviation": "IND"
+      }
+    },
+    {
+      "id": 9002,
+      "first_name": "Elijah",
+      "last_name": "Sarratt",
+      "position": "Wide Receiver",
+      "position_abbreviation": "WR",
+      "height": "6' 2\"",
+      "weight": "215 lbs",
+      "jersey_number": "7",
+      "team": {
+        "id": 64,
+        "conference": "Big Ten",
+        "city": "Bloomington",
+        "name": "Hoosiers",
+        "full_name": "Indiana Hoosiers",
+        "abbreviation": "IND"
+      }
+    },
+    {
+      "id": 9101,
+      "first_name": "Jeremiah",
+      "last_name": "Smith",
+      "position": "Wide Receiver",
+      "position_abbreviation": "WR",
+      "height": "6' 2\"",
+      "weight": "215 lbs",
+      "jersey_number": "7",
+      "team": {
+        "id": 101,
+        "conference": "Big Ten",
+        "city": "Columbus",
+        "name": "Buckeyes",
+        "full_name": "Ohio State Buckeyes",
+        "abbreviation": "OSU"
+      }
+    },
+    {
+      "id": 9102,
+      "first_name": "Sonny",
+      "last_name": "Styles",
+      "position": "Linebacker",
+      "position_abbreviation": "LB",
+      "height": "6' 2\"",
+      "weight": "215 lbs",
+      "jersey_number": "7",
+      "team": {
+        "id": 101,
+        "conference": "Big Ten",
+        "city": "Columbus",
+        "name": "Buckeyes",
+        "full_name": "Ohio State Buckeyes",
+        "abbreviation": "OSU"
+      }
+    },
+    {
+      "id": 9103,
+      "first_name": "Long",
+      "last_name": "Snapper",
+      "position": null,
+      "position_abbreviation": null,
+      "height": "6' 2\"",
+      "weight": "215 lbs",
+      "jersey_number": "7",
+      "team": {
+        "id": 101,
+        "conference": "Big Ten",
+        "city": "Columbus",
+        "name": "Buckeyes",
+        "full_name": "Ohio State Buckeyes",
+        "abbreviation": "OSU"
+      }
+    },
+    {
+      "id": 9200,
+      "first_name": "Free",
+      "last_name": "Agent",
+      "position": "Running Back",
+      "position_abbreviation": "RB",
+      "height": "6' 2\"",
+      "weight": "215 lbs",
+      "jersey_number": "7"
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}
