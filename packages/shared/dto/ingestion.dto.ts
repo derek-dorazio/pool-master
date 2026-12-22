@@ -14,6 +14,7 @@ import {
   PROVIDER_REQUESTS_PER_MINUTE_RANGE,
   ProviderCode,
   ProviderHealthStatus,
+  ProviderSyncFindingKind,
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
@@ -197,6 +198,12 @@ export const IngestionErrorLogEntryDtoSchema = z.object({
 }).describe('One ingestion job error-log entry.');
 export type IngestionErrorLogEntryDto = z.infer<typeof IngestionErrorLogEntryDtoSchema>;
 
+export const ProviderSyncJobWarningDtoSchema = z.object({
+  code: z.enum(ProviderSyncFindingKind).describe('The finding kind the warning is about.'),
+  message: z.string().describe('Why, as the run recorded it: for a refused games slate, the refusal\'s code and message.'),
+}).describe('A problem a provider sync run found.');
+export type ProviderSyncJobWarningDto = z.infer<typeof ProviderSyncJobWarningDtoSchema>;
+
 export const ProviderSyncJobPayloadDtoSchema = z.object({
   jobType: z.string().describe('Internal ingestion job type that executed this sync feed.'),
   providerCode: z.enum(ProviderCode).describe('Provider that executed the ingestion job.'),
@@ -208,6 +215,7 @@ export const ProviderSyncJobPayloadDtoSchema = z.object({
   recordsProcessed: z.number().int().min(0).describe('Canonical records processed by the ingestion job.'),
   errors: z.number().int().min(0).describe('Error count captured by the ingestion job.'),
   errorLog: z.array(IngestionErrorLogEntryDtoSchema).describe('Ingestion error-log entries for root-admin investigation.'),
+  warnings: z.array(ProviderSyncJobWarningDtoSchema).optional().describe('What the run found wrong (#3433), each a finding kind and why: a games slate a domain rule refused is GAMES_NOT_SYNCED with the refusal.'),
 }).describe('Serialized ingestion job details for a provider sync run.');
 export type ProviderSyncJobPayloadDto = z.infer<typeof ProviderSyncJobPayloadDtoSchema>;
 

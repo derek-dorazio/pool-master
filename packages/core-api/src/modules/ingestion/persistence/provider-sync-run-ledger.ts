@@ -458,6 +458,8 @@ function toSerializableJob(job: IngestionJobRecord): Record<string, unknown> {
     recordsProcessed: job.recordsProcessed,
     errors: job.errors,
     errorLog: job.errorLog.map((entry) => ({ error: entry.error, at: entry.at.toISOString() })),
+    // What the run found wrong, each with its code and message (#3433): a refused slate says why.
+    warnings: (job.warnings ?? []).map(({ code, message }) => ({ code, message })),
   };
 }
 

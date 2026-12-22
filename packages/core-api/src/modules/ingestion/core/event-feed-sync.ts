@@ -104,6 +104,11 @@ export interface EventFeedScope {
  */
 export interface EventDetailPersisted {
   writeDiagnostics: SyncWriteDiagnostics;
+  /**
+   * What the write found wrong with the detail (#3433): a games slate a domain rule refused is a
+   * GAMES_NOT_SYNCED warning naming the refusal. Kept with the run's other warnings.
+   */
+  warnings?: IngestionJobWarning[];
 }
 
 export interface IngestionCallbacks {
@@ -229,7 +234,7 @@ export class EventFeedSync {
         throw new Error(`Provider returned no event detail for event ${eventId}`);
       }
 
-      const { writeDiagnostics } = await this.callbacks.onEventDetail(detail, { sportEventId, providerRowId: scope.providerLeague.provider.id });
+      const { writeDiagnostics, warnings = [] } = await this.callbacks.onEventDetail(detail, { sportEventId, providerRowId: scope.providerLeague.provider.id });
       this.logger?.info({
         sport,
         eventId,
@@ -245,12 +250,15 @@ export class EventFeedSync {
           ...syncWriteStats(writeDiagnostics),
         },
         writeDiagnostics,
-        warnings: detail.participants.length === 0
-          ? [{
-              code: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS,
-              message: 'Provider returned event details with no participants.',
-            }]
-          : [],
+        warnings: [
+          ...(detail.participants.length === 0
+            ? [{
+                code: ProviderSyncFindingKind.NO_PROVIDER_PARTICIPANTS,
+                message: 'Provider returned event details with no participants.',
+              }]
+            : []),
+          ...warnings,
+        ],
       };
     }, eventId);
   }

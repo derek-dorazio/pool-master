@@ -25,7 +25,7 @@ import { post, reg, vendor } from '../../support/provider-places';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
 import { JobTrigger, LockSource, MatchStatus, ProviderSyncKind, ProviderSyncRunStatus, SlotWindowStatus, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
-import { SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
+import { ProviderSyncRunDetailDtoSchema, ProviderSyncRunDetailsDtoSchema, SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
@@ -2124,6 +2124,31 @@ describe('the sync jobs run twice over the same feed', () => {
       await fieldSync([detail])(sportEventId);
       await expect(getPrisma().sportEventRoundMatchGame.count({ where: { sportEventId } })).resolves.toBe(2);
       await expect(gamesNotSynced(sportEventId)).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
+    });
+
+    it('keeps a refused slate\'s reason on its run as a GAMES_NOT_SYNCED warning naming the refusal, and the run\'s API answer carries it (#3433)', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+      const detail = weekFiveDetail(externalId);
+      // A game that pairs a team with itself: no bracket takes it (BRACKET_INVALID).
+      const refused = { ...detail, games: [...(detail.games ?? []), { games: [{ providerGameId: 'g-kc-kc', gameNumber: 1 }], slotPlace: reg(5), teams: { homeExternalId: 'kc', awayExternalId: 'kc' }, scheduledAt: timed(new Date('2027-10-11T00:15:00Z')) }] };
+
+      await fieldSync([refused])(sportEventId);
+
+      const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportEventId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { id: true } });
+      const rootAdmin = await createTestUser({ displayName: 'Refused Slate Reader', isRootAdmin: true });
+      const answer = okBody(await get(`/api/v1/ingestion/sync-runs/${run.id}`, rootAdmin), ProviderSyncRunDetailDtoSchema);
+      const warnings = answer.details?.jobPayload?.warnings ?? [];
+      expect(warnings.map((warning) => warning.code)).toEqual([ProviderSyncFindingKind.GAMES_NOT_SYNCED]);
+      expect(warnings[0]?.message).toContain('BRACKET_INVALID');
+    });
+
+    it('stores no warning on a run whose slate was taken', async () => {
+      const { sportEventId, externalId } = await syncedWeek();
+
+      await fieldSync([weekFiveDetail(externalId)])(sportEventId);
+
+      const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportEventId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { detailsJson: true } });
+      expect(ProviderSyncRunDetailsDtoSchema.parse(run.detailsJson).jobPayload?.warnings).toEqual([]);
     });
   });
 
