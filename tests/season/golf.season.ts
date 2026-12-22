@@ -9,7 +9,7 @@
  */
 import { getContestLeaderboard, listCups, runContestDraw, updateProviderLeague } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type Member } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, stateScheduleComplete, contestFromSetup, enter, entrySlotOf, keysLeaning, openFindings, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { GolfWorld, vendorDay } from './world/golf-world';
@@ -48,6 +48,9 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
 
   const events = await syncAndRelease(run, league, runAutoReleaseSweep);
   expect(await openFindings(run.admin)).toEqual([]);
+  // The vendor's feed never says the Season's schedule is whole: a root admin states it, so the
+  // season cup, over every slot, can crown once its one tournament is final (#2644).
+  await stateScheduleComplete(run, league);
   const event = events.find((each) => each.status !== 'DRAFT');
   if (!event) throw new Error(`The tournament was not released: ${JSON.stringify(events.map((each) => [each.name, each.status]))}`);
 
@@ -129,8 +132,8 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
     }
 
     // Each league's season cup counts its tiered and budget rosters. The vendor sends this one
-    // tournament, so it is the only real slot of the run's Season: once both rosters are final the
-    // cup crowns on its own, a BEST member first.
+    // tournament, and the Season's schedule was stated complete, so it is the only real slot of the
+    // run's Season: once both rosters are final the cup crowns on its own, a BEST member first.
     const { cups } = await must(listCups({ client: castLeague.commissioner.client, path: { id: castLeague.leagueId }, query: { championshipYear: year } }), `List ${castLeague.name}'s cups`);
     const seasonCup = cups.find((cup) => cup.nameKind === 'SEASON');
     expect(seasonCup?.status).toBe('CROWNED');

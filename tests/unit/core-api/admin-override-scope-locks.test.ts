@@ -9,12 +9,12 @@ describe('the lock scope of override facts', () => {
     const locked: AdminOverrideScope[] = [];
     const read: Array<{ scope: AdminOverrideScope; facts: readonly AdminOverrideFact[] }> = [];
     const facts = [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE];
+    const scopeLocks = { lock: async (scope: AdminOverrideScope) => { locked.push(scope); } };
     const overrides = {
-      lock: async (scope: AdminOverrideScope) => { locked.push(scope); },
       standingOverridesToWrite: async (scope: AdminOverrideScope, asked: readonly AdminOverrideFact[]) => { read.push({ scope, facts: asked }); return []; },
     };
 
-    await lockScopeOfFacts(overrides, facts, { sportEventId: 'event-1' });
+    await lockScopeOfFacts(scopeLocks, facts, { sportEventId: 'event-1' });
     await standingOverridesToWrite(overrides, facts, { sportEventId: 'event-1' });
 
     const eventScope = { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: 'event-1' };
@@ -22,10 +22,23 @@ describe('the lock scope of override facts', () => {
     expect(read).toEqual([{ scope: eventScope, facts }]);
   });
 
+  it('locks the Season\'s scope for a Season\'s own fact (#2644), and refuses a place that does not name the fact\'s scope, at compile time and, cast past it, at run time, taking no lock', async () => {
+    const locked: AdminOverrideScope[] = [];
+    const scopeLocks = { lock: async (scope: AdminOverrideScope) => { locked.push(scope); } };
+
+    await lockScopeOfFacts(scopeLocks, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportLeagueSeasonId: 'season-1' });
+    // @ts-expect-error A Season's fact is locked at its Season, never at an event.
+    await expect(lockScopeOfFacts(scopeLocks, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportEventId: 'event-1' })).rejects.toThrow('SEASON_SCHEDULE_STATE locks its SEASON');
+    // @ts-expect-error An event's fact is locked at its event, never at a Season.
+    await expect(lockScopeOfFacts(scopeLocks, [AdminOverrideFact.GAME_KICKOFF], { sportLeagueSeasonId: 'season-1' })).rejects.toThrow('GAME_KICKOFF locks its SPORT_EVENT');
+
+    expect(locked).toEqual([{ kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: 'season-1' }]);
+  });
+
   it('refuses a lock of no facts, which names no scope, taking no lock', async () => {
     const lock = jest.fn(async () => undefined);
 
-    await expect(lockScopeOfFacts({ lock }, [], { sportEventId: 'event-1' })).rejects.toThrow('do not share one lock scope');
+    await expect(lockScopeOfFacts<AdminOverrideFact>({ lock }, [], { sportEventId: 'event-1' })).rejects.toThrow('do not share one lock scope');
     expect(lock).not.toHaveBeenCalled();
   });
 });

@@ -34,6 +34,33 @@ export interface NcaaSide {
 
 export type NcaaGameState = 'scheduled' | 'final';
 
+/** A rostered player: their team, and the position code the vendor states for them in `position`. */
+export interface NcaaPlayer {
+  id: number;
+  first_name: string;
+  last_name: string;
+  code: string;
+  team: NcaaTeam;
+  /** Their stat line in each game, per point of their team's strength. */
+  line: Readonly<Record<'pts' | 'reb' | 'ast', number>>;
+}
+
+/** The first vendor id of the world's roster players: each team's five follow the one before. */
+const ROSTER_FIRST_ID = 65_001;
+
+/**
+ * A team's starting five, by the code the vendor states in `position` (G, F or C, the codes the
+ * league's positions map), with each one's stat line per point of their team's strength: a guard
+ * scores most, a center rebounds most.
+ */
+const STARTING_FIVE: ReadonlyArray<readonly [code: string, line: NcaaPlayer['line']]> = [
+  ['G', { pts: 3, reb: 1, ast: 2 }],
+  ['G', { pts: 3, reb: 1, ast: 1 }],
+  ['F', { pts: 2, reb: 2, ast: 1 }],
+  ['F', { pts: 2, reb: 2, ast: 0 }],
+  ['C', { pts: 2, reb: 3, ast: 0 }],
+];
+
 export interface NcaaGameRow {
   id: number;
   season: number;
@@ -87,6 +114,10 @@ export class NcaaTournamentWorld {
   readonly teams: NcaaTeam[];
   readonly games: NcaaGameRow[] = [];
   private nextGameId = 910_001;
+  /** The league's roster: empty until `rosterPlayers` fills it. */
+  readonly players: NcaaPlayer[] = [];
+  /** How strong each team plays, by team id: each of its players' stat lines scale with it. */
+  private readonly strengths = new Map<number, number>();
 
   /** `count` teams, in conferences of eight, served as its vendor `dialect` serves its league. */
   constructor(count: number, private readonly dialect: NcaaVendorDialect = NCAAB_VENDOR) {
@@ -99,6 +130,20 @@ export class NcaaTournamentWorld {
     }));
     // The row finds a team by its full name (the API's seats name teams only so), so no two may share one.
     if (new Set(this.teams.map((team) => team.full_name)).size !== this.teams.length) throw new Error('Two of the world\'s teams share a full name');
+  }
+
+  /** Gives every team a starting five, each at a position code the league maps. */
+  rosterPlayers(): void {
+    for (const [teamIndex, team] of this.teams.entries()) {
+      for (const [index, [code, line]] of STARTING_FIVE.entries()) {
+        this.players.push({ id: ROSTER_FIRST_ID + teamIndex * 10 + index, first_name: team.name, last_name: `${code}${String(index + 1)}`, code, team, line });
+      }
+    }
+  }
+
+  /** Sets how strong a team plays: its players' stat lines in every game it plays scale with it. */
+  strength(team: NcaaTeam, strength: number): void {
+    this.strengths.set(team.id, strength);
   }
 
   teamNamed(fullName: string): NcaaTeam {
@@ -171,11 +216,40 @@ export class NcaaTournamentWorld {
           return (dates.length === 0 || dates.includes(day)) && (start === null || day >= start) && (end === null || day <= end);
         })(request);
       },
-      // The box score read: no player is rostered here, so every final game's box score is empty.
+      // The league's active players: nobody, until a row that picks players adds them.
+      [`/${this.dialect.prefix}/v1/players/active`]: (request) => {
+        onlyFilters(request, ['per_page', 'cursor']);
+        return pagedRoute(this.players.map((player) => this.vendorPlayer(player)))(request);
+      },
+      // Player stats for the box-score sync: each rostered player's line in each asked-for game
+      // that is over, scaled by their team's strength (none while the world rosters nobody).
       [`/${this.dialect.prefix}/v1/player_stats`]: (request) => {
         onlyFilters(request, ['game_ids[]', 'per_page', 'cursor']);
-        return pagedRoute([])(request);
+        const ids = request.query.getAll('game_ids[]').map(Number);
+        const rows = this.games
+          .filter((game) => ids.includes(game.id) && game.state === 'final')
+          .flatMap((game) => this.players.filter((player) => player.team === game.home.team || player.team === game.away.team).map((player) => this.statRow(player, game)));
+        return pagedRoute(rows)(request);
       },
+    };
+  }
+
+  private vendorPlayer(player: NcaaPlayer) {
+    return { id: player.id, first_name: player.first_name, last_name: player.last_name, position: player.code, team: player.team };
+  }
+
+  /** A box score row, its id unique per (game, player): the fake vendor pages by row id. */
+  private statRow(player: NcaaPlayer, game: NcaaGameRow) {
+    const strength = this.strengths.get(player.team.id) ?? 1;
+    return {
+      id: game.id * 1000 + (player.id - ROSTER_FIRST_ID),
+      player: this.vendorPlayer(player),
+      team: player.team,
+      game: { id: game.id, date: game.at.toISOString(), season: game.season },
+      min: '36',
+      pts: player.line.pts * strength,
+      reb: player.line.reb * strength,
+      ast: player.line.ast * strength,
     };
   }
 

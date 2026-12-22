@@ -1,0 +1,101 @@
+{
+  "data": [
+    {
+      "id": 4433,
+      "first_name": "Cooper",
+      "last_name": "Flagg",
+      "position": "F",
+      "height": "6-8",
+      "weight": "210",
+      "jersey_number": "1",
+      "team": {
+        "id": 150,
+        "conference_id": 7,
+        "name": "Blue Devils",
+        "full_name": "Duke Blue Devils",
+        "college": "Duke",
+        "abbreviation": "DUKE"
+      }
+    },
+    {
+      "id": 4434,
+      "first_name": "Tyrese",
+      "last_name": "Proctor",
+      "position": "G",
+      "height": "6-6",
+      "weight": "210",
+      "jersey_number": "5",
+      "team": {
+        "id": 150,
+        "conference_id": 7,
+        "name": "Blue Devils",
+        "full_name": "Duke Blue Devils",
+        "college": "Duke",
+        "abbreviation": "DUKE"
+      }
+    },
+    {
+      "id": 4501,
+      "first_name": "Walter",
+      "last_name": "Clayton Jr.",
+      "position": "G",
+      "height": "6-3",
+      "weight": "210",
+      "jersey_number": "1",
+      "team": {
+        "id": 57,
+        "conference_id": 23,
+        "name": "Gators",
+        "full_name": "Florida Gators",
+        "college": "Florida",
+        "abbreviation": "FLA"
+      }
+    },
+    {
+      "id": 4502,
+      "first_name": "Alex",
+      "last_name": "Condon",
+      "position": "C",
+      "height": "6-11",
+      "weight": "210",
+      "jersey_number": "21",
+      "team": {
+        "id": 57,
+        "conference_id": 23,
+        "name": "Gators",
+        "full_name": "Florida Gators",
+        "college": "Florida",
+        "abbreviation": "FLA"
+      }
+    },
+    {
+      "id": 4600,
+      "first_name": "Walk",
+      "last_name": "On",
+      "position": null,
+      "height": "6-0",
+      "weight": "210",
+      "jersey_number": "44",
+      "team": {
+        "id": 57,
+        "conference_id": 23,
+        "name": "Gators",
+        "full_name": "Florida Gators",
+        "college": "Florida",
+        "abbreviation": "FLA"
+      }
+    },
+    {
+      "id": 4700,
+      "first_name": "Free",
+      "last_name": "Agent",
+      "position": "F",
+      "height": "6-8",
+      "weight": "210",
+      "jersey_number": "1"
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

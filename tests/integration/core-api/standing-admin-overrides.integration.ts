@@ -129,7 +129,7 @@ describe('PrismaAdminOverrideRepository.standingOverrides (#3283)', () => {
 
     // One joined statement; the events have their own names, so none is read for a week event's.
     expect(statements).toHaveLength(1);
-    expect(result.map((each) => [each.id, each.status, each.where, each.sportEventName.name, each.sportLeague.id, each.lastSyncRunId, each.openFindingId])).toEqual([
+    expect(result.map((each) => [each.id, each.status, each.where, 'sportEventName' in each.named ? each.named.sportEventName.name : null, each.sportLeague.id, each.lastSyncRunId, each.openFindingId])).toEqual([
       [correction.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: first.gameId, sideNumber: 2 }, 'Standing Open', tourLeagueId, latest.runId, latest.findingId],
       [fill.id, AdminOverrideStatus.OPEN, { subject: AdminOverrideSubject.GAME, sportEventId: elsewhere.event.id, gameId: theirs.gameId }, 'Standing Open', other.id, null, null],
       [kept.id, AdminOverrideStatus.KEPT_OVER_FEED, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: tour.event.id, gameId: second.gameId, sideNumber: 1 }, 'Standing Open', tourLeagueId, resolved.runId, null],
@@ -223,7 +223,7 @@ describe('GET /api/v1/admin-overrides/standing (#3283)', () => {
 
     expect(res.statusCode).toBe(200);
     const { standingOverrides } = zStandingAdminOverridesResponse.parse(res.json());
-    expect(standingOverrides.map(({ id, where, value }) => [id, where.sportEvent.id, value])).toEqual([
+    expect(standingOverrides.map(({ id, where, value }) => [id, 'sportEvent' in where ? where.sportEvent.id : null, value])).toEqual([
       [kickoff.id, event.id, { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: KICKOFF.toISOString(), precision: StartPrecision.DATE_TIME }],
       [periods.id, event.id, { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }, { kind: PeriodKind.REGULAR, periodNumber: 2, score: 10 }] }],
       [ranking.id, event.id, { fact: AdminOverrideFact.FIELD_ROW_RANKING, ranking: 5 }],
@@ -262,7 +262,7 @@ describe('GET /api/v1/admin-overrides/standing (#3283)', () => {
       rowsShown: (res) => {
         expect(res.statusCode).toBe(200);
         const rows = zStandingAdminOverridesResponse.parse(res.json()).standingOverrides;
-        expect(rows.some((row) => row.where.sportEvent.weekName?.weekNumber === 1)).toBe(true);
+        expect(rows.some((row) => 'sportEvent' in row.where && row.where.sportEvent.weekName?.weekNumber === 1)).toBe(true);
         return rows.length;
       },
     });

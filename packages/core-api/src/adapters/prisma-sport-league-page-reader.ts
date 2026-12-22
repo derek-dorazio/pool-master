@@ -167,7 +167,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       this.prisma.sportLeagueSeason.findMany({
         where: { sportLeagueId },
         select: {
-          id: true, sportLeagueId: true, name: true, championshipYear: true, startsAt: true, endsAt: true,
+          id: true, sportLeagueId: true, name: true, championshipYear: true, startsAt: true, endsAt: true, scheduleState: true,
           providerMappings: {
             select: {
               id: true, sportLeagueProviderMappingId: true, providerSeasonId: true,
