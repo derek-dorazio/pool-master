@@ -112,6 +112,25 @@ describe('UserRepository.deleteUserCascade', () => {
     await expect(prisma.user.findUnique({ where: { id: user.id } })).resolves.toBeNull();
   });
 
+  it('waits for a move back to Active still in flight on the account, then deletes nothing and answers false, keeping its tokens (#3048)', async () => {
+    const prisma = getPrisma();
+    const { user } = await inactiveTestUser('MidReactivation');
+    await prisma.refreshToken.create({
+      data: { tokenHash: hashRefreshToken(`mid-reactivation-${user.id}`), userId: user.id, expiresAt: new Date(Date.now() + 60 * 60_000) },
+    });
+    // A reactivation holding the member's lock, its move to ACTIVE written but not yet committed.
+    const reactivation = holdMemberLock(prisma, user.id, (tx) => tx.user.update({ where: { id: user.id }, data: { status: UserStatus.ACTIVE } }));
+    const holderPid = await reactivation.ready;
+
+    const deleting = deleteUserCascade(user.id);
+    await waitUntilBlockedBy(prisma, holderPid);
+    await reactivation.release();
+
+    await expect(deleting).resolves.toBe(false);
+    await expect(prisma.user.findUnique({ where: { id: user.id }, select: { status: true } })).resolves.toEqual({ status: UserStatus.ACTIVE });
+    await expect(prisma.refreshToken.count({ where: { userId: user.id } })).resolves.toBe(1);
+  });
+
   it('deletes a user who changed a league\'s plan, keeping the plan change with nobody named as who made it', async () => {
     const prisma = getPrisma();
     const { user } = await inactiveTestUser('PlanChanger');

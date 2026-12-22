@@ -225,7 +225,10 @@ export class PrismaUserRepository implements UserRepository {
     await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
     // Invitations they sent or accepted outlive them (#2406): the schema clears the sender and the
     // accepter, so a shared join link and a still-pending email invite keep working.
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.user.delete({ where: { id }, select: { id: true } }));
+    // Guarded as well (#3048): should the lock above ever be dropped or moved, an account that came
+    // back to Active is still never deleted; the throw rolls the token deletes back with it.
+    const { count } = await forgettingReads(ReadMemoKey.user, () => this.prisma.user.deleteMany({ where: { id, status: { in: [...whileStatusIn] } } }));
+    if (count !== 1) throw new Error(`Account ${id} left a deletable status while its delete held the member's lock`);
     return true;
   }
 }
