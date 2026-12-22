@@ -89,6 +89,8 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   const cups = new InMemoryCups();
   cups.addLeague(LEAGUE);
   cups.definitions.push(PGA_SEASON_CUP, NFL_SEASON_CUP);
+  // The 2026 PGA Tour Season's schedule is stated complete (#2644): its Season Cup covers every slot.
+  cups.stateScheduleComplete(KEY.sportLeagueId, KEY.championshipYear);
   /** Each live contest's leaderboard places as they stand. */
   const live = new Map<string, RankedContestEntry[]>();
   const service = new CupService(serviceDeps(cups, squads, live));
@@ -383,6 +385,7 @@ describe('CupService (#841)', () => {
     contest('moved', [], { championshipYear: 2024, status: ContestStatus.OPEN });
     contest('next', [], { championshipYear: 2027, status: ContestStatus.DRAFT });
     const lastSeasonCup = cups.cups.find((cup) => cup.championshipYear === 2025);
+    cups.stateScheduleComplete(PGA, 2025);
     await crown(lastSeasonCup?.id ?? '');
 
     const seasons = await service.listLeagueSeasons(LEAGUE);
@@ -513,6 +516,20 @@ describe('CupService (#841)', () => {
       expect(known.expectedCrowning).toEqual({ at: new Date('2026-08-30T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } });
       expect(known.isOver).toBe(false);
       expect(unknown.expectedCrowning).toBeNull();
+    });
+
+    it('expects no crowning for an all-slots cup while its Season\'s schedule is not stated complete, though every slot made so far has a known end, and does once it is (#2644)', async () => {
+      const { cups, service, contest, ensure } = build();
+      await ensure({ ...KEY, championshipYear: 2027 });
+      contest('masters', [['eagles', 1]], { championshipYear: 2027 }, { slotMade: false });
+      cups.seasonSlots.push({ id: 'masters-2027', sportLeagueId: PGA, championshipYear: 2027, slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.SCHEDULED, endsAt: new Date('2027-04-11T23:00:00.000Z'), event: { name: 'Masters', weekName: null } });
+
+      const [unstated] = await service.listSeasonCups(LEAGUE, 2027);
+      cups.stateScheduleComplete(PGA, 2027);
+      const [stated] = await service.listSeasonCups(LEAGUE, 2027);
+
+      expect(unstated.expectedCrowning).toBeNull();
+      expect(stated.expectedCrowning).toEqual({ at: new Date('2027-04-11T23:00:00.000Z'), event: { name: 'Masters', weekName: null } });
     });
 
     it('says a cup is over once every slot it covers is settled and every contest it counts is final, a cancelled slot included', async () => {
@@ -649,6 +666,30 @@ describe('CupService (#841)', () => {
       cups.seasonSlots.push({ sportLeagueId: PGA, championshipYear: 2026, endsAt: null, event: null, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED });
 
       await expect(service.crowningOf(majors)).resolves.toBeNull();
+    });
+
+    it('is not due, nor over, for an all-slots cup whose made slots have all finished while its Season\'s schedule is not stated complete, and is due once it is (#2644)', async () => {
+      const { cups, service, contest, ensure } = build();
+      const cup = await ensure({ ...KEY, championshipYear: 2027 });
+      contest('masters', [['eagles', 1]], { championshipYear: 2027 });
+
+      const unstated = await service.crowningOf(cup);
+      const [unstatedView] = await service.listSeasonCups(LEAGUE, 2027);
+      cups.stateScheduleComplete(PGA, 2027);
+
+      expect(unstated).toBeNull();
+      expect(unstatedView.isOver).toBe(false);
+      await expect(service.crowningOf(cup)).resolves.toMatchObject({ pointsProfileId: STANDARD_PROFILE.id });
+    });
+
+    it('is due for a listed-slots cup once every listed slot has finished, whatever its Season\'s schedule says (#2644)', async () => {
+      const { cups, service, contest, ensure } = build();
+      cups.definitions.push(PGA_MAJORS_CUP);
+      const majors = await ensure({ ...KEY, championshipYear: 2027 }, PGA_MAJORS_CUP.id);
+      contest('masters', [['eagles', 1]], { championshipYear: 2027 });
+      contest('open', [['birdies', 1]], { championshipYear: 2027 });
+
+      await expect(service.crowningOf(majors)).resolves.toMatchObject({ pointsProfileId: STANDARD_PROFILE.id });
     });
 
     it('crowns a cup nothing counted in once its season is over, every squad at 0 with no trophy', async () => {

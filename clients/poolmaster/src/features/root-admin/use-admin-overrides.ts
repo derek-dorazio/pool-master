@@ -1,15 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
+import { AdminOverrideSubject, assertNever, ProviderSyncFindingAction } from '@poolmaster/contract';
 import {
   acknowledgeAdminOverrideReplaced,
   getAdminOverrideOptions,
   getAdminOverrideQueryKey,
   getEventBracketQueryKey,
+  getSportLeagueSeasonScheduleStateQueryKey,
   keepAdminOverride,
   putBackAdminOverrideValue,
   removeAdminOverride,
   type AdminOverrideActionResponse,
   type AdminOverrideConsequenceDto,
+  type AdminOverrideWhereDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -32,7 +34,8 @@ export function useAdminOverrideQuery(overrideId: string, enabled: boolean) {
 
 /**
  * Takes one action on an override. Keep and Put back carry the admin's note. The override, the
- * findings about it, Upcoming starts and its event's games are read again.
+ * findings about it, Upcoming starts and the place it is on (its event's games, or its Season's
+ * stated schedule) are read again.
  */
 export function useAdminOverrideAction(overrideId: string, action: AdminOverrideAction, options: { onSuccess?: (answer: AdminOverrideActionResponse) => void } = {}) {
   return useInvalidatingMutation({
@@ -51,9 +54,22 @@ export function useAdminOverrideAction(overrideId: string, action: AdminOverride
       ...syncFindingReads(),
       ...sportLeagueOverviewReads(),
       ...upcomingStartReads(),
-      // The event's games show the value the action changed.
-      readsOf(getEventBracketQueryKey, { path: { eventId: answer.sportEventId } }),
+      placeReadsOf(answer.where),
     ],
     onSuccess: options.onSuccess,
   });
+}
+
+/** The read that shows the value an action changed: the event's games, or the Season's stated schedule. */
+function placeReadsOf(where: AdminOverrideWhereDto) {
+  switch (where.subject) {
+    case AdminOverrideSubject.GAME:
+    case AdminOverrideSubject.GAME_SIDE:
+    case AdminOverrideSubject.FIELD_ROW:
+      return readsOf(getEventBracketQueryKey, { path: { eventId: where.sportEventId } });
+    case AdminOverrideSubject.SEASON:
+      return readsOf(getSportLeagueSeasonScheduleStateQueryKey, { path: { sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId } });
+    default:
+      return assertNever(where);
+  }
 }

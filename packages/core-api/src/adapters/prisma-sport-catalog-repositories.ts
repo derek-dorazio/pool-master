@@ -318,6 +318,9 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       await tx.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: id } });
+      // A Season's admin overrides (its stated schedule, #2644) restrict its delete, so they go
+      // before the league's cascade takes the Season.
+      await tx.adminOverride.deleteMany({ where: { sportLeagueSeason: { sportLeagueId: id } } });
       // Every league's favorite of it goes with it, by the favorites' cascade (#2709).
       await tx.sportLeague.delete({ where: { id } });
       return uses;

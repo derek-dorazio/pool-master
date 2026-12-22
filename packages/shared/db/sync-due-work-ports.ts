@@ -142,8 +142,9 @@ export interface SyncDueWorkReader {
   /**
    * The slots each league plays next (`fieldWindowEventIds`): of the league's synced Season slots
    * still to be played (SCHEDULED, #2977) starting after `now` with an event linked under its
-   * provider mapping, those with the earliest
-   * start, each with that event. A test slot never is.
+   * provider mapping, those due first (`slotsDueFirstByLeague`: by when each is due in its league's
+   * time zone, so a day-only start counts from its local midnight, #3537), each with that event.
+   * A test slot never is.
    * Due: a slot still to start: the field sync pulls the next slots' fields.
    */
   findNextSlots(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<FieldWindowSlot[]>;

@@ -1,8 +1,9 @@
 /**
  * The jobs that crown cups and watch crowned ones (#2036, plan §9c *Cup crowning*): their payloads,
  * the requests, and the handlers that collect them. A cup crowns once every slot it covers has
- * finished (a cancelled slot counts as finished) and every contest it counts is final, so a slot
- * finishing and a contest going final are the two writes that can crown one. Each job reads the
+ * finished (a cancelled slot counts as finished), an all-slots cup's Season has its schedule stated
+ * complete (#2644), and every contest it counts is final, so a slot finishing, a Season stated
+ * complete and a contest going final are the three writes that can crown one. Each job reads the
  * cups as they stand when it runs and crowns each at most once (`CupCrowningService.crownDueCups`).
  * Cups are office leagues', so a slot's run crowns none itself: it queues one run per cup it covers
  * (#2915), and one league's cup waiting or failing never holds another's. A root admin's Re-settle
@@ -10,7 +11,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, ContestStatus, isSlotStatusSettled, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, isSlotStatusSettled, SeasonScheduleState, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -23,6 +24,8 @@ export const CrownDueCupsOf = {
   SEASON_SLOT: 'SEASON_SLOT',
   /** One cup, queued by its slot's run: crowned when due, else looked at again when its hold ends. */
   CUP: 'CUP',
+  /** The open all-slots cups of a Season, of every league, after its schedule was stated complete (#2644): one CUP run is queued for each. */
+  SEASON: 'SEASON',
 } as const;
 export type CrownDueCupsOf = (typeof CrownDueCupsOf)[keyof typeof CrownDueCupsOf];
 
@@ -30,6 +33,7 @@ export const CrownDueCupsJobPayloadSchema = z.discriminatedUnion('of', [
   z.object({ of: z.literal(CrownDueCupsOf.CONTEST), contestId: z.string().min(1) }),
   z.object({ of: z.literal(CrownDueCupsOf.SEASON_SLOT), sportLeagueId: z.string().min(1), seasonSlotId: z.string().min(1) }),
   z.object({ of: z.literal(CrownDueCupsOf.CUP), sportLeagueId: z.string().min(1), cupId: z.string().min(1) }),
+  z.object({ of: z.literal(CrownDueCupsOf.SEASON), sportLeagueId: z.string().min(1), sportLeagueSeasonId: z.string().min(1) }),
 ]);
 export type CrownDueCupsJobPayload = z.infer<typeof CrownDueCupsJobPayloadSchema>;
 
@@ -68,6 +72,21 @@ export const crownSlotCupsHandler: DomainEventHandler<typeof DomainEventType.SEA
     BackgroundJobType.CROWN_DUE_CUPS,
     { of: CrownDueCupsOf.SEASON_SLOT, sportLeagueId: event.sportLeagueId, seasonSlotId: event.seasonSlotId },
     { dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.SEASON_SLOT}:${event.seasonSlotId}` },
+  )],
+};
+
+/**
+ * A Season whose schedule was stated complete (#2644) can crown its all-slots cups, whose last slot
+ * may have finished before. A job, since it reaches every league's cups on the Season.
+ */
+export const crownSeasonCupsHandler: DomainEventHandler<typeof DomainEventType.SEASON_SCHEDULE_STATE_CHANGED> = {
+  key: 'crown-season-cups',
+  queues: [BackgroundJobType.CROWN_DUE_CUPS],
+  when: (event) => event.to === SeasonScheduleState.COMPLETE,
+  jobs: (event, { queue }) => [queue.request(
+    BackgroundJobType.CROWN_DUE_CUPS,
+    { of: CrownDueCupsOf.SEASON, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId },
+    { dedupeKey: `${BackgroundJobType.CROWN_DUE_CUPS}:${CrownDueCupsOf.SEASON}:${event.sportLeagueSeasonId}` },
   )],
 };
 

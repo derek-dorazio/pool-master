@@ -1,6 +1,6 @@
 import { entrySlotPath } from '../support/entry-slots';
 import { randomUUID } from 'node:crypto';
-import { getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, getChampionshipCalendar, listChampionshipProfiles, listContestConfigTemplates, listContestResults, listCups, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, submitContestEntry, updateLeagueCupSettings, type Client } from '@poolmaster/contract/sdk';
+import {  getEvent, acceptInvitation, addEventParticipants, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, createContest, createEvent, createParticipant, createTestSlot, enterContest, generateInviteLink, getChampionship, getCupProjection, getCupSquadPoints, getHistorySummary, getSquadHistory, getSquadLatestContests, getSquadRecurringContests, getSquadYear, listChampionshipProfiles, listContestConfigTemplates, listContestResults, listCups, listEventParticipants, listPerpetualTrophies, listRecords, listSportLeagues, openContest, releaseEvent, selectContestPick, setSportLeagueSeasonScheduleState, submitContestEntry, updateLeagueCupSettings, type Client , getChampionshipCalendar } from '@poolmaster/contract/sdk';
 import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
@@ -391,6 +391,10 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // is final and its Season's slots are over: the live Coast contest holds it open ---
     expect((await seasonCup(member.client, league.id, cupId)).status).toBe(CupStatus.OPEN);
     expect((await commissioner.client.post({ throwOnError: false, url: `/api/v1/leagues/${league.id}/cups/${cupId}/crown` })).response?.status).toBe(404);
+    // The cup covers every slot of its Season, so it crowns only once the Season's schedule is
+    // stated complete (#2644): a root admin states it, as for a league whose feed never says so.
+    const coastEvent = expectDefined((await getEvent({ client: a, path: { eventId: coast } })).data).event;
+    await setSportLeagueSeasonScheduleState({ client: a, path: { sportLeagueId: coastEvent.sportLeagueId, sportLeagueSeasonId: coastEvent.sportLeagueSeasonId }, body: { scheduleState: 'COMPLETE', note: 'The majors published the whole season.' } });
     // The Coast race goes final, and every contest the cup counts is final: the crowning job runs.
     expect((await setEventSlotsStatus(a, coast, 'COMPLETED')).data.event.status).toBe('COMPLETED');
 
