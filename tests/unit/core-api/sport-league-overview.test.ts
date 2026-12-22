@@ -26,7 +26,7 @@ const at = (iso: string) => new Date(iso);
 
 function league(overrides: Partial<SportLeagueOverviewLeague> = {}): SportLeagueOverviewLeague {
   return {
-    id: 'mlb', sport: Sport.BASEBALL, sportUrlSegment: 'baseball', sportDisplayOrder: 3, name: 'MLB', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', syncProviders: [], isActive: true,
+    id: 'mlb', sport: Sport.BASEBALL, sportUrlSegment: 'baseball', sportDisplayOrder: 3, name: 'MLB', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', syncProviders: [], syncsRoster: true, readsBoxScores: true, isActive: true,
     ...overrides,
   };
 }
@@ -232,6 +232,17 @@ describe('sport league overview: the provider of each sync', () => {
 
     expect(row.syncProviders.map((each) => [each.kind, each.providerCode])).toEqual([[ProviderSyncKind.EVENTS, ProviderCode.BALLDONTLIE], [ProviderSyncKind.SCORES, ProviderCode.POOLMASTER]]);
     expect(row.hasOneSyncProvider).toBe(false);
+  });
+
+  it('leaves out the roster and box score syncs of a league that runs neither, as its Syncs card does, so a provider only they read does not make it two providers', () => {
+    const row = only(facts({ leagues: [league({ syncsRoster: false, readsBoxScores: false, syncProviders: [
+      { syncKind: ProviderSyncKind.EVENTS, mapping: feed },
+      { syncKind: ProviderSyncKind.ROSTER, mapping: loaded },
+      { syncKind: ProviderSyncKind.BOX_SCORES, mapping: loaded },
+    ] })] }));
+
+    expect(row.syncProviders.map((each) => each.kind)).toEqual([ProviderSyncKind.EVENTS]);
+    expect(row.hasOneSyncProvider).toBe(true);
   });
 
   it('answers no sync and not one provider for a league no provider syncs', () => {

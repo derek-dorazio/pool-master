@@ -1022,6 +1022,10 @@ export interface SportLeagueOverviewLeague {
   syncProviderName: string | null;
   /** The provider mapping each synced kind reads (#3288), as `syncProviderOf` takes them. */
   syncProviders: SportLeagueSyncKindProvider[];
+  /** Whether its roster sync runs, by the condition its Syncs card reads (#3478). */
+  syncsRoster: boolean;
+  /** Whether its box score sync runs, by the condition its Syncs card reads (#3478). */
+  readsBoxScores: boolean;
   isActive: boolean;
 }
 

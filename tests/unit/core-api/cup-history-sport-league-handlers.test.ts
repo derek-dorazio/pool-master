@@ -252,7 +252,7 @@ describe('sport league handlers', () => {
     findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) },
     reader: {
       readFacts: async () => ({
-        leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', syncProviders: [], isActive: true }],
+        leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', syncProviders: [], syncsRoster: false, readsBoxScores: false, isActive: true }],
         leaguesWithSyncRuns: new Set(),
         failedSyncs: [],
         heldEvents: [],

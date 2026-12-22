@@ -186,13 +186,24 @@ function compareOverviews(left: SportLeagueOverview, right: SportLeagueOverview)
 }
 
 /**
- * Each sync the league has a provider for, in the order its Syncs card lists them
- * (`ProviderSyncKindOrder`), with that provider (#3478): asked of `syncProviderOf`, the one
- * lookup the league's Syncs rows ask too, so the two never disagree.
+ * The syncs a league runs, in the order its Syncs card lists them (`ProviderSyncKindOrder`): every
+ * kind but the roster sync where it does not sync a roster and the box score sync where it reads
+ * no box scores. The one answer the Syncs card and the Sports overview row both ask (#3478).
  */
-function kindProvidersOf(league: Pick<SportLeagueOverviewLeague, 'syncProviders'>): SportLeagueKindProvider[] {
+export function syncKindsRun(league: { syncsRoster: boolean; readsBoxScores: boolean }): ProviderSyncKind[] {
   return Object.values(ProviderSyncKind)
-    .sort(compareByEnumOrder(ProviderSyncKindOrder))
+    .filter((kind) => kind !== ProviderSyncKind.ROSTER || league.syncsRoster)
+    .filter((kind) => kind !== ProviderSyncKind.BOX_SCORES || league.readsBoxScores)
+    .sort(compareByEnumOrder(ProviderSyncKindOrder));
+}
+
+/**
+ * Each sync the league runs and has a provider for, in its Syncs card's order, with that provider
+ * (#3478): the kinds of `syncKindsRun`, each asked of `syncProviderOf`, as the league's Syncs rows
+ * ask them, so the two never disagree.
+ */
+function kindProvidersOf(league: Pick<SportLeagueOverviewLeague, 'syncProviders' | 'syncsRoster' | 'readsBoxScores'>): SportLeagueKindProvider[] {
+  return syncKindsRun(league)
     .flatMap((kind) => {
       const mapping = syncProviderOf(league, kind);
       return mapping === null ? [] : [{ kind, providerCode: mapping.providerCode, providerName: mapping.providerName }];
