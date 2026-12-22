@@ -55,7 +55,7 @@ const LOADED_PROVIDER: SportLeagueSyncProvider = { providerId: 'provider-2', pro
 
 function league(overrides: Partial<SportLeaguePageLeague> = {}): SportLeaguePageLeague {
   return {
-    id: 'mlb', sport: Sport.BASEBALL, isActive: true,
+    id: 'mlb', sport: Sport.BASEBALL, isActive: true, timeZone: 'America/New_York',
     syncProviders: pageSyncProviders(CALLED_PROVIDER), autoReleaseDaysBeforeStart: 7,
     tierSources: [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING], ...overrides,
   };

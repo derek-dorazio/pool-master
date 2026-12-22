@@ -1,5 +1,6 @@
 import { SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
+import { dayOnlyStartDay } from './lock-time';
 
 /**
  * A sport event's declared status moves (#3160), keyed by the status it is in. `DRAFT` to
@@ -105,6 +106,36 @@ export function hasSeasonSlotStarted(
   // A day-only start is a missing time (#3097): only the slot's own play starts it.
   if (slot.startsAtPrecision === StartPrecision.DATE) return DAY_ONLY_SLOT_STARTED_STATUSES.includes(slot.status);
   return slot.startsAt.getTime() <= now.getTime();
+}
+
+/**
+ * When a Season slot is due to start (#3097): its posted start, or for a day-only start the
+ * beginning of its day in the sport league's time zone (`dayOnlyStartDay`), or null with no posted
+ * start. Due is not started: a day-only slot is due from its day's first moment, but has not started
+ * until its play does (`hasSeasonSlotStarted`).
+ */
+export function seasonSlotDueAt(slot: Pick<SeasonSlotStartTiming, 'startsAt' | 'startsAtPrecision'>, timeZone: string): Date | null {
+  if (slot.startsAt === null) return null;
+  return slot.startsAtPrecision === StartPrecision.DATE ? dayOnlyStartDay(slot.startsAt, timeZone).begins : slot.startsAt;
+}
+
+/**
+ * The one rule for whether a Season slot is due to start (#3097): it has started by the one rule
+ * (`hasSeasonSlotStarted`), or, not cancelled, its due time (`seasonSlotDueAt`) has come. The readers
+ * that ask when play is expected rather than whether it is under way read it: the next slot to start,
+ * the slot whose start webhook or sync is due, the slot in progress for an overdue load, and the slots
+ * whose games should be placed. A test slot goes by its event's timing, as the started rule does.
+ */
+export function isSeasonSlotDue(
+  slot: SeasonSlotStartTiming,
+  event: { status: SportEventStatus; startDate: Date | string | null },
+  timeZone: string,
+  now: Date,
+): boolean {
+  if (hasSeasonSlotStarted(slot, event, now)) return true;
+  if (slot.isTestData || slot.status === SeasonSlotStatus.CANCELLED) return false;
+  const dueAt = seasonSlotDueAt(slot, timeZone);
+  return dueAt !== null && dueAt.getTime() <= now.getTime();
 }
 
 /**

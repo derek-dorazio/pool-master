@@ -1018,6 +1018,13 @@ posted start, so the same check watches the starts themselves, under the same ru
   profile's fallback time that day, and starts once its own status moves to under way or completed.
   Until a root admin can fill a slot's start (#3498), a golf or race event with only a day goes
   under way on the feed's status.
+  It is **due** from the first moment of its day in the sport league's time zone (`isSeasonSlotDue`,
+  `seasonSlotDueAt`; the day's one owner is `dayOnlyStartDay`, which the lock reads too). Due is not
+  started: a due slot is passed over as the next to start (auto-release, the draft notice, the field
+  window), its event hears the feed's start notification, it counts as in progress for an overdue
+  document load (`PROVIDER_LOAD_OVERDUE`, from that midnight), and it is read as past its start with
+  no Games (`findCoveredSlotsWithoutGames`). The database reads take the day-only slots within 14
+  hours of now first (`dayOnlySlotsDueInBand`), since a row's zone decides whether its day has begun.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to

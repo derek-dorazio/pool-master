@@ -81,8 +81,8 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
     plays.push({ castLeague, tiered: picked[0], budget: picked[1], drawn });
   }
 
-  // The vendor brings the tournament forward to today and starts it, then it finishes.
-  world.start(tournament, vendorDay(new Date()));
+  // The vendor brings the tournament forward to yesterday, a day whose lock has passed in any zone, and starts it, then it finishes.
+  world.start(tournament, vendorDay(new Date(Date.now() - DAY_MS)));
   await syncEvents(run, league);
   world.finish(tournament, golfers, { out, levelWithPrevious: new Set([golfers[2]]) });
   expect(world.roundScores(tournament, golfers[0]).reduce((sum, score) => sum + score - 72, 0)).toBe(winningToPar);

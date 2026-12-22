@@ -893,9 +893,10 @@ export class InMemoryContestWorld {
     });
   }
 
-  /** Every sport league, named by its id: the emails about an event name its sport league. */
-  sportLeagueRepo(): Pick<SportLeagueRepository, 'findById'> {
-    return { findById: async (id) => ({ id, name: id }) as SportLeague };
+  /** Every sport league, named by its id and keeping its calendar in UTC: the emails about an event name its sport league. */
+  sportLeagueRepo(): Pick<SportLeagueRepository, 'findById' | 'findByIds'> {
+    const leagueOf = (id: string) => ({ id, name: id, timeZone: 'UTC' }) as SportLeague;
+    return { findById: async (id) => leagueOf(id), findByIds: async (ids) => ids.map(leagueOf) };
   }
 
   /** The events that pass, by start date as the database orders them. */

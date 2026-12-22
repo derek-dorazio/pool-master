@@ -327,6 +327,8 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   for (const [slot, { window, games }] of byWindow) {
     const span = spanOf(games);
     if (span !== null) matches.matched.push({ slot, play: span, fromGames: true, games });
+    // A window with none of its own games: the window states only its days, so its start is a day
+    // (DATE), and the slot's start time is missing until a game of its own is placed (#3097).
     else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, startsAtPrecision: StartPrecision.DATE, endsAt: window.endsAt }, fromGames: false, games });
   }
   return matches;

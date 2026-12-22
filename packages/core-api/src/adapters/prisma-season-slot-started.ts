@@ -1,12 +1,45 @@
 /**
- * The one "has this Season slot started" rule (`hasSeasonSlotStarted`, #3010) as Prisma filters, for
- * the reads that pick rows by it: a slot has started once its posted start (`startsAt`) has passed
- * and it is not cancelled; one with no posted start has not. The feed's status never decides it,
- * except for a day-only start (#3097), which only the slot's own play starts.
- * A caller narrows to synced slots itself: a test slot goes by its event's timing instead.
+ * The Season slot timing rules as Prisma filters, for the reads that pick rows by them:
+ * - started (`hasSeasonSlotStarted`, #3010): a timed posted start (`startsAt`) that has passed, not
+ *   cancelled; a day-only start (#3097) only once the slot's own play is under way or over;
+ * - due to start (`isSeasonSlotDue`, #3097): started, or a day-only start whose day has begun in the
+ *   sport league's time zone (`dayOnlyStartDay`).
+ * A day's beginning depends on each row's zone, which SQL cannot work out, so a read first takes the
+ * day-only slots within `DAY_ONLY_START_BAND_MS` of now and asks the owner which of them are due
+ * (`dayOnlySlotsDueInBand`); the filters then decide every other day-only slot by its stored day alone,
+ * which is due, or not, in every zone. A caller narrows to synced slots itself: a test slot goes by its
+ * event's timing instead.
  */
 import type { Prisma } from '@prisma/client';
-import { DAY_ONLY_SLOT_STARTED_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_START_BAND_MS, isSeasonSlotDue, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import type { RepositoryClient } from '../core/repository-client';
+
+/**
+ * The day-only synced slots within the band around `now` whose day has begun in their sport league's
+ * time zone (`isSeasonSlotDue`), by id: the only day-only slots whose being due the stored day cannot
+ * tell. Every due read passes them to its filter.
+ * Due: a day-only slot whose day has begun: the due read that takes these ids acts on it.
+ */
+export async function dayOnlySlotsDueInBand(prisma: Pick<RepositoryClient, 'sportLeagueSeasonCompetitionSlot'>, now: Date): Promise<string[]> {
+  const rows = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
+    where: {
+      isTestData: false,
+      startsAtPrecision: StartPrecision.DATE,
+      status: { notIn: [SeasonSlotStatus.CANCELLED, ...DAY_ONLY_SLOT_STARTED_STATUSES] },
+      startsAt: { gt: bandStart(now), lte: new Date(now.getTime() + DAY_ONLY_START_BAND_MS) },
+    },
+    select: { id: true, status: true, startsAt: true, startsAtPrecision: true, isTestData: true, season: { select: { sportLeague: { select: { timeZone: true } } } } },
+    orderBy: { id: 'asc' },
+  });
+  // A synced slot is judged by its own timing, so the event the started rule takes for a test slot is never read.
+  const noEvent = { status: SportEventStatus.SCHEDULED, startDate: null };
+  return rows.filter((row) => isSeasonSlotDue(row, noEvent, row.season.sportLeague.timeZone, now)).map((row) => row.id);
+}
+
+/** The earliest stored day a day-only start may have and its day not yet have begun in some zone. */
+function bandStart(now: Date): Date {
+  return new Date(now.getTime() - DAY_ONLY_START_BAND_MS);
+}
 
 /**
  * A slot started by `now`: not cancelled, and its posted start a time of day at or before `now`, or
@@ -22,51 +55,76 @@ function seasonSlotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionS
   };
 }
 
-/** A slot with a posted start that has not started by `now`: the twin of `seasonSlotStartedWhere`, `startsAt` bounding the timed ones. */
-function seasonSlotUnstartedWhere(startsAt: Prisma.DateTimeNullableFilter): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+/**
+ * A slot due to start by `now` (`isSeasonSlotDue`): started, or a day-only start whose day has begun:
+ * one stored before the band, or one of the band's `dueInBand` (`dayOnlySlotsDueInBand`).
+ */
+export function seasonSlotDueWhere(now: Date, dueInBand: readonly string[]): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return {
+    status: { not: SeasonSlotStatus.CANCELLED },
+    OR: [
+      ...(seasonSlotStartedWhere(now).OR as Prisma.SportLeagueSeasonCompetitionSlotWhereInput[]),
+      { startsAtPrecision: StartPrecision.DATE, startsAt: { lte: bandStart(now) } },
+      { startsAtPrecision: StartPrecision.DATE, id: { in: [...dueInBand] } },
+    ],
+  };
+}
+
+/**
+ * A slot with a posted start not yet due at `now`, the twin of `seasonSlotDueWhere`: a timed one
+ * whose start is after `now` (`startsAt` bounds it), or a day-only one not under way whose day has
+ * not begun: stored after the band, or in the band and not one of its `dueInBand`.
+ */
+export function seasonSlotNotDueWhere(now: Date, dueInBand: readonly string[], startsAt: Prisma.DateTimeNullableFilter = { gt: now }): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return {
     status: { not: SeasonSlotStatus.CANCELLED },
     OR: [
       { startsAtPrecision: StartPrecision.DATE_TIME, startsAt },
-      { startsAtPrecision: StartPrecision.DATE, status: { notIn: [...DAY_ONLY_SLOT_STARTED_STATUSES] } },
+      {
+        startsAtPrecision: StartPrecision.DATE,
+        status: { notIn: [...DAY_ONLY_SLOT_STARTED_STATUSES] },
+        AND: [{ startsAt: { gt: bandStart(now) } }, { startsAt }],
+        // `notIn: []` is no filter, which is right: no slot of the band is due.
+        id: { notIn: [...dueInBand] },
+      },
     ],
   };
 }
 
 /**
- * A slot in progress at `now` (#3385): started by the one rule, its play not over (not completed or
+ * A slot in progress at `now` (#3385): due by the one rule, its play not over (not completed or
  * cancelled), and its posted end not passed. A synced slot that has a posted start has a posted end
  * too: the events sync writes both together (`recordSyncedSlots`).
  */
-export function seasonSlotInProgressWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
-  return { AND: [seasonSlotStartedWhere(now), { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] }, endsAt: { gt: now } }] };
-}
-
-/** A slot not started by `now`, with a posted start: a timed one ahead of `now`, or a day-only one whose play has not begun (#3097). */
-export function seasonSlotNotStartedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
-  return seasonSlotUnstartedWhere({ gt: now });
+export function seasonSlotInProgressWhere(now: Date, dueInBand: readonly string[]): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return { AND: [seasonSlotDueWhere(now, dueInBand), { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] }, endsAt: { gt: now } }] };
 }
 
 /**
- * A slot not started at `after` that starts by `by`: a timed one with its posted start after `after`
- * and at or before `by`, or a day-only one whose play has not begun and whose day is by `by` (#3097).
+ * A slot not due at `after` that may be due by `by`: a timed one with its posted start after `after`
+ * and at or before `by`, or a day-only one not due at `after` whose stored day is within the band of
+ * `by`. The band is wider than the day by `by`, so a caller narrows by the one rule (`nextSlotToStart`).
  */
-export function seasonSlotStartingWithinWhere(after: Date, by: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
-  return { AND: [seasonSlotUnstartedWhere({ gt: after }), { startsAt: { lte: by } }] };
+export function seasonSlotStartingWithinWhere(after: Date, by: Date, dueInBandAfter: readonly string[]): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return {
+    AND: [
+      seasonSlotNotDueWhere(after, dueInBandAfter),
+      { OR: [{ startsAtPrecision: StartPrecision.DATE_TIME, startsAt: { lte: by } }, { startsAtPrecision: StartPrecision.DATE, startsAt: { lte: new Date(by.getTime() + DAY_ONLY_START_BAND_MS) } }] },
+    ],
+  };
 }
 
 /**
- * A sport event one of whose slots has started by `now`: a synced slot by the one rule, or a test
+ * A sport event one of whose slots is due to start by `now`: a synced slot by the one rule, or a test
  * slot by the event's own timing, past its start or under way, since no sync schedules a test slot.
  * The test way reads the event itself rather than walking from its slot back to it: that walk joins
  * sport_events to itself, and Postgres answers the join by reading sport_events whole (#2985).
  */
-export function sportEventSlotStartedWhere(now: Date): Prisma.SportEventWhereInput {
+export function sportEventSlotDueWhere(now: Date, dueInBand: readonly string[]): Prisma.SportEventWhereInput {
   return {
     OR: [
-      { slots: { some: { seasonSlot: { isTestData: false, ...seasonSlotStartedWhere(now) } } } },
+      { slots: { some: { seasonSlot: { isTestData: false, ...seasonSlotDueWhere(now, dueInBand) } } } },
       { slots: { some: { seasonSlot: { isTestData: true } } }, OR: [{ startDate: { lte: now } }, { status: SportEventStatus.IN_PROGRESS }] },
     ],
   };
 }
-

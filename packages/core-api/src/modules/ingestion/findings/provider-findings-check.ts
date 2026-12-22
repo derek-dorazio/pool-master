@@ -375,8 +375,9 @@ export class ProviderFindingsCheck {
   /**
    * The loads overdue at `now` (#3282, #3385): for each league whose provider league expects loads
    * and which has a Season slot in progress (judged by the slot's own dates, so a league whose
-   * Games carry no start time counts too), each sync kind with no document loaded for longer than
-   * its gap since the earliest of those slots started. Leagues with no expectation read nothing.
+   * Games carry no start time counts too, and a day-only start from its day's local midnight in the
+   * league's zone, #3097), each sync kind with no document loaded for longer than its gap since the
+   * earliest of those slots was due. Leagues with no expectation read nothing.
    * The provider's other PROVIDER_LOAD_OVERDUE findings resolve: no slot of the league is in
    * progress, the expectation is gone, or the document was loaded.
    */
@@ -394,7 +395,7 @@ export class ProviderFindingsCheck {
       const inProgressSince = new Map(inProgress.map((slot) => [slot.sportLeagueId, slot.inProgressSince]));
       const loadsByProviderLeague = groupBy(loads, (load) => load.providerLeagueId);
       for (const { league, expectations } of expecting) {
-        // Since when a slot of the league has been in progress: the earliest start of those that are.
+        // Since when a slot of the league has been in progress: the earliest time one of them was due.
         const underwaySince = inProgressSince.get(league.sportLeagueId);
         if (underwaySince === undefined) continue;
         const loadedAt = new Map((loadsByProviderLeague.get(league.providerLeagueId) ?? []).map((load) => [load.syncKind, load.loadedAt]));

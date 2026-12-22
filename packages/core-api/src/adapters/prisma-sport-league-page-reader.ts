@@ -483,7 +483,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     const row = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
       select: {
-        id: true, isActive: true, autoReleaseDaysBeforeStart: true,
+        id: true, isActive: true, timeZone: true, autoReleaseDaysBeforeStart: true,
         syncProviders: { select: { syncKind: true, sportLeagueProviderMapping: { select: PAGE_MAPPING_SELECT } }, orderBy: { syncKind: 'asc' } },
         sport: { select: { sport: true } },
         platformTierProfile: { select: { sources: { orderBy: { orderIndex: 'asc' }, select: { basis: true } } } },

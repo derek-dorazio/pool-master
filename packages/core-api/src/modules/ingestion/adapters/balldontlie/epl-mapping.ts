@@ -13,7 +13,7 @@
  * A matchweek forms no bracket, so a drawn final is a result like any other.
  */
 
-import { ProviderEventIdKind, type ProviderPlace, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderPlace, type Sport, StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -32,13 +32,19 @@ function required<Value>(value: Value | null | undefined, path: string, row: str
 
 const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no id)' : String(match.id)}`;
 
+/** A match's start: the feed sends every match's kick-off with its time. One function for its slot and its schedule. */
+function eplMatchStart(match: SoccerMatch): StartWithPrecision {
+  return { at: new Date(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')), precision: StartPrecision.DATE_TIME };
+}
+
 /**
  * One slate of matches, which must be at least one, by the id it is given: a season's, or a slot
  * event's read by its slot's place (#2182), which keeps the id it was asked by. A slate names none
  * of our events (#2442): its matchweeks do.
  */
 export function toEplGamesEvent(sport: Sport, externalId: string, matches: readonly SoccerMatch[]): SportEvent {
-  const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')));
+  const starts = matches.map(eplMatchStart);
+  const times = starts.map((start) => start.at.getTime());
   return {
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
@@ -49,7 +55,7 @@ export function toEplGamesEvent(sport: Sport, externalId: string, matches: reado
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
       const place = gamePlaceOf(EPL_MATCHES_ENDPOINT, match);
-      return place === null ? [] : [{ place, start: itemAt(times, index, 'match start'), precision: StartPrecision.DATE_TIME }];
+      return place === null ? [] : [{ place, start: itemAt(starts, index, 'match start') }];
     })),
     teams: teamsNamedBy(matches.flatMap((match) => [match.home_team_id, match.away_team_id])),
   };
@@ -117,7 +123,7 @@ export function toEplScheduledGames(matches: readonly SoccerMatch[]): ProviderSc
       games: [{ providerGameId: String(required(match.id, EPL_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
       ...slotPlaceOf(match),
       teams: teams === null ? null : { homeExternalId: participantFeedId(teams.home), awayExternalId: participantFeedId(teams.away) },
-      scheduledAt: { at: new Date(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')), precision: StartPrecision.DATE_TIME },
+      scheduledAt: eplMatchStart(match),
     };
   });
 }

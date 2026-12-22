@@ -7,7 +7,7 @@
  * an all-star game's week) is not synced, and the sync raises a finding for it.
  */
 
-import { earliestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartPrecision, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { earliestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
 import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
 
@@ -143,23 +143,22 @@ export async function readSeasonGames<Row>(client: BalldontlieClient, endpoint: 
   return pages.flat();
 }
 
-/** One game as the reduction reads it: its place, its start in epoch milliseconds, and how precisely the feed states it (#3097). */
+/** One game as the reduction reads it: its place, and its start as precisely as the feed states it (#3097). */
 export interface PlacedGame {
   place: ProviderPlace;
-  start: number;
-  precision: StartPrecision;
+  start: StartWithPrecision;
 }
 
 /** The places an event's games are in, each once with its games' earliest and latest start, earliest first. */
 export function slotPlaysOf(games: readonly PlacedGame[]): ProviderSlotPlay[] {
   const spans: Array<{ place: ProviderPlace; starts: StartWithPrecision[]; last: number }> = [];
   for (const game of games) {
-    const start = { at: new Date(game.start), precision: game.precision };
+    const { start } = game;
     const span = spans.find((each) => samePlace(each.place, game.place));
-    if (span === undefined) spans.push({ place: game.place, starts: [start], last: game.start });
+    if (span === undefined) spans.push({ place: game.place, starts: [start], last: start.at.getTime() });
     else {
       span.starts.push(start);
-      span.last = Math.max(span.last, game.start);
+      span.last = Math.max(span.last, start.at.getTime());
     }
   }
   return spans

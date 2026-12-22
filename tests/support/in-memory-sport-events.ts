@@ -857,7 +857,7 @@ export class InMemorySportEvents {
       findAutoReleaseCandidates: async (now, horizon) => [...this.events].sort((left, right) => compareText(left.id, right.id)).flatMap((row) => {
         const league = this.sportLeagues.find((candidate) => candidate.id === row.sportLeagueId);
         const slots = this.slotsByEvent.get(row.id) ?? [];
-        const nextSlotStart = nextSlotToStart(slots, row, now);
+        const nextSlotStart = league === undefined ? null : nextSlotToStart(slots, row, league.timeZone, now);
         if (row.status !== 'DRAFT' || nextSlotStart === null || nextSlotStart > horizon) return [];
         const eventsMapping = league === undefined ? null : syncProviderOf(league, ProviderSyncKind.EVENTS);
         if (!league?.isActive || eventsMapping === null || league.autoReleaseDaysBeforeStart === null) return [];

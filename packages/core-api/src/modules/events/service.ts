@@ -1221,7 +1221,7 @@ export class SportEventService {
     if (days === null) return ReleaseAttemptSkipReason.AUTO_RELEASE_OFF;
     // The window opens before the event's next slot still to start (#2049); with none ahead it never does.
     const now = this.now();
-    if (!isWithinAutoReleaseWindow(nextSlotToStart(slots, event, now), days, now)) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
+    if (sportLeague === null || !isWithinAutoReleaseWindow(nextSlotToStart(slots, event, sportLeague.timeZone, now), days, now)) return ReleaseAttemptSkipReason.OUTSIDE_WINDOW;
     return null;
   }
 
@@ -1285,13 +1285,13 @@ export class SportEventService {
         format: event.format ?? null,
       }),
       eventPlaysMatches(event) ? this.deps.bracket.releaseBlockers(event) : Promise.resolve(null),
-      pairsBySeed ? this.deps.sportLeagues.findById(event.sportLeagueId) : Promise.resolve(null),
+      this.deps.sportLeagues.findById(event.sportLeagueId),
     ]);
     const now = this.now();
     return evaluateReleaseChecks({
       now,
-      nextSlotStart: nextSlotToStart(slots, event, now),
-      autoReleaseDays: sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
+      nextSlotStart: sportLeague === null ? null : nextSlotToStart(slots, event, sportLeague.timeZone, now),
+      autoReleaseDays: pairsBySeed && sportLeague?.isActive === true ? sportLeague.autoReleaseDaysBeforeStart : null,
       pairsBySeed,
       unseededParticipantCount: facts.unseededParticipantCount,
       emptySeatCount: facts.emptySeatCount,

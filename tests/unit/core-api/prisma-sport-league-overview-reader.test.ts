@@ -21,7 +21,7 @@ function prismaDouble(rows: { findings?: unknown[]; heldEvents?: unknown[]; coun
       findMany: jest.fn().mockResolvedValue(rows.heldEvents ?? []),
       groupBy: jest.fn().mockResolvedValue(rows.countGroups ?? []),
     },
-    sportLeagueSeasonCompetitionSlot: { groupBy: jest.fn().mockResolvedValue([]) },
+    sportLeagueSeasonCompetitionSlot: { findMany: jest.fn().mockResolvedValue([]), groupBy: jest.fn().mockResolvedValue([]) },
   };
 }
 

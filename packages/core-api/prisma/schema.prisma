@@ -6917,6 +6917,7 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([endsAt], map: "sport_league_season_competition_slots_ends_at_idx")
   /// The go-live, draft and draw sweeps' slots whose lock has passed (#3078).
   @@index([locksAt], map: "sport_league_season_competition_slots_locks_at_idx")
+  @@index([startsAtPrecision, startsAt], map: "sport_league_season_competition_slots_precision_starts_at_idx")
   @@map("sport_league_season_competition_slots")
 }
 

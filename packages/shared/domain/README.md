@@ -21,7 +21,8 @@ are covered by the `sports/` row, not one row each.
 | Concept | Module | Use |
 |---|---|---|
 | Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
-| What an event's status says: started, finished, not over, offerable; whether a Season slot has started | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses |
+| What an event's status says: started, finished, not over, offerable; whether a Season slot has started, or is due to start | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses |
+| The day a day-only start names, in the sport league's time zone | `lock-time.ts` | `dayOnlyStartDay`; never the stored 00:00 UTC instant read as a time |
 | Picking from an in-memory list by position: exactly one, at most one, the item at an index, the two ends by a stated order | `list-picks.ts` | `onlyOne`, `atMostOne`, `soleItem`, `itemAt`, `firstAndLastBy`; never a bare `[0]` or `.at(-1)` (a query that can return one row says so in the query) |
 | Exhaustive switches | `packages/contract/assert-never.ts` | `assertNever` in every `default` |
 | Domain types mirroring the schema | `types.ts`, `sport-catalog-types.ts`, `contest-management-types.ts` | |
