@@ -16,7 +16,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, ProviderTimedStart, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, ProviderEvent, ProviderEventDetail, ProviderParticipant, ProviderPlayerGameStats, ProviderRegularSeasonGame, ProviderRosterPlayer } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -92,6 +92,16 @@ export interface SportDataProvider {
    * as the events read.
    */
   getSeasonGames?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderSeasonGame[]>;
+
+  /**
+   * The timed starts the provider has for some of one provider league's events (#2781), by the
+   * codes it names their Season slots by: for each, the earliest moment its play begins, where the
+   * vendor states one (a tournament's first round-one tee time). The events sync decides which
+   * codes to ask for (`timedStartCodes`); the adapter only answers. A code with no time yet is left
+   * out, and a provider with no `getTimedStarts`, or a league whose reader reads none, answers none.
+   * Errors as the events read.
+   */
+  getTimedStarts?(sport: Sport, codes: readonly string[], options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderTimedStart[]>;
 
   getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
 

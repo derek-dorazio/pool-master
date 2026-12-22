@@ -82,7 +82,7 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 export interface LeagueEventsSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
-  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>;
+  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts'>;
   /** The first games its calendar-week competitions date their weeks from (#2142), read before its Seasons. */
   firstGames: Pick<SeasonFirstGameRead, 'readFirstGames'>;
   /** The calendar-week slots a short player rating window still needs Games from (#2030, 26.4): each gets an unreleased event. */
@@ -354,6 +354,7 @@ export class LeagueEventsSync {
     const seasonTeams = await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode, providerRowId, playing });
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
+      timedStarts: (codes) => this.options.seasonSchedule.listTimedStarts(sportLeagueId, season.providerSeasonId, codes),
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
     });
     if (imported.unmatched.length > 0) await this.options.findings.raiseOfProvider(providerRow, imported.unmatched.map((value) => ({

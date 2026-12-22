@@ -86,6 +86,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
       listSeasonEvents: async (_sportLeagueId, providerSeasonId) => { seasonsRead.push(providerSeasonId); return []; },
       listLeagueTeams: async () => [],
       listRegularSeasonGames: async (_sportLeagueId, providerSeasonId, span) => { asked.push([providerSeasonId, span]); return games; },
+      listTimedStarts: async () => [],
     },
     firstGames: { readFirstGames: async () => [] },
     ratingWindow: { windowSlotsNeeded: async () => [named] },

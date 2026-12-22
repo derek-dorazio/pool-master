@@ -1,0 +1,155 @@
+{
+  "data": [
+    {
+      "id": 5000001,
+      "tournament_id": 41,
+      "round_number": 1,
+      "group_number": 1,
+      "tee_time": "2026-08-13T16:01:00.000Z",
+      "start_tee": 1,
+      "back_nine": false,
+      "round_format": "STROKE_PLAY",
+      "status": null,
+      "state": null,
+      "course": null,
+      "match_id": null,
+      "participants": [
+        {
+          "id": 6000010,
+          "display_order": 1,
+          "competitor": {
+            "id": 10,
+            "type": "PLAYER",
+            "display_name": "Michael Brennan",
+            "parent_competitor_id": null,
+            "player": null
+          },
+          "player": null
+        },
+        {
+          "id": 6000011,
+          "display_order": 2,
+          "competitor": {
+            "id": 75,
+            "type": "PLAYER",
+            "display_name": "Russell Henley",
+            "parent_competitor_id": null,
+            "player": null
+          },
+          "player": null
+        }
+      ]
+    },
+    {
+      "id": 5000002,
+      "tournament_id": 41,
+      "round_number": 1,
+      "group_number": 2,
+      "tee_time": "2026-08-13T15:40:00.000Z",
+      "start_tee": 10,
+      "back_nine": true,
+      "round_format": "STROKE_PLAY",
+      "status": null,
+      "state": null,
+      "course": null,
+      "match_id": null,
+      "participants": [
+        {
+          "id": 6000020,
+          "display_order": 1,
+          "competitor": {
+            "id": 185,
+            "type": "PLAYER",
+            "display_name": "Scottie Scheffler",
+            "parent_competitor_id": null,
+            "player": null
+          },
+          "player": null
+        },
+        {
+          "id": 6000021,
+          "display_order": 2,
+          "competitor": {
+            "id": 3,
+            "type": "PLAYER",
+            "display_name": "Rory McIlroy",
+            "parent_competitor_id": null,
+            "player": null
+          },
+          "player": null
+        }
+      ]
+    },
+    {
+      "id": 5000003,
+      "tournament_id": 41,
+      "round_number": 1,
+      "group_number": 3,
+      "tee_time": null,
+      "start_tee": 1,
+      "back_nine": false,
+      "round_format": "STROKE_PLAY",
+      "status": null,
+      "state": null,
+      "course": null,
+      "match_id": null,
+      "participants": [
+        {
+          "id": 6000030,
+          "display_order": 1,
+          "competitor": {
+            "id": 99,
+            "type": "PLAYER",
+            "display_name": "Alternate Golfer",
+            "parent_competitor_id": null,
+            "player": null
+          },
+          "player": null
+        }
+      ]
+    },
+    {
+      "id": 5000004,
+      "tournament_id": 41,
+      "round_number": 2,
+      "group_number": 4,
+      "tee_time": "2026-08-14T14:50:00.000Z",
+      "start_tee": 10,
+      "back_nine": true,
+      "round_format": "STROKE_PLAY",
+      "status": null,
+      "state": null,
+      "course": null,
+      "match_id": null,
+      "participants": [
+        {
+          "id": 6000040,
+          "display_order": 1,
+          "competitor": {
+            "id": 10,
+            "type": "PLAYER",
+            "display_name": "Michael Brennan",
+            "parent_competitor_id": null,
+            "player": null
+          },
+          "player": null
+        },
+        {
+          "id": 6000041,
+          "display_order": 2,
+          "competitor": {
+            "id": 75,
+            "type": "PLAYER",
+            "display_name": "Russell Henley",
+            "parent_competitor_id": null,
+            "player": null
+          },
+          "player": null
+        }
+      ]
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

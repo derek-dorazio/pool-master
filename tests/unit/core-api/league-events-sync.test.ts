@@ -21,6 +21,7 @@ import {
   ProviderEventIdKind,
   ProviderSeasonType,
   type ProviderDateSpan,
+  type ProviderTimedStart,
   SyncWriteDisposition,
   SyncWriteSubject,
   StartPrecision,
@@ -137,6 +138,7 @@ function build(options: {
       ?? jest.fn<ReturnType<ListSeasonEvents>, Parameters<ListSeasonEvents>>(async (sportLeagueId, providerSeasonId) => [providerEvent(`${sportLeagueId}-${providerSeasonId}`)]),
     listLeagueTeams: jest.fn(async (_sportLeagueId: string): Promise<ProviderParticipant[]> => options.teams ?? []),
     listRegularSeasonGames: jest.fn(async (_sportLeagueId: string, _providerSeasonId: string, _span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> => options.regularSeasonGames ?? []),
+    listTimedStarts: jest.fn(async (_sportLeagueId: string, _providerSeasonId: string, _codes: readonly string[]): Promise<ProviderTimedStart[]> => []),
   };
   const seasonTeams = {
     persistSeasonTeams: jest.fn(async (_teams: readonly ProviderParticipant[], _scope: { sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; playing: ReadonlySet<string> }) => emptySyncWriteDiagnostics()),
@@ -565,7 +567,7 @@ describe('LeagueEventsSync', () => {
       expect(seasonTeams.persistSeasonTeams.mock.calls.map(([written]) => written)).toEqual([[]]);
     });
 
-    it('imports and keeps current the current Season\'s and each later Season\'s provider events, asked for by the provider\'s Season id, the import first; last Season is not read', async () => {
+    it('imports and keeps current the current Season\'s and each later Season\'s provider events, asked for (with their timed starts) by the provider\'s Season id, the import first; last Season is not read', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
       const pga = syncedLeague(seasons, {}, own);
@@ -575,10 +577,14 @@ describe('LeagueEventsSync', () => {
       await runner.drain();
 
       expect(seasonSchedule.listSeasonEvents.mock.calls).toEqual([[pga.id, '2026'], [pga.id, '2027']]);
-      expect(sportEvents.importProviderSeason.mock.calls).toEqual([
-        [{ sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, providerCode: ProviderCode.BALLDONTLIE, sportLeagueProviderMappingId: eventsMappingOf(pga)?.id, providerEvents: [providerEvent(`${pga.id}-2026`)] }],
-        [{ sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, providerCode: ProviderCode.BALLDONTLIE, sportLeagueProviderMappingId: eventsMappingOf(pga)?.id, providerEvents: [providerEvent(`${pga.id}-2027`)] }],
+      const imports = importInputs(sportEvents).map(({ timedStarts: _timedStarts, ...input }) => input);
+      expect(imports).toEqual([
+        { sportLeagueId: pga.id, sportLeagueSeasonId: own.current.id, providerCode: ProviderCode.BALLDONTLIE, sportLeagueProviderMappingId: eventsMappingOf(pga)?.id, providerEvents: [providerEvent(`${pga.id}-2026`)] },
+        { sportLeagueId: pga.id, sportLeagueSeasonId: own.next.id, providerCode: ProviderCode.BALLDONTLIE, sportLeagueProviderMappingId: eventsMappingOf(pga)?.id, providerEvents: [providerEvent(`${pga.id}-2027`)] },
       ]);
+      // Each import asks for timed starts (#2781) by its own Season's provider id.
+      await importInputs(sportEvents)[1]?.timedStarts?.(['40']);
+      expect(seasonSchedule.listTimedStarts.mock.calls).toEqual([[pga.id, '2027', ['40']]]);
       expect(sportEvents.keepProviderEventsCurrent.mock.calls).toEqual([
         [{ sportLeagueId: pga.id, providerCode: ProviderCode.BALLDONTLIE, providerEvents: [providerEvent(`${pga.id}-2026`)], eventNames: new Map(), slateEvents: new Map() }],
         [{ sportLeagueId: pga.id, providerCode: ProviderCode.BALLDONTLIE, providerEvents: [providerEvent(`${pga.id}-2027`)], eventNames: new Map(), slateEvents: new Map() }],
