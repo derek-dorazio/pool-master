@@ -20,9 +20,10 @@ export function addCalendarMonths(date: Date, months: number): Date {
   return moved;
 }
 
-/** `date` plus whole calendar years, keeping its month, day and time of day. */
+/**
+ * `date` plus whole calendar years, keeping its month, day and time of day, and held at the
+ * month's end as `addCalendarMonths` holds it (Feb 29 + 1 year is Feb 28).
+ */
 export function addCalendarYears(date: Date, years: number): Date {
-  const moved = new Date(date.getTime());
-  moved.setUTCFullYear(date.getUTCFullYear() + years);
-  return moved;
+  return addCalendarMonths(date, 12 * years);
 }

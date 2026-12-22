@@ -21,4 +21,12 @@ describe('calendar arithmetic on a given date', () => {
   it('moves a date back when the years are negative', () => {
     expect(addCalendarYears(new Date('2026-02-07T23:30:00Z'), -1)).toEqual(new Date('2025-02-07T23:30:00Z'));
   });
+
+  it('holds Feb 29 plus a year at Feb 28, as a month added holds a day the month lacks', () => {
+    expect(addCalendarYears(new Date('2028-02-29T12:00:00.000Z'), 1)).toEqual(new Date('2029-02-28T12:00:00.000Z'));
+  });
+
+  it('holds Mar 31 less a month at Feb 28, never rolling into March', () => {
+    expect(addCalendarMonths(new Date('2027-03-31T04:00:00.000Z'), -1)).toEqual(new Date('2027-02-28T04:00:00.000Z'));
+  });
 });
