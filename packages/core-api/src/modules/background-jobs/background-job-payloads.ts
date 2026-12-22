@@ -206,7 +206,7 @@ export const BACKGROUND_JOB_SCOPES: {
  * a newer success of the same type and subject (the subject read from the typed payload), or
  * nothing, so each failed job stands alone and leaves Findings only by a retry or a close.
  */
-export const FailedJobReplacedBy = {
+const FailedJobReplacedBy = {
   NEWER_SUCCESS_OF_SUBJECT: 'NEWER_SUCCESS_OF_SUBJECT',
   NOTHING: 'NOTHING',
 } as const;
@@ -230,7 +230,7 @@ const ofSportLeague = (id: string): BackgroundJobSubject => ({ kind: BackgroundJ
  * against `BACKGROUND_JOB_FINAL_FAILURE`, so a NEEDS_ADMIN type does not compile without saying
  * which, and a NEXT_RUN_REPLACES type cannot name one. Never read from the dedupe key.
  */
-export const BACKGROUND_JOB_SUBJECTS: {
+const BACKGROUND_JOB_SUBJECTS: {
   [T in BackgroundJobType]: (typeof BACKGROUND_JOB_FINAL_FAILURE)[T] extends typeof BackgroundJobFinalFailure.NEEDS_ADMIN ? NeedsAdminFailure<T> : null;
 } = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: null,

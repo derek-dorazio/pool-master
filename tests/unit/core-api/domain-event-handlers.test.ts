@@ -1,4 +1,4 @@
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, isDeclaredStatusMove, JobTrigger, ProviderCode, ProviderSyncStart, SeasonSlotStatus, SPORT_EVENT_STATUS_MOVES, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   DOMAIN_EVENT_HANDLERS,
@@ -110,6 +110,7 @@ const EVENT_REBUILD = {
   runAt: undefined,
   start: TEST_JOB_START,
   dedupeKey: 'REBUILD_LEADERBOARDS:EVENT:sport-event-1',
+  subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };
 
 /** The job looking again at the event's contests' entry reminders, one waiting per event. */
@@ -120,6 +121,7 @@ const REMINDERS_RECHECK = {
   runAt: undefined,
   start: TEST_JOB_START,
   dedupeKey: 'RECHECK_EVENT_REMINDERS:sport-event-1',
+  subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
 };
 const LIVE_STANDINGS = {
   type: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
@@ -303,6 +305,7 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'VALUE_SYNCED_FIELD:sport-event-1',
+      subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'sport-event-1' },
     }]);
   });
 
@@ -552,6 +555,7 @@ describe('Cup crowning handlers (#2036)', () => {
       type: BackgroundJobType.CROWN_DUE_CUPS,
       payload: { of: 'CONTEST', contestId: 'contest-1' },
       dedupeKey: 'CROWN_DUE_CUPS:CONTEST:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     })]);
     expect(crownContestCups.when?.(contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE))).toBe(false);
   });
@@ -628,6 +632,7 @@ describe('MATCH_GAME_DECIDED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'SETTLE_GAME_CONTESTS:game-1-g3',
+      subject: { kind: BackgroundJobSubjectKind.GAME, id: 'game-1-g3' },
     }]);
   });
 
@@ -684,6 +689,7 @@ describe('CONTEST_ENTRY_SLOT_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'REBUILD_LEADERBOARDS:CONTEST:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
     // One dedupe key for the contest, so a burst of members submitting waits as one rebuild.
     expect(backToDraft.map((job) => job.dedupeKey)).toEqual(submitted.map((job) => job.dedupeKey));
@@ -732,6 +738,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'CONTEST_STARTED_EMAILS:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
   });
 
@@ -762,6 +769,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'CONTEST_SETTLED_EMAILS:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
   });
 
@@ -775,6 +783,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'REBUILD_LEADERBOARDS:CONTEST:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     }]);
   });
 
