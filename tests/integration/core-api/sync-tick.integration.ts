@@ -261,9 +261,12 @@ describe('the slots each synced league plays next', () => {
     await dateSyncedSlot(prisma, await seasonSlotOf(dayOnly), { startsAt: new Date('2027-05-03T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: at(3 * 24 * HOUR) });
     const timed = await linkedEventStarting(league, new Date('2027-05-03T02:00:00Z'));
 
-    const slots = await new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW });
+    const { result: slots, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findNextSlots({ leagues: [league], now: NOW }));
 
     expect(slots.map((slot) => slot.sportEventId)).toEqual([timed.id]);
+    // The day-only slots near now, each league's earliest start of each precision, then those slots
+    // joined to their event and their league's time zone: three, however many leagues and slots.
+    expect(statements).toHaveLength(3);
   });
 
   it("names a New York day-only slot as next when its local midnight comes before the next timed slot, though its stored 00:00 UTC is later than nothing else (#3537)", async () => {

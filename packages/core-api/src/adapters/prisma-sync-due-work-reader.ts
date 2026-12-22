@@ -323,7 +323,9 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       ? []
       : [{ sportLeagueId: first.sportLeagueId, startsAtPrecision: first.startsAtPrecision, startsAt: first._min.startsAt }]));
     if (candidates.length === 0) return [];
+    // One statement, the slots joined to their event and their league's time zone.
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      relationLoadStrategy: 'join',
       where: { AND: [unstarted, { OR: candidates }] },
       select: {
         sportLeagueId: true,
