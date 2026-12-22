@@ -29,10 +29,46 @@ function signIn(): FirstRootAdmin {
   return { email: `first-admin-${stamp}@integration.test`, username: `first-admin-${stamp}`, password: `pw-${randomUUID()}` };
 }
 
-function starting() {
+/** Where in this task's start another task's root admin commits, on its own connection. */
+const OtherCommits = {
+  /** After this task found no root admin, before it reads who holds the sign-in's email and username. */
+  AFTER_ROOT_ADMIN_CHECK: 'findActiveRootAdmins',
+  /** After this task found the email and username free, before it creates the account. */
+  BEFORE_CREATE: 'create',
+} as const;
+type OtherCommits = (typeof OtherCommits)[keyof typeof OtherCommits];
+
+/**
+ * The start's own users port, real, with another task's root admin committed at `at`, once: as a
+ * second API task starting at the same moment does, on its own connection (#3543). The order is
+ * fixed, not left to timing.
+ */
+function usersWithOtherStartAt(at: OtherCommits, other: FirstRootAdmin) {
+  const users = integrationAdapters().users;
+  let committed = false;
+  const commitOther = async () => {
+    if (committed) return;
+    committed = true;
+    await createTestUser({ email: other.email, username: other.username, isRootAdmin: true });
+  };
+  return new Proxy(users, {
+    get(target, key, receiver) {
+      const value: unknown = Reflect.get(target, key, receiver);
+      if (key !== at || typeof value !== 'function') return value;
+      return async (...args: unknown[]) => {
+        if (at === OtherCommits.BEFORE_CREATE) await commitOther();
+        const answer: unknown = await (value as (...a: unknown[]) => Promise<unknown>).apply(target, args);
+        if (at === OtherCommits.AFTER_ROOT_ADMIN_CHECK) await commitOther();
+        return answer;
+      };
+    },
+  });
+}
+
+function starting(users = integrationAdapters().users) {
   const logger = fakeLogger();
   const adapters = integrationAdapters();
-  const auth = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, systemClock, logger);
+  const auth = new AuthService(users, adapters.refreshTokens, adapters.userCredentials, systemClock, logger);
   return { logger, start: (firstRootAdmin: FirstRootAdmin | null) => asWriteRoute(() => auth.makeFirstRootAdmin(firstRootAdmin)) };
 }
 
@@ -75,6 +111,19 @@ describe('the first root admin, made at start (#3293)', () => {
     expect(outcomes.filter(Boolean)).toHaveLength(1);
     expect(outcomes).toHaveLength(2);
     await expect(getPrisma().user.count({ where: { isRootAdmin: true, status: 'ACTIVE' } })).resolves.toBe(1);
+  });
+
+  // Two API tasks start at once on a platform with none, with the same sign-in (#3543): whichever
+  // order their reads and writes land in, the other's root admin stands, this one makes none, and both start.
+  it.each([
+    ['after this task found no root admin, before it reads who holds the sign-in', OtherCommits.AFTER_ROOT_ADMIN_CHECK],
+    ['after this task found the sign-in free, before it creates the account', OtherCommits.BEFORE_CREATE],
+  ])('starts, making none, when the other task\'s root admin commits %s', async (_order, at) => {
+    const admin = signIn();
+
+    await expect(starting(usersWithOtherStartAt(at, admin)).start(admin)).resolves.toBe(false);
+
+    await expect(getPrisma().user.findMany({ where: { isRootAdmin: true, status: 'ACTIVE' }, select: { email: true } })).resolves.toEqual([{ email: admin.email }]);
   });
 
   it('makes none and starts where a root admin exists and no sign-in is set', async () => {
