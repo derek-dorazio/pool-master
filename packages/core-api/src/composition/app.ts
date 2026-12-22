@@ -166,6 +166,8 @@ import { ProviderDocumentRetention } from '../modules/ingestion/persistence/prov
 import { SyncFindingRetention } from '../modules/ingestion/findings/sync-finding-retention';
 import { CurrentSeasonRecompute } from '../modules/sport-catalog/current-season-recompute';
 import { syncFindingsModule } from '../modules/ingestion/findings/routes';
+import { findingsModule } from '../modules/ingestion/findings/findings-routes';
+import { FindingsService } from '../modules/ingestion/findings/findings-service';
 import { AdminOverrideActions, storedFactAccesses } from '../modules/admin-overrides/admin-override-actions';
 import { adminOverridesModule } from '../modules/admin-overrides/routes';
 import { createAdminOverrideFactAccesses } from '../modules/events/admin-override-fact-access';
@@ -345,6 +347,15 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     domainEvents,
     logger: app.log,
   });
+  // Activity's one read of background jobs (#1819), and the failed jobs Findings lists (#3309).
+  const activity = new ActivityService({ now: now,
+    jobs: adapters.backgroundJobs,
+    syncRuns: adapters.providerSyncRuns,
+    sportEvents: adapters.sportEvents,
+    sportLeagues: adapters.sportLeagues,
+  });
+  // The Findings list and its one count over sync findings and failed jobs (#3309).
+  const findings = new FindingsService({ syncFindings, failedJobs: activity });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const entryReceipts = createEntryReceipts(adapters, { email, appBaseUrl, logger: app.log });
@@ -1112,7 +1123,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     eventFieldCache,
     sportLeagueListCache: new ReadCache<SportLeagueListResponse>(publicReadTtlMs),
     sportLeagueService: sportEventServices.sportLeagues,
-    sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings: syncFindings }),
+    sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: adapters.sportLeagueOverviews, findings }),
     sportLeaguePageService,
     sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: adapters.sportLeagues, seasons: adapters.sportLeaguePages, findings: adapters.providerSyncFindings, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, seasons: adapters.sportLeagueSeasons, domainEvents, logger: app.log }),
@@ -1131,12 +1142,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
-  const activity = new ActivityService({ now: now,
-    jobs: adapters.backgroundJobs,
-    syncRuns: adapters.providerSyncRuns,
-    sportEvents: adapters.sportEvents,
-    sportLeagues: adapters.sportLeagues,
-  });
   const providerDocumentScopes = buildProviderDocumentScopes(adapters);
   app.register(ingestionModule, {
     prefix: '/api/v1/ingestion',
@@ -1151,7 +1156,8 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     newestProviderDocuments: new NewestProviderDocumentReader({ scopes: providerDocumentScopes, documents: adapters.providerDocuments }),
     sampleProviderDocuments: new SampleProviderDocumentReader({ scopes: providerDocumentScopes }),
   });
-  app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings, jobs: backgroundJobs });
+  app.register(syncFindingsModule, { prefix: '/api/v1/ingestion/sync-findings', syncFindings, findings, jobs: backgroundJobs });
+  app.register(findingsModule, { prefix: '/api/v1/ingestion/findings', findings });
   app.register(adminOverridesModule, {
     prefix: '/api/v1/admin-overrides',
     adminOverrideActions: new AdminOverrideActions({

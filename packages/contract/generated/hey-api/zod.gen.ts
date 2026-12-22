@@ -7684,6 +7684,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'SPORT_EVENT_SEEDS_LOCKED',
                     'SPORT_EVENT_SLOT_NOT_FOUND',
                     'SPORT_EVENT_TIERS_LOCKED',
+                    'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
                     'SPORT_LEAGUE_HAS_NO_SEASON',
                     'SPORT_LEAGUE_IN_USE',
                     'SPORT_LEAGUE_NOT_FOUND',
@@ -24294,7 +24295,8 @@ export const zProviderSyncFindingCountsResponse = z.object({
     sportLeagues: z.array(z.object({
         sportLeagueId: z.uuid(),
         count: z.int().gte(1).lte(9007199254740991)
-    }))
+    })),
+    withoutSportLeague: z.int().gte(0).lte(9007199254740991)
 });
 
 /**
@@ -32962,7 +32964,8 @@ export const zActivityJobDto = z.object({
         'QUEUED',
         'RUNNING',
         'SUCCEEDED',
-        'FAILED'
+        'FAILED',
+        'CLOSED'
     ]),
     sportLeagueId: z.uuid().nullable(),
     sportEventId: z.uuid().nullable(),
@@ -33007,7 +33010,9 @@ export const zActivityJobDto = z.object({
     ]).nullable(),
     result: z.record(z.string(), z.unknown()).nullable(),
     syncRunIds: z.array(z.uuid()),
-    canRetry: z.boolean()
+    canRetry: z.boolean(),
+    canClose: z.boolean(),
+    closedAt: z.iso.datetime().nullable()
 });
 
 /**
@@ -33101,7 +33106,8 @@ export const zActivityListResponse = z.object({
             'QUEUED',
             'RUNNING',
             'SUCCEEDED',
-            'FAILED'
+            'FAILED',
+            'CLOSED'
         ]),
         sportLeagueId: z.uuid().nullable(),
         sportEventId: z.uuid().nullable(),
@@ -33146,7 +33152,9 @@ export const zActivityListResponse = z.object({
         ]).nullable(),
         result: z.record(z.string(), z.unknown()).nullable(),
         syncRunIds: z.array(z.uuid()),
-        canRetry: z.boolean()
+        canRetry: z.boolean(),
+        canClose: z.boolean(),
+        closedAt: z.iso.datetime().nullable()
     }))
 });
 
@@ -33229,7 +33237,8 @@ export const zActivityJobResponse = z.object({
             'QUEUED',
             'RUNNING',
             'SUCCEEDED',
-            'FAILED'
+            'FAILED',
+            'CLOSED'
         ]),
         sportLeagueId: z.uuid().nullable(),
         sportEventId: z.uuid().nullable(),
@@ -33274,7 +33283,9 @@ export const zActivityJobResponse = z.object({
         ]).nullable(),
         result: z.record(z.string(), z.unknown()).nullable(),
         syncRunIds: z.array(z.uuid()),
-        canRetry: z.boolean()
+        canRetry: z.boolean(),
+        canClose: z.boolean(),
+        closedAt: z.iso.datetime().nullable()
     })
 });
 
@@ -34290,6 +34301,378 @@ export const zErrorEnvelope = z.object({
         message: z.string(),
         details: z.unknown().optional()
     })
+});
+
+/**
+ * Every Findings row: errors first, then warnings, then information only, each most recently seen first (#3308, #3309). The sync findings kept, and the background jobs of a type whose failure needs a root admin that failed for good and are still open: not since run again, done by a newer job of the same type and subject, or closed. Nothing pages it.
+ */
+export const zFindingsListResponse = z.object({
+    rows: z.array(z.object({
+        source: z.enum(['SYNC_FINDING', 'FAILED_JOB']),
+        severity: z.enum([
+            'ERROR',
+            'WARNING',
+            'INFO'
+        ]),
+        needsAction: z.boolean(),
+        at: z.iso.datetime(),
+        finding: z.object({
+            id: z.uuid(),
+            kind: z.enum([
+                'PROVIDER_RATE_LIMITED',
+                'UNMAPPED_PARTICIPANT',
+                'WEBHOOK_SECRET_MISSING',
+                'SEASON_MISSING',
+                'NO_PROVIDER_PARTICIPANTS',
+                'NO_PROVIDER_LIVE_SCORES',
+                'GAMES_NOT_SYNCED',
+                'SLOT_VALUE_UNMAPPED',
+                'PROVIDER_LEAGUE_UNKNOWN',
+                'SLOT_NAME_UNMATCHED',
+                'SLOT_NAME_AMBIGUOUS',
+                'SLOT_SEASON_COMPETITION_MISSING',
+                'SLOT_OUTSIDE_SEASON',
+                'GAMES_UNPLACED',
+                'SLOT_DATES_NEEDED',
+                'FIELD_HAS_NO_ORDER',
+                'GAME_UNKNOWN',
+                'GAME_ID_REISSUED',
+                'GAME_MOVED',
+                'TIEBREAKER_GAME_REPLACED',
+                'FIELD_TEAM_WITHOUT_GAME',
+                'SYNC_FAILED',
+                'CONFERENCE_UNMAPPED',
+                'DIVISION_UNMAPPED',
+                'SEED_GROUP_UNMAPPED',
+                'CONFERENCE_TEAMS_MISSING',
+                'PROVIDER_PLAN_HAS_NO_STATS',
+                'BOX_SCORE_PLAYER_NOT_IN_GAME',
+                'GAME_OVERDUE',
+                'FIELD_CONTEST_CANNOT_OPEN',
+                'GAME_POSTPONED_NO_DATE',
+                'SLOT_CHANGED_AFTER_COMPLETED',
+                'STATS_CHANGED_AFTER_SETTLEMENT',
+                'FINAL_BOX_SCORE_MISSING',
+                'BRACKET_SEATS_EMPTY',
+                'BRACKET_SEATS_UNREADABLE',
+                'PLAYER_RATING_HISTORY_MISSING',
+                'GAME_PLACEMENT_CONFLICT',
+                'THIRD_PLACE_SOURCE_MISMATCH',
+                'GAME_MATCH_AMBIGUOUS',
+                'RESULT_CHANGED_AFTER_SETTLEMENT',
+                'EVENT_ROUNDS_UNLISTED',
+                'SLOT_HAS_NO_GAMES',
+                'CHAMPION_UNDETERMINED',
+                'CHAMPION_CHANGED',
+                'EVENT_FORMAT_NOT_SCORED',
+                'COVERED_EVENT_UNLISTED',
+                'EVENT_NAME_MISSING',
+                'ROSTER_TEAM_NOT_IN_SEASON',
+                'ROSTER_PLAYER_TEAMS_UNSTATED',
+                'SEASON_TEAMS_UNSOURCED',
+                'START_TIME_MISSING',
+                'GAME_KICKOFF_MISSING',
+                'SLOT_GAMES_NOT_PLACED_AT_START',
+                'GAME_NOT_STARTED_AT_KICKOFF',
+                'SLOT_NOT_SETTLED',
+                'NEXT_SEASON_MISSING',
+                'FEED_DISAGREES_WITH_OVERRIDE',
+                'ADMIN_FILL_REPLACED',
+                'PROVIDER_LOAD_OVERDUE',
+                'PERIOD_SCORES_DISAGREE',
+                'CUP_CHANGED_AFTER_CROWNING',
+                'CUP_WAITING_ON_CONTEST',
+                'FIRST_GAME_NOT_FOUND',
+                'REMAP_MAPPING_MISSING',
+                'REMAP_GAME_UNMATCHED',
+                'REMAP_PLAYER_UNMATCHED',
+                'EVENT_START_FLAPPING',
+                'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
+                'SWEEPSTAKES_CANNOT_DRAW',
+                'CONTEST_NOT_LIVE_AT_SETTLE'
+            ]),
+            severity: z.enum([
+                'ERROR',
+                'WARNING',
+                'INFO'
+            ]),
+            status: z.enum([
+                'OPEN',
+                'RESOLVED',
+                'WAIVED'
+            ]),
+            sportLeague: z.object({
+                id: z.uuid(),
+                name: z.string(),
+                sport: z.enum([
+                    'GOLF',
+                    'HORSE_RACING',
+                    'AUTO_RACING',
+                    'CYCLING',
+                    'RUNNING',
+                    'BASKETBALL',
+                    'FOOTBALL',
+                    'HOCKEY',
+                    'BASEBALL',
+                    'SOCCER',
+                    'TENNIS'
+                ]),
+                sportUrlSegment: z.string()
+            }),
+            sportEvent: z.object({
+                id: z.uuid(),
+                name: z.string().nullable(),
+                weekName: z.object({
+                    league: z.string(),
+                    weekNumber: z.int().gte(1).lte(9007199254740991)
+                }).nullable()
+            }).nullable(),
+            provider: z.object({
+                id: z.uuid(),
+                name: z.string()
+            }).nullable(),
+            providerValue: z.string().nullable(),
+            providerValueName: z.string().nullable(),
+            reason: z.enum([
+                'POSITION_NOT_AT_TARGET',
+                'CONFERENCE_NOT_AT_TARGET',
+                'DIVISION_NOT_AT_TARGET',
+                'SEASON_NOT_AT_TARGET',
+                'SLOT_NOT_AT_TARGET',
+                'SEED_GROUP_NOT_AT_TARGET',
+                'SCORED_FORMAT_NOT_AT_TARGET',
+                'SESSION_TYPE_NOT_AT_TARGET',
+                'TEAM_NOT_AT_TARGET',
+                'EVENT_NOT_AT_TARGET',
+                'PLAYER_NOT_AT_TARGET',
+                'GAME_TEAM_ID_MISSING',
+                'GAME_DATE_MISSING',
+                'GAME_SHARED',
+                'GAME_NONE_ON_DAY',
+                'GAME_AMBIGUOUS_ON_DAY',
+                'SLOT_GAME_NOT_MATCHED'
+            ]).nullable(),
+            reasonCount: z.int().gte(0).lte(9007199254740991).nullable(),
+            providerSeasonPlace: z.object({
+                seasonType: z.enum([
+                    'REGULAR_SEASON',
+                    'PLAY_IN',
+                    'POSTSEASON',
+                    'WHOLE_SEASON'
+                ]),
+                place: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+            }).nullable(),
+            syncKind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]).nullable(),
+            participant: z.object({
+                id: z.uuid(),
+                name: z.string()
+            }).nullable(),
+            seasonSlot: z.object({
+                id: z.uuid(),
+                name: z.string().nullable(),
+                slotKind: z.enum([
+                    'WEEK',
+                    'PLAY_IN',
+                    'ROUND_OF_64',
+                    'ROUND_OF_32',
+                    'ROUND_OF_16',
+                    'QUARTERFINAL',
+                    'SEMIFINAL',
+                    'THIRD_PLACE',
+                    'FINAL',
+                    'TOURNAMENT'
+                ]),
+                weekNumber: z.int().gte(-9007199254740991).lte(9007199254740991).nullable()
+            }).nullable(),
+            cup: z.object({
+                id: z.uuid(),
+                leagueName: z.string(),
+                championshipYear: z.int().gte(-9007199254740991).lte(9007199254740991),
+                nameKind: z.enum([
+                    'SEASON',
+                    'CLUTCH',
+                    'MARGIN',
+                    'MAJORS',
+                    'GRAND_SLAM',
+                    'NAMED'
+                ]),
+                properName: z.string().nullable()
+            }).nullable(),
+            adminOverride: z.object({
+                id: z.uuid(),
+                fact: z.enum([
+                    'GAME_KICKOFF',
+                    'GAME_PERIOD_SCORES',
+                    'GAME_SIDE_SCORE',
+                    'FIELD_ROW_RANKING',
+                    'FIELD_ROW_SEED',
+                    'FIELD_ROW_ODDS_TO_WIN',
+                    'FIELD_ROW_STATUS'
+                ])
+            }).nullable(),
+            competition: z.object({
+                id: z.uuid(),
+                code: z.string(),
+                name: z.string().nullable()
+            }).nullable(),
+            waiveNote: z.string().nullable(),
+            firstSeenAt: z.iso.datetime(),
+            lastSeenAt: z.iso.datetime(),
+            seenCount: z.int().gte(1).lte(9007199254740991),
+            statusChangedAt: z.iso.datetime(),
+            statusChangedBy: z.object({
+                id: z.uuid(),
+                displayName: z.string()
+            }).nullable(),
+            needsAction: z.boolean(),
+            actions: z.array(z.enum([
+                'MAP_PARTICIPANT',
+                'LINK_SLOT',
+                'WRITE_IDENTITY_MAPPINGS',
+                'COMPLETE_SLOT',
+                'RERUN_RATINGS',
+                'RESETTLE',
+                'REMOVE_OVERRIDE',
+                'KEEP_OVERRIDE',
+                'PUT_VALUE_BACK',
+                'ACKNOWLEDGE_REPLACED_FILL',
+                'RESOLVE',
+                'WAIVE',
+                'REOPEN'
+            ]))
+        }).nullable(),
+        failedJob: z.object({
+            id: z.uuid(),
+            type: z.enum([
+                'SYNC_EVENT_FIELD',
+                'SYNC_EVENT_SCORES',
+                'CONTEST_STARTED_EMAILS',
+                'CONTEST_SETTLED_EMAILS',
+                'CONTEST_EVENT_CHANGED_EMAILS',
+                'CONTEST_REOPENED_EMAILS',
+                'SETTLE_SLOT_CONTESTS',
+                'SETTLE_CONTEST',
+                'RESETTLE_SLOT_CONTESTS',
+                'RESETTLE_CONTEST',
+                'CLOSE_RESETTLED_SLOT_FINDINGS',
+                'CONTEST_RESULTS_CORRECTED_EMAILS',
+                'SETTLE_GAME_CONTESTS',
+                'SETTLE_GAME_CONTEST',
+                'REBUILD_LEADERBOARDS',
+                'SYNC_LEAGUE_EVENTS',
+                'RELEASE_SPORT_EVENT',
+                'VALUE_SYNCED_FIELD',
+                'ACTIVATE_EVENT_CONTESTS',
+                'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
+                'REFRESH_SLOT_TIEBREAKERS',
+                'RECHECK_EVENT_REMINDERS',
+                'REFRESH_SEASON_SLOT_DATES',
+                'REFRESH_EVENT_LOCKS',
+                'SYNC_LEAGUE_ROSTER',
+                'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
+                'YEAR_IN_REVIEW_EMAILS',
+                'SCORE_GAME_PLAYERS',
+                'SYNC_EVENT_BOX_SCORES',
+                'RATE_LEAGUE_PLAYERS',
+                'VOID_UNPLAYED_GAME_PICKS',
+                'BACKFILL_RATING_BOX_SCORES',
+                'BUILD_PLAYER_TIER_SETS',
+                'CROWN_DUE_CUPS',
+                'FLAG_CROWNED_CUP_CORRECTION',
+                'REMAP_PROVIDER',
+                'DRAW_SQUARES_BOARD',
+                'RECHECK_ALL_REMINDERS',
+                'CONTEST_ENTRY_REMINDERS',
+                'SWEEPSTAKES_DRAW_RECEIPTS',
+                'CHECK_CHAMPIONSHIP_YEAR',
+                'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS',
+                'LEAGUE_MEMBER_JOINED_EMAILS',
+                'LEAGUE_MEMBER_JOINED_EMAIL',
+                'LEAGUE_COMMISSIONER_NOTICES',
+                'LEAGUE_COMMISSIONER_NOTICE',
+                'SPORT_EVENT_LIVE_STANDINGS',
+                'CONTEST_LIVE_STANDINGS',
+                'CONTEST_STANDINGS_MOMENT',
+                'SPORT_EVENT_STILL_DRAFT_EMAILS',
+                'DRAW_SWEEPSTAKES',
+                'CHECK_PROVIDER_FINDINGS',
+                'REOPEN_VOIDED_ENTRY_WEEKS',
+                'TELL_SETTLED_EVENT_START',
+                'MOVE_ENDED_PLANS_TO_FREE'
+            ]),
+            kind: z.enum([
+                'SYNC',
+                'EMAIL',
+                'SETTLEMENT',
+                'RELEASE',
+                'LEADERBOARD',
+                'STATUS',
+                'CHAMPIONSHIP',
+                'PLAYERS',
+                'DRAW',
+                'PICKS'
+            ]),
+            status: z.enum([
+                'QUEUED',
+                'RUNNING',
+                'SUCCEEDED',
+                'FAILED',
+                'CLOSED'
+            ]),
+            sportLeagueId: z.uuid().nullable(),
+            sportEventId: z.uuid().nullable(),
+            sportLeague: z.object({
+                id: z.uuid(),
+                name: z.string()
+            }).nullable(),
+            sportEvent: z.object({
+                id: z.uuid(),
+                name: z.string().nullable(),
+                weekName: z.object({
+                    league: z.string(),
+                    weekNumber: z.int().gte(1).lte(9007199254740991)
+                }).nullable()
+            }).nullable(),
+            attempts: z.int().gte(-9007199254740991).lte(9007199254740991),
+            runAt: z.iso.datetime(),
+            createdAt: z.iso.datetime(),
+            completedAt: z.iso.datetime().nullable(),
+            lastError: z.string().nullable(),
+            trigger: z.enum([
+                'SCHEDULE',
+                'WEBHOOK',
+                'ADMIN',
+                'COMMISSIONER',
+                'SYSTEM'
+            ]),
+            startedBy: z.object({
+                id: z.uuid(),
+                displayName: z.string()
+            }).nullable(),
+            startedAt: z.iso.datetime().nullable(),
+            durationSeconds: z.int().gte(0).lte(9007199254740991).nullable(),
+            changedCount: z.int().gte(0).lte(9007199254740991).nullable(),
+            errorType: z.enum([
+                'RATE_LIMITED',
+                'TIMEOUT',
+                'PROVIDER_ERROR',
+                'BAD_DATA',
+                'CHECK_FAILED',
+                'OTHER'
+            ]).nullable(),
+            result: z.record(z.string(), z.unknown()).nullable(),
+            syncRunIds: z.array(z.uuid()),
+            canRetry: z.boolean(),
+            canClose: z.boolean(),
+            closedAt: z.iso.datetime().nullable()
+        }).nullable()
+    }))
 });
 
 /**

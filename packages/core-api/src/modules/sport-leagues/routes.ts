@@ -167,7 +167,8 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + '422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). '
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
         + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
-        + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.',
+        + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). '
+        + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520). Root admin only.',
       operationId: 'updateSportLeague',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('UpdateSportLeagueRequest'),

@@ -8,7 +8,7 @@ import { BackgroundJobStatus, BackgroundJobType, JobErrorType, type BackgroundJo
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
-import { getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { dueRowClaimsOver } from '../../support/lock-code';
 
@@ -33,6 +33,8 @@ interface JobsWorld {
   jobs: BackgroundJobRepository;
   /** The stored job's state, or null when it is gone: read beside the port, never through it. */
   state: (id: string) => Promise<JobState | null>;
+  /** A user who may close a failed job: a stored one in Postgres, where the closer is a foreign key. */
+  closer: string;
 }
 
 function request(overrides: Partial<BackgroundJobRequest> = {}): BackgroundJobRequest {
@@ -68,6 +70,7 @@ describeRepositoryContract<JobsWorld>(
           where: { id },
           select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true },
         }),
+        closer: (await createTestUser()).user.id,
       };
     },
     inMemory: () => {
@@ -85,6 +88,7 @@ describeRepositoryContract<JobsWorld>(
             completedAt: row.completedAt ?? null,
           } : null;
         },
+        closer: randomUUID(),
       };
     },
   },
@@ -276,6 +280,23 @@ describeRepositoryContract<JobsWorld>(
         expect((await jobs.requeueFailed(waiting, NOW)).outcome).toBe('NOT_FAILED');
         expect(await state(waiting)).toMatchObject({ status: BackgroundJobStatus.QUEUED, runAt: minutesFromNow(30) });
         expect((await jobs.requeueFailed(randomUUID(), NOW)).outcome).toBe('NOT_FOUND');
+      });
+    });
+
+    describe('BackgroundJobRepository.closeFailed', () => {
+      it('[leaves-others] closes a failed job once, keeping when it failed, answers NOT_FAILED for a job in another status and NOT_FOUND for no job', async () => {
+        const { jobs, state, closer } = world();
+        const failed = await claimed(jobs);
+        await jobs.markFailed(failed, { error: 'bad', errorType: JobErrorType.BAD_DATA, completedAt: NOW });
+        const waiting = await queued(jobs, { runAt: minutesFromNow(30) });
+
+        const close = await jobs.closeFailed(failed.id, { closedByUserId: closer, now: minutesFromNow(1) });
+        expect(close.outcome === 'CLOSED' ? [close.job.status, close.job.closedAt] : close.outcome).toEqual([BackgroundJobStatus.CLOSED, minutesFromNow(1)]);
+        expect(await state(failed.id)).toMatchObject({ status: BackgroundJobStatus.CLOSED, lastError: 'bad', completedAt: NOW });
+        expect((await jobs.closeFailed(failed.id, { closedByUserId: closer, now: minutesFromNow(2) })).outcome).toBe('NOT_FAILED');
+        expect((await jobs.closeFailed(waiting, { closedByUserId: closer, now: NOW })).outcome).toBe('NOT_FAILED');
+        expect(await state(waiting)).toMatchObject({ status: BackgroundJobStatus.QUEUED, runAt: minutesFromNow(30) });
+        expect((await jobs.closeFailed(randomUUID(), { closedByUserId: closer, now: NOW })).outcome).toBe('NOT_FOUND');
       });
     });
 

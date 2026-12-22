@@ -49,4 +49,5 @@ export * from './provider-document.dto';
 export * from './client-logs.dto';
 export * from './version.dto';
 export * from './errors.dto';
+export * from './findings.dto';
 export { zodToJsonSchema } from './json-schema';

@@ -230,7 +230,7 @@ export interface ContestManagementServiceDeps {
   /** The league's plan caps (#947): how many sports leagues a year its contests may use. */
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   /** Which sport leagues offer the Clutch Card (#2030): a player-pick contest is made only on one. */
-  clutchCardOffering: ClutchCardOfferingReader;
+  clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds' | 'holdOfferedScoringProfileId'>;
   /** How many teams a league's weekly poll ranks (#2165): a ranked pick'em is offered only where it has one, and bounded by it. */
   polls: Pick<PollRankReader, 'findPollRankCounts' | 'findPollRankCountOfSeason'>;
   /** The league's closed championship years (#2021), which the Plan page's open-year count leaves out. */
@@ -369,7 +369,7 @@ export class ContestManagementService {
   private readonly cups: Pick<CupService, 'ensureCups'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
-  private readonly clutchCardOffering: ClutchCardOfferingReader;
+  private readonly clutchCardOffering: ContestManagementServiceDeps['clutchCardOffering'];
   private readonly polls: ContestManagementServiceDeps['polls'];
   private readonly logger: LifecycleLogger;
   private readonly contestOpened?: ContestOpenedNotice;
@@ -486,8 +486,9 @@ export class ContestManagementService {
     // A contest picking players needs a league that can score and tier them (#2030), and is
     // scored by that league's scoring profile, copied onto it (#2027).
     const picksPlayers = PLAYER_PICK_CONTEST_TYPES.includes(input.contestType);
+    // Read holding the league, so an edit of its profiles waits for this contest and then sees it (#3520).
     const platformScoringProfileId = picksPlayers
-      ? (await this.clutchCardOffering.findOfferedScoringProfileIds([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null
+      ? await this.clutchCardOffering.holdOfferedScoringProfileId(sportEvent.sportLeagueId)
       : null;
     if (picksPlayers && platformScoringProfileId === null) {
       this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');

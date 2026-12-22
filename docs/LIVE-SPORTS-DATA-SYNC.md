@@ -979,7 +979,9 @@ synced leagues' unfinished linked Games that started before the wait (`findOverd
 `GAME_OVERDUE` WARNING on each overdue Game under its provider's game id, once per 4-hour wait it
 stays so, and on every run resolves the Provider's other `GAME_OVERDUE` findings, since their Games
 are no longer overdue. The Sports page counts them under Findings; there is no event-level Overdue
-chip.
+chip. A Game's start here is its kickoff (`gameKickoffOf`: Game 1's is its Match's, which the game
+slate keeps current, #2947), never Game 1's own column. The scores window (`gameInPlayWhere`) and
+the rating window's order read the same kickoff.
 
 **Postponed with no new date (#2013).** Only the feed postpones a Game: the scores writer marks it
 `POSTPONED` when its provider says so. A feed that leaves the Game out, a scores job the provider
@@ -1156,7 +1158,11 @@ Manage › Findings (`/manage/findings`, #3308: the root admin's start page and 
 counted per league, by severity, in the Sports page's Issues column. `listProviderSyncFindings`
 sends them errors first, then warnings, then information only, and marks each `needsAction` (OPEN,
 and an ERROR or a WARNING: `providerSyncFindingNeedsAction`); `countProviderSyncFindings` counts
-the same findings for the Findings menu item. The Open tab lists those that need an action, each
+the same findings for the Findings menu item. `listFindings` (`GET /api/v1/ingestion/findings`,
+#3309) is the one Findings read over both sources: these findings, and the background jobs that
+failed for good and need a root admin (`docs/BACKGROUND-JOBS.md` *Activity*), each a row with its
+source; the count includes those jobs, with `withoutSportLeague` for a job about no league.
+`listProviderSyncFindings` retires once the Findings page reads `listFindings`. The Open tab lists those that need an action, each
 closed in its row with the actions the API offers, and shows the information-only ones once asked. Each finding names its sport league; its event, Provider row and the feed's raw value
 (`provider_value`) are there when its kind has them.
 

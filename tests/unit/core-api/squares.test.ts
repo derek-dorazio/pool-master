@@ -32,6 +32,7 @@ import {
   type SportEventRoundMatch,
   entrySlotIdsOf,
   StartPrecision,
+  BackgroundJobSubjectKind,
 } from '@poolmaster/shared/domain';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
@@ -1070,18 +1071,21 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       runAt: undefined,
       start: SYSTEM_START,
       dedupeKey: `CONTEST_SETTLED_EMAILS:${context.contest.id}`,
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: context.contest.id },
     }, {
       type: BackgroundJobType.REBUILD_LEADERBOARDS,
       payload: { subject: 'CONTEST', id: context.contest.id },
       runAt: undefined,
       start: SYSTEM_START,
       dedupeKey: `REBUILD_LEADERBOARDS:CONTEST:${context.contest.id}`,
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: context.contest.id },
     }, {
       type: BackgroundJobType.CROWN_DUE_CUPS,
       payload: { of: 'CONTEST', contestId: context.contest.id },
       runAt: undefined,
       start: SYSTEM_START,
       dedupeKey: `CROWN_DUE_CUPS:CONTEST:${context.contest.id}`,
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: context.contest.id },
     }]);
     expect(queued).toHaveBeenCalledTimes(1);
   });

@@ -3,7 +3,7 @@
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
 import type { ContestEntryStandingResult, ContestEntryWithSquad, SlotTiebreakerState } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, MatchStatus, SlotPollStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
+import { BackgroundJobSubjectKind, BackgroundJobType, ContestStatus, ContestType, MatchStatus, SlotPollStatus, SportEventStatus, type SportEvent } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -183,6 +183,7 @@ describe('contest email job requests', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'CONTEST_STARTED_EMAILS:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     });
     expect(contestSettledEmailsJob(queue, 'contest-1')).toEqual({
       type: BackgroundJobType.CONTEST_SETTLED_EMAILS,
@@ -190,6 +191,7 @@ describe('contest email job requests', () => {
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: 'CONTEST_SETTLED_EMAILS:contest-1',
+      subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     });
   });
 

@@ -5,7 +5,7 @@
  */
 
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, canCloseBackgroundJob, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import { JobStartMissingError, JobStarts, WEBHOOK_START } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
@@ -46,6 +46,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       runAt: request.runAt ?? createdAt,
       attempts: 0,
       dedupeKey: request.dedupeKey,
+      ...(request.subject !== undefined && { subject: request.subject }),
       trigger: request.start.trigger,
       ...('startedByUserId' in request.start && { startedByUserId: request.start.startedByUserId }),
       ...(request.sportLeagueId !== undefined && { sportLeagueId: request.sportLeagueId }),
@@ -103,6 +104,17 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       Object.assign(row, { status: BackgroundJobStatus.QUEUED, runAt: now, attempts: 0, leaseUntil: undefined, completedAt: undefined });
       return Promise.resolve({ outcome: 'REQUEUED' as const, job: { ...row } });
     },
+    closeFailed: (jobId, { now: at }) => {
+      const row = rows.find((candidate) => candidate.id === jobId);
+      if (!row) return Promise.resolve({ outcome: 'NOT_FOUND' as const });
+      if (!canCloseBackgroundJob(row.status)) return Promise.resolve({ outcome: 'NOT_FAILED' as const });
+      Object.assign(row, { status: BackgroundJobStatus.CLOSED, closedAt: at });
+      return Promise.resolve({ outcome: 'CLOSED' as const, job: { ...row } });
+    },
+    findOpenFailedOfTypes: () => Promise.reject(new Error('Open failed jobs are read against Postgres in failed-job-findings.integration')),
+    countOpenFailedOfTypesByScope: () => Promise.reject(new Error('Open failed jobs are counted against Postgres in failed-job-findings.integration')),
+    deleteBatchFailedOfTypesBefore: () => Promise.reject(new Error('Failed job retention is tested against Postgres in failed-job-findings.integration')),
+    deletePageDoneFailedBefore: () => Promise.reject(new Error('Failed job retention is tested against Postgres in failed-job-findings.integration')),
     deleteClaimed: (claim) => {
       const row = rows.find((candidate) => candidate.id === claim.id);
       if (!row) throw new Error(`No background job ${claim.id}`);

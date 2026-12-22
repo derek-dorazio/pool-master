@@ -11,6 +11,7 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { syncFindingsModule } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import type { FindingsService } from '../../../packages/core-api/src/modules/ingestion/findings/findings-service';
 import { stubInstance } from '../../support/stub-instance';
 import { buildTestFastify } from '../../support/test-fastify';
 
@@ -51,7 +52,7 @@ const finding: ProviderSyncFinding = {
 };
 
 const get = jest.fn<ReturnType<ProviderSyncFindingService['get']>, Parameters<ProviderSyncFindingService['get']>>();
-const countNeedingAction = jest.fn<ReturnType<ProviderSyncFindingService['countNeedingAction']>, Parameters<ProviderSyncFindingService['countNeedingAction']>>();
+const countNeedingAction = jest.fn<ReturnType<FindingsService['countNeedingAction']>, Parameters<FindingsService['countNeedingAction']>>();
 const changeStatus = jest.fn<ReturnType<ProviderSyncFindingService['changeStatus']>, Parameters<ProviderSyncFindingService['changeStatus']>>();
 let app: FastifyInstance;
 
@@ -66,7 +67,7 @@ beforeEach(async () => {
   app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);
-  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus, countNeedingAction }), jobs: { enqueueAll: jest.fn() } });
+  await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus }), findings: { countNeedingAction }, jobs: { enqueueAll: jest.fn() } });
   await app.ready();
 });
 
@@ -75,13 +76,13 @@ afterEach(async () => {
 });
 
 describe('sync findings routes', () => {
-  it('answers the count of findings that need an action, in all and per sport league, as the service gives it, not reading the route as a finding id', async () => {
-    countNeedingAction.mockResolvedValue({ total: 7, sportLeagues: [{ sportLeagueId: LEAGUE_ID, count: 7 }] });
+  it('answers the count of Findings rows that need an action, in all, per sport league and about no league, as the service gives it, not reading the route as a finding id', async () => {
+    countNeedingAction.mockResolvedValue({ total: 8, sportLeagues: [{ sportLeagueId: LEAGUE_ID, count: 7 }], withoutSportLeague: 1 });
 
     const response = await app.inject({ method: 'GET', url: '/counts', headers });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ needsAction: 7, sportLeagues: [{ sportLeagueId: LEAGUE_ID, count: 7 }] });
+    expect(response.json()).toEqual({ needsAction: 8, sportLeagues: [{ sportLeagueId: LEAGUE_ID, count: 7 }], withoutSportLeague: 1 });
     expect(get).not.toHaveBeenCalled();
   });
 

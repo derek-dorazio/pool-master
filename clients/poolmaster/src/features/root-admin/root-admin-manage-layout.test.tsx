@@ -15,7 +15,7 @@ bindApiMocks(mocks);
 
 beforeEach(() => {
   mocks.countProviderSyncFindings.mockReset();
-  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 3, sportLeagues: [] } });
+  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 3, sportLeagues: [], withoutSportLeague: 0 } });
 });
 
 function LocationProbe() {

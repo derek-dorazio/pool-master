@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
+import { LeagueStatus, BackgroundJobSubjectKind, BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, type JobStart } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -1854,6 +1854,7 @@ const contestRebuildJob = (contestId: string, start: JobStart) => ({
   dedupeKey: `${BackgroundJobType.REBUILD_LEADERBOARDS}:CONTEST:${contestId}`,
   runAt: undefined,
   start,
+  subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId },
 });
 
 describe('SelectionService — what follows an entry that moves status, from the domain event map (#1969)', () => {

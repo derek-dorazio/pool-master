@@ -119,10 +119,10 @@ const NO_EVENT_SEATS = { ...NO_BRACKET_SEATS.seats, findForEvent: async () => nu
 const LEAGUE_SCORING_PROFILE_ID = 'league-scoring-profile';
 
 /** Every league offers the Clutch Card, unless a test says otherwise (#2030). */
-function offeringLeagues(offering = true): ClutchCardOfferingReader {
+function offeringLeagues(offering = true): Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds' | 'holdOfferedScoringProfileId'> {
   return {
     findOfferingLeagueIds: async (ids) => new Set(offering ? ids : []),
-    findOfferedScoringProfileIds: async (ids) => new Map(offering ? ids.map((id) => [id, LEAGUE_SCORING_PROFILE_ID]) : []),
+    holdOfferedScoringProfileId: async () => (offering ? LEAGUE_SCORING_PROFILE_ID : null),
   };
 }
 
@@ -2653,7 +2653,7 @@ describe('ContestManagementService — a contest of several events', () => {
     salaryCaps?: Readonly<Record<string, number | null>>;
     configTemplates?: ContestManagementServiceDeps['configTemplates'];
     seasons?: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
-    clutchCardOffering?: ClutchCardOfferingReader;
+    clutchCardOffering?: ReturnType<typeof offeringLeagues>;
   } = {}) {
     const contestRepo = createContestRepo();
     const cupsAsked: string[] = [];

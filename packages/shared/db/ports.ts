@@ -1329,6 +1329,13 @@ export interface ContestEntryRepository {
    */
   create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult>;
   /**
+   * Takes the key-share locks of the teams with an entry in the contest, in id order, until the
+   * transaction it runs in ends (#3547). A settlement takes them before it reads or writes the
+   * contest's entries: a team deleted while it waited is gone with its entries, and a delete that
+   * comes later waits for the settlement.
+   */
+  lockEnteredTeams(contestId: string): Promise<void>;
+  /**
    * Throws a taken `CONTEST_ENTRY_NAME` key when a rename takes a name another of the team's entries
    * in the contest holds, case ignored: the database's unique key decides it (#3151).
    */

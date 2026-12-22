@@ -146,6 +146,10 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     };
   }
 
+  async lockEnteredTeams(contestId: string): Promise<void> {
+    await this.locks.squadsEnteredIn(contestId);
+  }
+
   /** Refused once the contest is drawn or full, or the team is gone; waits for a draw being recorded (#644). */
   async create(entry: ContestEntryCreate, limits: ContestEntryCreateLimits): Promise<ContestEntryCreateResult> {
     // A new entry's name can be one the team already gave another entry by renaming it.

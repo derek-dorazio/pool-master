@@ -748,7 +748,11 @@ edits a profile's three numbers, never its code. Each sport league names one or 
 (`platformRatingProfileId`, through `updateSportLeague`; 404 `PLATFORM_RATING_PROFILE_NOT_FOUND`
 for an unknown one). A league that offers a player-pick contest names a player tier profile too
 (`playerPlatformTierProfileId`, #2030): its player sets are laid out by it, so its first source
-must be RATING (422 `PLAYER_TIER_PROFILE_NOT_BY_RATING`). Mounted at `/api/v1/rating-profiles`, root admin only, with the root
+must be RATING (422 `PLAYER_TIER_PROFILE_NOT_BY_RATING`). While one of a league's Clutch Cards is
+not yet finished, an edit that leaves the league no longer offering the Clutch Card (clearing its
+scoring, rating or player tier profile) is refused with 409 `SPORT_LEAGUE_CLUTCH_CARD_RUNNING`
+(#3520): its next round could neither rate nor tier the players. The edit and a new Clutch Card
+both hold the sport league's row, so one waits for the other. Mounted at `/api/v1/rating-profiles`, root admin only, with the root
 admin rate limit (A10). Manage › Sports › Profiles lists them, each row opening its view and Edit.
 
 | Operation | Role | Notes |
