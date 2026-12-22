@@ -115,6 +115,7 @@ export type {
   StandingsEmailPositionRepository,
   UserDeleteDependencyCounts,
   UserRepository,
+  ActorHold,
   UserProfileEdit,
   UserPreferencesWrite,
   LeagueDetails,
