@@ -10,6 +10,7 @@ import { systemClock, type Clock } from '../../core/clock';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from './root-admin-kickoff-entry';
+import { SeasonSlotStartService } from './season-slot-start-service';
 import { GameSideLineEntry } from './game-side-line-entry';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWriterOptions } from '../ingestion/stats/game-player-stat-writer';
@@ -250,6 +251,8 @@ export interface SportEventServices {
   sideLineEntries: GameSideLineEntry;
   /** A root admin's kickoff for a synced Game whose feed sent none, or its day only (#3066). */
   kickoffEntries: RootAdminKickoffEntry;
+  /** A Season slot's start, entered where its feed sends none and no Game can carry one (#3498). */
+  seasonSlotStarts: SeasonSlotStartService;
   sportLeagues: SportLeagueService;
   /** A synced league's event's games from its provider (#1728). */
   providerGames: ProviderGameSlateService;
@@ -426,6 +429,7 @@ export function createSportEventServices(
     sports,
     templates: ports.contestConfigTemplates,
     seasons: ports.sportLeagueSeasons,
+    overrides: ports.adminOverrides,
     rounds,
     tiers,
     bracket,
@@ -485,6 +489,16 @@ export function createSportEventServices(
       overrides: ports.adminOverrides,
       entries: overrideEntries,
       domainEvents,
+      now: systemClock,
+      logger,
+    }),
+    seasonSlotStarts: new SeasonSlotStartService({
+      seasons: ports.sportLeagueSeasons,
+      sportEvents: events,
+      overrides: ports.adminOverrides,
+      entries: overrideEntries,
+      scopeLocks: ports.scopeLocks,
+      derivations,
       now: systemClock,
       logger,
     }),

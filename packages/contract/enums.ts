@@ -2169,6 +2169,13 @@ export const ProviderSyncFindingAction = {
    */
   ENTER_KICKOFF: 'ENTER_KICKOFF',
   /**
+   * Enter the start of the finding's Season slot (#3498), the root admin's fill where no Game can
+   * carry it (a golf tournament or a race before its first results): for START_TIME_MISSING whose
+   * slot has no Game placed. Offered only while the slot's start can be filled
+   * (`AdminOverrideOffers.findingOffersOf`); the finding names the slot.
+   */
+  ENTER_SLOT_START: 'ENTER_SLOT_START',
+  /**
    * Settle the finding's COMPLETED slot again (18.B, domain-model-concepts §4 *Not in the model*), for a result, a box score or the
    * slot itself changed after it completed: the confirm says how many contests it reaches (#3300), and the
    * Re-settle resolves the finding once every one is settled again.
@@ -2198,14 +2205,15 @@ export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingA
   [ProviderSyncFindingAction.COMPLETE_SLOT]: 3,
   [ProviderSyncFindingAction.RERUN_RATINGS]: 4,
   [ProviderSyncFindingAction.ENTER_KICKOFF]: 5,
-  [ProviderSyncFindingAction.RESETTLE]: 6,
-  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 7,
-  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 8,
-  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 9,
-  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 10,
-  [ProviderSyncFindingAction.RESOLVE]: 11,
-  [ProviderSyncFindingAction.WAIVE]: 12,
-  [ProviderSyncFindingAction.REOPEN]: 13,
+  [ProviderSyncFindingAction.ENTER_SLOT_START]: 6,
+  [ProviderSyncFindingAction.RESETTLE]: 7,
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 8,
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 9,
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 10,
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 11,
+  [ProviderSyncFindingAction.RESOLVE]: 12,
+  [ProviderSyncFindingAction.WAIVE]: 13,
+  [ProviderSyncFindingAction.REOPEN]: 14,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */
@@ -4330,6 +4338,11 @@ export const AdminOverrideFact = {
   FIELD_ROW_STATUS: 'FIELD_ROW_STATUS',
   /** Whether a Season's schedule is complete (#2644). The subject is the Season. */
   SEASON_SCHEDULE_STATE: 'SEASON_SCHEDULE_STATE',
+  /**
+   * A Season slot's start where its feed sent none, or a day only, and no Game can carry it (#3498):
+   * a golf tournament or a race before its first results. The subject is the Season slot.
+   */
+  SEASON_SLOT_START: 'SEASON_SLOT_START',
 } as const;
 export type AdminOverrideFact = (typeof AdminOverrideFact)[keyof typeof AdminOverrideFact];
 /** The order the values are declared in. */
@@ -4342,6 +4355,7 @@ export const AdminOverrideFactOrder = explicitOrder<AdminOverrideFact>({
   [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: 5,
   [AdminOverrideFact.FIELD_ROW_STATUS]: 6,
   [AdminOverrideFact.SEASON_SCHEDULE_STATE]: 7,
+  [AdminOverrideFact.SEASON_SLOT_START]: 8,
 });
 
 /**
@@ -4357,6 +4371,8 @@ export const AdminOverrideSubject = {
   FIELD_ROW: 'FIELD_ROW',
   /** A sport league's Season (#2644): whether its schedule is complete. The first subject that is in no event. */
   SEASON: 'SEASON',
+  /** A Season slot (#3498): its start, where no Game can carry it. In no event: a slot's start is the events sync's, at Season level. */
+  SEASON_SLOT: 'SEASON_SLOT',
 } as const;
 export type AdminOverrideSubject = (typeof AdminOverrideSubject)[keyof typeof AdminOverrideSubject];
 /** The order the values are declared in. */
@@ -4365,6 +4381,7 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME_SIDE]: 1,
   [AdminOverrideSubject.FIELD_ROW]: 2,
   [AdminOverrideSubject.SEASON]: 3,
+  [AdminOverrideSubject.SEASON_SLOT]: 4,
 });
 
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */

@@ -99,7 +99,8 @@ function setup() {
     domainEvents: testDomainEvents(),
     fieldRows: { findByIds },
     field: { writeNumberValue, writeStatus, requireEvent },
-    seasons: { findScheduleStates },
+    seasons: { findScheduleStates, findSlotStartTargets: jest.fn(async () => []) },
+    seasonSlotStarts: { writeByAdmin: jest.fn(async () => undefined) },
     seasonSchedule: { writeByAdmin },
   });
   const base: Omit<AdminOverrideRecord, 'where'> = {

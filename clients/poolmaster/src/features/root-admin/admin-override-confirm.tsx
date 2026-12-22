@@ -39,6 +39,8 @@ function AdminOverrideValue({ value, sport }: { value: AdminOverrideValueDto; sp
       return <span>{enumLabel('SportEventParticipantStatus', value.status)}</span>;
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return <span>{enumLabel('SeasonScheduleState', value.scheduleState)}</span>;
+    case AdminOverrideFact.SEASON_SLOT_START:
+      return <DateDisplay value={value.startsAt} />;
     default:
       return assertNever(value);
   }

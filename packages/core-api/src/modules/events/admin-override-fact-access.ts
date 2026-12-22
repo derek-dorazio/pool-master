@@ -8,7 +8,7 @@
  * Built once, in the composition root.
  */
 import type { SlotStatusState, SportEventParticipantRepository, SportEventRoundMatchRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type StartWithPrecision, type AdminOverrideFactsOf, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import type { AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideFactReads, AdminOverrideFactReadsByFact, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
@@ -18,6 +18,12 @@ import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
 import { sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
+import type { SeasonSlotStartService } from './season-slot-start-service';
+
+/** Each Season slot's start with its precision, by slot id, in one read (#3498); a slot not found is left out. */
+async function slotStartsOf(deps: Pick<AdminOverrideFactReadDeps, 'seasons'>, seasonSlotIds: readonly string[]): Promise<ReadonlyMap<string, StartWithPrecision | null>> {
+  return new Map((await deps.seasons.findSlotStartTargets(seasonSlotIds)).map((target) => [target.seasonSlotId, target.start] as const));
+}
 
 /** What the facts' reads need: the brackets, the field rows, and the slots and squares contests a change leaves settled. Repositories alone. */
 export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
@@ -25,7 +31,7 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   /** A field row's facts are read from its row, many in one read. */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   /** A Season's own facts (whether its schedule is complete, #2644) are read from its row, many in one read. */
-  seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStates' | 'findSlotStartTargets'>;
 }
 
 export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, AdminOverrideFactReadDeps {
@@ -34,6 +40,8 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, Admi
   field: Pick<SportEventParticipantService, 'writeNumberValue' | 'writeStatus' | 'requireEvent'>;
   /** A Season's schedule state is written through its one owner (#2644). */
   seasonSchedule: Pick<SeasonScheduleStateService, 'writeByAdmin'>;
+  /** A Season slot's start is written through its one owner (#3498). */
+  seasonSlotStarts: Pick<SeasonSlotStartService, 'writeByAdmin'>;
 }
 
 /** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
@@ -153,6 +161,14 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
       // A Season's schedule settles nothing: contests settle on results.
       settledSlotsOf: settlesNothing,
     },
+    [AdminOverrideFact.SEASON_SLOT_START]: {
+      readValues: async (overrides) => {
+        const starts = await slotStartsOf(deps, overrides.map(({ where }) => where.seasonSlotId));
+        return new Map(overrides.map(({ id, where }) => [id, starts.get(where.seasonSlotId) ?? null] as const));
+      },
+      // A slot's start settles nothing: contests settle on results.
+      settledSlotsOf: settlesNothing,
+    },
   };
 }
 
@@ -254,6 +270,16 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
         return { value: states.get(override.where.sportLeagueSeasonId) ?? null, settledSlot: () => Promise.resolve(null) };
       },
       write: (override, value, source, at) => deps.seasonSchedule.writeByAdmin(override.where, value, source, at),
+      // A fill, in no event: its removal clears it, and the events sync's next run writes what the feed states.
+      feed: null,
+    },
+    [AdminOverrideFact.SEASON_SLOT_START]: {
+      ...reads[AdminOverrideFact.SEASON_SLOT_START],
+      read: async (override) => {
+        const starts = await slotStartsOf(deps, [override.where.seasonSlotId]);
+        return { value: starts.get(override.where.seasonSlotId) ?? null, settledSlot: () => Promise.resolve(null) };
+      },
+      write: (override, value, source, at) => deps.seasonSlotStarts.writeByAdmin(override.where, value, source, at),
       // A fill, in no event: its removal clears it, and the events sync's next run writes what the feed states.
       feed: null,
     },

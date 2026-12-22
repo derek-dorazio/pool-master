@@ -371,6 +371,9 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   const gamePickVoids = predictionService;
   const seasonSlotDates = new SeasonSlotDatesService({
     seasons: adapters.sportLeagueSeasons,
+    overrides: adapters.adminOverrides,
+    findings: syncFindings,
+    now,
     logger: app.log,
   });
   // Lock times (#3077): when entries and picks on each slot and Game close.
@@ -1179,7 +1182,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     adminOverrideActions: new AdminOverrideActions({
       overrides: adapters.adminOverrides,
       scopeLocks: adapters.scopeLocks,
-      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates })),
+      facts: storedFactAccesses(createAdminOverrideFactAccesses({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, games: adapters.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, domainEvents, derivations: eventDerivations, fieldRows: adapters.sportEventParticipants, field: sportEventServices.field, seasons: adapters.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, seasonSlotStarts: sportEventServices.seasonSlotStarts })),
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,

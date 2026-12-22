@@ -786,6 +786,7 @@ enum PrismaAdminOverrideFact {
   FIELD_ROW_ODDS_TO_WIN
   FIELD_ROW_STATUS
   SEASON_SCHEDULE_STATE
+  SEASON_SLOT_START
 }
 
 /// Whether the admin filled in a value the feed did not state, or corrected one it did (#3281).
@@ -6873,15 +6874,18 @@ model SportLeagueSeasonCompetitionSlot {
   /// The earliest and latest kickoff of the slot's Games: every covering contest's cutoff. Null
   /// until a Game is matched. Once its event has placed a Game with a kickoff in it, its placed
   /// Games are its one source, dated again after every write to them (#2689); before that the
-  /// events sync dates it from the provider's games for it.
-  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started). Write: SYNCED.
+  /// events sync dates it from the provider's games for it. Where the feed sends no start, or a day
+  /// only, and no Game can carry one (a golf tournament or a race before its first results), a root
+  /// admin's fill stands in for the fed start (#3498, AdminOverride SEASON_SLOT_START): the feed's
+  /// first timed start, or a placed Game's timed kickoff, replaces it.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates; now, when a root admin starts it or completes it before it started; a fill, `SeasonSlotStartService`). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
   /// How precise `startsAt` is (#3097): DATE_TIME for a time of day; DATE when the start it was
   /// copied from is a day only (stored at 00:00 UTC of that day). A day-only start is a missing time
   /// (Derek 12-22, #3260): START_TIME_MISSING flags it once its day is inside the start watch
   /// horizon, the slot locks by its sports league's day-only fallback, and the day alone never
   /// starts the slot (`hasSeasonSlotStarted`). Set exactly when `startsAt` is (database check).
-  /// Source: COMPUTED (with `startsAt`: its earliest Game's kickoff precision, or the feed's for its games) | ADMIN (a test slot's dates are DATE_TIME). Write: SYNCED.
+  /// Source: COMPUTED (with `startsAt`: its earliest Game's kickoff precision, or the feed's for its games) | ADMIN (a test slot's dates and a fill are DATE_TIME). Write: SYNCED.
   startsAtPrecision              PrismaStartPrecision?   @map("starts_at_precision")
   /// The latest kickoff of the slot's Games, or the last day of play when the feed sends only a day
   /// (stored at 00:00 UTC of that day). Read as a time only through `seasonSlotEndsBy` (#3570).
@@ -6959,6 +6963,8 @@ model SportLeagueSeasonCompetitionSlot {
   pollRanks            SportLeagueSeasonCompetitionSlotPollRank[]
   providerSyncFindings ProviderSyncFinding[]
   playInLinks          SportLeagueSeasonCompetitionPlayInLink[]
+  /// A root admin's entries of the slot's start where no Game can carry it (#3498).
+  adminOverrides       AdminOverride[]
 
   /// The target of an event slot's composite key.
   emailSubjectTiebreakerGames EmailSubjectContestTiebreakerGame[]
@@ -7428,8 +7434,9 @@ model ProviderSyncRun {
 /// does); a closed one carries what it held. Check constraints in the migration hold: exactly one
 /// subject key is set, and it is the one its fact names; a kept row has its kept fields; a closed
 /// row has its close fields. A subject is a row of an event (a Game, a side result, an Event Field
-/// row) or, for a fact of the Season itself, the Season (#2644: its stated schedule); every subject
-/// key restricts its row's delete, so a Season's overrides go before the Season does.
+/// row) or, for a fact of the Season itself, the Season (#2644: its stated schedule), or a Season
+/// slot (#3498: its start, where no Game can carry it); every subject key restricts its row's
+/// delete, so a Season's and its slots' overrides go before they do.
 /// Definitive for: which of a fact's values is a root admin's entry, who entered it and why, and what the feed said against it.
 model AdminOverride {
   id                                   String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -7453,6 +7460,10 @@ model AdminOverride {
   /// The first subject that is in no event.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
   sportLeagueSeasonId                  String?                         @map("sport_league_season_id") @db.Uuid
+  /// The Season slot whose start this is (#3498), where no Game can carry it; set exactly for SEASON_SLOT_START.
+  /// In no event, as the events sync writes a slot's start at Season level.
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId                         String?                         @map("season_slot_id") @db.Uuid
   /// Null only once that user's row is deleted.
   /// Source: FK (User). Write: ONCE.
   enteredByUserId                      String?                         @map("entered_by_user_id") @db.Uuid
@@ -7510,6 +7521,8 @@ model AdminOverride {
   fieldRow          SportEventParticipant?              @relation(fields: [sportEventParticipantId], references: [id], onDelete: Restrict)
   /// Restrict (#2644): a Season's delete removes its overrides first, as a named step.
   sportLeagueSeason SportLeagueSeason?                  @relation(fields: [sportLeagueSeasonId], references: [id], onDelete: Restrict)
+  /// Restrict (#3498): a Season slot's delete removes its overrides first, as a named step.
+  seasonSlot        SportLeagueSeasonCompetitionSlot?   @relation(fields: [seasonSlotId], references: [id], onDelete: Restrict)
   enteredBy         User?                               @relation("AdminOverrideEnteredBy", fields: [enteredByUserId], references: [id], onDelete: SetNull)
   keptBy            User?                               @relation("AdminOverrideKeptBy", fields: [keptByUserId], references: [id], onDelete: SetNull)
   closedBy          User?                               @relation("AdminOverrideClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
@@ -7523,6 +7536,8 @@ model AdminOverride {
   @@index([sportEventParticipantId, fact])
   /// A Season's overrides (#2644); the migration adds the partial unique index of its one standing row per fact.
   @@index([sportLeagueSeasonId, fact])
+  /// A Season slot's overrides (#3498); the migration adds the partial unique index of its one standing row per fact.
+  @@index([seasonSlotId, fact])
   /// Each user key has an index, so deleting a user never scans this table to clear it.
   @@index([enteredByUserId])
   @@index([keptByUserId])

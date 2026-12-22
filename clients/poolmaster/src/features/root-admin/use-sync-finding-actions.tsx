@@ -154,6 +154,12 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
             </Button>
           ),
         };
+      case ProviderSyncFindingAction.ENTER_SLOT_START:
+        // The entry's screen comes with the front-end phase (#3498 follow-up): the API offers it now.
+        return {
+          description: 'Enters the league\'s published start, with its time, for the slot this is about, where no game is placed yet to carry a kickoff. It is held until the feed sends a start with its time, which replaces it.',
+          control: NONE,
+        };
       case ProviderSyncFindingAction.RESETTLE:
         return {
           description: 'Settles every contest on this slot again from the results stored now, after a result changed once it completed. Lists the contests first. The finding resolves once all are done.',

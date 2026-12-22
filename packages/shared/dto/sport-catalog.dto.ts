@@ -589,6 +589,27 @@ export const SeasonSlotWindowResponseSchema = z.object({
 }).describe('A Season slot\'s date window after a root admin set it.');
 export type SeasonSlotWindowResponse = z.infer<typeof SeasonSlotWindowResponseSchema>;
 
+const SeasonSlotStartConsequenceDtoSchema = z.object({
+  contestCount: z.number().int().min(0).describe('The contests run on the slot\'s event, which lock at `locksAt`; 0 while no event plays the slot.'),
+  locksAt: DateTimeSchema.nullable().describe('When the slot locks with this start, by the one lock rule; null while no event plays the slot.'),
+  locksAtOnce: z.boolean().describe('Whether `locksAt` is now or already past: the slot\'s contests lock at once.'),
+}).describe('What entering a Season slot\'s start does (#3498): the confirm states it before the entry is made.');
+export type SeasonSlotStartConsequenceDto = z.infer<typeof SeasonSlotStartConsequenceDtoSchema>;
+
+const EnterSeasonSlotStartRequestSchema = z.object({
+  startsAt: DateTimeSchema.describe('The slot\'s start, a time of day: the league\'s published start, such as a tournament\'s first tee time.'),
+  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the start, such as where the league published it.'),
+}).describe('A root admin\'s start for a Season slot whose feed has sent none, or its day only, and which has no Game to carry a kickoff (#3498).');
+export type EnterSeasonSlotStartRequest = z.infer<typeof EnterSeasonSlotStartRequestSchema>;
+
+const SeasonSlotStartResponseSchema = z.object({
+  seasonSlotId: z.uuid(),
+  startsAt: DateTimeSchema.describe('The slot\'s start as now written.'),
+  adminOverrideId: z.uuid().describe('The override that records who entered the start, when and why.'),
+  consequence: SeasonSlotStartConsequenceDtoSchema,
+}).describe('A Season slot\'s start after a root admin entered it (#3498).');
+export type SeasonSlotStartResponse = z.infer<typeof SeasonSlotStartResponseSchema>;
+
 export const SportLeagueSeasonSlotDtoSchema = z.object({
   id: z.uuid(),
   slotDefinitionId: z.uuid().describe('The slot definition it plays (SportLeagueSlotDefinitionDto).'),
@@ -815,6 +836,9 @@ registerSchema('SportLeagueSeasonProviderMappingDto', SportLeagueSeasonProviderM
 registerSchema('SlotWindowDto', SlotWindowDtoSchema);
 registerSchema('SetSeasonSlotWindowRequest', SetSeasonSlotWindowRequestSchema);
 registerSchema('SeasonSlotWindowResponse', SeasonSlotWindowResponseSchema);
+registerSchema('SeasonSlotStartConsequenceDto', SeasonSlotStartConsequenceDtoSchema);
+registerSchema('EnterSeasonSlotStartRequest', EnterSeasonSlotStartRequestSchema);
+registerSchema('SeasonSlotStartResponse', SeasonSlotStartResponseSchema);
 registerSchema('SportLeagueSeasonSlotDto', SportLeagueSeasonSlotDtoSchema);
 registerSchema('SportLeagueSeasonCompetitionSlotDto', SportLeagueSeasonCompetitionSlotDtoSchema);
 registerSchema('CreateTestSlotRequest', CreateTestSlotRequestSchema);

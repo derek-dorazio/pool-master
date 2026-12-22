@@ -8,7 +8,7 @@
  * each fact's through its own reads, so a new fact does not compile until it has them.
  */
 
-import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, ContestResettleRepository, SlotStatusState, SportLeagueSeasonRepository, StartFindingGameView, UpcomingStartsReader } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -22,11 +22,13 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   providerSyncFindingActions,
+  slotStartEntryRefusalOf,
   startWatchStateOf,
   type AdminOverrideRecord,
   type AdminOverrideStoredValue,
   type ProviderSyncFinding,
   type StartPrecision,
+  type StartWithPrecision,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { yearClosedSlotsOf } from '../events/slot-resettle-service';
@@ -63,7 +65,9 @@ export interface OverrideOffer {
 }
 
 export interface AdminOverrideOffersDeps {
-  overrides: Pick<AdminOverrideRepository, 'findByIds' | 'standingOverridesOf' | 'standingOverridesForGames'>;
+  overrides: Pick<AdminOverrideRepository, 'findByIds' | 'standingOverridesOf' | 'standingOverridesForGames' | 'standingOverridesOn'>;
+  /** The Season slots a start finding may fill a start for (#3498). */
+  slots: Pick<SportLeagueSeasonRepository, 'findSlotStartTargets'>;
   /** The Games a start finding may fill a kickoff for (#3497). */
   startGames: Pick<UpcomingStartsReader, 'findStartFindingGames'>;
   /** The moment a Game's kickoff entry is judged at, as Upcoming starts judges its rows. */
@@ -86,12 +90,23 @@ export interface FindingKickoffGame {
   kickoffOverrideId: string | null;
 }
 
-/** What a finding offers now (#3349, #3497). */
+/** The Season slot a start finding's start entry fills (#3498), while it can be filled now. */
+export interface FindingSlotStart {
+  seasonSlotId: string;
+  /** Its start now; null when the feed sent none. */
+  start: StartWithPrecision | null;
+  /** The root admin's standing start on it, which the entry replaces; null for none. */
+  startOverrideId: string | null;
+}
+
+/** What a finding offers now (#3349, #3497, #3498). */
 export interface FindingOffer {
   /** The actions, in the order of its kind's. */
   actions: ProviderSyncFindingAction[];
   /** The Game ENTER_KICKOFF fills: set exactly when it is offered. */
   kickoffGame: FindingKickoffGame | null;
+  /** The Season slot ENTER_SLOT_START fills: set exactly when it is offered. */
+  slotStart: FindingSlotStart | null;
 }
 
 /** A finding as its offer reads it. */
@@ -167,12 +182,19 @@ export class AdminOverrideOffers {
    */
   async findingOffersOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, FindingOffer>> {
     const kickoffGames = await this.kickoffGamesOf(findings);
+    const slotStarts = await this.slotStartsOf(findings);
     const overrideActions = await this.overrideFindingActionsOf(findings);
     return new Map(findings.map((finding): [string, FindingOffer] => {
       const kickoffGame = kickoffGames.get(finding.id) ?? null;
+      const slotStart = slotStarts.get(finding.id) ?? null;
       const actions = (overrideActions.get(finding.id) ?? providerSyncFindingActions(finding))
-        .filter((action) => action !== ProviderSyncFindingAction.ENTER_KICKOFF || kickoffGame !== null);
-      return [finding.id, { actions, kickoffGame: actions.includes(ProviderSyncFindingAction.ENTER_KICKOFF) ? kickoffGame : null }];
+        .filter((action) => action !== ProviderSyncFindingAction.ENTER_KICKOFF || kickoffGame !== null)
+        .filter((action) => action !== ProviderSyncFindingAction.ENTER_SLOT_START || slotStart !== null);
+      return [finding.id, {
+        actions,
+        kickoffGame: actions.includes(ProviderSyncFindingAction.ENTER_KICKOFF) ? kickoffGame : null,
+        slotStart: actions.includes(ProviderSyncFindingAction.ENTER_SLOT_START) ? slotStart : null,
+      }];
     }));
   }
 
@@ -219,6 +241,31 @@ export class AdminOverrideOffers {
       return enterableNow(game, kickoffOverrideId, asOf)
         ? [[findingId, { id: game.id, sportEventId: game.sportEventId, kickoff: game.kickoff, kickoffPrecision: game.kickoffPrecision, kickoffOverrideId }]]
         : [];
+    }));
+  }
+
+  /**
+   * The Season slot each start finding's start entry fills, by finding id, where it can be filled
+   * now (#3498): the finding's slot, by the one rule the entry refuses by (`slotStartEntryRefusalOf`),
+   * so a slot with a Game placed offers the Game's kickoff instead. Two reads for a whole page.
+   */
+  private async slotStartsOf(findings: readonly FindingOfferInput[]): Promise<ReadonlyMap<string, FindingSlotStart>> {
+    const asked = findings.flatMap((finding) => (
+      finding.seasonSlot !== null && providerSyncFindingActions(finding).includes(ProviderSyncFindingAction.ENTER_SLOT_START) ? [{ findingId: finding.id, seasonSlotId: finding.seasonSlot.id }] : []
+    ));
+    if (asked.length === 0) return new Map();
+    const seasonSlotIds = [...new Set(asked.map(({ seasonSlotId }) => seasonSlotId))];
+    const [targets, standing] = await Promise.all([
+      this.deps.slots.findSlotStartTargets(seasonSlotIds),
+      this.deps.overrides.standingOverridesOn(AdminOverrideSubject.SEASON_SLOT, seasonSlotIds),
+    ]);
+    const entered = new Map(standing.flatMap((fill) => (fill.fact === AdminOverrideFact.SEASON_SLOT_START ? [[fill.where.seasonSlotId, fill.id] as const] : [])));
+    const targetOf = new Map(targets.map((target) => [target.seasonSlotId, target] as const));
+    return new Map(asked.flatMap(({ findingId, seasonSlotId }): [string, FindingSlotStart][] => {
+      const target = targetOf.get(seasonSlotId);
+      const startOverrideId = entered.get(seasonSlotId) ?? null;
+      if (target === undefined || slotStartEntryRefusalOf({ ...target, startEntered: startOverrideId !== null }) !== null) return [];
+      return [[findingId, { seasonSlotId, start: target.start, startOverrideId }]];
     }));
   }
 

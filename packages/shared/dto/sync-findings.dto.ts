@@ -75,7 +75,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
     displayName: z.string().describe('Their name, for display.'),
   }).nullable().describe('The root admin who last set its status; null when the sync did, or that account was deleted.'),
   needsAction: z.boolean().describe('Whether it needs a root admin\'s action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these.'),
-  actions: z.array(ProviderSyncFindingActionSchema).describe('What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind\'s own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.'),
+  actions: z.array(ProviderSyncFindingActionSchema).describe('What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind\'s own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF, ENTER_SLOT_START), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN.'),
   kickoffGame: z.object({
     id: z.uuid().describe('The Game: what enterGameKickoff is called with.'),
     sportEventId: z.uuid().describe('Its event: what enterGameKickoff is called with.'),
@@ -83,6 +83,12 @@ export const ProviderSyncFindingDtoSchema = z.object({
     kickoffPrecision: z.enum(StartPrecision).nullable().describe('How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.'),
     kickoffOverrideId: z.uuid().nullable().describe('The root admin\'s standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.'),
   }).nullable().describe('The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot\'s earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row\'s Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin\'s kickoff and not yet under way. A slot with no placed Game offers none.'),
+  slotStart: z.object({
+    seasonSlotId: z.uuid().describe('The Season slot: what previewSeasonSlotStart and enterSeasonSlotStart are called with.'),
+    startsAt: DateTimeSchema.nullable().describe('Its start now; null when the feed sent none.'),
+    startsAtPrecision: z.enum(StartPrecision).nullable().describe('How precise the start is: DATE when the feed sent its day only; null with no start.'),
+    startOverrideId: z.uuid().nullable().describe('The root admin\'s standing start on it (AdminOverrideDto.id), which an entry replaces; null for none.'),
+  }).nullable().describe('The Season slot whose start ENTER_SLOT_START enters (#3498): a START_TIME_MISSING finding\'s slot. Set exactly when actions holds ENTER_SLOT_START, which is offered while the slot is scheduled, synced, has no Game placed (a slot with one offers ENTER_KICKOFF on its Game instead) and has no start its feed sent with a time.'),
 }).describe('One sync finding: a problem the sync found, one per kind and subject.');
 export type ProviderSyncFindingDto = z.infer<typeof ProviderSyncFindingDtoSchema>;
 

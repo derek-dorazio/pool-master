@@ -128,6 +128,7 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: access<number, typeof AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN>('odds', null, null),
     [AdminOverrideFact.FIELD_ROW_STATUS]: access('status', state.status ?? null, [ProviderSyncKind.FIELD]),
     [AdminOverrideFact.SEASON_SCHEDULE_STATE]: access<SeasonScheduleState, typeof AdminOverrideFact.SEASON_SCHEDULE_STATE>('schedule', null, null),
+    [AdminOverrideFact.SEASON_SLOT_START]: access<StartWithPrecision, typeof AdminOverrideFact.SEASON_SLOT_START>('slotStart', null, null),
   });
   const actions = new AdminOverrideActions({
     overrides: {
@@ -144,7 +145,9 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
         findByIds: () => Promise.resolve(override === null ? [] : [override]),
         standingOverridesOf: () => Promise.resolve(state.standingNow === true ? [STANDING] : []),
         standingOverridesForGames: () => Promise.resolve([]),
+        standingOverridesOn: () => Promise.resolve([]),
       },
+      slots: { findSlotStartTargets: () => Promise.resolve([]) },
       startGames: { findStartFindingGames: () => Promise.resolve(new Map()) },
       now: () => new Date(),
       facts,
@@ -340,6 +343,7 @@ describe('AdminOverrideActions', () => {
       [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: { fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, where: FIELD_ROW_ONE },
       [AdminOverrideFact.FIELD_ROW_STATUS]: { fact: AdminOverrideFact.FIELD_ROW_STATUS, where: FIELD_ROW_ONE },
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_ONE },
+      [AdminOverrideFact.SEASON_SLOT_START]: { fact: AdminOverrideFact.SEASON_SLOT_START, where: { ...SEASON_ONE, subject: AdminOverrideSubject.SEASON_SLOT, seasonSlotId: 'slot-1' } },
     };
 
     expect(misplaced.where.subject).toBe(AdminOverrideSubject.GAME);

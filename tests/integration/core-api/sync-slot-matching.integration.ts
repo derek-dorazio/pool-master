@@ -251,7 +251,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     /** The job, as the runner runs it. */
     const slotDates = () => {
       const prisma = getAppPrisma();
-      return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma) });
+      return new SeasonSlotDatesService({ seasons: new PrismaSportLeagueSeasonRepository(prisma), overrides: integrationAdapters(prisma).adminOverrides, findings: integrationSyncFindings(prisma), now: () => new Date() });
     };
 
     /** The derivation a write of the event's games runs in its own unit (#3117). */
@@ -1077,7 +1077,7 @@ describe('The events sync places games with no code by their Season slot\'s date
     // A root admin enters each slot's window, and the sync confirms it once it places a game there.
     const seasons = new PrismaSportLeagueSeasonRepository(prisma);
     await Promise.all([...slotIds.values()].map((seasonSlotId) => seasons.setSlotWindow(seasonSlotId, { startsAt: new Date('2027-12-18T10:00:00Z'), endsAt: new Date('2027-12-20T12:00:00Z'), status: SlotWindowStatus.TENTATIVE })));
-    await seasons.recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: [...slotIds.values()] });
+    await seasons.recordSyncedSlots({ eventSlots: [], slotDates: [], confirmedWindows: [...slotIds.values()], startFills: { at: new Date(), effects: [] } });
     await runSync(sync, league.id);
 
     expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.status])).toEqual([

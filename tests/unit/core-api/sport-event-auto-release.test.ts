@@ -60,6 +60,8 @@ function setup() {
     templates: { findOfferedContestTypes: async () => new Map() },
     sportLeagues: store.sportLeagueRepo(),
     seasons: store.seasonRepo(),
+    // No root admin's start fill stands on these tests' slots (#3498).
+    overrides: { standingOverridesToWrite: async () => [] },
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),

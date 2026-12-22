@@ -19,6 +19,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type {
+  AdminOverrideRepository,
   ContestConfigTemplateRepository,
   ContestRepository,
   SportEventCreate,
@@ -32,6 +33,7 @@ import type {
   UnitOfWork,
 } from '@poolmaster/shared/db';
 import {
+  AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
   AutoReleaseCheckOutcome,
@@ -96,6 +98,9 @@ import {
   onlyOne,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
+import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
+import { fedSlotStarts, type FedSlotStart, type FedSlotStarts } from './season-slot-start-service';
+import { AutoWriteDecision } from '../admin-overrides/decide-auto-write';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
@@ -305,6 +310,11 @@ export interface ProviderSeasonImport {
    */
   changedAfterCompleted: Array<{ sportEventId: string; seasonSlotId: string }>;
   /**
+   * What the feed's starts did to the root admins' start fills they met (#3498): the replaced
+   * fills to flag, the closed ones whose findings resolve, and each one met for the sync's rows.
+   */
+  slotStartFills: Pick<FedSlotStarts<ProviderSlotPlay>, 'flags' | 'closedOverrideIds' | 'met'>;
+  /**
    * The Season slots a slate's games reached whose event the model cannot name (#2442), each with
    * the slate's id: skipped as NO_EVENT_NAME, and raised as EVENT_NAME_MISSING.
    */
@@ -387,7 +397,9 @@ export interface SportEventServiceDeps {
   /** The contest types each event's sport league offers: its active templates' (#2020). */
   templates: Pick<ContestConfigTemplateRepository, 'findOfferedContestTypes'>;
   /** The Season slot a test event is made on (#2004). */
-  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'findSlotStartTargets'>;
+  /** The root admins' standing start fills of the Season's slots, read under the Season's lock (#3498). */
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
   rounds: SportEventRoundService;
   tiers: SportEventTierService;
   bracket: Pick<SportEventBracketService, 'releaseBlockers'>;
@@ -656,6 +668,8 @@ export class SportEventService {
     /** By Season slot, so a slot two provider events reach is reported once. */
     const changedAfterCompleted = new Map<string, ProviderSeasonImport['changedAfterCompleted'][number]>();
     const confirmedWindows = new Set<string>();
+    /** Each slot's play the feed dates it by, as it came: what a root admin's start fill is decided against (#3498). */
+    const fedStarts: Array<{ slot: SyncSeasonSlot; play: ProviderSlotPlay }> = [];
     const placed: ProviderSeasonImport['placed'] = [];
     const unplaced: ProviderSeasonImport['unplaced'] = [];
     const conflicted: ProviderSeasonImport['conflicted'] = [];
@@ -689,6 +703,7 @@ export class SportEventService {
         placed.push({ ...play, eventName: name });
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
+        if (!slot.datedByGames) fedStarts.push({ slot, play });
         const change = slotDatesChange(slot, playKeepingTimedStart(slot, play, sportLeague.timeZone));
         // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
         if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.set(slot.seasonSlotId, { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId });
@@ -779,7 +794,19 @@ export class SportEventService {
     // games, #3078) are one unit of work (#3111): each event derives once, after its slots are dated,
     // so a new event's locks read its first starts. The sync commits each write, so a derivation that
     // failed after its write committed would never run again.
-    const { written } = await this.deps.derivations.writeAndDerive(async () => {
+    const { written, slotStartFills } = await this.deps.derivations.writeAndDerive(async () => {
+      const at = this.now();
+      const fills = await this.slotStartFills(input.sportLeagueSeasonId, fedStarts);
+      // A fill a day only met keeps its start (#3498): the slot's dates are its start with the feed's end.
+      const keptStarts = new Map(fills.met.flatMap((met) => (met.decision === AutoWriteDecision.KEEP_ENTRY ? [[met.seasonSlotId, met.play] as const] : [])));
+      const slotDatesWritten = keptStarts.size === 0 ? slotDates : [
+        ...slotDates.filter((dated) => !keptStarts.has(dated.seasonSlotId)),
+        ...fedStarts.flatMap(({ slot }) => {
+          const kept = keptStarts.get(slot.seasonSlotId);
+          const change = kept === undefined ? null : slotDatesChange(slot, kept);
+          return change?.kind === 'MOVE' ? [{ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, startsAtPrecision: change.startsAtPrecision, endsAt: change.endsAt, endsAtPrecision: change.endsAtPrecision }] : [];
+        }),
+      ];
       const editionsWritten = await this.createEditions(sportLeague, editions);
       const datedSlotIds = new Set(slotDates.map((dated) => dated.seasonSlotId));
       editionsWritten.forEach(({ event }, index) => {
@@ -787,11 +814,13 @@ export class SportEventService {
       });
       await this.deps.seasons.recordSyncedSlots({
         eventSlots,
-        slotDates,
+        slotDates: slotDatesWritten,
         confirmedWindows: [...confirmedWindows],
+        startFills: { at, effects: fills.effects },
       });
       return {
         written: editionsWritten,
+        slotStartFills: fills,
         changed: [
           ...editionsWritten.map(({ event }) => ({ sportEventId: event.id, wrote: [EventWrite.EVENT_CREATED] })),
           ...[...rescheduledEvents].map((sportEventId) => ({ sportEventId, wrote: [EventWrite.SLOTS_RESCHEDULED] })),
@@ -847,7 +876,25 @@ export class SportEventService {
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
     ));
-    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots };
+    return { created, skipped, unscoredFormats, unmatched, placed, unplaced, conflicted, slotsNeedingDates, slotsWithoutConferenceTeams, unplacedNames: named.unplaced, eventNames, slateEvents, changedAfterCompleted: [...changedAfterCompleted.values()], unnamedSlots, slotStartFills: { flags: slotStartFills.flags, closedOverrideIds: slotStartFills.closedOverrideIds, met: slotStartFills.met } };
+  }
+
+  /**
+   * The feed's starts against the root admins' standing start fills of the Season's slots (#3498),
+   * read under the Season's lock in the sync's unit of work, with each filled slot's start read again
+   * under it (an entry may have filled it since the slots were read). One read, and two more only
+   * where a fill stands. Each play is decided by the one rule of both the slot's feed writers (`fedSlotStarts`).
+   */
+  private async slotStartFills(sportLeagueSeasonId: string, fedStarts: ReadonlyArray<{ slot: SyncSeasonSlot; play: ProviderSlotPlay }>): Promise<FedSlotStarts<ProviderSlotPlay>> {
+    const none: FedSlotStarts<ProviderSlotPlay> = { effects: [], flags: [], closedOverrideIds: [], met: [] };
+    if (fedStarts.length === 0) return none;
+    const fills = await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.SEASON_SLOT_START], { sportLeagueSeasonId });
+    const filledIds = new Set(fills.flatMap((fill) => (fill.fact === AdminOverrideFact.SEASON_SLOT_START ? [fill.where.seasonSlotId] : [])));
+    const filled = fedStarts.filter(({ slot }) => filledIds.has(slot.seasonSlotId));
+    if (filled.length === 0) return none;
+    const stored = new Map((await this.deps.seasons.findSlotStartTargets(filled.map(({ slot }) => slot.seasonSlotId))).map((target) => [target.seasonSlotId, target.start] as const));
+    const starts: Array<FedSlotStart<ProviderSlotPlay>> = filled.map(({ slot, play }) => ({ seasonSlotId: slot.seasonSlotId, stored: stored.get(slot.seasonSlotId) ?? null, play }));
+    return fedSlotStarts(fills, starts);
   }
 
   /**

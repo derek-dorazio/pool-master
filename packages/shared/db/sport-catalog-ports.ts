@@ -14,6 +14,7 @@ import type {
   LockTime,
   StartPrecision,
   StartWithPrecision,
+  AdminOverrideSyncEffect,
   TierSetKind,
   SeasonSlotStartTiming,
   SlotWindow,
@@ -1583,6 +1584,41 @@ export interface SportLeagueSeasonRepository {
    * events sync places by it.
    */
   setSlotWindow(seasonSlotId: string, window: SlotWindow): Promise<void>;
+  /**
+   * The Season slots as a root admin's start entry reads them (#3498): each with its league, Season,
+   * start and end, status, event and whether a Game is placed on it. Slots not found are left out.
+   * One read however many.
+   */
+  findSlotStartTargets(seasonSlotIds: readonly string[]): Promise<SeasonSlotStartTarget[]>;
+  /**
+   * Writes one Season slot's start and end as a root admin's fill or its removal (#3498): a null
+   * start clears it. Its locks follow in the writer's unit of work (#3111). One statement.
+   */
+  writeSlotStart(write: SeasonSlotStartWrite): Promise<void>;
+}
+
+/** A Season slot as a root admin's start entry reads it (#3498): `findSlotStartTargets`. */
+export interface SeasonSlotStartTarget {
+  seasonSlotId: string;
+  sportLeagueId: string;
+  sportLeagueSeasonId: string;
+  isTestData: boolean;
+  status: SeasonSlotStatus;
+  /** Its start with its precision; null with none. */
+  start: StartWithPrecision | null;
+  /** Its end with its precision; null with none. */
+  end: StartWithPrecision | null;
+  /** The event playing the slot; null while none does. */
+  sportEventId: string | null;
+  /** Whether a Game of its event is placed on it (one not moved to another). */
+  hasPlacedGames: boolean;
+}
+
+/** One Season slot's start and end as a root admin's fill writes them (#3498); a null start clears it. */
+export interface SeasonSlotStartWrite {
+  seasonSlotId: string;
+  start: StartWithPrecision | null;
+  end: StartWithPrecision | null;
 }
 
 /**
@@ -1726,6 +1762,11 @@ export interface SyncedSlotsRecord {
   slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
+  /**
+   * What the slots' new starts did to the root admins' standing start fills (#3498), written in the
+   * same transaction: a fill a timed start replaced or agreed with closes. None where no fill stood.
+   */
+  startFills: { at: Date; effects: readonly AdminOverrideSyncEffect[] };
 }
 
 /** What adding a test slot did: the slot, or why there is none. */

@@ -306,7 +306,7 @@ export class InMemorySportEvents {
   readonly slotsDatedByGames = new Set<string>();
 
   /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
-  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames'> {
+  seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames' | 'findSlotStartTargets'> {
     const ownerOf = (slotId: string) => [...this.slotsByEvent.entries()].find(([, slots]) => slots.some((each) => each.id === slotId))?.[0] ?? null;
     return {
       findSessionTypes: unexercised('SportLeagueSeasonRepository.findSessionTypes'),
@@ -365,6 +365,8 @@ export class InMemorySportEvents {
         return { competitionMissing };
       },
       setSlotGames: unexercised('SportLeagueSeasonRepository.setSlotGames'),
+      // Read only where a root admin's start fill stands (#3498), which these tests stand none.
+      findSlotStartTargets: unexercised('SportLeagueSeasonRepository.findSlotStartTargets'),
       recordSyncedSlots: async ({ eventSlots, slotDates, confirmedWindows }) => {
         for (const slotId of confirmedWindows) {
           const window = this.slotWindows.get(slotId);

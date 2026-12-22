@@ -31,6 +31,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
+import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
@@ -98,6 +99,8 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     sports: store.sportRepo(),
     templates: { findOfferedContestTypes: async () => new Map() },
     seasons: seasons?.(store) ?? store.seasonRepo(),
+    // No root admin's start fill stands on these tests' slots (#3498).
+    overrides: { standingOverridesToWrite: async () => [] },
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), ...UNCONTENDED_SCOPE_LOCKS, field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
@@ -1824,6 +1827,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         matchResults: stubInstance(MatchResultService, {}),
         sideLineEntries: stubInstance(GameSideLineEntry, {}),
         kickoffEntries: stubInstance(RootAdminKickoffEntry, {}),
+        seasonSlotStarts: stubInstance(SeasonSlotStartService, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
         testBoxScores: stubInstance(TestBoxScoreService, {}),

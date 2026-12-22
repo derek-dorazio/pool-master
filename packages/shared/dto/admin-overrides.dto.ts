@@ -13,6 +13,7 @@ import {
   PeriodKind,
   ProviderSyncFindingAction,
   SeasonScheduleState,
+  SlotKind,
   Sport,
   SportEventParticipantStatus,
   StartPrecision,
@@ -61,6 +62,11 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     fact: z.literal(AdminOverrideFact.SEASON_SCHEDULE_STATE),
     scheduleState: z.enum(SeasonScheduleState).describe('COMPLETE when the Season\'s schedule is final; INCOMPLETE while more is to be announced.'),
   }).describe('Whether a Season\'s schedule is complete.'),
+  z.object({
+    fact: z.literal(AdminOverrideFact.SEASON_SLOT_START),
+    startsAt: DateTimeSchema.describe('The Season slot\'s start.'),
+    precision: z.enum(StartPrecision).describe('Whether the start is a time of day or a day only.'),
+  }).describe('A Season slot\'s start where no Game carries it (#3498).'),
 ]).describe('A value of the fact an override is about, in that fact\'s own shape.');
 export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
 
@@ -69,7 +75,7 @@ export type AdminOverrideValueDto = z.infer<typeof AdminOverrideValueDtoSchema>;
  * out by, each subject's own. `event` is how a member names the event its subject is in, `season`
  * how the Season's member names its Season (#2644), the one subject in no event.
  */
-function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.ZodRawShape>(event: Event, season: Season) {
+function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.ZodRawShape, Slot extends z.ZodRawShape>(event: Event, season: Season, slot: Slot) {
   return z.discriminatedUnion('subject', [
     // The side's branch first: its fields are a superset of the Game's, so no generated client's
     // union strips its side number.
@@ -89,6 +95,12 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
       ...event,
       sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) whose fact it is.'),
     }).describe('A fact of one row of an event\'s field: its ranking, seed, odds or status.'),
+    // The slot's branch before the Season's: its fields are a superset of the Season's, so no
+    // generated client's union strips its slot.
+    z.object({
+      subject: z.literal(AdminOverrideSubject.SEASON_SLOT),
+      ...slot,
+    }).describe('A Season slot\'s fact (#3498): its start, where no Game carries it. It is in no event.'),
     z.object({
       subject: z.literal(AdminOverrideSubject.SEASON),
       ...season,
@@ -99,12 +111,26 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
 const AdminOverrideWhereDtoSchema = adminOverrideWhereSchema(
   { sportEventId: z.uuid().describe('The event its row is in.') },
   { sportLeagueId: z.uuid().describe('The Season\'s sport league.'), sportLeagueSeasonId: z.uuid().describe('The Season (SportLeagueSeasonDto id) whose fact it is.') },
+  {
+    sportLeagueId: z.uuid().describe('The slot\'s sport league.'),
+    sportLeagueSeasonId: z.uuid().describe('The slot\'s Season (SportLeagueSeasonDto id).'),
+    seasonSlotId: z.uuid().describe('The Season slot whose fact it is.'),
+  },
 );
 
 /** Where an override's value is, with its event's shown name: what a list of overrides links out by. */
 export const AdminOverrideNamedWhereDtoSchema = adminOverrideWhereSchema(
   { sportEvent: z.object({ id: z.uuid().describe('The event (SportEventDto id).'), ...EVENT_NAME_FIELDS }).describe('The event its row is in, with its shown name: where its value is seen and changed.') },
   { sportLeagueSeason: z.object({ id: z.uuid().describe('The Season (SportLeagueSeasonDto id).'), name: z.string().describe('The Season\'s name ("2026").') }).describe('The Season whose fact it is, with its name: where its value is seen and changed.') },
+  {
+    sportLeagueSeason: z.object({ id: z.uuid().describe('The Season (SportLeagueSeasonDto id).'), name: z.string().describe('The Season\'s name ("2026").') }).describe('The slot\'s Season, with its name.'),
+    seasonSlot: z.object({
+      id: z.uuid().describe('The Season slot whose fact it is.'),
+      name: z.string().nullable().describe('The league\'s proper name for the slot, or a test slot\'s label; null: screens use the word for its kind.'),
+      slotKind: z.enum(SlotKind).describe('What kind of slot it is, for the word a screen shows when it has no name.'),
+      weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
+    }).describe('The Season slot whose fact it is, with its name: where its value is seen and changed.'),
+  },
 );
 export type AdminOverrideNamedWhereDto = z.infer<typeof AdminOverrideNamedWhereDtoSchema>;
 export type AdminOverrideWhereDto = z.infer<typeof AdminOverrideWhereDtoSchema>;

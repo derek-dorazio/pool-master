@@ -22,7 +22,7 @@ const NOW = new Date('2027-03-01T12:00:00Z');
 const minutesAgo = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
 
 function finding(id: string, severity: ProviderSyncFindingSeverity, lastSeenAt: Date, status: ProviderSyncFindingStatus = ProviderSyncFindingStatus.OPEN): ProviderSyncFindingView {
-  return { finding: { id, severity, status, lastSeenAt } as ProviderSyncFinding, actions: [], kickoffGame: null };
+  return { finding: { id, severity, status, lastSeenAt } as ProviderSyncFinding, actions: [], kickoffGame: null, slotStart: null };
 }
 
 function failure(id: string, failedAt: Date, sportLeague: { id: string; name: string } | null): ActivityJob {

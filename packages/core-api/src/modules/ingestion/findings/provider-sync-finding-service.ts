@@ -39,7 +39,7 @@ import type { JobRequests } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
-import type { AdminOverrideOffers, FindingKickoffGame } from '../../admin-overrides/admin-override-offers';
+import type { AdminOverrideOffers, FindingKickoffGame, FindingSlotStart } from '../../admin-overrides/admin-override-offers';
 
 class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -62,6 +62,8 @@ export interface ProviderSyncFindingView {
   actions: ProviderSyncFindingAction[];
   /** The Game its kickoff entry fills (#3497): set exactly when it offers ENTER_KICKOFF. */
   kickoffGame: FindingKickoffGame | null;
+  /** The Season slot its start entry fills (#3498): set exactly when it offers ENTER_SLOT_START. */
+  slotStart: FindingSlotStart | null;
 }
 
 /** The outcomes a sync run ends in: the ones `checkRunOutcome` reads. */
@@ -737,12 +739,12 @@ export class ProviderSyncFindingService {
    */
   async viewsOf(findings: readonly ProviderSyncFinding[]): Promise<ProviderSyncFindingView[]> {
     const offers = await this.deps.offers.findingOffersOf(findings);
-    return findings.map((finding) => ({ finding, actions: offers.get(finding.id)?.actions ?? [], kickoffGame: offers.get(finding.id)?.kickoffGame ?? null }));
+    return findings.map((finding) => ({ finding, actions: offers.get(finding.id)?.actions ?? [], kickoffGame: offers.get(finding.id)?.kickoffGame ?? null, slotStart: offers.get(finding.id)?.slotStart ?? null }));
   }
 
   private async viewOf(finding: ProviderSyncFinding): Promise<ProviderSyncFindingView> {
     const [view] = await this.viewsOf([finding]);
-    return view ?? { finding, actions: [], kickoffGame: null };
+    return view ?? { finding, actions: [], kickoffGame: null, slotStart: null };
   }
 
   private async require(findingId: string): Promise<ProviderSyncFinding> {

@@ -893,6 +893,41 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.setSeasonSlotWindow,
   });
 
+  const SLOT_START_REFUSALS = '404 SEASON_SLOT_NOT_FOUND. 409 SEASON_SLOT_START_TEST_SLOT for a test slot, whose dates are set with it; 409 SEASON_SLOT_START_GAMES_PLACED once a Game is placed in it, whose kickoff is entered instead (enterGameKickoff); '
+    + '409 SEASON_SLOT_START_NOT_SCHEDULED once it is under way, finished or cancelled; 409 SEASON_SLOT_START_FED when its feed sent its start with a time; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the start it already has.';
+
+  fastify.get('/season-slots/:seasonSlotId/start', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Preview entering a Season slot\'s start',
+      description: 'What entering `startsAt` as the slot\'s start would do (#3498), for the confirm, by the same function the entry answers with: how many contests run on the slot\'s event and when the slot then locks, and whether that is at once. '
+        + `Saves nothing. ${SLOT_START_REFUSALS} Root admin only.`,
+      operationId: 'previewSeasonSlotStart',
+      params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
+      querystring: { type: 'object', required: ['startsAt'], properties: { startsAt: { type: 'string', format: 'date-time', description: 'The start to preview, a time of day.' } } },
+      response: { 200: schemaRef('SeasonSlotStartConsequenceDto'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.previewSeasonSlotStart,
+  });
+
+  fastify.put('/season-slots/:seasonSlotId/start', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a Season slot\'s missing start',
+      description: 'An admin\'s fill (#3498, #3281) for a synced Season slot whose feed has sent no start, or its day only, and which has no Game to carry a kickoff, such as a golf tournament before its first results: '
+        + 'the START_TIME_MISSING finding\'s ENTER_SLOT_START action, with a `note` saying why. The start is written through the slot\'s one start writer, its locks follow in the same write, and an override on the slot records who entered it, when and why. '
+        + 'The sync keeps the entered start where the feed sends none or a day only; the feed\'s first timed start, or a placed Game\'s timed kickoff, replaces it and closes the override, raising ADMIN_FILL_REPLACED when it differs. Entering it again replaces the entry. '
+        + `${SLOT_START_REFUSALS} Returns the start and what it did. Root admin only.`,
+      operationId: 'enterSeasonSlotStart',
+      params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
+      body: schemaRef('EnterSeasonSlotStartRequest'),
+      response: { 200: schemaRef('SeasonSlotStartResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.enterSeasonSlotStart,
+  });
+
   fastify.get('/:eventId/slots/:seasonSlotId/status-moves', {
     ...write,
     schema: {

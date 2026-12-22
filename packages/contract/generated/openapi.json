@@ -21096,6 +21096,10 @@
                             "SEASON_SLOT_NOT_CURRENT",
                             "SEASON_SLOT_NOT_FOUND",
                             "SEASON_SLOT_NOT_TEST",
+                            "SEASON_SLOT_START_FED",
+                            "SEASON_SLOT_START_GAMES_PLACED",
+                            "SEASON_SLOT_START_NOT_SCHEDULED",
+                            "SEASON_SLOT_START_TEST_SLOT",
                             "SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED",
                             "SEASON_SLOT_TAKEN",
                             "SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES",
@@ -21944,6 +21948,37 @@
             ],
             "additionalProperties": false,
             "description": "Whether a Season's schedule is complete."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "fact": {
+                "type": "string",
+                "enum": [
+                  "SEASON_SLOT_START"
+                ]
+              },
+              "startsAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "The Season slot's start."
+              },
+              "precision": {
+                "type": "string",
+                "enum": [
+                  "DATE",
+                  "DATE_TIME"
+                ],
+                "description": "Whether the start is a time of day or a day only."
+              }
+            },
+            "required": [
+              "fact",
+              "startsAt",
+              "precision"
+            ],
+            "additionalProperties": false,
+            "description": "A Season slot's start where no Game carries it (#3498)."
           }
         ]
       },
@@ -22040,6 +22075,40 @@
             ],
             "additionalProperties": false,
             "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "SEASON_SLOT"
+                ]
+              },
+              "sportLeagueId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The slot's sport league."
+              },
+              "sportLeagueSeasonId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The slot's Season (SportLeagueSeasonDto id)."
+              },
+              "seasonSlotId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season slot whose fact it is."
+              }
+            },
+            "required": [
+              "subject",
+              "sportLeagueId",
+              "sportLeagueSeasonId",
+              "seasonSlotId"
+            ],
+            "additionalProperties": false,
+            "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
           },
           {
             "type": "object",
@@ -22293,6 +22362,94 @@
             ],
             "additionalProperties": false,
             "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "subject": {
+                "type": "string",
+                "enum": [
+                  "SEASON_SLOT"
+                ]
+              },
+              "sportLeagueSeason": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season (SportLeagueSeasonDto id)."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "The Season's name (\"2026\")."
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "description": "The slot's Season, with its name."
+              },
+              "seasonSlot": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season slot whose fact it is."
+                  },
+                  "name": {
+                    "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "slotKind": {
+                    "type": "string",
+                    "enum": [
+                      "WEEK",
+                      "PLAY_IN",
+                      "ROUND_OF_64",
+                      "ROUND_OF_32",
+                      "ROUND_OF_16",
+                      "QUARTERFINAL",
+                      "SEMIFINAL",
+                      "THIRD_PLACE",
+                      "FINAL",
+                      "TOURNAMENT"
+                    ],
+                    "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                  },
+                  "weekNumber": {
+                    "description": "For a WEEK slot, its week; null otherwise.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "slotKind",
+                  "weekNumber"
+                ],
+                "additionalProperties": false,
+                "description": "The Season slot whose fact it is, with its name: where its value is seen and changed."
+              }
+            },
+            "required": [
+              "subject",
+              "sportLeagueSeason",
+              "seasonSlot"
+            ],
+            "additionalProperties": false,
+            "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
           },
           {
             "type": "object",
@@ -22593,6 +22750,37 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SLOT_START"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The Season slot's start."
+                          },
+                          "precision": {
+                            "type": "string",
+                            "enum": [
+                              "DATE",
+                              "DATE_TIME"
+                            ],
+                            "description": "Whether the start is a time of day or a day only."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "startsAt",
+                          "precision"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A Season slot's start where no Game carries it (#3498)."
                       }
                     ]
                   },
@@ -22955,6 +23143,40 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SLOT_START"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The Season slot's start."
+                          },
+                          "precision": {
+                            "type": "string",
+                            "enum": [
+                              "DATE",
+                              "DATE_TIME"
+                            ],
+                            "description": "Whether the start is a time of day or a day only."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "startsAt",
+                          "precision"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A Season slot's start where no Game carries it (#3498)."
                       }
                     ]
                   },
@@ -23372,6 +23594,37 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT_START"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The Season slot's start."
+                      },
+                      "precision": {
+                        "type": "string",
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME"
+                        ],
+                        "description": "Whether the start is a time of day or a day only."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "startsAt",
+                      "precision"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's start where no Game carries it (#3498)."
                   }
                 ]
               }
@@ -23629,6 +23882,37 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT_START"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The Season slot's start."
+                      },
+                      "precision": {
+                        "type": "string",
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME"
+                        ],
+                        "description": "Whether the start is a time of day or a day only."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "startsAt",
+                      "precision"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's start where no Game carries it (#3498)."
                   }
                 ]
               },
@@ -23894,6 +24178,40 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT_START"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The Season slot's start."
+                      },
+                      "precision": {
+                        "type": "string",
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME"
+                        ],
+                        "description": "Whether the start is a time of day or a day only."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "startsAt",
+                      "precision"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's start where no Game carries it (#3498)."
                   }
                 ]
               },
@@ -24006,7 +24324,8 @@
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
               "FIELD_ROW_STATUS",
-              "SEASON_SCHEDULE_STATE"
+              "SEASON_SCHEDULE_STATE",
+              "SEASON_SLOT_START"
             ],
             "description": "Which fact it overrides."
           },
@@ -24120,6 +24439,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The slot's sport league."
+                  },
+                  "sportLeagueSeasonId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The slot's Season (SportLeagueSeasonDto id)."
+                  },
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season slot whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "sportLeagueSeasonId",
+                  "seasonSlotId"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
               },
               {
                 "type": "object",
@@ -24444,6 +24797,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT_START"
+                    ]
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Season slot's start."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the start is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "startsAt",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's start where no Game carries it (#3498)."
               }
             ]
           },
@@ -24709,6 +25096,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT_START"
+                    ]
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Season slot's start."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the start is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "startsAt",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's start where no Game carries it (#3498)."
               }
             ]
           },
@@ -25011,6 +25432,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT_START"
+                    ]
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Season slot's start."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the start is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "startsAt",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's start where no Game carries it (#3498)."
               }
             ]
           },
@@ -25290,6 +25745,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT_START"
+                    ]
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Season slot's start."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the start is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "startsAt",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's start where no Game carries it (#3498)."
               }
             ]
           },
@@ -25555,6 +26044,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SLOT_START"
+                                  ]
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "description": "The Season slot's start."
+                                },
+                                "precision": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DATE",
+                                    "DATE_TIME"
+                                  ],
+                                  "description": "Whether the start is a time of day or a day only."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "startsAt",
+                                "precision"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A Season slot's start where no Game carries it (#3498)."
                             }
                           ]
                         },
@@ -25917,6 +26437,40 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SLOT_START"
+                                  ]
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "description": "The Season slot's start."
+                                },
+                                "precision": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DATE",
+                                    "DATE_TIME"
+                                  ],
+                                  "description": "Whether the start is a time of day or a day only."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "startsAt",
+                                "precision"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A Season slot's start where no Game carries it (#3498)."
                             }
                           ]
                         },
@@ -26334,6 +26888,37 @@
                           ],
                           "additionalProperties": false,
                           "description": "Whether a Season's schedule is complete."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SEASON_SLOT_START"
+                              ]
+                            },
+                            "startsAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "The Season slot's start."
+                            },
+                            "precision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "Whether the start is a time of day or a day only."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "startsAt",
+                            "precision"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A Season slot's start where no Game carries it (#3498)."
                         }
                       ]
                     }
@@ -26591,6 +27176,37 @@
                           ],
                           "additionalProperties": false,
                           "description": "Whether a Season's schedule is complete."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SEASON_SLOT_START"
+                              ]
+                            },
+                            "startsAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "The Season slot's start."
+                            },
+                            "precision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "Whether the start is a time of day or a day only."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "startsAt",
+                            "precision"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A Season slot's start where no Game carries it (#3498)."
                         }
                       ]
                     },
@@ -26856,6 +27472,40 @@
                           ],
                           "additionalProperties": false,
                           "description": "Whether a Season's schedule is complete."
+                        },
+                        {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "fact": {
+                              "type": "string",
+                              "enum": [
+                                "SEASON_SLOT_START"
+                              ]
+                            },
+                            "startsAt": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "The Season slot's start."
+                            },
+                            "precision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "Whether the start is a time of day or a day only."
+                            }
+                          },
+                          "required": [
+                            "fact",
+                            "startsAt",
+                            "precision"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A Season slot's start where no Game carries it (#3498)."
                         }
                       ]
                     },
@@ -27000,7 +27650,8 @@
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
                   "FIELD_ROW_STATUS",
-                  "SEASON_SCHEDULE_STATE"
+                  "SEASON_SCHEDULE_STATE",
+                  "SEASON_SLOT_START"
                 ],
                 "description": "Which fact it overrides."
               },
@@ -27114,6 +27765,40 @@
                     ],
                     "additionalProperties": false,
                     "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "subject": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT"
+                        ]
+                      },
+                      "sportLeagueId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The slot's sport league."
+                      },
+                      "sportLeagueSeasonId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The slot's Season (SportLeagueSeasonDto id)."
+                      },
+                      "seasonSlotId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season slot whose fact it is."
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "sportLeagueId",
+                      "sportLeagueSeasonId",
+                      "seasonSlotId"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
                   },
                   {
                     "type": "object",
@@ -27438,6 +28123,40 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT_START"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The Season slot's start."
+                      },
+                      "precision": {
+                        "type": "string",
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME"
+                        ],
+                        "description": "Whether the start is a time of day or a day only."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "startsAt",
+                      "precision"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's start where no Game carries it (#3498)."
                   }
                 ]
               },
@@ -27703,6 +28422,40 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT_START"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The Season slot's start."
+                      },
+                      "precision": {
+                        "type": "string",
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME"
+                        ],
+                        "description": "Whether the start is a time of day or a day only."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "startsAt",
+                      "precision"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's start where no Game carries it (#3498)."
                   }
                 ]
               },
@@ -28005,6 +28758,40 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT_START"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The Season slot's start."
+                      },
+                      "precision": {
+                        "type": "string",
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME"
+                        ],
+                        "description": "Whether the start is a time of day or a day only."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "startsAt",
+                      "precision"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's start where no Game carries it (#3498)."
                   }
                 ]
               },
@@ -28284,6 +29071,40 @@
                     ],
                     "additionalProperties": false,
                     "description": "Whether a Season's schedule is complete."
+                  },
+                  {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "fact": {
+                        "type": "string",
+                        "enum": [
+                          "SEASON_SLOT_START"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": "string",
+                        "format": "date-time",
+                        "description": "The Season slot's start."
+                      },
+                      "precision": {
+                        "type": "string",
+                        "enum": [
+                          "DATE",
+                          "DATE_TIME"
+                        ],
+                        "description": "Whether the start is a time of day or a day only."
+                      }
+                    },
+                    "required": [
+                      "fact",
+                      "startsAt",
+                      "precision"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A Season slot's start where no Game carries it (#3498)."
                   }
                 ]
               },
@@ -28549,6 +29370,37 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Whether a Season's schedule is complete."
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SEASON_SLOT_START"
+                                      ]
+                                    },
+                                    "startsAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "description": "The Season slot's start."
+                                    },
+                                    "precision": {
+                                      "type": "string",
+                                      "enum": [
+                                        "DATE",
+                                        "DATE_TIME"
+                                      ],
+                                      "description": "Whether the start is a time of day or a day only."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "startsAt",
+                                    "precision"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A Season slot's start where no Game carries it (#3498)."
                                 }
                               ]
                             },
@@ -28911,6 +29763,40 @@
                                   ],
                                   "additionalProperties": false,
                                   "description": "Whether a Season's schedule is complete."
+                                },
+                                {
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "fact": {
+                                      "type": "string",
+                                      "enum": [
+                                        "SEASON_SLOT_START"
+                                      ]
+                                    },
+                                    "startsAt": {
+                                      "type": "string",
+                                      "format": "date-time",
+                                      "description": "The Season slot's start."
+                                    },
+                                    "precision": {
+                                      "type": "string",
+                                      "enum": [
+                                        "DATE",
+                                        "DATE_TIME"
+                                      ],
+                                      "description": "Whether the start is a time of day or a day only."
+                                    }
+                                  },
+                                  "required": [
+                                    "fact",
+                                    "startsAt",
+                                    "precision"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "A Season slot's start where no Game carries it (#3498)."
                                 }
                               ]
                             },
@@ -29328,6 +30214,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SLOT_START"
+                                  ]
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "description": "The Season slot's start."
+                                },
+                                "precision": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DATE",
+                                    "DATE_TIME"
+                                  ],
+                                  "description": "Whether the start is a time of day or a day only."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "startsAt",
+                                "precision"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A Season slot's start where no Game carries it (#3498)."
                             }
                           ]
                         }
@@ -29585,6 +30502,37 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SLOT_START"
+                                  ]
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "description": "The Season slot's start."
+                                },
+                                "precision": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DATE",
+                                    "DATE_TIME"
+                                  ],
+                                  "description": "Whether the start is a time of day or a day only."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "startsAt",
+                                "precision"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A Season slot's start where no Game carries it (#3498)."
                             }
                           ]
                         },
@@ -29850,6 +30798,40 @@
                               ],
                               "additionalProperties": false,
                               "description": "Whether a Season's schedule is complete."
+                            },
+                            {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "fact": {
+                                  "type": "string",
+                                  "enum": [
+                                    "SEASON_SLOT_START"
+                                  ]
+                                },
+                                "startsAt": {
+                                  "type": "string",
+                                  "format": "date-time",
+                                  "description": "The Season slot's start."
+                                },
+                                "precision": {
+                                  "type": "string",
+                                  "enum": [
+                                    "DATE",
+                                    "DATE_TIME"
+                                  ],
+                                  "description": "Whether the start is a time of day or a day only."
+                                }
+                              },
+                              "required": [
+                                "fact",
+                                "startsAt",
+                                "precision"
+                              ],
+                              "additionalProperties": false,
+                              "description": "A Season slot's start where no Game carries it (#3498)."
                             }
                           ]
                         },
@@ -29999,7 +30981,8 @@
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
               "FIELD_ROW_STATUS",
-              "SEASON_SCHEDULE_STATE"
+              "SEASON_SCHEDULE_STATE",
+              "SEASON_SLOT_START"
             ],
             "description": "Which fact it overrides."
           },
@@ -30281,6 +31264,94 @@
                 ],
                 "additionalProperties": false,
                 "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT"
+                    ]
+                  },
+                  "sportLeagueSeason": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season (SportLeagueSeasonDto id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The Season's name (\"2026\")."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The slot's Season, with its name."
+                  },
+                  "seasonSlot": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season slot whose fact it is."
+                      },
+                      "name": {
+                        "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "slotKind": {
+                        "type": "string",
+                        "enum": [
+                          "WEEK",
+                          "PLAY_IN",
+                          "ROUND_OF_64",
+                          "ROUND_OF_32",
+                          "ROUND_OF_16",
+                          "QUARTERFINAL",
+                          "SEMIFINAL",
+                          "THIRD_PLACE",
+                          "FINAL",
+                          "TOURNAMENT"
+                        ],
+                        "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                      },
+                      "weekNumber": {
+                        "description": "For a WEEK slot, its week; null otherwise.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "slotKind",
+                      "weekNumber"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The Season slot whose fact it is, with its name: where its value is seen and changed."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueSeason",
+                  "seasonSlot"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
               },
               {
                 "type": "object",
@@ -30614,6 +31685,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT_START"
+                    ]
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Season slot's start."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the start is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "startsAt",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's start where no Game carries it (#3498)."
               }
             ]
           },
@@ -30879,6 +31984,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT_START"
+                    ]
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Season slot's start."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the start is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "startsAt",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's start where no Game carries it (#3498)."
               }
             ]
           },
@@ -31152,6 +32291,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "Whether a Season's schedule is complete."
+              },
+              {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "fact": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT_START"
+                    ]
+                  },
+                  "startsAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "The Season slot's start."
+                  },
+                  "precision": {
+                    "type": "string",
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME"
+                    ],
+                    "description": "Whether the start is a time of day or a day only."
+                  }
+                },
+                "required": [
+                  "fact",
+                  "startsAt",
+                  "precision"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's start where no Game carries it (#3498)."
               }
             ]
           },
@@ -31215,7 +32388,8 @@
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
                     "FIELD_ROW_STATUS",
-                    "SEASON_SCHEDULE_STATE"
+                    "SEASON_SCHEDULE_STATE",
+                    "SEASON_SLOT_START"
                   ],
                   "description": "Which fact it overrides."
                 },
@@ -31497,6 +32671,94 @@
                       ],
                       "additionalProperties": false,
                       "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SLOT"
+                          ]
+                        },
+                        "sportLeagueSeason": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The Season (SportLeagueSeasonDto id)."
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The Season's name (\"2026\")."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The slot's Season, with its name."
+                        },
+                        "seasonSlot": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The Season slot whose fact it is."
+                            },
+                            "name": {
+                              "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "slotKind": {
+                              "type": "string",
+                              "enum": [
+                                "WEEK",
+                                "PLAY_IN",
+                                "ROUND_OF_64",
+                                "ROUND_OF_32",
+                                "ROUND_OF_16",
+                                "QUARTERFINAL",
+                                "SEMIFINAL",
+                                "THIRD_PLACE",
+                                "FINAL",
+                                "TOURNAMENT"
+                              ],
+                              "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                            },
+                            "weekNumber": {
+                              "description": "For a WEEK slot, its week; null otherwise.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "slotKind",
+                            "weekNumber"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The Season slot whose fact it is, with its name: where its value is seen and changed."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportLeagueSeason",
+                        "seasonSlot"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
                     },
                     {
                       "type": "object",
@@ -31830,6 +33092,40 @@
                       ],
                       "additionalProperties": false,
                       "description": "Whether a Season's schedule is complete."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SLOT_START"
+                          ]
+                        },
+                        "startsAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The Season slot's start."
+                        },
+                        "precision": {
+                          "type": "string",
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME"
+                          ],
+                          "description": "Whether the start is a time of day or a day only."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "startsAt",
+                        "precision"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Season slot's start where no Game carries it (#3498)."
                     }
                   ]
                 },
@@ -32095,6 +33391,40 @@
                       ],
                       "additionalProperties": false,
                       "description": "Whether a Season's schedule is complete."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SLOT_START"
+                          ]
+                        },
+                        "startsAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The Season slot's start."
+                        },
+                        "precision": {
+                          "type": "string",
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME"
+                          ],
+                          "description": "Whether the start is a time of day or a day only."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "startsAt",
+                        "precision"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Season slot's start where no Game carries it (#3498)."
                     }
                   ]
                 },
@@ -32368,6 +33698,40 @@
                       ],
                       "additionalProperties": false,
                       "description": "Whether a Season's schedule is complete."
+                    },
+                    {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fact": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SLOT_START"
+                          ]
+                        },
+                        "startsAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "The Season slot's start."
+                        },
+                        "precision": {
+                          "type": "string",
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME"
+                          ],
+                          "description": "Whether the start is a time of day or a day only."
+                        }
+                      },
+                      "required": [
+                        "fact",
+                        "startsAt",
+                        "precision"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Season slot's start where no Game carries it (#3498)."
                     }
                   ]
                 },
@@ -32537,6 +33901,40 @@
                 ],
                 "additionalProperties": false,
                 "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT"
+                    ]
+                  },
+                  "sportLeagueId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The slot's sport league."
+                  },
+                  "sportLeagueSeasonId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The slot's Season (SportLeagueSeasonDto id)."
+                  },
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season slot whose fact it is."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueId",
+                  "sportLeagueSeasonId",
+                  "seasonSlotId"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
               },
               {
                 "type": "object",
@@ -32828,6 +34226,37 @@
                             ],
                             "additionalProperties": false,
                             "description": "Whether a Season's schedule is complete."
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SEASON_SLOT_START"
+                                ]
+                              },
+                              "startsAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "The Season slot's start."
+                              },
+                              "precision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "Whether the start is a time of day or a day only."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "startsAt",
+                              "precision"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A Season slot's start where no Game carries it (#3498)."
                           }
                         ]
                       },
@@ -33190,6 +34619,40 @@
                             ],
                             "additionalProperties": false,
                             "description": "Whether a Season's schedule is complete."
+                          },
+                          {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "fact": {
+                                "type": "string",
+                                "enum": [
+                                  "SEASON_SLOT_START"
+                                ]
+                              },
+                              "startsAt": {
+                                "type": "string",
+                                "format": "date-time",
+                                "description": "The Season slot's start."
+                              },
+                              "precision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "Whether the start is a time of day or a day only."
+                              }
+                            },
+                            "required": [
+                              "fact",
+                              "startsAt",
+                              "precision"
+                            ],
+                            "additionalProperties": false,
+                            "description": "A Season slot's start where no Game carries it (#3498)."
                           }
                         ]
                       },
@@ -33607,6 +35070,37 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SLOT_START"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The Season slot's start."
+                          },
+                          "precision": {
+                            "type": "string",
+                            "enum": [
+                              "DATE",
+                              "DATE_TIME"
+                            ],
+                            "description": "Whether the start is a time of day or a day only."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "startsAt",
+                          "precision"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A Season slot's start where no Game carries it (#3498)."
                       }
                     ]
                   }
@@ -33864,6 +35358,37 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SLOT_START"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The Season slot's start."
+                          },
+                          "precision": {
+                            "type": "string",
+                            "enum": [
+                              "DATE",
+                              "DATE_TIME"
+                            ],
+                            "description": "Whether the start is a time of day or a day only."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "startsAt",
+                          "precision"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A Season slot's start where no Game carries it (#3498)."
                       }
                     ]
                   },
@@ -34129,6 +35654,40 @@
                         ],
                         "additionalProperties": false,
                         "description": "Whether a Season's schedule is complete."
+                      },
+                      {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "fact": {
+                            "type": "string",
+                            "enum": [
+                              "SEASON_SLOT_START"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "description": "The Season slot's start."
+                          },
+                          "precision": {
+                            "type": "string",
+                            "enum": [
+                              "DATE",
+                              "DATE_TIME"
+                            ],
+                            "description": "Whether the start is a time of day or a day only."
+                          }
+                        },
+                        "required": [
+                          "fact",
+                          "startsAt",
+                          "precision"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A Season slot's start where no Game carries it (#3498)."
                       }
                     ]
                   },
@@ -34916,7 +36475,8 @@
               "FIELD_ROW_SEED",
               "FIELD_ROW_ODDS_TO_WIN",
               "FIELD_ROW_STATUS",
-              "SEASON_SCHEDULE_STATE"
+              "SEASON_SCHEDULE_STATE",
+              "SEASON_SLOT_START"
             ],
             "description": "The fact it holds; a sync the change moves writes it."
           },
@@ -35142,6 +36702,94 @@
                 ],
                 "additionalProperties": false,
                 "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "enum": [
+                      "SEASON_SLOT"
+                    ]
+                  },
+                  "sportLeagueSeason": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season (SportLeagueSeasonDto id)."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The Season's name (\"2026\")."
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The slot's Season, with its name."
+                  },
+                  "seasonSlot": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The Season slot whose fact it is."
+                      },
+                      "name": {
+                        "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "slotKind": {
+                        "type": "string",
+                        "enum": [
+                          "WEEK",
+                          "PLAY_IN",
+                          "ROUND_OF_64",
+                          "ROUND_OF_32",
+                          "ROUND_OF_16",
+                          "QUARTERFINAL",
+                          "SEMIFINAL",
+                          "THIRD_PLACE",
+                          "FINAL",
+                          "TOURNAMENT"
+                        ],
+                        "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                      },
+                      "weekNumber": {
+                        "description": "For a WEEK slot, its week; null otherwise.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name",
+                      "slotKind",
+                      "weekNumber"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The Season slot whose fact it is, with its name: where its value is seen and changed."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "sportLeagueSeason",
+                  "seasonSlot"
+                ],
+                "additionalProperties": false,
+                "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
               },
               {
                 "type": "object",
@@ -35403,7 +37051,8 @@
                     "FIELD_ROW_SEED",
                     "FIELD_ROW_ODDS_TO_WIN",
                     "FIELD_ROW_STATUS",
-                    "SEASON_SCHEDULE_STATE"
+                    "SEASON_SCHEDULE_STATE",
+                    "SEASON_SLOT_START"
                   ],
                   "description": "The fact it holds; a sync the change moves writes it."
                 },
@@ -35629,6 +37278,94 @@
                       ],
                       "additionalProperties": false,
                       "description": "A fact of one row of an event's field: its ranking, seed, odds or status."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "subject": {
+                          "type": "string",
+                          "enum": [
+                            "SEASON_SLOT"
+                          ]
+                        },
+                        "sportLeagueSeason": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The Season (SportLeagueSeasonDto id)."
+                            },
+                            "name": {
+                              "type": "string",
+                              "description": "The Season's name (\"2026\")."
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The slot's Season, with its name."
+                        },
+                        "seasonSlot": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The Season slot whose fact it is."
+                            },
+                            "name": {
+                              "description": "The league's proper name for the slot, or a test slot's label; null: screens use the word for its kind.",
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "slotKind": {
+                              "type": "string",
+                              "enum": [
+                                "WEEK",
+                                "PLAY_IN",
+                                "ROUND_OF_64",
+                                "ROUND_OF_32",
+                                "ROUND_OF_16",
+                                "QUARTERFINAL",
+                                "SEMIFINAL",
+                                "THIRD_PLACE",
+                                "FINAL",
+                                "TOURNAMENT"
+                              ],
+                              "description": "What kind of slot it is, for the word a screen shows when it has no name."
+                            },
+                            "weekNumber": {
+                              "description": "For a WEEK slot, its week; null otherwise.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "slotKind",
+                            "weekNumber"
+                          ],
+                          "additionalProperties": false,
+                          "description": "The Season slot whose fact it is, with its name: where its value is seen and changed."
+                        }
+                      },
+                      "required": [
+                        "subject",
+                        "sportLeagueSeason",
+                        "seasonSlot"
+                      ],
+                      "additionalProperties": false,
+                      "description": "A Season slot's fact (#3498): its start, where no Game carries it. It is in no event."
                     },
                     {
                       "type": "object",
@@ -42567,6 +44304,118 @@
         ],
         "additionalProperties": false,
         "description": "A Season slot's date window after a root admin set it."
+      },
+      "SeasonSlotStartConsequenceDto": {
+        "type": "object",
+        "properties": {
+          "contestCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "The contests run on the slot's event, which lock at `locksAt`; 0 while no event plays the slot."
+          },
+          "locksAt": {
+            "description": "When the slot locks with this start, by the one lock rule; null while no event plays the slot.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "locksAtOnce": {
+            "type": "boolean",
+            "description": "Whether `locksAt` is now or already past: the slot's contests lock at once."
+          }
+        },
+        "required": [
+          "contestCount",
+          "locksAt",
+          "locksAtOnce"
+        ],
+        "additionalProperties": false,
+        "description": "What entering a Season slot's start does (#3498): the confirm states it before the entry is made."
+      },
+      "EnterSeasonSlotStartRequest": {
+        "type": "object",
+        "properties": {
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The slot's start, a time of day: the league's published start, such as a tournament's first tee time."
+          },
+          "note": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the admin is entering the start, such as where the league published it.",
+            "x-transform": [
+              "trim"
+            ]
+          }
+        },
+        "required": [
+          "startsAt",
+          "note"
+        ],
+        "additionalProperties": false,
+        "description": "A root admin's start for a Season slot whose feed has sent none, or its day only, and which has no Game to carry a kickoff (#3498)."
+      },
+      "SeasonSlotStartResponse": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The slot's start as now written."
+          },
+          "adminOverrideId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The override that records who entered the start, when and why."
+          },
+          "consequence": {
+            "type": "object",
+            "properties": {
+              "contestCount": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The contests run on the slot's event, which lock at `locksAt`; 0 while no event plays the slot."
+              },
+              "locksAt": {
+                "description": "When the slot locks with this start, by the one lock rule; null while no event plays the slot.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "locksAtOnce": {
+                "type": "boolean",
+                "description": "Whether `locksAt` is now or already past: the slot's contests lock at once."
+              }
+            },
+            "required": [
+              "contestCount",
+              "locksAt",
+              "locksAtOnce"
+            ],
+            "additionalProperties": false,
+            "description": "What entering a Season slot's start does (#3498): the confirm states it before the entry is made."
+          }
+        },
+        "required": [
+          "seasonSlotId",
+          "startsAt",
+          "adminOverrideId",
+          "consequence"
+        ],
+        "additionalProperties": false,
+        "description": "A Season slot's start after a root admin entered it (#3498)."
       },
       "SportLeagueSeasonSlotDto": {
         "type": "object",
@@ -94893,7 +96742,8 @@
                   "FIELD_ROW_SEED",
                   "FIELD_ROW_ODDS_TO_WIN",
                   "FIELD_ROW_STATUS",
-                  "SEASON_SCHEDULE_STATE"
+                  "SEASON_SCHEDULE_STATE",
+                  "SEASON_SLOT_START"
                 ],
                 "description": "Which fact the override is of."
               }
@@ -94999,6 +96849,7 @@
                 "COMPLETE_SLOT",
                 "RERUN_RATINGS",
                 "ENTER_KICKOFF",
+                "ENTER_SLOT_START",
                 "RESETTLE",
                 "REMOVE_OVERRIDE",
                 "KEEP_OVERRIDE",
@@ -95010,7 +96861,7 @@
               ],
               "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
             },
-            "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+            "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF, ENTER_SLOT_START), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
           },
           "kickoffGame": {
             "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
@@ -95066,6 +96917,55 @@
               "kickoffOverrideId"
             ],
             "additionalProperties": false
+          },
+          "slotStart": {
+            "description": "The Season slot whose start ENTER_SLOT_START enters (#3498): a START_TIME_MISSING finding's slot. Set exactly when actions holds ENTER_SLOT_START, which is offered while the slot is scheduled, synced, has no Game placed (a slot with one offers ENTER_KICKOFF on its Game instead) and has no start its feed sent with a time.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "seasonSlotId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Season slot: what previewSeasonSlotStart and enterSeasonSlotStart are called with."
+              },
+              "startsAt": {
+                "description": "Its start now; null when the feed sent none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "startsAtPrecision": {
+                "description": "How precise the start is: DATE when the feed sent its day only; null with no start.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "DATE",
+                  "DATE_TIME",
+                  null
+                ]
+              },
+              "startOverrideId": {
+                "description": "The root admin's standing start on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "seasonSlotId",
+              "startsAt",
+              "startsAtPrecision",
+              "startOverrideId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -95095,7 +96995,8 @@
           "statusChangedBy",
           "needsAction",
           "actions",
-          "kickoffGame"
+          "kickoffGame",
+          "slotStart"
         ],
         "additionalProperties": false,
         "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -95717,7 +97618,8 @@
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
                         "FIELD_ROW_STATUS",
-                        "SEASON_SCHEDULE_STATE"
+                        "SEASON_SCHEDULE_STATE",
+                        "SEASON_SLOT_START"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -95823,6 +97725,7 @@
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
                       "ENTER_KICKOFF",
+                      "ENTER_SLOT_START",
                       "RESETTLE",
                       "REMOVE_OVERRIDE",
                       "KEEP_OVERRIDE",
@@ -95834,7 +97737,7 @@
                     ],
                     "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                   },
-                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF, ENTER_SLOT_START), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
                 },
                 "kickoffGame": {
                   "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
@@ -95890,6 +97793,55 @@
                     "kickoffOverrideId"
                   ],
                   "additionalProperties": false
+                },
+                "slotStart": {
+                  "description": "The Season slot whose start ENTER_SLOT_START enters (#3498): a START_TIME_MISSING finding's slot. Set exactly when actions holds ENTER_SLOT_START, which is offered while the slot is scheduled, synced, has no Game placed (a slot with one offers ENTER_KICKOFF on its Game instead) and has no start its feed sent with a time.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "seasonSlotId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Season slot: what previewSeasonSlotStart and enterSeasonSlotStart are called with."
+                    },
+                    "startsAt": {
+                      "description": "Its start now; null when the feed sent none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "startsAtPrecision": {
+                      "description": "How precise the start is: DATE when the feed sent its day only; null with no start.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DATE",
+                        "DATE_TIME",
+                        null
+                      ]
+                    },
+                    "startOverrideId": {
+                      "description": "The root admin's standing start on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "seasonSlotId",
+                    "startsAt",
+                    "startsAtPrecision",
+                    "startOverrideId"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -95919,7 +97871,8 @@
                 "statusChangedBy",
                 "needsAction",
                 "actions",
-                "kickoffGame"
+                "kickoffGame",
+                "slotStart"
               ],
               "additionalProperties": false,
               "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -96394,7 +98347,8 @@
                       "FIELD_ROW_SEED",
                       "FIELD_ROW_ODDS_TO_WIN",
                       "FIELD_ROW_STATUS",
-                      "SEASON_SCHEDULE_STATE"
+                      "SEASON_SCHEDULE_STATE",
+                      "SEASON_SLOT_START"
                     ],
                     "description": "Which fact the override is of."
                   }
@@ -96500,6 +98454,7 @@
                     "COMPLETE_SLOT",
                     "RERUN_RATINGS",
                     "ENTER_KICKOFF",
+                    "ENTER_SLOT_START",
                     "RESETTLE",
                     "REMOVE_OVERRIDE",
                     "KEEP_OVERRIDE",
@@ -96511,7 +98466,7 @@
                   ],
                   "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                 },
-                "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF, ENTER_SLOT_START), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
               },
               "kickoffGame": {
                 "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
@@ -96567,6 +98522,55 @@
                   "kickoffOverrideId"
                 ],
                 "additionalProperties": false
+              },
+              "slotStart": {
+                "description": "The Season slot whose start ENTER_SLOT_START enters (#3498): a START_TIME_MISSING finding's slot. Set exactly when actions holds ENTER_SLOT_START, which is offered while the slot is scheduled, synced, has no Game placed (a slot with one offers ENTER_KICKOFF on its Game instead) and has no start its feed sent with a time.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "seasonSlotId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Season slot: what previewSeasonSlotStart and enterSeasonSlotStart are called with."
+                  },
+                  "startsAt": {
+                    "description": "Its start now; null when the feed sent none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "startsAtPrecision": {
+                    "description": "How precise the start is: DATE when the feed sent its day only; null with no start.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME",
+                      null
+                    ]
+                  },
+                  "startOverrideId": {
+                    "description": "The root admin's standing start on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "seasonSlotId",
+                  "startsAt",
+                  "startsAtPrecision",
+                  "startOverrideId"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -96596,7 +98600,8 @@
               "statusChangedBy",
               "needsAction",
               "actions",
-              "kickoffGame"
+              "kickoffGame",
+              "slotStart"
             ],
             "additionalProperties": false,
             "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -97346,7 +99351,8 @@
                         "FIELD_ROW_SEED",
                         "FIELD_ROW_ODDS_TO_WIN",
                         "FIELD_ROW_STATUS",
-                        "SEASON_SCHEDULE_STATE"
+                        "SEASON_SCHEDULE_STATE",
+                        "SEASON_SLOT_START"
                       ],
                       "description": "Which fact the override is of."
                     }
@@ -97452,6 +99458,7 @@
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
                       "ENTER_KICKOFF",
+                      "ENTER_SLOT_START",
                       "RESETTLE",
                       "REMOVE_OVERRIDE",
                       "KEEP_OVERRIDE",
@@ -97463,7 +99470,7 @@
                     ],
                     "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                   },
-                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF, ENTER_SLOT_START), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
                 },
                 "kickoffGame": {
                   "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
@@ -97519,6 +99526,55 @@
                     "kickoffOverrideId"
                   ],
                   "additionalProperties": false
+                },
+                "slotStart": {
+                  "description": "The Season slot whose start ENTER_SLOT_START enters (#3498): a START_TIME_MISSING finding's slot. Set exactly when actions holds ENTER_SLOT_START, which is offered while the slot is scheduled, synced, has no Game placed (a slot with one offers ENTER_KICKOFF on its Game instead) and has no start its feed sent with a time.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "seasonSlotId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Season slot: what previewSeasonSlotStart and enterSeasonSlotStart are called with."
+                    },
+                    "startsAt": {
+                      "description": "Its start now; null when the feed sent none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "startsAtPrecision": {
+                      "description": "How precise the start is: DATE when the feed sent its day only; null with no start.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DATE",
+                        "DATE_TIME",
+                        null
+                      ]
+                    },
+                    "startOverrideId": {
+                      "description": "The root admin's standing start on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "seasonSlotId",
+                    "startsAt",
+                    "startsAtPrecision",
+                    "startOverrideId"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -97548,7 +99604,8 @@
                 "statusChangedBy",
                 "needsAction",
                 "actions",
-                "kickoffGame"
+                "kickoffGame",
+                "slotStart"
               ],
               "additionalProperties": false,
               "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -98129,7 +100186,8 @@
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
                             "FIELD_ROW_STATUS",
-                            "SEASON_SCHEDULE_STATE"
+                            "SEASON_SCHEDULE_STATE",
+                            "SEASON_SLOT_START"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -98235,6 +100293,7 @@
                           "COMPLETE_SLOT",
                           "RERUN_RATINGS",
                           "ENTER_KICKOFF",
+                          "ENTER_SLOT_START",
                           "RESETTLE",
                           "REMOVE_OVERRIDE",
                           "KEEP_OVERRIDE",
@@ -98246,7 +100305,7 @@
                         ],
                         "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                       },
-                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF, ENTER_SLOT_START), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
                     },
                     "kickoffGame": {
                       "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
@@ -98302,6 +100361,55 @@
                         "kickoffOverrideId"
                       ],
                       "additionalProperties": false
+                    },
+                    "slotStart": {
+                      "description": "The Season slot whose start ENTER_SLOT_START enters (#3498): a START_TIME_MISSING finding's slot. Set exactly when actions holds ENTER_SLOT_START, which is offered while the slot is scheduled, synced, has no Game placed (a slot with one offers ENTER_KICKOFF on its Game instead) and has no start its feed sent with a time.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seasonSlotId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season slot: what previewSeasonSlotStart and enterSeasonSlotStart are called with."
+                        },
+                        "startsAt": {
+                          "description": "Its start now; null when the feed sent none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "startsAtPrecision": {
+                          "description": "How precise the start is: DATE when the feed sent its day only; null with no start.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME",
+                            null
+                          ]
+                        },
+                        "startOverrideId": {
+                          "description": "The root admin's standing start on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "seasonSlotId",
+                        "startsAt",
+                        "startsAtPrecision",
+                        "startOverrideId"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -98331,7 +100439,8 @@
                     "statusChangedBy",
                     "needsAction",
                     "actions",
-                    "kickoffGame"
+                    "kickoffGame",
+                    "slotStart"
                   ],
                   "additionalProperties": false,
                   "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -126838,7 +128947,8 @@
                             "FIELD_ROW_SEED",
                             "FIELD_ROW_ODDS_TO_WIN",
                             "FIELD_ROW_STATUS",
-                            "SEASON_SCHEDULE_STATE"
+                            "SEASON_SCHEDULE_STATE",
+                            "SEASON_SLOT_START"
                           ],
                           "description": "Which fact the override is of."
                         }
@@ -126944,6 +129054,7 @@
                           "COMPLETE_SLOT",
                           "RERUN_RATINGS",
                           "ENTER_KICKOFF",
+                          "ENTER_SLOT_START",
                           "RESETTLE",
                           "REMOVE_OVERRIDE",
                           "KEEP_OVERRIDE",
@@ -126955,7 +129066,7 @@
                         ],
                         "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                       },
-                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF, ENTER_SLOT_START), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
                     },
                     "kickoffGame": {
                       "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
@@ -127011,6 +129122,55 @@
                         "kickoffOverrideId"
                       ],
                       "additionalProperties": false
+                    },
+                    "slotStart": {
+                      "description": "The Season slot whose start ENTER_SLOT_START enters (#3498): a START_TIME_MISSING finding's slot. Set exactly when actions holds ENTER_SLOT_START, which is offered while the slot is scheduled, synced, has no Game placed (a slot with one offers ENTER_KICKOFF on its Game instead) and has no start its feed sent with a time.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "seasonSlotId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Season slot: what previewSeasonSlotStart and enterSeasonSlotStart are called with."
+                        },
+                        "startsAt": {
+                          "description": "Its start now; null when the feed sent none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "startsAtPrecision": {
+                          "description": "How precise the start is: DATE when the feed sent its day only; null with no start.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME",
+                            null
+                          ]
+                        },
+                        "startOverrideId": {
+                          "description": "The root admin's standing start on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "seasonSlotId",
+                        "startsAt",
+                        "startsAtPrecision",
+                        "startOverrideId"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -127040,7 +129200,8 @@
                     "statusChangedBy",
                     "needsAction",
                     "actions",
-                    "kickoffGame"
+                    "kickoffGame",
+                    "slotStart"
                   ],
                   "additionalProperties": false
                 },
@@ -142079,6 +144240,224 @@
             }
           },
           "422": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/season-slots/{seasonSlotId}/start": {
+      "get": {
+        "operationId": "previewSeasonSlotStart",
+        "summary": "Preview entering a Season slot's start",
+        "tags": [
+          "Events"
+        ],
+        "description": "What entering `startsAt` as the slot's start would do (#3498), for the confirm, by the same function the entry answers with: how many contests run on the slot's event and when the slot then locks, and whether that is at once. Saves nothing. 404 SEASON_SLOT_NOT_FOUND. 409 SEASON_SLOT_START_TEST_SLOT for a test slot, whose dates are set with it; 409 SEASON_SLOT_START_GAMES_PLACED once a Game is placed in it, whose kickoff is entered instead (enterGameKickoff); 409 SEASON_SLOT_START_NOT_SCHEDULED once it is under way, finished or cancelled; 409 SEASON_SLOT_START_FED when its feed sent its start with a time; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the start it already has. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "startsAt",
+            "required": true,
+            "description": "The start to preview, a time of day."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "What entering a Season slot's start does (#3498): the confirm states it before the entry is made.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSlotStartConsequenceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "enterSeasonSlotStart",
+        "summary": "Enter a Season slot's missing start",
+        "tags": [
+          "Events"
+        ],
+        "description": "An admin's fill (#3498, #3281) for a synced Season slot whose feed has sent no start, or its day only, and which has no Game to carry a kickoff, such as a golf tournament before its first results: the START_TIME_MISSING finding's ENTER_SLOT_START action, with a `note` saying why. The start is written through the slot's one start writer, its locks follow in the same write, and an override on the slot records who entered it, when and why. The sync keeps the entered start where the feed sends none or a day only; the feed's first timed start, or a placed Game's timed kickoff, replaces it and closes the override, raising ADMIN_FILL_REPLACED when it differs. Entering it again replaces the entry. 404 SEASON_SLOT_NOT_FOUND. 409 SEASON_SLOT_START_TEST_SLOT for a test slot, whose dates are set with it; 409 SEASON_SLOT_START_GAMES_PLACED once a Game is placed in it, whose kickoff is entered instead (enterGameKickoff); 409 SEASON_SLOT_START_NOT_SCHEDULED once it is under way, finished or cancelled; 409 SEASON_SLOT_START_FED when its feed sent its start with a time; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the start it already has. Returns the start and what it did. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnterSeasonSlotStartRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "seasonSlotId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "A Season slot's start after a root admin entered it (#3498).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonSlotStartResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
             "content": {
               "application/json": {

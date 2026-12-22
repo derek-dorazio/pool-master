@@ -65,7 +65,7 @@ import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
 import type { AdminSlotStatusService } from './admin-slot-status-service';
-import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
+import type { ChooseSlotTiebreakerGameRequest, FieldRowStatusMovesResponse, SetFieldRowStatusResponse, SeasonSeedGroupListResponse, SeasonSlotBracketSeatsResponse, SeasonSlotGamesResponse, SeasonSlotWindowResponse, SeasonSlotStartConsequenceDto, SeasonSlotStartResponse, EnterSeasonSlotStartRequest, SeasonTeamListResponse, SetSeasonSlotBracketSeatsRequest, SetSeasonSlotGamesRequest, SetSeasonSlotPlayInLinksRequest, SetSeasonSlotStatusRequest, SetSeasonSlotWindowRequest, ReleaseEventResponse, SetSeasonTeamsRequest, SetSlotStatusResponse, SlotResettlePreviewResponse, SlotResettleResponse, SlotStatusMovesResponse, SportEventSlotTiebreakerResponse, SportEventSlotTiebreakersResponse } from '@poolmaster/shared/dto';
 import { toSportEventSlotTiebreakerDto } from '../../mappers/slot-tiebreaker.mapper';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto, toSeasonTeamListResponse } from '../../mappers/bracket-seats.mapper';
 import { toEventReleaseConsequenceDto, toFieldRowStatusConsequenceDto, toSlotResettleConsequenceDto, toSlotStatusMoveConsequenceDto, toSlotStatusMovesResponse } from '../../mappers/admin-consequence.mapper';
@@ -77,7 +77,7 @@ import type { SeasonSlotWindowService } from './season-slot-window-service';
 import type { EventFieldCache } from './event-field-cache';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportEventOverviewResponse, SportEventPlayerFieldListResponse, SportEventPlayerFieldQuery } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, toSeasonSlotWindowResponse } from '../../mappers/sport-catalog.mapper';
+import { mapSportEventOverviewToDto, mapSportEventPlayerFieldRowToDto, toSeasonSlotStartConsequenceDto, toSeasonSlotStartResponse, toSeasonSlotWindowResponse } from '../../mappers/sport-catalog.mapper';
 
 type EventParams = { Params: { eventId: string } };
 /** An event and one Season slot it is played in, whose tier set a slot route reads or writes (#2044). */
@@ -140,7 +140,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, slotWindows, slotResettles, jobs, now, fieldCache }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, kickoffEntries, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, strokePlayResults, raceResults, matchResults, sideLineEntries, kickoffEntries, seasonSlotStarts, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -547,6 +547,20 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const window = await slotWindows.setWindow(request.params.seasonSlotId, { startsAt: new Date(startsAt), endsAt: new Date(endsAt), status }, rootAdminUserId(request));
       return toSeasonSlotWindowResponse(request.params.seasonSlotId, window);
     },
+
+    /** What entering this start for the slot would do (#3498), for the confirm: refused as the entry would be. */
+    previewSeasonSlotStart: async (
+      request: FastifyRequest<{ Params: { seasonSlotId: string }; Querystring: { startsAt: string } }>,
+    ): Promise<SeasonSlotStartConsequenceDto> => toSeasonSlotStartConsequenceDto(
+      await seasonSlotStarts.preview(request.params.seasonSlotId, new Date(request.query.startsAt)),
+    ),
+
+    /** A root admin enters a Season slot's start its feed has not sent (#3498). */
+    enterSeasonSlotStart: async (
+      request: FastifyRequest<{ Params: { seasonSlotId: string }; Body: EnterSeasonSlotStartRequest }>,
+    ): Promise<SeasonSlotStartResponse> => toSeasonSlotStartResponse(
+      await seasonSlotStarts.enter(request.params.seasonSlotId, new Date(request.body.startsAt), { kind: 'ADMIN', userId: rootAdminUserId(request), note: request.body.note }),
+    ),
 
     /** The moves a root admin may make of one of the event's slots, each with what it will do (#3300), for the confirm. */
     listEventSlotStatusMoves: async (

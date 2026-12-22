@@ -36,6 +36,7 @@ import { StrokePlayResultService } from '../../../packages/core-api/src/modules/
 import { RaceResultService } from '../../../packages/core-api/src/modules/scoring-families/finish-position/race-result-service';
 import { MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
+import { SeasonSlotStartService } from '../../../packages/core-api/src/modules/events/season-slot-start-service';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
@@ -46,6 +47,8 @@ import { TestSeriesGameService } from '../../../packages/core-api/src/modules/ev
 import { stubInstance } from '../../support/stub-instance';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
+/** What entering a slot's start does, as the entry service answers it (#3498). */
+const SLOT_START_CONSEQUENCE = { contestCount: 2, locksAt: AT, locksAtOnce: false };
 /** What a Re-settle of slot-1 does: one contest settled again, its year open. */
 const RESETTLE_PREVIEW: SlotResettlePreview = {
   canResettle: true,
@@ -181,6 +184,7 @@ function fakes() {
     },
     sideLineEntries: { enter: fn([]) },
     kickoffEntries: { enter: fn([]) },
+    seasonSlotStarts: { preview: fn(SLOT_START_CONSEQUENCE), enter: fn({ seasonSlotId: 'slot-1', start: { at: AT, precision: StartPrecision.DATE_TIME }, adminOverrideId: 'override-1', consequence: SLOT_START_CONSEQUENCE }), writeByAdmin: fn(undefined) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     testSeriesGames: { write: fn({ sportEventRoundMatchGameId: 'game-3', created: true }) },
     bracket: {
@@ -218,6 +222,7 @@ function fakes() {
     matchResults: stubInstance(MatchResultService, services.matchResults),
     sideLineEntries: stubInstance(GameSideLineEntry, services.sideLineEntries),
     kickoffEntries: stubInstance(RootAdminKickoffEntry, services.kickoffEntries),
+    seasonSlotStarts: stubInstance(SeasonSlotStartService, services.seasonSlotStarts),
     sportLeagues: stubInstance(SportLeagueService, {}),
     providerGames: stubInstance(ProviderGameSlateService, {}),
     contests: stubInstance(SportEventContestService, services.contests),

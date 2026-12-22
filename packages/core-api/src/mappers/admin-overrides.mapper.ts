@@ -31,6 +31,10 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
       return { fact, status: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
     case AdminOverrideFact.SEASON_SCHEDULE_STATE:
       return { fact, scheduleState: ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId) };
+    case AdminOverrideFact.SEASON_SLOT_START: {
+      const start = ADMIN_OVERRIDE_FACT_POLICIES[fact].fromStored(stored, overrideId);
+      return { fact, startsAt: start.at.toISOString(), precision: start.precision };
+    }
   }
 }
 
@@ -133,6 +137,7 @@ function toAdminOverrideWhereDto(where: AdminOverrideLocation): AdminOverrideWhe
     case AdminOverrideSubject.GAME_SIDE: return { subject: where.subject, sportEventId: where.sportEventId, gameId: where.gameId, sideNumber: where.sideNumber };
     case AdminOverrideSubject.FIELD_ROW: return { subject: where.subject, sportEventId: where.sportEventId, sportEventParticipantId: where.sportEventParticipantId };
     case AdminOverrideSubject.SEASON: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId };
+    case AdminOverrideSubject.SEASON_SLOT: return { subject: where.subject, sportLeagueId: where.sportLeagueId, sportLeagueSeasonId: where.sportLeagueSeasonId, seasonSlotId: where.seasonSlotId };
   }
 }
 
@@ -143,6 +148,11 @@ export function toAdminOverrideNamedWhereDto(named: AdminOverrideNamedLocation):
     case AdminOverrideSubject.GAME_SIDE: return { subject: named.subject, sportEvent: sportEventOf(named), gameId: named.gameId, sideNumber: named.sideNumber };
     case AdminOverrideSubject.FIELD_ROW: return { subject: named.subject, sportEvent: sportEventOf(named), sportEventParticipantId: named.sportEventParticipantId };
     case AdminOverrideSubject.SEASON: return { subject: named.subject, sportLeagueSeason: { id: named.sportLeagueSeasonId, name: named.sportLeagueSeasonName } };
+    case AdminOverrideSubject.SEASON_SLOT: return {
+      subject: named.subject,
+      sportLeagueSeason: { id: named.sportLeagueSeasonId, name: named.sportLeagueSeasonName },
+      seasonSlot: { id: named.seasonSlotId, name: named.seasonSlot.name, slotKind: named.seasonSlot.slotKind, weekNumber: named.seasonSlot.weekNumber },
+    };
   }
 }
 

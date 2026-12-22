@@ -6,7 +6,7 @@ import type { SlotNamePatternChoice } from '@poolmaster/shared/db';
 import type { FindingsRowDto, ProviderSyncFindingCountsResponse, ProviderSyncFindingDto, ProviderSyncFindingSlotChoiceDto } from '@poolmaster/shared/dto';
 import { toActivityJobDto } from './activity.mapper';
 
-export function toProviderSyncFindingDto({ finding, actions, kickoffGame }: ProviderSyncFindingView): ProviderSyncFindingDto {
+export function toProviderSyncFindingDto({ finding, actions, kickoffGame, slotStart }: ProviderSyncFindingView): ProviderSyncFindingDto {
   return {
     id: finding.id,
     kind: finding.kind,
@@ -39,6 +39,9 @@ export function toProviderSyncFindingDto({ finding, actions, kickoffGame }: Prov
     kickoffGame: kickoffGame === null
       ? null
       : { id: kickoffGame.id, sportEventId: kickoffGame.sportEventId, kickoff: kickoffGame.kickoff?.toISOString() ?? null, kickoffPrecision: kickoffGame.kickoffPrecision, kickoffOverrideId: kickoffGame.kickoffOverrideId },
+    slotStart: slotStart === null
+      ? null
+      : { seasonSlotId: slotStart.seasonSlotId, startsAt: slotStart.start?.at.toISOString() ?? null, startsAtPrecision: slotStart.start?.precision ?? null, startOverrideId: slotStart.startOverrideId },
   };
 }
 
