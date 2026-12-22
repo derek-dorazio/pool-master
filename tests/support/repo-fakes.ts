@@ -153,7 +153,7 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     lockForSessionChange: nothing(),
     lockActiveRootAdmins: many(),
     countDeleteDependencies: jest.fn().mockResolvedValue({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 }),
-    deleteUserCascade: nothing(),
+    deleteUserCascade: jest.fn().mockResolvedValue(true),
     ...overrides,
   };
 }

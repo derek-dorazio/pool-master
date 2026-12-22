@@ -1,4 +1,5 @@
 import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
+import { expectDefined } from '../../support/expect-defined';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 /**
  * Sync findings (#1999): what the service raises for the sync, what a root admin's status change
@@ -154,7 +155,8 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
     findById: async (id) => rows.find((row) => row.id === id) ?? null,
     setStatus: async (id, change) => {
       const row = rows.find((candidate) => candidate.id === id);
-      if (row === undefined) return null;
+      // Moved only while it still holds the status the admin saw (#3022).
+      if (row === undefined || row.status !== change.from) return null;
       Object.assign(row, { status: change.status, waiveNote: change.waiveNote, statusChangedAt: change.changedAt, statusChangedBy: { id: change.changedByUserId, firstName: 'Root', lastName: 'Admin', username: 'root', email: 'root@example.test' } });
       return row;
     },
@@ -956,7 +958,7 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const table = inMemoryFindings([finding()]);
     const { findings } = service({ repository: table.repository });
 
-    const saved = await findings.changeStatus('finding-1', { action: ProviderSyncFindingAction.WAIVE, waiveNote: '  An amateur  ', userId: 'admin-1' });
+    const saved = await findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.WAIVE, waiveNote: '  An amateur  ', userId: 'admin-1' });
 
     expect(saved.finding).toMatchObject({ status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'An amateur', statusChangedAt: NOW, statusChangedBy: { id: 'admin-1' } });
   });
@@ -965,7 +967,7 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const table = inMemoryFindings([finding()]);
     const { findings } = service({ repository: table.repository });
 
-    await expect(findings.changeStatus('finding-1', { action: ProviderSyncFindingAction.WAIVE, waiveNote: '   ', userId: 'admin-1' }))
+    await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.WAIVE, waiveNote: '   ', userId: 'admin-1' }))
       .rejects.toMatchObject({ code: 'SYNC_FINDING_WAIVE_NOTE_REQUIRED', statusCode: 422 });
     expect(table.rows[0]?.status).toBe(ProviderSyncFindingStatus.OPEN);
   });
@@ -974,9 +976,9 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const table = inMemoryFindings([finding(), finding({ id: 'waived', status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Accepted' })]);
     const { findings } = service({ repository: table.repository });
 
-    await expect(findings.changeStatus('finding-1', { action: ProviderSyncFindingAction.RESOLVE, waiveNote: 'ignored', userId: 'admin-1' }))
+    await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.RESOLVE, waiveNote: 'ignored', userId: 'admin-1' }))
       .resolves.toMatchObject({ finding: { status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null } });
-    await expect(findings.changeStatus('waived', { action: ProviderSyncFindingAction.REOPEN, waiveNote: null, userId: 'admin-1' }))
+    await expect(findings.changeStatus('waived', { seenStatus: ProviderSyncFindingStatus.WAIVED, action: ProviderSyncFindingAction.REOPEN, waiveNote: null, userId: 'admin-1' }))
       .resolves.toMatchObject({ finding: { status: ProviderSyncFindingStatus.OPEN, waiveNote: null } });
   });
 
@@ -984,16 +986,40 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const table = inMemoryFindings([finding()]);
     const { findings } = service({ repository: table.repository });
 
-    await expect(findings.changeStatus('finding-1', { action: ProviderSyncFindingAction.REOPEN, waiveNote: null, userId: 'admin-1' }))
+    await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.REOPEN, waiveNote: null, userId: 'admin-1' }))
       .rejects.toMatchObject({ code: 'SYNC_FINDING_ACTION_NOT_OFFERED', statusCode: 409 });
   });
 
   it('answers 404 when the finding is gone by the time its status is saved', async () => {
     const table = inMemoryFindings([finding()]);
-    const { findings } = service({ repository: { ...table.repository, setStatus: async () => null } });
+    const { findings } = service({ repository: { ...table.repository, setStatus: async (id) => { table.rows.splice(table.rows.findIndex((row) => row.id === id), 1); return null; } } });
 
-    await expect(findings.changeStatus('finding-1', { action: ProviderSyncFindingAction.RESOLVE, waiveNote: null, userId: 'admin-1' }))
+    await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.RESOLVE, waiveNote: null, userId: 'admin-1' }))
       .rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('ProviderSyncFindingService, a status the admin saw that has changed (#3022)', () => {
+  it('refuses a waive from the OPEN the admin saw once the sync resolved the finding, with 409 SYNC_FINDING_STATUS_CHANGED, writing nothing', async () => {
+    const table = inMemoryFindings([finding({ status: ProviderSyncFindingStatus.RESOLVED })]);
+    const { findings } = service({ repository: table.repository });
+
+    await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.WAIVE, waiveNote: 'Never scores', userId: 'admin-1' }))
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_STATUS_CHANGED', statusCode: 409 });
+    expect(table.rows[0]).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null });
+  });
+
+  it('answers 409 SYNC_FINDING_STATUS_CHANGED when the sync resolves the finding between the read and the write, leaving it RESOLVED', async () => {
+    const table = inMemoryFindings([finding()]);
+    const { findings } = service({ repository: { ...table.repository, setStatus: async (id, change) => {
+      // The sync's resolve commits first.
+      Object.assign(expectDefined(table.rows.find((row) => row.id === id)), { status: ProviderSyncFindingStatus.RESOLVED });
+      return table.repository.setStatus(id, change);
+    } } });
+
+    await expect(findings.changeStatus('finding-1', { seenStatus: ProviderSyncFindingStatus.OPEN, action: ProviderSyncFindingAction.WAIVE, waiveNote: 'Never scores', userId: 'admin-1' }))
+      .rejects.toMatchObject({ code: 'SYNC_FINDING_STATUS_CHANGED', statusCode: 409 });
+    expect(table.rows[0]).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null });
   });
 });
 
@@ -1108,7 +1134,7 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
 
   it('answers 404 when the finding is gone by the time it is resolved', async () => {
     const table = inMemoryFindings([finding()]);
-    const { findings } = service({ repository: { ...table.repository, setStatus: async () => null } });
+    const { findings } = service({ repository: { ...table.repository, setStatus: async (id) => { table.rows.splice(table.rows.findIndex((row) => row.id === id), 1); return null; } } });
 
     await expect(findings.mapParticipant('finding-1', { participantId: 'participant-1', userId: 'admin-1' }))
       .rejects.toMatchObject({ code: 'SYNC_FINDING_NOT_FOUND', statusCode: 404 });

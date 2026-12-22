@@ -36,6 +36,12 @@ export function isActiveAccount(user: { status: UserStatus }): boolean {
 }
 
 /**
+ * The statuses an account may be permanently deleted from (access rule A9, the one write the
+ * status gates): any but active. The delete re-checks it behind the member's lock (#3048).
+ */
+export const DELETABLE_USER_STATUSES: readonly UserStatus[] = Object.values(UserStatus).filter((status) => !isActiveAccount({ status }));
+
+/**
  * Whether a move from `from` to `to` is allowed. A root admin may set any status on any account;
  * a member, on their own account, moves only between ACTIVE and INACTIVE, so a suspended member
  * cannot clear their own suspension.

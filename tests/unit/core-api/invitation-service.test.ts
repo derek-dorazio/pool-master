@@ -236,7 +236,7 @@ describe('InvitationService', () => {
           leagueId: 'league-1',
           invitationId: result.sent[0].invitation.id,
         }) as unknown,
-      }));
+      }), expect.any(AbortSignal));
       const sentMessage = mailDelivery.send.mock.calls[0][0];
       expect(sentMessage.text).toContain('Join league: https://app.primetimecommissioner.com/invite/');
       expect(sentMessage.text).toContain('Message from User One: Join us for the office pool.');
@@ -927,7 +927,7 @@ describe('InvitationService', () => {
           leagueId: 'league-1',
           invitationId: 'invite-1',
         },
-      }));
+      }), expect.any(AbortSignal));
       const sentMessage = mailDelivery.send.mock.calls[0][0];
       expect(sentMessage.text).toContain('League code: MATHWORKS');
       expect(sentMessage.text).toContain("Playing as: User One");

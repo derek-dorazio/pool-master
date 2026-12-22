@@ -31,7 +31,7 @@ import type {
   SquadMembership,
   SquadOwnerInvitation,
   SquadOwnerInvitationCreatedIn,
-  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatusMove, PredictionVoidReason, ContestType,
+  User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, UserStatusMove, PredictionVoidReason, ContestType,
   ContestReach,
   SlotFinishReach,
   ProviderRowRef,
@@ -179,10 +179,12 @@ export interface UserRepository {
 
   /**
    * Deletes the user with their refresh tokens and password reset links, behind the member's
-   * row lock (#1264). The rows a league or a team holds for the user are not deleted here: the
-   * caller checks `countDeleteDependencies` first and refuses while any remain.
+   * row lock (#1264), while the account still has one of `whileStatusIn`, read behind that lock
+   * (#3048): an account another request moved out of them meanwhile is left as it is, nothing
+   * written, and the answer is false. The rows a league or a team holds for the user are not
+   * deleted here: the caller checks `countDeleteDependencies` first and refuses while any remain.
    */
-  deleteUserCascade(id: string): Promise<void>;
+  deleteUserCascade(id: string, whileStatusIn: readonly UserStatus[]): Promise<boolean>;
 }
 
 /**
@@ -959,12 +961,13 @@ export interface ContestRepository {
   findLeagueDraftsLockingBy(leagueId: string, query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<Contest[]>;
   /**
    * The ids of the open or live Sweepstakes (random draw) contests still undrawn, with an entry,
-   * a covered slot of which (not cancelled) locked after `lockedAfter` and by `now` (#2700, #3078).
-   * The automatic draw sweep reads only these; its job works out each contest's own cutoff again
+   * a covered slot of which (not cancelled) locked by `now` (#2700, #3078), however long ago
+   * (#3107): one the worker missed or a short field held up is drawn whenever it can be. The
+   * automatic draw sweep reads only these; its job works out each contest's own cutoff again
    * before it draws.
-   * Due: a sweepstakes whose covered slot's lock has passed, within the draw's window: the draw runs.
+   * Due: a sweepstakes whose covered slot's lock has passed and that is still undrawn: the draw runs.
    */
-  findSweepstakesDueForDraw(query: { lockedAfter: Date; now: Date }): Promise<string[]>;
+  findSweepstakesDueForDraw(now: Date): Promise<string[]>;
   /**
    * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
    * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).

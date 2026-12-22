@@ -25,6 +25,7 @@ import type { PasswordResetTokenRepository, RefreshTokenRepository, UserCredenti
 import {
   declaredStatusMove,
   isActiveAccount,
+  DELETABLE_USER_STATUSES,
   isKnownLocale,
   isKnownTimeZone,
   USER_STATUS_MOVES,
@@ -356,7 +357,9 @@ export class UserService {
   /**
    * Permanent delete — `self` or `rootAdmin`, and the ONE place the account's status gates a
    * write rather than filtering a read (access rule A9, "the one exception"): an ACTIVE account
-   * is refused; an INACTIVE or SUSPENDED one may go.
+   * is refused; an INACTIVE or SUSPENDED one may go. The status is checked again behind the
+   * member's lock (#3048): an account that came back to ACTIVE after this request read it answers
+   * 409 ACCOUNT_STATUS_CHANGED and stays.
    */
   async deleteUser(
     actor: UserWriteActor,
@@ -402,13 +405,25 @@ export class UserService {
       );
     }
 
-    await this.rejectingLastRootAdmin('delete', user.id, async () => {
+    const deleted = await this.rejectingLastRootAdmin('delete', user.id, async () => {
       // Belt and braces with the disable gate: a root admin who went inactive before that rule
       // existed can still reach delete, and that must not be the path that empties the
       // root-admin set.
       await requireRootAdminLeft(this.users, user, 'This is the only root admin. Promote another root admin before deleting the account.');
-      await this.users.deleteUserCascade(user.id);
+      return this.users.deleteUserCascade(user.id, DELETABLE_USER_STATUSES);
     });
+
+    if (!deleted) {
+      this.logger?.warn({
+        action: 'userService.delete.lostRace',
+        data: { userId: user.id, actorUserId: actor.userId },
+      }, 'The account came back to active between this request\'s read and its delete');
+      throw new UserOperationError(
+        'This account\'s status changed while your request was in flight. Refresh and try again.',
+        'ACCOUNT_STATUS_CHANGED',
+        409,
+      );
+    }
 
     this.logger?.info({
       action: 'userService.delete.success',

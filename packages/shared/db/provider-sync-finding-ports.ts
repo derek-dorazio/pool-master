@@ -211,7 +211,10 @@ export interface ProviderSyncFindingRepository {
    */
   findOpenOfLeagueValues(questions: readonly ProviderSyncFindingLeagueValues[]): Promise<ProviderSyncFinding[]>;
   findById(id: string): Promise<ProviderSyncFinding | null>;
-  /** Sets one finding's status as a root admin; null when there is no such finding. */
+  /**
+   * Sets one finding's status as a root admin, only while it still holds `change.from`, the status
+   * they saw (#3022); null when there is no such finding or it no longer holds that status.
+   */
   setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null>;
   /**
    * Deletes up to `limit` findings RESOLVED before `before`; never an OPEN or WAIVED one.
