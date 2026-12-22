@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ParticipantType, ProviderSyncFindingAction, SeasonScheduleState, Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import {
   acknowledgeAdminOverrideReplaced,
   enterGameKickoff,
   getAdminOverride,
+  getSportLeagueSeasonScheduleState,
   keepAdminOverride,
   listStandingAdminOverrides,
   listUpcomingStarts,
   putBackAdminOverrideValue,
   removeAdminOverride,
+  setSportLeagueSeasonScheduleState,
   updateEventParticipants,
 } from '@poolmaster/contract/sdk';
 import { linkedProviderEvent } from '../support/event-edition';
@@ -108,7 +110,7 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
       value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: kickoff.toISOString(), precision: StartPrecision.DATE_TIME },
       actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }],
     });
-    expect(removed).toEqual({ adminOverrideId: overrideId, sportEventId: eventId, consequence: read.actions[0], resettleQueued: null });
+    expect(removed).toEqual({ adminOverrideId: overrideId, where: { subject: AdminOverrideSubject.GAME, sportEventId: eventId, gameId }, consequence: read.actions[0], resettleQueued: null });
     expect(after).toMatchObject({ status: AdminOverrideStatus.CLOSED, actions: [] });
     await expect(getFunctionalPrisma().sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: eventId }, select: { scheduledDate: true } })).resolves.toEqual({ scheduledDate: null });
   });
@@ -190,7 +192,30 @@ describe('SDK Functional: a root admin\'s override of a fed value', () => {
       value: { fact: AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN, oddsToWin: 25 },
       actions: [{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }],
     });
-    expect(removed).toEqual({ adminOverrideId: overrideId, sportEventId: eventId, consequence: read.actions[0], resettleQueued: null });
+    expect(removed).toEqual({ adminOverrideId: overrideId, where: { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: eventId, sportEventParticipantId: rowId }, consequence: read.actions[0], resettleQueued: null });
     await expect(getFunctionalPrisma().sportEventParticipant.findUniqueOrThrow({ where: { id: rowId }, select: { oddsToWin: true } })).resolves.toEqual({ oddsToWin: null });
+  });
+
+  it('states a Season\'s schedule complete with a note, answering the consequence its read offered, lists it as a standing override named by its Season, and removing it leaves the Season unstated; a member is refused with 403 (#2644)', async () => {
+    const admin = await buildRegisteredUser({ displayName: 'Override Root Admin' });
+    await promoteToRootAdmin(admin);
+    const member = await buildRegisteredUser({ displayName: 'Override Member' });
+    const { eventId } = await gameWithNoKickoff();
+    const event = await getFunctionalPrisma().sportEvent.findUniqueOrThrow({ where: { id: eventId }, select: { sportLeagueId: true, sportLeagueSeasonId: true } });
+    const path = { sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId };
+    const body = { scheduleState: SeasonScheduleState.COMPLETE, note: 'The league published its last week.' };
+
+    const offered = (await getSportLeagueSeasonScheduleState({ client: admin.client, path })).data;
+    const forbidden = await setSportLeagueSeasonScheduleState({ throwOnError: false, client: member.client, path, body });
+    const stated = (await setSportLeagueSeasonScheduleState({ client: admin.client, path, body })).data;
+    const standing = (await listStandingAdminOverrides({ client: admin.client })).data.standingOverrides.find((each) => each.id === stated.adminOverrideId);
+    await removeAdminOverride({ client: admin.client, path: { overrideId: stated.adminOverrideId } });
+    const after = (await getSportLeagueSeasonScheduleState({ client: admin.client, path })).data;
+
+    expectFunctionalError(forbidden, { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+    expect(offered).toMatchObject({ scheduleState: null, adminOverrideId: null });
+    expect(stated).toEqual({ scheduleState: SeasonScheduleState.COMPLETE, adminOverrideId: standing?.id, consequence: offered.completeConsequence });
+    expect(standing).toMatchObject({ fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, kind: AdminOverrideKind.FILL, where: { subject: AdminOverrideSubject.SEASON, sportLeagueSeason: { id: event.sportLeagueSeasonId } }, value: { fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, scheduleState: SeasonScheduleState.COMPLETE } });
+    expect(after).toEqual({ scheduleState: null, adminOverrideId: null, completeConsequence: offered.completeConsequence });
   });
 });

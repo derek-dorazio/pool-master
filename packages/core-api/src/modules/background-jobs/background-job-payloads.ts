@@ -287,6 +287,8 @@ const BACKGROUND_JOB_SUBJECTS: {
         return ofSlot(payload.seasonSlotId);
       case CrownDueCupsOf.CUP:
         return { kind: BackgroundJobSubjectKind.CUP, id: payload.cupId };
+      case CrownDueCupsOf.SEASON:
+        return { kind: BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON, id: payload.sportLeagueSeasonId };
     }
   } },
   // Each flags one Re-settle's correction.

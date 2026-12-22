@@ -54,8 +54,11 @@ import type {
   SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
   SyncProviderChangeDto,
+  SeasonScheduleStateResponse,
+  SetSeasonScheduleStateResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { toAdminOverrideNamedWhereDto } from './admin-overrides.mapper';
+import type { SeasonScheduleCompleteEntry, SeasonScheduleStateView } from '../modules/sport-catalog/season-schedule-state-service';
 import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague, SyncProviderChange } from '../modules/sport-catalog/sport-league-service';
 
 export function mapSportToDto(sport: SportConfig): SportDto {
@@ -408,7 +411,18 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, now: 
     })),
     phases,
     slotsNeedingDates: phases.flatMap((phase) => phase.competitions).reduce((total, competition) => total + competition.slotsNeedingDates, 0),
+    scheduleState: season.scheduleState,
   };
+}
+
+/** Whether a Season's schedule is complete, as a root admin reads it (#2644). */
+export function mapSeasonScheduleStateToDto(view: SeasonScheduleStateView): SeasonScheduleStateResponse {
+  return { scheduleState: view.scheduleState, adminOverrideId: view.adminOverrideId, completeConsequence: view.completeConsequence === null ? null : { ...view.completeConsequence } };
+}
+
+/** A root admin's statement that a Season's schedule is complete, as it was written (#2644). */
+export function mapSeasonScheduleCompleteEntryToDto(entry: SeasonScheduleCompleteEntry): SetSeasonScheduleStateResponse {
+  return { scheduleState: entry.scheduleState, adminOverrideId: entry.adminOverrideId, consequence: { ...entry.consequence } };
 }
 
 /** One Season slot for the wire: the Structure tab's, an event's Slots tab's and a test slot create's. */
@@ -457,8 +471,8 @@ export function mapSyncProviderChangeToDto(change: SyncProviderChange): SyncProv
     strandedRankedContests: change.strandedRankedContests.map(({ id, name, rankedTopN }) => ({ contestId: id, name, rankedTopN })),
     strandedClutchCards: change.strandedClutchCards.map(({ id, name }) => ({ contestId: id, name })),
     remapOffered: change.remapOffered,
-    overrides: change.overrides.map(({ adminOverrideId, fact, where, sportEventName, outcome, newProviderValue }) => ({
-      adminOverrideId, fact, where: toAdminOverrideNamedWhereDto(where, sportEventName), outcome, newProviderValue,
+    overrides: change.overrides.map(({ adminOverrideId, fact, named, outcome, newProviderValue }) => ({
+      adminOverrideId, fact, where: toAdminOverrideNamedWhereDto(named), outcome, newProviderValue,
     })),
   };
 }

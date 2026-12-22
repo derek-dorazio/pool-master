@@ -4,7 +4,7 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
-import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
+import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listContestResults, listEvents, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
 import { SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
@@ -47,6 +47,18 @@ export async function addSyncedSeason(run: SeasonRun, urlSegment: string, provid
   const providerLeagueId = run.providerLeagueIds.get(providerLeagueCode);
   if (providerLeagueId === undefined) throw new Error(`No provider league ${providerLeagueCode}`);
   return addSeasonSyncedFrom(run, urlSegment, { id: providerLeagueId, code: providerLeagueCode }, year, { startsDaysAgo });
+}
+
+/**
+ * A root admin states the Season's schedule complete through the API (#2644), as for a league whose
+ * feed never says so: a cup over every slot of the Season crowns only once it is.
+ */
+export async function stateScheduleComplete(run: SeasonRun, league: Pick<SyncedLeague, 'id' | 'name' | 'seasonId'>): Promise<void> {
+  await must(setSportLeagueSeasonScheduleState({
+    client: run.admin,
+    path: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId },
+    body: { scheduleState: 'COMPLETE', note: 'The league published its whole schedule.' },
+  }), `State ${league.name}'s schedule complete`);
 }
 
 /** As `addSyncedSeason`, from any provider's league: the fake vendor's or one of a provider that takes loaded documents. */
