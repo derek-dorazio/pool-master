@@ -4374,3 +4374,23 @@ export const AdminOverrideCloseReasonOrder = explicitOrder<AdminOverrideCloseRea
   [AdminOverrideCloseReason.RELEASED_BY_ADMIN]: 2,
   [AdminOverrideCloseReason.SUPERSEDED_BY_ADMIN]: 3,
 });
+
+/**
+ * How removing an override brings the feed's value back (#3502): the one answer the read offers
+ * Remove with and the removal takes.
+ */
+export const AdminOverrideRemoval = {
+  /** A fill: its value is cleared, and the feed's next run writes whatever it states. */
+  CLEARS_VALUE: 'CLEARS_VALUE',
+  /** A correction on an event that can still be synced: the feed's sync of the event is queued, and writes the feed's value. */
+  SYNCS_FEED: 'SYNCS_FEED',
+  /** A correction on an event that can no longer be synced: the feed's value the correction held out is written now. */
+  WRITES_HELD_FEED_VALUE: 'WRITES_HELD_FEED_VALUE',
+} as const;
+export type AdminOverrideRemoval = (typeof AdminOverrideRemoval)[keyof typeof AdminOverrideRemoval];
+/** The order the values are declared in. */
+export const AdminOverrideRemovalOrder = explicitOrder<AdminOverrideRemoval>({
+  [AdminOverrideRemoval.CLEARS_VALUE]: 0,
+  [AdminOverrideRemoval.SYNCS_FEED]: 1,
+  [AdminOverrideRemoval.WRITES_HELD_FEED_VALUE]: 2,
+});

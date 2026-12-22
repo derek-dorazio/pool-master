@@ -2,7 +2,7 @@ import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideRemoval, squaresGameChoices, HomeAway, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, type ProviderLeagueWithProvider, SlotWindowStatus, Sport, SportEventStatus, type ProviderPlace, ProviderCode, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundMatchRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
 import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
@@ -491,7 +491,7 @@ describe('Provider game slate (#1728)', () => {
         await sync([untimed]);
 
         expect(before).toMatchObject({ fact: AdminOverrideFact.GAME_KICKOFF, kind: 'FILL', value: { fact: AdminOverrideFact.GAME_KICKOFF, kickoff: entered.toISOString(), precision: 'DATE_TIME' } });
-        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: true, feedValue: null, automaticResettle: null }]);
+        expect(before.actions).toEqual([{ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null }]);
         expect(response.statusCode).toBe(200);
         expect(response.json<AdminOverrideActionResponse>().consequence).toEqual(before.actions[0]);
         expect(cleared).toBeNull();

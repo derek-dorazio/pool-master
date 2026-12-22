@@ -203,6 +203,7 @@ export type {
   SportEventProviderSummary,
   SportEventAutoReleaseCandidate,
   LiveScoreTargetRead,
+  SportEventSyncState,
   SportEventReleaseFacts,
   ProviderNotifiedEvent,
   ProviderIdNotifiedEventQuery,

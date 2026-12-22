@@ -488,6 +488,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
   return {
     findById: one(),
     findLiveScoreTarget: one(),
+    findSyncState: one(),
     findFieldSyncTarget: one(),
     findByIds: many(),
     findLinks: many(),
