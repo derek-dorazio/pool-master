@@ -21,11 +21,11 @@ import { afterCommit, writesCommitOneByOne } from '../../core/unit-of-work';
 const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000];
 const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 /**
- * A claim lapses after this, so an email a stopped task held is sent by another. It must stay well
- * above `TRANSPORT_SEND_LIMIT_MS`, where a send is cut off (#3052): a send still in flight when its
- * claim lapses can go out twice, once from it and once from the next claim's try.
+ * A claim lapses after this, so an email a stopped task held is sent by another. It is five times
+ * `TRANSPORT_SEND_LIMIT_MS`, where a send is cut off (#3052), so a send is always cut off long
+ * before its claim lapses and never overlaps the next claim's try of the same email.
  */
-export const EMAIL_CLAIM_MS = 5 * 60_000;
+const EMAIL_CLAIM_MS = 5 * TRANSPORT_SEND_LIMIT_MS;
 /** A throttled email is tried again this soon, without counting the try. */
 const THROTTLED_DELAY_MS = 10_000;
 const TICK_MS = 15_000;

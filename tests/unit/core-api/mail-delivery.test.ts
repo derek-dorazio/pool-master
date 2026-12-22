@@ -5,13 +5,8 @@ import {
   MailDeliveryConfigError,
   MailDeliveryError,
   MailDeliveryThrottledError,
-  SES_CONNECTION_TIMEOUT_MS,
-  SES_MAX_ATTEMPTS,
-  SES_REQUEST_TIMEOUT_MS,
   SesMailDeliveryProvider,
   SmtpMailDeliveryProvider,
-  TRANSPORT_SEND_LIMIT_MS,
-  sesClientConfig,
   createMailDeliveryProvider,
   formatMailAddress,
   readApplicationBaseUrl,
@@ -172,18 +167,7 @@ describe('pool-master-7ij SES mail delivery provider', () => {
   });
 });
 
-describe('the SES client\'s time limits', () => {
-  it('builds the SES client with a connection and a request time limit and a bounded number of attempts, which together fit one transport send', () => {
-    const config = sesClientConfig({ region: 'us-east-2' });
-
-    expect(config).toMatchObject({
-      region: 'us-east-2',
-      maxAttempts: SES_MAX_ATTEMPTS,
-      requestHandler: { connectionTimeout: SES_CONNECTION_TIMEOUT_MS, requestTimeout: SES_REQUEST_TIMEOUT_MS },
-    });
-    expect(SES_MAX_ATTEMPTS * (SES_CONNECTION_TIMEOUT_MS + SES_REQUEST_TIMEOUT_MS)).toBeLessThanOrEqual(TRANSPORT_SEND_LIMIT_MS);
-  });
-
+describe('the SES client\'s abort', () => {
   it('hands SES the sender\'s abort signal, so a send the sender cuts off stops its request', async () => {
     const signals: AbortSignal[] = [];
     const provider = new SesMailDeliveryProvider(

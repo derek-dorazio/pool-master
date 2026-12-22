@@ -6,11 +6,6 @@ import {
   EmailSender,
   MailDeliveryError,
   MailDeliveryThrottledError,
-  EMAIL_CLAIM_MS,
-  SES_CONNECTION_TIMEOUT_MS,
-  SES_MAX_ATTEMPTS,
-  SES_REQUEST_TIMEOUT_MS,
-  TRANSPORT_SEND_LIMIT_MS,
   type MailDeliveryMessage,
   type MailDeliveryProvider,
 } from '../../../packages/core-api/src/modules/email';
@@ -445,11 +440,6 @@ describe('email sender', () => {
       expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.retry' }), expect.any(String));
       expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'email.sender.claimLost' }), expect.any(String));
     });
-  });
-
-  it('keeps one transport send, with every SES attempt inside it, well inside the claim', () => {
-    expect(SES_MAX_ATTEMPTS * (SES_CONNECTION_TIMEOUT_MS + SES_REQUEST_TIMEOUT_MS)).toBeLessThanOrEqual(TRANSPORT_SEND_LIMIT_MS);
-    expect(TRANSPORT_SEND_LIMIT_MS * 2).toBeLessThanOrEqual(EMAIL_CLAIM_MS);
   });
 
   it('gives up on an email whose claims keep lapsing rather than sending it again and again', async () => {

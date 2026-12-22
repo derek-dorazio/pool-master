@@ -50,17 +50,20 @@ export interface MailDeliveryResult {
 export const TRANSPORT_SEND_LIMIT_MS = 60_000;
 
 /**
- * The SES client's bounds (#3052): its own attempts, each with a connection and a request time
- * limit, together fit inside `TRANSPORT_SEND_LIMIT_MS` (the AWS SDK sets no time limit by
- * default). A send that hits one fails, and the sender's retry tries it again later.
+ * The transports' own time limits, from the send limit (#3052; the AWS SDK and nodemailer set none
+ * that short by default). A connection that does not open in a twelfth of it, or a request quiet
+ * for three quarters of it, fails the try, which the sender's retry tries again later. Only a
+ * near-hung call is cut off.
  */
-export const SES_MAX_ATTEMPTS = 3;
-export const SES_CONNECTION_TIMEOUT_MS = 5_000;
-export const SES_REQUEST_TIMEOUT_MS = 15_000;
+const TRANSPORT_CONNECTION_TIMEOUT_MS = TRANSPORT_SEND_LIMIT_MS / 12;
+const TRANSPORT_IDLE_TIMEOUT_MS = (TRANSPORT_SEND_LIMIT_MS * 3) / 4;
 
 export interface MailDeliveryProvider {
   readonly providerName: MailDeliveryProviderName;
-  /** Sends one email; `signal` aborts the send once the sender has cut it off. */
+  /**
+   * Sends one email; `signal` aborts the send once the sender has cut it off. SES stops its
+   * request on it; SMTP has no abort, so its send is bounded by its socket time limits instead.
+   */
   send(message: MailDeliveryMessage, signal: AbortSignal): Promise<MailDeliveryResult>;
 }
 
@@ -92,16 +95,21 @@ export interface SesClientLike {
   send(command: SendEmailCommand, options: { abortSignal: AbortSignal }): Promise<SendEmailCommandOutput>;
 }
 
-/** The SES client's settings: the account's region and keys, with the time limits above. */
-export function sesClientConfig(ses: SesMailDeliveryConfig): SESv2ClientConfig {
+/**
+ * The SES client's settings: the account's region and keys, with the time limits above, and one
+ * attempt. The SDK would retry its own timeout as transient, sending an email SES had accepted a
+ * second time inside one try; SESv2 SendEmail has no idempotency key, so the sender's retry, after
+ * a cut-off, is the only one (#3052).
+ */
+function sesClientConfig(ses: SesMailDeliveryConfig): SESv2ClientConfig {
   return {
     region: ses.region,
     endpoint: ses.endpoint,
     credentials: ses.accessKeyId && ses.secretAccessKey
       ? { accessKeyId: ses.accessKeyId, secretAccessKey: ses.secretAccessKey }
       : undefined,
-    maxAttempts: SES_MAX_ATTEMPTS,
-    requestHandler: { connectionTimeout: SES_CONNECTION_TIMEOUT_MS, requestTimeout: SES_REQUEST_TIMEOUT_MS },
+    maxAttempts: 1,
+    requestHandler: { connectionTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS, requestTimeout: TRANSPORT_IDLE_TIMEOUT_MS },
   };
 }
 
@@ -172,6 +180,10 @@ export class SmtpMailDeliveryProvider implements MailDeliveryProvider {
       auth: config.smtp.username && config.smtp.password
         ? { user: config.smtp.username, pass: config.smtp.password }
         : undefined,
+      // nodemailer takes no abort signal: these keep a send inside the sender's cut-off (#3052).
+      connectionTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS,
+      greetingTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS,
+      socketTimeout: TRANSPORT_IDLE_TIMEOUT_MS,
     });
   }
 
