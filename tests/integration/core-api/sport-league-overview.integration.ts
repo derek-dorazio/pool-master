@@ -5,7 +5,8 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { AutoReleaseCheckOutcome, ContestType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ReleaseCheckKey, SeasonSlotStatus, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
+import { SportLeagueOverviewListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueOverviewReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-overview-reader';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -19,6 +20,8 @@ import { sportPlay } from '../../support/sport-play';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { dateSyncedSlot, linkTestSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { makeSeasonCurrent } from '../../support/current-season';
+import { copyContestSetups } from '../../support/contest-setups';
+import { expectDefined } from '../../support/expect-defined';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -34,27 +37,28 @@ const NOW = new Date('2027-04-15T12:00:00.000Z');
  * mapping, its provider league and that league's provider, one read each (#3366). The day-only
  * slots near now come first, so the next start passes over one whose day has begun (#3097). The next
  * start reads each precision's earliest slot apart, one read each on the (precision, start) index,
- * so a day-only slot is judged by its local day, not its stored 00:00 UTC (#3537).
+ * so a day-only slot is judged by its local day, not its stored 00:00 UTC (#3537). The leagues
+ * whose roster and box score syncs run are one read each (#3478).
  */
-const STATEMENTS = 16;
+const STATEMENTS = 18;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (count: number) => new Date(NOW.getTime() + count * DAY_MS);
 
-async function golfSportId(): Promise<string> {
-  const sport = await getPrisma().sport.upsert({
-    where: { sport: Sport.GOLF },
-    create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
+async function sportId(sport: Sport): Promise<string> {
+  const row = await getPrisma().sport.upsert({
+    where: { sport },
+    create: { sport, ...sportRowKeys(sport) },
     update: {},
   });
-  return sport.id;
+  return row.id;
 }
 
-/** A golf league; `synced` maps it to BALLDONTLIE's PGA TOUR and selects that mapping. */
-async function sportLeague(name: string, { synced = false }: { synced?: boolean } = {}) {
+/** A golf league (a basketball one if `sport` says so); `synced` maps it to BALLDONTLIE's PGA TOUR (NBA) and selects that mapping. */
+async function sportLeague(name: string, { synced = false, sport = Sport.GOLF }: { synced?: boolean; sport?: typeof Sport.GOLF | typeof Sport.BASKETBALL } = {}) {
   const league = await getPrisma().sportLeague.create({
-    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(getPrisma())), ...sportPlay(Sport.GOLF), sportId: await golfSportId(), name: `${name} ${randomUUID().slice(0, 8)}` },
+    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(getPrisma())), ...sportPlay(sport), sportId: await sportId(sport), name: `${name} ${randomUUID().slice(0, 8)}` },
   });
-  if (synced) await syncLeagueTo(getPrisma(), league.id, 'pga');
+  if (synced) await syncLeagueTo(getPrisma(), league.id, sport === Sport.GOLF ? 'pga' : 'nba');
   return league;
 }
 
@@ -133,8 +137,13 @@ describe('PrismaSportLeagueOverviewReader', () => {
     const { result: facts, statements } = await recordStatements(() => new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW));
 
     expect(facts.leagues).toEqual(expect.arrayContaining([
-      { id: tour.id, sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 5, name: tour.name, syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true },
+      expect.objectContaining({ id: tour.id, sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 5, name: tour.name, syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true }),
     ]));
+    // Each sync kind's provider comes in the same read as the league (#3478).
+    const tourRow = facts.leagues.find((league) => league.id === tour.id);
+    const kinds = Object.values(ProviderSyncKind);
+    expect(tourRow?.syncProviders.map((each) => [each.syncKind, each.mapping.providerCode])).toEqual(expect.arrayContaining(kinds.map((kind) => [kind, ProviderCode.BALLDONTLIE])));
+    expect(tourRow?.syncProviders).toHaveLength(kinds.length);
     expect(facts.leaguesWithSyncRuns.has(tour.id)).toBe(true);
     expect(facts.leaguesWithSyncRuns.has(other.id)).toBe(false);
     expect(facts.failedSyncs.filter((sync) => sync.sportLeagueId === tour.id).sort((left, right) => left.syncKind.localeCompare(right.syncKind))).toEqual([
@@ -150,7 +159,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.currentSeasonSpans.get(tour.id)).toEqual({ start: currentSeason.startsAt, end: currentSeason.endsAt });
     expect(facts.currentSeasonSpans.has(other.id)).toBe(false);
     // The cancelled event is not the next start.
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(earliest.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: earliest.startDate, precision: StartPrecision.DATE_TIME });
     expect(statements).toHaveLength(STATEMENTS);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
   });
@@ -163,7 +172,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(next.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: next.startDate, precision: StartPrecision.DATE_TIME });
   });
 
   it('reads a league\'s next start from a slot the feed calls under way before its posted start, since it has not started (#3010)', async () => {
@@ -175,7 +184,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(feedEarly.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: feedEarly.startDate, precision: StartPrecision.DATE_TIME });
   });
 
   it("reads a New York league's next start as a timed slot at 02:00 UTC ahead of a slot whose start came as that day only, which is due at its local midnight, not its stored 00:00 UTC (#3537)", async () => {
@@ -189,7 +198,20 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(timed.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: timed.startDate, precision: StartPrecision.DATE_TIME });
+  });
+
+  it("reads a league's next start that came as a day only with its precision DATE, so its stored 00:00 UTC is never shown as a time (#3599)", async () => {
+    const prisma = getPrisma();
+    const tour = await sportLeague('Day Only Next Tour');
+    await prisma.sportLeague.update({ where: { id: tour.id }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T16:00:00Z') });
+    const dayOnlySlot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: dayOnly.id } }, select: { id: true } });
+    await dateSyncedSlot(prisma, dayOnlySlot.id, { startsAt: new Date('2027-04-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: days(6) });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: new Date('2027-04-20T00:00:00Z'), precision: StartPrecision.DATE });
   });
 
   it("reads a New York league's next start as the timed slot when it is due at the same moment as a slot whose start came as that day only, since the timed start names the time (#3537)", async () => {
@@ -204,7 +226,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(timed.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: timed.startDate, precision: StartPrecision.DATE_TIME });
   });
 
   it('reads a test slot by its event: one whose event starts in 5 days is next, one whose event is cancelled is not', async () => {
@@ -224,7 +246,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(upcomingTour.id)).toEqual(upcoming.startDate);
+    expect(facts.nextEventStarts.get(upcomingTour.id)).toEqual({ at: upcoming.startDate, precision: StartPrecision.DATE_TIME });
     expect(facts.nextEventStarts.has(cancelledTour.id)).toBe(false);
   });
 
@@ -239,6 +261,28 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.nextEventStarts.has(tour.id)).toBe(false);
   });
 
+  it('reads a league\'s roster sync as run when its mapping names a position code and its box score sync as run when it offers an active player-pick contest, and neither for a league with none (#3478)', async () => {
+    const prisma = getPrisma();
+    const runsBoth = await sportLeague('Runs Both League', { synced: true, sport: Sport.BASKETBALL });
+    const runsNeither = await sportLeague('Runs Neither League', { synced: true, sport: Sport.BASKETBALL });
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: runsBoth.id }, select: { id: true } });
+    const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: runsBoth.id, code: 'G', displayOrder: 1, isFieldEligible: true } });
+    await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: runsBoth.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mapping.id, providerCode: 'G' } });
+    // Both get the player-pick setups; the other's is retired, so its box score sync does not run.
+    for (const sportLeagueId of [runsBoth.id, runsNeither.id]) await copyContestSetups(prisma, { fromSportLeagueName: 'NBA', toSportLeagueId: sportLeagueId });
+    await prisma.contestConfigTemplate.updateMany({ where: { sportLeagueId: runsNeither.id, contestType: ContestType.CLUTCH_CARD }, data: { active: false } });
+    try {
+      const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+      expect(facts.leagues.find((league) => league.id === runsBoth.id)).toMatchObject({ syncsRoster: true, readsBoxScores: true });
+      expect(facts.leagues.find((league) => league.id === runsNeither.id)).toMatchObject({ syncsRoster: false, readsBoxScores: false });
+    } finally {
+      await prisma.sportLeaguePositionProviderMapping.deleteMany({ where: { sportLeagueId: runsBoth.id } });
+      await prisma.sportLeaguePosition.deleteMany({ where: { sportLeagueId: runsBoth.id } });
+      await prisma.contestConfigTemplate.deleteMany({ where: { sportLeagueId: { in: [runsBoth.id, runsNeither.id] } } });
+    }
+  });
+
   it('reads no league as synced and no failed sync when no run names a sport league', async () => {
     await sportLeague('Quiet Tour');
 
@@ -246,6 +290,19 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     expect(facts.leaguesWithSyncRuns.size).toBe(0);
     expect(facts.failedSyncs).toEqual([]);
+  });
+  it('reads the leagues in the platform\'s order: a placed league before unplaced ones, unplaced ones by name', async () => {
+    const later = await sportLeague('Order Late');
+    const earlier = await sportLeague('Order Early');
+    const placed = await sportLeague('Order Zed');
+    await getPrisma().sportLeague.update({ where: { id: placed.id }, data: { displayOrder: 1 } });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    // A place among its sport's leagues keeps a league from the cleanup: this test's goes.
+    await getPrisma().sportLeague.update({ where: { id: placed.id }, data: { displayOrder: null } });
+
+    const ours = [placed.id, earlier.id, later.id];
+    expect(facts.leagues.map((league) => league.id).filter((id) => ours.includes(id))).toEqual(ours);
   });
 });
 
@@ -315,5 +372,34 @@ describe('GET /api/v1/sport-leagues/overview', () => {
 
     expect(refused.statusCode).toBe(403);
     expect(answered.statusCode).toBe(200);
+  });
+
+  it('answers each sync with its own provider and not one provider for a league whose scores sync reads another provider than its other syncs (#3478)', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const tour = await sportLeague('Two Provider Tour', { synced: true });
+    const poolmaster = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.POOLMASTER }, select: { id: true } });
+    const code = `two-${randomUUID().slice(0, 8)}`;
+    const loaded = await prisma.providerLeague.create({
+      data: {
+        provider: { connect: { id: poolmaster.id } }, code, name: `Documents ${code}`, sport: { connect: { sport: Sport.GOLF } },
+        webhookEventSet: 'NONE', playoffSeeds: 'NOT_SENT', quietAfterMinutes: 240, typicalGameMinutes: 300, statCorrectionHours: 120,
+      },
+    });
+    const loadedMapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: tour.id, providerLeagueId: loaded.id }, select: { id: true } });
+    await prisma.sportLeagueSyncProvider.updateMany({ where: { sportLeagueId: tour.id, syncKind: ProviderSyncKind.SCORES }, data: { sportLeagueProviderMappingId: loadedMapping.id } });
+    try {
+      const response = await getApp().inject({ method: 'GET', url: '/api/v1/sport-leagues/overview', headers: rootAdmin.headers });
+
+      expect(response.statusCode).toBe(200);
+      const row = expectDefined(SportLeagueOverviewListResponseSchema.parse(response.json()).sportLeagues.find((league) => league.id === tour.id));
+      expect(row.syncProviders.find((each) => each.kind === ProviderSyncKind.SCORES)?.providerCode).toBe(ProviderCode.POOLMASTER);
+      expect(row.syncProviders.find((each) => each.kind === ProviderSyncKind.EVENTS)?.providerCode).toBe(ProviderCode.BALLDONTLIE);
+      expect(row.hasOneSyncProvider).toBe(false);
+    } finally {
+      await prisma.sportLeagueSyncProvider.deleteMany({ where: { sportLeagueId: tour.id } });
+      await prisma.sportLeagueProviderMapping.deleteMany({ where: { id: loadedMapping.id } });
+      await prisma.providerLeague.delete({ where: { id: loaded.id } });
+    }
   });
 });

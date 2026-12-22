@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
+  StartPrecision,
   AutoReleaseCheckOutcome,
   LeaguePhase,
   SeasonCompetitionStatus,
@@ -58,6 +59,7 @@ import {
 } from '@poolmaster/contract';
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
+import { STRANDED_CLUTCH_CARDS_NAMED } from '../domain/clutch-card';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { AdminOverrideNamedWhereDtoSchema } from './admin-overrides.dto';
@@ -200,10 +202,21 @@ const SyncProviderChangeRankedContestDtoSchema = z.object({
 }).describe('A ranked pick\'em contest not yet final that a provider change would leave waiting for a poll that never comes.');
 
 /** A Clutch Card not yet final that a change would leave with no player stats, ratings or tiers (#3536). */
-const StrandedClutchCardDtoSchema = z.object({
+const StrandedClutchCardDtoSchema = registerSchema('StrandedClutchCardDto', z.object({
   contestId: z.uuid().describe('The contest (ContestDto id).'),
   name: z.string().describe('Its name.'),
-}).describe('A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.');
+  sportLeagueId: z.uuid().describe('The sport league it is played in.'),
+  sportLeagueName: z.string().describe('That sport league\'s name.'),
+}).describe('A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.'));
+
+/**
+ * The Clutch Cards a change would strand (#3557), bounded: the preview of a sync change answers it,
+ * and so does each refusal of a change that would strand one, worked out by the same function.
+ */
+export const StrandedClutchCardsShape = {
+  strandedClutchCards: z.array(StrandedClutchCardDtoSchema).max(STRANDED_CLUTCH_CARDS_NAMED).describe(`The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first ${String(STRANDED_CLUTCH_CARDS_NAMED)} by name.`),
+  strandedClutchCardTotal: z.number().int().nonnegative().describe('How many such Clutch Cards there are in all, those listed included.'),
+};
 
 const SyncProviderChangeDtoSchema = z.object({
   state: z.enum(SyncProviderChangeState).describe('READY: the change can be taken; CHECKING: the re-map onto the new provider league is queued or running; BLOCKED: `blockers` hold it back.'),
@@ -214,7 +227,7 @@ const SyncProviderChangeDtoSchema = z.object({
   blockers: z.array(z.enum(SyncProviderChangeBlocker)).describe('What holds the change back, each with its fix as its display string; empty unless BLOCKED.'),
   openErrorFindings: z.number().int().nonnegative().describe('The league\'s open ERROR findings, which hold a switch back (OPEN_ERROR_FINDINGS).'),
   strandedRankedContests: z.array(SyncProviderChangeRankedContestDtoSchema).describe('The ranked pick\'em contests not yet final that the new provider league\'s poll cannot cover (blocker RANKED_POLL_TOO_SHORT), by name.'),
-  strandedClutchCards: z.array(StrandedClutchCardDtoSchema).describe('The Clutch Cards not yet final that would lose the player stats they need, the box scores provider sending none after the change (blocker CLUTCH_CARD_RUNNING), by name.'),
+  ...StrandedClutchCardsShape,
   remapOffered: z.boolean().describe('Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now.'),
   overrides: z.array(SyncProviderChangeOverrideDtoSchema).describe('The standing admin overrides of facts a switching sync writes; empty when nothing switches.'),
 }).describe('What a change of the provider some of a sport league\'s syncs read will do, worked out by the same function the change itself is refused by.');
@@ -288,6 +301,12 @@ export const SportLeagueIssueDtoSchema = z.discriminatedUnion('type', [
 ]).describe('One kind of thing on a sport league that needs a root admin, with a count and every item, each linking to its fix.');
 export type SportLeagueIssueDto = z.infer<typeof SportLeagueIssueDtoSchema>;
 
+const SportLeagueKindProviderDtoSchema = z.object({
+  kind: z.enum(ProviderSyncKind),
+  providerCode: z.enum(ProviderCode),
+  providerName: z.string().describe('The provider\'s name, so no reader looks it up by code.'),
+}).describe('One of a sport league\'s syncs and the provider it reads (#3478).');
+
 export const SportLeagueOverviewDtoSchema = z.object({
   id: z.uuid(),
   sport: z.enum(Sport),
@@ -296,6 +315,8 @@ export const SportLeagueOverviewDtoSchema = z.object({
   name: z.string(),
   providerCode: z.enum(ProviderCode).nullable().describe('The provider that syncs its events. Null when none does.'),
   providerName: z.string().nullable().describe('That provider\'s name, so no reader looks it up by id (#1999). Null when none syncs it.'),
+  syncProviders: z.array(SportLeagueKindProviderDtoSchema).describe('Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider").'),
+  hasOneSyncProvider: z.boolean().describe('True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them.'),
   isActive: z.boolean().describe('On: offered to customers and synced. Off: hidden and not synced.'),
   syncHealth: z.enum(SportLeagueSyncHealth).describe('From the latest run of each of its syncs (event list, field, live scores and results): OFF while it is off or no provider syncs it; ERROR when any of those runs failed (the SYNC issue names which); NOT_RUN_YET when no sync has run; OK otherwise. A run still under way counts as not failed.'),
   issues: z.array(SportLeagueIssueDtoSchema).describe('Only the types with something to do, always in the order FINDINGS, SYNC, RELEASE. A Game whose result is overdue is a GAME_OVERDUE finding, counted under FINDINGS. Empty when nothing needs attention.'),
@@ -305,6 +326,7 @@ export const SportLeagueOverviewDtoSchema = z.object({
     end: DateTimeSchema.describe('The end of its last event, or its start when it has no end.'),
   }).nullable().describe('The first to last event of its event year under way now; between seasons, of the next one to start; with no next one known, of the latest one. Cancelled events are left out. Null while it has no events.'),
   nextEventStartsAt: DateTimeSchema.nullable().describe('The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.'),
+  nextEventStartsAtPrecision: z.enum(StartPrecision).nullable().describe('How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day\'s 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.'),
   eventCount: z.number().int().min(0).describe('Its events, past and upcoming, cancelled ones included.'),
 }).describe('One sport league on the root admin\'s Sports page: what it is, how its syncs are doing, what needs attention, and when it plays. No contest counts.');
 export type SportLeagueOverviewDto = z.infer<typeof SportLeagueOverviewDtoSchema>;

@@ -1853,6 +1853,14 @@ export const ProviderSyncFindingKind = {
    */
   ROSTER_PLAYER_TEAMS_UNSTATED: 'ROSTER_PLAYER_TEAMS_UNSTATED',
   /**
+   * A roster lists a player on a team with no position (#2930): the feed sends none. The roster
+   * keeps a player only at a position the league maps, and a position is never guessed, so the
+   * player is left off the roster. WARNING, one per league and player. Subject: league, Provider
+   * and the player's feed id in providerValue, with the feed's name for them. It resolves on the
+   * first roster sync that gives the player a position, or no longer lists them.
+   */
+  ROSTER_PLAYER_POSITION_UNSTATED: 'ROSTER_PLAYER_POSITION_UNSTATED',
+  /**
    * A Season with no team rows whose teams no game the events sync read names (#2907): a team gets
    * its Season row only from a game of the Season, so the Season has no teams for its seats and
    * conference slots. Its slate names none yet (a series league before its playoffs) and the
@@ -2155,6 +2163,12 @@ export const ProviderSyncFindingAction = {
   /** Rate the league's players again (PLAYER_RATING_HISTORY_MISSING): queues its rating job. */
   RERUN_RATINGS: 'RERUN_RATINGS',
   /**
+   * Enter the kickoff of the finding's Game (#3497), the root admin's fill Upcoming starts offers
+   * (#3066): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest Game.
+   * The finding names the Game (`kickoffGame`) only while the Game can be filled.
+   */
+  ENTER_KICKOFF: 'ENTER_KICKOFF',
+  /**
    * Settle the finding's COMPLETED slot again (18.B, domain-model-concepts §4 *Not in the model*), for a result, a box score or the
    * slot itself changed after it completed: the confirm says how many contests it reaches (#3300), and the
    * Re-settle resolves the finding once every one is settled again.
@@ -2183,14 +2197,15 @@ export const ProviderSyncFindingActionOrder = explicitOrder<ProviderSyncFindingA
   [ProviderSyncFindingAction.WRITE_IDENTITY_MAPPINGS]: 2,
   [ProviderSyncFindingAction.COMPLETE_SLOT]: 3,
   [ProviderSyncFindingAction.RERUN_RATINGS]: 4,
-  [ProviderSyncFindingAction.RESETTLE]: 5,
-  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 6,
-  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 7,
-  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 8,
-  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 9,
-  [ProviderSyncFindingAction.RESOLVE]: 10,
-  [ProviderSyncFindingAction.WAIVE]: 11,
-  [ProviderSyncFindingAction.REOPEN]: 12,
+  [ProviderSyncFindingAction.ENTER_KICKOFF]: 5,
+  [ProviderSyncFindingAction.RESETTLE]: 6,
+  [ProviderSyncFindingAction.REMOVE_OVERRIDE]: 7,
+  [ProviderSyncFindingAction.KEEP_OVERRIDE]: 8,
+  [ProviderSyncFindingAction.PUT_VALUE_BACK]: 9,
+  [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]: 10,
+  [ProviderSyncFindingAction.RESOLVE]: 11,
+  [ProviderSyncFindingAction.WAIVE]: 12,
+  [ProviderSyncFindingAction.REOPEN]: 13,
 });
 
 /** How a sport event is released for contests, on the League page (#1865). */

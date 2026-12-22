@@ -4,11 +4,13 @@
  */
 import { expect } from '@jest/globals';
 import {
+  AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideLockScope,
   AdminOverrideSubject,
   BackgroundJobType,
+  ProviderCode,
   SeasonScheduleState,
   type AdminOverrideKey,
   type AdminOverrideScope,
@@ -20,7 +22,7 @@ import type { SeasonScheduleStateFacts, SeasonScheduleStateWrite } from '@poolma
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { SeasonScheduleStateService } from '../../../packages/core-api/src/modules/sport-catalog/season-schedule-state-service';
 import { testDomainEvents } from '../../support/domain-events';
-import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
+import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { standingOverrideOn } from '../../support/standing-overrides';
 
 const LEAGUE = 'league-1';
@@ -34,13 +36,14 @@ const SEASON_WHERE = { subject: AdminOverrideSubject.SEASON, sportLeagueId: LEAG
  * slots still to finish and `openCupCount` open all-slots cups; `standing` when a root admin's
  * entry already holds it. `league: false` makes the league unknown.
  */
-function build({ scheduleState = null, standing = false, league = true }: { scheduleState?: SeasonScheduleState | null; standing?: boolean; league?: boolean } = {}) {
+function build({ scheduleState = null, standing = false, league = true, kind = AdminOverrideKind.FILL }: { scheduleState?: SeasonScheduleState | null; standing?: boolean; league?: boolean; kind?: AdminOverrideKind } = {}) {
   let state = scheduleState;
   const written: Array<{ write: SeasonScheduleStateWrite; jobs: readonly BackgroundJobRequest[] }> = [];
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; note: string }> = [];
   // Each lock taken, and how many reads came before it: the entry reads under the Season's lock (#3501).
   const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
   let reads = 0;
+  let units = 0;
   const seasons = {
     findScheduleStateFacts: async (sportLeagueId: string, sportLeagueSeasonId: string): Promise<SeasonScheduleStateFacts | null> => {
       reads += 1;
@@ -51,10 +54,15 @@ function build({ scheduleState = null, standing = false, league = true }: { sche
     writeScheduleState: async (write: SeasonScheduleStateWrite, jobs: readonly BackgroundJobRequest[]) => { written.push({ write, jobs }); state = write.scheduleState; },
   };
   const overrides = {
-    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
     standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
       reads += 1;
-      return standing ? standingOverrideOn(subject.subjectId, { id: 'standing', fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_WHERE }) : null;
+      return standing ? standingOverrideOn(subject.subjectId, { id: 'standing', kind, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_WHERE }) : null;
+    },
+    // The feed's write reads the Season's standing overrides under its lock (#3501), in one call.
+    standingOverridesToWrite: async (scope: AdminOverrideScope): Promise<StandingAdminOverride[]> => {
+      locked.push({ scope, readsBefore: reads });
+      reads += 1;
+      return standing ? [standingOverrideOn(SEASON, { id: 'standing', kind, fact: AdminOverrideFact.SEASON_SCHEDULE_STATE, where: SEASON_WHERE })] : [];
     },
     open: async (opening: (typeof opened)[number]) => {
       opened.push({ subject: opening.subject, kind: opening.kind, note: opening.note });
@@ -66,11 +74,12 @@ function build({ scheduleState = null, standing = false, league = true }: { sche
     seasons,
     cups: { countOpenAllSlotsCupsOfSeason: async () => 2 },
     overrides,
-    entries: new AdminOverrideEntries({ overrides }),
+    entries: new AdminOverrideEntries({ overrides, scopeLocks: { lock: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); } } }),
+    unitOfWork: { run: (work) => { units += 1; return work(); } },
     domainEvents: testDomainEvents(),
     now: () => NOW,
-  }), viaAdmin());
-  return { service, written, opened, locked };
+  }), viaAdmin(), { fromFeed: viaJobHandler });
+  return { service, written, opened, locked, units: () => units };
 }
 
 describe('SeasonScheduleStateService.read', () => {
@@ -139,5 +148,57 @@ describe('SeasonScheduleStateService.writeByAdmin', () => {
     const { service } = build();
 
     await expect(service.writeByAdmin({ ...SEASON_WHERE, sportLeagueSeasonId: 'season-gone' }, null, ADMIN, NOW)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('SeasonScheduleStateService.fromFeed', () => {
+  const FEED: Extract<FactSource, { kind: 'FEED' }> = { kind: 'FEED', providerCode: ProviderCode.POOLMASTER };
+  const crowning = [[BackgroundJobType.CROWN_DUE_CUPS, { of: 'SEASON', sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, 'CROWN_DUE_CUPS:SEASON:season-1']];
+  const writes = (written: ReturnType<typeof build>['written']) =>
+    written.map(({ write, jobs }) => [write.scheduleState, write.enterableFacts.source.kind, write.enterableFacts.overrideEffects, jobs.map((job) => [job.type, job.payload, job.dedupeKey])]);
+
+  it('writes the feed\'s COMPLETE where no override stands, in one unit of work under the Season\'s lock, queueing the crowning run', async () => {
+    const { service, written, locked, units } = build();
+
+    await expect(service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, SeasonScheduleState.COMPLETE, FEED))
+      .resolves.toEqual({ from: null, to: SeasonScheduleState.COMPLETE, override: null });
+
+    expect(writes(written)).toEqual([[SeasonScheduleState.COMPLETE, 'FEED', [], crowning]]);
+    expect([locked, units()]).toEqual([[{ scope: { kind: AdminOverrideLockScope.SEASON, sportLeagueSeasonId: SEASON }, readsBefore: 0 }], 1]);
+  });
+
+  it('writes nothing, takes no lock and opens no unit when the feed does not say, and writes nothing when it states the value stored', async () => {
+    const silent = build();
+    const same = build({ scheduleState: SeasonScheduleState.INCOMPLETE });
+
+    await expect(silent.service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, null, FEED)).resolves.toBeNull();
+    await expect(same.service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, SeasonScheduleState.INCOMPLETE, FEED)).resolves.toEqual({ from: SeasonScheduleState.INCOMPLETE, to: SeasonScheduleState.INCOMPLETE, override: null });
+
+    expect([silent.written, silent.locked, silent.units(), same.written]).toEqual([[], [], 0, []]);
+  });
+
+  it('closes a root admin\'s COMPLETE as stated when the feed agrees, writing no value and queueing nothing', async () => {
+    const { service, written } = build({ scheduleState: SeasonScheduleState.COMPLETE, standing: true });
+
+    const fed = await service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, SeasonScheduleState.COMPLETE, FEED);
+
+    expect(fed).toMatchObject({ from: SeasonScheduleState.COMPLETE, to: SeasonScheduleState.COMPLETE, override: { id: 'standing', outcome: { decision: 'CLOSE_ENTRY_AGREED', flag: null } } });
+    expect(writes(written)).toEqual([[SeasonScheduleState.COMPLETE, 'FEED', [{ overrideId: 'standing', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: null }], []]]);
+  });
+
+  it('replaces a root admin\'s COMPLETE with the feed\'s INCOMPLETE, closing the fill with the value it held and flagging it, and queues no crowning run for a schedule no longer complete', async () => {
+    const { service, written } = build({ scheduleState: SeasonScheduleState.COMPLETE, standing: true });
+
+    const fed = await service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: SEASON }, SeasonScheduleState.INCOMPLETE, FEED);
+
+    expect(fed).toMatchObject({ from: SeasonScheduleState.COMPLETE, to: SeasonScheduleState.INCOMPLETE, override: { id: 'standing', outcome: { decision: 'CLOSE_ENTRY_AND_WRITE', flag: 'FILL_REPLACED' } } });
+    expect(writes(written)).toEqual([[SeasonScheduleState.INCOMPLETE, 'FEED', [{ overrideId: 'standing', effect: 'CLOSE', reason: AdminOverrideCloseReason.FEED_STATED, closedValue: SeasonScheduleState.COMPLETE }], []]]);
+  });
+
+  it('refuses a Season that is gone with 404 SPORT_LEAGUE_SEASON_NOT_FOUND, writing nothing', async () => {
+    const { service, written } = build();
+
+    await expect(service.fromFeed({ sportLeagueId: LEAGUE, sportLeagueSeasonId: 'season-gone' }, SeasonScheduleState.COMPLETE, FEED)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 });
+    expect(written).toEqual([]);
   });
 });

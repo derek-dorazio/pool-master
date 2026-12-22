@@ -55,23 +55,20 @@ const cupView: CupView = {
 describe('cup handlers', () => {
   const service = {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
-    listChampionshipYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: eagles, points: 12, contests: [] })),
     getProjection: jest.fn((..._args: unknown[]) => Promise.resolve<CupProjectionView>({ cup: cupView.cup, contests: [], standings: [] })),
   } satisfies Partial<CupService>;
   const handlers = createCupHandlers(stubInstance(CupService, service));
   const cupParams = { id: 'league-1', cupId: 'cup-1' };
 
-  it('lists a season\'s cups and the seasons that have any', async () => {
+  it('lists a season\'s cups', async () => {
     const cups = await callHandler(handlers.listCups, stubRequest({ params: { id: 'league-1' }, query: { championshipYear: 2026 } }));
-    const seasons = await callHandler(handlers.listCupSeasons, stubRequest({ params: { id: 'league-1' } }));
 
     expect(cups.body).toMatchObject({ cups: [{
       id: 'cup-1', name: '2026 PGA Tour Season Cup', nameKind: CupName.SEASON, isShown: true,
       expectedCrowningAt: '2026-08-30T23:00:00.000Z', expectedCrowningEvent: { name: 'Tour Championship', weekName: null },
     }] });
     expect(service.listSeasonCups).toHaveBeenCalledWith('league-1', 2026);
-    expect(seasons.body).toEqual({ championshipYears: [2026, 2025] });
   });
 
   it('answers a squad\'s points by cup id and a projection with each', async () => {
@@ -245,7 +242,7 @@ describe('sport league handlers', () => {
       state: SyncProviderChangeState.BLOCKED, syncKinds: [ProviderSyncKind.EVENTS], switching: [ProviderSyncKind.EVENTS], covered: [ProviderSyncKind.EVENTS], uncovered: [],
       blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0, providersLeft: [], remapOffered: false,
       strandedRankedContests: [{ id: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      strandedClutchCards: [],
+      strandedClutchCards: { contests: [], total: 0 },
       overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, named: { subject: AdminOverrideSubject.GAME, sportEventId: 'e1', gameId: 'g1', sportEventName: { name: 'Opening Night', weekName: null } }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
     })),
   } satisfies Partial<SportLeagueService>;
@@ -253,7 +250,7 @@ describe('sport league handlers', () => {
     findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) },
     reader: {
       readFacts: async () => ({
-        leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', isActive: true }],
+        leagues: [{ id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', syncProviderCode: ProviderCode.BALLDONTLIE, syncProviderName: 'BALLDONTLIE', syncProviders: [], syncsRoster: false, readsBoxScores: false, isActive: true }],
         leaguesWithSyncRuns: new Set(),
         failedSyncs: [],
         heldEvents: [],
@@ -331,7 +328,7 @@ describe('sport league handlers', () => {
     expect(listed.body).toEqual({
       sportLeagues: [{
         id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', isActive: true,
-        syncHealth: 'NOT_RUN_YET', issues: [], issueCount: 0, season: null, nextEventStartsAt: null, eventCount: 2,
+        syncHealth: 'NOT_RUN_YET', syncProviders: [], hasOneSyncProvider: false, issues: [], issueCount: 0, season: null, nextEventStartsAt: null, nextEventStartsAtPrecision: null, eventCount: 2,
       }],
     });
   });
@@ -393,6 +390,7 @@ describe('sport league handlers', () => {
       state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT],
       strandedRankedContests: [{ contestId: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
       strandedClutchCards: [],
+      strandedClutchCardTotal: 0,
       overrides: [{ adminOverrideId: 'ov-1', where: { subject: AdminOverrideSubject.GAME, sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, gameId: 'g1' }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
       remapOffered: false,
     });

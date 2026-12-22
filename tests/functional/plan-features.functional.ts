@@ -5,9 +5,7 @@ import {
   getSquadHistory,
   getSquadRecurringContests,
   getSquadYear,
-  listChampionshipYears,
   listContestResults,
-  listCupSeasons,
   listCups,
   listLeagueSquads,
   listPerpetualTrophies,
@@ -71,10 +69,8 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       body: { cupName: 'Gate Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible },
     });
     const views = async (as = client) => ({
-      championshipYears: outcome(await listChampionshipYears({ throwOnError: false, client: as, path })),
       championship: outcome(await getChampionship({ throwOnError: false, client: as, path: { id: league.id, year: YEAR } })),
       lastYearsChampionship: outcome(await getChampionship({ throwOnError: false, client: as, path: { id: league.id, year: YEAR - 1 } })),
-      cupSeasons: outcome(await listCupSeasons({ throwOnError: false, client: as, path })),
       cups: outcome(await listCups({ throwOnError: false, client: as, path, query: { championshipYear: YEAR } })),
       lastYearsCups: outcome(await listCups({ throwOnError: false, client: as, path, query: { championshipYear: YEAR - 1 } })),
       // A squad's points in a cup take the cup's gates: CUP_STANDINGS, then PAST_YEARS for a cup of
@@ -92,10 +88,8 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     // --- Free: only contest results ----------------------------------------------------------
     await moveTo(LeaguePlan.FREE);
     expect(await views()).toEqual({
-      championshipYears: locked(PlanFeature.CHAMPIONSHIP),
       championship: locked(PlanFeature.CHAMPIONSHIP),
       lastYearsChampionship: locked(PlanFeature.CHAMPIONSHIP),
-      cupSeasons: locked(PlanFeature.CUP_STANDINGS),
       cups: locked(PlanFeature.CUP_STANDINGS),
       lastYearsCups: locked(PlanFeature.CUP_STANDINGS),
       squadPoints: locked(PlanFeature.CUP_STANDINGS),
@@ -121,10 +115,8 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     // --- Pro: championships, cups, trophies and past years; not All years or the record book --
     await moveTo(LeaguePlan.PRO);
     expect(await views()).toEqual({
-      championshipYears: { status: 200 },
       championship: { status: 200 },
       lastYearsChampionship: { status: 200 },
-      cupSeasons: { status: 200 },
       cups: { status: 200 },
       lastYearsCups: { status: 200 },
       squadPoints: { status: 404 },

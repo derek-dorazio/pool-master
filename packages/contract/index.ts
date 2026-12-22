@@ -12,6 +12,7 @@ export * from './enums';
 export * from './enum-order';
 export * from './scoring-family';
 export * from './api-error-codes';
+export * from './api-error-details';
 export * from './event-name';
 export * from './event-page-address';
 export * from './brand';

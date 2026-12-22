@@ -184,7 +184,7 @@ describe('ingestion provider and run handlers', () => {
     const handlers = handlersOver(service(), providerSettings(), documents);
     const eventless = { ...eventsDocumentWire(), events: undefined };
 
-    await expect(callHandler(handlers.loadProviderDocument, stubRequest({ body: { ...eventless, shapeVersion: 3 }, authUser: authUser() })))
+    await expect(callHandler(handlers.loadProviderDocument, stubRequest({ body: { ...eventless, shapeVersion: 2 }, authUser: authUser() })))
       .rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SHAPE_VERSION' });
     const unfit = await callHandler(handlers.loadProviderDocument, stubRequest({ body: eventless, authUser: authUser() }));
 

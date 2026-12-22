@@ -20,6 +20,7 @@ import { cleanupTestData, ensureSeasonCupDefinition, getAppPrisma, getPrisma, se
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
 import { writeSquadFinishes } from '../../support/settled-standings';
+import { rowLocksOver } from '../../support/lock-code';
 
 const YEAR = 2026;
 
@@ -64,7 +65,7 @@ async function postgresWorld(): Promise<CupsWorld> {
   const { leagueId, commissionerId } = await seedLeague('Cup Contract');
   const { leagueId: otherLeagueId } = await seedLeague('Cup Contract Other');
   return {
-    cups: new PrismaCupRepository(getAppPrisma()),
+    cups: new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     sportLeagueId: sportLeague.id,
     leagueId,
     otherLeagueId,
@@ -326,8 +327,8 @@ describeRepositoryContract<CupsWorld>(
         await w.contest({ startDate: '2026-04-09T12:00:00.000Z' });
         const cup = await w.cups.ensure(key(w));
         const other = await w.cups.ensure(key(w, YEAR, w.otherLeagueId));
-        expect((await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] }))?.status).toBe('CROWNED');
-        expect(await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] })).toBeNull();
+        expect((await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] }))).toMatchObject({ status: 'crowned', cup: { status: 'CROWNED' } });
+        expect(await w.cups.crown(cup.id, { crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, standings: [] })).toEqual({ status: 'notCrowned' });
         expect((await w.cups.findById(other.id))?.status).toBe('OPEN');
       });
     });

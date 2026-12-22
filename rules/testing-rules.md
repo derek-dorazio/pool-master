@@ -582,7 +582,7 @@ each test type says how to write it.
 | Web unit | Component, hook or utility test (§5) | Local UI logic and component behaviour | What the API answers | adds or changes UI logic | every push |
 | Web integration | Page test with MSW (§5) | A page's loading, empty and error states, forms and mutations against the generated client's real shapes | Whether the API really answers that | adds or changes a page or a flow on it | every push |
 | Browser | Journey (§6 *Browser E2E Tests*) | A real user completes a use case through the built app and the real API | Every branch or state of a screen | adds or changes a user journey | pre-merge, local stack with a throwaway DB |
-| Browser | Screen-matches-API row (`clients/poolmaster/e2e/screen-matches-api.e2e.ts`; §6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, adds an action control (it carries `data-action` and its rule in `e2e/helpers/screen-actions.ts`), or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
+| Browser | Screen-matches-API row (`clients/poolmaster/e2e/screen-matches-api.moves-world.e2e.ts`; §6 *Browser E2E Tests*) | For each contest type and state, a member's and a commissioner's pages show no error card, raw key or failed request, and offer exactly the actions the API allows | The rules behind those actions (unit, route) | adds a contest type or state, adds an action control (it carries `data-action` and its rule in `e2e/helpers/screen-actions.ts`), or changes which actions a page offers | pre-merge, local stack with a throwaway DB |
 | Browser | `@smoke` deploy gate (§6 *Browser E2E Tests*) | The deployed stack boots and a root admin can sign in | Any product behaviour; it writes no data | changes deployment, boot or sign-in | after a QA deploy |
 | Any | Failing-first defect test (§3 *Defect Verification Protocol*) | The defect fails on the old code and passes on the fix, in the row where the defect lived | Anything beyond the defect | fixes a defect | with that row |
 
@@ -1152,7 +1152,7 @@ that, and it caught nothing. Two kinds of browser test earn their place:
   contest type or state is a new row, not a new test. Defects this catches: League Home's live
   tile calling the wrong standings route for pick'em, survivor and squares; "Add entry" offered
   at the entry limit; a Sweepstakes saying "Make your picks" with nothing to pick. The spec is
-  `clients/poolmaster/e2e/screen-matches-api.e2e.ts`. Its rows come from the contract
+  `clients/poolmaster/e2e/screen-matches-api.moves-world.e2e.ts`. Its rows come from the contract
   (`ContestDto`'s contest types and statuses), and every control that acts on a contest carries
   `data-action` naming the action, so the spec compares the set a screen offers with the set the
   API allows. A new action control gets a `data-action` and its rule in
@@ -1162,6 +1162,18 @@ that, and it caught nothing. Two kinds of browser test earn their place:
 **Data strategy:**
 - E2E tests must create their own data through real UI flows whenever possible (register → create league → invite → etc.).
 - A screen-matches-API spec is not testing the setup flow, so it seeds its rows (a contest of each type in each state) through the API or the test-data loader in `beforeAll`, never the UI.
+
+**Two phases over the loaded world** (#3587). The local stack's browser suite plays on one loaded
+world: the test data files the CI job loads through the admin API. Phase one is every spec that
+only adds its own rows to the loaded events (leagues, contests, entries, members); it runs in
+parallel. Phase two is every spec that moves a loaded event or Game forward (starts, finishes or
+corrects it). Its file name ends `.moves-world.e2e.ts`, which puts it in the `moves-world`
+Playwright project: it runs after phase one and only when phase one passes, on one worker, in file
+order. There is no third phase. A phase-two spec only moves time forward, uses only contests and
+entries it made itself (never a phase-one spec's leftovers), and states the world it needs at its
+start: finding it already moved, it fails and says to load the test data again. It never skips
+and never puts data back itself. The browser job is not sharded, so a project dependency orders
+the phases; a sharded job would run phase two as a second invocation after the first passes.
 - Do not hardcode seed data IDs (e.g., `00000000-0000-0000-0000-000000000001`). If a test needs pre-existing data, create it through the UI or API in a `beforeAll` hook.
 **Selector rules:**
 - Prefer stable machine selectors (`data-testid`, stable `id`) over human-readable copy.

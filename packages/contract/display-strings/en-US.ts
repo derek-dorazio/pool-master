@@ -520,6 +520,7 @@ export const enUS = {
       EVENT_NAME_MISSING: 'Event has no name to take',
       ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
       ROSTER_PLAYER_TEAMS_UNSTATED: 'Roster player\'s team not stated',
+      ROSTER_PLAYER_POSITION_UNSTATED: 'Roster player\'s position not stated',
       SEASON_TEAMS_UNSOURCED: 'Season teams not in any game read',
       START_TIME_MISSING: 'Slot has no start time',
       GAME_KICKOFF_MISSING: 'Game has no start time',
@@ -577,6 +578,7 @@ export const enUS = {
       WRITE_IDENTITY_MAPPINGS: 'Map the league\'s definitions',
       COMPLETE_SLOT: 'Complete slot',
       RERUN_RATINGS: 'Re-run ratings',
+      ENTER_KICKOFF: 'Enter kickoff',
       RESETTLE: 'Re-settle',
       REMOVE_OVERRIDE: 'Remove my override',
       KEEP_OVERRIDE: 'Keep mine',
@@ -1603,6 +1605,7 @@ export const enUS = {
     MATCH_SIDES_NOT_SET: 'This match does not have both sides yet.',
     MATCH_SPREAD_LOCKED: 'This match already has picks, so its spread can no longer change.',
     MATCH_SPREAD_REQUIRED: 'This match has been released, so its spread can be changed but not cleared.',
+    OUTBOUND_CALL_IN_UNIT_OF_WORK: 'Something went wrong. Please try again.',
     PARTICIPANT_FEED_ID_REQUIRED: 'This league’s participants come from its feed. Give the feed’s id for them, or make a test participant.',
     PARTICIPANT_FEED_ID_TAKEN: 'Another participant of this league already has that feed id.',
     PARTICIPANT_IN_USE: 'This participant is in use, so it cannot be deleted.',
@@ -1813,6 +1816,7 @@ export const enUS = {
     USER_NOT_FOUND: 'User not found.',
     USER_READ_FORBIDDEN: 'You may only read your own account.',
     USER_WRITE_FORBIDDEN: 'You may only change your own account.',
+    WRITE_OUTSIDE_UNIT_OF_WORK: 'Something went wrong. Please try again.',
   },
   /**
    * A screen's own wording of an error code, by code then context: the screen passes its

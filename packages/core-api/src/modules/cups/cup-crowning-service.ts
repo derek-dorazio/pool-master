@@ -12,7 +12,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { CupRepository } from '@poolmaster/shared/db';
+import type { CupCrownResult, CupRepository } from '@poolmaster/shared/db';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type Cup } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -116,18 +116,31 @@ export class CupCrowningService {
     return { changedCount: crowned.length };
   }
 
-  /** Crowns the cup when it is due; false while it is not, or when another run crowned it first. */
+  /**
+   * Crowns the cup when it is due; false while it is not, or when another run crowned it first.
+   * Standings that name a team a delete took meanwhile (#3592) are worked out once more without it;
+   * if a second delete beats that pass too, nothing is crowned and the cup's next run crowns it.
+   */
   private async crownIfDue(cup: Cup): Promise<boolean> {
+    const first = await this.crownOnce(cup);
+    return first === 'standingsOutOfDate' ? (await this.crownOnce(cup)) === 'crowned' : first === 'crowned';
+  }
+
+  /** One pass: the cup's standings worked out, then crowned on them. */
+  private async crownOnce(cup: Cup): Promise<'crowned' | 'notDue' | CupCrownResult['status']> {
     const crowning = await this.deps.standings.crowningOf(cup);
     if (crowning === null) {
       this.deps.logger?.debug({ action: 'cup.crown.notDue', data: { cupId: cup.id } }, 'Cup not due to crown');
-      return false;
+      return 'notDue';
     }
-    const crowned = await this.deps.cups.crown(cup.id, { crownedAt: this.now(), ...crowning });
-    if (crowned === null) return false;
+    const result = await this.deps.cups.crown(cup.id, { crownedAt: this.now(), ...crowning });
+    if (result.status === 'standingsOutOfDate') {
+      this.deps.logger?.info({ action: 'cup.crown.standingsOutOfDate', data: { cupId: cup.id } }, 'A team the cup\'s standings name was deleted');
+    }
+    if (result.status !== 'crowned') return result.status;
     await this.deps.findings.resolveOfCup({ kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, cupId: cup.id });
     this.deps.logger?.info({ action: 'cup.crown', data: { leagueId: cup.leagueId, cupId: cup.id, squadCount: crowning.standings.length } }, 'Crowned a cup');
-    return true;
+    return 'crowned';
   }
 
   /**
