@@ -188,6 +188,17 @@ describe('RowLocks', () => {
     await expect(probes.league.update(ended)).resolves.toHaveLength(1);
   });
 
+  it('squadForSeats and squadForDelete answer the team\'s status their lock read, and null for an id no team has', async () => {
+    const rows = await paidLeague();
+
+    await getAppPrisma().$transaction(async () => {
+      await expect(locks().squadForSeats(rows.squadId)).resolves.toBe('ACTIVE');
+      await expect(locks().squadForDelete(rows.squadId)).resolves.toBe('ACTIVE');
+      await expect(locks().squadForSeats(randomUUID())).resolves.toBeNull();
+      await expect(locks().squadForDelete(randomUUID())).resolves.toBeNull();
+    });
+  });
+
   it('sportLeague and participant answer false, locking nothing, for an id no row has', async () => {
     await getAppPrisma().$transaction(async () => {
       await expect(locks().sportLeague(randomUUID())).resolves.toBe(false);
