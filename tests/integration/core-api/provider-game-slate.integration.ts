@@ -1143,6 +1143,28 @@ describe('Provider game slate (#1728)', () => {
       expect(await fieldOf(event.id)).toEqual([1, 2, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
 
+    it('keeps an unseated team\'s field row a root admin\'s override holds when the seats drop it, with the override and a feed-disagrees warning naming it, while a free unseated row goes (#3499)', async () => {
+      const prisma = getPrisma();
+      const { event, semifinal, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3]), new Set([1, 2, 3]));
+      const { seats } = integrationSportEventServices();
+      const rowOf = async (seed: number) => (await prisma.sportEventParticipant.findFirstOrThrow({ where: { sportEventId: event.id, participantId: participantOf.get(seed) ?? '' }, select: { id: true } })).id;
+      const [heldRow, freeRow] = [await rowOf(3), await rowOf(2)];
+      const admin = await createTestUser({ isRootAdmin: true });
+      const override = await new PrismaAdminOverrideRepository(getAppPrisma()).open({
+        subject: { fact: AdminOverrideFact.FIELD_ROW_SEED, subjectId: heldRow }, kind: 'FILL', enteredByUserId: admin.user.id, enteredAt: new Date(), note: 'The league published the seed.',
+      });
+      const slot = await seats.seasonSlotSeats(semifinal.id);
+      const seatOf = (seed: number) => slot.seats.find((each) => each.seed === seed)?.id ?? '';
+
+      await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [{ seatId: seatOf(2), participantId: null, seedGroupId: null }, { seatId: seatOf(3), participantId: null, seedGroupId: null }], 'root-admin'));
+
+      expect(await fieldOf(event.id)).toEqual([1, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+      await expect(prisma.sportEventParticipant.count({ where: { id: freeRow } })).resolves.toBe(0);
+      await expect(prisma.adminOverride.findUniqueOrThrow({ where: { id: override.id }, select: { status: true, sportEventParticipantId: true } })).resolves.toEqual({ status: 'OPEN', sportEventParticipantId: heldRow });
+      await expect(prisma.providerSyncFinding.findMany({ where: { adminOverrideId: override.id }, select: { kind: true, severity: true, status: true, sportEventId: true, providerId: true } }))
+        .resolves.toEqual([{ kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, severity: ProviderSyncFindingSeverity.WARNING, status: ProviderSyncFindingStatus.OPEN, sportEventId: event.id, providerId: null }]);
+    });
+
     it('gives a draft its seated teams on its field sync when its seats were set before it had a field, then loads their bracket', async () => {
       const { event, externalId, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3, 4]), new Set());
       const { providerGames } = integrationSportEventServices();

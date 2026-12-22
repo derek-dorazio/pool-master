@@ -9386,6 +9386,37 @@ export const zSportDto = z.object({
 });
 
 /**
+ * A sport league's setup checks (#3303).
+ */
+export const zSportLeagueSetupCheckListResponse = z.object({
+    checks: z.array(z.object({
+        key: z.enum([
+            'SWITCHED_ON',
+            'SYNC_PROVIDERS',
+            'SEASON_KNOWN',
+            'SLOTS_MATCHED',
+            'SLOTS_DATED',
+            'NEXT_SEASON'
+        ]),
+        state: z.enum([
+            'PASSED',
+            'FAILING',
+            'NOT_CHECKED'
+        ]),
+        action: z.enum([
+            'SWITCH_ON',
+            'CHOOSE_SYNC_PROVIDER',
+            'ADD_SEASON',
+            'SET_SLOT_DATES',
+            'OPEN_FINDING'
+        ]).nullable(),
+        actionTargetId: z.uuid().nullable(),
+        findingId: z.uuid().nullable(),
+        failingCount: z.int().gte(0).lte(9007199254740991)
+    }))
+});
+
+/**
  * The sports.
  */
 export const zSportListResponse = z.object({
@@ -23802,6 +23833,11 @@ export const zChangeProviderSyncFindingStatusRequest = z.object({
         'WAIVE',
         'REOPEN'
     ]),
+    seenStatus: z.enum([
+        'OPEN',
+        'RESOLVED',
+        'WAIVED'
+    ]),
     waiveNote: z.string().max(2000).optional()
 });
 
@@ -32942,6 +32978,11 @@ export const zUpcomingStartsResponse = z.object({
                 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
                 'SWEEPSTAKES_CANNOT_DRAW',
                 'CONTEST_NOT_LIVE_AT_SETTLE'
+            ]),
+            status: z.enum([
+                'OPEN',
+                'RESOLVED',
+                'WAIVED'
             ])
         })),
         games: z.array(z.object({
@@ -33057,6 +33098,11 @@ export const zUpcomingStartsResponse = z.object({
                     'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
                     'SWEEPSTAKES_CANNOT_DRAW',
                     'CONTEST_NOT_LIVE_AT_SETTLE'
+                ]),
+                status: z.enum([
+                    'OPEN',
+                    'RESOLVED',
+                    'WAIVED'
                 ])
             }))
         }))
