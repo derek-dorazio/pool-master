@@ -3,6 +3,7 @@ import {
   AdminOverrideFact,
   AdminOverrideSubject,
   adminOverrideKeyOf,
+  eventLocationOf,
   adminOverrideSubjectKeyOf,
 } from '@poolmaster/shared/domain';
 
@@ -26,5 +27,15 @@ describe('an admin override\'s key and location', () => {
       [AdminOverrideFact.FIELD_ROW_STATUS]: [AdminOverrideSubject.FIELD_ROW, 'sportEventParticipantId'],
       [AdminOverrideFact.SEASON_SCHEDULE_STATE]: [AdminOverrideSubject.SEASON, 'sportLeagueSeasonId'],
     });
+  });
+});
+
+describe('eventLocationOf', () => {
+  it('answers the location itself for a subject in an event, and null for a Season, which is in none', () => {
+    const side = { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: 'event-1', gameId: 'game-1', sideNumber: 1 } as const;
+    const fieldRow = { subject: AdminOverrideSubject.FIELD_ROW, sportEventId: 'event-1', sportEventParticipantId: 'row-1' } as const;
+    const season = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } as const;
+
+    expect([eventLocationOf(side), eventLocationOf(fieldRow), eventLocationOf(season)]).toEqual([side, fieldRow, null]);
   });
 });
