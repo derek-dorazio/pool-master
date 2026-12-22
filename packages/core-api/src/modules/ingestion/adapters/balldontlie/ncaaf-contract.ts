@@ -36,6 +36,25 @@ export const ncaafTeamListSchema = z.object({
   data: z.array(ncaafTeamSchema),
 });
 
+/**
+ * `NCAAFPlayer` from `/ncaaf/v1/players/active` (#2930): an active player with their team and the
+ * position code a roster row's position is mapped from (`position_abbreviation`: QB, RB, WR …;
+ * `position` is the position's full name). The document says the code may be null; such a player
+ * has no position to be picked at.
+ */
+const ncaafPlayerSchema = z.object({
+  id: z.number().int().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  position_abbreviation: z.string().nullable().optional(),
+  team: ncaafTeamSchema.optional(),
+});
+
+export const ncaafPlayerListSchema = z.object({
+  data: z.array(ncaafPlayerSchema),
+  meta: balldontliePaginationSchema.optional(),
+});
+
 /** `NCAAFGame` from `/ncaaf/v1/games`. */
 export const ncaafGameSchema = z.object({
   id: z.number().int().optional(),
