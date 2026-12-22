@@ -42,21 +42,21 @@ const STATEMENTS = 17;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const days = (count: number) => new Date(NOW.getTime() + count * DAY_MS);
 
-async function golfSportId(): Promise<string> {
-  const sport = await getPrisma().sport.upsert({
-    where: { sport: Sport.GOLF },
-    create: { sport: Sport.GOLF, ...sportRowKeys(Sport.GOLF) },
+async function sportId(sport: Sport): Promise<string> {
+  const row = await getPrisma().sport.upsert({
+    where: { sport },
+    create: { sport, ...sportRowKeys(sport) },
     update: {},
   });
-  return sport.id;
+  return row.id;
 }
 
-/** A golf league; `synced` maps it to BALLDONTLIE's PGA TOUR and selects that mapping. */
-async function sportLeague(name: string, { synced = false }: { synced?: boolean } = {}) {
+/** A golf league (a basketball one if `sport` says so); `synced` maps it to BALLDONTLIE's PGA TOUR (NBA) and selects that mapping. */
+async function sportLeague(name: string, { synced = false, sport = Sport.GOLF }: { synced?: boolean; sport?: typeof Sport.GOLF | typeof Sport.BASKETBALL } = {}) {
   const league = await getPrisma().sportLeague.create({
-    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(getPrisma())), ...sportPlay(Sport.GOLF), sportId: await golfSportId(), name: `${name} ${randomUUID().slice(0, 8)}` },
+    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(getPrisma())), ...sportPlay(sport), sportId: await sportId(sport), name: `${name} ${randomUUID().slice(0, 8)}` },
   });
-  if (synced) await syncLeagueTo(getPrisma(), league.id, 'pga');
+  if (synced) await syncLeagueTo(getPrisma(), league.id, sport === Sport.GOLF ? 'pga' : 'nba');
   return league;
 }
 
@@ -219,8 +219,8 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
   it('reads a league\'s roster sync as run when its mapping names a position code and its box score sync as run when it offers an active player-pick contest, and neither for a league with none (#3478)', async () => {
     const prisma = getPrisma();
-    const runsBoth = await sportLeague('Runs Both Tour', { synced: true });
-    const runsNeither = await sportLeague('Runs Neither Tour', { synced: true });
+    const runsBoth = await sportLeague('Runs Both League', { synced: true, sport: Sport.BASKETBALL });
+    const runsNeither = await sportLeague('Runs Neither League', { synced: true, sport: Sport.BASKETBALL });
     const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: runsBoth.id }, select: { id: true } });
     const position = await prisma.sportLeaguePosition.create({ data: { sportLeagueId: runsBoth.id, code: 'G', displayOrder: 1, isFieldEligible: true } });
     await prisma.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: runsBoth.id, sportLeaguePositionId: position.id, sportLeagueProviderMappingId: mapping.id, providerCode: 'G' } });
