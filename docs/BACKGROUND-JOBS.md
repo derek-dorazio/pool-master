@@ -87,6 +87,7 @@ so on purpose.
 | `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |
 | `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-locks` | `REFRESH_EVENT_LOCKS` |
 | `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |
+| `GAMES_PLACED_PAST_SCORES_WINDOW` | `sync-scores-of-late-placed-games` | `SYNC_EVENT_SCORES` |
 | `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |
 | `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |
 | `GAME_DECIDED` | `tell-live-standings-for-decided-game` | `SPORT_EVENT_LIVE_STANDINGS` |

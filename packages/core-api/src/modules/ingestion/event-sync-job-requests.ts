@@ -8,10 +8,13 @@ import { z } from 'zod';
 import {
   BackgroundJobType,
   ProviderSyncKind,
+  syncsOnSchedule,
   type BackgroundJob,
   type BackgroundJobRequest,
 } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { DomainEventHandler } from '../domain-events/domain-event-handler';
+import type { DomainEventType } from '../domain-events/domain-event';
 import type { EventSyncKind } from './core/sync-orchestrator';
 
 /** Which run an event sync job records (#3014). */
@@ -76,3 +79,17 @@ export function eventSyncJob(
       : `${type}:${options.wait ?? EventSyncWait.SYNC}:${payload.sportEventId}`,
   });
 }
+
+/**
+ * Games a feed placed after their scores window (#3278) have their scores read at once: one scores
+ * sync of the event, which joins a waiting one (`eventSyncJob`'s dedupe key). The sync tick polls
+ * only Games whose kickoff is within the window, so without it such a Game waits for the next
+ * events sync. Only for a provider the clock starts: one that starts on load reads its scores when
+ * its document is loaded (#3393).
+ */
+export const syncScoresOfLatePlacedGamesHandler: DomainEventHandler<typeof DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW> = {
+  key: 'sync-scores-of-late-placed-games',
+  queues: [BackgroundJobType.SYNC_EVENT_SCORES],
+  when: (event) => syncsOnSchedule(event.scoresSyncStart),
+  jobs: (event, { queue }) => [eventSyncJob(queue, ProviderSyncKind.SCORES, { of: EventSyncOf.OWN_RUN, sportEventId: event.sportEventId }, {})],
+};
