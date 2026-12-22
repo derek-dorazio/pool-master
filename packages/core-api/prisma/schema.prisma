@@ -6860,8 +6860,15 @@ model SportLeagueSeasonCompetitionSlot {
   /// starts the slot (`hasSeasonSlotStarted`). Set exactly when `startsAt` is (database check).
   /// Source: COMPUTED (with `startsAt`: its earliest Game's kickoff precision, or the feed's for its games) | ADMIN (a test slot's dates are DATE_TIME). Write: SYNCED.
   startsAtPrecision              PrismaStartPrecision?   @map("starts_at_precision")
+  /// The latest kickoff of the slot's Games, or the last day of play when the feed sends only a day
+  /// (stored at 00:00 UTC of that day). Read as a time only through `seasonSlotEndsBy` (#3570).
   /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
+  /// How precise `endsAt` is (#3570): DATE_TIME for a time of day; DATE when the end it was copied
+  /// from is a day only (a golf tournament's last day). A day-only end means the end of that day in
+  /// the sport league's time zone (`seasonSlotEndsBy`). Set exactly when `endsAt` is (database check).
+  /// Source: COMPUTED (with `endsAt`: its latest Game's kickoff precision, or the feed's for its end) | ADMIN (a test slot's dates are DATE_TIME). Write: SYNCED.
+  endsAtPrecision                PrismaStartPrecision?   @map("ends_at_precision")
   /// When entries and picks on the slot close (#3077, epic #3074): Poolmaster's lock, apart from
   /// the feed's start, the same for every contest covering it. The earliest lock of its Games that
   /// are not cancelled or moved; with none, worked out from its posted start or else its date

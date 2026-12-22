@@ -4,11 +4,11 @@ import { post, reg, vendor } from '../../support/provider-places';
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
 const slot = (seasonSlotId: string, providerPlace: ProviderPlace | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window' | 'status'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, startsAtPrecision: dates.startsAt === undefined ? null : StartPrecision.DATE_TIME, endsAt: dates.endsAt ?? null, datedByGames: false, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
+  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, startsAtPrecision: dates.startsAt === undefined ? null : StartPrecision.DATE_TIME, endsAt: dates.endsAt ?? null, endsAtPrecision: dates.endsAt === undefined ? null : StartPrecision.DATE_TIME, datedByGames: false, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
-const game = (kickoff: string, teams: readonly string[] = ['seed-1', 'seed-2'], gameId?: string) => ({ place: null, startsAt: new Date(kickoff), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(kickoff), teams, ...(gameId !== undefined && { gameIds: [gameId] }) });
+const game = (kickoff: string, teams: readonly string[] = ['seed-1', 'seed-2'], gameId?: string) => ({ place: null, startsAt: new Date(kickoff), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(kickoff), endsAtPrecision: StartPrecision.DATE_TIME, teams, ...(gameId !== undefined && { gameIds: [gameId] }) });
 const SEEDS = new Set(['seed-1', 'seed-2', 'seed-3', 'seed-4']);
 const seeded = () => SEEDS;
 /**
@@ -18,7 +18,7 @@ const seeded = () => SEEDS;
  */
 const restOf = (seasonSlotId: string, _from: string, _to: string, confirmed: readonly string[] = []) =>
   ({ ...slot(seasonSlotId, null), restOfPhase: true, confirmedGameIds: new Set(confirmed) });
-const play = <Place extends ProviderPlace>(place: Place) => ({ place, startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-11T01:00:00Z') });
+const play = <Place extends ProviderPlace>(place: Place) => ({ place, startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-11T01:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME });
 
 describe('matchProviderSlots', () => {
   it('matches each play to the slot whose mapping names its season place, and leaves a place no slot maps unmatched', () => {
@@ -62,7 +62,7 @@ describe('matchProviderSlots', () => {
     const bowls = [game('2026-12-19T17:00:00Z', ['other-1', 'other-2']), game('2026-12-19T21:00:00Z', ['seed-1', 'other-3'])];
 
     expect(matchProviderSlots(bowls, [firstRound], seeded).matched).toEqual([
-      { slot: firstRound, play: { place: null, startsAt: new Date('2026-12-18T10:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-12-20T10:00:00Z') }, fromGames: false, games: [] },
+      { slot: firstRound, play: { place: null, startsAt: new Date('2026-12-18T10:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-12-20T10:00:00Z'), endsAtPrecision: StartPrecision.DATE }, fromGames: false, games: [] },
     ]);
     // Before the seeds are placed no game is the event's own.
     expect(matchProviderSlots([game('2026-12-19T17:00:00Z')], [firstRound]).matched.map(({ fromGames }) => fromGames)).toEqual([false]);
@@ -156,9 +156,9 @@ describe('playsOutsideSeason', () => {
   const season = { startsAt: new Date('2026-12-01T05:00:00Z'), endsAt: new Date('2027-02-01T05:00:00Z') };
 
   it('keeps the plays that start before the Season or end after it, and drops those inside it, its edges included', () => {
-    const before = { place: reg(1), startsAt: new Date('2026-11-30T20:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-12-02T00:00:00Z') };
-    const after = { place: reg(2), startsAt: new Date('2027-01-31T20:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-02-02T00:00:00Z') };
-    const edges = { place: reg(3), startsAt: season.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: season.endsAt };
+    const before = { place: reg(1), startsAt: new Date('2026-11-30T20:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-12-02T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME };
+    const after = { place: reg(2), startsAt: new Date('2027-01-31T20:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-02-02T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME };
+    const edges = { place: reg(3), startsAt: season.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: season.endsAt, endsAtPrecision: StartPrecision.DATE_TIME };
 
     expect(playsOutsideSeason([before, edges, after], season)).toEqual([before, after]);
   });
@@ -167,8 +167,8 @@ describe('playsOutsideSeason', () => {
 describe('slotDatesChange', () => {
   it('gives the play\'s first and last game starts to a slot with no dates or other dates', () => {
     const { startsAt, endsAt } = play(post(1));
-    expect(slotDatesChange(slot('a', post(1)), play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt });
-    expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt: new Date('2027-01-12T01:00:00Z') }), play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt });
+    expect(slotDatesChange(slot('a', post(1)), play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
+    expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt: new Date('2027-01-12T01:00:00Z') }), play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
   });
 
   it('changes nothing on a slot that already has the play\'s dates', () => {
@@ -180,7 +180,17 @@ describe('slotDatesChange', () => {
     const { startsAt, endsAt } = play(post(1));
     const dayOnly = { ...slot('a', post(1), { startsAt, endsAt }), startsAtPrecision: StartPrecision.DATE };
 
-    expect(slotDatesChange(dayOnly, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt });
+    expect(slotDatesChange(dayOnly, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
+  });
+
+  it('moves a slot whose end was a day only when the same moment arrives timed, and one whose timed end the feed now gives as a day only (#3570)', () => {
+    const { startsAt, endsAt } = play(post(1));
+    const dayOnlyEnd = { ...slot('a', post(1), { startsAt, endsAt }), endsAtPrecision: StartPrecision.DATE };
+    const lastDay = { ...play(post(1)), endsAtPrecision: StartPrecision.DATE };
+
+    expect(slotDatesChange(dayOnlyEnd, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
+    expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt }), lastDay)).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE });
+    expect(slotDatesChange(dayOnlyEnd, lastDay)).toBeNull();
   });
 
   it('keeps a COMPLETED slot\'s dates when a late game still carries its code, and reports it as changed after completed', () => {
@@ -199,14 +209,14 @@ describe('slotDatesChange', () => {
     const { startsAt, endsAt } = play(post(1));
     const started = slot('a', post(1), { startsAt: new Date('2027-01-10T15:00:00Z'), endsAt });
 
-    expect(slotDatesChange(started, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt });
+    expect(slotDatesChange(started, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
   });
 
   it('moves a posted start earlier', () => {
     const { startsAt, endsAt } = play(post(1));
     const later = slot('a', post(1), { startsAt: new Date('2027-01-10T19:00:00Z'), endsAt });
 
-    expect(slotDatesChange(later, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt });
+    expect(slotDatesChange(later, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
   });
 });
 
@@ -301,7 +311,7 @@ describe('matchProviderSlots in a conference\'s competition (#2052)', () => {
   });
 
   it('leaves a confirmed game whose teams the feed does not name out of a conference\'s competition', () => {
-    const unnamed = { place: null, startsAt: new Date('2027-03-12T23:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-03-12T23:00:00Z'), gameIds: ['acc-1'] };
+    const unnamed = { place: null, startsAt: new Date('2027-03-12T23:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-03-12T23:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, gameIds: ['acc-1'] };
 
     expect(matchProviderSlots([unnamed], [acc]).unplaced).toEqual([unnamed]);
   });
@@ -368,11 +378,11 @@ describe('placePlaysByBracket', () => {
       { seasonSlotId: 'first-round', teamFeedIds: ['t1', 't8'] as const },
       { seasonSlotId: 'first-round', teamFeedIds: ['t4', 't5'] as const },
     ];
-    const one = { place: null, startsAt: new Date('2027-04-18T19:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-04-28T23:00:00Z'), teams: ['t1', 't8'], gameIds: ['11', '12'] };
-    const other = { place: null, startsAt: new Date('2027-04-19T19:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T23:00:00Z'), teams: ['t5', 't4'], gameIds: ['21'] };
+    const one = { place: null, startsAt: new Date('2027-04-18T19:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-04-28T23:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, teams: ['t1', 't8'], gameIds: ['11', '12'] };
+    const other = { place: null, startsAt: new Date('2027-04-19T19:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T23:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, teams: ['t5', 't4'], gameIds: ['21'] };
 
     expect(placePlaysByBracket([one, other], holders, [firstRound, semis])).toEqual([
-      { place: post(1), startsAt: new Date('2027-04-18T19:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T23:00:00Z'), gameIds: ['11', '12', '21'] },
+      { place: post(1), startsAt: new Date('2027-04-18T19:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T23:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, gameIds: ['11', '12', '21'] },
     ]);
   });
 
@@ -393,8 +403,8 @@ describe('placePlaysByBracket', () => {
 
   it('keeps a coded play\'s code and a game with no teams as they are, earliest first, and places nothing in a slot with no provider code', () => {
     const holders = [{ seasonSlotId: 'windowed', teamFeedIds: ['t1', 't8'] as const }];
-    const coded = { place: post(3), startsAt: new Date('2027-05-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T00:00:00Z'), teams: ['t1', 't8'] };
-    const noTeams = { place: null, startsAt: new Date('2027-05-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T00:00:00Z') };
+    const coded = { place: post(3), startsAt: new Date('2027-05-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME, teams: ['t1', 't8'] };
+    const noTeams = { place: null, startsAt: new Date('2027-05-01T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-05-01T00:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME };
 
     expect(placePlaysByBracket([coded, noTeams, series(['t1', 't8'])], holders, [slot('windowed', null)])).toEqual([series(['t1', 't8']), coded, noTeams]);
   });
@@ -526,7 +536,7 @@ describe('a slot\'s dates from its placed Games (#2689)', () => {
 
   it('runs from the earliest kickoff to the latest, passing over a Game with none, and is null when no Game has one', () => {
     expect(slotDatesFromKickoffs([timed('2027-01-11T01:15:00Z'), null, timed('2027-01-10T18:00:00Z')]))
-      .toEqual({ startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-11T01:15:00Z') });
+      .toEqual({ startsAt: new Date('2027-01-10T18:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2027-01-11T01:15:00Z'), endsAtPrecision: StartPrecision.DATE_TIME });
     expect(slotDatesFromKickoffs([null])).toBeNull();
     expect(slotDatesFromKickoffs([])).toBeNull();
   });
@@ -534,7 +544,14 @@ describe('a slot\'s dates from its placed Games (#2689)', () => {
   it('dates a slot whose Games all came as days only with a day-only start, so the slot is told to be missing its time', () => {
     const day = { at: new Date('2027-04-09T00:00:00Z'), precision: StartPrecision.DATE };
 
-    expect(slotDatesFromKickoffs([day, null, day])).toEqual({ startsAt: day.at, startsAtPrecision: StartPrecision.DATE, endsAt: day.at });
+    expect(slotDatesFromKickoffs([day, null, day])).toEqual({ startsAt: day.at, startsAtPrecision: StartPrecision.DATE, endsAt: day.at, endsAtPrecision: StartPrecision.DATE });
+  });
+
+  it('ends at the latest kickoff with its precision: a day-only last Game gives a day-only end, and a timed one wins at the same moment (#3570)', () => {
+    const lastDay = { at: new Date('2027-04-12T00:00:00Z'), precision: StartPrecision.DATE };
+
+    expect(slotDatesFromKickoffs([timed('2027-04-09T11:40:00Z'), lastDay])).toMatchObject({ endsAt: lastDay.at, endsAtPrecision: StartPrecision.DATE });
+    expect(slotDatesFromKickoffs([lastDay, timed('2027-04-12T00:00:00Z')])).toMatchObject({ endsAt: lastDay.at, endsAtPrecision: StartPrecision.DATE_TIME });
   });
 
   it('takes the earliest start, and a timed start over a day-only one at the same moment', () => {

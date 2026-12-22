@@ -1046,6 +1046,13 @@ posted start, so the same check watches the starts themselves, under the same ru
   document load (`PROVIDER_LOAD_OVERDUE`, from that midnight), and it is read as past its start with
   no Games (`findCoveredSlotsWithoutGames`). The database reads take the day-only slots within 14
   hours of now first (`dayOnlySlotsDueInBand`), since a row's zone decides whether its day has begun.
+  A slot's **end** carries its precision the same way (`endsAtPrecision`, #3570): a feed that names
+  only a last day (a golf tournament's `end_date`) is stored at 00:00 UTC of it as DATE, and every
+  reader of the end as a time (past its end with no Games, quiet since its end, the settle wait, the
+  next slot's start grace, a cup's crowning, the championship year's correction window, a slot in
+  progress for an overdue load) reads it through `seasonSlotEndsBy`, the end of that day in the
+  sport league's time zone. The in-progress read takes the day-only ends 10 to 38 hours old first
+  (`dayOnlySlotsEndedInBand`). API answers still send the stored end, as they send the stored start.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to

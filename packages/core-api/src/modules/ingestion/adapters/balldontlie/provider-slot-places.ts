@@ -7,7 +7,7 @@
  * an all-star game's week) is not synced, and the sync raises a finding for it.
  */
 
-import { earliestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { earliestStart, latestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
 import type { BalldontlieClient, BalldontliePage, BalldontlieQuery } from './balldontlie-client';
 
@@ -151,20 +151,18 @@ export interface PlacedGame {
 
 /** The places an event's games are in, each once with its games' earliest and latest start, earliest first. */
 export function slotPlaysOf(games: readonly PlacedGame[]): ProviderSlotPlay[] {
-  const spans: Array<{ place: ProviderPlace; starts: StartWithPrecision[]; last: number }> = [];
+  const spans: Array<{ place: ProviderPlace; starts: StartWithPrecision[] }> = [];
   for (const game of games) {
     const { start } = game;
     const span = spans.find((each) => samePlace(each.place, game.place));
-    if (span === undefined) spans.push({ place: game.place, starts: [start], last: start.at.getTime() });
-    else {
-      span.starts.push(start);
-      span.last = Math.max(span.last, start.at.getTime());
-    }
+    if (span === undefined) spans.push({ place: game.place, starts: [start] });
+    else span.starts.push(start);
   }
   return spans
     .map((span) => {
       const first = earliestStart(span.starts);
-      return { place: span.place, startsAt: first.at, startsAtPrecision: first.precision, endsAt: new Date(span.last) };
+      const last = latestStart(span.starts);
+      return { place: span.place, startsAt: first.at, startsAtPrecision: first.precision, endsAt: last.at, endsAtPrecision: last.precision };
     })
     .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
 }

@@ -67,7 +67,7 @@ const NOW = new Date('2027-03-01T12:00:00Z');
 type SlateEvent = ProviderEventDetailSummary & { externalId: string };
 
 /** A play of one place, its games from `start` to `end`. */
-const play = (place: ProviderPlace, start: string, end = start) => ({ place, startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end) });
+const play = (place: ProviderPlace, start: string, end = start) => ({ place, startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end), endsAtPrecision: StartPrecision.DATE_TIME });
 
 /** A provider event whose games are in `plays`, its dates their span: one of our events unless `idKind` says its id names a Season's slate. */
 function slateEvent(externalId: string, name: string | null, plays: ReturnType<typeof play>[], idKind: ProviderEventIdKind = ProviderEventIdKind.EVENT): SlateEvent {
@@ -835,8 +835,8 @@ async function windowedLeague(slots: ReadonlyArray<{ key: string; window: TestSl
 
 /** A game with no code, as the college football adapter sends it: its kickoff and its two teams' feed ids. */
 /** One game with no code, as the college football adapter sends it, with its feed id where a test names one. */
-const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]): { place: ProviderPlace | null; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; teams: readonly string[]; gameIds?: readonly string[] } => ({
-  place: null, startsAt: new Date(iso), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(iso), teams, ...(gameIds !== undefined && { gameIds }),
+const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]): { place: ProviderPlace | null; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; teams: readonly string[]; gameIds?: readonly string[], endsAtPrecision: StartPrecision; } => ({
+  place: null, startsAt: new Date(iso), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(iso), endsAtPrecision: StartPrecision.DATE_TIME, teams, ...(gameIds !== undefined && { gameIds }),
 });
 
 /**
@@ -1560,7 +1560,7 @@ describe('A root admin confirms a Season slot\'s games through the API, and the 
 
 describe('The events sync places a series playoffs\' games by the bracket match their two teams hold (#2182)', () => {
   /** A series game as the series adapters send it, on its Season's slate: the postseason with no round (#3214), its two teams by feed id. */
-  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: post(), startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end), teams });
+  const series = (teams: readonly [string, string], start: string, end = start) => ({ place: post(), startsAt: new Date(start), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date(end), endsAtPrecision: StartPrecision.DATE_TIME, teams });
   const slate = (plays: ReturnType<typeof series>[]) => {
     const starts = plays.map((each) => each.startsAt.getTime());
     const ends = plays.map((each) => each.endsAt.getTime());

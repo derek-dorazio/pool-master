@@ -17,7 +17,7 @@
  * league and kind of participant.
  */
 
-import { earliestStart, ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
+import { earliestStart, latestStart, ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport, type StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, ProviderTeamConference, SportEvent } from '../../core/provider-interface';
 import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
@@ -171,13 +171,15 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
     // their season type (#2369).
     providerSlots: [...playInSlots(playIn), ...seriesOf(games).map((series) => {
       const first = seriesGameOne(series);
-      const times = series.games.map(({ game }) => game.start);
-      const start = earliestStart(series.games.map(({ game }) => playoffGameStart(game)));
+      const starts = series.games.map(({ game }) => playoffGameStart(game));
+      const start = earliestStart(starts);
+      const end = latestStart(starts);
       return {
         place: SERIES_PLACE,
         startsAt: start.at,
         startsAtPrecision: start.precision,
-        endsAt: new Date(Math.max(...times)),
+        endsAt: end.at,
+        endsAtPrecision: end.precision,
         teams: [participantFeedId(first.home.id), participantFeedId(first.away.id)],
       };
     })],
@@ -188,9 +190,10 @@ export function toPlayoffsEvent(sport: Sport, providerSeasonId: string, { series
 /** The play-in's one place, with its games' first and last starts and their ids; none without a play-in game. */
 function playInSlots(playIn: readonly PlayoffGame[]): SportEvent['providerSlots'] {
   if (playIn.length === 0) return [];
-  const times = playIn.map((game) => game.start);
-  const start = earliestStart(playIn.map(playoffGameStart));
-  return [{ place: PLAY_IN_PLACE, startsAt: start.at, startsAtPrecision: start.precision, endsAt: new Date(Math.max(...times)), gameIds: playIn.map((game) => String(game.id)) }];
+  const starts = playIn.map(playoffGameStart);
+  const start = earliestStart(starts);
+  const end = latestStart(starts);
+  return [{ place: PLAY_IN_PLACE, startsAt: start.at, startsAtPrecision: start.precision, endsAt: end.at, endsAtPrecision: end.precision, gameIds: playIn.map((game) => String(game.id)) }];
 }
 
 /** Each play-in game as one single-game match of the slate, placed by its season type (#2369). */

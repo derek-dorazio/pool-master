@@ -68,7 +68,7 @@ export function toSportEvent(tournament: PgaTournament, sport: Sport, path: stri
     rounds: tournament.rounds.length > 0 ? tournament.rounds.length : undefined,
     format: competitionFormatOf(tournament.format_type),
     // A tournament's place is the vendor's id for it.
-    providerSlots: [{ place: vendorPlace(String(tournament.id)), startsAt: toUtcDate(tournament.start_date), startsAtPrecision: StartPrecision.DATE, endsAt: toUtcDate(tournament.end_date ?? tournament.start_date) }],
+    providerSlots: [{ place: vendorPlace(String(tournament.id)), startsAt: toUtcDate(tournament.start_date), startsAtPrecision: StartPrecision.DATE, endsAt: toUtcDate(tournament.end_date ?? tournament.start_date), endsAtPrecision: StartPrecision.DATE }],
   };
 }
 

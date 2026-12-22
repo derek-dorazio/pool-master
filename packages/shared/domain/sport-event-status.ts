@@ -120,6 +120,18 @@ export function seasonSlotDueAt(slot: Pick<SeasonSlotStartTiming, 'startsAt' | '
 }
 
 /**
+ * When a Season slot's play is over by (#3570): a timed end at its instant; a day-only end
+ * (`StartPrecision.DATE`, stored at 00:00 UTC of its last day) at the end of that day in the sport
+ * league's time zone (`dayOnlyStartDay`), never the stored instant; null with no end. Every reader of
+ * a slot's end as a time (past its end, quiet since its end, the correction window, the cup's
+ * crowning) reads it here.
+ */
+export function seasonSlotEndsBy(slot: { endsAt: Date | null; endsAtPrecision: StartPrecision | null }, timeZone: string): Date | null {
+  if (slot.endsAt === null) return null;
+  return slot.endsAtPrecision === StartPrecision.DATE ? dayOnlyStartDay(slot.endsAt, timeZone).ends : slot.endsAt;
+}
+
+/**
  * The one rule for whether a Season slot is due to start (#3097): it has started by the one rule
  * (`hasSeasonSlotStarted`), or, not cancelled, its due time (`seasonSlotDueAt`) has come. The readers
  * that ask when play is expected rather than whether it is under way read it: the next slot to start,

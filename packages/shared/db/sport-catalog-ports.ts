@@ -1630,6 +1630,8 @@ export interface EventSlotKickoffs {
   /** How precise `startsAt` is (#3097); null exactly when it is. */
   startsAtPrecision: StartPrecision | null;
   endsAt: Date | null;
+  /** How precise `endsAt` is (#3570); null exactly when it is. */
+  endsAtPrecision: StartPrecision | null;
   status: SeasonSlotStatus;
   /** Each placed Game's kickoff with its precision (`gameKickoffWithPrecisionOf`); null for one with none. */
   kickoffs: readonly (StartWithPrecision | null)[];
@@ -1683,7 +1685,7 @@ export interface LockWrites {
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
-  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date }>;
+  slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; startsAtPrecision: StartPrecision; endsAt: Date; endsAtPrecision: StartPrecision }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
 }

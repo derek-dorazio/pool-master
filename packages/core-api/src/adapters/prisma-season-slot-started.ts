@@ -11,7 +11,7 @@
  * event's timing instead.
  */
 import type { Prisma } from '@prisma/client';
-import { DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_START_BAND_MS, isSeasonSlotDue, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_MS, DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_START_BAND_MS, isSeasonSlotDue, seasonSlotEndsBy, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 
 /**
@@ -34,6 +34,32 @@ export async function dayOnlySlotsDueInBand(prisma: Pick<RepositoryClient, 'spor
   // A synced slot is judged by its own timing, so the event the started rule takes for a test slot is never read.
   const noEvent = { status: SportEventStatus.SCHEDULED, startDate: null };
   return rows.filter((row) => isSeasonSlotDue(row, noEvent, row.season.sportLeague.timeZone, now)).map((row) => row.id);
+}
+
+/**
+ * The synced slots with a day-only end (#3570) whose last day has ended in their sport league's time
+ * zone by `now` (`seasonSlotEndsBy`), by id, among those the stored day cannot tell: a day ends
+ * between 10 h and 38 h after its stored 00:00 UTC in some zone. A slot stored earlier has ended
+ * everywhere, one stored later in no zone. The in-progress read passes them to its filter.
+ * Due: a day-only end whose day has ended: the in-progress read that takes these ids leaves it out.
+ */
+export async function dayOnlySlotsEndedInBand(prisma: Pick<RepositoryClient, 'sportLeagueSeasonCompetitionSlot'>, now: Date): Promise<string[]> {
+  const rows = await prisma.sportLeagueSeasonCompetitionSlot.findMany({
+    where: { isTestData: false, endsAtPrecision: StartPrecision.DATE, endsAt: { gt: endBandStart(now), lte: endBandEnd(now) } },
+    select: { id: true, endsAt: true, endsAtPrecision: true, season: { select: { sportLeague: { select: { timeZone: true } } } } },
+    orderBy: { id: 'asc' },
+  });
+  return rows.filter((row) => (seasonSlotEndsBy(row, row.season.sportLeague.timeZone)?.getTime() ?? Infinity) <= now.getTime()).map((row) => row.id);
+}
+
+/** The earliest stored last day whose day may not yet have ended in some zone: before it, every zone's has. */
+function endBandStart(now: Date): Date {
+  return new Date(now.getTime() - DAY_MS - DAY_ONLY_START_BAND_MS);
+}
+
+/** The latest stored last day whose day may have ended in some zone: after it, no zone's has. */
+function endBandEnd(now: Date): Date {
+  return new Date(now.getTime() - DAY_MS + DAY_ONLY_START_BAND_MS);
 }
 
 /** The earliest stored day a day-only start may have and its day not yet have begun in some zone. */
@@ -95,11 +121,23 @@ export function seasonSlotNotDueWhere(now: Date, dueInBand: readonly string[]): 
 
 /**
  * A slot in progress at `now` (#3385): due by the one rule, its play not over (not completed or
- * cancelled), and its posted end not passed. A synced slot that has a posted start has a posted end
- * too: the events sync writes both together (`recordSyncedSlots`).
+ * cancelled), and its posted end not passed (`seasonSlotEndsBy`, #3570): a timed end after `now`, or a
+ * day-only end whose day has not ended in its league's zone: stored after the band, or in the band
+ * and not one of `endedInBand` (`dayOnlySlotsEndedInBand`). A synced slot that has a posted start has
+ * a posted end too: the events sync writes both together (`recordSyncedSlots`).
  */
-export function seasonSlotInProgressWhere(now: Date, dueInBand: readonly string[]): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
-  return { AND: [seasonSlotDueWhere(now, dueInBand), { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] }, endsAt: { gt: now } }] };
+export function seasonSlotInProgressWhere(now: Date, dueInBand: readonly string[], endedInBand: readonly string[]): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
+  return {
+    AND: [
+      seasonSlotDueWhere(now, dueInBand),
+      { status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] } },
+      { OR: [
+        { endsAtPrecision: StartPrecision.DATE_TIME, endsAt: { gt: now } },
+        // Every one in `endedInBand` is stored inside the band, so the band's start is the stored day's only bound.
+        { endsAtPrecision: StartPrecision.DATE, endsAt: { gt: endBandStart(now) }, id: { notIn: [...endedInBand] } },
+      ] },
+    ],
+  };
 }
 
 /**

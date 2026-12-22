@@ -530,7 +530,27 @@ describe('a Season slot whose start came as a day only (#3097)', () => {
     const { seasonSlotId } = await dayOnlyDraft('UTC', '2026-05-10');
 
     await expect(getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAtPrecision: null } })).rejects.toThrow(/starts_at_precision_check/u);
-    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: null, endsAt: null } })).rejects.toThrow(/starts_at_precision_check/u);
+    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: null } })).rejects.toThrow(/starts_at_precision_check/u);
+  });
+});
+
+describe('a Season slot whose end came as a day only (#3570)', () => {
+  it('recordSyncedSlots stores a day-only end as DATE and a timed one as DATE_TIME, and the database refuses an end with no precision or a precision with no end', async () => {
+    const { seasonSlotId } = await (async () => {
+      const sport = await golfSport();
+      const league = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Day-only end ${randomUUID().slice(0, 8)}`, championshipYear: 2026 });
+      const draft = await createEvent('day-only end draft', { status: 'DRAFT', ...(await inSeason(league.id, 2026)) });
+      return { seasonSlotId: await linkTestSlot(getPrisma(), draft, false) };
+    })();
+    const ends = async () => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { endsAt: true, endsAtPrecision: true } });
+
+    await dateSyncedSlot(getPrisma(), seasonSlotId, { startsAt: new Date('2026-05-07T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-05-10T00:00:00Z'), endsAtPrecision: StartPrecision.DATE });
+    expect(await ends()).toEqual({ endsAt: new Date('2026-05-10T00:00:00Z'), endsAtPrecision: StartPrecision.DATE });
+    await dateSyncedSlot(getPrisma(), seasonSlotId, { startsAt: new Date('2026-05-07T11:40:00Z'), endsAt: new Date('2026-05-10T18:30:00Z') });
+    expect(await ends()).toEqual({ endsAt: new Date('2026-05-10T18:30:00Z'), endsAtPrecision: StartPrecision.DATE_TIME });
+
+    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { endsAtPrecision: null } })).rejects.toThrow(/ends_at_precision_check/u);
+    await expect(getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { endsAt: null } })).rejects.toThrow(/ends_at_precision_check/u);
   });
 });
 
