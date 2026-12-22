@@ -475,23 +475,6 @@ export interface ContestEventChangedEmailData {
   contestUrl: string;
 }
 
-/**
- * "Event postponed, picks are open again" (#1808, #1910): a postponement took a live contest back
- * to open, so its members can make or change picks until the event's new start. It is the one
- * email the contest's members get for that postponement: the event changed email (C6) leaves out
- * a contest the change reopens.
- */
-export interface ContestReopenedEmailData {
-  userName: string;
-  leagueName: string;
-  contestName: string;
-  /** The postponed event, as a strip across the top; its start is the new one. */
-  event: EmailEventHeader;
-  /** When the reopened contest's picks close: its first event's new start. */
-  closesAt: Date;
-  contestUrl: string;
-}
-
 /** "Results corrected" (18.B): a root admin re-settled a slot of the commissioner's contest. */
 export interface ContestResultsCorrectedEmailData {
   userName: string;
@@ -822,7 +805,6 @@ export interface SystemEmailTemplateDataByKey {
   LEAGUE_MEMBER_JOINED: LeagueMemberJoinedEmailData;
   CONTEST_EXPANDED: ContestExpandedEmailData;
   LEAGUE_PLAN_PREVIEW_ENDING: LeaguePlanPreviewEndingEmailData;
-  CONTEST_REOPENED: ContestReopenedEmailData;
   CONTEST_RESULTS_CORRECTED: ContestResultsCorrectedEmailData;
 }
 
@@ -923,7 +905,6 @@ export interface EmailTemplateScopeByKey {
   LEAGUE_MEMBER_JOINED: typeof EmailTemplateScope.LEAGUE;
   CONTEST_EXPANDED: typeof EmailTemplateScope.LEAGUE;
   LEAGUE_PLAN_PREVIEW_ENDING: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_REOPENED: typeof EmailTemplateScope.LEAGUE;
   CONTEST_RESULTS_CORRECTED: typeof EmailTemplateScope.LEAGUE;
 }
 
@@ -1196,15 +1177,7 @@ export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
     sendWithinMs: null,
     render: renderLeaguePlanPreviewEndingEmail,
   },
-  CONTEST_REOPENED: {
-    // "New contest open" again, so the same switch and plan feature turn it off.
-    category: EmailCategory.CONTEST_UPDATES,
-    planFeature: PlanFeature.EMAIL_CONTEST_OPENED,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestReopenedEmail,
-  },
+
   CONTEST_RESULTS_CORRECTED: {
     // Every league's commissioners hear of a correction to their settled results: no plan leaves it out.
     category: EmailCategory.COMMISSIONER_UPDATES,
@@ -2334,44 +2307,6 @@ function renderContestEventChangedEmail(
   });
 }
 
-function renderContestReopenedEmail(
-  data: ContestReopenedEmailData,
-  context: EmailRenderContext,
-): SystemEmailMessage {
-  const { language } = context;
-  const closesLabel = displayString('email.common.picksClose', undefined, language);
-  // To the minute: a postponement is often to later the same day, which the day alone can't say.
-  const closesLine = formatInstant(data.closesAt, context);
-  const newDay = formatDay(data.event.startsAt, context);
-  const postponed = displayString('email.contestReopened.postponed', { event: data.event.eventName, day: newDay }, language);
-  const reopened = displayString('email.contestReopened.reopened', { contest: data.contestName }, language);
-  const makeYourPicks = displayString('email.common.makeYourPicks', undefined, language);
-  return buildMessage(context, {
-    templateKey: 'CONTEST_REOPENED',
-    subject: displayString('email.contestReopened.subject', { event: data.event.eventName }, language),
-    preheader: postponed,
-    title: displayString('email.contestReopened.title', undefined, language),
-    leagueName: data.leagueName,
-    eventStrip: { event: data.event, line: newDay },
-    notAffiliatedWith: [data.event.sportLeagueName],
-    bodyBlocks: [
-      paragraph(greeting(data.userName, language, escapeHtml)),
-      paragraph(escapeHtml(postponed)),
-      paragraph(displayString('email.contestReopened.reopened', { contest: strong(data.contestName) }, language)),
-      goldBand(closesLabel, closesLine),
-      button(makeYourPicks, data.contestUrl),
-    ].join(''),
-    textLines: [
-      greeting(data.userName, language),
-      '',
-      postponed,
-      reopened,
-      '',
-      `${closesLabel}: ${closesLine}`,
-      `${makeYourPicks}: ${data.contestUrl}`,
-    ],
-  });
-}
 
 function renderContestResultsCorrectedEmail(
   data: ContestResultsCorrectedEmailData,

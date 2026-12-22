@@ -720,7 +720,7 @@ export class InMemoryContestWorld {
         [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId
           && entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED)).length])),
       // A lock: one process has no other writer to wait for.
-      lockEnteredTeams: async () => undefined,
+      lockLeagueAndEnteredTeams: async () => undefined,
       create: async (input, limits) => {
         // The adapter answers squadGone for a team deleted before it took the team's row (#3532).
         if (!this.squads.has(input.squadId)) return { status: 'squadGone' };
@@ -822,11 +822,13 @@ export class InMemoryContestWorld {
         [...this.memberships.values()].find((row) =>
           row.leagueId === leagueId && row.userId === userId) ?? null,
       create: async (input) => this.addMember(input.leagueId, input.userId, input),
-      changeRole: async (id, role) => this.patchMembership(id, { role }),
-      rejoinAsMember: async (id, joinedAt) => this.memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
+      changeRole: async ({ id }, role) => this.memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
+        ? this.patchMembership(id, { role })
+        : null,
+      rejoinAsMember: async ({ id }, joinedAt) => this.memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
         ? this.patchMembership(id, { role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })
         : null,
-      inactivate: async (id) => this.memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
+      inactivate: async ({ id }) => this.memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
         ? this.patchMembership(id, { status: LeagueMembershipStatus.INACTIVE })
         : null,
     };

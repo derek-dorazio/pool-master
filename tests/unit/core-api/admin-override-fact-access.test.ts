@@ -8,6 +8,7 @@ import {
   gameNumbered,
   MatchStatus,
   PeriodKind,
+  ProviderCode,
   ProviderSyncKind,
   SeasonScheduleState,
   SeasonSlotStatus,
@@ -17,6 +18,7 @@ import {
   type AdminOverrideRecord,
   type BackgroundJobRequest,
   type FactSource,
+  type FeedFactSource,
   type Contest,
   type GamePeriodScore,
   type SportEventParticipant,
@@ -38,6 +40,7 @@ const EVENT_ID = 'event-bracket';
 const KICKOFF = new Date('2027-01-12T01:30:00.000Z');
 const AT = new Date('2027-01-10T12:00:00.000Z');
 const ADMIN: Extract<FactSource, { kind: 'ADMIN' }> = { kind: 'ADMIN', userId: 'admin-1', note: 'The league published it.' };
+const FEED: FeedFactSource = { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE };
 /** The facts of one side of a Game, and of an Event Field row. */
 type SideFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.GAME_SIDE>;
 type FieldRowFact = AdminOverrideFactsOf<typeof AdminOverrideSubject.FIELD_ROW>;
@@ -190,7 +193,7 @@ describe('a Game\'s kickoff, for the override actions', () => {
     const settled = await accesses[AdminOverrideFact.GAME_KICKOFF].settledSlotsOf([atGame()]);
 
     expect([...settled]).toEqual([['override-1', null]]);
-    expect(accesses[AdminOverrideFact.GAME_KICKOFF].syncKinds).toEqual([]);
+    expect(accesses[AdminOverrideFact.GAME_KICKOFF].feed).toBeNull();
   });
 });
 
@@ -225,6 +228,15 @@ describe('a side\'s period scores, for the override actions', () => {
     expect(saveSidePeriodScores.mock.calls).toEqual([[EVENT_ID, one.where.gameId, 1, QUARTERS, ADMIN], [EVENT_ID, one.where.gameId, 1, [], ADMIN]]);
   });
 
+  it('writes the feed\'s scores a removed correction held out through the same one-side write, as the feed\'s (#3502)', async () => {
+    const { accesses, atSide, saveSidePeriodScores } = setup();
+    const one = atSide(1);
+
+    await accesses[AdminOverrideFact.GAME_PERIOD_SCORES].feed?.write(one, QUARTERS, FEED, AT);
+
+    expect(saveSidePeriodScores.mock.calls).toEqual([[EVENT_ID, one.where.gameId, 1, QUARTERS, FEED]]);
+  });
+
   it('answers the settled slot each side\'s write leaves behind by override id, a decided Game\'s slot where a COMPLETED squares contest was played on it, in one read of the brackets, the squares contests and the slots, and waits on the scores sync', async () => {
     const { accesses, atSide, match, findBySportEvents, slotsOf, squaresOn } = setup();
     const gameTwo = atSide(1, { id: 'override-2' });
@@ -233,7 +245,7 @@ describe('a side\'s period scores, for the override actions', () => {
 
     expect([...settled].map(([id, slot]) => [id, slot?.seasonSlotId ?? null])).toEqual([['override-1', match.slot.seasonSlotId], ['override-2', null]]);
     expect([findBySportEvents.mock.calls.length, squaresOn.mock.calls.length, slotsOf.mock.calls.length]).toEqual([1, 1, 1]);
-    expect(accesses[AdminOverrideFact.GAME_PERIOD_SCORES].syncKinds).toEqual([ProviderSyncKind.SCORES]);
+    expect(accesses[AdminOverrideFact.GAME_PERIOD_SCORES].feed?.syncKinds).toEqual([ProviderSyncKind.SCORES]);
   });
 });
 
@@ -267,7 +279,7 @@ describe('an Event Field row\'s ranking, seed, odds and status, for the override
     await accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN].write(atFieldRow(AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN), null, ADMIN, AT);
 
     expect(writeNumberValue.mock.calls).toEqual([[EVENT_ID, FIELD_ROW.id, 'seedNumber', 4, ADMIN, AT], [EVENT_ID, FIELD_ROW.id, 'oddsToWin', null, ADMIN, AT]]);
-    expect([AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN].map((fact) => accesses[fact].syncKinds)).toEqual([[], [], []]);
+    expect([AdminOverrideFact.FIELD_ROW_RANKING, AdminOverrideFact.FIELD_ROW_SEED, AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN].map((fact) => accesses[fact].feed)).toEqual([null, null, null]);
   });
 
   it('writes a status back through the field\'s status write on the override\'s event, refuses to clear one, and waits on the field sync for a correction\'s removal', async () => {
@@ -279,7 +291,11 @@ describe('an Event Field row\'s ranking, seed, odds and status, for the override
     expect(requireEvent.mock.calls).toEqual([[EVENT_ID]]);
     expect(writeStatus.mock.calls).toEqual([[event, FIELD_ROW.id, SportEventParticipantStatus.ACTIVE, ADMIN, AT]]);
     await expect(status.write(atFieldRow(AdminOverrideFact.FIELD_ROW_STATUS), null, ADMIN, AT)).rejects.toThrow(/override-1 of a field row's status was asked to clear it/);
-    expect(status.syncKinds).toEqual([ProviderSyncKind.FIELD]);
+    expect(status.feed?.syncKinds).toEqual([ProviderSyncKind.FIELD]);
+
+    await status.feed?.write(atFieldRow(AdminOverrideFact.FIELD_ROW_STATUS), SportEventParticipantStatus.WITHDRAWN, FEED, AT);
+
+    expect(writeStatus.mock.calls[1]).toEqual([event, FIELD_ROW.id, SportEventParticipantStatus.WITHDRAWN, FEED, AT]);
   });
 });
 
@@ -347,6 +363,10 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
     await finals.write(one, null, ADMIN, AT);
 
     expect(saveSideFinal.mock.calls).toEqual([[EVENT_ID, one.where.gameId, 1, { score: 20, shootoutScore: null }, ADMIN], [EVENT_ID, one.where.gameId, 1, null, ADMIN]]);
+
+    await finals.feed?.write(one, { score: 17, shootoutScore: null }, FEED, AT);
+
+    expect(saveSideFinal.mock.calls[2]).toEqual([EVENT_ID, one.where.gameId, 1, { score: 17, shootoutScore: null }, FEED]);
   });
 
   it('answers the settled slot each final\'s write leaves behind by override id, a decided single game\'s slot, and waits on the scores sync', async () => {
@@ -355,7 +375,7 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
     const settled = await accesses[AdminOverrideFact.GAME_SIDE_SCORE].settledSlotsOf([atSideFinal(1)]);
 
     expect([...settled].map(([id, slot]) => [id, slot?.seasonSlotId ?? null])).toEqual([['override-1', match.slot.seasonSlotId]]);
-    expect(accesses[AdminOverrideFact.GAME_SIDE_SCORE].syncKinds).toEqual([ProviderSyncKind.SCORES]);
+    expect(accesses[AdminOverrideFact.GAME_SIDE_SCORE].feed?.syncKinds).toEqual([ProviderSyncKind.SCORES]);
   });
 });
 
@@ -387,6 +407,6 @@ describe('a Season\'s stated schedule, for the override actions (#2644)', () => 
     const where = { subject: AdminOverrideSubject.SEASON, sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' };
     expect(writeByAdmin.mock.calls).toEqual([[where, null, ADMIN, AT], [where, SeasonScheduleState.COMPLETE, ADMIN, AT]]);
     expect([...(await schedule.settledSlotsOf([atSeason()]))]).toEqual([['override-1', null]]);
-    expect(schedule.syncKinds).toEqual([]);
+    expect(schedule.feed).toBeNull();
   });
 });

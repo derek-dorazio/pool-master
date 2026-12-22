@@ -607,7 +607,7 @@ export class InvitationService {
         throw refusedInvitationError(settled);
       }
       const membership = existingMembership
-        ? await repos.leagueMemberships.rejoinAsMember(existingMembership.id, now) ?? alreadyMemberError()
+        ? await repos.leagueMemberships.rejoinAsMember(existingMembership, now) ?? alreadyMemberError()
         : await repos.leagueMemberships.create({
             leagueId: invitation.leagueId,
             userId,

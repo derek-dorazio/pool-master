@@ -200,7 +200,7 @@ describe('Synced event creation', () => {
       select: { severity: true, status: true, sportEventId: true, providerValue: true, providerValueName: true },
     });
     // Every job that sends an email to a commissioner or member is one of these.
-    const emailJobs = () => prisma.backgroundJob.count({ where: { type: { in: ['CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS', 'CONTEST_REOPENED_EMAILS', 'CONTEST_RESULTS_CORRECTED_EMAILS'] } } });
+    const emailJobs = () => prisma.backgroundJob.count({ where: { type: { in: ['CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS', 'CONTEST_RESULTS_CORRECTED_EMAILS'] } } });
     const emailJobsBefore = await emailJobs();
     const emailsBefore = await prisma.emailMessage.count();
 

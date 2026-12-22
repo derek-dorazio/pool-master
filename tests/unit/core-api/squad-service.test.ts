@@ -596,7 +596,7 @@ describe('SquadService', () => {
       await service.removeOwner('league-1', 'squad-1', commissionerActor('commissioner-1'), 'co-owner-1');
 
       expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'squad-membership-2', squadId: 'squad-1' }));
-      expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith('league-membership-co-owner');
+      expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'league-membership-co-owner', leagueId: 'league-1' }));
     });
 
     it('leaves the removed owner\'s user account active so they can be re-invited', async () => {
@@ -948,7 +948,7 @@ describe('SquadService', () => {
     expect(squadRepo.inactivateIfOwnerless).toHaveBeenCalledWith('squad-1');
     expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'membership-1' }));
     expect(squadMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: 'membership-2' }));
-    expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith(baseMembership.id);
+    expect(leagueMembershipRepo.inactivate).toHaveBeenCalledWith(expect.objectContaining({ id: baseMembership.id, leagueId: baseMembership.leagueId }));
     expect(squadRepo.create).not.toHaveBeenCalled();
     // No account writes: two owners lose their league membership and both keep a usable login.
     expect(userRepo.moveStatus).not.toHaveBeenCalled();

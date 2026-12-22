@@ -146,8 +146,8 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     };
   }
 
-  async lockEnteredTeams(contestId: string): Promise<void> {
-    await this.locks.squadsEnteredIn(contestId);
+  async lockLeagueAndEnteredTeams(contestId: string): Promise<void> {
+    await this.locks.leagueAndTeamsEnteredIn(contestId);
   }
 
   /** Refused once the contest is drawn or full, or the team is gone; waits for a draw being recorded (#644). */

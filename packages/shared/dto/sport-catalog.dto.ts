@@ -840,7 +840,7 @@ const SetSeasonScheduleStateRequestSchema = z.object({
 export type SetSeasonScheduleStateRequest = z.infer<typeof SetSeasonScheduleStateRequestSchema>;
 
 const SetSeasonScheduleStateResponseSchema = z.object({
-  scheduleState: z.enum(SeasonScheduleState).describe('COMPLETE.'),
+  scheduleState: z.literal(SeasonScheduleState.COMPLETE).describe('COMPLETE: the only value a root admin enters.'),
   adminOverrideId: z.uuid().describe('The override the entry opened (getAdminOverride).'),
   consequence: SeasonScheduleCompleteConsequenceDtoSchema.describe('What stating it complete did: the same answer getSportLeagueSeasonScheduleState offered before it.'),
 }).describe('A Season stated complete by a root admin.');

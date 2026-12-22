@@ -1,4 +1,5 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
+import { rowLocksOver } from '../../support/lock-code';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
@@ -222,7 +223,7 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
       sportEvents: new PrismaSportEventRepository(prisma),
       field: new PrismaSportEventParticipantRepository(prisma),
       tiers: new PrismaSportEventSlotTierRepository(prisma),
-      valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma, rowLocksOver(prisma)),
       playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),

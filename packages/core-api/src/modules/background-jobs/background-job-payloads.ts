@@ -10,7 +10,6 @@ import { SyncLeagueEventsJobPayloadSchema } from '../events/league-events-sync-j
 import { EventSyncJobPayloadSchema } from '../ingestion/event-sync-job-requests';
 import {
   ContestEventChangedEmailsJobPayloadSchema,
-  ContestReopenedEmailsJobPayloadSchema,
   ContestResultsCorrectedEmailsJobPayloadSchema,
   ContestSettledEmailsJobPayloadSchema,
   ContestStartedEmailsJobPayloadSchema,
@@ -58,7 +57,6 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: ContestStartedEmailsJobPayloadSchema,
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: ContestSettledEmailsJobPayloadSchema,
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: ContestEventChangedEmailsJobPayloadSchema,
-  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: ContestReopenedEmailsJobPayloadSchema,
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: SettleSlotContestsJobPayloadSchema,
   [BackgroundJobType.SETTLE_CONTEST]: SettleContestJobPayloadSchema,
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: ResettleSlotContestsJobPayloadSchema,
@@ -135,7 +133,6 @@ export const BACKGROUND_JOB_SCOPES: {
   // A contest's results may span several events, so the job names none.
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: () => ({}),
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   // A contest may cover several events, so the job names none.
   [BackgroundJobType.SETTLE_CONTEST]: () => ({}),
@@ -245,7 +242,6 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },
   // Each tells of its own change: a later change's email does not tell of this one.
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: nothing,
-  [BackgroundJobType.CONTEST_REOPENED_EMAILS]: nothing,
   // A settle reads the slot, contest or Game as it stands when it runs, so a later one does it all.
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ seasonSlotId }) => ofSlot(seasonSlotId) },
   [BackgroundJobType.SETTLE_CONTEST]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ contestId }) => ofContest(contestId) },

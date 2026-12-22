@@ -463,6 +463,11 @@ export const enUS = {
       RELEASED_BY_ADMIN: 'Removed by a root admin',
       SUPERSEDED_BY_ADMIN: 'Replaced by a newer entry',
     },
+    AdminOverrideRemoval: {
+      CLEARS_VALUE: 'Clears the value',
+      SYNCS_FEED: 'Syncs the feed',
+      WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
+    },
     ProviderSyncFindingKind: {
       PROVIDER_RATE_LIMITED: 'Provider rate limiting',
       UNMAPPED_PARTICIPANT: 'Unmapped participant',
@@ -1048,7 +1053,6 @@ export const enUS = {
       LEAGUE_MEMBER_JOINED: 'New member joined',
       CONTEST_EXPANDED: 'Contest expanded',
       LEAGUE_PLAN_PREVIEW_ENDING: 'Premium preview period ending',
-      CONTEST_REOPENED: 'Event postponed, picks open again',
       CONTEST_RESULTS_CORRECTED: 'Results corrected',
       SLOT_RESETTLED_AUTOMATICALLY: 'Slot re-settled automatically',
     },
@@ -1080,7 +1084,6 @@ export const enUS = {
       CONTEST_STARTED_EMAILS: 'Contest is live',
       CONTEST_SETTLED_EMAILS: 'Results',
       CONTEST_EVENT_CHANGED_EMAILS: 'Event changed',
-      CONTEST_REOPENED_EMAILS: 'Event postponed, picks open again',
       SETTLE_SLOT_CONTESTS: 'Settle a slot\'s contests',
       SETTLE_CONTEST: 'Settle contest',
       RESETTLE_SLOT_CONTESTS: 'Re-settle a slot\'s contests',
@@ -4928,12 +4931,7 @@ export const enUS = {
       guessStays: 'Your guess of the total score stays on your entry, and you can change it until it starts.',
       guessStaysUntil: 'Your guess of the total score stays on your entry, and you can change it until it starts on {{when}}.',
     },
-    contestReopened: {
-      postponed: '{{event}} has been postponed to {{day}}.',
-      reopened: '{{contest}} is open again, so you can make or change your picks before the new start.',
-      subject: 'Postponed: {{event}}. Picks are open again',
-      title: 'Event postponed',
-    },
+
     contestResultsCorrected: {
       corrected: 'A result in {{slot}} was corrected after {{contest}} settled, so {{slotAgain}} was settled again.',
       counted: 'The standings and finishes now count the corrected result.',

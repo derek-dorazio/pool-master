@@ -671,7 +671,13 @@ export class SportEventTierService {
    * is written when the stored tiers or prices already match, so a sync of an unchanged field
    * writes nothing.
    */
-  async valueSyncedField(event: SportEvent): Promise<SyncedFieldValuation> {
+  async valueSyncedField(sportEventId: string): Promise<SyncedFieldValuation | { outcome: 'SKIPPED'; reason: 'NO_EVENT' }> {
+    // The event's lock first (#3506), then the event, its editable check and the valuations under
+    // it, all in the job's one unit of work: a hand placement or a release committed before the
+    // lock is read, and one after waits for the write.
+    await this.deps.valuations.lockEventSets(sportEventId);
+    const event = await this.deps.sportEvents.findById(sportEventId);
+    if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
     const now = this.deps.now();
     if (event.status === SportEventStatus.DRAFT) {
       const timing = await this.deps.sportEvents.findSlotStartTiming(event.id);
@@ -839,6 +845,9 @@ export class SportEventTierService {
    * lists (`chooseTierSetSlots`); 409 SPORT_EVENT_TIERS_LOCKED once the set is locked.
    */
   private async requireEditableSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEvent; slot: SportEventTierSlot }> {
+    // The event's lock first (#3506): the editable check and every read the write decides on come
+    // after it, so a field sync's valuation and a release wait for this write, or it for them.
+    await this.deps.valuations.lockEventSets(sportEventId);
     const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
     try {
       assertTierSetEditable(event, slot, this.deps.now());
