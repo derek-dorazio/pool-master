@@ -15,7 +15,7 @@ import { parseContestRules } from '../contest-rules-form';
 import { scoringRefusal, scoringSettingsUiFor } from '../contest-scoring-settings';
 import { MemberPreview } from '../member-preview';
 import { PickPreviewAction } from '../pick-preview-dialog';
-import { pickSetOf, type CreateContestFormValues } from './create-contest-helpers';
+import type { CreateContestFormValues } from './create-contest-helpers';
 import { CreateContestEventSection } from './create-contest-event-section';
 import { CreateContestFormatSection } from './create-contest-format-section';
 import { CreateContestNameSection } from './create-contest-name-section';
@@ -90,8 +90,9 @@ export function CreateContestPage() {
       const parsed = parseContestRules(
         submitted,
         submitted.contestType,
-        // The tiers the contest picks from, as the form showed them: a Clutch Card's are its starting slot's player set.
-        { limits: template.rulesLimits, fixedEntryLimit: template.fixedEntryLimit, tieredRosterChoices: pickSetOf(event, submitted.contestType, offering.startingSlotId).tieredRosterChoices },
+        // The bounds the form checked the rules against: the chosen setup's limits and the tiers
+        // the contest picks from (a Clutch Card's are its starting slot's player set).
+        draft.rulesBounds,
         sportVocabulary(draft.sport).participant,
       );
       if (parsed.error !== null) {
