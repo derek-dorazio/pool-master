@@ -11,7 +11,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
-import { calendarWeek, JobTrigger, ProviderCode, ProviderSyncKind, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
+import { calendarWeek, JobTrigger, ProviderCode, ProviderGameState, ProviderSyncKind, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -30,7 +30,14 @@ import {
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
-  endJobAnswer, providerRowIdOf } from '../helpers';
+  endJobAnswer, providerRowIdOf,
+  integrationAdapters,
+  integrationEventDerivations } from '../helpers';
+import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
+import { headToHeadScoringFamily } from '../../../packages/core-api/src/modules/scoring-families/head-to-head';
+import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
+import { testDomainEvents } from '../../support/domain-events';
+import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { recordStatements } from '../statement-log';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
@@ -48,6 +55,8 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 const DAY = 24 * 60 * 60 * 1000;
+/** The jobs a rating week's completed slot queues: none a member sees (no release, contest or email job). */
+const RATING_WEEK_FOLLOW_UPS: readonly string[] = [];
 /** Mid-week 4 of the 2027 Season: weeks 1 to 3 have ended. */
 const NOW = new Date('2026-11-12T12:00:00Z');
 
@@ -120,21 +129,30 @@ function busyWeekOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
 }
 
 /**
- * A week's games played (#2030): each Game final with its side scores, found by the provider id it
- * holds. Written here as the stores hold them: a rating week is never released, so no results sync
- * writes it. A Game's status and its side scores are the feed's facts, not computed ones.
+ * A week's games played (#2030): the feed's scores batch for the event, every game final, written
+ * as the scores sync writes it (#3278). Each game is listed with its first team at home.
  */
-async function playGames(sportEventId: string, finals: ReadonlyArray<{ providerGameId: string; scores: readonly [number, number] }>) {
-  for (const { providerGameId, scores } of finals) {
-    const game = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({
-      where: { sportEventId, providerMappings: { some: { externalId: providerGameId } } },
-      select: { id: true, sideResults: { select: { id: true }, orderBy: { side: { sideNumber: 'asc' } } } },
-    });
-    await getPrisma().sportEventRoundMatchGame.update({ where: { id: game.id }, data: { status: 'COMPLETED', completedAt: new Date() } });
-    for (const [index, result] of game.sideResults.entries()) {
-      await getPrisma().sportEventRoundMatchGameSideResult.update({ where: { id: result.id }, data: { score: scores[index] } });
-    }
-  }
+async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game: ProviderRegularSeasonGame; scores: readonly [number, number] }>) {
+  const { queue } = integrationBackgroundJobs();
+  return viaJobHandler(() => publishLiveScoreUpdate(
+    {
+      category: 'GAME',
+      games: finals.map(({ game, scores }) => ({
+        providerGameId: game.providerGameId, homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], state: ProviderGameState.FINAL, homeScore: scores[0], awayScore: scores[1],
+      })),
+    },
+    { sportEventId },
+    {
+      now: () => NOW,
+      ports: integrationAdapters(),
+      providerCode: ProviderCode.BALLDONTLIE,
+      providerRowId: PROVIDER_ROW_ID,
+      domainEvents: testDomainEvents({ queue }),
+      scoringFamilyForEvent: () => headToHeadScoringFamily,
+      findings: integrationSyncFindings(),
+      derivations: integrationEventDerivations(),
+    },
+  ));
 }
 
 /** Each of the event's Games, by the provider id it holds: its match's teams by provider id and its final score by side. */
@@ -279,13 +297,13 @@ describe('the events sync\'s rating-window events', () => {
 
   /** The rating week event on week 2 of the 2027 Season, with `games`' teams on its field. */
   async function busyWeekEvent(games: readonly ProviderRegularSeasonGame[]) {
-    const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
+    const { league, current, weeks, mappingId } = await weeklyLeague(getPrisma(), { weeks: 3 });
     const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
     const seasonSlotId = weeks[2027].get(2) ?? '';
     await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, [...games]).sync, league.id);
     const sportEventId = (await eventOnSlot(seasonSlotId)).event?.id ?? '';
     await fieldTeams(league.id, sportEventId, games.flatMap((game) => game.teams));
-    return { league, week, seasonSlotId, sportEventId };
+    return { league, week, seasonSlotId, sportEventId, mappingId };
   }
 
   it('loads a rating week in which a team plays three games and two teams meet twice as one match per feed game, each Game holding its own provider game id with that game\'s two teams, so the box scores read each game on its own Game (#3265)', async () => {
@@ -317,7 +335,7 @@ describe('the events sync\'s rating-window events', () => {
     const { providerGames } = integrationSportEventServices(getAppPrisma());
     const sync = (games: readonly ProviderRegularSeasonGame[]) => providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
     await sync([first, second]);
-    await playGames(sportEventId, [{ providerGameId: first.providerGameId, scores: [99, 101] }, { providerGameId: second.providerGameId, scores: [90, 88] }]);
+    await publishFinals(sportEventId, [{ game: first, scores: [99, 101] }, { game: second, scores: [90, 88] }]);
 
     const playedIds = (await getPrisma().sportEventRoundMatchGame.findMany({ where: { sportEventId }, select: { id: true } })).map((game) => game.id).sort();
 
@@ -331,5 +349,39 @@ describe('the events sync\'s rating-window events', () => {
     // The played Games are the same rows, never rebuilt: what their box scores hang on stays.
     expect((await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: playedIds } }, select: { id: true } })).map((game) => game.id).sort()).toEqual(playedIds);
     expect(await getPrisma().sportEventRoundMatch.count({ where: { sportEventId } })).toBe(3);
+  });
+  it('completes a rating week from the feed\'s finals while it stays a draft (#3278): each Game takes its score, the week\'s slot completes, the window stops naming it and no Game is overdue, and nothing a member sees moves (no release, no email, no contest)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const games = busyWeekOf(week);
+    const { league, sportEventId, seasonSlotId, mappingId } = await busyWeekEvent(games);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+    await providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames(games) });
+    const jobsBefore = new Set((await getPrisma().backgroundJob.findMany({ select: { id: true } })).map((job) => job.id));
+    const emailsBefore = await getPrisma().emailMessage.count();
+
+    const published = await publishFinals(sportEventId, [
+      { game: games[0], scores: [101, 99] },
+      { game: games[1], scores: [88, 90] },
+      { game: games[2], scores: [95, 97] },
+    ]);
+
+    expect(published).toMatchObject({ updatesReturned: 3, updatesPersisted: 3, updatesSkipped: 0 });
+    expect(Object.fromEntries(await gamesByProviderId(sportEventId))).toEqual({
+      801: { status: 'COMPLETED', scores: { 11: 101, 12: 99 } },
+      802: { status: 'COMPLETED', scores: { 11: 88, 13: 90 } },
+      803: { status: 'COMPLETED', scores: { 12: 95, 11: 97 } },
+    });
+    const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { status: true } });
+    expect(slot.status).toBe('COMPLETED');
+    const event = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { status: true, sportLeagueSeasonId: true } });
+    expect(event.status).toBe(SportEventStatus.DRAFT);
+    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, event.sportLeagueSeasonId);
+    expect(unfilled.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
+    const overdue = await new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [{ sportLeagueId: league.id, sportLeagueProviderMappingId: mappingId }], now: NOW });
+    expect(overdue.filter((game) => game.sportEventId === sportEventId)).toEqual([]);
+    // Nothing a member sees: no email, and no job but the rating's own follow-ups of a completed slot.
+    expect(await getPrisma().emailMessage.count()).toBe(emailsBefore);
+    const queued = (await getPrisma().backgroundJob.findMany({ select: { id: true, type: true } })).filter((job) => !jobsBefore.has(job.id));
+    expect([...new Set(queued.map((job) => job.type))].sort()).toEqual(RATING_WEEK_FOLLOW_UPS);
   });
 });
