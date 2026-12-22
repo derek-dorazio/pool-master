@@ -7684,6 +7684,7 @@ export const zProviderSyncRunDetailDto = z.object({
                     'SPORT_EVENT_SEEDS_LOCKED',
                     'SPORT_EVENT_SLOT_NOT_FOUND',
                     'SPORT_EVENT_TIERS_LOCKED',
+                    'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
                     'SPORT_LEAGUE_HAS_NO_SEASON',
                     'SPORT_LEAGUE_IN_USE',
                     'SPORT_LEAGUE_NOT_FOUND',

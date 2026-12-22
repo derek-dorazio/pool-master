@@ -47,7 +47,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, scoresDueSince, gameKickoffOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -1258,10 +1258,13 @@ export class InMemorySportEvents {
       },
       recordEventNotification: async (sportEventIds, receivedAt) => {
         // The Games in play, as `gameInPlayWhere` picks them.
-        const inPlay = (game: SportEventRoundMatchGame) => game.status === MatchStatus.IN_PROGRESS
-          || (game.status === MatchStatus.SCHEDULED && game.scheduledDate !== null && game.scheduledDate <= receivedAt && game.scheduledDate >= scoresDueSince(receivedAt));
+        const inPlay = (game: SportEventRoundMatchGame, match: SportEventRoundMatch) => {
+          if (game.status === MatchStatus.IN_PROGRESS) return true;
+          const kickoff = gameKickoffOf(game, match);
+          return game.status === MatchStatus.SCHEDULED && kickoff !== null && kickoff <= receivedAt && kickoff >= scoresDueSince(receivedAt);
+        };
         for (const match of this.matchRows) {
-          match.games = match.games.map((game) => (sportEventIds.includes(game.sportEventId) && inPlay(game) ? { ...game, lastProviderNotificationAt: receivedAt } : game));
+          match.games = match.games.map((game) => (sportEventIds.includes(game.sportEventId) && inPlay(game, match) ? { ...game, lastProviderNotificationAt: receivedAt } : game));
         }
       },
     };
