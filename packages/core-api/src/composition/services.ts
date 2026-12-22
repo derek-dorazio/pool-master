@@ -245,11 +245,13 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
  * Findings rows share, built from the repositories alone, so the findings service can take it.
  * Build it once in the composition root and hand the same one to both.
  */
-export function buildAdminOverrideOffers(adapters: Adapters): AdminOverrideOffers {
+export function buildAdminOverrideOffers(adapters: Adapters, now: Clock): AdminOverrideOffers {
   return new AdminOverrideOffers({
     overrides: adapters.adminOverrides,
     facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests, fieldRows: adapters.sportEventParticipants, seasons: adapters.sportLeagueSeasons, valuations: adapters.sportEventSlotParticipantValuations })),
     resettles: adapters.contestResettles,
+    startGames: adapters.upcomingStarts,
+    now,
   });
 }
 

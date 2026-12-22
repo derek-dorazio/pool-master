@@ -131,6 +131,14 @@ its own status (under way or completed) starts it. A slot's `endsAt` comes the s
 in the sport league's time zone, never as 00:00 UTC. `EVENTS` and `FIELD` documents are shape
 version 3 since the end's precision was added (version 2 added the start's).
 
+`scheduleState` says whether `events` is the Season's whole schedule (#2644): `COMPLETE` when no
+event will be added, `INCOMPLETE` while more are to be announced. A cup over every slot of the
+Season (a Season Cup, a Clutch Cup) crowns only once its Season's schedule is `COMPLETE`. Leave it
+out when the league has not said: the sync then leaves the Season's schedule as it is, and a root
+admin may state it complete. A document's `COMPLETE` closes a root admin's statement it agrees
+with; its `INCOMPLETE` replaces one, and the Findings page shows `ADMIN_FILL_REPLACED` about it.
+The field is optional, so the shape version stays 2.
+
 ```json
 {
   "kind": "EVENTS",
@@ -158,7 +166,8 @@ version 3 since the end's precision was added (version 2 added the start's).
         }
       ]
     }
-  ]
+  ],
+  "scheduleState": "INCOMPLETE"
 }
 ```
 

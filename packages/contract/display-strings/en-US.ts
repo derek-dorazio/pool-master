@@ -585,6 +585,7 @@ export const enUS = {
       WRITE_IDENTITY_MAPPINGS: 'Map the league\'s definitions',
       COMPLETE_SLOT: 'Complete slot',
       RERUN_RATINGS: 'Re-run ratings',
+      ENTER_KICKOFF: 'Enter kickoff',
       RESETTLE: 'Re-settle',
       REMOVE_OVERRIDE: 'Remove my override',
       KEEP_OVERRIDE: 'Keep mine',

@@ -404,6 +404,8 @@ describe('Loading the NFL playoffs test seed through the admin API', () => {
     // to pick from, as the league has no player-pick template, and the three box scores entered.
     expect(counts(applied)).toEqual({
       'SPORT_LEAGUE SKIP': 1, 'PLAYER ADD': 50, 'PLAYER UPDATE': 50, 'PLAYER CONFLICT': 1, 'EVENT ADD': 1, 'FIELD ADD': 1, 'BRACKET ADD': 1, 'BOX_SCORE ADD': 1,
+      // The run's own league has no playing positions, so it takes no test data roster (#3225).
+      'ROSTER SKIP': 1,
     });
     const event = expectDefined((await eventsOf(stored.id, 2026)).find((row) => row.name === playoffs));
     // The event plays round n in the file's nth round slot.

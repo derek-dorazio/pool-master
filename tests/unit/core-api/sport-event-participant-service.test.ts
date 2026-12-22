@@ -47,8 +47,8 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const domainEvents = new RecordingDomainEvents();
   const rosterFollows: string[] = [];
   const { overrides, entries } = overridesOver(store);
-  const raisedFlags: Array<{ sportEventId: string; flags: readonly { overrideId: string; flag: string }[] }> = [];
-  const findings = { raiseOverrideFlags: async (input: { sportEventId: string; flags: readonly { overrideId: string; flag: string }[] }) => { raisedFlags.push({ sportEventId: input.sportEventId, flags: input.flags }); } };
+  const raisedFlags: Array<{ sportEventId: string | null; flags: readonly { overrideId: string; flag: string }[] }> = [];
+  const findings = { raiseOverrideFlags: async (input: { sportEventId: string | null; flags: readonly { overrideId: string; flag: string }[] }) => { raisedFlags.push({ sportEventId: input.sportEventId, flags: input.flags }); } };
   const service = calledVia(new SportEventParticipantService({
     overrides, entries, findings,
     now: () => new Date(),
