@@ -131,7 +131,7 @@ async function menuItems(id: string): Promise<string[]> {
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listUpcomingStarts.mockResolvedValue({ data: STARTS });
-  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 4, sportLeagues: [] } });
+  mocks.countProviderSyncFindings.mockResolvedValue({ data: { needsAction: 4, sportLeagues: [], withoutSportLeague: 0 } });
   mocks.submitEventSync.mockResolvedValue({ data: { syncRuns: [] } });
   mocks.syncLeagueEvents.mockResolvedValue({ data: { job: { id: 'job-1' } } });
   mocks.enterGameKickoff.mockResolvedValue({ data: { matches: [] } });

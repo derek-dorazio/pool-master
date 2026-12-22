@@ -794,6 +794,7 @@ describe('the sync findings routes (contract)', () => {
     expect(ProviderSyncFindingCountsResponseSchema.parse(countRes.json())).toEqual({
       needsAction: 2,
       sportLeagues: [{ sportLeagueId: league.id, count: 1 }, { sportLeagueId: otherLeague.id, count: 1 }].sort((a, b) => a.sportLeagueId.localeCompare(b.sportLeagueId)),
+      withoutSportLeague: 0,
     });
     // The Sports page's Issues number is the same read's entry for its league (#3303): never counted apart.
     const issueCounts = new Map(SportLeagueOverviewListResponseSchema.parse(overviewRes.json()).sportLeagues.map((row) => [row.id, row.issueCount]));

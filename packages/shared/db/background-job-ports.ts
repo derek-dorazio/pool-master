@@ -23,6 +23,18 @@ export type BackgroundJobScopeCount = {
 /** One claim of a job: the job and the attempt the claim counted. */
 export type BackgroundJobClaim = Pick<BackgroundJob, 'id' | 'attempts'>;
 
+/** What a root admin's close of a FAILED job did (#3309). */
+export type BackgroundJobClose =
+  | { outcome: 'CLOSED'; job: BackgroundJob }
+  | { outcome: 'NOT_FAILED' }
+  | { outcome: 'NOT_FOUND' };
+
+/** Where a page of the nightly cleanup's failed jobs ends: the next page starts after it. */
+export interface BackgroundJobPageCursor {
+  completedAt: Date;
+  id: string;
+}
+
 /** What a retry of a FAILED job did (#2432). */
 export type BackgroundJobRequeue =
   | { outcome: 'REQUEUED'; job: BackgroundJob }
@@ -110,15 +122,54 @@ export interface BackgroundJobRepository {
    */
   requeueFailed(jobId: string, now: Date): Promise<BackgroundJobRequeue>;
   /**
-   * Deletes up to `limit` jobs in `status` (SUCCEEDED or FAILED) completed before `cutoff`;
+   * A root admin's close of a FAILED job without running it again (#3309): CLOSED, with who closed
+   * it and when. Writes only while the job is FAILED, so two closes close it once, and a close
+   * after a retry closes nothing. Answers the closed job (with its starter, as Activity reads it),
+   * NOT_FAILED for a job in any other status, or NOT_FOUND.
+   */
+  closeFailed(jobId: string, close: { closedByUserId: string; now: Date }): Promise<BackgroundJobClose>;
+  /**
+   * The FAILED jobs of these types still open (#3309), most recently failed first, each with its
+   * starter: those no newer job of the same type and subject (`subjectKey`) has since done. A job
+   * queued with no subject stays open until it is run again or closed. Two reads however many: the
+   * failed jobs, then the newest success of each of their subjects. None for no types.
+   * Cases:
+   * - open: a failed job of a listed type with no newer success of its subject is in it
+   * - leaves-others: a job of another type or status, one a newer success of its subject did, and one whose subject's success is older, are judged apart
+   */
+  findOpenFailedOfTypes(types: readonly BackgroundJobType[]): Promise<BackgroundJob[]>;
+  /**
+   * Deletes up to `limit` jobs in `status` (SUCCEEDED or CLOSED) completed before `cutoff`;
    * returns how many. One batch per call.
    * Due: retention: a finished job completed before the kept window is deleted.
    */
   deleteBatchCompletedBefore(
-    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.FAILED,
+    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.CLOSED,
     cutoff: Date,
     limit: number,
   ): Promise<number>;
+  /**
+   * Deletes up to `limit` FAILED jobs of these types completed before `cutoff` (#3309): the types
+   * whose next run replaces them. Returns how many. One batch per call.
+   * Due: retention: a failed job completed before the kept window is deleted.
+   */
+  deleteBatchFailedOfTypesBefore(types: readonly BackgroundJobType[], cutoff: Date, limit: number): Promise<number>;
+  /**
+   * One page, after `after`, of FAILED jobs of these types completed before `cutoff`, deleting those
+   * no longer open (#3309): a newer job of the same type and subject has since done their work. An
+   * open one is kept however old, so a failure that needs a root admin never leaves Findings by age.
+   * `next` is where the next page starts; null after the last.
+   * Due: retention: a failed job completed before the kept window and since done is deleted.
+   * Cases:
+   * - first-page: no `after`, the page starts at the oldest failure
+   * - after-cursor: the page starts after the failure `after` names, by when it failed and then its id
+   */
+  deletePageDoneFailedBefore(
+    types: readonly BackgroundJobType[],
+    cutoff: Date,
+    limit: number,
+    after: BackgroundJobPageCursor | null,
+  ): Promise<{ deleted: number; next: BackgroundJobPageCursor | null }>;
   /**
    * Activity (#1819): the jobs created inside the filter's window that match it, newest first,
    * in a fixed number of reads however many there are, each with the person who started it

@@ -11,6 +11,7 @@
 
 import type { Clock } from '../../core/clock';
 import type {
+  BackgroundJobClose,
   BackgroundJobRepository,
   BackgroundJobRequeue,
   ProviderSyncRunRepository,
@@ -19,6 +20,8 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ACTIVITY_ATTENTION,
+  backgroundJobTypesNeedingAdmin,
+  canCloseBackgroundJob,
   canRetryBackgroundJob,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
@@ -54,13 +57,16 @@ class ActivityJobNotFoundError extends Error {
   }
 }
 
-/** A retry of a job that is not FAILED: it is waiting, running or done, so it is not run again (#2432). */
+/**
+ * A retry or a close of a job that is not FAILED: it is waiting, running, done or closed, so it is
+ * not run again (#2432) or closed (#3309).
+ */
 class ActivityJobNotFailedError extends Error {
   readonly statusCode = 409;
   readonly code: ApiErrorCode = 'ACTIVITY_JOB_NOT_FAILED';
 
-  constructor(jobId: string) {
-    super(`Background job ${jobId} is not FAILED, so it is not run again.`);
+  constructor(jobId: string, refused: 'run again' | 'closed') {
+    super(`Background job ${jobId} is not FAILED, so it is not ${refused}.`);
     this.name = 'ActivityJobNotFailedError';
   }
 }
@@ -90,12 +96,14 @@ export interface ActivityJob {
   sportEvent: ({ id: string } & EventNameFields) | null;
   /** Whether a root admin may run it again (#2432): `canRetryBackgroundJob`. */
   canRetry: boolean;
+  /** Whether a root admin may close it without running it again (#3309): `canCloseBackgroundJob`. */
+  canClose: boolean;
 }
 
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
-    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity'>;
+    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findOpenFailedOfTypes' | 'closeFailed'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findLinks'>;
     sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
@@ -115,6 +123,27 @@ export class ActivityService {
     return this.present(await this.deps.jobs.findAttentionActivity(this.window(filters), ACTIVITY_ATTENTION));
   }
 
+  /**
+   * The jobs that failed for good and need a root admin (#3309), most recently failed first: of a
+   * type whose final failure is NEEDS_ADMIN (`BACKGROUND_JOB_FINAL_FAILURE`), and still open, so
+   * not since run again, done by a newer job of their subject, or closed. Findings shows them.
+   */
+  async listOpenFailures(): Promise<ActivityJob[]> {
+    return this.present(await this.deps.jobs.findOpenFailedOfTypes(backgroundJobTypesNeedingAdmin()));
+  }
+
+  /**
+   * A root admin's close of a FAILED job without running it again (#3309), through the job status
+   * owner's CLOSE_FAILED_JOB move, recording who and when: answered as its Activity row. Refuses a
+   * job that is not FAILED (409) or does not exist (404).
+   */
+  async close(jobId: string, closedByUserId: string): Promise<ActivityJob> {
+    const closed: BackgroundJobClose = await this.deps.jobs.closeFailed(jobId, { closedByUserId, now: this.deps.now() });
+    if (closed.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
+    if (closed.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId, 'closed');
+    return onlyOne(await this.present([closed.job]), 'presented job');
+  }
+
   /** The read's window and scope: 24 hours unnarrowed, every job kept for a league or an event; refused when it ends before it starts. */
   private window(filters: ActivityFilters): BackgroundJobActivityFilter {
     const createdTo = filters.to ?? this.deps.now();
@@ -132,7 +161,7 @@ export class ActivityService {
    */
   async retried(jobId: string, requeue: BackgroundJobRequeue): Promise<ActivityJob> {
     if (requeue.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
-    if (requeue.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId);
+    if (requeue.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId, 'run again');
     return onlyOne(await this.present([requeue.job]), 'presented job');
   }
 
@@ -169,6 +198,7 @@ export class ActivityService {
         sportLeague: league ? { id: league.id, name: league.name } : null,
         sportEvent: event ? { id: event.id, name: event.name, weekName: event.weekName } : null,
         canRetry: canRetryBackgroundJob(job.status),
+        canClose: canCloseBackgroundJob(job.status),
       };
     });
   }

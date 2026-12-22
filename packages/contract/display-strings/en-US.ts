@@ -1134,6 +1134,15 @@ export const enUS = {
       RUNNING: 'Running',
       SUCCEEDED: 'Done',
       FAILED: 'Failed',
+      CLOSED: 'Closed',
+    },
+    BackgroundJobFinalFailure: {
+      NEEDS_ADMIN: 'Needs a root admin',
+      NEXT_RUN_REPLACES: 'The next run replaces it',
+    },
+    FindingsRowSource: {
+      SYNC_FINDING: 'Sync finding',
+      FAILED_JOB: 'Failed job',
     },
     ContestEventChangeKind: {
       RESCHEDULED: 'Rescheduled',

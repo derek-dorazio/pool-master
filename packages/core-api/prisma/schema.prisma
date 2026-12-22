@@ -293,6 +293,7 @@ enum PrismaBackgroundJobStatus {
   RUNNING
   SUCCEEDED
   FAILED
+  CLOSED
 }
 
 /// What one system email is about (#2418): EmailSubjectKind.
@@ -1006,6 +1007,7 @@ model User {
   leaguePlanRenewalChanges LeaguePlanRenewalChange[]          @relation("LeaguePlanRenewalChangedBy")
   leaguePayments           LeaguePayment[]                    @relation("LeaguePaymentPayer")
   startedBackgroundJobs    BackgroundJob[]                    @relation("BackgroundJobStartedBy")
+  closedBackgroundJobs     BackgroundJob[]                    @relation("BackgroundJobClosedBy")
   syncFindingStatusChanges ProviderSyncFinding[]              @relation("SyncFindingStatusChangedBy")
   adminOverridesEntered    AdminOverride[]                    @relation("AdminOverrideEnteredBy")
   providerDocumentsLoaded  ProviderDocument[]                 @relation("ProviderDocumentLoadedBy")
@@ -7625,6 +7627,11 @@ model BackgroundJob {
   /// the job waits to be retried) queues a fresh job.
   /// Source: SYSTEM (the handler that queues it; cleared on claim). Write: UPDATED.
   dedupeKey       String?                   @unique @map("dedupe_key") @db.VarChar(200)
+  /// The subject the job works on (#3309): its dedupe key as queued, kept after the claim clears
+  /// `dedupeKey`, so Findings knows a newer job of the same type and subject that succeeded has done
+  /// a failed job's work. Compared whole, never parsed. Null for a job queued with no key.
+  /// Source: SYSTEM (the handler that queues it, its dedupe key). Write: ONCE.
+  subjectKey      String?                   @map("subject_key") @db.VarChar(200)
   /// The job's scope (#1819), set from its payload when queued (`BACKGROUND_JOB_SCOPES`), so
   /// Activity filters by sport league and event on indexed columns. A job on an event carries the
   /// event; its league is read through the event.
@@ -7655,8 +7662,15 @@ model BackgroundJob {
   createdAt       DateTime                  @default(now()) @map("created_at") @db.Timestamptz
   /// Source: SYSTEM (the job runner). Write: ONCE.
   completedAt     DateTime?                 @map("completed_at") @db.Timestamptz
+  /// When a root admin closed it from FAILED without running it again (#3309); null unless CLOSED.
+  /// Source: ADMIN (the close on Findings or Activity). Write: ONCE.
+  closedAt        DateTime?                 @map("closed_at") @db.Timestamptz
+  /// The root admin who closed it (#3309). Null unless CLOSED, and once they are deleted.
+  /// Source: FK (User). Write: ONCE.
+  closedByUserId  String?                   @map("closed_by_user_id") @db.Uuid
 
   startedBy User? @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
+  closedBy  User? @relation("BackgroundJobClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
 
   @@index([status, runAt])
   @@index([status, leaseUntil])
@@ -7665,6 +7679,9 @@ model BackgroundJob {
   @@index([sportLeagueId, createdAt(sort: Desc)])
   @@index([sportEventId, createdAt(sort: Desc)])
   @@index([startedByUserId])
+  @@index([closedByUserId])
+  /// Findings' newer-success check (#3309): the SUCCEEDED jobs of a failed job's type and subject.
+  @@index([subjectKey, type, status])
   @@map("background_jobs")
 }
 

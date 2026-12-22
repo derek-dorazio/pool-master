@@ -201,7 +201,7 @@ describe('sport league overview order', () => {
 describe('SportLeagueOverviewService', () => {
   it('reads the facts as of its clock and builds every row from them', async () => {
     const readFacts = jest.fn(async (_now: Date) => facts());
-    const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) }, now: () => NOW });
+    const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) }, now: () => NOW });
 
     await expect(service.listOverviews()).resolves.toHaveLength(1);
     expect(readFacts).toHaveBeenCalledWith(NOW);
@@ -209,7 +209,7 @@ describe('SportLeagueOverviewService', () => {
 
   it('gives each league as its Issues number its count from the findings-needing-action read, and 0 to a league that read leaves out', async () => {
     const readFacts = jest.fn(async (_now: Date) => facts({ leagues: [league(), league({ id: 'nfl', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0, name: 'NFL' })] }));
-    const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 3, sportLeagues: [{ sportLeagueId: 'mlb', count: 3 }] }) }, now: () => NOW });
+    const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 3, sportLeagues: [{ sportLeagueId: 'mlb', count: 3 }], withoutSportLeague: 0 }) }, now: () => NOW });
 
     const rows = await service.listOverviews();
 
@@ -219,7 +219,7 @@ describe('SportLeagueOverviewService', () => {
   it('reads as of the current time when given no clock', async () => {
     const readFacts = jest.fn(async (_now: Date) => facts());
 
-    await new SportLeagueOverviewService({ now: () => new Date(), reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [] }) } }).listOverviews();
+    await new SportLeagueOverviewService({ now: () => new Date(), reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) } }).listOverviews();
 
     expect(readFacts.mock.calls[0]?.[0]).toBeInstanceOf(Date);
   });
