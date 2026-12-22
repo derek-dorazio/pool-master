@@ -106,6 +106,7 @@ function world({
   compositeTotals = [],
   finalBoxScores = NO_FINAL_BOX_SCORE_WAIT,
   leagueIsActive = true,
+  goneWithItsLeague = false,
   now,
 }: {
   rules?: Record<string, unknown>;
@@ -113,6 +114,8 @@ function world({
   contestCount?: number;
   contestType?: ContestType;
   configurationReadFails?: boolean;
+  /** The contest went with its league's delete while the settle waited for the league's lock. */
+  goneWithItsLeague?: boolean;
   coveredSlots?: readonly ContestCoveredSlot[];
   /** The players' summed Game scores a composite total reads; the field's rows stand in for the event's player rows. */
   compositeTotals?: ReadonlyArray<CompositeTotal>;
@@ -229,6 +232,7 @@ function world({
       }),
     }),
     entries: fakeContestEntryRepo({
+      lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(!goneWithItsLeague),
       findByContestWithSquad: mockFn<ContestEntryRepository['findByContestWithSquad']>(async (_contestId, options) =>
         entries.filter((row) => options?.submittedFor === undefined
           || row.slots.some((slot) => slot.contestSeasonSlotId === options.submittedFor && slot.status === 'SUBMITTED'))),
@@ -589,6 +593,16 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
 
     await expect(settle(w, contestId)).resolves.toEqual({ contestId, slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
     expect(w.slotStandings).toEqual([]);
+  });
+
+  it('settles and re-settles nothing, writing nothing and leaving the contest as it was, when its league\'s delete took the contest while the settle waited for the league', async () => {
+    const w = world({ goneWithItsLeague: true });
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    expect([w.slotStandings, w.standings]).toEqual([[], []]);
+    expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
 
   it('leaves a squares contest to its game, settling nothing by its slot', async () => {

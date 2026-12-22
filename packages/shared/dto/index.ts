@@ -51,3 +51,4 @@ export * from './version.dto';
 export * from './errors.dto';
 export * from './findings.dto';
 export { zodToJsonSchema } from './json-schema';
+export * from './error-details.dto';

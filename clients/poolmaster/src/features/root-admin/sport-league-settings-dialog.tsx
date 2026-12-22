@@ -20,6 +20,7 @@ import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
 import { usePlatformPricingProfilesQuery, usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 import { useSportLeagueQuery } from './use-sport-league-overviews';
+import { StrandedClutchCardsRefusal } from './stranded-clutch-cards';
 import { useUpdateSportLeague } from './use-update-sport-league';
 
 /** The form's rules; the automatic release window's bounds are the API's (`autoReleaseDaysRange`). */
@@ -243,6 +244,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
             ))}
           </Select>
         </FormField>
+        <StrandedClutchCardsRefusal error={updateMutation.error} testId="root-admin-sport-league-settings-clutch-cards" />
       </div>
     </DetailEditModal>
   );
