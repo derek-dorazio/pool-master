@@ -2059,13 +2059,6 @@ export const zUpdateSquadRequest = z.object({
 });
 
 /**
- * Request payload for adding a user to a squad.
- */
-export const zAddSquadMemberRequest = z.object({
-    userId: z.uuid()
-});
-
-/**
  * What one place earns on a points profile.
  */
 export const zPointsProfilePlaceDto = z.object({

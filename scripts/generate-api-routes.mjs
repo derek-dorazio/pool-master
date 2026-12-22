@@ -82,7 +82,6 @@ const MANIFEST = {
     detail: 'getLeagueSquad',
     inactivate: 'inactivateLeagueSquad',
     createOwnerInvitation: 'createSquadOwnerInvitation',
-    addMember: 'addSquadOwner',
     removeMember: 'removeSquadOwner',
   },
   invitations: {

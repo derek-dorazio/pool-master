@@ -32,6 +32,13 @@ export class PrismaContestExpansionRepository implements ContestExpansionReposit
 
   async expand(write: ContestExpansionWrite): Promise<ContestExpansionWriteResult> {
     return this.prisma.$transaction(async (tx) => {
+      // The league's row first, `FOR UPDATE` (#3571): the payment line names the league, and a
+      // league's delete holds it and then its teams and contests (`architecture-rules.md` §5), so a
+      // delete and an expansion take turns there; and a status move waits for it too, so the status
+      // read here is the one the expansion is written under. A league a delete took first is gone.
+      const leagueStatus = await this.locks.league(write.leagueId);
+      if (leagueStatus === null) return { status: 'leagueGone' };
+      if (!write.whileLeagueStatusIn.includes(leagueStatus)) return { status: 'leagueNotIn', leagueStatus };
       // The lock entries are counted under, so an entry waiting on it sees the new cap.
       await this.locks.contest(write.contestId);
       const highest = await tx.contestExpansion.aggregate({

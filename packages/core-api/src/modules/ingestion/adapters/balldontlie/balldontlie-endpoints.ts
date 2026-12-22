@@ -10,7 +10,7 @@ type BalldontliePaths = Readonly<Record<string, string>>;
  */
 export const BALLDONTLIE_PATHS = {
   // poolmaster-allow-league-name: the vendor's golf endpoints, under the provider league code
-  pga: { tournaments: '/pga/v2/tournaments', competitors: '/pga/v2/tournament_competitors', results: '/pga/v2/tournament_results', players: '/pga/v1/players' },
+  pga: { tournaments: '/pga/v2/tournaments', competitors: '/pga/v2/tournament_competitors', results: '/pga/v2/tournament_results', teeTimes: '/pga/v2/tee_times', players: '/pga/v1/players' },
   // poolmaster-allow-league-name: the vendor's NFL endpoints, under the provider league code
   nfl: { games: '/nfl/v1/games', teams: '/nfl/v1/teams', standings: '/nfl/v1/standings', activePlayers: '/nfl/v1/players/active', stats: '/nfl/v1/stats' },
   // poolmaster-allow-league-name: the vendor's college football endpoints, under the provider league code

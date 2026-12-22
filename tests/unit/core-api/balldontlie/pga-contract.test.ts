@@ -4,6 +4,7 @@ import {
   pgaPlayerSchema,
   pgaPlayerSummarySchema,
   pgaResultRoundSchema,
+  pgaTeeGroupListSchema,
   pgaTournamentCompetitorListSchema,
   pgaTournamentCompetitorSchema,
   pgaTournamentCourseSchema,
@@ -48,6 +49,8 @@ describe('BALLDONTLIE PGA fixtures', () => {
     ['tournament-results-41-live.json', '/pga/v2/tournament_results', pgaTournamentResultListSchema],
     ['tournament-results-40-final.json', '/pga/v2/tournament_results', pgaTournamentResultListSchema],
     ['players.json', '/pga/v1/players', pgaPlayerListSchema],
+    ['doc-example-tee-times.json', '/pga/v2/tee_times', pgaTeeGroupListSchema],
+    ['tee-times-41.json', '/pga/v2/tee_times', pgaTeeGroupListSchema],
   ];
 
   it.each(fixtures)('%s fits the vendor document\'s response schema for GET %s', (file, path) => {
@@ -72,6 +75,7 @@ describe('BALLDONTLIE PGA fixtures', () => {
     expect(readBalldontlieFixture('pga', 'doc-example-tournaments.json')).toEqual(exampleFor('/pga/v2/tournaments'));
     expect(readBalldontlieFixture('pga', 'doc-example-tournament-competitors.json')).toEqual(exampleFor('/pga/v2/tournament_competitors'));
     expect(readBalldontlieFixture('pga', 'doc-example-tournament-results.json')).toEqual(exampleFor('/pga/v2/tournament_results'));
+    expect(readBalldontlieFixture('pga', 'doc-example-tee-times.json')).toEqual(exampleFor('/pga/v2/tee_times'));
   });
 });
 
@@ -97,6 +101,7 @@ describe('BALLDONTLIE PGA fields the adapter reads', () => {
     ['PGAPlayer', pgaPlayerSchema],
     ['PGATournamentResultV2', pgaTournamentResultSchema],
     ['PGAResultRoundV2', pgaResultRoundSchema],
+    ['PGATeeGroupV2', pgaTeeGroupListSchema.shape.data.element],
     ['Pagination', balldontliePaginationSchema],
   ];
 

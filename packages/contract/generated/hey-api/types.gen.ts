@@ -2896,16 +2896,6 @@ export type UpdateSquadRequest = {
 };
 
 /**
- * Request payload for adding a user to a squad.
- */
-export type AddSquadMemberRequest = {
-    /**
-     * User to add as an owner of the team.
-     */
-    userId: string;
-};
-
-/**
  * What one place earns on a points profile.
  */
 export type PointsProfilePlaceDto = {
@@ -55922,50 +55912,6 @@ export type InactivateLeagueSquadResponses = {
 };
 
 export type InactivateLeagueSquadResponse = InactivateLeagueSquadResponses[keyof InactivateLeagueSquadResponses];
-
-export type AddSquadOwnerData = {
-    body: AddSquadMemberRequest;
-    path: {
-        id: string;
-        squadId: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/squads/{squadId}/members';
-};
-
-export type AddSquadOwnerErrors = {
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    404: ErrorEnvelope;
-    /**
-     * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
-     */
-    429: ErrorEnvelope;
-};
-
-export type AddSquadOwnerError = AddSquadOwnerErrors[keyof AddSquadOwnerErrors];
-
-export type AddSquadOwnerResponses = {
-    /**
-     * Single squad-membership response.
-     */
-    201: SquadMembershipResponse;
-};
-
-export type AddSquadOwnerResponse = AddSquadOwnerResponses[keyof AddSquadOwnerResponses];
 
 export type RemoveSquadOwnerData = {
     body?: never;

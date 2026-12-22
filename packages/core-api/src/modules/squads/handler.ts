@@ -206,46 +206,6 @@ export function createSquadHandlers(service: SquadService) {
       }
     },
 
-    addOwner: async (
-      request: FastifyRequest<{
-        Params: { id: string; squadId: string };
-        Body: { userId: string };
-      }>,
-      reply: FastifyReply,
-    ) => {
-      const logger = request.contextLogger;
-      logger.debug({
-        action: 'squadRoute.addOwner.enter',
-        data: {
-          leagueId: request.params.id,
-          squadId: request.params.squadId,
-          actorUserId: request.authUser?.userId ?? null,
-          targetUserId: request.body.userId,
-        },
-      }, 'Handling add squad owner request');
-      try {
-        const actor = requireSquadActor(request);
-        const { userId } = actor;
-        const membership = await service.addOwner(
-          request.params.id,
-          request.params.squadId,
-          actor,
-          request.body.userId,
-        );
-        logger.info({
-          action: 'squadRoute.addOwner.success',
-          data: { leagueId: request.params.id, squadId: request.params.squadId, actorUserId: userId, targetUserId: request.body.userId },
-        }, 'Added squad owner');
-        return reply.code(201).send({ membership });
-      } catch (error) {
-        logHandledSquadError(logger, 'squadRoute.addOwner', request.params.id, error, {
-          squadId: request.params.squadId,
-          targetUserId: request.body.userId,
-        });
-        return handleSquadError(reply, error);
-      }
-    },
-
     removeOwner: async (
       request: FastifyRequest<{
         Params: { id: string; squadId: string; userId: string };
