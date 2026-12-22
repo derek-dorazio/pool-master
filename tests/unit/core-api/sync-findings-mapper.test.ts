@@ -7,10 +7,14 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   Sport,
+  providerSyncFindingActions,
   type ProviderSyncFinding,
 } from '@poolmaster/shared/domain';
 import { ProviderSyncFindingDtoSchema, ProviderSyncFindingSlotChoiceListResponseSchema } from '@poolmaster/shared/dto';
 import { toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../packages/core-api/src/mappers/sync-findings.mapper';
+
+/** A finding with its kind's actions, as the service hands a finding no override decides to the mapper. */
+const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each) });
 
 const AT = new Date('2027-04-15T12:00:00.000Z');
 
@@ -45,8 +49,14 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
 }
 
 describe('toProviderSyncFindingDto', () => {
+  it('sends the actions the service gives, as given, deciding none itself', () => {
+    const dto = toProviderSyncFindingDto({ finding: finding(), actions: [] });
+
+    expect(dto.actions).toEqual([]);
+  });
+
   it('sends an OPEN finding the sync raised with its map action first, matching the published schema', () => {
-    const dto = toProviderSyncFindingDto(finding());
+    const dto = toDto(finding());
 
     expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
     expect(dto).toMatchObject({
@@ -56,7 +66,7 @@ describe('toProviderSyncFindingDto', () => {
   });
 
   it('marks an OPEN error or warning as needing an action, and an OPEN information-only, a resolved or a waived one as not', () => {
-    const needsAction = (overrides: Partial<ProviderSyncFinding>) => toProviderSyncFindingDto(finding(overrides)).needsAction;
+    const needsAction = (overrides: Partial<ProviderSyncFinding>) => toDto(finding(overrides)).needsAction;
 
     expect([
       needsAction({ severity: ProviderSyncFindingSeverity.ERROR }),
@@ -68,7 +78,7 @@ describe('toProviderSyncFindingDto', () => {
   });
 
   it('sends a waived finding\'s event, Provider and note, names the admin who waived it, and offers only reopen', () => {
-    const dto = toProviderSyncFindingDto(finding({
+    const dto = toDto(finding({
       status: ProviderSyncFindingStatus.WAIVED,
       waiveNote: 'An amateur',
       sportEvent: { id: '8c3fbd1b-8d3b-4f4b-8a76-5c9b1b6b7e43', name: 'The Masters', weekName: null },
@@ -87,7 +97,7 @@ describe('toProviderSyncFindingDto', () => {
   });
 
   it('sends why a finding was raised as its reason code and count, apart from the feed\'s own name', () => {
-    const dto = toProviderSyncFindingDto(finding({ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerValueName: null, reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2 }));
+    const dto = toDto(finding({ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerValueName: null, reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2 }));
 
     expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
     expect(dto).toMatchObject({ providerValueName: null, reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2 });
@@ -96,22 +106,22 @@ describe('toProviderSyncFindingDto', () => {
   it('sends a finding\'s own team and Season slot by id and name, with the slot\'s kind and week', () => {
     const team = { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'Kansas City Chiefs' };
     const slot = { id: '2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e', name: 'Week 5', slotKind: 'WEEK', weekNumber: 5 };
-    const dto = toProviderSyncFindingDto(finding({ participant: team, seasonSlot: slot as ProviderSyncFinding['seasonSlot'] }));
+    const dto = toDto(finding({ participant: team, seasonSlot: slot as ProviderSyncFinding['seasonSlot'] }));
 
     expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
     expect(dto).toMatchObject({ participant: team, seasonSlot: slot });
   });
   it('sends a box score player-not-in-Game finding with the team the feed\'s line gave, and with no team where that team is not mapped', () => {
     const team = { id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', name: 'Baltimore Ravens' };
-    const named = toProviderSyncFindingDto(finding({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '33', participant: team }));
-    const unnamed = toProviderSyncFindingDto(finding({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '33', participant: null }));
+    const named = toDto(finding({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '33', participant: team }));
+    const unnamed = toDto(finding({ kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME, providerValue: '33', participant: null }));
 
     expect(ProviderSyncFindingDtoSchema.parse(named)).toEqual(named);
     expect(named).toMatchObject({ providerValue: '33', participant: team });
     expect(unnamed.participant).toBeNull();
   });
   it('sends an unmapped season place finding with its typed season type and place, and no vendor value', () => {
-    const dto = toProviderSyncFindingDto(finding({
+    const dto = toDto(finding({
       kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED, providerValue: null, providerSeasonPlace: { seasonType: ProviderSeasonType.POSTSEASON, place: 5 },
     }));
 

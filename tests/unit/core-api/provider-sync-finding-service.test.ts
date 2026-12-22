@@ -199,6 +199,8 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     slotNamePatterns: patterns.repository,
+    // Every finding offers its kind's actions here; what an override offers is AdminOverrideOffers' own test.
+    offers: { findingActionsOf: async (rows) => new Map(rows.map((row) => [row.id, providerSyncFindingActions(row)])) },
     now: () => NOW,
     logger,
     ...overrides,
@@ -457,16 +459,16 @@ describe('ProviderSyncFindingService raising', () => {
 });
 
 describe('ProviderSyncFindingService findings about a root admin\'s overrides (#3281)', () => {
-  it('raises one WARNING naming each override an automatic write flagged: FEED_DISAGREES_WITH_OVERRIDE for a held correction, ADMIN_FILL_REPLACED for a replaced fill', async () => {
+  it('raises one WARNING naming each override an automatic write flagged and no provider: FEED_DISAGREES_WITH_OVERRIDE for a held correction, ADMIN_FILL_REPLACED for a replaced fill', async () => {
     const { findings, table } = service();
 
-    await findings.raiseOverrideFlags(PROVIDER_ROW, {
+    await findings.raiseOverrideFlags({
       sportLeagueId: LEAGUE.id,
       sportEventId: 'event-1',
       flags: [{ overrideId: 'override-1', flag: AutoWriteFlag.FEED_DISAGREES }, { overrideId: 'override-2', flag: AutoWriteFlag.FILL_REPLACED }],
     });
 
-    const raise = { severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerId: PROVIDER.id, providerValue: null, providerValueName: null };
+    const raise = { severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: LEAGUE.id, sportEventId: 'event-1', providerId: null, providerValue: null, providerValueName: null };
     expect(table.raised).toEqual([[
       { ...raise, kind: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, adminOverrideId: 'override-1' },
       { ...raise, kind: ProviderSyncFindingKind.ADMIN_FILL_REPLACED, adminOverrideId: 'override-2' },
@@ -476,7 +478,7 @@ describe('ProviderSyncFindingService findings about a root admin\'s overrides (#
   it('raises nothing for a write that flagged no override', async () => {
     const { findings, table } = service();
 
-    await findings.raiseOverrideFlags(PROVIDER_ROW, { sportLeagueId: LEAGUE.id, sportEventId: 'event-1', flags: [] });
+    await findings.raiseOverrideFlags({ sportLeagueId: LEAGUE.id, sportEventId: 'event-1', flags: [] });
 
     expect(table.raised).toEqual([]);
   });
@@ -906,12 +908,27 @@ describe('ProviderSyncFindingService event participant checks (#2223)', () => {
 });
 
 describe('ProviderSyncFindingService reads', () => {
-  it('lists every finding and answers one by id', async () => {
+  it('lists every finding and answers one by id, each with the actions it offers now', async () => {
     const table = inMemoryFindings([finding()]);
     const { findings } = service({ repository: table.repository });
+    const view = { finding: finding(), actions: providerSyncFindingActions(finding()) };
 
-    await expect(findings.list()).resolves.toEqual([finding()]);
-    await expect(findings.get('finding-1')).resolves.toEqual(finding());
+    await expect(findings.list()).resolves.toEqual([view]);
+    await expect(findings.get('finding-1')).resolves.toEqual(view);
+  });
+
+  it('answers each finding with the actions the override offers decide, asking once for the whole list', async () => {
+    const table = inMemoryFindings([finding({ id: 'one' }), finding({ id: 'two' })]);
+    const asked: string[][] = [];
+    const { findings } = service({
+      repository: table.repository,
+      offers: { findingActionsOf: async (rows) => { asked.push(rows.map((row) => row.id)); return new Map([['one', [ProviderSyncFindingAction.RESOLVE]]]); } },
+    });
+
+    const listed = await findings.list();
+
+    expect(listed.map(({ finding: row, actions }) => [row.id, actions])).toEqual([['one', [ProviderSyncFindingAction.RESOLVE]], ['two', []]]);
+    expect(asked).toEqual([['one', 'two']]);
   });
 
   it('lists the most serious first by the severity\'s declared order, keeping the repository\'s most-recently-seen order within a severity', async () => {
@@ -926,7 +943,7 @@ describe('ProviderSyncFindingService reads', () => {
 
     const listed = await service({ repository: table.repository }).findings.list();
 
-    expect(listed.map((row) => row.id)).toEqual(['error-newer', 'error-older', 'warning-newer', 'warning-older', 'info-newest']);
+    expect(listed.map((row) => row.finding.id)).toEqual(['error-newer', 'error-older', 'warning-newer', 'warning-older', 'info-newest']);
   });
 
   it('answers 404 SYNC_FINDING_NOT_FOUND for an unknown finding', async () => {
@@ -941,7 +958,7 @@ describe('ProviderSyncFindingService.changeStatus', () => {
 
     const saved = await findings.changeStatus('finding-1', { action: ProviderSyncFindingAction.WAIVE, waiveNote: '  An amateur  ', userId: 'admin-1' });
 
-    expect(saved).toMatchObject({ status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'An amateur', statusChangedAt: NOW, statusChangedBy: { id: 'admin-1' } });
+    expect(saved.finding).toMatchObject({ status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'An amateur', statusChangedAt: NOW, statusChangedBy: { id: 'admin-1' } });
   });
 
   it('refuses a waive with no note as 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED, and leaves the finding OPEN', async () => {
@@ -958,9 +975,9 @@ describe('ProviderSyncFindingService.changeStatus', () => {
     const { findings } = service({ repository: table.repository });
 
     await expect(findings.changeStatus('finding-1', { action: ProviderSyncFindingAction.RESOLVE, waiveNote: 'ignored', userId: 'admin-1' }))
-      .resolves.toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null });
+      .resolves.toMatchObject({ finding: { status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null } });
     await expect(findings.changeStatus('waived', { action: ProviderSyncFindingAction.REOPEN, waiveNote: null, userId: 'admin-1' }))
-      .resolves.toMatchObject({ status: ProviderSyncFindingStatus.OPEN, waiveNote: null });
+      .resolves.toMatchObject({ finding: { status: ProviderSyncFindingStatus.OPEN, waiveNote: null } });
   });
 
   it('refuses an action the finding does not offer now as 409 SYNC_FINDING_ACTION_NOT_OFFERED', async () => {
@@ -1004,7 +1021,7 @@ describe('ProviderSyncFindingService "link to existing" (#2011)', () => {
     const saved = await findings.linkSlot('finding-1', { slotDefinitionId: 'masters', userId: 'admin-1' });
 
     expect(patterns.added).toEqual([{ sportLeagueId: LEAGUE.id, sportLeagueProviderMappingId: 'pga-balldontlie', slotDefinitionId: 'masters', pattern: 'the masters' }]);
-    expect(saved).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, statusChangedBy: { id: 'admin-1' } });
+    expect(saved.finding).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, statusChangedBy: { id: 'admin-1' } });
   });
 
   it('refuses a definition it does not offer as 404 SLOT_DEFINITION_NOT_FOUND and adds nothing', async () => {
@@ -1049,7 +1066,7 @@ describe('ProviderSyncFindingService.mapParticipant', () => {
     const saved = await findings.mapParticipant('finding-1', { participantId: 'participant-1', userId: 'admin-1' });
 
     expect(bound).toEqual([['participant-1', PROVIDER.id, 'golfer-9']]);
-    expect(saved).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, statusChangedBy: { id: 'admin-1' } });
+    expect(saved.finding).toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, statusChangedBy: { id: 'admin-1' } });
   });
 
   it('refuses a participant of another league as 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE and binds nothing', async () => {
@@ -1112,7 +1129,7 @@ describe('ProviderSyncFindingService.rerunRatingsJob', () => {
     await queue.enqueueAll([first.job]);
     await queue.enqueueAll([(await findings.rerunRatingsJob('finding-1', { userId: 'admin-1' })).job]);
 
-    expect(first.finding).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, provider: null });
+    expect(first.finding.finding).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, provider: null });
     expect(jobs.rows.map((row) => [row.type, row.payload, row.dedupeKey])).toEqual([
       [BackgroundJobType.RATE_LEAGUE_PLAYERS, { sportLeagueId: LEAGUE.id }, `RATE_LEAGUE_PLAYERS:${LEAGUE.id}`],
     ]);

@@ -35,6 +35,37 @@ export interface ChangedGame {
   seasonSlotId: string;
 }
 
+/** A change about to be written to an event's results: the slots it changes the play of, and the Games it changes. */
+export interface ResultChange {
+  sportEventId: string;
+  seasonSlotIds: readonly string[];
+  changedGames: readonly ChangedGame[];
+}
+
+/**
+ * The slots each change leaves settled contests behind in, in the order of the changes, by the one
+ * rule (`SettledSlotCorrections.settledOf`): many changes, across events, in two reads at most (the
+ * changed Games' COMPLETED squares contests, and the events' slots), none when nothing is named.
+ * Its reads are the repositories', so it answers for readers built before the findings service:
+ * the Findings page's offered actions (#3349).
+ */
+export async function settledSlotsOf(deps: Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'>, changes: readonly ResultChange[]): Promise<SlotStatusState[][]> {
+  const gameIds = [...new Set(changes.flatMap((change) => change.changedGames.map((game) => game.id)))];
+  if (gameIds.length === 0 && changes.every((change) => change.seasonSlotIds.length === 0)) return changes.map(() => []);
+  const squaresSettled = gameIds.length === 0 ? [] : await deps.contests.findSquaresOnGames(gameIds, [ContestStatus.COMPLETED]);
+  const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
+  const asked = changes.map((change) => ({
+    sportEventId: change.sportEventId,
+    changed: new Set(change.seasonSlotIds),
+    squaresSlotIds: new Set(change.changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId)),
+  }));
+  const reading = asked.filter(({ changed, squaresSlotIds }) => changed.size > 0 || squaresSlotIds.size > 0);
+  if (reading.length === 0) return changes.map(() => []);
+  const slots = await deps.slots.findBySportEvents([...new Set(reading.map((change) => change.sportEventId))]);
+  return asked.map(({ sportEventId, changed, squaresSlotIds }) => slots.filter((slot) => slot.sportEventId === sportEventId
+    && ((changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED) || squaresSlotIds.has(slot.seasonSlotId))));
+}
+
 export class SettledSlotCorrections {
   constructor(private readonly deps: SettledSlotCorrectionsDeps) {}
 
@@ -45,15 +76,8 @@ export class SettledSlotCorrections {
    * root admin is told before a change by hand (#3281). Reads nothing when nothing is named.
    */
   async settledOf(sportEventId: string, seasonSlotIds: Iterable<string>, changedGames: readonly ChangedGame[]): Promise<SlotStatusState[]> {
-    const changed = new Set(seasonSlotIds);
-    const gameIds = [...new Set(changedGames.map((game) => game.id))];
-    if (changed.size === 0 && gameIds.length === 0) return [];
-    const squaresSettled = gameIds.length === 0 ? [] : await this.deps.contests.findSquaresOnGames(gameIds, [ContestStatus.COMPLETED]);
-    const settledGameIds = new Set(squaresSettled.flatMap((contest) => contest.squaresGame === undefined ? [] : [contest.squaresGame.sportEventRoundMatchGameId]));
-    const squaresSlotIds = new Set(changedGames.filter((game) => settledGameIds.has(game.id)).map((game) => game.seasonSlotId));
-    if (changed.size === 0 && squaresSlotIds.size === 0) return [];
-    return (await this.deps.slots.findBySportEvents([sportEventId]))
-      .filter((slot) => (changed.has(slot.seasonSlotId) && slot.status === SeasonSlotStatus.COMPLETED) || squaresSlotIds.has(slot.seasonSlotId));
+    // One change asked, so its one answer is the whole of it.
+    return (await settledSlotsOf(this.deps, [{ sportEventId, seasonSlotIds: [...seasonSlotIds], changedGames }])).flat();
   }
 
   /**
