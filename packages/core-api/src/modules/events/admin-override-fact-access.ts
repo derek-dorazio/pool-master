@@ -135,7 +135,7 @@ const numberOf = (column: FieldRowNumberColumn) => (row: SportEventParticipant):
 type RoundWhere = AdminOverrideWhere<typeof AdminOverrideFact.STROKE_PLAY_ROUND>;
 
 /** Each override's round: the side results of their FIELD Games in one read. A round's override goes only with its side result, so a miss is a broken read. */
-async function roundsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldGames'>, overrides: readonly RoundWhere[]): Promise<{ id: string; result: FieldSideResult }[]> {
+async function overriddenRoundResultsOf(deps: Pick<AdminOverrideFactReadDeps, 'fieldGames'>, overrides: readonly RoundWhere[]): Promise<{ id: string; result: FieldSideResult }[]> {
   if (overrides.length === 0) return [];
   const results = await deps.fieldGames.findResultsOfGames([...new Set(overrides.map(({ where }) => where.gameId))]);
   return overrides.map(({ id, where }) => {
@@ -156,7 +156,7 @@ function roundChangeOf(sportEventId: string, result: FieldSideResult): ResultCha
 
 /** The settled slot a change to each round override's value leaves behind, by override id (null for none): the rounds in one read, then the one settled rule. */
 async function settledSlotsOfRounds(deps: AdminOverrideFactReadDeps, overrides: readonly RoundWhere[]): Promise<ReadonlyMap<string, SlotStatusState | null>> {
-  const found = await roundsOf(deps, overrides);
+  const found = await overriddenRoundResultsOf(deps, overrides);
   const whereById = new Map(overrides.map((override) => [override.id, override.where] as const));
   const changes = found.map(({ id, result }) => roundChangeOf(expectWhere(whereById, id).sportEventId, result));
   const settled = await settledSlotsOf(deps, changes);
@@ -197,7 +197,7 @@ export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): A
       settledSlotsOf: (overrides) => settledSlotsOfChanges(deps, overrides, sideFinalChangeOf),
     },
     [AdminOverrideFact.STROKE_PLAY_ROUND]: {
-      readValues: async (overrides) => new Map((await roundsOf(deps, overrides)).map(({ id, result }) => [id, strokePlayRoundOf(result)] as const)),
+      readValues: async (overrides) => new Map((await overriddenRoundResultsOf(deps, overrides)).map(({ id, result }) => [id, strokePlayRoundOf(result)] as const)),
       settledSlotsOf: (overrides) => settledSlotsOfRounds(deps, overrides),
     },
     [AdminOverrideFact.FIELD_ROW_RANKING]: fieldRowReads(deps, numberOf('ranking')),
@@ -286,7 +286,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
     [AdminOverrideFact.STROKE_PLAY_ROUND]: {
       ...reads[AdminOverrideFact.STROKE_PLAY_ROUND],
       read: async (override) => {
-        const [found] = await roundsOf(deps, [override]);
+        const [found] = await overriddenRoundResultsOf(deps, [override]);
         if (found === undefined) return { value: null, settledSlot: () => Promise.resolve(null) };
         return { value: strokePlayRoundOf(found.result), settledSlot: () => settledSlotOfRound(deps, override.where.sportEventId, found.result) };
       },
