@@ -25,6 +25,7 @@ import {
   type ContestWithPreset,
   type ContestConfigTemplate,
   type ContestTemplateSlot,
+  StartPrecision,
 } from '@poolmaster/shared/domain';
 import {
   offeringAtSlot,
@@ -105,7 +106,7 @@ function seasonSlot(slotDefinition: ContestTemplateSlot, daysAhead: number): Off
       slotKind: slotDefinition.slotKind,
       weekNumber: null,
       name: slotDefinition.name,
-      startsAt: new Date(NOW.getTime() + daysAhead * 86_400_000),
+      startsAt: new Date(NOW.getTime() + daysAhead * 86_400_000), startsAtPrecision: StartPrecision.DATE_TIME,
       endsAt: null,
       locksAt: new Date(NOW.getTime() + daysAhead * 86_400_000),
       status: SeasonSlotStatus.SCHEDULED,

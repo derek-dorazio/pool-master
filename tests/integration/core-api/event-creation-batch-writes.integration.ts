@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind, type ProviderPlace } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, Sport, ProviderEventIdKind, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
@@ -75,7 +75,7 @@ function providerSlate(count: number, year: number) {
       endDate,
       // The feed lists a tournament's rounds (#2355).
       rounds: 4,
-      providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }],
+      providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }],
     };
   });
 }

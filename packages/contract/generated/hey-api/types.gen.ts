@@ -50621,7 +50621,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -50678,6 +50678,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -50765,6 +50769,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -50870,6 +50878,10 @@ export type ProviderDocument = {
          * ISO 8601 datetime string.
          */
         startsAt: string;
+        /**
+         * DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+         */
+        startsAtPrecision: 'DATE' | 'DATE_TIME';
         completed: boolean;
         /**
          * The two teams by the provider's ids, home first.
@@ -50884,7 +50896,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -50941,6 +50953,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51145,6 +51161,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51672,7 +51692,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -51729,6 +51749,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51804,6 +51828,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51897,6 +51925,10 @@ export type ProviderDocumentWritable = {
          * ISO 8601 datetime string.
          */
         startsAt: string;
+        /**
+         * DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+         */
+        startsAtPrecision: 'DATE' | 'DATE_TIME';
         completed: boolean;
     }>;
 } | {
@@ -51904,7 +51936,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -51961,6 +51993,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -52153,6 +52189,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */

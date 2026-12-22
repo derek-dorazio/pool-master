@@ -1700,7 +1700,7 @@ export interface paths {
         put?: never;
         /**
          * Create the current user contest entry
-         * @description Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable. Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable. 404 SQUAD_NOT_FOUND when a root admin deleted the caller's team while the entry was on its way in (#3532). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         post: operations["enterContest"];
         delete?: never;
@@ -41811,7 +41811,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 1;
+            shapeVersion: 2;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -41859,6 +41859,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.
@@ -41932,6 +41937,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.
@@ -42009,6 +42019,11 @@ export interface components {
                  * @description ISO 8601 datetime string.
                  */
                 startsAt: string;
+                /**
+                 * @description DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                 * @enum {string}
+                 */
+                startsAtPrecision: "DATE" | "DATE_TIME";
                 completed: boolean;
                 /** @description The two teams by the provider's ids, home first. */
                 readonly teams: (string)[];
@@ -42020,7 +42035,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 1;
+            shapeVersion: 2;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -42068,6 +42083,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.
@@ -42228,6 +42248,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     startsAt: string;
+                    /**
+                     * @description DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    startsAtPrecision: "DATE" | "DATE_TIME";
                     /**
                      * Format: date-time
                      * @description ISO 8601 datetime string.

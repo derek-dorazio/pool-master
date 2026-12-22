@@ -5,7 +5,7 @@
  * fake standing in for BALLDONTLIE; the league rows are real. No mocks of the database.
  */
 import { randomUUID } from 'node:crypto';
-import { ParticipantType, ProviderSeasonType, ProviderSyncKind, Sport } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSeasonType, ProviderSyncKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { cleanupTestData, getAppPrisma, integrationAdapters, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
@@ -27,7 +27,7 @@ afterAll(async () => {
 
 const SPAN = { startsAt: new Date('2026-10-01T00:00:00Z'), endsAt: new Date('2026-10-08T00:00:00Z') };
 const seeds = [{ externalId: 't-1', seed: 1, groupValue: 'East' }];
-const games = [{ providerGameId: 'g-1', startsAt: new Date('2026-10-02T00:00:00Z'), completed: false, teams: ['t-1', 't-2'] }];
+const games = [{ providerGameId: 'g-1', startsAt: new Date('2026-10-02T00:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['t-1', 't-2'] }];
 const roster = [{ externalId: 'p-1', name: 'A Player', teamExternalId: 't-1', teamName: 'A Team', positionCode: 'G' }];
 const boxScores = [{ providerGameId: 'g-1', playerExternalId: 'p-1', playerName: 'A Player' }];
 const provider = fakeSportDataProvider({

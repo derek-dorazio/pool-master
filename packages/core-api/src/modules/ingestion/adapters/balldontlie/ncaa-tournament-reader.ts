@@ -6,6 +6,7 @@
  */
 
 import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
+import { StartPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderRegularSeasonGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
@@ -114,6 +115,7 @@ export class NcaaTournamentReader {
       return game.date === undefined || teams === null ? [] : [{
         providerGameId: listedGameId(this.league, game),
         startsAt: new Date(game.date),
+        startsAtPrecision: StartPrecision.DATE_TIME,
         completed: game.status_state === CompetitionStatusState.FINAL,
         teams: [teams.homeExternalId, teams.awayExternalId] as const,
       }];

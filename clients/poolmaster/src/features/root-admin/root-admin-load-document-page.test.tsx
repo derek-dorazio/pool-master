@@ -20,7 +20,7 @@ bindApiMocks(mocks);
 
 const DOCUMENT: ProviderDocument = {
   kind: 'EVENTS',
-  shapeVersion: 1,
+  shapeVersion: 2,
   providerCode: 'POOLMASTER',
   providerLeagueCode: 'tour',
   providerSeasonId: '2026',
