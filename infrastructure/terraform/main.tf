@@ -500,6 +500,23 @@ resource "aws_secretsmanager_secret_version" "jwt_secret" {
   secret_string = var.jwt_secret
 }
 
+# #3293 — the first root admin's password, which core-api reads at start to make the platform's
+# first root admin on a database with none. Injected as FIRST_ROOT_ADMIN_PASSWORD below.
+resource "aws_secretsmanager_secret" "first_root_admin_password" {
+  name        = "${local.name_prefix}-first-root-admin-password"
+  description = "Password of the first root admin ${local.name_prefix} core-api makes on a database with none (#3293)."
+
+  tags = {
+    Service = "core-api"
+    Purpose = "first-root-admin"
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "first_root_admin_password" {
+  secret_id     = aws_secretsmanager_secret.first_root_admin_password.id
+  secret_string = var.first_root_admin_password
+}
+
 # Allow the ECS execution role to read this specific secret at task
 # startup. Scoped to a single ARN; AmazonECSTaskExecutionRolePolicy
 # (attached above) does not grant secretsmanager:GetSecretValue.
@@ -512,7 +529,7 @@ resource "aws_iam_role_policy" "ecs_execution_jwt_secret" {
     Statement = [{
       Effect   = "Allow"
       Action   = ["secretsmanager:GetSecretValue"]
-      Resource = concat([aws_secretsmanager_secret.jwt_secret.arn], aws_secretsmanager_secret.balldontlie_api_key[*].arn, aws_secretsmanager_secret.balldontlie_webhook_secret[*].arn)
+      Resource = concat([aws_secretsmanager_secret.jwt_secret.arn, aws_secretsmanager_secret.first_root_admin_password.arn], aws_secretsmanager_secret.balldontlie_api_key[*].arn, aws_secretsmanager_secret.balldontlie_webhook_secret[*].arn)
     }]
   })
 }
@@ -843,12 +860,16 @@ resource "aws_ecs_task_definition" "core_api" {
       { name = "AUTO_START_SCHEDULER", value = "true" },
       # #1181 — the distribution an admin save invalidates the public API reads on.
       { name = "CLOUDFRONT_DISTRIBUTION_ID", value = aws_cloudfront_distribution.webapp.id },
+      # #3293 — the root admin made at start on a database with none; the password is a secret below.
+      { name = "FIRST_ROOT_ADMIN_EMAIL", value = var.first_root_admin_email },
+      { name = "FIRST_ROOT_ADMIN_USERNAME", value = var.first_root_admin_username },
     ])
     # pool-master-rop.76.1 — JWT_SECRET injected from Secrets Manager.
     # ECS resolves the ARN at task start and exposes the value in the
     # container's process.env. The core-api bootstrap throws if unset.
     secrets = concat(
       [{ name = "JWT_SECRET", valueFrom = aws_secretsmanager_secret.jwt_secret.arn }],
+      [{ name = "FIRST_ROOT_ADMIN_PASSWORD", valueFrom = aws_secretsmanager_secret.first_root_admin_password.arn }],
       [for secret in aws_secretsmanager_secret.balldontlie_api_key : { name = "BALLDONTLIE_API_KEY", valueFrom = secret.arn }],
       [for secret in aws_secretsmanager_secret.balldontlie_webhook_secret : { name = "BALLDONTLIE_WEBHOOK_SECRET", valueFrom = secret.arn }],
     )
