@@ -74,7 +74,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
         ['1108', 'Monaco Grand Prix', 'Circuit de Monaco', 'f1'],
         ['1124', 'Abu Dhabi Grand Prix', 'Yas Marina Circuit', 'f1'],
       ]);
-      expect(listed[0].providerSlots).toEqual([{ place: vendor('1108'), startsAt: new Date('2025-05-23T11:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2025-05-25T13:00:00.000Z') }]);
+      expect(listed[0].providerSlots).toEqual([{ place: vendor('1108'), startsAt: new Date('2025-05-23T11:30:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2025-05-25T13:00:00.000Z'), endsAtPrecision: StartPrecision.DATE_TIME }]);
       expect(listed[1].sessions).toEqual([
         { providerSessionId: '5601', sessionType: 'Practice', startsAt: new Date('2025-12-05T09:30:00.000Z') },
         { providerSessionId: '5603', sessionType: 'Race', startsAt: new Date('2025-12-07T13:00:00.000Z') },

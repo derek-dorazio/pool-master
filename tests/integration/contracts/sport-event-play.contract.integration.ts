@@ -535,7 +535,7 @@ describeRepositoryContract<SportEventsWorld>(
         const [held] = (await w.events.findSlots([holder])).get(holder) ?? [];
         await w.seasonSlots.recordSyncedSlots({
           eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: held.id }],
-          slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16) }],
+          slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16), endsAtPrecision: StartPrecision.DATE_TIME }],
           confirmedWindows: [],
         });
         const slots = await w.events.findSlots([event, holder]);
@@ -553,7 +553,7 @@ describeRepositoryContract<SportEventsWorld>(
         const day = new Date(Date.UTC(at(15).getUTCFullYear(), at(15).getUTCMonth(), at(15).getUTCDate()));
         await w.seasonSlots.recordSyncedSlots({
           eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }],
-          slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16) }],
+          slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16), endsAtPrecision: StartPrecision.DATE }],
           confirmedWindows: [],
         });
         const written = ((await w.events.findSlots([event])).get(event) ?? []).find((slot) => slot.id === free);

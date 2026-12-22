@@ -126990,7 +126990,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  2
+                  3
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -127138,6 +127138,14 @@
                                 "type": "string",
                                 "format": "date-time"
                               },
+                              "endsAtPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                              },
                               "teams": {
                                 "description": "For a game with no place: the provider's ids of the teams playing it.",
                                 "readOnly": true,
@@ -127163,7 +127171,8 @@
                               "place",
                               "startsAt",
                               "startsAtPrecision",
-                              "endsAt"
+                              "endsAt",
+                              "endsAtPrecision"
                             ],
                             "description": "One place the event's games are in, with its games' earliest and latest start."
                           },
@@ -127363,6 +127372,14 @@
                                 "type": "string",
                                 "format": "date-time"
                               },
+                              "endsAtPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                              },
                               "teams": {
                                 "description": "For a game with no place: the provider's ids of the teams playing it.",
                                 "readOnly": true,
@@ -127388,7 +127405,8 @@
                               "place",
                               "startsAt",
                               "startsAtPrecision",
-                              "endsAt"
+                              "endsAt",
+                              "endsAtPrecision"
                             ],
                             "description": "One place the event's games are in, with its games' earliest and latest start."
                           },
@@ -127639,7 +127657,7 @@
             "description": "A Season's schedule: what the league events sync reads.",
             "example": {
               "kind": "EVENTS",
-              "shapeVersion": 2,
+              "shapeVersion": 3,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "providerSeasonId": "example-season",
@@ -127658,7 +127676,8 @@
                       },
                       "startsAt": "2027-03-04T17:00:00.000Z",
                       "startsAtPrecision": "DATE_TIME",
-                      "endsAt": "2027-03-07T23:00:00.000Z"
+                      "endsAt": "2027-03-07T23:00:00.000Z",
+                      "endsAtPrecision": "DATE_TIME"
                     }
                   ]
                 }
@@ -127677,7 +127696,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  2
+                  3
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -127823,6 +127842,14 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endsAtPrecision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                            },
                             "teams": {
                               "description": "For a game with no place: the provider's ids of the teams playing it.",
                               "readOnly": true,
@@ -127848,7 +127875,8 @@
                             "place",
                             "startsAt",
                             "startsAtPrecision",
-                            "endsAt"
+                            "endsAt",
+                            "endsAtPrecision"
                           ],
                           "description": "One place the event's games are in, with its games' earliest and latest start."
                         },
@@ -128318,6 +128346,14 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "endsAtPrecision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day."
+                            },
                             "teams": {
                               "description": "For a game with no place: the provider's ids of the teams playing it.",
                               "readOnly": true,
@@ -128343,7 +128379,8 @@
                             "place",
                             "startsAt",
                             "startsAtPrecision",
-                            "endsAt"
+                            "endsAt",
+                            "endsAtPrecision"
                           ],
                           "description": "One place the event's games are in, with its games' earliest and latest start."
                         },
@@ -128706,7 +128743,7 @@
             "description": "One event's field and, where they are listed, its games: what the event field sync reads.",
             "example": {
               "kind": "FIELD",
-              "shapeVersion": 2,
+              "shapeVersion": 3,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "eventReadId": "example-event-1",
@@ -128724,7 +128761,8 @@
                     },
                     "startsAt": "2027-03-04T17:00:00.000Z",
                     "startsAtPrecision": "DATE_TIME",
-                    "endsAt": "2027-03-07T23:00:00.000Z"
+                    "endsAt": "2027-03-07T23:00:00.000Z",
+                    "endsAtPrecision": "DATE_TIME"
                   }
                 ],
                 "participants": [

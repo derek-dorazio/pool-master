@@ -100,7 +100,7 @@ function toNcaaListedGamePlays(league: NcaaTournamentLeague, games: readonly Nca
     const name = listedGameName(game);
     const startsAt = new Date(required(game.date, path, name, 'date'));
     const teams = listedTeamIds(league, game);
-    return teams === null ? [] : [{ place: null, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: startsAt, teams: [teams.homeExternalId, teams.awayExternalId], gameIds: [String(required(game.id, path, name, 'id'))] }];
+    return teams === null ? [] : [{ place: null, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: startsAt, endsAtPrecision: StartPrecision.DATE_TIME, teams: [teams.homeExternalId, teams.awayExternalId], gameIds: [String(required(game.id, path, name, 'id'))] }];
   });
 }
 
