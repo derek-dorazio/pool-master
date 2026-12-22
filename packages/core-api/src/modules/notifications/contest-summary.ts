@@ -115,7 +115,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
  * When the contest's picks close on its first event: the stored lock of the slots it covers there
  * or of a squares game (#3078), and null while none has a lock yet.
  */
-export async function contestClosesAt(
+async function contestClosesAt(
   deps: { matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'> },
   contest: Contest,
   rules: ContestRules,

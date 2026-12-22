@@ -47,7 +47,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, StartPrecision, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, OFFERABLE_SPORT_EVENT_STATUSES, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, ProviderCode, ProviderSyncKind, syncProviderOf, isScheduledGameDueForScores, gameKickoffWithPrecisionOf, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isRoundCalledOff, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, SportEventStatus, SPORT_EVENT_INITIAL_STATUS, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -725,6 +725,7 @@ export class InMemorySportEvents {
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
       findLinks: unexercised('SportEventRepository.findLinks'),
       findLiveScoreTarget: unexercised('SportEventRepository.findLiveScoreTarget'),
+      findSyncState: unexercised('SportEventRepository.findSyncState'),
       findFieldSyncTarget: unexercised('SportEventRepository.findFieldSyncTarget'),
       findByProviderRefs: async (providerCode, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerCode) ?? '')),
       deleteProviderRefs: async (providerCode, sportEventIds) => {
@@ -1132,6 +1133,8 @@ export class InMemorySportEvents {
       }
     };
     return {
+      // A lock: one process has no other writer to wait for.
+      lockEventSets: async () => undefined,
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
       assignTiers: async (slot, assignments) => place(slot, assignments),
@@ -1434,7 +1437,7 @@ export class InMemorySportEvents {
         && !isMatchDecided(this.fieldMatchStatusByRound.get(round.id) ?? MatchStatus.SCHEDULED)),
       findFieldRounds: async (sportEventIds) => this.roundRows
         .filter((round) => sportEventIds.includes(round.sportEventId))
-        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: this.fieldMatchStatusByRound.get(round.id) === MatchStatus.CANCELLED }))
+        .map((round) => ({ sportEventId: round.sportEventId, roundNumber: round.roundNumber, calledOff: ((status) => status !== undefined && isRoundCalledOff(status))(this.fieldMatchStatusByRound.get(round.id)) }))
         .sort((left, right) => left.sportEventId.localeCompare(right.sportEventId) || left.roundNumber - right.roundNumber),
       applyResults: async (sportEventId, { games, standings, jobs, feedFinalAt, cancelUnfinished }) => {
         const entryIds = entryIdsOf(sportEventId);

@@ -4,9 +4,7 @@
  * "Final results" (F1, with F3 for its winners) when it settles. All three go to every active
  * member of the contest's league, and to no other league. A contest that ends with no scores
  * (F2) tells only its commissioners and the members with an entry, and so does an event on it
- * being moved or cancelled (C6, C7). "Event postponed, picks are open again" (#1808,
- * #1910), when a postponement takes a live contest back to open, goes to every active member, as D1
- * does, in place of C6 for that contest.
+ * being moved or cancelled (C6, C7).
  *
  * Each email is queued once per person: its outbox idempotency key is the contest (and for E1
  * the event) and the person, so a retried call finds it recorded and skips. E1 and F1 (#1387)
@@ -65,7 +63,6 @@ import {
   contestEventChangedEmailsJob,
   lockMovedEmailsJob,
   tiebreakerGameChangedEmailsJob,
-  type ContestReopenedEmailsJobPayload,
 } from './contest-email-job-requests';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { leaderCount } from './live-standings';
@@ -478,32 +475,6 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         };
       }
     }
-  }
-
-  /**
-   * "Event postponed, picks are open again", from its job (#1808, #1910): tells every active member
-   * the event was postponed and its contest takes picks again until `reopen.startsAt`, each once per reopen. A failure to queue
-   * throws, for its job to retry. Answers how many it queued (#1861).
-   */
-  async contestReopened(contest: Contest, sportEvent: SportEvent, reopen: ContestReopenedEmailsJobPayload): Promise<number> {
-    const [league, sportLeague] = await Promise.all([
-      this.deps.leagues.findById(contest.leagueId),
-      this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
-    ]);
-    if (!league || !sportLeague) {
-      this.skipped('email.contestReopened.skipped', contest, 'Skipped the picks are open again email because its league or sport league is gone');
-      return 0;
-    }
-    const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague.name);
-    const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const about = { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId: contest.id, sportEventId: sportEvent.id, startsAt: new Date(reopen.startsAt) } as const;
-    const closesAt = new Date(reopen.startsAt);
-    return this.queueEach('CONTEST_REOPENED', await activeLeagueMembers(this.deps, league.id), (user) => ({
-      to: emailRecipientOf(user),
-      about,
-      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, event, closesAt, contestUrl },
-    }));
   }
 
   /**

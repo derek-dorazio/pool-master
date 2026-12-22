@@ -3410,6 +3410,42 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "CONTEST_REOPENED_EMAILS",
+      "now": 0,
+      "reason": "retired by #3105"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestReopened",
+      "now": 0,
+      "reason": "retired by #3105"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestReopenedEmailsJob",
+      "now": 0,
+      "reason": "retired by #3105"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "tellLeagueContestReopenedHandler",
+      "now": 0,
+      "reason": "retired by #3105"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestReopenedEmailsJobPayload",
+      "now": 0,
+      "reason": "retired by #3105"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestReopenedEmailData",
+      "now": 0,
+      "reason": "retired by #3105"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "listChampionshipYears",
       "now": 0,
       "reason": "retired by #3206"

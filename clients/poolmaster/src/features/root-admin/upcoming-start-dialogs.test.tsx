@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 bindApiMocks(mocks);
 
 const TEST_ID = 'root-admin-upcoming-start-kickoff';
-const REMOVE = { action: 'REMOVE_OVERRIDE' as const, clearsValue: true, feedValue: null, automaticResettle: null };
+const REMOVE = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, automaticResettle: null };
 
 function entered(overrides: Partial<AdminOverrideResponse['adminOverride']>): AdminOverrideResponse {
   return {
