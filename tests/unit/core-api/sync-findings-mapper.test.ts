@@ -2,6 +2,8 @@
 import { expect } from '@jest/globals';
 import {
   ProviderSeasonType,
+  ProviderSyncFindingAction,
+  StartPrecision,
   ProviderSyncFindingKind,
   ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
@@ -19,9 +21,12 @@ import { toFindingsRowDto, toProviderSyncFindingCountsDto, toProviderSyncFinding
 import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 
 /** A finding with its kind's actions, as the service hands a finding no override decides to the mapper. */
-const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each) });
+const toDto = (each: ProviderSyncFinding) => toProviderSyncFindingDto({ finding: each, actions: providerSyncFindingActions(each), kickoffGame: null });
 
 const AT = new Date('2027-04-15T12:00:00.000Z');
+const GAME_ID = '0b6d6c2e-3f1a-4d8b-9c2e-5a7f1e2d3c4b';
+const EVENT_ID = '1c7e7d3f-4a2b-4e9c-8d3f-6b8a2f3e4d5c';
+const OVERRIDE_ID = '2d8f8e4a-5b3c-4f0d-9e4a-7c9b3a4f5e6d';
 
 function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFinding {
   return {
@@ -54,8 +59,29 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
 }
 
 describe('toProviderSyncFindingDto', () => {
+  it('sends a start finding\'s kickoff game with its kickoff as an ISO string, its precision and the entered kickoff\'s override, matching the published schema', () => {
+    const dto = toProviderSyncFindingDto({
+      finding: finding({ kind: ProviderSyncFindingKind.START_TIME_MISSING }),
+      actions: [ProviderSyncFindingAction.ENTER_KICKOFF],
+      kickoffGame: { id: GAME_ID, sportEventId: EVENT_ID, kickoff: AT, kickoffPrecision: StartPrecision.DATE, kickoffOverrideId: OVERRIDE_ID },
+    });
+
+    expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
+    expect(dto.kickoffGame).toEqual({ id: GAME_ID, sportEventId: EVENT_ID, kickoff: '2027-04-15T12:00:00.000Z', kickoffPrecision: StartPrecision.DATE, kickoffOverrideId: OVERRIDE_ID });
+  });
+
+  it('sends a kickoff game with no kickoff yet as a null kickoff', () => {
+    const dto = toProviderSyncFindingDto({
+      finding: finding({ kind: ProviderSyncFindingKind.START_TIME_MISSING }),
+      actions: [ProviderSyncFindingAction.ENTER_KICKOFF],
+      kickoffGame: { id: GAME_ID, sportEventId: EVENT_ID, kickoff: null, kickoffPrecision: null, kickoffOverrideId: null },
+    });
+
+    expect(dto.kickoffGame).toEqual({ id: GAME_ID, sportEventId: EVENT_ID, kickoff: null, kickoffPrecision: null, kickoffOverrideId: null });
+  });
+
   it('sends the actions the service gives, as given, deciding none itself', () => {
-    const dto = toProviderSyncFindingDto({ finding: finding(), actions: [] });
+    const dto = toProviderSyncFindingDto({ finding: finding(), actions: [], kickoffGame: null });
 
     expect(dto.actions).toEqual([]);
   });
@@ -151,7 +177,7 @@ describe('toFindingsRowDto (#3309)', () => {
   const JOB_ID = '00000000-0000-4000-8000-000000000031';
 
   it('maps a sync finding row with its finding and no failed job, and a failed job row with its Activity row and no finding, both passing the contract schema', () => {
-    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()) } });
+    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null } });
     const jobRow = toFindingsRowDto({
       source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedJob: {

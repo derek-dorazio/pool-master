@@ -36,7 +36,7 @@ const slotView = (overrides: Partial<UpcomingStartSlotView>): UpcomingStartSlotV
 function serviceReading(views: UpcomingStartSlotView[], entered: readonly string[] = []) {
   const calls: Array<{ from: Date; to: Date }> = [];
   const asked: string[][] = [];
-  const reader: UpcomingStartsReader = { findUpcomingStarts: async (input) => { calls.push(input); return views; } };
+  const reader: UpcomingStartsReader = { findUpcomingStarts: async (input) => { calls.push(input); return views; }, findStartFindingGames: async () => new Map() };
   const overrides = {
     standingOverridesForGames: async (gameIds: readonly string[], facts: readonly AdminOverrideFact[]) => {
       asked.push([...gameIds]);
