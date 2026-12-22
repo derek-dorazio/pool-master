@@ -15,7 +15,7 @@
 import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, StartPrecision, type SlotKind } from '@poolmaster/contract';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
-import { dayOnlyDay } from './lock-time';
+import { DAY_MS, dayOnlyDay } from './lock-time';
 import { seasonSlotDueAt } from './sport-event-status';
 
 /**
@@ -235,6 +235,12 @@ export function placePlaysByBracket(
 }
 
 /**
+ * A date window's end is a stated, exclusive instant (`SlotWindow.endsAt`, set by migration or a root
+ * admin), never a day (#3570): a slot placed by its window ends at that instant.
+ */
+const WINDOW_END_PRECISION = StartPrecision.DATE_TIME;
+
+/**
  * Matches each play to the Season slot whose SEASON_PLACE or PROVIDER_CODE mapping names its
  * place, or that a tournament of that vendor id was linked to by name. A place names at most one
  * slot (the mappings' unique keys), so a match is never ambiguous.
@@ -337,7 +343,7 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     if (span !== null) matches.matched.push({ slot, play: span, fromGames: true, games });
     // A window with none of its own games: the window states only its days, so its start is a day
     // (DATE), and the slot's start time is missing until a game of its own is placed (#3097).
-    else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, startsAtPrecision: StartPrecision.DATE, endsAt: window.endsAt, endsAtPrecision: StartPrecision.DATE }, fromGames: false, games });
+    else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, startsAtPrecision: StartPrecision.DATE, endsAt: window.endsAt, endsAtPrecision: WINDOW_END_PRECISION }, fromGames: false, games });
   }
   return matches;
 }
@@ -426,6 +432,20 @@ export type SlotDatesChange =
   | { kind: 'CHANGED_AFTER_COMPLETED' };
 
 /**
+ * Whether an end is no later than another (#3570): by their stored days when either is a day only (a
+ * day names its whole day, which no zone-free reader can turn into a time), else by instant.
+ */
+function endsWithin(end: StartWithPrecision, bound: StartWithPrecision): boolean {
+  if (end.precision === StartPrecision.DATE || bound.precision === StartPrecision.DATE) return storedDay(end.at) <= storedDay(bound.at);
+  return end.at <= bound.at;
+}
+
+/** The calendar day a stored instant falls on in UTC: the day a day-only value names. */
+function storedDay(at: Date): number {
+  return Math.floor(at.getTime() / DAY_MS);
+}
+
+/**
  * A slot's dates from its games (#2003, #2005): the play's earliest and latest start, or null when
  * the slot already has them. A COMPLETED slot is final (#2013, #2351): it keeps its dates, and a
  * game the feed still places in it outside them is reported rather than moving it. Otherwise the
@@ -436,7 +456,8 @@ export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsA
   if (slot.status === SeasonSlotStatus.COMPLETED) {
     // A COMPLETED slot always has dates, its games' once played; one without any has every game
     // outside it, and is reported on every sync until a root admin looks at it.
-    const inside = slot.startsAt !== null && slot.endsAt !== null && play.startsAt >= slot.startsAt && play.endsAt <= slot.endsAt;
+    const inside = slot.startsAt !== null && slot.endsAt !== null && play.startsAt >= slot.startsAt
+      && endsWithin({ at: play.endsAt, precision: play.endsAtPrecision }, { at: slot.endsAt, precision: slot.endsAtPrecision ?? StartPrecision.DATE_TIME });
     return inside ? null : { kind: 'CHANGED_AFTER_COMPLETED' };
   }
   const same = slot.startsAt?.getTime() === play.startsAt.getTime() && slot.startsAtPrecision === play.startsAtPrecision

@@ -1,4 +1,4 @@
-import { earliestStart, gameKickoffOf, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, playKeepingTimedStart, timedStartCodes, withTimedStart, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { earliestStart, gameKickoffOf, seasonSlotEndsBy, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, playKeepingTimedStart, timedStartCodes, withTimedStart, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { post, reg, vendor } from '../../support/provider-places';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
@@ -62,7 +62,7 @@ describe('matchProviderSlots', () => {
     const bowls = [game('2026-12-19T17:00:00Z', ['other-1', 'other-2']), game('2026-12-19T21:00:00Z', ['seed-1', 'other-3'])];
 
     expect(matchProviderSlots(bowls, [firstRound], seeded).matched).toEqual([
-      { slot: firstRound, play: { place: null, startsAt: new Date('2026-12-18T10:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-12-20T10:00:00Z'), endsAtPrecision: StartPrecision.DATE }, fromGames: false, games: [] },
+      { slot: firstRound, play: { place: null, startsAt: new Date('2026-12-18T10:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2026-12-20T10:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME }, fromGames: false, games: [] },
     ]);
     // Before the seeds are placed no game is the event's own.
     expect(matchProviderSlots([game('2026-12-19T17:00:00Z')], [firstRound]).matched.map(({ fromGames }) => fromGames)).toEqual([false]);
@@ -70,6 +70,15 @@ describe('matchProviderSlots', () => {
     const placed = matchProviderSlots([...bowls, game('2026-12-19T20:00:00Z', ['seed-3', 'seed-4'])], [firstRound], seeded).matched;
     expect(placed.map(({ play: placed, fromGames }) => [placed.startsAt.toISOString(), placed.endsAt.toISOString(), fromGames]))
       .toEqual([['2026-12-19T20:00:00.000Z', '2026-12-19T20:00:00.000Z', true]]);
+  });
+
+  it('ends a slot placed by its date window at the window\'s exclusive end as a time, never as a day, so a matchday ending 10:00 UTC the morning after its last day is not read a day later (#3570)', () => {
+    const matchday = windowed('matchday-1', '2026-06-11T10:00:00Z', '2026-06-18T10:00:00Z', SlotWindowStatus.TENTATIVE);
+
+    const placed = matchProviderSlots([game('2026-06-12T19:00:00Z', ['other-1', 'other-2'])], [matchday], seeded).matched.map(({ play }) => play);
+
+    expect(placed).toMatchObject([{ endsAt: new Date('2026-06-18T10:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME }]);
+    expect(placed.map((play) => seasonSlotEndsBy(play, 'America/New_York'))).toEqual([new Date('2026-06-18T10:00:00Z')]);
   });
 
   it('places no game with no code when no slot has a window', () => {
@@ -191,6 +200,14 @@ describe('slotDatesChange', () => {
     expect(slotDatesChange(dayOnlyEnd, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
     expect(slotDatesChange(slot('a', post(1), { startsAt, endsAt }), lastDay)).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE });
     expect(slotDatesChange(dayOnlyEnd, lastDay)).toBeNull();
+  });
+
+  it('keeps a COMPLETED slot whose end is a day only when a game of its last day comes timed, and reports one on a later day (#3570)', () => {
+    const lastDay = { ...slot('a', post(1), { startsAt: new Date('2027-04-08T00:00:00Z'), endsAt: new Date('2027-04-11T00:00:00Z'), status: SeasonSlotStatus.COMPLETED }), endsAtPrecision: StartPrecision.DATE };
+    const onLastDay = { ...play(post(1)), startsAt: new Date('2027-04-09T12:00:00Z'), endsAt: new Date('2027-04-11T22:00:00Z') };
+
+    expect(slotDatesChange(lastDay, onLastDay)).toBeNull();
+    expect(slotDatesChange(lastDay, { ...onLastDay, endsAt: new Date('2027-04-12T01:00:00Z') })).toEqual({ kind: 'CHANGED_AFTER_COMPLETED' });
   });
 
   it('keeps a COMPLETED slot\'s dates when a late game still carries its code, and reports it as changed after completed', () => {
