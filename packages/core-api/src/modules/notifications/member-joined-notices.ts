@@ -40,7 +40,12 @@ const DAY_MS = 24 * 60 * 60_000;
 
 /** The at-once emails a join sends, and the next day's job's handler (#2851). The sweep is `MemberJoinedNoticesSweep`. */
 export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
-  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'countActiveByLeagues'>;
+  /**
+   * `lockLeague` comes before each job's told read: the at-once job and the next day job each
+   * decide what to send from what the other sent, so whichever runs second waits for the first to
+   * commit and sees its email (#3526). Joins take the same lock.
+   */
+  memberships: Pick<LeagueMembershipRepository, 'findByLeagues' | 'countActiveByLeagues' | 'lockLeague'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Each joiner's squad, by name. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
@@ -112,6 +117,8 @@ export class MemberJoinedNotices {
   async tellJoined(leagueId: string, userId: string): Promise<BackgroundJobAnswer> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league || !isActiveLeague(league)) return DISCARD_BACKGROUND_JOB;
+    // Before the told read, so a next day job running at the same moment waits for this one (#3526).
+    await this.deps.memberships.lockLeague(league.id);
     // The league's memberships say whether this join is one of the day's first three, and then
     // name the members the email goes to, so they are read once (#1355).
     const memberships = await this.deps.memberships.findByLeagues([league.id]);
@@ -138,6 +145,9 @@ export class MemberJoinedNotices {
    */
   async tellNextDay(leagueId: string, day: string): Promise<BackgroundJobAnswer> {
     try {
+      // Before the told read, so an at-once job running at the same moment waits for this one, or
+      // this one for it (#3526).
+      await this.deps.memberships.lockLeague(leagueId);
       const [league, memberships] = await Promise.all([
         this.deps.leagues.findById(leagueId),
         this.deps.memberships.findByLeagues([leagueId]),
