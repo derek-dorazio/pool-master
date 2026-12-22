@@ -3,7 +3,7 @@ import { AdminOverrideFact, AdminOverrideKind, GameSideStatus, MatchStatus, type
 import type { FieldSideResult } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
-import type { GolfRoundScorePatch } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
+import { StrokePlayResultError, type GolfRoundScorePatch } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { NOTHING_SETTLED, recordingEntryConsequences } from '../../support/admin-entry-consequences';
 import type { AdminEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
@@ -34,7 +34,7 @@ function fedRound(): FieldSideResult {
 }
 
 /** The entry over an event that is a test event or not, with Ana's round 1 stored or none yet. */
-function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED }: { isTest?: boolean; stored?: boolean; consequence?: AdminEntryConsequence } = {}) {
+function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, keepsRounds = true }: { isTest?: boolean; stored?: boolean; consequence?: AdminEntryConsequence; keepsRounds?: boolean } = {}) {
   const settled = recordingEntryConsequences(consequence);
   const results: FieldSideResult[] = stored ? [fedRound()] : [];
   const updateRoundScore = jest.fn(async (_eventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, _source: Exclude<FactSource, { kind: 'FEED' }>) => {
@@ -55,7 +55,13 @@ function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED }:
   };
   const golfRoundEntry = new GolfRoundEntry({
     sportEvents: { isTestEvent: async () => isTest },
-    rounds: { updateRoundScore },
+    rounds: {
+      updateRoundScore,
+      requireGolfScoredEvent: async () => {
+        if (!keepsRounds) throw new StrokePlayResultError('Not a stroke-play event.', 'EVENT_SCORING_FAMILY_MISMATCH', 422);
+        return null;
+      },
+    },
     fieldGames: { findResults: async () => { steps.push('read rounds'); return results; } },
     overrides,
     entries: new AdminOverrideEntries({ overrides }),
@@ -117,6 +123,15 @@ describe('GolfRoundEntry', () => {
     for (const patch of [{ strokes: 69, missedCut: true }, { strokes: 69, completedAt: '2027-04-10T18:00:00.000Z' }]) {
       await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, patch, { userId: 'admin-1', note: NOTE })).rejects.toMatchObject({ code: 'ROUND_VALUE_FEED_ONLY', statusCode: 422 });
     }
+    expect(updateRoundScore).not.toHaveBeenCalled();
+    expect(opened).toEqual([]);
+  });
+
+  it('refuses a round on a synced event whose scoring family keeps no rounds with 422 EVENT_SCORING_FAMILY_MISMATCH, before its lock or any read, even one missing its strokes', async () => {
+    const { golfRoundEntry, updateRoundScore, opened, steps } = entry({ keepsRounds: false, stored: false });
+
+    await expect(golfRoundEntry.enter(EVENT_ID, 1, GOLFER, { strokes: 69 }, { userId: 'admin-1', note: NOTE })).rejects.toMatchObject({ code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 });
+    expect(steps).toEqual([]);
     expect(updateRoundScore).not.toHaveBeenCalled();
     expect(opened).toEqual([]);
   });

@@ -640,9 +640,10 @@ export class StrokePlayResultService {
    * The event an admin golf score is for, refused with 422 EVENT_SCORING_FAMILY_MISMATCH when
    * its sport's scoring family does not keep golf round scores: writing golf results onto it
    * would leave results its leaderboard never reads. Null when there is no such event; the
-   * handler has already answered 404 for that.
+   * handler has already answered 404 for that. A root admin's entry asks it first, before it
+   * reads or locks anything for a round (#3284).
    */
-  private async requireGolfScoredEvent(sportEventId: string): Promise<SportEvent | null> {
+  async requireGolfScoredEvent(sportEventId: string): Promise<SportEvent | null> {
     const event = await this.deps.events.findById(sportEventId);
     if (event && !this.deps.storesGolfRoundScores(event)) {
       this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused golf round scores for an event whose scoring family does not keep them');

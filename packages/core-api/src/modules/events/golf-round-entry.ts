@@ -23,7 +23,7 @@ const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_
 
 export interface GolfRoundEntryDeps {
   sportEvents: Pick<SportEventRepository, 'isTestEvent'>;
-  rounds: Pick<StrokePlayResultService, 'updateRoundScore'>;
+  rounds: Pick<StrokePlayResultService, 'updateRoundScore' | 'requireGolfScoredEvent'>;
   /** The golfer's round as it stands before the entry, and its side result after. */
   fieldGames: Pick<FieldGameRepository, 'findResults'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
@@ -48,6 +48,7 @@ export class GolfRoundEntry {
    * ADMIN_OVERRIDE_YEAR_CLOSED where the change reaches only contests of a closed championship
    * year (`AdminEntryConsequences`). 404 EVENT_NOT_FOUND for no such event. Answers what the entry
    * did to a settled slot on a synced event; null on a test event, whose round opens no override.
+   * 422 EVENT_SCORING_FAMILY_MISMATCH on an event whose scoring family keeps no rounds, before any other refusal of the round.
    */
   async enter(sportEventId: string, roundNumber: number, sportEventParticipantId: string, patch: GolfRoundScorePatch, admin: { userId: string; note: string | null }): Promise<AdminEntryConsequence | null> {
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A round entered on a synced event needs a note saying why.');
@@ -55,6 +56,8 @@ export class GolfRoundEntry {
       await this.deps.rounds.updateRoundScore(sportEventId, roundNumber, sportEventParticipantId, patch, source);
       return null;
     }
+    // A round only goes on an event whose scoring family keeps rounds: refused before anything is read for it.
+    await this.deps.rounds.requireGolfScoredEvent(sportEventId);
     // A golfer's cut and finish time are not part of STROKE_PLAY_ROUND: no override would hold
     // them, so the next sync would write over them unseen (§17). Only the feed writes them here.
     if (patch.missedCut !== undefined || patch.completedAt !== undefined) {

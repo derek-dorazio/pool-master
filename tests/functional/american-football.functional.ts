@@ -191,7 +191,7 @@ describe('SDK Functional: American football', () => {
 
     // The kept admin result routes write only on a test event (#2074): the loader scored this one
     // because it covers a test slot. Cut loose from its test slot, every kept write but a side's
-    // line (a root admin's one-off remediation on a synced Game, #2476, #3284) is 409
+    // line and a golfer's round (a root admin's one-off remediation on a synced event, #2476, #3284) is 409
     // SPORT_EVENT_NOT_TEST_DATA and changes nothing; linked again, the write goes through.
     const db = getFunctionalPrisma();
     // The season already holds the synced slot beside each test one, so the event's slot links are
@@ -220,11 +220,13 @@ describe('SDK Functional: American football', () => {
       cancelEventMatch({ throwOnError: false, client: a, path: matchPath }),
       setEventRoundMatchups({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 2 }, body: { matches: [matchup({ matchNumber: 1, homeSportEventParticipantId: seahawks, awaySportEventParticipantId: rowOf('Los Angeles Rams') })] } }),
       applyEventGolfRoundScores({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1 }, body: { rows: [{ participantId: ANY_UUID, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] } }),
-      updateEventParticipantGolfRoundScore({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1, sportEventParticipantId: seahawks }, body: { strokes: 70, note: null } }),
       applyEventRaceResults({ throwOnError: false, client: a, path: { eventId: event.id }, body: { isOfficial: true, rows: [{ participantId: ANY_UUID, resultStatus: 'FINISHED', finishPosition: 1, startPosition: null }] } }),
       writeEventGameBoxScore({ throwOnError: false, client: a, path: { eventId: event.id, gameId: superBowlGameId }, body: mayeLine }),
     ]);
     expect(refused.map((reply) => [reply.response?.status, reply.error?.error.code])).toEqual(refused.map(() => [409, 'SPORT_EVENT_NOT_TEST_DATA']));
+    // A golfer's round is entered on a synced event too (#3284), so the NFL's is refused for its scoring family, not for being synced.
+    const round = await updateEventParticipantGolfRoundScore({ throwOnError: false, client: a, path: { eventId: event.id, roundNumber: 1, sportEventParticipantId: seahawks }, body: { strokes: 70, note: 'From the signed card.' } });
+    expect([round.response?.status, round.error?.error.code]).toEqual([422, 'EVENT_SCORING_FAMILY_MISMATCH']);
     expect(await superBowlOf()).toMatchObject({ isNeutralSite: superBowl.isNeutralSite, status: superBowl.status, periodScores: asLoaded });
     await moveLinks((link) => link.sportLeagueSeasonCompetitionSlotId);
     expect((await saveGameSideLine({ throwOnError: false, client: a, path: seattleLine, body: sideLineBody({ periods: [3, 6, 3] }) })).response?.status).toBe(200);
