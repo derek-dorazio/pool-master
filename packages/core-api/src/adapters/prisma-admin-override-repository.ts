@@ -15,6 +15,7 @@ import {
   ADMIN_OVERRIDE_STATUS_MOVES,
   adminOverrideSubjectColumnOf,
   adminOverrideSubjectKeyOf,
+  AdminOverrideLockScope,
   AdminOverrideSubject,
   AdminOverrideStatus,
   ProviderSyncFindingStatus,
@@ -27,10 +28,12 @@ import {
   type AdminOverrideStoredValue,
   type AdminOverrideKey,
   type AdminOverrideLocationOf,
+  type AdminOverrideScope,
   type AdminOverrideSyncEffect,
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { toJsonValue } from './prisma-json-value';
+import type { RowLocks } from './row-locks';
 import { eventNameIn, eventNamesOf } from './event-names';
 
 /** Each subject's key and where it reads its location from: a new subject does not compile without one. */
@@ -119,7 +122,43 @@ const LISTED_EVENT_OF: { readonly [Subject in AdminOverrideSubject]: (row: Liste
 };
 
 export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
-  constructor(private readonly prisma: RepositoryClient) {}
+  constructor(private readonly prisma: RepositoryClient, private readonly locks: Pick<RowLocks, 'sportEvent'>) {}
+
+  /** Each kind of scope's lock: a new kind does not compile without one. */
+  private readonly lockOf: { readonly [Scope in AdminOverrideLockScope]: (scope: Extract<AdminOverrideScope, { kind: Scope }>) => Promise<unknown> } = {
+    [AdminOverrideLockScope.SPORT_EVENT]: (scope) => this.locks.sportEvent(scope.sportEventId),
+  };
+
+  /** Cases: an event's scope, its row locked (`RowLocks.sportEvent`). */
+  async lockScope(scope: AdminOverrideScope): Promise<void> {
+    await this.lockOf[scope.kind](scope);
+  }
+
+  /**
+   * Cases, each read under the scope's lock:
+   * - a kickoff's override: its Game is in the event
+   * - a side's override: its side result's Game is in the event
+   * - a field row's override: its field row is in the event
+   */
+  async standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
+    await this.lockScope(scope);
+    if (facts.length === 0) return [];
+    const { sportEventId } = scope;
+    const ofEvent = { sportEventId } as const satisfies Prisma.SportEventRoundMatchGameWhereInput;
+    // Each subject's way to its event: a new subject does not compile without one.
+    const subjectsOfEvent = {
+      [AdminOverrideSubject.GAME]: { game: ofEvent },
+      [AdminOverrideSubject.GAME_SIDE]: { sideResult: { game: ofEvent } },
+      [AdminOverrideSubject.FIELD_ROW]: { fieldRow: { sportEventId } },
+    } as const satisfies { readonly [Subject in AdminOverrideSubject]: Prisma.AdminOverrideWhereInput };
+    const rows = await this.prisma.adminOverride.findMany({
+      where: { ...STANDING, fact: { in: [...facts] }, OR: Object.values(subjectsOfEvent) },
+      select: STANDING_SELECT,
+      orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+      relationLoadStrategy: 'join',
+    });
+    return rows.map(toStanding);
+  }
 
   /**
    * Cases:

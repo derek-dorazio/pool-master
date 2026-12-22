@@ -136,7 +136,7 @@ export interface SportEventParticipantServiceDeps {
   /** Raises the warning on an override whose field row the seats drop and the field keeps (#3499). */
   findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags'>;
   /** Records the override of each value an edit enters on a synced event, in the edit's unit of work. */
-  entries: Pick<AdminOverrideEntries, 'record'>;
+  entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   field: SportEventParticipantRepository;
   participants: ParticipantRepository;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
@@ -266,6 +266,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * saving an empty one (409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).
    */
   async updateParticipants(sportEventId: string, updates: readonly FieldEntryUpdate[], admin: FieldRowAdmin): Promise<SportEventParticipantView[]> {
+    // The event's lock first, before any row is read (#3501): the field sync's write waits for the save, or the save for it.
+    await this.deps.entries.lockFor(Object.values(FIELD_ROW_NUMBER_FACTS), { sportEventId });
     const event = await this.requireEvent(sportEventId);
     const valued = await this.valuedSlot(event, updates);
     const field = await this.deps.field.findBySportEvent(sportEventId);
@@ -390,6 +392,8 @@ export class SportEventParticipantService implements EventFieldReads {
    * feed's differing status out until the feed agrees or the admin removes it.
    */
   async setStatus(sportEventId: string, sportEventParticipantId: string, toStatus: SportEventParticipantStatus, admin: FieldRowAdmin): Promise<FieldRowStatusConsequence | null> {
+    // The event's lock first, before the row is read (#3501): the field sync's write waits for the move, or the move for it.
+    await this.deps.entries.lockFor([AdminOverrideFact.FIELD_ROW_STATUS], { sportEventId });
     const row = await this.requireFieldRow(sportEventId, sportEventParticipantId);
     if (row.status === toStatus) return null;
     const event = await this.requireEvent(sportEventId);

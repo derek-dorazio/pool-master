@@ -29,7 +29,7 @@ export interface GameSideLineEntryDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   games: Pick<SportEventRoundMatchGameRepository, 'findSideResultIds'>;
   overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
-  entries: Pick<AdminOverrideEntries, 'record'>;
+  entries: Pick<AdminOverrideEntries, 'record' | 'lockFor'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -53,6 +53,8 @@ export class GameSideLineEntry {
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A line entered on a synced game needs a note saying why.');
     if (source.kind === 'TEST_DATA') return this.deps.results.saveSideLine(sportEventId, gameId, sideNumber, line, source);
 
+    // The event's lock first, before the side's values are read (#3501): the score sync's write waits for the entry, or the entry for it.
+    await this.deps.entries.lockFor([AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE], { sportEventId });
     const game = (await this.deps.matches.findBySportEvent(sportEventId)).flatMap((match) => match.games).find((each) => each.id === gameId);
     if (game === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     // A side with no result row yet holds no value and no override: the line's write makes the row.

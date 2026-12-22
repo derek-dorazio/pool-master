@@ -614,6 +614,13 @@ export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(
 }
 
 /**
+ * A field sync's write as the SYNC_EVENT_FIELD job runs it: inside the job's one unit of work
+ * (#3061), where the write takes its event's lock before it reads the standing overrides (#3501).
+ * For a test that builds `IngestionPersistence` itself: `calledVia(persistence, viaFieldSyncUnit)`.
+ */
+export const viaFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK));
+
+/**
  * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
  * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
  * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it

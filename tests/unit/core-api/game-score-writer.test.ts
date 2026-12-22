@@ -1,6 +1,6 @@
 import { viaJobHandler, SYSTEM_START } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SyncWriteSubject, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, AdminOverrideSubject, HomeAway, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, ParticipantType, SyncWriteSubject, type AdminOverrideScope, type BackgroundJobRequest, type ParticipantProviderMapping, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, ProviderMappingScope, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores as writeScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
@@ -97,7 +97,8 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     })));
   const logger = fakeLogger();
   const applySync = jest.fn<Promise<void>, [SportEventRoundMatchGameSync, (readonly BackgroundJobRequest[])?]>().mockResolvedValue();
-  const standingOverridesForGames = jest.fn(async (gameIds: readonly string[], facts: readonly AdminOverrideFact[]) => standing.filter((override) => override.where.subject !== AdminOverrideSubject.FIELD_ROW && gameIds.includes(override.where.gameId) && facts.includes(override.fact)));
+  // Every standing override of the event's Games and sides, of the facts asked: the write step's one read, under the event's lock (#3501).
+  const standingOverridesToWrite = jest.fn(async (scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]) => standing.filter((override) => override.where.subject !== AdminOverrideSubject.FIELD_ROW && override.where.sportEventId === scope.sportEventId && facts.includes(override.fact)));
   const raiseIfSettled = jest.fn(async (_sportEventId: string, _seasonSlotIds: Iterable<string>) => undefined);
   const applyStatuses = jest.fn<Promise<void>, [readonly MatchStatusWrite[]]>().mockResolvedValue();
   /** The jobs each status write carried, beside the statuses `applyStatuses` records. */
@@ -114,13 +115,13 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
     eventParticipants: { findByIds },
     mappings: { findByProviderExternalIds },
     results: { recordResult },
-    overrides: { standingOverridesForGames },
+    overrides: { standingOverridesToWrite },
     settledSlots: { raiseIfSettled },
     domainEvents: testDomainEvents(),
     now: () => NOW,
     logger,
   };
-  return { deps, recordResult, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesForGames, raiseIfSettled };
+  return { deps, recordResult, findByIds, findByProviderExternalIds, applySync, applyStatuses, statusJobs, logger, standingOverridesToWrite, raiseIfSettled };
 }
 
 const NOW = new Date('2027-01-10T20:00:00.000Z');
@@ -845,7 +846,7 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
   };
 
   it('writes a final game\'s quarters with its Game on each team\'s side, before its result, and resolves any finding that they did not fit', async () => {
-    const { deps, applySync, recordResult, standingOverridesForGames } = writer(quartered());
+    const { deps, applySync, recordResult, standingOverridesToWrite } = writer(quartered());
 
     const result = await writeGameScores(deps, EVENT, [final(QUARTER_POINTS)]);
 
@@ -853,9 +854,10 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(applySync.mock.invocationCallOrder[0]).toBeLessThan(recordResult.mock.invocationCallOrder[0]);
     expect(result.resolvedGameFindings).toEqual([{ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue: 'g1' }]);
     expect(result.gameFindings).toEqual([]);
-    // One read of the standing overrides, of both a side's facts, for the batch's games under way or final.
-    expect(standingOverridesForGames).toHaveBeenCalledTimes(1);
-    expect(standingOverridesForGames).toHaveBeenCalledWith(['m1-g1'], [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
+    // One read of the standing overrides, of both a side's facts, for the whole event under its lock (#3501), before the write.
+    expect(standingOverridesToWrite).toHaveBeenCalledTimes(1);
+    expect(standingOverridesToWrite).toHaveBeenCalledWith({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT.id }, [AdminOverrideFact.GAME_PERIOD_SCORES, AdminOverrideFact.GAME_SIDE_SCORE]);
+    expect(standingOverridesToWrite.mock.invocationCallOrder[0]).toBeLessThan(applySync.mock.invocationCallOrder[0]);
   });
 
   it('clears the periods a final game\'s Game held from while it was played, and raises a finding, when the final periods do not add up to its score, so a squares contest on it waits', async () => {
@@ -1072,12 +1074,11 @@ describe('writeGameScores: a game\'s periods from the feed (#2476)', () => {
     expect(periodsOf(second.applySync)).toEqual([]);
   });
 
-  it('writes no periods of a game not yet started, or of a game in play whose Game is already decided, and reads no override for either', async () => {
+  it('writes no periods of a game not yet started, or of a game in play whose Game is already decided', async () => {
     const scheduled = { ...game('g1', 'KC', 'BUF', 0, 0, ProviderGameState.SCHEDULED), periodScores: QUARTER_POINTS.slice(0, 1) };
     const upcoming = writer(quartered());
     await writeGameScores(upcoming.deps, EVENT, [scheduled]);
     expect(periodsOf(upcoming.applySync)).toEqual([]);
-    expect(upcoming.standingOverridesForGames).not.toHaveBeenCalled();
 
     const [m1, ...rest] = quartered();
     const decided = { ...m1, games: m1.games.map((stored) => ({ ...stored, status: MatchStatus.COMPLETED })) };

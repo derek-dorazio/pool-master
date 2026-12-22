@@ -20,12 +20,11 @@ import {
 } from '@poolmaster/shared/domain';
 import { zErrorEnvelope, zStandingAdminOverridesResponse } from '@poolmaster/contract/sdk/schemas';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
-import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { expectDefined } from '../../support/expect-defined';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { createMatchRow, rowSideId } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { expectConstantQueries } from '../query-scaling';
 import { recordStatements } from '../statement-log';
 
@@ -35,7 +34,7 @@ beforeEach(() => cleanupTestData());
 
 const DAY = 24 * 60 * 60 * 1000;
 const KICKOFF = new Date('2027-05-02T19:30:00.000Z');
-const overrides = () => new PrismaAdminOverrideRepository(getAppPrisma());
+const overrides = () => integrationAdapters().adminOverrides;
 
 /** A head-to-head league of its own. */
 async function footballLeague() {

@@ -2,7 +2,7 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, gameNumbered, StartPrecision, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, StartPrecision, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
@@ -41,8 +41,15 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
   const applySync = jest.fn(async (_sync: SportEventRoundMatchGameSync, _jobs?: readonly BackgroundJobRequest[]) => undefined);
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
+  // Each lock taken, and how many reads came before it: the entry reads under the lock (#3501).
+  const locked: Array<{ scope: AdminOverrideScope; readsBefore: number }> = [];
+  let reads = 0;
   const overrides = {
-    standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing ? standingOverrideOn(subject.subjectId) : null),
+    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, readsBefore: reads }); },
+    standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
+      reads += 1;
+      return standing ? standingOverrideOn(subject.subjectId) : null;
+    },
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn(opening.subject.subjectId, { id: 'opened', kind: opening.kind }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };
@@ -59,10 +66,18 @@ function entry({ isTest = false, gameOne = { scheduledDate: null, scheduledDateP
     now: () => NOW,
   }), viaAdmin());
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
-  return { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId, derivations };
+  return { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId, derivations, locked };
 }
 
 describe('RootAdminKickoffEntry', () => {
+  it('takes the event\'s lock once, before it reads the override on the Game, so the slate sync\'s write cannot come between (#3501)', async () => {
+    const { kickoffEntry, gameOneId, locked } = entry({ standing: true });
+
+    await kickoffEntry.enter(EVENT_ID, gameOneId, KICKOFF, ADMIN);
+
+    expect(locked).toEqual([{ scope: { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT_ID }, readsBefore: 0 }]);
+  });
+
   it('writes Game 1\'s kickoff on its match as a time of day and opens a FILL override on the Game with the admin, the moment and the note', async () => {
     const { kickoffEntry, bracket, updateMatch, applySync, opened, closed, gameOneId } = entry();
 

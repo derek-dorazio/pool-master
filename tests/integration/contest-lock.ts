@@ -47,6 +47,33 @@ export function holdEntryLock<T = unknown>(
   }, work);
 }
 
+/**
+ * Holds a sport event's row lock, as a root admin's override action or entry, or a feed's write step,
+ * takes it first (#3501): the event's overrides and its fed values are then the holder's alone.
+ */
+export function holdSportEventLock<T = unknown>(prisma: PrismaClient, sportEventId: string): ContestLockHolder<T> {
+  return holdRowLocks<T>(prisma, async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+  }, async () => undefined);
+}
+
+/**
+ * Starts `writer` while `holder` holds its lock, waits until Postgres reports the writer blocked
+ * behind it, then releases, and answers what the writer answered: proof it waited, then finished.
+ */
+export async function waitsBehind<R>(prisma: PrismaClient, holder: ContestLockHolder<unknown>, writer: () => Promise<R>): Promise<R> {
+  const holderPid = await holder.ready;
+  const written = writer();
+  // A writer that fails before it blocks must fail the test, not leave its rejection unheard.
+  const settled = written.then(() => undefined, () => undefined);
+  try {
+    await Promise.race([waitUntilBlockedBy(prisma, holderPid), settled.then(() => { throw new Error('The writer finished without waiting on the held lock'); })]);
+  } finally {
+    await holder.release();
+  }
+  return written;
+}
+
 function holdRowLocks<T>(prisma: PrismaClient, lock: Work, work: Work): ContestLockHolder<T> {
   let signalReady!: (pid: number) => void;
   const ready = new Promise<number>((resolve) => { signalReady = resolve; });

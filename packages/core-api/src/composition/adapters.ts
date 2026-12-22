@@ -257,7 +257,7 @@ export function buildAdapters(fullClient: PrismaClient, { leagueMembershipCache 
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(prisma);
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(prisma);
   const seasonCompetitionStatuses: SeasonCompetitionStatusRepository = new PrismaSeasonCompetitionStatusRepository(prisma);
-  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma);
+  const adminOverrides: AdminOverrideRepository = new PrismaAdminOverrideRepository(prisma, locks);
   const slotStatuses: SlotStatusRepository = new PrismaSlotStatusRepository(prisma);
   const slotTiebreakers: SlotTiebreakerRepository = new PrismaSlotTiebreakerRepository(prisma);
   const slotNamePatterns: SlotNamePatternRepository = new PrismaSlotNamePatternRepository(prisma);

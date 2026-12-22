@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, gameNumbered, PeriodKind, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatch, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
@@ -50,10 +50,17 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   const saveSideLine = jest.fn(async () => written);
   const opened: Array<{ subject: AdminOverrideKey; kind: AdminOverrideKind; enteredByUserId: string | null; enteredAt: Date; note: string }> = [];
   const closed: Array<{ id: string; reason: string; closedValue: AdminOverrideStoredValue | null }> = [];
+  // Each lock taken, and how many values the entry had read when it was: an entry reads under the lock (#3501).
+  const locked: Array<{ scope: AdminOverrideScope; standingReadsBefore: number }> = [];
+  let standingReads = 0;
   const overrides = {
-    standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => (standing.includes(subject.fact)
-      ? standingOverrideOn('game-1', { id: `override-${subject.fact}`, ...factAt(subject.fact, { gameId: 'game-1' }), kind: AdminOverrideKind.CORRECTION, subjectId: subject.subjectId })
-      : null),
+    lockScope: async (scope: AdminOverrideScope) => { locked.push({ scope, standingReadsBefore: standingReads }); },
+    standingOverride: async (subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => {
+      standingReads += 1;
+      return standing.includes(subject.fact)
+        ? standingOverrideOn('game-1', { id: `override-${subject.fact}`, ...factAt(subject.fact, { gameId: 'game-1' }), kind: AdminOverrideKind.CORRECTION, subjectId: subject.subjectId })
+        : null;
+    },
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(opening.subject.fact, { gameId: 'game-1' }), subjectId: opening.subject.subjectId }); },
     closeByAdmin: async (id: string, close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => { closed.push({ id, reason: close.reason, closedValue: close.closedValue }); return true; },
   };
@@ -69,7 +76,7 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   });
   const gameId = expectDefined(gameNumbered(expectDefined(written.find((match) => match.matchNumber === 1 && match.roundNumber === 1), 'match 1'), 1), 'game 1').id;
   const enter = (line: SideLineWrite, admin: { userId: string; note: string | null } = ADMIN, game = gameId) => lineEntry.enter(EVENT_ID, game, SIDE, line, admin);
-  return { enter, written, saveSideLine, findSideResultIds, opened, closed, gameId };
+  return { enter, written, saveSideLine, findSideResultIds, opened, closed, gameId, locked };
 }
 
 const subjectOf = (fact: AdminOverrideFact) => ({ fact, subjectId: 'side-result-1' });
@@ -82,6 +89,14 @@ describe('GameSideLineEntry', () => {
 
     expect(saveSideLine).toHaveBeenCalledWith(EVENT_ID, gameId, SIDE, { periodScores: PERIODS, final: FINAL }, { kind: 'TEST_DATA', userId: 'admin-1' });
     expect(opened).toEqual([]);
+  });
+
+  it('takes the event\'s lock once, before it reads the side\'s values or the overrides on them, so the score sync\'s write cannot come between (#3501)', async () => {
+    const { enter, locked } = entry({ standing: [AdminOverrideFact.GAME_SIDE_SCORE] });
+
+    await enter({ periodScores: PERIODS, final: FINAL });
+
+    expect(locked).toEqual([{ scope: { kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId: EVENT_ID }, standingReadsBefore: 0 }]);
   });
 
   it('saves a synced side\'s periods and final in one request and opens two FILLs on its result, one per fact, with the one note, the admin and the moment', async () => {
