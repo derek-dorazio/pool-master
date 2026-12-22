@@ -23,7 +23,8 @@
  *
  * Plan tiers, as the vendor documents them: PGA tournaments and players are free, tournament
  * results need ALL-STAR, the field (`tournament_competitors`) needs GOAT; the NCAA bracket and the
- * World Cup's matches need GOAT. A roster (the NFL's, #2025; the NBA's, WNBA's, MLB's and NHL's, #2777) is
+ * World Cup's matches need GOAT. A roster (the NFL's, #2025; the NBA's, WNBA's, MLB's and NHL's, #2777;
+ * the NCAA's men's and women's basketball and college football, #2930) is
  * the league's active players (the NHL's season list), each with their team and position code, read by the one roster read
  * (`roster-read.ts`); every active players endpoint needs a paid plan.
  *
@@ -289,6 +290,7 @@ function leagueReaders(client: BalldontlieClient, now: () => number): LeagueRead
       return {
         events: (_providerSeasonId, season) => reader.seasonEvents(season),
         participants: () => reader.teams(),
+        roster: () => reader.roster(),
         seasonReads: (_eventId, season) => ({ details: () => reader.eventDetails(season), liveScores: () => reader.liveScores() }),
       };
     },
