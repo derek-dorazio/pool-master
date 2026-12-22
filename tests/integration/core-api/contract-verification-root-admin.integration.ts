@@ -344,6 +344,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     seasonSchedule: new ProviderSeasonScheduleReader(integrationAdapters(getAppPrisma()).sportLeagues, registry),
     firstGames: { readFirstGames: async () => [] },
+    // No feed here states whether a Season's schedule is whole (#2644).
+    seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.rows)),

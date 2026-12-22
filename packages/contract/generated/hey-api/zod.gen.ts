@@ -10116,25 +10116,13 @@ export const zAdminOverrideActionResponse = z.object({
 });
 
 /**
- * The event covering a Season slot (#3409). An event across several slots is sent on each of them, alike, so a screen draws it once down those rows by its id.
+ * A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.
  */
-export const zSeasonSlotEvent = z.object({
-    id: z.uuid(),
-    name: z.string().nullable(),
-    weekName: z.object({
-        league: z.string(),
-        weekNumber: z.int().gte(1).lte(9007199254740991)
-    }).nullable(),
-    status: z.enum([
-        'DRAFT',
-        'SCHEDULED',
-        'IN_PROGRESS',
-        'COMPLETED',
-        'CANCELLED'
-    ]),
-    autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
-    contestCount: z.int().gte(0).lte(9007199254740991),
-    openFindingCount: z.int().gte(0).lte(9007199254740991)
+export const zStrandedClutchCardDto = z.object({
+    contestId: z.uuid(),
+    name: z.string(),
+    sportLeagueId: z.uuid(),
+    sportLeagueName: z.string()
 });
 
 /**
@@ -10473,8 +10461,11 @@ export const zSyncProviderChangeDto = z.object({
     })),
     strandedClutchCards: z.array(z.object({
         contestId: z.uuid(),
-        name: z.string()
-    })),
+        name: z.string(),
+        sportLeagueId: z.uuid(),
+        sportLeagueName: z.string()
+    })).max(20),
+    strandedClutchCardTotal: z.int().gte(0).lte(9007199254740991),
     remapOffered: z.boolean(),
     overrides: z.array(z.object({
         adminOverrideId: z.uuid(),
@@ -12451,26 +12442,7 @@ export const zSportLeagueSeasonCompetitionSlotDto = z.object({
     placedByWindow: z.boolean(),
     placedByConfirmedGames: z.boolean(),
     needsDates: z.boolean(),
-    bracketSeatCount: z.int().gte(0).lte(9007199254740991),
-    event: z.object({
-        id: z.uuid(),
-        name: z.string().nullable(),
-        weekName: z.object({
-            league: z.string(),
-            weekNumber: z.int().gte(1).lte(9007199254740991)
-        }).nullable(),
-        status: z.enum([
-            'DRAFT',
-            'SCHEDULED',
-            'IN_PROGRESS',
-            'COMPLETED',
-            'CANCELLED'
-        ]),
-        autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
-        contestCount: z.int().gte(0).lte(9007199254740991),
-        openFindingCount: z.int().gte(0).lte(9007199254740991)
-    }).nullable(),
-    openFindingCount: z.int().gte(0).lte(9007199254740991)
+    bracketSeatCount: z.int().gte(0).lte(9007199254740991)
 });
 
 /**
@@ -12715,26 +12687,7 @@ export const zSportLeagueSeasonCompetitionDto = z.object({
         placedByWindow: z.boolean(),
         placedByConfirmedGames: z.boolean(),
         needsDates: z.boolean(),
-        bracketSeatCount: z.int().gte(0).lte(9007199254740991),
-        event: z.object({
-            id: z.uuid(),
-            name: z.string().nullable(),
-            weekName: z.object({
-                league: z.string(),
-                weekNumber: z.int().gte(1).lte(9007199254740991)
-            }).nullable(),
-            status: z.enum([
-                'DRAFT',
-                'SCHEDULED',
-                'IN_PROGRESS',
-                'COMPLETED',
-                'CANCELLED'
-            ]),
-            autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
-            contestCount: z.int().gte(0).lte(9007199254740991),
-            openFindingCount: z.int().gte(0).lte(9007199254740991)
-        }).nullable(),
-        openFindingCount: z.int().gte(0).lte(9007199254740991)
+        bracketSeatCount: z.int().gte(0).lte(9007199254740991)
     })),
     slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
 });
@@ -12819,26 +12772,7 @@ export const zSportLeagueSeasonPhaseDto = z.object({
             placedByWindow: z.boolean(),
             placedByConfirmedGames: z.boolean(),
             needsDates: z.boolean(),
-            bracketSeatCount: z.int().gte(0).lte(9007199254740991),
-            event: z.object({
-                id: z.uuid(),
-                name: z.string().nullable(),
-                weekName: z.object({
-                    league: z.string(),
-                    weekNumber: z.int().gte(1).lte(9007199254740991)
-                }).nullable(),
-                status: z.enum([
-                    'DRAFT',
-                    'SCHEDULED',
-                    'IN_PROGRESS',
-                    'COMPLETED',
-                    'CANCELLED'
-                ]),
-                autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
-                contestCount: z.int().gte(0).lte(9007199254740991),
-                openFindingCount: z.int().gte(0).lte(9007199254740991)
-            }).nullable(),
-            openFindingCount: z.int().gte(0).lte(9007199254740991)
+            bracketSeatCount: z.int().gte(0).lte(9007199254740991)
         })),
         slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
     }))
@@ -12939,26 +12873,7 @@ export const zSportLeagueSeasonDto = z.object({
                 placedByWindow: z.boolean(),
                 placedByConfirmedGames: z.boolean(),
                 needsDates: z.boolean(),
-                bracketSeatCount: z.int().gte(0).lte(9007199254740991),
-                event: z.object({
-                    id: z.uuid(),
-                    name: z.string().nullable(),
-                    weekName: z.object({
-                        league: z.string(),
-                        weekNumber: z.int().gte(1).lte(9007199254740991)
-                    }).nullable(),
-                    status: z.enum([
-                        'DRAFT',
-                        'SCHEDULED',
-                        'IN_PROGRESS',
-                        'COMPLETED',
-                        'CANCELLED'
-                    ]),
-                    autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
-                    contestCount: z.int().gte(0).lte(9007199254740991),
-                    openFindingCount: z.int().gte(0).lte(9007199254740991)
-                }).nullable(),
-                openFindingCount: z.int().gte(0).lte(9007199254740991)
+                bracketSeatCount: z.int().gte(0).lte(9007199254740991)
             })),
             slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
         }))
@@ -13063,26 +12978,7 @@ export const zSportLeagueSeasonListResponse = z.object({
                     placedByWindow: z.boolean(),
                     placedByConfirmedGames: z.boolean(),
                     needsDates: z.boolean(),
-                    bracketSeatCount: z.int().gte(0).lte(9007199254740991),
-                    event: z.object({
-                        id: z.uuid(),
-                        name: z.string().nullable(),
-                        weekName: z.object({
-                            league: z.string(),
-                            weekNumber: z.int().gte(1).lte(9007199254740991)
-                        }).nullable(),
-                        status: z.enum([
-                            'DRAFT',
-                            'SCHEDULED',
-                            'IN_PROGRESS',
-                            'COMPLETED',
-                            'CANCELLED'
-                        ]),
-                        autoReleaseOutcome: z.enum(['RELEASED', 'HELD']).nullable(),
-                        contestCount: z.int().gte(0).lte(9007199254740991),
-                        openFindingCount: z.int().gte(0).lte(9007199254740991)
-                    }).nullable(),
-                    openFindingCount: z.int().gte(0).lte(9007199254740991)
+                    bracketSeatCount: z.int().gte(0).lte(9007199254740991)
                 })),
                 slotsNeedingDates: z.int().gte(0).lte(9007199254740991)
             }))
@@ -24231,6 +24127,7 @@ export const zProviderSyncFindingDto = z.object({
         'WRITE_IDENTITY_MAPPINGS',
         'COMPLETE_SLOT',
         'RERUN_RATINGS',
+        'ENTER_KICKOFF',
         'RESETTLE',
         'REMOVE_OVERRIDE',
         'KEEP_OVERRIDE',
@@ -24239,7 +24136,14 @@ export const zProviderSyncFindingDto = z.object({
         'RESOLVE',
         'WAIVE',
         'REOPEN'
-    ]))
+    ])),
+    kickoffGame: z.object({
+        id: z.uuid(),
+        sportEventId: z.uuid(),
+        kickoff: z.iso.datetime().nullable(),
+        kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+        kickoffOverrideId: z.uuid().nullable()
+    }).nullable()
 });
 
 /**
@@ -24526,6 +24430,7 @@ export const zProviderSyncFindingListResponse = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -24534,7 +24439,14 @@ export const zProviderSyncFindingListResponse = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     }))
 });
 
@@ -24767,6 +24679,7 @@ export const zProviderSyncFindingResponse = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -24775,7 +24688,14 @@ export const zProviderSyncFindingResponse = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     })
 });
 
@@ -25081,6 +25001,7 @@ export const zSeasonSlotGamesDto = z.object({
             'WRITE_IDENTITY_MAPPINGS',
             'COMPLETE_SLOT',
             'RERUN_RATINGS',
+            'ENTER_KICKOFF',
             'RESETTLE',
             'REMOVE_OVERRIDE',
             'KEEP_OVERRIDE',
@@ -25089,7 +25010,14 @@ export const zSeasonSlotGamesDto = z.object({
             'RESOLVE',
             'WAIVE',
             'REOPEN'
-        ]))
+        ])),
+        kickoffGame: z.object({
+            id: z.uuid(),
+            sportEventId: z.uuid(),
+            kickoff: z.iso.datetime().nullable(),
+            kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+            kickoffOverrideId: z.uuid().nullable()
+        }).nullable()
     }))
 });
 
@@ -25335,6 +25263,7 @@ export const zSeasonSlotGamesResponse = z.object({
                 'WRITE_IDENTITY_MAPPINGS',
                 'COMPLETE_SLOT',
                 'RERUN_RATINGS',
+                'ENTER_KICKOFF',
                 'RESETTLE',
                 'REMOVE_OVERRIDE',
                 'KEEP_OVERRIDE',
@@ -25343,7 +25272,14 @@ export const zSeasonSlotGamesResponse = z.object({
                 'RESOLVE',
                 'WAIVE',
                 'REOPEN'
-            ]))
+            ])),
+            kickoffGame: z.object({
+                id: z.uuid(),
+                sportEventId: z.uuid(),
+                kickoff: z.iso.datetime().nullable(),
+                kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+                kickoffOverrideId: z.uuid().nullable()
+            }).nullable()
         }))
     })
 });
@@ -34338,7 +34274,8 @@ export const zProviderDocument = z.union([
             startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
             completed: z.boolean(),
             teams: z.tuple([z.string().min(1).max(255), z.string().min(1).max(255)]).readonly()
-        })).optional()
+        })).optional(),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).optional()
     }),
     z.object({
         kind: z.enum(['FIELD']),
@@ -34791,6 +34728,70 @@ export const zClientLogBatch = z.object({
 });
 
 /**
+ * The details of 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF.
+ */
+export const zPlanFeatureRefusalDetails = z.object({
+    feature: z.enum([
+        'EMAIL_CONTEST_OPENED',
+        'EMAIL_CONTEST_ENTRY_COMPLETED',
+        'EMAIL_CONTEST_RESULTS',
+        'EMAIL_CONTEST_EVENT_CHANGED',
+        'EMAIL_CONTEST_STARTED_SUMMARY',
+        'EMAIL_CONTEST_ENTRY_REMINDER',
+        'EMAIL_CONTEST_STANDINGS',
+        'EMAIL_EVENT_COMING_UP',
+        'EMAIL_EVENT_READY_FOR_CONTESTS',
+        'EMAIL_CONTEST_NOT_OPEN',
+        'EMAIL_YEAR_IN_REVIEW',
+        'EMAIL_LEAGUE_MEMBER_JOINED',
+        'CUP_STANDINGS',
+        'CHAMPIONSHIP',
+        'TROPHY_SHELF',
+        'CUP_SETTINGS',
+        'PAST_YEARS',
+        'ALL_TIME_SUMMARY',
+        'RECORD_BOOK'
+    ])
+});
+
+/**
+ * The details of 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards not yet final that the refused change would leave unable to score, rate or tier their players.
+ */
+export const zClutchCardsRunningDetails = z.object({
+    strandedClutchCards: z.array(z.object({
+        contestId: z.uuid(),
+        name: z.string(),
+        sportLeagueId: z.uuid(),
+        sportLeagueName: z.string()
+    })).max(20),
+    strandedClutchCardTotal: z.int().gte(0).lte(9007199254740991)
+});
+
+/**
+ * The details of 409 PROVIDER_SWITCH_NOT_READY: the state and blockers of the change, and the Clutch Cards it would strand (blocker CLUTCH_CARD_RUNNING), as its preview answers them.
+ */
+export const zProviderSwitchNotReadyDetails = z.object({
+    state: z.enum([
+        'READY',
+        'CHECKING',
+        'BLOCKED'
+    ]),
+    blockers: z.array(z.enum([
+        'REMAP_NOT_FINISHED',
+        'OPEN_ERROR_FINDINGS',
+        'RANKED_POLL_TOO_SHORT',
+        'CLUTCH_CARD_RUNNING'
+    ])),
+    strandedClutchCards: z.array(z.object({
+        contestId: z.uuid(),
+        name: z.string(),
+        sportLeagueId: z.uuid(),
+        sportLeagueName: z.string()
+    })).max(20),
+    strandedClutchCardTotal: z.int().gte(0).lte(9007199254740991)
+});
+
+/**
  * Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.
  */
 export const zErrorEnvelope = z.object({
@@ -35039,6 +35040,7 @@ export const zFindingsListResponse = z.object({
                 'WRITE_IDENTITY_MAPPINGS',
                 'COMPLETE_SLOT',
                 'RERUN_RATINGS',
+                'ENTER_KICKOFF',
                 'RESETTLE',
                 'REMOVE_OVERRIDE',
                 'KEEP_OVERRIDE',
@@ -35047,7 +35049,14 @@ export const zFindingsListResponse = z.object({
                 'RESOLVE',
                 'WAIVE',
                 'REOPEN'
-            ]))
+            ])),
+            kickoffGame: z.object({
+                id: z.uuid(),
+                sportEventId: z.uuid(),
+                kickoff: z.iso.datetime().nullable(),
+                kickoffPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
+                kickoffOverrideId: z.uuid().nullable()
+            }).nullable()
         }).nullable(),
         failedJob: z.object({
             id: z.uuid(),
@@ -35306,7 +35315,8 @@ export const zProviderDocumentWritable = z.union([
             startsAt: z.iso.datetime(),
             startsAtPrecision: z.enum(['DATE', 'DATE_TIME']),
             completed: z.boolean()
-        })).optional()
+        })).optional(),
+        scheduleState: z.enum(['INCOMPLETE', 'COMPLETE']).optional()
     }),
     z.object({
         kind: z.enum(['FIELD']),

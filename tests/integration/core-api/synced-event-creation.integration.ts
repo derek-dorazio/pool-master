@@ -107,8 +107,10 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
   );
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [] },
+    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { readFirstGames: async () => [] },
+    // No feed here states whether a Season's schedule is whole (#2644).
+    seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),

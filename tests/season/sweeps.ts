@@ -67,7 +67,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const adapters = adaptersOver(prisma);
     const providerRows = await adapters.providerSettings.findAll();
     const findings = buildProviderSyncFindingService(adapters, {
-      offers: buildAdminOverrideOffers(adapters),
+      offers: buildAdminOverrideOffers(adapters, () => at),
       domainEvents: testDomainEvents({ queue: jobs }),
       providers: providerRowsReading(providerRows),
       participants: buildParticipantService(adapters, { domainEvents: testDomainEvents({ queue: jobs }), now: () => new Date() }),

@@ -14,6 +14,7 @@ import {
   ContestStatus,
   ContestType,
   MatchStatus,
+  ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -23,7 +24,7 @@ import {
   StartWatchAction,
   StartWatchHorizon,
   StartWatchState, ProviderCode } from '@poolmaster/shared/domain';
-import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
+import { ProviderSyncFindingListResponseSchema, UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUpcomingStartsReader } from '../../../packages/core-api/src/adapters/prisma-upcoming-starts-reader';
 import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
@@ -291,6 +292,100 @@ describe('GET /api/v1/ingestion/upcoming-starts (#3065)', () => {
         for (const row of rows) expect(row.openFindings).toHaveLength(1);
         return rows.length;
       },
+    });
+  });
+});
+
+/** A start finding as the offer asks after its Game, from its row. */
+function subjectOf(finding: { id: string; kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId: string | null; seasonSlotId: string | null; providerValue: string | null }) {
+  return { id: finding.id, kind: finding.kind, sportLeagueId: finding.sportLeagueId, sportEventId: finding.sportEventId, seasonSlotId: finding.seasonSlotId, providerValue: finding.providerValue };
+}
+
+describe('PrismaUpcomingStartsReader.findStartFindingGames: the Games a start finding\'s kickoff entry may fill (#3497)', () => {
+  it('[game-finding] answers a missing kickoff with the Game its provider id names on its event, and none when no Game holds that id', async () => {
+    const sportLeagueId = await syncedLeague();
+    const event = await eventStarting(sportLeagueId, at(2 * HOUR));
+    const game = await gameOf(event, at(HOUR), MatchStatus.SCHEDULED, StartPrecision.DATE);
+    await mapGameAtProvider(getPrisma(), game, 'bdl-day-only');
+    await gameOf(event, at(HOUR));
+    const named = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: event.id, providerValue: 'bdl-day-only' });
+    const gone = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: event.id, providerValue: 'bdl-gone' });
+
+    const games = await reader().findStartFindingGames([subjectOf(named), subjectOf(gone)]);
+
+    expect([games.get(named.id)?.map((each) => [each.id, each.kickoffPrecision, each.status]), games.get(gone.id)]).toEqual([[[game.id, StartPrecision.DATE, MatchStatus.SCHEDULED]], []]);
+  });
+
+  it('[slot-finding] answers a slot\'s missing start with every Game placed in it, and none for a slot no Game is placed in', async () => {
+    const sportLeagueId = await syncedLeague();
+    const event = await eventStarting(sportLeagueId, at(2 * HOUR));
+    const [first, second] = [await gameOf(event, null), await gameOf(event, at(3 * HOUR))];
+    const empty = await eventStarting(sportLeagueId, at(4 * HOUR));
+    const placed = await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: event.seasonSlotId });
+    const none = await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: empty.seasonSlotId });
+
+    const games = await reader().findStartFindingGames([subjectOf(placed), subjectOf(none)]);
+
+    expect([games.get(placed.id)?.map((each) => each.id).sort(), games.get(none.id)]).toEqual([[first.id, second.id].sort(), []]);
+  });
+
+  it('[other-kind] answers no finding of another kind, reading nothing for a page with no start finding', async () => {
+    const sportLeagueId = await syncedLeague();
+    const event = await eventStarting(sportLeagueId, at(2 * HOUR));
+    await gameOf(event, null);
+    const other = await openFinding(sportLeagueId, ProviderSyncFindingKind.SLOT_GAMES_NOT_PLACED_AT_START, { seasonSlotId: event.seasonSlotId });
+
+    expect(await reader().findStartFindingGames([subjectOf(other)])).toEqual(new Map());
+  });
+});
+
+describe('GET /api/v1/ingestion/sync-findings: a start finding offers its kickoff entry (#3497)', () => {
+  it('offers Enter kickoff on a missing kickoff\'s scheduled Game and on a slot\'s earliest placed Game, naming each Game, and not on a Game under way nor a slot with no Game', async () => {
+    const now = new Date();
+    const sportLeagueId = await syncedLeague();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const event = await eventStarting(sportLeagueId, at(2 * HOUR, now));
+    const dayOnly = await gameOf(event, at(2 * HOUR, now), MatchStatus.SCHEDULED, StartPrecision.DATE);
+    await mapGameAtProvider(getPrisma(), dayOnly, 'bdl-fillable');
+    const live = await gameOf(event, null, MatchStatus.IN_PROGRESS);
+    await mapGameAtProvider(getPrisma(), live, 'bdl-live');
+    const undated = await eventStarting(sportLeagueId, null);
+    const slotGame = await gameOf(undated, null);
+    const empty = await eventStarting(sportLeagueId, null);
+    const fillable = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: event.id, providerValue: 'bdl-fillable' });
+    const underWay = await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: event.id, providerValue: 'bdl-live' });
+    const slot = await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: undated.seasonSlotId });
+    const noGame = await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: empty.seasonSlotId });
+
+    const body = ProviderSyncFindingListResponseSchema.parse((await get('/api/v1/ingestion/sync-findings', rootAdmin)).json());
+
+    const offered = Object.fromEntries(body.findings.filter((finding) => finding.sportLeague.id === sportLeagueId)
+      .map((finding) => [finding.id, [finding.actions.includes(ProviderSyncFindingAction.ENTER_KICKOFF), finding.kickoffGame?.id ?? null]]));
+    expect(offered).toEqual({ [fillable.id]: [true, dayOnly.id], [underWay.id]: [false, null], [slot.id]: [true, slotGame.id], [noGame.id]: [false, null] });
+    expect(body.findings.find((finding) => finding.id === fillable.id)?.kickoffGame).toEqual({
+      id: dayOnly.id, sportEventId: event.id, kickoff: at(2 * HOUR, now).toISOString(), kickoffPrecision: StartPrecision.DATE, kickoffOverrideId: null,
+    });
+  });
+
+  it('costs the same statements for 2 start findings, each naming a fillable Game, as for 20', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/ingestion/sync-findings/',
+      seed: async (rows) => {
+        const now = new Date();
+        const sportLeagueId = await syncedLeague();
+        for (let index = 0; index < rows; index += 1) {
+          const event = await eventStarting(sportLeagueId, at((index + 1) * HOUR, now));
+          const game = await gameOf(event, null);
+          const externalId = `bdl-scale-${randomUUID()}`;
+          await mapGameAtProvider(getPrisma(), game, externalId);
+          await openFinding(sportLeagueId, ProviderSyncFindingKind.GAME_KICKOFF_MISSING, { sportEventId: event.id, providerValue: externalId });
+          await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: event.seasonSlotId });
+        }
+        return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+      },
+      call: async ({ sportLeagueId, rootAdmin }) => ({ sportLeagueId, response: await get('/api/v1/ingestion/sync-findings/', rootAdmin) }),
+      rowsShown: ({ sportLeagueId, response }) => ProviderSyncFindingListResponseSchema.parse(response.json()).findings
+        .filter((finding) => finding.sportLeague.id === sportLeagueId && finding.kickoffGame !== null).length / 2,
     });
   });
 });

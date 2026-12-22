@@ -25,6 +25,10 @@
     "./sdk/schemas": {
       "types": "./generated/hey-api/zod.gen.ts",
       "default": "./generated/hey-api/zod.gen.ts"
+    },
+    "./error-details": {
+      "types": "./error-details.ts",
+      "default": "./error-details.ts"
     }
   },
   "scripts": {

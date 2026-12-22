@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { UpdateContestConfigurationRequestSchema, type UpdateContestConfigurationRequest, type GetContestOfferingAtSlotQuery, type SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
-import { issueDetails, sendError } from '../../core/error-handler';
+import { sendValidationIssues } from '../../core/error-handler';
 import {
   type ContestManagementService,
 } from './service';
@@ -85,7 +85,7 @@ export function createContestManagementHandlers(
     const parsed = UpdateContestConfigurationRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       logger.warn({ contestId: request.params.contestId }, 'contest management update route refused a rule the published schema cannot carry');
-      return sendError(reply, 400, 'FST_ERR_VALIDATION', 'The contest rules break a rule of the request; details name each field.', issueDetails(parsed.error));
+      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', 'The contest rules break a rule of the request; details name each field.', parsed.error);
     }
     try {
       const contest = await contestManagementService.updateContestConfiguration(
