@@ -28,13 +28,6 @@ import { managedContestReads } from '../use-managed-contest-query';
 import { contestOfferingReads } from '../use-contest-offerings-query';
 
 /**
- * Commissioner tools › Contests › Create contest: one page in four numbered sections. Event,
- * then format with a preset to start from, then the rules, then a name suggested from the event
- * until the commissioner types their own, and under them what members will see. Create lands on
- * the new contest's page, where it can still change until it is opened to the league. The draft
- * lives in `useCreateContestForm`; this page loads it, lays out its sections and saves it.
- */
-/**
  * A pressed submit: the event it was for, and its request, built when the mutation runs so a
  * refusal of it (no setup, rules out of bounds) shows as the create's error.
  */
@@ -43,6 +36,13 @@ interface CreateContestSubmission {
   request: () => { leagueId: string; body: CreateContestRequest };
 }
 
+/**
+ * Commissioner tools › Contests › Create contest: one page in four numbered sections. Event,
+ * then format with a preset to start from, then the rules, then a name suggested from the event
+ * until the commissioner types their own, and under them what members will see. Create lands on
+ * the new contest's page, where it can still change until it is opened to the league. The draft
+ * lives in `useCreateContestForm`; this page loads it, lays out its sections and saves it.
+ */
 export function CreateContestPage() {
   const logger = getLogger().child({ feature: 'create-contest-page' });
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
@@ -84,52 +84,52 @@ export function CreateContestPage() {
   // the mutation's own options are refreshed only after that render's effects run, so a press that
   // lands first would read the render before it, with a setup not yet chosen (#3533).
   const contestRequestOf = (submitted: CreateContestFormValues): { leagueId: string; body: CreateContestRequest } => {
-      if (!league?.id) {
-        throw new Error(displayString('page.contests.createLeagueLoading'));
-      }
-      const event = selectableEvents.find((candidate) => candidate.id === submitted.sportEventId);
-      if (!event) {
-        throw new Error(displayString('page.contests.createChooseReadyEvent'));
-      }
-      if (!submitted.selectedTemplateId) {
-        throw new Error(displayString('page.contests.createChooseSetup'));
-      }
-      const template = draft.templatesQuery.data?.find((candidate) => candidate.id === submitted.selectedTemplateId);
-      const offering = draft.selectedOffering;
-      if (template === undefined || offering === null) {
-        throw new Error(displayString('page.contests.createChooseSetup'));
-      }
-      const parsed = parseContestRules(
-        submitted,
-        submitted.contestType,
-        // The bounds the form checked the rules against: the chosen setup's limits and the tiers
-        // the contest picks from (a Clutch Card's are its starting slot's player set).
-        draft.rulesBounds,
-        sportVocabulary(draft.sport).participant,
-      );
-      if (parsed.error !== null) {
-        throw new Error(parsed.error);
-      }
-      const scoring = scoringSettingsUiFor(template.configuration.scoring).parse(submitted, template.configuration.scoring);
-      if (scoring.error !== null) {
-        throw new Error(scoring.error);
-      }
-      // A preset is an optional starting point; the configuration the form holds is always sent
-      // and, with a preset, replaces the preset's (#245).
-      const body: CreateContestRequest = {
-        name: formText().parse(submitted.contestName),
-        // The offering's event; the slots the contest covers are the offering's own (startingSlotId below).
-        sportEventIds: [event.id],
-        contestType: submitted.contestType,
-        ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
-        templateId: submitted.selectedTemplateId,
-        // The offering's own start (#2020): the slots the API offered are the ones it covers.
-        startingSlotId: offering.startingSlotId,
-        // A definition that takes settings sends them; one that takes none leaves the template's
-        // to apply.
-        configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
-      };
-      return { leagueId: league.id, body };
+    if (!league?.id) {
+      throw new Error(displayString('page.contests.createLeagueLoading'));
+    }
+    const event = selectableEvents.find((candidate) => candidate.id === submitted.sportEventId);
+    if (!event) {
+      throw new Error(displayString('page.contests.createChooseReadyEvent'));
+    }
+    if (!submitted.selectedTemplateId) {
+      throw new Error(displayString('page.contests.createChooseSetup'));
+    }
+    const template = draft.templatesQuery.data?.find((candidate) => candidate.id === submitted.selectedTemplateId);
+    const offering = draft.selectedOffering;
+    if (template === undefined || offering === null) {
+      throw new Error(displayString('page.contests.createChooseSetup'));
+    }
+    const parsed = parseContestRules(
+      submitted,
+      submitted.contestType,
+      // The bounds the form checked the rules against: the chosen setup's limits and the tiers
+      // the contest picks from (a Clutch Card's are its starting slot's player set).
+      draft.rulesBounds,
+      sportVocabulary(draft.sport).participant,
+    );
+    if (parsed.error !== null) {
+      throw new Error(parsed.error);
+    }
+    const scoring = scoringSettingsUiFor(template.configuration.scoring).parse(submitted, template.configuration.scoring);
+    if (scoring.error !== null) {
+      throw new Error(scoring.error);
+    }
+    // A preset is an optional starting point; the configuration the form holds is always sent
+    // and, with a preset, replaces the preset's (#245).
+    const body: CreateContestRequest = {
+      name: formText().parse(submitted.contestName),
+      // The offering's event; the slots the contest covers are the offering's own (startingSlotId below).
+      sportEventIds: [event.id],
+      contestType: submitted.contestType,
+      ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
+      templateId: submitted.selectedTemplateId,
+      // The offering's own start (#2020): the slots the API offered are the ones it covers.
+      startingSlotId: offering.startingSlotId,
+      // A definition that takes settings sends them; one that takes none leaves the template's
+      // to apply.
+      configuration: scoring.scoring ? { ...parsed.configuration, scoring: scoring.scoring } : parsed.configuration,
+    };
+    return { leagueId: league.id, body };
   };
 
   const createMutation = useInvalidatingMutation({
