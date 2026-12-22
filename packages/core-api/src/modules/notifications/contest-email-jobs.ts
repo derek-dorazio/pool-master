@@ -222,8 +222,8 @@ export class ContestEmailJobs {
     const told = await this.deps.messages.findLastToldLockOfContest({ contestId: contest.id, sportEventId: sportEvent.id, exceptBackgroundJobId: jobId });
     if (told?.locksAt.getTime() === entriesCloseAt.getTime()) return skip('its members were last told this lock');
     const gapEndsAt = told === undefined ? null : new Date(told.toldAt.getTime() + this.deps.readEmailConfig().rescheduleNoticeGapHours * HOUR_MS);
-    const movedLater = told !== undefined && entriesCloseAt > told.locksAt;
-    if (gapEndsAt !== null && gapEndsAt > now && movedLater) {
+    const deadlineIsLater = told !== undefined && entriesCloseAt > told.locksAt;
+    if (gapEndsAt !== null && gapEndsAt > now && deadlineIsLater) {
       return new RunAgainLater(gapEndsAt, 'a lock-moved email went to this contest inside the reschedule notice gap');
     }
     const change: ToldLockMove = {

@@ -719,9 +719,10 @@ active member of the league hears it, as the entry reminders count them; after t
 commissioners and the members with a submitted entry. Its subject is the lock it told and the job
 that told it. It sends nothing when the window is gone, has no lock or one already passed, the
 contest is no longer open or live, the event is over or cancelled, or the lock is the one its
-members were last told by another job. A lock moved again within `rescheduleNoticeGapHours` (24 h)
-of the last lock-moved email to that contest and event waits until the gap ends (`RunAgainLater`)
-and then tells the lock as it stands, once. Known behaviour: a lock moved and moved back before
+members were last told by another job. A lock moved later again within `rescheduleNoticeGapHours`
+(24 h) of the last lock-moved email to that contest and event waits until the gap ends
+(`RunAgainLater`) and then tells the lock as it stands, once. A lock moved earlier than the one last
+told is told at once: held, it could pass before the gap ends and never be told (#3471). Known behaviour: a lock moved and moved back before
 anything was told sends one email at the original time (no lock history is kept); a contest picked
 week by week with two open weeks on one event shares one gap, so the second week's email waits for
 it; and a start the feed keeps moving is still raised to the root admin as `EVENT_START_FLAPPING`.
