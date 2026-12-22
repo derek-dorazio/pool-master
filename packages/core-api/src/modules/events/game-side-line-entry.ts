@@ -85,7 +85,7 @@ export class GameSideLineEntry {
 
 /** The decision of one value, or the refusal of the whole line when the side already holds it. */
 function refusedOrDecided(fact: AdminOverrideFact, decision: AdminEntryDecision): DecidedValue {
-  const what = fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'period scores' : 'final score';
+  const what = fact === AdminOverrideFact.GAME_PERIOD_SCORES ? 'set of period scores' : 'final score';
   if (decision.refused !== null) {
     throw refusalError(decision.refused, {
       [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError(`The side already holds that ${what}: send only the values that change.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
