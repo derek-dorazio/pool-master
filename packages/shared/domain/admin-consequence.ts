@@ -6,7 +6,7 @@
  * that both the read offering the action and the action itself call.
  */
 
-import type { ProviderSyncFindingAction, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
+import type { AdminOverrideRemoval, ProviderCode, ProviderSyncFindingAction, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/contract';
 import type { AdminOverrideStoredValue } from './admin-overrides';
 
 /**
@@ -144,21 +144,40 @@ export interface QueuedResettle {
 }
 
 /**
+ * What removing an override does, by how the feed's value comes back (#3502): the one answer the
+ * read offers Remove with and the removal takes. The automatic Re-settle is the one the change
+ * follows with: at once for a cleared fill and a written feed value, and for a synced correction
+ * once the feed's sync writes its value.
+ */
+export type AdminOverrideRemovalConsequence =
+  | { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE; removal: typeof AdminOverrideRemoval.CLEARS_VALUE; automaticResettle: AutomaticResettle | null }
+  | {
+    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    removal: typeof AdminOverrideRemoval.SYNCS_FEED;
+    /** What the feed last said against the correction; null where no sync has held a value out. */
+    feedValue: AdminOverrideStoredValue | null;
+    automaticResettle: AutomaticResettle | null;
+  }
+  | {
+    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
+    removal: typeof AdminOverrideRemoval.WRITES_HELD_FEED_VALUE;
+    /** The feed's value the correction held out, written as the feed's. */
+    feedValue: AdminOverrideStoredValue;
+    /** When the feed sent it. */
+    feedValueAt: Date;
+    /** The provider the event's sync of the fact reads: whose value it is. */
+    providerCode: ProviderCode;
+    automaticResettle: AutomaticResettle | null;
+  };
+
+/**
  * What an action on a root admin override does (#3281, #3346), by the action's own code: a family
  * of the override's four actions, the same for every fact. Values are in the fact's stored form.
  * An action that changes the value names the automatic Re-settle that follows, or null where no
  * settled contest is left behind.
  */
 export type AdminOverrideConsequence =
-  | {
-    action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE;
-    /** A removed fill clears the value. A removed correction leaves it for the feed's next sync, queued at once. */
-    clearsValue: boolean;
-    /** What the feed last said against a correction; null for a fill, and where no sync has held a value out. */
-    feedValue: AdminOverrideStoredValue | null;
-    /** The automatic Re-settle the change follows with: at once for a cleared fill, once the feed's sync writes its value for a correction. */
-    automaticResettle: AutomaticResettle | null;
-  }
+  | AdminOverrideRemovalConsequence
   | { action: typeof ProviderSyncFindingAction.KEEP_OVERRIDE; keptAgainst: AdminOverrideStoredValue }
   | { action: typeof ProviderSyncFindingAction.PUT_VALUE_BACK; valueBecomes: AdminOverrideStoredValue; replaces: AdminOverrideStoredValue | null; automaticResettle: AutomaticResettle | null }
   | { action: typeof ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL };

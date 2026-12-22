@@ -7,6 +7,7 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
+  AdminOverrideRemoval,
   AdminOverrideStatus,
   AdminOverrideSubject,
   PeriodKind,
@@ -97,9 +98,10 @@ export type AdminOverrideWhereDto = z.infer<typeof AdminOverrideWhereDtoSchema>;
 const AdminOverrideConsequenceDtoSchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
-    clearsValue: z.boolean().describe('True for a fill: its value is cleared, and the feed\'s next run writes whatever it states. False for a correction: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s.'),
-    feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.'),
-    automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed\'s sync writes its value. Null where no contest has settled on the value.'),
+    removal: z.enum(AdminOverrideRemoval).describe('How the feed\'s value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed\'s next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed\'s sync, queued by the removal, writes the feed\'s. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed\'s value the correction held out (feedValue) is written now.'),
+    feedValue: AdminOverrideValueDtoSchema.nullable().describe('What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.'),
+    feedValueAt: DateTimeSchema.nullable().describe('When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.'),
+    automaticResettle: AutomaticResettleDtoSchema.nullable().describe('The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed\'s sync writes its value. Null where no contest has settled on the value.'),
   }),
   z.object({
     action: z.literal(ProviderSyncFindingAction.KEEP_OVERRIDE),
@@ -180,7 +182,7 @@ const AdminOverrideActionResponseSchema = z.object({
   resettleQueued: z.object({
     seasonSlotId: z.uuid().describe('The settled Season slot (SportLeagueSeasonSlotDto.id).'),
     dueAt: DateTimeSchema.describe('When the Re-settle is due: the end of the correction\'s quiet window after the change, or the time of the Re-settle already waiting that it joined.'),
-  }).nullable().describe('The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction, whose value changes when the feed\'s sync writes it.'),
+  }).nullable().describe('The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction the feed\'s sync then writes, whose value changes when the sync writes it.'),
 }).describe('What an action on an override did.');
 export type AdminOverrideActionResponse = z.infer<typeof AdminOverrideActionResponseSchema>;
 

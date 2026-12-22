@@ -7,10 +7,13 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideRemoval, AdminOverrideStatus, AdminOverrideSubject, ProviderSyncFindingAction, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import type { AdminOverrideActionResponse, AdminOverrideResponse } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { draftGolfEvent } from '../draft-golf-event';
 import { holdSportEventLock, waitsBehind } from '../contest-lock';
+import { recordStatements } from '../statement-log';
+import { expectDefined } from '../../support/expect-defined';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -111,6 +114,82 @@ describe('a root admin\'s entry of an Event Field row\'s fact on a synced event 
     await expect(overrides()).resolves.toEqual([{
       fact: AdminOverrideFact.FIELD_ROW_STATUS, kind: AdminOverrideKind.CORRECTION, status: AdminOverrideStatus.OPEN, closeReason: null, enteredByUserId: admin.user.id, note: 'He withdrew before the first round.', heldFeedValue: null,
     }]);
+  });
+});
+
+describe('a root admin\'s removal of an Event Field row\'s status correction brings the feed\'s status back (#3502)', () => {
+  /** A synced event's row moved to WITHDRAWN by a correction, with the feed's ACTIVE held out when `held`. */
+  async function correctedStatus(held: boolean) {
+    const field = await syncedField();
+    const moved = await getApp().inject({
+      method: 'POST', url: `/api/v1/events/${field.eventId}/participants/${field.entryId}/status`, headers: field.admin.headers, payload: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: 'He withdrew before the first round.' },
+    });
+    expect(moved.statusCode).toBe(200);
+    const { id } = await getPrisma().adminOverride.findFirstOrThrow({ where: { sportEventParticipantId: field.entryId, status: AdminOverrideStatus.OPEN }, select: { id: true } });
+    // Set-up: the feed's field sync held its ACTIVE out against the correction.
+    if (held) await getPrisma().adminOverride.update({ where: { id }, data: { heldFeedValue: SportEventParticipantStatus.ACTIVE, heldFeedValueAt: HELD_AT } });
+    const read = async () => (await getApp().inject({ method: 'GET', url: `/api/v1/admin-overrides/${id}`, headers: field.admin.headers })).json<AdminOverrideResponse>().adminOverride;
+    const remove = () => getApp().inject({ method: 'POST', url: `/api/v1/admin-overrides/${id}/removal`, headers: field.admin.headers, payload: {} });
+    return { ...field, id, read, remove };
+  }
+  /** Completes the event a month ago, past any correction window, so its field sync runs no more (set-up only). */
+  const pastItsSyncWindow = (eventId: string) => getPrisma().sportEvent.update({ where: { id: eventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(Date.now() - 30 * 24 * 60 * 60_000) } });
+  const HELD_AT = new Date('2026-04-20T12:00:00.000Z');
+  const removalOf = (override: AdminOverrideResponse['adminOverride']) => override.actions.find((each) => each.action === ProviderSyncFindingAction.REMOVE_OVERRIDE);
+
+  it('offers removing a correction on an event its field sync still runs on by queueing that sync, unchanged', async () => {
+    const { read } = await correctedStatus(true);
+
+    expect(removalOf(await read())).toMatchObject({ removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE }, feedValueAt: null });
+  });
+
+  it('removes a correction on an event past its sync window by writing the status the feed held out: offered with that status and when the feed sent it, then written on the row with the override closed as released', async () => {
+    const { eventId, read, remove, row, overrides } = await correctedStatus(true);
+    await pastItsSyncWindow(eventId);
+
+    const offered = removalOf(await read());
+    const removed = await remove();
+
+    expect(offered).toEqual({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: { fact: AdminOverrideFact.FIELD_ROW_STATUS, status: SportEventParticipantStatus.ACTIVE }, feedValueAt: HELD_AT.toISOString(), automaticResettle: null });
+    expect(removed.statusCode).toBe(200);
+    expect(removed.json<AdminOverrideActionResponse>()).toMatchObject({ consequence: offered, resettleQueued: null });
+    await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.ACTIVE });
+    await expect(overrides()).resolves.toEqual([expect.objectContaining({ fact: AdminOverrideFact.FIELD_ROW_STATUS, status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN })]);
+  });
+
+  it('offers no Remove for a correction on an event past its sync window that holds no feed status, and refuses one 409 ADMIN_OVERRIDE_ACTION_NOT_OFFERED, changing nothing', async () => {
+    const { eventId, read, remove, row, overrides } = await correctedStatus(false);
+    await pastItsSyncWindow(eventId);
+
+    const offered = removalOf(await read());
+    const removed = await remove();
+
+    expect(offered).toBeUndefined();
+    expect([removed.statusCode, removed.json<{ error: { code: string } }>().error.code]).toEqual([409, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED']);
+    await expect(row()).resolves.toMatchObject({ status: SportEventParticipantStatus.WITHDRAWN });
+    await expect(overrides()).resolves.toEqual([expect.objectContaining({ status: AdminOverrideStatus.OPEN, closeReason: null })]);
+  });
+});
+
+describe('PrismaSportEventRepository.findSyncState (#3502)', () => {
+  it('answers a synced event\'s and an unsynced one\'s sync state as the whole event\'s read does, in one statement, and null for no such event', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const synced = (await draftGolfEvent(admin, { synced: true })).event.id;
+    const unsynced = (await draftGolfEvent(admin)).event.id;
+    const { sportEvents } = integrationAdapters();
+    const syncStateOf = async (id: string) => {
+      const whole = expectDefined(await sportEvents.findById(id), 'the event');
+      return { status: whole.status, endDate: whole.endDate, syncProviderCode: whole.syncProviderCode, syncCorrectionHours: whole.syncCorrectionHours, providerMappings: whole.providerMappings, kindSyncProviders: whole.kindSyncProviders };
+    };
+
+    const { result, statements } = await recordStatements(() => sportEvents.findSyncState(synced));
+
+    expect(statements).toHaveLength(1);
+    // toEqual takes a field the whole read leaves undefined as absent, as the sync state leaves it.
+    expect(result).toEqual(await syncStateOf(synced));
+    expect(result?.kindSyncProviders.length).toBeGreaterThan(0);
+    await expect(sportEvents.findSyncState(unsynced)).resolves.toEqual(await syncStateOf(unsynced));
+    await expect(sportEvents.findSyncState(randomUUID())).resolves.toBeNull();
   });
 });
 

@@ -1,5 +1,5 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
-import { AdminOverrideFact, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideStoredValue, type AutomaticResettle, type EventName } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle, type EventName } from '@poolmaster/shared/domain';
 import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideValueDto, AdminOverrideWhereDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
 import type { AdminOverrideActionResult, AdminOverrideView, StandingAdminOverrideView } from '../modules/admin-overrides/admin-override-actions';
 import { toContestReachDto } from './admin-consequence.mapper';
@@ -40,10 +40,22 @@ function toAutomaticResettleDto(resettle: AutomaticResettle | null): AutomaticRe
   return resettle === null ? null : { seasonSlotId: resettle.seasonSlotId, resettles: toContestReachDto(resettle.resettles), standsYearClosed: toContestReachDto(resettle.standsYearClosed) };
 }
 
+/** The feed's value a removal names, and when the feed sent it where the removal writes it. */
+function removalFeedValueDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideRemovalConsequence): Pick<Extract<AdminOverrideConsequenceDto, { action: typeof ProviderSyncFindingAction.REMOVE_OVERRIDE }>, 'feedValue' | 'feedValueAt'> {
+  switch (consequence.removal) {
+    case AdminOverrideRemoval.CLEARS_VALUE:
+      return { feedValue: null, feedValueAt: null };
+    case AdminOverrideRemoval.SYNCS_FEED:
+      return { feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), feedValueAt: null };
+    case AdminOverrideRemoval.WRITES_HELD_FEED_VALUE:
+      return { feedValue: toValueDto(fact, overrideId, consequence.feedValue), feedValueAt: consequence.feedValueAt.toISOString() };
+  }
+}
+
 function toConsequenceDto(fact: AdminOverrideFact, overrideId: string, consequence: AdminOverrideConsequence): AdminOverrideConsequenceDto {
   switch (consequence.action) {
     case ProviderSyncFindingAction.REMOVE_OVERRIDE:
-      return { action: consequence.action, clearsValue: consequence.clearsValue, feedValue: toNullableValueDto(fact, overrideId, consequence.feedValue), automaticResettle: toAutomaticResettleDto(consequence.automaticResettle) };
+      return { action: consequence.action, removal: consequence.removal, ...removalFeedValueDto(fact, overrideId, consequence), automaticResettle: toAutomaticResettleDto(consequence.automaticResettle) };
     case ProviderSyncFindingAction.KEEP_OVERRIDE:
       return { action: consequence.action, keptAgainst: toValueDto(fact, overrideId, consequence.keptAgainst) };
     case ProviderSyncFindingAction.PUT_VALUE_BACK:

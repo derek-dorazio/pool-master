@@ -3,6 +3,8 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
+  AdminOverrideRemoval,
+  ProviderCode,
   AdminOverrideStatus,
   AdminOverrideSubject,
   adminOverrideKeyOf,
@@ -12,6 +14,7 @@ import {
   StartPrecision,
   Sport,
   type AdminOverrideRecord,
+  type AdminOverrideRemovalConsequence,
   type AdminOverrideFactAt,
 } from '@poolmaster/shared/domain';
 import { toAdminOverrideActionResponse, toAdminOverrideResponse, toStandingAdminOverridesResponse } from '../../../packages/core-api/src/mappers/admin-overrides.mapper';
@@ -74,7 +77,7 @@ describe('toAdminOverrideResponse', () => {
       override,
       value: quarters(7, 3, 14),
       consequences: [
-        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: quarters(3, 3, 14), automaticResettle: RESETTLE },
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: quarters(3, 3, 14), automaticResettle: RESETTLE },
         { action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: quarters(3, 3, 14) },
       ],
       yearClosed: false,
@@ -97,11 +100,23 @@ describe('toAdminOverrideResponse', () => {
       closeReason: null,
       closedValue: null,
       actions: [
-        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, clearsValue: false, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, automaticResettle: RESETTLE },
+        { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.SYNCS_FEED, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, feedValueAt: null, automaticResettle: RESETTLE },
         { action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) } },
       ],
       yearClosed: false,
     });
+  });
+
+  it('answers removing a correction past its event\'s sync window with the feed value it writes and when the feed sent it, and a fill\'s removal with neither (#3502)', () => {
+    const override = record({ heldFeedValue: quarters(3, 3, 14), heldFeedValueAt: HELD_AT });
+    const actionsOf = (consequence: AdminOverrideRemovalConsequence) => toAdminOverrideResponse({ override, value: quarters(7, 3, 14), consequences: [consequence], yearClosed: false }).adminOverride.actions;
+
+    expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: quarters(3, 3, 14), feedValueAt: HELD_AT, providerCode: ProviderCode.BALLDONTLIE, automaticResettle: RESETTLE })).toEqual([
+      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.WRITES_HELD_FEED_VALUE, feedValue: { fact: AdminOverrideFact.GAME_PERIOD_SCORES, periods: quarters(3, 3, 14) }, feedValueAt: HELD_AT.toISOString(), automaticResettle: RESETTLE },
+    ]);
+    expect(actionsOf({ action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, automaticResettle: null })).toEqual([
+      { action: ProviderSyncFindingAction.REMOVE_OVERRIDE, removal: AdminOverrideRemoval.CLEARS_VALUE, feedValue: null, feedValueAt: null, automaticResettle: null },
+    ]);
   });
 
   it('answers a closed kickoff fill whose admin is gone with what it held at close, no value now, no differing periods, and the actions a replaced fill offers', () => {

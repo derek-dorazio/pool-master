@@ -332,6 +332,13 @@ export interface FieldSyncTarget {
   }>;
 }
 
+/**
+ * An event as `eventSyncKindsOf` and `eventFeedRef` read it (`SportEventRepository.findSyncState`):
+ * its status and end, its league's sync providers and correction window (none for a test event or
+ * an unsynced league), and the provider ids it has.
+ */
+export type SportEventSyncState = Pick<SportEvent, 'status' | 'endDate' | 'syncProviderCode' | 'syncCorrectionHours' | 'providerMappings' | 'kindSyncProviders'>;
+
 /** An event as a live-score publish reads it (`SportEventRepository.findLiveScoreTarget`). */
 export interface LiveScoreTargetRead {
   id: string;
@@ -382,6 +389,11 @@ export interface SportEventRepository {
    * comes from. Null when no such event exists.
    */
   findLiveScoreTarget(id: string): Promise<LiveScoreTargetRead | null>;
+  /**
+   * Whether the event's syncs can run now, and the provider each reads (#3502): what a root admin's
+   * removal of a correction asks, read in one statement. Null for no such event.
+   */
+  findSyncState(id: string): Promise<SportEventSyncState | null>;
   /**
    * The event a provider's field sync writes (#2182), by our id: its status, Season and league with
    * the kind of participant it holds, and each of its slots' match format, where its competition's
@@ -639,11 +651,12 @@ export type AdminFieldFactsWrite = Extract<EnterableFactsWrite, { overrideEffect
 export type FedFieldFactsWrite = Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>;
 
 /**
- * One save of field rows by hand (#3286): a save that writes any of a row's ranking, seed, odds or
- * status says who writes them; one that writes only prices and tier moves carries none of them.
+ * One save of field rows outside the sync (#3286): a save that writes any of a row's ranking, seed,
+ * odds or status says who writes them (a root admin's, or the feed's value a removed correction
+ * held out, #3502); one that writes only prices and tier moves carries none of them.
  */
 export type SportEventParticipantFieldUpdates =
-  | { enterableFacts: AdminFieldFactsWrite; entries: readonly SportEventParticipantFieldUpdate[] }
+  | { enterableFacts: EnterableFactsWrite; entries: readonly SportEventParticipantFieldUpdate[] }
   | { enterableFacts: null; entries: readonly SportEventParticipantFieldUpdate<NoFieldFacts>[] };
 
 /** A patch that writes none of a field row's enterable facts. */

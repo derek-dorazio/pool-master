@@ -456,6 +456,11 @@ export const enUS = {
       RELEASED_BY_ADMIN: 'Removed by a root admin',
       SUPERSEDED_BY_ADMIN: 'Replaced by a newer entry',
     },
+    AdminOverrideRemoval: {
+      CLEARS_VALUE: 'Clears the value',
+      SYNCS_FEED: 'Syncs the feed',
+      WRITES_HELD_FEED_VALUE: 'Writes the feed\'s last value',
+    },
     ProviderSyncFindingKind: {
       PROVIDER_RATE_LIMITED: 'Provider rate limiting',
       UNMAPPED_PARTICIPANT: 'Unmapped participant',

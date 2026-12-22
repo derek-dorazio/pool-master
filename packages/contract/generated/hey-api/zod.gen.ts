@@ -8024,7 +8024,11 @@ export const zAdminOverrideNamedWhereDto = z.union([
 export const zAdminOverrideConsequenceDto = z.union([
     z.object({
         action: z.enum(['REMOVE_OVERRIDE']),
-        clearsValue: z.boolean(),
+        removal: z.enum([
+            'CLEARS_VALUE',
+            'SYNCS_FEED',
+            'WRITES_HELD_FEED_VALUE'
+        ]),
         feedValue: z.union([
             z.object({
                 fact: z.enum(['GAME_KICKOFF']),
@@ -8070,6 +8074,7 @@ export const zAdminOverrideConsequenceDto = z.union([
                 ])
             })
         ]).nullable(),
+        feedValueAt: z.iso.datetime().nullable(),
         automaticResettle: z.object({
             seasonSlotId: z.uuid(),
             resettles: z.object({
@@ -8481,7 +8486,11 @@ export const zAdminOverrideDto = z.object({
     actions: z.array(z.union([
         z.object({
             action: z.enum(['REMOVE_OVERRIDE']),
-            clearsValue: z.boolean(),
+            removal: z.enum([
+                'CLEARS_VALUE',
+                'SYNCS_FEED',
+                'WRITES_HELD_FEED_VALUE'
+            ]),
             feedValue: z.union([
                 z.object({
                     fact: z.enum(['GAME_KICKOFF']),
@@ -8527,6 +8536,7 @@ export const zAdminOverrideDto = z.object({
                     ])
                 })
             ]).nullable(),
+            feedValueAt: z.iso.datetime().nullable(),
             automaticResettle: z.object({
                 seasonSlotId: z.uuid(),
                 resettles: z.object({
@@ -8941,7 +8951,11 @@ export const zAdminOverrideResponse = z.object({
         actions: z.array(z.union([
             z.object({
                 action: z.enum(['REMOVE_OVERRIDE']),
-                clearsValue: z.boolean(),
+                removal: z.enum([
+                    'CLEARS_VALUE',
+                    'SYNCS_FEED',
+                    'WRITES_HELD_FEED_VALUE'
+                ]),
                 feedValue: z.union([
                     z.object({
                         fact: z.enum(['GAME_KICKOFF']),
@@ -8987,6 +9001,7 @@ export const zAdminOverrideResponse = z.object({
                         ])
                     })
                 ]).nullable(),
+                feedValueAt: z.iso.datetime().nullable(),
                 automaticResettle: z.object({
                     seasonSlotId: z.uuid(),
                     resettles: z.object({
@@ -9615,7 +9630,11 @@ export const zAdminOverrideActionResponse = z.object({
     consequence: z.union([
         z.object({
             action: z.enum(['REMOVE_OVERRIDE']),
-            clearsValue: z.boolean(),
+            removal: z.enum([
+                'CLEARS_VALUE',
+                'SYNCS_FEED',
+                'WRITES_HELD_FEED_VALUE'
+            ]),
             feedValue: z.union([
                 z.object({
                     fact: z.enum(['GAME_KICKOFF']),
@@ -9661,6 +9680,7 @@ export const zAdminOverrideActionResponse = z.object({
                     ])
                 })
             ]).nullable(),
+            feedValueAt: z.iso.datetime().nullable(),
             automaticResettle: z.object({
                 seasonSlotId: z.uuid(),
                 resettles: z.object({

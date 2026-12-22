@@ -9969,11 +9969,11 @@ export type AdminOverrideNamedWhereDto = {
 export type AdminOverrideConsequenceDto = {
     action: 'REMOVE_OVERRIDE';
     /**
-     * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+     * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
      */
-    clearsValue: boolean;
+    removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
     /**
-     * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+     * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
      */
     feedValue: {
         fact: 'GAME_KICKOFF';
@@ -10040,7 +10040,11 @@ export type AdminOverrideConsequenceDto = {
         status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
     } | null;
     /**
-     * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
+     * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+     */
+    feedValueAt: string | null;
+    /**
+     * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
      */
     automaticResettle: {
         /**
@@ -10686,11 +10690,11 @@ export type AdminOverrideDto = {
     actions: Array<{
         action: 'REMOVE_OVERRIDE';
         /**
-         * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+         * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
          */
-        clearsValue: boolean;
+        removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
         /**
-         * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+         * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
          */
         feedValue: {
             fact: 'GAME_KICKOFF';
@@ -10757,7 +10761,11 @@ export type AdminOverrideDto = {
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
         } | null;
         /**
-         * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
+         * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+         */
+        feedValueAt: string | null;
+        /**
+         * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**
@@ -11412,11 +11420,11 @@ export type AdminOverrideResponse = {
         actions: Array<{
             action: 'REMOVE_OVERRIDE';
             /**
-             * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+             * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
              */
-            clearsValue: boolean;
+            removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
             /**
-             * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+             * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
              */
             feedValue: {
                 fact: 'GAME_KICKOFF';
@@ -11483,7 +11491,11 @@ export type AdminOverrideResponse = {
                 status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
             } | null;
             /**
-             * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
+             * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+             */
+            feedValueAt: string | null;
+            /**
+             * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
              */
             automaticResettle: {
                 /**
@@ -12538,11 +12550,11 @@ export type AdminOverrideActionResponse = {
     consequence: {
         action: 'REMOVE_OVERRIDE';
         /**
-         * True for a fill: its value is cleared, and the feed's next run writes whatever it states. False for a correction: the value stays until the feed's sync, queued by the removal, writes the feed's.
+         * How the feed's value comes back. CLEARS_VALUE for a fill: its value is cleared, and the feed's next run writes whatever it states. SYNCS_FEED for a correction on an event that can still be synced: the value stays until the feed's sync, queued by the removal, writes the feed's. WRITES_HELD_FEED_VALUE for a correction on an event that can no longer be synced: the feed's value the correction held out (feedValue) is written now.
          */
-        clearsValue: boolean;
+        removal: 'CLEARS_VALUE' | 'SYNCS_FEED' | 'WRITES_HELD_FEED_VALUE';
         /**
-         * What the feed last said against a correction; null for a fill, and for a correction no sync has held a value out for.
+         * What the feed last said against a correction: the value written now for WRITES_HELD_FEED_VALUE. Null for a fill, and for a synced correction no sync has held a value out for.
          */
         feedValue: {
             fact: 'GAME_KICKOFF';
@@ -12609,7 +12621,11 @@ export type AdminOverrideActionResponse = {
             status: 'ACTIVE' | 'WITHDRAWN' | 'ELIMINATED' | 'DISQUALIFIED';
         } | null;
         /**
-         * The automatic Re-settle the change is followed by: at once for a cleared fill, and for a correction once the feed's sync writes its value. Null where no contest has settled on the value.
+         * When the feed sent feedValue, for WRITES_HELD_FEED_VALUE; null otherwise.
+         */
+        feedValueAt: string | null;
+        /**
+         * The automatic Re-settle the change is followed by: at once for a cleared fill and a written feed value, and for a synced correction once the feed's sync writes its value. Null where no contest has settled on the value.
          */
         automaticResettle: {
             /**
@@ -12887,7 +12903,7 @@ export type AdminOverrideActionResponse = {
         action: 'ACKNOWLEDGE_REPLACED_FILL';
     };
     /**
-     * The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction, whose value changes when the feed's sync writes it.
+     * The automatic Re-settle the change left waiting. Null where the action wrote no change to a settled result now: one that reaches no settled contest, keeping or acknowledging, and removing a correction the feed's sync then writes, whose value changes when the sync writes it.
      */
     resettleQueued: {
         /**

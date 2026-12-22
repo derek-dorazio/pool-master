@@ -79,6 +79,7 @@ import {
   sidesSetAt,
   playsKnockoutRounds,
   itemAt,
+  unheldFactsWriteOf,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
@@ -312,12 +313,20 @@ export class MatchResultService {
    * (domain-model-concepts §4 *Not in the model*), so a final it sends after cancelling the game reverses the cancellation.
    */
   async enterResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<SportEventRoundMatch[]> {
+    return this.enterWithFacts(sportEventId, place, input, unheldFactsWriteOf(source, this.deps.now()));
+  }
+
+  /**
+   * `enterResult` with who writes it: a root admin's, or the feed's value a removed correction
+   * held out (#3502), written with the same check and follow-ups once the override has closed.
+   */
+  private async enterWithFacts(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: EnterableFactsWrite): Promise<SportEventRoundMatch[]> {
     const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place);
     if (match.status === MatchStatus.CANCELLED) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused an entered result for a cancelled game');
       throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
     }
-    const after = await this.writeResult(sportEvent, bracket, match, place, input, { source, at: this.deps.now(), overrideEffects: [] });
+    const after = await this.writeResult(sportEvent, bracket, match, place, input, facts);
     await this.deps.derivations.afterWrite([sportEventId], resultWrote(match.status, statusAt(after, match)));
     return after;
   }
@@ -516,7 +525,7 @@ export class MatchResultService {
    * write, its status kept. A decided Game's change is raised for its settled slot first and
    * decides it again, as the feed's does. The caller has checked the Game is played.
    */
-  async saveSideFinal(sportEventId: string, gameId: string, sideNumber: number, final: SideFinalScoreWrite | null, source: Exclude<FactSource, { kind: 'FEED' }>): Promise<void> {
+  async saveSideFinal(sportEventId: string, gameId: string, sideNumber: number, final: SideFinalScoreWrite | null, source: FactSource): Promise<void> {
     // None clears the side's score: a root admin's removed fill.
     const written = final ?? { score: null, shootoutScore: null };
     const { match, game } = this.requireGame(sportEventId, await this.deps.matches.findBySportEvent(sportEventId), gameId);
@@ -524,7 +533,7 @@ export class MatchResultService {
       const sides = match.sides.map((side) => (side.sideNumber === sideNumber
         ? { sideNumber, score: written.score, shootoutScore: written.shootoutScore }
         : { sideNumber: side.sideNumber, score: gameScoreOf(game, side.sideNumber), shootoutScore: shootoutScoreOf(game, side.sideNumber) }));
-      await this.enterResult(sportEventId, matchPlaceOf(match), { winnerSideNumber: winnerOfSides(sides), sides, ending: match.ending }, source);
+      await this.enterWithFacts(sportEventId, matchPlaceOf(match), { winnerSideNumber: winnerOfSides(sides), sides, ending: match.ending }, unheldFactsWriteOf(source, this.deps.now()));
       return;
     }
     const decided = game.status === MatchStatus.COMPLETED;
@@ -544,7 +553,7 @@ export class MatchResultService {
           ? { sideNumber, score: written.score, shootoutScore: written.shootoutScore, homeAway: result.homeAway }
           : { sideNumber: result.sideNumber, score: result.score, shootoutScore: shootoutScoreOf(game, result.sideNumber), homeAway: result.homeAway })),
       }],
-      enterableFacts: { source, at: now, overrideEffects: [] },
+      enterableFacts: unheldFactsWriteOf(source, now),
     }, jobs.jobs);
     if (decided) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
@@ -558,7 +567,7 @@ export class MatchResultService {
    * decided Game's periods change (a settled squares contest's box may move, #2019). The scores
    * are the caller's, already a set this Game held. 404 BRACKET_MATCH_NOT_FOUND for no such Game.
    */
-  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: Exclude<FactSource, { kind: 'FEED' }>): Promise<void> {
+  async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: FactSource): Promise<void> {
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
     const change = sidePeriodScoresChangeOf(match, gameId);

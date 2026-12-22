@@ -1166,6 +1166,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
       findings: syncFindings,
       offers: adminOverrideOffers,
       sync: ingestionService,
+      events: adapters.sportEvents,
       resettles: slotResettles,
       now,
       logger: app.log.child({ module: 'admin-overrides.service' }),

@@ -564,7 +564,7 @@ describe('RootAdminSyncFindingsPage', () => {
     it('offers only the override\'s own actions, and keeps a correction only after the confirm shows the feed value it is kept over and a reason is typed', async () => {
       const keep = { action: 'KEEP_OVERRIDE' as const, keptAgainst: quarters(7, 3, 12) };
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
-      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }, keep] }) });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: quarters(7, 3, 12), feedValueAt: null, automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }, keep] }) });
       mocks.keepAdminOverride.mockResolvedValue({ data: { adminOverrideId: 'override-1', sportEventId: 'event-1', consequence: keep, resettleQueued: null } });
       renderPage();
 
@@ -586,7 +586,7 @@ describe('RootAdminSyncFindingsPage', () => {
 
     it('says a removal of a correction asks the feed now and settles the slot again, as the API answered', async () => {
       mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [DISAGREES] } });
-      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', clearsValue: false, feedValue: quarters(7, 3, 12), automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }] }) });
+      mocks.getAdminOverride.mockResolvedValue({ data: override({ actions: [{ action: 'REMOVE_OVERRIDE', removal: 'SYNCS_FEED' as const, feedValue: quarters(7, 3, 12), feedValueAt: null, automaticResettle: { seasonSlotId: 'slot-1', resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } } }] }) });
       renderPage();
 
       await openFinding('finding-9');
