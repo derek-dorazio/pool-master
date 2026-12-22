@@ -1011,7 +1011,11 @@ when it answers and roll back together when it throws, so no failure leaves half
   (`RowLocks.leagueAndTeams`, id order) before its contest's, for the same reason: its finishes
   name the league and those teams (#3547, #3556). A league's delete holds the league's row, then
   each of its teams `FOR UPDATE` (`RowLocks.squadForDelete`, id order), then its contests, as a
-  team's delete does (#3556). A cup's crowning takes the same key shares on its cup's league and on
+  team's delete does (#3556). A contest's expansion holds its league's row `FOR UPDATE`
+  (`RowLocks.league`) before its contest's, as its payment line names the league: it writes nothing
+  when a delete took the league first, and it reads the league's status under that lock (a
+  commissioner's expansion only in an active league), which only a lock a status move waits for
+  can make current (#3571). A cup's crowning takes the same key shares on its cup's league and on
   the teams its standings name (`RowLocks.leagueAndTeams`, the method settlement uses) before it
   moves the cup, and crowns nothing when a delete took the league first (#3572).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work

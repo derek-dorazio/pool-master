@@ -4,7 +4,7 @@
  * entry repository in contest-repositories.integration.ts.
  */
 import { randomUUID } from 'node:crypto';
-import { LeaguePaymentKind } from '@poolmaster/shared/domain';
+import { LeaguePaymentKind, LeagueStatus } from '@poolmaster/shared/domain';
 import type { ContestExpansionWrite } from '@poolmaster/shared/db';
 import { PrismaContestExpansionRepository } from '../../../packages/core-api/src/adapters';
 import {
@@ -148,6 +148,7 @@ describe('PrismaContestExpansionRepository (#987)', () => {
     amountCents,
     describe: (expandedTo) => `${expandedTo ?? 'none'} to ${entriesPerContest}`,
     grantReason: null,
+    whileLeagueStatusIn: [LeagueStatus.ACTIVE],
   });
 
   it('reads a contest with no expansion and no entries as such', async () => {
