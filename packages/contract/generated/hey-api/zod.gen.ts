@@ -1531,7 +1531,7 @@ export const zSquadDto = z.object({
         'BANANA_BAT_MIDNIGHT',
         'BANANA_BAT_CANDY'
     ]),
-    isActive: z.boolean(),
+    status: z.enum(['ACTIVE', 'INACTIVE']),
     memberCount: z.int().gte(-9007199254740991).lte(9007199254740991),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
@@ -1664,7 +1664,7 @@ export const zSquadResponse = z.object({
             'BANANA_BAT_MIDNIGHT',
             'BANANA_BAT_CANDY'
         ]),
-        isActive: z.boolean(),
+        status: z.enum(['ACTIVE', 'INACTIVE']),
         memberCount: z.int().gte(-9007199254740991).lte(9007199254740991),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
@@ -1798,7 +1798,7 @@ export const zSquadListResponse = z.object({
             'BANANA_BAT_MIDNIGHT',
             'BANANA_BAT_CANDY'
         ]),
-        isActive: z.boolean(),
+        status: z.enum(['ACTIVE', 'INACTIVE']),
         memberCount: z.int().gte(-9007199254740991).lte(9007199254740991),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
@@ -2351,7 +2351,7 @@ export const zChampionshipStandingRowDto = z.object({
         'BANANA_BAT_MIDNIGHT',
         'BANANA_BAT_CANDY'
     ]),
-    squadIsActive: z.boolean(),
+    squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
     position: z.int().gte(1).lte(9007199254740991),
     tied: z.boolean(),
     displayPosition: z.string(),
@@ -2612,7 +2612,7 @@ export const zChampionshipDto = z.object({
             'BANANA_BAT_MIDNIGHT',
             'BANANA_BAT_CANDY'
         ]),
-        squadIsActive: z.boolean(),
+        squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
         position: z.int().gte(1).lte(9007199254740991),
         tied: z.boolean(),
         displayPosition: z.string(),
@@ -2871,7 +2871,7 @@ export const zChampionshipResponse = z.object({
                 'BANANA_BAT_MIDNIGHT',
                 'BANANA_BAT_CANDY'
             ]),
-            squadIsActive: z.boolean(),
+            squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
             position: z.int().gte(1).lte(9007199254740991),
             tied: z.boolean(),
             displayPosition: z.string(),
@@ -24766,7 +24766,7 @@ export const zCupStandingRowDto = z.object({
         'BANANA_BAT_MIDNIGHT',
         'BANANA_BAT_CANDY'
     ]),
-    squadIsActive: z.boolean(),
+    squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
     position: z.int().gte(1).lte(9007199254740991),
     tied: z.boolean(),
     displayPosition: z.string(),
@@ -24964,7 +24964,7 @@ export const zCupDto = z.object({
             'BANANA_BAT_MIDNIGHT',
             'BANANA_BAT_CANDY'
         ]),
-        squadIsActive: z.boolean(),
+        squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
         position: z.int().gte(1).lte(9007199254740991),
         tied: z.boolean(),
         displayPosition: z.string(),
@@ -25152,7 +25152,7 @@ export const zCupListResponse = z.object({
                 'BANANA_BAT_MIDNIGHT',
                 'BANANA_BAT_CANDY'
             ]),
-            squadIsActive: z.boolean(),
+            squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
             position: z.int().gte(1).lte(9007199254740991),
             tied: z.boolean(),
             displayPosition: z.string(),
@@ -29553,7 +29553,7 @@ export const zSquadChampionshipDto = z.object({
             'BANANA_BAT_MIDNIGHT',
             'BANANA_BAT_CANDY'
         ]),
-        squadIsActive: z.boolean(),
+        squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
         position: z.int().gte(1).lte(9007199254740991),
         tied: z.boolean(),
         displayPosition: z.string(),
@@ -29692,7 +29692,7 @@ export const zSquadCupDto = z.object({
             'BANANA_BAT_MIDNIGHT',
             'BANANA_BAT_CANDY'
         ]),
-        squadIsActive: z.boolean(),
+        squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
         position: z.int().gte(1).lte(9007199254740991),
         tied: z.boolean(),
         displayPosition: z.string(),
@@ -29829,7 +29829,7 @@ export const zSquadYearDto = z.object({
                 'BANANA_BAT_MIDNIGHT',
                 'BANANA_BAT_CANDY'
             ]),
-            squadIsActive: z.boolean(),
+            squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
             position: z.int().gte(1).lte(9007199254740991),
             tied: z.boolean(),
             displayPosition: z.string(),
@@ -29964,7 +29964,7 @@ export const zSquadYearDto = z.object({
                 'BANANA_BAT_MIDNIGHT',
                 'BANANA_BAT_CANDY'
             ]),
-            squadIsActive: z.boolean(),
+            squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
             position: z.int().gte(1).lte(9007199254740991),
             tied: z.boolean(),
             displayPosition: z.string(),
@@ -30103,7 +30103,7 @@ export const zSquadYearResponse = z.object({
                     'BANANA_BAT_MIDNIGHT',
                     'BANANA_BAT_CANDY'
                 ]),
-                squadIsActive: z.boolean(),
+                squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
                 position: z.int().gte(1).lte(9007199254740991),
                 tied: z.boolean(),
                 displayPosition: z.string(),
@@ -30238,7 +30238,7 @@ export const zSquadYearResponse = z.object({
                     'BANANA_BAT_MIDNIGHT',
                     'BANANA_BAT_CANDY'
                 ]),
-                squadIsActive: z.boolean(),
+                squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
                 position: z.int().gte(1).lte(9007199254740991),
                 tied: z.boolean(),
                 displayPosition: z.string(),
@@ -30423,7 +30423,7 @@ export const zSquadHistoryDto = z.object({
                     'BANANA_BAT_MIDNIGHT',
                     'BANANA_BAT_CANDY'
                 ]),
-                squadIsActive: z.boolean(),
+                squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
                 position: z.int().gte(1).lte(9007199254740991),
                 tied: z.boolean(),
                 displayPosition: z.string(),
@@ -30558,7 +30558,7 @@ export const zSquadHistoryDto = z.object({
                     'BANANA_BAT_MIDNIGHT',
                     'BANANA_BAT_CANDY'
                 ]),
-                squadIsActive: z.boolean(),
+                squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
                 position: z.int().gte(1).lte(9007199254740991),
                 tied: z.boolean(),
                 displayPosition: z.string(),
@@ -30847,7 +30847,7 @@ export const zSquadHistoryResponse = z.object({
                         'BANANA_BAT_MIDNIGHT',
                         'BANANA_BAT_CANDY'
                     ]),
-                    squadIsActive: z.boolean(),
+                    squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
                     position: z.int().gte(1).lte(9007199254740991),
                     tied: z.boolean(),
                     displayPosition: z.string(),
@@ -30982,7 +30982,7 @@ export const zSquadHistoryResponse = z.object({
                         'BANANA_BAT_MIDNIGHT',
                         'BANANA_BAT_CANDY'
                     ]),
-                    squadIsActive: z.boolean(),
+                    squadStatus: z.enum(['ACTIVE', 'INACTIVE']),
                     position: z.int().gte(1).lte(9007199254740991),
                     tied: z.boolean(),
                     displayPosition: z.string(),

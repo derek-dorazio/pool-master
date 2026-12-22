@@ -4972,9 +4972,13 @@
             ],
             "description": "Selected built-in team icon key from the curated PoolMaster team icon catalog."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the team is currently active. This lifecycle flag is the source of truth for Team availability and should replace older status-style checks."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The team's status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated."
           },
           "memberCount": {
             "type": "integer",
@@ -5101,7 +5105,7 @@
           "leagueId",
           "name",
           "iconKey",
-          "isActive",
+          "status",
           "memberCount",
           "createdAt",
           "updatedAt",
@@ -5234,9 +5238,13 @@
                 ],
                 "description": "Selected built-in team icon key from the curated PoolMaster team icon catalog."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the team is currently active. This lifecycle flag is the source of truth for Team availability and should replace older status-style checks."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The team's status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated."
               },
               "memberCount": {
                 "type": "integer",
@@ -5363,7 +5371,7 @@
               "leagueId",
               "name",
               "iconKey",
-              "isActive",
+              "status",
               "memberCount",
               "createdAt",
               "updatedAt",
@@ -5505,9 +5513,13 @@
                   ],
                   "description": "Selected built-in team icon key from the curated PoolMaster team icon catalog."
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "Whether the team is currently active. This lifecycle flag is the source of truth for Team availability and should replace older status-style checks."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The team's status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated."
                 },
                 "memberCount": {
                   "type": "integer",
@@ -5634,7 +5646,7 @@
                 "leagueId",
                 "name",
                 "iconKey",
-                "isActive",
+                "status",
                 "memberCount",
                 "createdAt",
                 "updatedAt",
@@ -6561,9 +6573,13 @@
             ],
             "description": "The squad's built-in team icon."
           },
-          "squadIsActive": {
-            "type": "boolean",
-            "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+          "squadStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
           },
           "position": {
             "type": "integer",
@@ -6628,7 +6644,7 @@
           "squadId",
           "squadName",
           "squadIconKey",
-          "squadIsActive",
+          "squadStatus",
           "position",
           "tied",
           "displayPosition",
@@ -6964,9 +6980,13 @@
                   ],
                   "description": "The squad's built-in team icon."
                 },
-                "squadIsActive": {
-                  "type": "boolean",
-                  "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                "squadStatus": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                 },
                 "position": {
                   "type": "integer",
@@ -7031,7 +7051,7 @@
                 "squadId",
                 "squadName",
                 "squadIconKey",
-                "squadIsActive",
+                "squadStatus",
                 "position",
                 "tied",
                 "displayPosition",
@@ -7392,9 +7412,13 @@
                       ],
                       "description": "The squad's built-in team icon."
                     },
-                    "squadIsActive": {
-                      "type": "boolean",
-                      "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                    "squadStatus": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE"
+                      ],
+                      "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                     },
                     "position": {
                       "type": "integer",
@@ -7459,7 +7483,7 @@
                     "squadId",
                     "squadName",
                     "squadIconKey",
-                    "squadIsActive",
+                    "squadStatus",
                     "position",
                     "tied",
                     "displayPosition",
@@ -95874,9 +95898,13 @@
             ],
             "description": "The squad's built-in team icon."
           },
-          "squadIsActive": {
-            "type": "boolean",
-            "description": "False for an inactive squad, shown because it placed in a counted contest."
+          "squadStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
           },
           "position": {
             "type": "integer",
@@ -95953,7 +95981,7 @@
           "squadId",
           "squadName",
           "squadIconKey",
-          "squadIsActive",
+          "squadStatus",
           "position",
           "tied",
           "displayPosition",
@@ -96325,9 +96353,13 @@
                   ],
                   "description": "The squad's built-in team icon."
                 },
-                "squadIsActive": {
-                  "type": "boolean",
-                  "description": "False for an inactive squad, shown because it placed in a counted contest."
+                "squadStatus": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                 },
                 "position": {
                   "type": "integer",
@@ -96404,7 +96436,7 @@
                 "squadId",
                 "squadName",
                 "squadIconKey",
-                "squadIsActive",
+                "squadStatus",
                 "position",
                 "tied",
                 "displayPosition",
@@ -96792,9 +96824,13 @@
                         ],
                         "description": "The squad's built-in team icon."
                       },
-                      "squadIsActive": {
-                        "type": "boolean",
-                        "description": "False for an inactive squad, shown because it placed in a counted contest."
+                      "squadStatus": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE"
+                        ],
+                        "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                       },
                       "position": {
                         "type": "integer",
@@ -96871,7 +96907,7 @@
                       "squadId",
                       "squadName",
                       "squadIconKey",
-                      "squadIsActive",
+                      "squadStatus",
                       "position",
                       "tied",
                       "displayPosition",
@@ -112175,9 +112211,13 @@
                 ],
                 "description": "The squad's built-in team icon."
               },
-              "squadIsActive": {
-                "type": "boolean",
-                "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+              "squadStatus": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
               },
               "position": {
                 "type": "integer",
@@ -112242,7 +112282,7 @@
               "squadId",
               "squadName",
               "squadIconKey",
-              "squadIsActive",
+              "squadStatus",
               "position",
               "tied",
               "displayPosition",
@@ -112420,9 +112460,13 @@
                 ],
                 "description": "The squad's built-in team icon."
               },
-              "squadIsActive": {
-                "type": "boolean",
-                "description": "False for an inactive squad, shown because it placed in a counted contest."
+              "squadStatus": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
               },
               "position": {
                 "type": "integer",
@@ -112499,7 +112543,7 @@
               "squadId",
               "squadName",
               "squadIconKey",
-              "squadIsActive",
+              "squadStatus",
               "position",
               "tied",
               "displayPosition",
@@ -112699,9 +112743,13 @@
                     ],
                     "description": "The squad's built-in team icon."
                   },
-                  "squadIsActive": {
-                    "type": "boolean",
-                    "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                  "squadStatus": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE"
+                    ],
+                    "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                   },
                   "position": {
                     "type": "integer",
@@ -112766,7 +112814,7 @@
                   "squadId",
                   "squadName",
                   "squadIconKey",
-                  "squadIsActive",
+                  "squadStatus",
                   "position",
                   "tied",
                   "displayPosition",
@@ -112945,9 +112993,13 @@
                       ],
                       "description": "The squad's built-in team icon."
                     },
-                    "squadIsActive": {
-                      "type": "boolean",
-                      "description": "False for an inactive squad, shown because it placed in a counted contest."
+                    "squadStatus": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE"
+                      ],
+                      "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                     },
                     "position": {
                       "type": "integer",
@@ -113024,7 +113076,7 @@
                     "squadId",
                     "squadName",
                     "squadIconKey",
-                    "squadIsActive",
+                    "squadStatus",
                     "position",
                     "tied",
                     "displayPosition",
@@ -113240,9 +113292,13 @@
                         ],
                         "description": "The squad's built-in team icon."
                       },
-                      "squadIsActive": {
-                        "type": "boolean",
-                        "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                      "squadStatus": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE"
+                        ],
+                        "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                       },
                       "position": {
                         "type": "integer",
@@ -113307,7 +113363,7 @@
                       "squadId",
                       "squadName",
                       "squadIconKey",
-                      "squadIsActive",
+                      "squadStatus",
                       "position",
                       "tied",
                       "displayPosition",
@@ -113486,9 +113542,13 @@
                           ],
                           "description": "The squad's built-in team icon."
                         },
-                        "squadIsActive": {
-                          "type": "boolean",
-                          "description": "False for an inactive squad, shown because it placed in a counted contest."
+                        "squadStatus": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE"
+                          ],
+                          "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                         },
                         "position": {
                           "type": "integer",
@@ -113565,7 +113625,7 @@
                         "squadId",
                         "squadName",
                         "squadIconKey",
-                        "squadIsActive",
+                        "squadStatus",
                         "position",
                         "tied",
                         "displayPosition",
@@ -113986,9 +114046,13 @@
                           ],
                           "description": "The squad's built-in team icon."
                         },
-                        "squadIsActive": {
-                          "type": "boolean",
-                          "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                        "squadStatus": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE"
+                          ],
+                          "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                         },
                         "position": {
                           "type": "integer",
@@ -114053,7 +114117,7 @@
                         "squadId",
                         "squadName",
                         "squadIconKey",
-                        "squadIsActive",
+                        "squadStatus",
                         "position",
                         "tied",
                         "displayPosition",
@@ -114232,9 +114296,13 @@
                             ],
                             "description": "The squad's built-in team icon."
                           },
-                          "squadIsActive": {
-                            "type": "boolean",
-                            "description": "False for an inactive squad, shown because it placed in a counted contest."
+                          "squadStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE"
+                            ],
+                            "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                           },
                           "position": {
                             "type": "integer",
@@ -114311,7 +114379,7 @@
                           "squadId",
                           "squadName",
                           "squadIconKey",
-                          "squadIsActive",
+                          "squadStatus",
                           "position",
                           "tied",
                           "displayPosition",
@@ -114867,9 +114935,13 @@
                               ],
                               "description": "The squad's built-in team icon."
                             },
-                            "squadIsActive": {
-                              "type": "boolean",
-                              "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                            "squadStatus": {
+                              "type": "string",
+                              "enum": [
+                                "ACTIVE",
+                                "INACTIVE"
+                              ],
+                              "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                             },
                             "position": {
                               "type": "integer",
@@ -114934,7 +115006,7 @@
                             "squadId",
                             "squadName",
                             "squadIconKey",
-                            "squadIsActive",
+                            "squadStatus",
                             "position",
                             "tied",
                             "displayPosition",
@@ -115113,9 +115185,13 @@
                                 ],
                                 "description": "The squad's built-in team icon."
                               },
-                              "squadIsActive": {
-                                "type": "boolean",
-                                "description": "False for an inactive squad, shown because it placed in a counted contest."
+                              "squadStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "ACTIVE",
+                                  "INACTIVE"
+                                ],
+                                "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                               },
                               "position": {
                                 "type": "integer",
@@ -115192,7 +115268,7 @@
                               "squadId",
                               "squadName",
                               "squadIconKey",
-                              "squadIsActive",
+                              "squadStatus",
                               "position",
                               "tied",
                               "displayPosition",

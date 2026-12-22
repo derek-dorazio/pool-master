@@ -281,7 +281,7 @@ describe('Joining a league by invitation (#1355)', () => {
       ['SELECT league_memberships', 3],
       ['SELECT leagues', 2], // one of them the league's row lock, taken before the joiner is seated (#2948)
       ['SELECT squad_memberships', 3],
-      ['SELECT squads', 2], // the joiner's team takes its name at the index, with no read for a free name first (#3158)
+      ['SELECT squads', 3], // the joiner's team takes its name at the index, with no read for a free name first (#3158); the seat takes the team's row lock (#3024)
       ['SELECT users', 2],
       ['UPDATE league_invitations', 1],
     ]);
@@ -313,7 +313,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['SELECT leagues', 2], // one of them the league's row lock, taken before the account is seated (#2896)
       ['SELECT squad_memberships', 3],
       ['SELECT squad_owner_invitations', 1],
-      ['SELECT squads', 2],
+      ['SELECT squads', 3], // the seat takes the team's row lock (#3024)
       ['SELECT users', 3],
       // The invitation is written once, already accepted: no update follows (#2685).
     ]);
@@ -355,7 +355,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['SELECT leagues', 2],
       ['SELECT squad_memberships', 2],
       ['SELECT squad_owner_invitations', 2],
-      ['SELECT squads', 2],
+      ['SELECT squads', 3], // the seat takes the team's row lock (#3024)
       ['SELECT users', 4],
       ['UPDATE squad_owner_invitations', 1],
       // The new account's first sign-in (#1882).

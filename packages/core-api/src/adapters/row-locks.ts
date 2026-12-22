@@ -15,7 +15,7 @@
  * `FOR UPDATE` conflicts with that key-share lock, for a caller that must see or stop new child rows.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { UserStatus, type LeaguePlan } from '@poolmaster/shared/domain';
+import { UserStatus, type LeaguePlan, type SquadStatus } from '@poolmaster/shared/domain';
 import { inUnitOfWork } from '../core/unit-of-work';
 
 export class RowLocks {
@@ -96,6 +96,18 @@ export class RowLocks {
   /** The league's row, `FOR UPDATE`: a plan change, or a contest counted against its plan's cap. */
   async league(leagueId: string): Promise<void> {
     await this.held().$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+  }
+
+  /**
+   * The team's row, `FOR UPDATE` (#3024); answers the team's status as the lock read it, or null
+   * when there is no such team. Every write to a team's seats, its status or its row takes it first,
+   * in the adapter that writes, so a seat begun and the team's last seat ending take turns, and the
+   * second decides on what the first committed: an active seat is only ever on an active team.
+   * Taken after the league's row and before any contest's (`architecture-rules.md` §5).
+   */
+  async squad(squadId: string): Promise<SquadStatus | null> {
+    const [row] = await this.held().$queryRaw<{ status: SquadStatus }[]>`SELECT status FROM "squads" WHERE id = ${squadId}::uuid FOR UPDATE`;
+    return row?.status ?? null;
   }
 
   /** The league's row, `FOR NO KEY UPDATE`: a join or a membership change. */

@@ -89,7 +89,7 @@ async function postgresWorld(): Promise<EntriesWorld> {
     standings: new PrismaContestEntryStandingRepository(app),
     slotStandings: new PrismaContestEntrySlotStandingRepository(app),
     memberships: new PrismaLeagueMembershipRepository(app, leagueMembershipCache, rowLocksOver(app)),
-    squadMemberships: new PrismaSquadMembershipRepository(app),
+    squadMemberships: new PrismaSquadMembershipRepository(app, rowLocksOver(app)),
     leagues: new PrismaLeagueRepository(app, rowLocksOver(app)),
     users: new PrismaUserRepository(app, rowLocksOver(app)),
     league: async ({ isActive = true } = {}) => {

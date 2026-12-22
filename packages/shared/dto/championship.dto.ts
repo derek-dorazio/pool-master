@@ -14,12 +14,14 @@ import {
   CUSTOM_POINTS_MAX_PLACES,
   PointsProfileKind,
   SlotKind,
+  SquadStatus,
   TeamIconKey,
   type TeamIconKey as TeamIconKeyValue,
 } from '@poolmaster/shared/domain';
 import { registerSchema } from './schema-registry';
 
 const TeamIconKeyValues = Object.values(TeamIconKey) as [TeamIconKeyValue, ...TeamIconKeyValue[]];
+const SquadStatusValues = Object.values(SquadStatus) as [SquadStatus, ...SquadStatus[]];
 
 export const ChampionshipSquadDtoSchema = z.object({
   squadId: z.uuid(),
@@ -32,7 +34,7 @@ export const ChampionshipStandingRowDtoSchema = z.object({
   squadId: z.uuid(),
   squadName: z.string().describe('The squad\'s current name.'),
   squadIconKey: z.enum(TeamIconKeyValues).describe('The squad\'s built-in team icon.'),
-  squadIsActive: z.boolean().describe('False for an inactive squad, shown because it placed in a counted contest of the year.'),
+  squadStatus: z.enum(SquadStatusValues).describe('The squad\'s status: INACTIVE for one shown because it placed in a counted contest of the year.'),
   position: z.number().int().min(1).describe('Place in the championship, 1 best. Squads equal on points, 1sts and 2nds share it.'),
   tied: z.boolean().describe('Whether another squad shares this place.'),
   displayPosition: z.string().describe('The place as shown: "T2" for a shared 2nd.'),

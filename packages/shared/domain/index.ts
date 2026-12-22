@@ -8,6 +8,7 @@
 export * from '@poolmaster/contract';
 export * from './user-status';
 export * from './membership-status';
+export * from './squad-status';
 export * from './invitation-status';
 export * from './championship-year-status';
 export * from './feed-status-moves';

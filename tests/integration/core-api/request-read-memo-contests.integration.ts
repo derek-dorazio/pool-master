@@ -22,7 +22,7 @@ import {
   getAppPrisma,
   getPrisma,
   setupIntegrationTests,
-  teardownIntegrationTests, leagueMembershipCache } from '../helpers';
+  teardownIntegrationTests, leagueMembershipCache, asWriteRoute } from '../helpers';
 import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -49,7 +49,7 @@ function repos() {
   return {
     contests: new PrismaContestRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     configurations: new PrismaContestConfigurationRepository(getAppPrisma()),
-    squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma()),
+    squadMemberships: new PrismaSquadMembershipRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma())),
   };
@@ -149,9 +149,9 @@ describe('request read memo over contests, teams and events (#1200)', () => {
 
     const after = await runWithReadMemo(async () => {
       const before = await squadMemberships.findByLeagueAndUser(league.id, user.id);
-      await squadMemberships.create({
+      await asWriteRoute(() => squadMemberships.create({
         squadId: squad.id, leagueId: league.id, userId: user.id, joinedAt: new Date(),
-      });
+      }));
       return { before, team: await squadMemberships.findByLeagueAndUser(league.id, user.id) };
     });
 
@@ -177,13 +177,13 @@ describe('request read memo over contests, teams and events (#1200)', () => {
   it('forgets a team membership read during a membership transaction once the transaction commits', async () => {
     const { user, league, squad } = await seed();
     const { squadMemberships } = repos();
-    const membership = await squadMemberships.create({
+    const { seat: membership } = await asWriteRoute(() => squadMemberships.create({
       squadId: squad.id, leagueId: league.id, userId: user.id, joinedAt: new Date(),
-    });
+    }));
 
     const after = await runWithReadMemo(async () => {
       await new PrismaMembershipTransaction(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())).run(async (txRepos) => {
-        await txRepos.squadMemberships.inactivate(membership.id);
+        await txRepos.squadMemberships.inactivate(membership);
         // Outside the transaction, so it sees the row as it was before the write.
         await squadMemberships.findByLeagueAndUser(league.id, user.id);
       });
