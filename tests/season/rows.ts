@@ -37,6 +37,7 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'ncaamf', contestType: 'BUDGET_PICK', row: 'cfp-playoff.season.ts' },
   { league: 'ncaamf', contestType: 'RANDOM_DRAW', row: 'cfp-playoff.season.ts' },
   { league: 'ncaamf', contestType: 'SQUARES', row: 'cfp-playoff.season.ts' },
+  { league: 'ncaamf', contestType: 'CLUTCH_CARD', row: 'cfp-playoff.season.ts' },
   { league: 'wnba', contestType: 'BRACKET', row: 'wnba-playoffs.season.ts' },
   { league: 'wnba', contestType: 'SURVIVOR', row: 'wnba-playoffs.season.ts' },
   { league: 'wnba', contestType: 'RANDOM_DRAW', row: 'wnba-playoffs.season.ts' },
@@ -65,12 +66,14 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'ncaamb', contestType: 'TIERED', row: 'ncaa-men-tournament.season.ts' },
   { league: 'ncaamb', contestType: 'BUDGET_PICK', row: 'ncaa-men-tournament.season.ts' },
   { league: 'ncaamb', contestType: 'SQUARES', row: 'ncaa-men-tournament.season.ts' },
+  { league: 'ncaamb', contestType: 'CLUTCH_CARD', row: 'ncaa-men-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'BRACKET', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'SURVIVOR', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'RANDOM_DRAW', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'TIERED', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'BUDGET_PICK', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'SQUARES', row: 'ncaa-women-tournament.season.ts' },
+  { league: 'ncaawb', contestType: 'CLUTCH_CARD', row: 'ncaa-women-tournament.season.ts' },
 ];
 
 /** A contest type on offer that no row can play yet, held by an open ticket outside the suite. */
