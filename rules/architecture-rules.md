@@ -982,7 +982,7 @@ when it answers and roll back together when it throws, so no failure leaves half
   The same holds for a status a write checks before it writes. A read followed by an unconditional
   write is a defect. Where both take locks, they take them in the one order this section states.
 - **Row locks are taken in one order:** provider, sport league, Season, sport event, then league,
-  team, contest. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
+  team, contest, cup. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
   needs two teams takes the lower id first). A unit of work that needs a later lock and then an
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
   lock a unit needs in this order, before its reads. A team's row lock is taken inside its seat
@@ -1008,7 +1008,7 @@ when it answers and roll back together when it throws, so no failure leaves half
   (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the
   team and its contests rather than meeting it head on (#3532). Settling or re-settling a contest
   takes a key-share lock on its contest's league and then on every team entered in it
-  (`RowLocks.leagueAndTeamsEnteredIn`, id order) before its contest's, for the same reason: its finishes
+  (`RowLocks.leagueAndTeams`, id order) before its contest's, for the same reason: its finishes
   name the league and those teams (#3547, #3556). A league's delete holds the league's row, then
   each of its teams `FOR UPDATE` (`RowLocks.squadForDelete`, id order), then its contests, as a
   team's delete does (#3556). Every scope lock (the
@@ -1024,7 +1024,9 @@ when it answers and roll back together when it throws, so no failure leaves half
   (`RowLocks.league`) before its contest's, as its payment line names the league: it writes nothing
   when a delete took the league first, and it reads the league's status under that lock (a
   commissioner's expansion only in an active league), which only a lock a status move waits for
-  can make current (#3571).
+  can make current (#3571). A cup's crowning takes the same key shares on its cup's league and on
+  the teams its standings name (`RowLocks.leagueAndTeams`, the method settlement uses) before it
+  moves the cup, and crowns nothing when a delete took the league first (#3572).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.
