@@ -21115,6 +21115,7 @@
                             "FEED_DISAGREES_WITH_OVERRIDE",
                             "ADMIN_FILL_REPLACED",
                             "PROVIDER_LOAD_OVERDUE",
+                            "EVENT_ROUND_NOT_SCORED",
                             "PERIOD_SCORES_DISAGREE",
                             "CUP_CHANGED_AFTER_CROWNING",
                             "CUP_WAITING_ON_CONTEST",
@@ -21379,6 +21380,7 @@
                             "PRICE_MISSING",
                             "PRICING_CONFIG_INVALID",
                             "PROFILE_FIRST_SOURCES_DIFFER",
+                            "PROVIDER_CLUTCH_CARD_RUNNING",
                             "PROVIDER_DOCUMENT_EVENT_REQUIRED",
                             "PROVIDER_DOCUMENT_IS_THE_SAMPLE",
                             "PROVIDER_DOCUMENT_NOTHING_TO_SYNC",
@@ -32704,7 +32706,8 @@
               "enum": [
                 "REMAP_NOT_FINISHED",
                 "OPEN_ERROR_FINDINGS",
-                "RANKED_POLL_TOO_SHORT"
+                "RANKED_POLL_TOO_SHORT",
+                "CLUTCH_CARD_RUNNING"
               ]
             },
             "description": "What holds the change back, each with its fix as its display string; empty unless BLOCKED."
@@ -32745,6 +32748,30 @@
               "description": "A ranked pick'em contest not yet final that a provider change would leave waiting for a poll that never comes."
             },
             "description": "The ranked pick'em contests not yet final that the new provider league's poll cannot cover (blocker RANKED_POLL_TOO_SHORT), by name."
+          },
+          "strandedClutchCards": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contestId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The contest (ContestDto id)."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Its name."
+                }
+              },
+              "required": [
+                "contestId",
+                "name"
+              ],
+              "additionalProperties": false,
+              "description": "A Clutch Card not yet final that a change would leave unable to score, rate or tier its players."
+            },
+            "description": "The Clutch Cards not yet final that would lose the player stats they need, the box scores provider sending none after the change (blocker CLUTCH_CARD_RUNNING), by name."
           },
           "remapOffered": {
             "type": "boolean",
@@ -33038,6 +33065,7 @@
           "blockers",
           "openErrorFindings",
           "strandedRankedContests",
+          "strandedClutchCards",
           "remapOffered",
           "overrides"
         ],
@@ -91611,6 +91639,7 @@
               "FEED_DISAGREES_WITH_OVERRIDE",
               "ADMIN_FILL_REPLACED",
               "PROVIDER_LOAD_OVERDUE",
+              "EVENT_ROUND_NOT_SCORED",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
               "CUP_WAITING_ON_CONTEST",
@@ -91792,11 +91821,12 @@
               "GAME_NONE_ON_DAY",
               "GAME_AMBIGUOUS_ON_DAY",
               "SLOT_GAME_NOT_MATCHED",
+              "ROUNDS_NOT_SCORED",
               null
             ]
           },
           "reasonCount": {
-            "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+            "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
             "type": [
               "integer",
               "null"
@@ -92374,6 +92404,7 @@
                     "FEED_DISAGREES_WITH_OVERRIDE",
                     "ADMIN_FILL_REPLACED",
                     "PROVIDER_LOAD_OVERDUE",
+                    "EVENT_ROUND_NOT_SCORED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -92555,11 +92586,12 @@
                     "GAME_NONE_ON_DAY",
                     "GAME_AMBIGUOUS_ON_DAY",
                     "SLOT_GAME_NOT_MATCHED",
+                    "ROUNDS_NOT_SCORED",
                     null
                   ]
                 },
                 "reasonCount": {
-                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                   "type": [
                     "integer",
                     "null"
@@ -92990,6 +93022,7 @@
                   "FEED_DISAGREES_WITH_OVERRIDE",
                   "ADMIN_FILL_REPLACED",
                   "PROVIDER_LOAD_OVERDUE",
+                  "EVENT_ROUND_NOT_SCORED",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
                   "CUP_WAITING_ON_CONTEST",
@@ -93171,11 +93204,12 @@
                   "GAME_NONE_ON_DAY",
                   "GAME_AMBIGUOUS_ON_DAY",
                   "SLOT_GAME_NOT_MATCHED",
+                  "ROUNDS_NOT_SCORED",
                   null
                 ]
               },
               "reasonCount": {
-                "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                 "type": [
                   "integer",
                   "null"
@@ -93881,6 +93915,7 @@
                     "FEED_DISAGREES_WITH_OVERRIDE",
                     "ADMIN_FILL_REPLACED",
                     "PROVIDER_LOAD_OVERDUE",
+                    "EVENT_ROUND_NOT_SCORED",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
                     "CUP_WAITING_ON_CONTEST",
@@ -94062,11 +94097,12 @@
                     "GAME_NONE_ON_DAY",
                     "GAME_AMBIGUOUS_ON_DAY",
                     "SLOT_GAME_NOT_MATCHED",
+                    "ROUNDS_NOT_SCORED",
                     null
                   ]
                 },
                 "reasonCount": {
-                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                  "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                   "type": [
                     "integer",
                     "null"
@@ -94603,6 +94639,7 @@
                         "FEED_DISAGREES_WITH_OVERRIDE",
                         "ADMIN_FILL_REPLACED",
                         "PROVIDER_LOAD_OVERDUE",
+                        "EVENT_ROUND_NOT_SCORED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -94784,11 +94821,12 @@
                         "GAME_NONE_ON_DAY",
                         "GAME_AMBIGUOUS_ON_DAY",
                         "SLOT_GAME_NOT_MATCHED",
+                        "ROUNDS_NOT_SCORED",
                         null
                       ]
                     },
                     "reasonCount": {
-                      "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                      "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                       "type": [
                         "integer",
                         "null"
@@ -119611,6 +119649,7 @@
                           "FEED_DISAGREES_WITH_OVERRIDE",
                           "ADMIN_FILL_REPLACED",
                           "PROVIDER_LOAD_OVERDUE",
+                          "EVENT_ROUND_NOT_SCORED",
                           "PERIOD_SCORES_DISAGREE",
                           "CUP_CHANGED_AFTER_CROWNING",
                           "CUP_WAITING_ON_CONTEST",
@@ -119845,6 +119884,7 @@
                                 "FEED_DISAGREES_WITH_OVERRIDE",
                                 "ADMIN_FILL_REPLACED",
                                 "PROVIDER_LOAD_OVERDUE",
+                                "EVENT_ROUND_NOT_SCORED",
                                 "PERIOD_SCORES_DISAGREE",
                                 "CUP_CHANGED_AFTER_CROWNING",
                                 "CUP_WAITING_ON_CONTEST",
@@ -123222,6 +123262,7 @@
                         "FEED_DISAGREES_WITH_OVERRIDE",
                         "ADMIN_FILL_REPLACED",
                         "PROVIDER_LOAD_OVERDUE",
+                        "EVENT_ROUND_NOT_SCORED",
                         "PERIOD_SCORES_DISAGREE",
                         "CUP_CHANGED_AFTER_CROWNING",
                         "CUP_WAITING_ON_CONTEST",
@@ -123403,11 +123444,12 @@
                         "GAME_NONE_ON_DAY",
                         "GAME_AMBIGUOUS_ON_DAY",
                         "SLOT_GAME_NOT_MATCHED",
+                        "ROUNDS_NOT_SCORED",
                         null
                       ]
                     },
                     "reasonCount": {
-                      "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.",
+                      "description": "How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day; ROUNDS_NOT_SCORED: the event's rounds in the slot the feed neither scored nor called off); null otherwise.",
                       "type": [
                         "integer",
                         "null"
@@ -141175,7 +141217,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -141285,7 +141327,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick'em the new poll cannot cover). Lists the standing admin overrides of facts a switching sync writes, each with what the new provider's first sync does to it by its kind (a fill gives way to the first full value; a correction is kept and a differing value held out). Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick'em the new poll cannot cover, a Clutch Card not yet finished that would lose its player stats). Lists the standing admin overrides of facts a switching sync writes, each with what the new provider's first sync does to it by its kind (a fill gives way to the first full value; a correction is kept and a differing value held out). Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -145351,7 +145393,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. 409 PROVIDER_CLUTCH_CARD_RUNNING when hasPlayerStats is false while a sport league whose box scores sync reads the provider has a Clutch Card not yet finished, which would then score, rate and tier nothing: the message names each league and its contests, and nothing is saved. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

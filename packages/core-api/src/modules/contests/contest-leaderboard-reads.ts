@@ -33,7 +33,7 @@ export interface ContestLeaderboardReadDeps {
   /** The players' stored Game scores summed, which a composite total ranks by (#2030). */
   compositeTotals: Pick<GamePlayerScoreRepository, 'findCompositeTotals'>;
   /** The rounds the feed called off, which stroke play scores for nobody (#3359). */
-  fieldGames: Pick<FieldGameRepository, 'findCalledOffRounds'>;
+  fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
   configurations: ContestConfigurationRepository;
   entries: ContestEntryRepository;
   picks: ContestEntryPickRepository;
@@ -82,10 +82,13 @@ export async function scoreContestField(
 ): Promise<ParticipantScore[]> {
   const { contestId, sportEventId, field, event, scoring, coverage } = input;
   if (scoring.scoringDefinition !== ScoringDefinition.COMPOSITE_TOTAL) {
-    // The rounds the feed called off (#3359), read here for scoring alone, and only for an event
-    // whose slots play FIELD, as the field read decides it (#2227): a head-to-head event has none.
-    const cancelledRoundNumbers = eventPlaysField(event) ? (await deps.fieldGames.findCalledOffRounds([sportEventId])).map((round) => round.roundNumber) : [];
-    return toParticipantScores(field, { ...event, cancelledRoundNumbers }, scoring, coverage);
+    // The event's rounds (#3523) and which the feed called off (#3359), read here for scoring
+    // alone, and only for an event whose slots play FIELD, as the field read decides it (#2227):
+    // a head-to-head event has none.
+    const rounds = eventPlaysField(event)
+      ? (await deps.fieldGames.findFieldRounds([sportEventId])).map(({ roundNumber, calledOff }) => ({ roundNumber, calledOff }))
+      : [];
+    return toParticipantScores(field, { ...event, rounds }, scoring, coverage);
   }
   const totals = new Map((await deps.compositeTotals.findCompositeTotals({
     contestId,

@@ -223,6 +223,44 @@ describe('PrismaProviderSyncFindingRepository.resolveOpenOfLeaguesAtSyncKind', (
   });
 });
 
+describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderEventsExceptSlots', () => {
+  /** The event's one Season slot. */
+  const slotOf = async (sportEventId: string) => (await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
+
+  it('[leaves-others] resolves the Provider\'s open findings of the kind about the events read but those of an event and slot still held, leaving an event not read, another kind\'s and one naming no Provider', async () => {
+    const league = await golfLeague();
+    const provider = await providerRow();
+    const [held, cleared, unread] = [await eventIn(league), await eventIn(league), await eventIn(league)];
+    const notScored = { kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, sportLeagueId: league };
+    const about = async (event: { id: string }) => ({ ...notScored, sportEventId: event.id, seasonSlotId: await slotOf(event.id) });
+
+    const { changed, statuses } = await statusesAfter([
+      labelled('held', { ...(await about(held)), provider }),
+      labelled('cleared', { ...(await about(cleared)), provider }),
+      labelled('not-read', { ...(await about(unread)), provider }),
+      labelled('other-kind', { ...(await about(cleared)), kind: ProviderSyncFindingKind.SLOT_NOT_SETTLED, sportEventId: cleared.id, provider }),
+      labelled('no-provider', await about(cleared)),
+    ], async () => repository().resolveOpenOfProviderEventsExceptSlots({
+      kind: notScored.kind, provider, sportEventIds: [held.id, cleared.id], except: [{ sportEventId: held.id, seasonSlotId: await slotOf(held.id) }],
+    }, LATER));
+
+    expect(changed).toBe(1);
+    expect(statuses).toEqual({ held: OPEN, cleared: RESOLVED, 'not-read': OPEN, 'other-kind': OPEN, 'no-provider': OPEN });
+  });
+
+  it('resolves every open finding of the kind about the events read when none is still held, and nothing when no event was read', async () => {
+    const league = await golfLeague();
+    const provider = await providerRow();
+    const event = await eventIn(league);
+    const finding = { kind: ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, sportLeagueId: league, sportEventId: event.id, seasonSlotId: await slotOf(event.id), provider };
+
+    const none = await statusesAfter([labelled('read', finding)], () => repository().resolveOpenOfProviderEventsExceptSlots({ kind: finding.kind, provider, sportEventIds: [], except: [] }, LATER));
+    expect(none).toEqual({ changed: 0, statuses: { read: OPEN } });
+    const read = await repository().resolveOpenOfProviderEventsExceptSlots({ kind: finding.kind, provider, sportEventIds: [event.id], except: [] }, LATER);
+    expect(read).toBe(1);
+  });
+});
+
 describe('PrismaProviderSyncFindingRepository.resolveOpenOfProviderExceptLeagueSyncKinds', () => {
   it('[leaves-others] resolves the Provider\'s open findings of the kind but those of a league and sync kind still held, leaving another kind\'s and one naming no Provider', async () => {
     const [held, other] = [await golfLeague(), await golfLeague()];

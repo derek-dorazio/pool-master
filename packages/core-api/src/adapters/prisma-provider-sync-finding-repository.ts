@@ -31,6 +31,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { UNDECIDED_FIELD_ROUND_WHERE } from './season-slot-select';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import type { RepositoryClient, RepositoryTransactionClient } from '../core/repository-client';
 
@@ -223,6 +224,23 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
   async resolveOpenOfProviderExceptSlots(question: { kind: ProviderSyncFindingKind; provider: ProviderRowRef; exceptSeasonSlotIds: readonly string[] }, resolvedAt: Date): Promise<number> {
     const { count } = await this.prisma.providerSyncFinding.updateMany({
       where: openOfKind(question.kind, { providerId: question.provider.id, seasonSlotId: exceptThese(question.exceptSeasonSlotIds) }),
+      data: resolvedBySync(resolvedAt),
+    });
+    return count;
+  }
+
+  async resolveOpenOfProviderEventsExceptSlots(
+    question: { kind: ProviderSyncFindingKind; provider: ProviderRowRef; sportEventIds: readonly string[]; except: readonly { sportEventId: string; seasonSlotId: string }[] },
+    resolvedAt: Date,
+  ): Promise<number> {
+    if (question.sportEventIds.length === 0) return 0;
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: openOfKind(question.kind, {
+        providerId: question.provider.id,
+        sportEventId: { in: [...question.sportEventIds] },
+        // None of the pairs still held: an empty list leaves every finding of the events read to resolve.
+        NOT: question.except.map(({ sportEventId, seasonSlotId }) => ({ sportEventId, seasonSlotId })),
+      }),
       data: resolvedBySync(resolvedAt),
     });
     return count;
@@ -485,6 +503,24 @@ export async function resolveSlotNotSettledIn(tx: RepositoryTransactionClient, s
   if (seasonSlotIds.length === 0) return 0;
   const { count } = await tx.providerSyncFinding.updateMany({
     where: openOfKind(ProviderSyncFindingKind.SLOT_NOT_SETTLED, { seasonSlotId: { in: [...seasonSlotIds] } }),
+    data: resolvedBySync(resolvedAt),
+  });
+  return count;
+}
+
+/**
+ * A FIELD round write's own resolve (#3523): the event's OPEN EVENT_ROUND_NOT_SCORED findings whose
+ * Season slot has no round left undecided (`UNDECIDED_FIELD_ROUND_WHERE`), in one statement inside
+ * the transaction that scored or called off the round, so a rolled-back write leaves them open.
+ * `FieldGameRepository.applyResults`, the one writer of a FIELD round's results, calls it, for the
+ * feed and a root admin alike.
+ */
+export async function resolveEventRoundNotScoredIn(tx: RepositoryTransactionClient, sportEventId: string, resolvedAt: Date): Promise<number> {
+  const { count } = await tx.providerSyncFinding.updateMany({
+    where: openOfKind(ProviderSyncFindingKind.EVENT_ROUND_NOT_SCORED, {
+      sportEventId,
+      NOT: { seasonSlot: { eventSlot: { sportEventId, rounds: { some: UNDECIDED_FIELD_ROUND_WHERE } } } },
+    }),
     data: resolvedBySync(resolvedAt),
   });
   return count;

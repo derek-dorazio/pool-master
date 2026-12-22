@@ -185,7 +185,16 @@ const HOUR_MS = 60 * 60_000;
 /** Whether a completed event is still within its provider's correction window at `now` (#2357). */
 function withinCorrectionWindow(event: { endDate?: Date; syncCorrectionHours?: number }, now: Date): boolean {
   if (event.endDate === undefined || event.syncCorrectionHours === undefined) return false;
-  return now.getTime() <= event.endDate.getTime() + event.syncCorrectionHours * HOUR_MS;
+  return event.endDate.getTime() >= correctionWindowOpensAt(event.syncCorrectionHours, now).getTime();
+}
+
+/**
+ * The earliest end a completed event can have and still be within its provider's correction
+ * window at `now` (#2357, #3523): `syncCorrectionHours` before `now`. A read of the events still
+ * taking corrections bounds itself by it, by the same rule `eventTakesScores` goes by.
+ */
+export function correctionWindowOpensAt(syncCorrectionHours: number, now: Date): Date {
+  return new Date(now.getTime() - syncCorrectionHours * HOUR_MS);
 }
 
 /**

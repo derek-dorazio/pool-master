@@ -346,7 +346,7 @@ const OTHER_FEED = { providerLeagueId: '00000000-0000-4000-8000-0000000000d1', p
 function changePreview(overrides: Partial<SyncProviderChangeDto> = {}): SyncProviderChangeDto {
   return {
     state: 'READY', syncKinds: ['SCORES'], switching: ['SCORES'], covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'],
-    blockers: [], openErrorFindings: 0, strandedRankedContests: [], remapOffered: false, overrides: [], ...overrides,
+    blockers: [], openErrorFindings: 0, strandedRankedContests: [], strandedClutchCards: [], remapOffered: false, overrides: [], ...overrides,
   };
 }
 
@@ -632,6 +632,21 @@ describe('League page', () => {
     await userEvent.click(within(blocked).getByTestId('root-admin-league-sync-dialog-provider-remap'));
     await waitFor(() => expect(queueProviderRemapMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, body: { syncProviderLeagueId: OTHER_FEED.providerLeagueId, syncKinds: ['SCORES'] } })));
     expect(await screen.findByTestId('root-admin-league-sync-dialog-provider-remap-result')).toHaveTextContent('Re-mapping queued');
+  });
+
+  it('holds a provider change that would strand a running Clutch Card, listing it by name under its blocker', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
+    previewSyncProviderChangeMock.mockResolvedValue({ data: changePreview({ state: 'BLOCKED', blockers: ['CLUTCH_CARD_RUNNING'], strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000f2', name: 'Masters Clutch Card' }] }) });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events');
+
+    await userEvent.click(await screen.findByTestId('root-admin-league-sync-open-SCORES'));
+    await screen.findByRole('option', { name: 'Other Feed · NBA' });
+    await userEvent.selectOptions(screen.getByTestId('root-admin-league-sync-dialog-provider-input'), 'Other Feed · NBA');
+
+    const blocked = await screen.findByTestId('root-admin-league-sync-dialog-provider-blocked');
+    expect(blocked).toHaveTextContent('A Clutch Card not yet final needs player stats the new provider does not send');
+    expect(blocked).toHaveTextContent('Masters Clutch Card');
+    expect(screen.getByTestId('root-admin-league-sync-dialog-provider-save')).toBeDisabled();
   });
 
   it('says a provider change is still checking while its re-map runs, and keeps it from being taken', async () => {

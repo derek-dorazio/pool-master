@@ -179,6 +179,7 @@ function ChangePreview({ onRemap, preview, remapPending, sportLeagueId, testId }
         <ul className="list-disc pl-5">
           {preview.blockers.map((blocker) => <li key={blocker}>{enumLabel('SyncProviderChangeBlocker', blocker)}</li>)}
           {preview.strandedRankedContests.map((contest) => <li key={contest.contestId}>{`${contest.name} (top ${String(contest.rankedTopN)})`}</li>)}
+          {preview.strandedClutchCards.map((contest) => <li key={contest.contestId}>{contest.name}</li>)}
         </ul>
       </Notice>
     );

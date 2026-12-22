@@ -5,8 +5,8 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import type { CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, EventSyncedLeague, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
-import { MatchStatus, OVERDUE_AFTER_MS, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import type { CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, EventSyncedLeague, GameNotStartedView, LeagueSlotInProgressView, LiveEventView, OverdueGameView, ProviderDocumentLoadTime, ProviderLeaguePace, SeasonSpanView, SyncDueWorkReader, UndatedGameView } from '@poolmaster/shared/db';
+import { BackgroundJobStatus, BackgroundJobSubjectKind, BackgroundJobType, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, type BackgroundJob, ScoringFamily, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, SeasonSlotStatus, START_GRACE_MS, StartPrecision, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncStart, type ProviderLoadExpectation, type SportLeague, type SportLeagueProviderMapping, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderFindingsCheck } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-check';
@@ -89,6 +89,8 @@ function checkOf(options: {
   playerPick?: string[];
   /** The covered slots whose play is over and which have not settled: by default none. */
   awaitingSettle?: CoveredSlotAwaitingSettleView[];
+  /** The open failed jobs the Findings read gives for the settle job type: by default none. */
+  openFailures?: BackgroundJob[];
   /** The leagues' Seasons not ended: by default one per league running a year past NOW. */
   seasons?: SeasonSpanView[];
   /** How many findings each raise opens: by default as many as it raises. */
@@ -97,6 +99,8 @@ function checkOf(options: {
   inProgress?: LeagueSlotInProgressView[];
   /** When each provider league's newest document of a kind was loaded: by default never. */
   loads?: ProviderDocumentLoadTime[];
+  /** The completed FIELD events within their correction window: by default none. */
+  completedFieldEvents?: CompletedFieldEventView[];
 }) {
   const findings = {
     raiseOfProviderCounted: mockFn<ProviderSyncFindingService['raiseOfProviderCounted']>(async (_provider, raises) => (options.opens ?? ((all) => all.length))(raises)),
@@ -104,10 +108,11 @@ function checkOf(options: {
     resolveSlotFindingsNoLongerHeld: jest.fn(async (_kind: SlotFindingKind, _provider: ProviderRowRef, _heldSeasonSlotIds: readonly string[]) => 0),
     resolveLeagueFindingsNoLongerHeld: jest.fn(async (_kind: LeagueFindingKind, _provider: ProviderRowRef, _heldSportLeagueIds: readonly string[]) => 0),
     resolveLoadOverdueNoLongerHeld: jest.fn(async (_provider: ProviderRowRef, _held: readonly { sportLeagueId: string; syncKind: ProviderSyncKind }[]) => 0),
+    resolveEventRoundsNotScoredNoLongerHeld: jest.fn(async (_provider: ProviderRowRef, _read: { sportEventIds: readonly string[]; held: readonly { sportEventId: string; seasonSlotId: string }[] }) => 0),
   };
   const documents = { findNewestLoadTimes: jest.fn(async (_providerLeagueIds: readonly string[]) => options.loads ?? []) };
   let now = NOW;
-  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans'> = {
+  const dueWork: Pick<SyncDueWorkReader, 'findLiveEvents' | 'findLeaguesWithSlotInProgress' | 'findOverdueGames' | 'findCoveredSlotsWithoutGames' | 'findCoveredSlotsWithoutStart' | 'findCoveredSlotsAwaitingSettle' | 'findUndatedCoveredGames' | 'findGamesPastKickoff' | 'findPlayerPickLeagueIds' | 'findSeasonSpans' | 'findCompletedFieldEvents'> = {
     findLiveEvents: jest.fn(async () => options.live ?? []),
     findLeaguesWithSlotInProgress: jest.fn(async () => options.inProgress ?? []),
     findOverdueGames: jest.fn(async () => options.overdue ?? []),
@@ -119,9 +124,12 @@ function checkOf(options: {
     findUndatedCoveredGames: jest.fn(async () => options.undatedGames ?? []),
     findGamesPastKickoff: jest.fn(async () => options.pastKickoff ?? []),
     findPlayerPickLeagueIds: jest.fn(async () => new Set(options.playerPick ?? [])),
+    findCompletedFieldEvents: jest.fn(async () => options.completedFieldEvents ?? []),
   };
   const logger = fakeLogger();
+  const failedJobs = { findOpenFailedOfTypes: jest.fn(async (_types: readonly BackgroundJobType[]) => options.openFailures ?? []) };
   const check = new ProviderFindingsCheck({
+    failedJobs,
     sportLeagues: { findEventSynced: jest.fn(async () => options.leagues) },
     dueWork,
     registry: registryWith(fakeSportDataProvider()),
@@ -137,6 +145,7 @@ function checkOf(options: {
     findings,
     dueWork,
     documents,
+    failedJobs,
     logger,
     advance: (ms: number) => { now = new Date(now.getTime() + ms); },
   };
@@ -704,6 +713,34 @@ describe('ProviderFindingsCheck', () => {
       expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', providerRowOf(nfl.eventsMapping), []);
     });
 
+    /** The slot's settle job, failed for good and still open on Findings. */
+    function failedSettle(seasonSlotId: string): BackgroundJob {
+      return {
+        id: randomUUID(), type: BackgroundJobType.SETTLE_SLOT_CONTESTS, payload: { seasonSlotId }, status: BackgroundJobStatus.FAILED, runAt: NOW, attempts: 3,
+        trigger: JobTrigger.SYSTEM, createdAt: NOW, completedAt: NOW, subject: { kind: BackgroundJobSubjectKind.SEASON_SLOT, id: seasonSlotId },
+      };
+    }
+
+    it('stands down for a slot whose settle job failed for good and is still open, resolving the finding it raised before, so Findings shows the slot once as the failed job; other slots are judged as before (#3546)', async () => {
+      const nfl = league();
+      const [failed, other] = [finishedWeek(nfl.id, SETTLE_DUE + minutes(1)), finishedWeek(nfl.id, SETTLE_DUE + minutes(1))];
+      const { run, findings, failedJobs } = checkOf({ leagues: [nfl], awaitingSettle: [failed, other], openFailures: [failedSettle(failed.seasonSlotId)] });
+
+      await run();
+
+      expect(failedJobs.findOpenFailedOfTypes).toHaveBeenCalledWith([BackgroundJobType.SETTLE_SLOT_CONTESTS]);
+      expect(findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_SETTLED').map((raise) => raise.seasonSlotId)).toEqual([other.seasonSlotId]);
+      expect(findings.resolveSlotFindingsNoLongerHeld).toHaveBeenCalledWith('SLOT_NOT_SETTLED', providerRowOf(nfl.eventsMapping), [other.seasonSlotId]);
+    });
+
+    it('reads no failed jobs when no slot awaits its settle', async () => {
+      const { run, failedJobs } = checkOf({ leagues: [league()] });
+
+      await run();
+
+      expect(failedJobs.findOpenFailedOfTypes).not.toHaveBeenCalled();
+    });
+
     it('judges a stroke-play slot by the feed\'s final, not by its rounds, so a tournament the feed called final a wait ago is raised and one it has not called final is not', async () => {
       const pga = league();
       const calledFinal = finishedWeek(pga.id, SETTLE_DUE + minutes(DAY_MINUTES), { scoringFamily: ScoringFamily.STROKE_PLAY, matchStatuses: [MatchStatus.COMPLETED], feedFinalAt: at(-minutes(TYPICAL_GAME_MINUTES) - minutes(1)) });
@@ -713,6 +750,66 @@ describe('ProviderFindingsCheck', () => {
       await run();
 
       expect(findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'SLOT_NOT_SETTLED').map((raise) => raise.seasonSlotId)).toEqual([calledFinal.seasonSlotId]);
+    });
+  });
+
+  describe('the round neither scored nor called off finding (#3523)', () => {
+    const roundRaises = (findings: ReturnType<typeof checkOf>['findings']) => findings.raiseOfProviderCounted.mock.calls.flatMap(([, raises]) => raises).filter((raise) => raise.kind === 'EVENT_ROUND_NOT_SCORED');
+    /** A completed tournament played in one Season slot, with these rounds nothing decided. */
+    const completedTournament = (sportLeagueId: string, seasonSlotId: string, undecidedRoundNumbers: number[]): CompletedFieldEventView => ({
+      sportLeagueId,
+      sportEventId: randomUUID(),
+      undecidedRounds: undecidedRoundNumbers.map((roundNumber) => ({ seasonSlotId, roundNumber })),
+    });
+
+    it('raises a WARNING per event and Season slot counting its rounds neither scored nor called off, and keeps it open', async () => {
+      const pga = league();
+      const slot = randomUUID();
+      const tournament = completedTournament(pga.id, slot, [3, 4]);
+      const { run, findings } = checkOf({ leagues: [pga], completedFieldEvents: [tournament] });
+
+      await run();
+
+      expect(roundRaises(findings)).toEqual([{
+        kind: 'EVENT_ROUND_NOT_SCORED', severity: 'WARNING', sportLeagueId: pga.id, sportEventId: tournament.sportEventId, seasonSlotId: slot,
+        providerValue: null, providerValueName: null, reason: 'ROUNDS_NOT_SCORED', reasonCount: 2,
+      }]);
+      expect(findings.resolveEventRoundsNotScoredNoLongerHeld).toHaveBeenCalledWith(providerRowOf(pga.eventsMapping), { sportEventIds: [tournament.sportEventId], held: [{ sportEventId: tournament.sportEventId, seasonSlotId: slot }] });
+    });
+
+    it('raises the same finding again with the count moved from 2 to 1 once the feed scores one of the two rounds', async () => {
+      const pga = league();
+      const slot = randomUUID();
+      const tournament = completedTournament(pga.id, slot, [3, 4]);
+      const before = checkOf({ leagues: [pga], completedFieldEvents: [tournament] });
+      const after = checkOf({ leagues: [pga], completedFieldEvents: [{ ...tournament, undecidedRounds: [{ seasonSlotId: slot, roundNumber: 4 }] }] });
+
+      await before.run();
+      await after.run();
+
+      expect(roundRaises(before.findings).map((raise) => [raise.sportEventId, raise.seasonSlotId, raise.reasonCount])).toEqual([[tournament.sportEventId, slot, 2]]);
+      expect(roundRaises(after.findings).map((raise) => [raise.sportEventId, raise.seasonSlotId, raise.reasonCount])).toEqual([[tournament.sportEventId, slot, 1]]);
+      expect(after.findings.resolveEventRoundsNotScoredNoLongerHeld).toHaveBeenCalledWith(providerRowOf(pga.eventsMapping), { sportEventIds: [tournament.sportEventId], held: [{ sportEventId: tournament.sportEventId, seasonSlotId: slot }] });
+    });
+
+    it('raises nothing for an event the feed scored or called off every round of, and resolves its finding among the events it read and no others', async () => {
+      const pga = league();
+      const done = completedTournament(pga.id, randomUUID(), []);
+      const { run, findings } = checkOf({ leagues: [pga], completedFieldEvents: [done] });
+
+      await run();
+
+      expect(roundRaises(findings)).toEqual([]);
+      expect(findings.resolveEventRoundsNotScoredNoLongerHeld).toHaveBeenCalledWith(providerRowOf(pga.eventsMapping), { sportEventIds: [done.sportEventId], held: [] });
+    });
+
+    it('reads each league\'s completed events only back to its provider league\'s correction window, the bound eventTakesScores goes by', async () => {
+      const pga = league({}, { statCorrectionHours: 72 });
+      const { run, dueWork } = checkOf({ leagues: [pga] });
+
+      await run();
+
+      expect(dueWork.findCompletedFieldEvents).toHaveBeenCalledWith({ leagues: [{ sportLeagueId: pga.id, sportLeagueProviderMappingId: pga.eventsMapping.id, endedSince: at(-minutes(72 * 60)) }] });
     });
   });
 

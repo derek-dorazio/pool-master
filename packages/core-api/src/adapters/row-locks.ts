@@ -224,6 +224,35 @@ export class RowLocks {
     await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ${sportLeagueId}::uuid FOR SHARE`;
   }
 
+  /**
+   * The sport leagues' rows in id order, `FOR NO KEY UPDATE`, in one statement: turning a
+   * provider's player stats off holds every league whose box scores sync reads it, as a profile
+   * edit holds one (`sportLeagueForProfileEdit`, #3536). Taken after the provider's row and before
+   * any Season, event, league, team or contest row (`architecture-rules.md` §5).
+   */
+  async sportLeaguesForProfileEdit(sportLeagueIds: readonly string[]): Promise<void> {
+    if (sportLeagueIds.length === 0) return;
+    await this.held().$queryRaw`SELECT id FROM "sport_leagues" WHERE id = ANY(${[...sportLeagueIds]}::uuid[]) ORDER BY id FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The provider's row, `FOR NO KEY UPDATE`: turning its player stats off (#3536). It waits for a
+   * sync change reading the flag (`providerOfLeagueForStatsRead`). Taken before any sport league row
+   * (`architecture-rules.md` §5).
+   */
+  async providerForStatsEdit(providerId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT id FROM "providers" WHERE id = ${providerId}::uuid FOR NO KEY UPDATE`;
+  }
+
+  /**
+   * The row of the provider league's provider, `FOR SHARE`: a sync change moving the box scores
+   * sync reads its player stats under it (#3536), so turning them off waits. Taken before the sport
+   * league's row (`architecture-rules.md` §5).
+   */
+  async providerOfLeagueForStatsRead(providerLeagueId: string): Promise<void> {
+    await this.held().$queryRaw`SELECT p.id FROM "providers" p JOIN "provider_leagues" pl ON pl.provider_id = p.id WHERE pl.id = ${providerLeagueId}::uuid FOR SHARE OF p`;
+  }
+
   /** The participant's row, `FOR UPDATE`; false when there is no such participant. */
   async participant(participantId: string): Promise<boolean> {
     const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "participants" WHERE id = ${participantId}::uuid FOR UPDATE`;
