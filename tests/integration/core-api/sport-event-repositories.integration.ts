@@ -166,7 +166,7 @@ describe('SportEventRepository — writes', () => {
     await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, randomUUID(), [externalId])).resolves.toEqual([]);
     await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
 
-    const updated = await events.update(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
+    const updated = await events.edit(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
 
     expect(updated).toMatchObject({ name: 'Renamed Open', venue: undefined, endDate: undefined, roundCount: 0 });
   });
@@ -250,7 +250,7 @@ describe('SportEventRepository — writes', () => {
     const started = await createEvent('Scheduled, Started');
     await contestOn(started.id, ContestStatus.DRAFT);
     const held = await createEvent('Held');
-    await events.update(held.id, { autoLifecycleEnabled: false });
+    await events.edit(held.id, { autoLifecycleEnabled: false });
     await moveEventStatus(events, held.id, SportEventStatus.IN_PROGRESS);
     await contestOn(held.id, ContestStatus.OPEN);
     const ahead = await createEvent('Scheduled, Ahead', undefined, new Date('2026-06-11T12:00:00.000Z'));
@@ -1106,7 +1106,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
 
-    await repos().events.update(event.id, { format: CompetitionFormat.TEAM_SCORE });
+    await repos().events.edit(event.id, { format: CompetitionFormat.TEAM_SCORE });
 
     expect(await repos().events.findById(event.id)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
   });

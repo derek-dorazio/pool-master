@@ -6,11 +6,10 @@
 import { randomUUID } from 'node:crypto';
 import type { AdminOverrideRepository } from '@poolmaster/shared/db';
 import { AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideSubject, ProviderCode, Sport, type AdminOverrideKey } from '@poolmaster/shared/domain';
-import { PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { linkedProviderEvent } from '../../support/event-edition';
 import { InMemoryFieldRowOverrides } from '../../support/in-memory-admin-overrides';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 
 beforeAll(() => setupIntegrationTests());
@@ -49,7 +48,7 @@ describeRepositoryContract<World>(
         return (await prisma.sportEventParticipant.create({ data: { sportEventId: event.id, participantId: participant.id }, select: { id: true } })).id;
       };
       const admin = (await createTestUser({ isRootAdmin: true })).user;
-      return { overrides: new PrismaAdminOverrideRepository(getAppPrisma()), rows: [await rowOf(), await rowOf()], adminId: admin.id };
+      return { overrides: integrationAdapters().adminOverrides, rows: [await rowOf(), await rowOf()], adminId: admin.id };
     },
     inMemory: () => ({ overrides: new InMemoryFieldRowOverrides(() => 'event-1'), rows: ['row-1', 'row-2'], adminId: 'admin-1' }),
   },

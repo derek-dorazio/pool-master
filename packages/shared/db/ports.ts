@@ -45,27 +45,27 @@ import type { EmailMessageRepository } from './email-ports';
 // --- Identity ---
 
 /**
- * The writable fields of a `User`, as an update.
- *
- * `passwordHash` is absent by design — it is a secret, set through `create`'s separate
- * `credentials` parameter and rotated by the password operations, never by a general update.
- * `email` and `username` are here because they are ordinary profile fields; uniqueness is
- * the caller's check, via `findHolderOtherThan`. `status` is absent too: it moves only through
- * `UserRepository.moveStatus`, guarded on the status it moves from (#3020).
+ * A profile edit (#3023): the account's address, names and, when it changes, username. Uniqueness
+ * is the caller's check, via `findHolderOtherThan`. `passwordHash` is never here (the password
+ * operations rotate it), nor `status` (`UserRepository.moveStatus`, #3020), nor the root admin
+ * role (`setRootAdmin`).
  */
-export interface UserUpdate {
-  email?: string;
+export interface UserProfileEdit {
+  email: string;
+  firstName: string;
+  lastName: string;
+  /** Left out when the username does not change. */
   username?: string;
-  firstName?: string;
-  lastName?: string;
-  isRootAdmin?: boolean;
-  /** `null` clears it. */
+}
+
+/**
+ * A display preferences edit (#3023): a preference left out is untouched, and one set to `null`
+ * is cleared, a real operation the preferences surface offers.
+ */
+export interface UserPreferencesWrite {
   timezone?: string | null;
-  /** `null` clears it. */
   locale?: string | null;
-  /** `null` clears it. */
   timeFormat?: TimeFormat | null;
-  /** `null` clears it. */
   colorScheme?: ColorScheme | null;
 }
 
@@ -131,18 +131,15 @@ export interface UserRepository {
   ): Promise<User>;
 
   /**
-   * Applies the given fields. A field left out is untouched; a nullable field set to `null`
-   * is CLEARED.
-   *
-   * That distinction is why this takes `UserUpdate` rather than `Partial<User>`. On the
-   * domain type the optional preferences are `string | undefined`, so `Partial<User>` has no
-   * way to say "clear my timezone" — and clearing them is a real operation the preferences
-   * surface offers.
-   *
-   * An email or username another account took after the caller's check refuses the write with
-   * that key (`takenKeyOf`, #3211), as `create` does, so the save answers its own refusal.
+   * Writes the account's profile (`UserProfileEdit`), one change of its own (#3023). An email or
+   * username another account took after the caller's check refuses the write with that key
+   * (`takenKeyOf`, #3211), as `create` does, so the save answers its own refusal.
    */
-  update(id: string, updates: UserUpdate): Promise<User>;
+  editProfile(id: string, profile: UserProfileEdit): Promise<User>;
+  /** Writes the account's display preferences: one left out is untouched, one set to `null` cleared. */
+  setPreferences(id: string, preferences: UserPreferencesWrite): Promise<User>;
+  /** Gives or takes the root admin role; the last-root-admin check is the caller's, under its lock. */
+  setRootAdmin(id: string, isRootAdmin: boolean): Promise<User>;
 
   /**
    * Moves the account from `from` to `to` in one write that matches only while it still has
@@ -706,7 +703,7 @@ export interface EmailChangeUndoTokenIssue {
 }
 
 export interface EmailChangeRepositories {
-  users: Pick<UserRepository, 'update'>;
+  users: Pick<UserRepository, 'editProfile'>;
   undoTokens: { issue(token: EmailChangeUndoTokenIssue): Promise<void> };
   emails: Pick<EmailMessageRepository, 'recordMany'>;
 }
@@ -1228,7 +1225,7 @@ export interface ContestEntryCreate extends Pick<ContestEntry, 'contestId' | 'sq
 }
 
 /** An entry edit; undefined leaves a field alone. A roster contest's tiebreaker is kept on the entry's one slot row (#2016). */
-export interface ContestEntryUpdate {
+export interface ContestEntryEdit {
   name?: string;
   tiebreakerValue?: number | null;
 }
@@ -1330,7 +1327,7 @@ export interface ContestEntryRepository {
    * Throws a taken `CONTEST_ENTRY_NAME` key when a rename takes a name another of the team's entries
    * in the contest holds, case ignored: the database's unique key decides it (#3151).
    */
-  update(id: string, updates: ContestEntryUpdate): Promise<ContestEntry>;
+  edit(id: string, edit: ContestEntryEdit): Promise<ContestEntry>;
   delete(id: string): Promise<ContestEntryDeleteResult>;
 }
 

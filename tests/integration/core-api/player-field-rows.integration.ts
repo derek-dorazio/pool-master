@@ -19,7 +19,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { feedScopeOf, freshEventEdition, linkedProviderEvent } from '../../support/event-edition';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, getAppPrisma, asWriteRoute, integrationBackgroundJobs, withBackgroundJobsFailing } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, getAppPrisma, asWriteRoute, integrationBackgroundJobs, withBackgroundJobsFailing, viaFieldSyncUnit } from '../helpers';
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -253,7 +253,7 @@ describe('a draft\'s field sync writes its players', () => {
     const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.DRAFT } });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit);
     await persistence.persistEventDetailWithDiagnostics(detail, await feedScopeOf(prisma, detail));
     const teamRows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, select: { id: true, participantId: true } });
     expect(teamRows).toHaveLength(2);

@@ -1094,6 +1094,12 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      feed sends a new different value. When the feed comes to agree, the override closes.
    - Entering the value the feed already has is refused; nothing is overridden.
    - Removing a fill returns the value to missing.
+   - **An admin's action and the feed's write of the same subject never interleave:** both take
+     the subject's lock, and the feed reads its standing overrides under that lock, in the
+     transaction that writes (#3501). The lock is the feed writer's scope, named per fact in the
+     fact policy table (`lockScope`): the sport event's row for every fact an event sync writes.
+     It is the first lock its unit of work takes, in the order `architecture-rules.md` §5 *What
+     shares a transaction* states; the provider fetch happens before the unit opens.
    - **A write that drops a row an override holds keeps the row** (#3499, architecture ruling
      2026-12-22). Before a writer removes rows the feed (or a root admin's seats) no longer names,
      it asks the one shared function (`rowsHeldByOverrides`) which of them a standing override

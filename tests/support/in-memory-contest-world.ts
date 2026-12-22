@@ -760,7 +760,7 @@ export class InMemoryContestWorld {
         this.entries.set(entry.id, entry);
         return { status: 'created', entry };
       },
-      update: async (id, updates) => {
+      edit: async (id, updates) => {
         const existing = this.entries.get(id);
         if (!existing) throw new Error(`Record to update not found: entry ${id}`);
         if (updates.name !== undefined && this.entryNameTaken(existing.contestId, existing.squadId, updates.name, id)) throw await takenKeyError(UniqueKey.CONTEST_ENTRY_NAME);

@@ -11,7 +11,7 @@ export type {
 } from './account-access-ports';
 export type {
   ContestConfigTemplateRepository,
-  ContestConfigTemplateUpdate,
+  ContestConfigTemplateEdit,
   ContestConfigurationEdit,
   ContestConfigurationRepository,
   ContestEntryEventPick,
@@ -39,7 +39,7 @@ export type {
 export type {
   ContestCreate,
   ContestEntryCreate,
-  ContestEntryUpdate,
+  ContestEntryEdit,
   PendingDrawReceipts,
   DrawOwingReceipts,
   ContestStatusMoveTimes,
@@ -114,7 +114,8 @@ export type {
   StandingsEmailPositionRepository,
   UserDeleteDependencyCounts,
   UserRepository,
-  UserUpdate,
+  UserProfileEdit,
+  UserPreferencesWrite,
   LeagueDetails,
   LeagueCupSettings,
   SquadDetailsEdit,
@@ -126,7 +127,7 @@ export type {
   PlatformRuntimeConfigSaveResult,
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
-  ProviderSyncRunUpdate,
+  ProviderSyncRunMoveWrite,
 } from './platform-ports';
 export type {
   FieldRound,
@@ -154,7 +155,7 @@ export type {
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchGameScoreWrite,
   SportEventRoundMatchGameSync,
-  SportEventRoundMatchPatch,
+  SportEventRoundMatchEdit,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
   FeedMatchWrite,
@@ -216,7 +217,7 @@ export type {
   PlayerSetRow,
   PlayerSetPlacement,
   SportEventStatusMoveWrite,
-  SportEventUpdate,
+  SportEventEdit,
   SportLeagueFilters,
   SportLeagueHeldEvent,
   SportLeagueEventFacts,
@@ -269,7 +270,7 @@ export type {
   SportLeagueRepository,
   EventSyncedLeague,
   ProviderLeaguePace,
-  SportLeagueUpdate,
+  SportLeagueEdit,
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
   SportLeagueFeedSource,

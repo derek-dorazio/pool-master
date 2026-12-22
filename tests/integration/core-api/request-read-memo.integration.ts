@@ -210,7 +210,7 @@ describe('request read memo with the Prisma repositories (#1176)', () => {
     const after = await runWithReadMemo(async () => {
       await users.findById(user.id);
       await squads.findById(squad.id);
-      await users.update(user.id, { firstName: 'Renamed' });
+      await users.editProfile(user.id, { email: user.email, firstName: 'Renamed', lastName: user.lastName });
       await squads.editDetails(squad.id, { name: 'Renamed Team' });
       return { user: await users.findById(user.id), squad: await squads.findById(squad.id) };
     });

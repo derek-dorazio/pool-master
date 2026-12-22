@@ -5,7 +5,7 @@
  * Season row, in its conference by the feed's codes where the league has conferences. Only the
  * provider is stood in for.
  */
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { ownEventName } from '../../support/provider-own-event';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -22,7 +22,7 @@ const persistLinked = async (persistence: Pick<IngestionPersistence, 'persistEve
 import { syncLeagueTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { SportLeagueConferenceListResponseSchema } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, providerRowIdOf } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, providerRowIdOf, viaFieldSyncUnit } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import { BALLDONTLIE_PATHS } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import { teamsNamedBy } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/participant-feed-id';
@@ -351,7 +351,7 @@ describe('a field sync writes its teams\' conferences into the event\'s Season',
     const event = await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
 
-    await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler), detail);
+    await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit), detail);
 
     const rows = await prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueId }, select: { sportLeagueSeasonId: true, conferenceId: true, divisionId: true, team: { select: { name: true } } } });
     expect(rows).toEqual([{ sportLeagueSeasonId: event.sportLeagueSeasonId, conferenceId: afc.id, divisionId: afc.divisions['EAST'], team: { name: `Team ${suffix}-1` } }]);
@@ -382,7 +382,7 @@ describe('a field sync writes rows only for the teams its event\'s games name', 
     await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId });
     const findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) };
 
-    await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler), detail);
+    await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit), detail);
 
     const rows = await prisma.sportLeagueSeasonTeam.findMany({ where: { sportLeagueId }, select: { conferenceId: true, team: { select: { name: true } } }, orderBy: { team: { name: 'asc' } } });
     expect(rows).toEqual([{ conferenceId: afc.id, team: { name: `Team ${suffix}-1` } }, { conferenceId: afc.id, team: { name: `Team ${suffix}-2` } }]);
@@ -413,7 +413,7 @@ describe('the recorded feed\'s teams lists give a Season row only to the teams i
     return { sportLeagueId: league.id, seasonId: currentSeasonId, name: league.name };
   }
 
-  const persistence = () => calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }), viaJobHandler);
+  const persistence = () => calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }), viaFieldSyncUnit);
   const rowNames = async (sportLeagueSeasonId: string) => (await getPrisma().sportLeagueSeasonTeam.findMany({ where: { sportLeagueSeasonId }, select: { team: { select: { name: true } } }, orderBy: { team: { name: 'asc' } } })).map(({ team }) => team.name);
 
   it('gives the recorded WNBA list\'s folded Comets and Monarchs, which the feed still puts in a conference, and its all-star sides no 2025 row, and every conference team the 2025 games name a row', async () => {
@@ -469,7 +469,7 @@ describe('a team\'s Season row is set by the first sync that writes it', () => {
     });
     const first = detail('AFC', 'EAST');
     await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: first.externalId, name: ownEventName(first), startDate: first.startDate, sportLeagueId });
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }), viaJobHandler);
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }), viaFieldSyncUnit);
     await persistLinked(persistence, first);
     const before = await prisma.sportLeagueSeasonTeam.findFirstOrThrow({ where: { sportLeagueId }, select: { id: true, conferenceId: true, divisionId: true } });
 
@@ -497,7 +497,7 @@ describe('a field sync of a league of individuals', () => {
     };
     await linkedProviderEvent(prisma, { providerCode: ProviderCode.BALLDONTLIE, externalId: detail.externalId, name: detail.name, startDate: detail.startDate, sportLeagueId: league.id });
 
-    await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler), detail);
+    await persistLinked(calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit), detail);
 
     expect(await prisma.participant.count({ where: { sportLeagueId: league.id } })).toBe(1);
     expect(await prisma.sportLeagueSeasonTeam.count({ where: { sportLeagueId: league.id } })).toBe(0);
@@ -557,7 +557,7 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/conferences', () => {
 
 describe('the events sync writes the league\'s teams as its Season\'s team list, with no event', () => {
   const persistence = (findings = { checkEventParticipantsOfProvider: jest.fn(async () => undefined), raiseOfProvider: jest.fn(async (..._input: unknown[]) => undefined), resolveValuesWithoutEventOfProvider: jest.fn(async (..._input: unknown[]) => 0), raiseOverrideFlags: jest.fn(async (..._input: unknown[]) => undefined), resolveOfClosedOverrides: jest.fn(async (..._input: unknown[]) => 0) }) =>
-    calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaJobHandler);
+    calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date(), undefined, undefined, undefined, findings), viaFieldSyncUnit);
 
   it('gives each team its Season row in its conference and division, reusing the participant its feed id maps to and adding a new team as the league\'s participant, though the league has no event', async () => {
     const prisma = getPrisma();

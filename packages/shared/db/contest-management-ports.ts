@@ -58,7 +58,7 @@ export interface ContestConfigTemplateRepository {
    * Updates the template in one transaction. `slotDefinitionIds` replaces the slots it covers;
    * `isDefault: true` first unsets the default of its sport league and contest type (#2010).
    */
-  update(id: string, updates: ContestConfigTemplateUpdate): Promise<ContestConfigTemplate>;
+  edit(id: string, edit: ContestConfigTemplateEdit): Promise<ContestConfigTemplate>;
   /** The sport league's slot definitions with these ids, as a template lists them (#2010); another league's are left out. */
   findSlotDefinitions(sportLeagueId: string, ids: readonly string[]): Promise<ContestTemplateSlot[]>;
 }
@@ -323,7 +323,7 @@ export interface ContestEntrySlotStandingRepository {
 }
 
 /** A template edit (#2010): undefined leaves a field alone. */
-export interface ContestConfigTemplateUpdate {
+export interface ContestConfigTemplateEdit {
   name?: string;
   description?: string;
   sortOrder?: number;

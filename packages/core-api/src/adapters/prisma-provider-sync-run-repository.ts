@@ -8,7 +8,7 @@ import { Prisma, type ProviderSyncRun as ProviderSyncRunRow } from '@prisma/clie
 import type {
   ProviderSyncRunCreate,
   ProviderSyncRunRepository,
-  ProviderSyncRunUpdate,
+  ProviderSyncRunMoveWrite,
 } from '@poolmaster/shared/db';
 import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, SYNC_RUN_FAIL, type BackgroundJobRequest, type ProviderCode, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
@@ -84,7 +84,7 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
   }
 
   /** The one move of a run's status besides the sweep's (#3160): guarded by the statuses the move starts from. */
-  async update(id: string, update: ProviderSyncRunUpdate): Promise<boolean> {
+  async move(id: string, update: ProviderSyncRunMoveWrite): Promise<boolean> {
     const { count } = await this.prisma.providerSyncRun.updateMany({
       where: { id, status: { in: [...update.move.from] } },
       data: {

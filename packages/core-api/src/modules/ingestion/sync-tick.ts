@@ -325,7 +325,7 @@ export class SyncTick {
    * the log alarm counts (infrastructure/terraform).
    */
   private warnIfQuiet(event: LiveEventView, league: TickLeague, now: Date): void {
-    const since = playUnderwaySince(event.games);
+    const since = playUnderwaySince(event.games, event.timeZone);
     if (since === null) return;
     if (!isQuietWarningDue({ playUnderwaySince: since, lastHeardAt: event.lastHeardAt, quietAfterMs: league.quietAfterMs, now, tickMs: SYNC_TICK_MS })) return;
     const heardFrom = Math.max(since.getTime(), event.lastHeardAt?.getTime() ?? 0);

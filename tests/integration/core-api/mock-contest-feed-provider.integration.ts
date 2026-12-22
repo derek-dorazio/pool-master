@@ -33,12 +33,14 @@ import {
   getPrisma,
   integrationBackgroundJobs,
   integrationEventSyncJobs,
+  integrationEventDetailWrite,
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationSyncFindings,
   integrationSettlementWiring, integrationAdapters,
   integrationEventDerivations, providerRowIdOf,
   asRootAdminRequest,
+  viaFieldSyncUnit,
 } from '../helpers';
 import { startMockContestFeedProvider } from '../mock-contest-feed-provider-helper';
 import { feedScopeOf, linkedProviderEvent, providerEventWhere } from '../../support/event-edition';
@@ -598,7 +600,7 @@ describe('mock contest feed provider event-first verification', () => {
   it('pool-master-rop.68.1.3 bridges the real mock provider into adapter ingestion persistence, each golfer\'s ranking taken from the field', async () => {
     const prisma = getPrisma();
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
 
     const events = await adapter.getUpcomingEvents(Sport.GOLF, {
       from: new Date('2026-04-01T00:00:00.000Z'),
@@ -685,7 +687,7 @@ describe('mock contest feed provider event-first verification', () => {
   it('loads the provider field into an event mapped to the provider without overwriting its admin-authored header, schedule or status', async () => {
     const prisma = getPrisma();
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
     const detail = await adapter.getEventDetails(eventExternalId);
     expect(detail).not.toBeNull();
 
@@ -722,13 +724,14 @@ describe('mock contest feed provider event-first verification', () => {
     const provider = new MockContestFeedAdapter(mockProvider.baseUrl);
     const registry = new ProviderRegistry();
     registry.register(provider);
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
+    // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
+    const fieldWrite = integrationEventDetailWrite();
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
     const configReader = {
       getConfig: async () => syncVerificationConfig,
     };
     const eventSyncJobs = integrationEventSyncJobs(registry, {
-      onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
+      onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),
     }, { schedule: configReader });
     const dueWork = new PrismaSyncDueWorkReader(getAppPrisma());
@@ -865,10 +868,11 @@ describe('mock contest feed provider event-first verification', () => {
       findings: integrationSyncFindings(),
       goLiveJobs: backgroundJobs.queue,
     });
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
+    // The field sync's write as the app runs it: in its one unit of work, under the event's lock (#3061, #3501).
+    const fieldWrite = integrationEventDetailWrite();
     const syncRunLedger = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), () => new Date());
     const eventSyncJobs = integrationEventSyncJobs(registry, {
-      onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
+      onEventDetail: (detail, scope) => fieldWrite.write(detail, scope),
       onLiveScores: async (result, scope) =>
         viaJobHandler(() => publishLiveScoreUpdate(result, { sportEventId: scope.sportEventId }, { now: () => new Date(), ports: integrationAdapters(prisma), providerCode: scope.providerCode, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() })),
     });
@@ -1071,7 +1075,7 @@ describe('mock contest feed provider event-first verification', () => {
     const getEventDetailsSpy = jest.spyOn(provider, 'getEventDetails');
     registry.register(provider);
 
-    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaJobHandler);
+    const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
     const feeds = new EventFeedSync(registry, {
       onEventDetail: (detail, scope) => persistence.persistEventDetailWithDiagnostics(detail, scope),
       onLiveScores: async () => emptyLiveScorePersistenceResult(),

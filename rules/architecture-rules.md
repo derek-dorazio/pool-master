@@ -841,8 +841,10 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   create-only columns the adapter silently drops, and its callers use the one method for
   different changes. Name each change (`rename`, `changeRole`, `inactivate`, `revokePending`); a
   typed edit lists the columns it may change (`Partial<Pick<Squad, 'name' | 'iconKey'>>`), and
-  only columns the schema's `///` marks writable after create. `poolmaster/no-catch-all-updates`
-  holds this in `packages/shared/db/*ports.ts`.
+  only columns the schema's `///` marks writable after create. No port method is named `update`
+  or `patch`, whatever it takes: the name says only "some change" (#3023); a details edit is
+  `edit`, a status change `move`, a switch `setActive`. `poolmaster/no-catch-all-updates` holds
+  both in `packages/shared/db/*ports.ts`.
 - **A lifecycle status has one transition table, one move method and one writer.** The table
   lives in `packages/shared/domain` (`X_STATUS_MOVES`, `as const satisfies StatusMoves<Status>`,
   with the status a row is created in beside it), and the move type is derived from it
@@ -871,7 +873,7 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   guarded write in the same transaction). A team's moves are two named port methods sharing one
   private `moveStatus` (`activate`, and `inactivateIfOwnerless`, whose guard also reads that no
   seat on the team is active), because a service asks for the outcome, not the move. A team's
-  seats and its status take the team's row lock (`RowLocks.squad`) in the adapter that writes
+  seats and its status take the team's row lock (`RowLocks.squadForSeats`) in the adapter that writes
   them, so an active seat is only ever on an active team: each seat writer answers the team's
   status its lock read, and services seat and unseat owners only through `seatOwner` and
   `endSeat` (`modules/squads/owner-membership.ts`) (#3024). An on/off that one admin action
@@ -975,12 +977,15 @@ when it answers and roll back together when it throws, so no failure leaves half
   contest. Two rows of one kind go in id order (`RowLocks.contests` sorts them; a write that
   needs two teams takes the lower id first). A unit of work that needs a later lock and then an
   earlier one releases neither, so it is a deadlock waiting for its second request: take every
-  lock a unit needs in this order, before its reads. A team's row lock (`RowLocks.squad`) is
-  taken inside its seat writers and status moves (#3024), so a unit that also locks the league
-  takes the league first. The sport league's row is held by an edit of the profiles its Clutch
-  Card offer reads (`FOR NO KEY UPDATE`) and by a new player-pick contest before it reads that
-  offer (`FOR SHARE`, so creates in one league run together and only an edit waits), first in
-  each unit (#3520). A foreign key takes a lock too: inserting a row takes a key-share lock
+  lock a unit needs in this order, before its reads. A team's row lock is taken inside its seat
+  writers and status moves (`RowLocks.squadForSeats`, `FOR NO KEY UPDATE`, #3024) and by its
+  delete (`RowLocks.squadForDelete`, `FOR UPDATE`, #3552), so a unit that also locks the league
+  takes the league first. Seat writers and status moves change no key of the team, so they take
+  turns with each other and with the delete but not with the key-share locks below; only the
+  delete, which must stop new rows naming the team, takes `FOR UPDATE`. The sport league's row is
+  held by an edit of the profiles its Clutch Card offer reads (`FOR NO KEY UPDATE`) and by a new
+  player-pick contest before it reads that offer (`FOR SHARE`, so creates in one league run
+  together and only an edit waits), first in each unit (#3520). A foreign key takes a lock too: inserting a row takes a key-share lock
   on the row its foreign key names, so a unit that inserts a child under a later lock takes that
   key-share lock itself, first, in this order. A new contest entry takes its team's
   (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the

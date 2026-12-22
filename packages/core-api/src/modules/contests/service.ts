@@ -22,7 +22,7 @@ import type {
   ContestRepository,
   ContestEntryRepository,
   ContestEntryTotals,
-  ContestEntryUpdate,
+  ContestEntryEdit,
   ContestEntryWithSquad,
   SportEventParticipantRepository,
   LeagueMembershipRepository,
@@ -1890,7 +1890,7 @@ export class ContestService {
       throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
     }
 
-    const pendingUpdates: ContestEntryUpdate = {};
+    const pendingUpdates: ContestEntryEdit = {};
 
     if (updates.name !== undefined) {
       // The request's shape refuses a blank name (`UpdateContestEntryRequestSchema`: trimmed, at least one character).
@@ -1926,7 +1926,7 @@ export class ContestService {
       pendingUpdates.tiebreakerValue = updates.tiebreakerValue;
     }
 
-    await this.deps.entries.update(entryId, pendingUpdates).catch((error: unknown) => {
+    await this.deps.entries.edit(entryId, pendingUpdates).catch((error: unknown) => {
       if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
       this.logger.warn({ contestId, entryId, userId }, 'contest entry update duplicate name');
       throw new ContestEntryOperationError(

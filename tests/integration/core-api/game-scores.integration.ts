@@ -23,6 +23,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { createFieldRows } from '../../support/field-row-seeds';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationLockTimes, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, getProviderRegistry, holdingBackgroundJobs, integrationBackgroundJobs, integrationEventLifecycle, integrationEventSyncJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, leagueMembershipCache, integrationEventDerivations, asWriteRoute, providerRowIdOf } from '../helpers';
+import { holdSportEventLock, waitsBehind } from '../contest-lock';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 import { recordStatements, statementCounts } from '../statement-log';
@@ -42,7 +43,7 @@ import { templateScoringConfigurationId } from '../../support/scoring-configurat
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
 import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
-import { applyAdminOverrideSyncEffects, PrismaAdminOverrideRepository } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
+import { applyAdminOverrideSyncEffects } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { Prisma } from '@prisma/client';
 import { adminOverrideSubjectKeyOf, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, type AdminOverrideKey, type AdminOverrideSyncEffect } from '@poolmaster/shared/domain';
@@ -686,7 +687,7 @@ describe('game scores from a provider', () => {
     expect(statementCounts(statements)).toEqual([
       // The batch's shoot-outs taken off its side results (#2046), in one statement.
       ['DELETE sport_event_round_match_game_side_result_period_scores', 1],
-      // The standing overrides of the batch's side scores and periods (#3284), in one read.
+      // The standing overrides of the event's side scores and periods (#3284), in one read under its lock (#3501).
       ['SELECT admin_overrides', 1],
       ['SELECT participant_provider_mappings', 1],
       // The mappings' Provider rows, for their names (#2040): one read for the batch; and each of
@@ -708,7 +709,8 @@ describe('game scores from a provider', () => {
       ['SELECT sport_event_rounds', 2],
       // The rounds' slots (#2006), and the derivation's read of the event's slot definitions.
       ['SELECT sport_event_slots', 3],
-      ['SELECT sport_events', 2],
+      // The event's lock, taken before the batch reads its standing overrides (#3501), and the event's read.
+      ['SELECT sport_events', 3],
       ['SELECT sport_league_competition_slots', 3],
       // The event's competition, whose field source says whether its games link by kickoff (10h.2d).
       ['SELECT sport_league_competitions', 2],
@@ -850,7 +852,7 @@ describe('game scores from a provider', () => {
       // Each final's jobs with its result, and the jobs the tiebreaker games' write carries.
       ['INSERT background_jobs', 3],
       ['INSERT sport_event_participant_standings', 2],
-      // The standing overrides of the batch's side scores and periods (#3284), in one read.
+      // The standing overrides of the event's side scores and periods (#3284), in one read under its lock (#3501).
       ['SELECT admin_overrides', 1],
       // No contest is read: contests past cutoff go live in the job each result queues (#2914).
       ['SELECT participant_provider_mappings', 1],
@@ -877,7 +879,8 @@ describe('game scores from a provider', () => {
       // Each full read of the event names its slot definitions (#2010), where templates are offered,
       // and each read of the rounds reads their slots (#2006): a fixed cost per read, not per round.
       ['SELECT sport_event_slots', 8],
-      ['SELECT sport_events', 4],
+      // The event's lock, taken before the batch reads its standing overrides (#3501), and its reads.
+      ['SELECT sport_events', 5],
       ['SELECT sport_league_competition_slots', 8],
       ['SELECT sport_league_competitions', 4],
       ['SELECT sport_league_phases', 3],
@@ -1305,6 +1308,19 @@ describe('period scores from the feed (#2476)', () => {
       expect(providers).toEqual([{ providerId: null }]);
     });
 
+    // An admin's entry and the feed's write of the same event never interleave (#3501): each takes
+    // the event's lock first, so while another connection holds it, each waits, then finishes.
+    it('waits for the event\'s lock with both a side\'s line and the feed\'s write of the Game\'s scores, each finishing once the lock is released', async () => {
+      const { event, live, enter, pointsOf, overrides } = await gameInPlay();
+
+      const entered = await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), event.id), () => enter(HOME_SIDE, [9]));
+      expect(entered.statusCode).toBe(200);
+      expect(await overrides()).toEqual([standing(HOME_SIDE, 'FILL')]);
+
+      await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), event.id), () => live(quartersOf(FEED_ONE)));
+      expect(await pointsOf(HOME_SIDE)).toEqual([3]);
+    });
+
     describe('what the admin then does with the override', () => {
       type OverrideAnswer = AdminOverrideResponse['adminOverride'];
       /** The Game's overrides of a side in a status, oldest first, as their ids. */
@@ -1326,6 +1342,20 @@ describe('period scores from the feed (#2476)', () => {
       };
       const scoreSyncsAsked = (eventId: string) => getPrisma().providerSyncRun.count({ where: { sportEventId: eventId, kind: ProviderSyncKind.SCORES, trigger: JobTrigger.ADMIN } });
       const findingChangers = async (eventId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: eventId, adminOverrideId: { not: null } }, select: { statusChangedByUserId: true } })).map((row) => row.statusChangedByUserId);
+
+      // An admin's action and the feed's write of the same event never interleave (#3501): the action
+      // takes the event's lock before it reads the override it decides on.
+      it('waits for the event\'s lock with a removal, then clears the fill and closes it once the lock is released', async () => {
+        const { event, admin, enter, pointsOf } = await gameInPlay();
+        expect((await enter(HOME_SIDE, [9])).statusCode).toBe(200);
+        const overrideId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.OPEN);
+
+        const response = await waitsBehind(getPrisma(), holdSportEventLock(getPrisma(), event.id), () => act(admin, overrideId, 'removal'));
+
+        expect(response.statusCode).toBe(200);
+        expect(await pointsOf(HOME_SIDE)).toEqual([]);
+        expect(await overrideIds(event.id, HOME_SIDE, AdminOverrideStatus.OPEN)).toEqual([]);
+      });
 
       it('removes a fill by clearing the side\'s periods, closes the override carrying them, and answers the consequence its read gave', async () => {
         const { event, admin, enter, pointsOf, overrides } = await gameInPlay();
@@ -1897,7 +1927,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
   const ENTERED_AT = new Date('2027-04-01T12:00:00.000Z');
   const HELD_AT = new Date('2027-04-02T12:00:00.000Z');
   const FEED_PERIODS = [{ kind: PeriodKind.REGULAR, periodNumber: 1, score: 7 }];
-  const overrides = () => new PrismaAdminOverrideRepository(getAppPrisma());
+  const overrides = () => integrationAdapters().adminOverrides;
 
   /** The two semifinal Games, each with its two side results, and a root admin. */
   async function gamesWithSides() {

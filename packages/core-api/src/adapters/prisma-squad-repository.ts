@@ -105,14 +105,14 @@ export class PrismaSquadRepository implements SquadRepository {
   async lockEnteredContests(squadId: string): Promise<void> {
     // The team before its contests, the one lock order (architecture-rules §5): a seat write
     // holds the team's row, so this waits for it rather than holding a contest it might need.
-    await this.locks.squad(squadId);
+    await this.locks.squadForDelete(squadId);
     const entries = await this.prisma.contestEntry.findMany({ where: { squadId }, select: { contestId: true } });
     await this.locks.contests(entries.map((entry) => entry.contestId));
   }
 
   async deleteSquadCascade(squadId: string): Promise<boolean> {
     // Behind the team's row lock: an owner seated since the caller's read made it ACTIVE (#3024).
-    if (await this.locks.squad(squadId) !== SquadStatus.INACTIVE) return false;
+    if (await this.locks.squadForDelete(squadId) !== SquadStatus.INACTIVE) return false;
     await this.prisma.contestEntryPick.deleteMany({ where: { entry: { squadId } } });
     await this.prisma.contestEntry.deleteMany({ where: { squadId } });
     await this.prisma.squadOwnerInvitation.deleteMany({ where: { squadId } });
@@ -147,7 +147,7 @@ export class PrismaSquadRepository implements SquadRepository {
    * and re-checks its status.
    */
   private async moveStatus(id: string, move: SquadStatusMove, guard: { readsSeats: boolean; where?: Prisma.SquadWhereInput }): Promise<boolean> {
-    if (guard.readsSeats) await this.locks.squad(id);
+    if (guard.readsSeats) await this.locks.squadForSeats(id);
     const { count } = await forgettingReads(ReadMemoKey.squad, () =>
       this.prisma.squad.updateMany({ where: { id, status: { in: [...move.from] }, ...guard.where }, data: { status: move.to } }));
     return count > 0;

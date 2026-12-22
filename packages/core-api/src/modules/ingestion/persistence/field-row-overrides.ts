@@ -38,8 +38,8 @@ export class FieldRowOverrides {
   readonly rows: SyncWriteDetailRow[] = [];
 
   /**
-   * `standing`: the standing overrides of the write's rows, read once for the whole write
-   * (`AdminOverrideRepository.standingOverridesForFieldRows`).
+   * `standing`: the standing overrides of the event's field rows, read once for the whole write
+   * under the event's lock (`standingOverridesToWrite`, #3501).
    */
   constructor(
     private readonly standing: readonly StandingAdminOverride[],
