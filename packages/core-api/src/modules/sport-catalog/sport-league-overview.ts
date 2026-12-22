@@ -42,7 +42,7 @@ export class SportLeagueOverviewService {
   }
 }
 
-/** Every sport league's overview, by sport (most popular first), then by name. */
+/** Every sport league's overview, in the order the reader reads them: the platform's sport league order (#3222). */
 export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needingAction: readonly ProviderSyncFindingLeagueCount[]): SportLeagueOverview[] {
   const needingActionByLeague = new Map(needingAction.map((entry) => [entry.sportLeagueId, entry.count]));
   const failedByLeague = groupBy(facts.failedSyncs, (sync) => sync.sportLeagueId);
@@ -77,7 +77,7 @@ export function buildSportLeagueOverviews(facts: SportLeagueOverviewFacts, needi
       eventCount: facts.eventCounts.get(league.id) ?? 0,
     };
   });
-  return overviews.sort(compareOverviews);
+  return overviews;
 }
 
 /**
@@ -173,10 +173,6 @@ export function issuesOf(
     issues.push({ type: SportLeagueIssueType.RELEASE, count: items.length, items });
   }
   return issues;
-}
-
-function compareOverviews(left: SportLeagueOverview, right: SportLeagueOverview): number {
-  return left.sportDisplayOrder - right.sportDisplayOrder || left.name.localeCompare(right.name);
 }
 
 function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {

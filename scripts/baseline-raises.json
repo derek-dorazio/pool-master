@@ -3467,6 +3467,12 @@
       "key": "CupSeasonListResponse",
       "now": 0,
       "reason": "retired by #3206"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "compareSportLeagues",
+      "now": 0,
+      "reason": "retired by #3222"
     }
   ]
 }

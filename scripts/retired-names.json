@@ -1071,5 +1071,6 @@
   "listChampionshipYears": 0,
   "listCupSeasons": 0,
   "ChampionshipYearListResponse": 0,
-  "CupSeasonListResponse": 0
+  "CupSeasonListResponse": 0,
+  "compareSportLeagues": 0
 }

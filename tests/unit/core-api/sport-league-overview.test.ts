@@ -184,13 +184,13 @@ describe('sport league season', () => {
 });
 
 describe('sport league overview order', () => {
-  it('lists by the sport row\'s display order, then by league name', () => {
+  it('lists the leagues in the order the reader reads them, the platform\'s order, re-sorting nothing', () => {
     const rows = buildSportLeagueOverviews(facts({
       leagues: [
-        league({ id: 'pga', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour' }),
-        league({ id: 'ncaa', name: 'NCAA Baseball' }),
-        league(),
         league({ id: 'nfl', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0, name: 'NFL' }),
+        league(),
+        league({ id: 'ncaa', name: 'NCAA Baseball' }),
+        league({ id: 'pga', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour' }),
       ],
     }), []);
 
@@ -208,7 +208,7 @@ describe('SportLeagueOverviewService', () => {
   });
 
   it('gives each league as its Issues number its count from the findings-needing-action read, and 0 to a league that read leaves out', async () => {
-    const readFacts = jest.fn(async (_now: Date) => facts({ leagues: [league(), league({ id: 'nfl', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0, name: 'NFL' })] }));
+    const readFacts = jest.fn(async (_now: Date) => facts({ leagues: [league({ id: 'nfl', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0, name: 'NFL' }), league()] }));
     const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 3, sportLeagues: [{ sportLeagueId: 'mlb', count: 3 }], withoutSportLeague: 0 }) }, now: () => NOW });
 
     const rows = await service.listOverviews();
