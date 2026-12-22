@@ -106,8 +106,9 @@ const PINNED_GAME_RESULT_COUNTS: Array<[string, number]> = [
   // The slot definitions the event plays, read with it (#2010), the slot the game's round is
   // played in, read with the games (#2006), and the derivation's event, tiebreaker and slot reads.
   ['SELECT sport_event_slots', 5],
-  // The result's event read, and the derivation's (#3117).
-  ['SELECT sport_events', 2],
+  // The result's event read, and the derivation's (#3117); and the tiebreaker step's lock on the
+  // event before it reads the slots (#3555).
+  ['SELECT sport_events', 3],
   // The event covers a test slot, as every event an admin scores does (#2074): its slot, the slot's
   // definition, the definition's competition and that competition's phase are read once each
   // (#2153: the competition is one more nested read). The games' round slot and its definition

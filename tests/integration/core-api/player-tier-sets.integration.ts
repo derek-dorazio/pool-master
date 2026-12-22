@@ -5,7 +5,6 @@
  * profile, and a build whose statements do not grow with the field. No mocks of the database.
  */
 import { adaptersOver } from '../../support/adapters-over';
-import { rowLocksOver } from '../../support/lock-code';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, ContestType, ParticipantType, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
@@ -214,7 +213,7 @@ describe('Player tier sets (#2030)', () => {
 
     expect(await getPrisma().sportEventSlotTier.groupBy({ by: ['setKind'], where: { sportEventSlotId: playoff.semifinalSlotId, tierNumber: 1 }, _count: { _all: true } }))
       .toEqual(expect.arrayContaining([{ setKind: TierSetKind.FIELD, _count: { _all: 1 } }, { setKind: TierSetKind.PLAYER, _count: { _all: 1 } }]));
-    const [tiers, valuations] = [new PrismaSportEventSlotTierRepository(getAppPrisma()), new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma(), rowLocksOver(getAppPrisma()))];
+    const [tiers, valuations] = [new PrismaSportEventSlotTierRepository(getAppPrisma()), new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma())];
     const [teamTiers, teamValuations, playerTiers, playerValuations] = await Promise.all([
       tiers.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),
       valuations.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),

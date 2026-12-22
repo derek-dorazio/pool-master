@@ -13,7 +13,7 @@ import {
   type FeedBracketLoad,
 } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_BRACKET_SEATS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_SCOPE_LOCKS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob, eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
@@ -54,7 +54,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   let sequence = 0;
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
   const domainEvents = new RecordingDomainEvents();
-  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
+  const service = calledVia(new SportEventBracketService({ ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE,
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -488,7 +488,7 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const seed = (number: number): string => expectDefined(seeds[number - 1]).id;
     // The conference is the competition's seed group, which a gap names.
     store.eventSeedGroups.set(event.id, [{ id: 'AFC', code: 'AFC', name: 'AFC' }]);
-    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    const service = calledVia(new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_SCOPE_LOCKS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents: store.sportEventRepo(),
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

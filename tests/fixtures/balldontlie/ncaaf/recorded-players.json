@@ -1,0 +1,1816 @@
+{
+  "recording": {
+    "endpoint": "/ncaaf/v1/players",
+    "query": "per_page=100",
+    "recordedOn": "2026-12-22",
+    "covers": "the first page of players, as the active players list sends each"
+  },
+  "response": {
+    "data": [
+      {
+        "id": 1,
+        "first_name": "Jamien",
+        "last_name": "McCullum",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 13,
+          "conference": 1,
+          "college": "Stanford",
+          "name": "Cardinal",
+          "full_name": "Stanford Cardinal",
+          "abbreviation": "STAN"
+        }
+      },
+      {
+        "id": 2,
+        "first_name": "Mark",
+        "last_name": "Logan",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 6,
+          "conference": 1,
+          "college": "Georgia Tech",
+          "name": "Yellow Jackets",
+          "full_name": "Georgia Tech Yellow Jackets",
+          "abbreviation": "GT"
+        }
+      },
+      {
+        "id": 3,
+        "first_name": "Brandon",
+        "last_name": "Hance",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 63,
+          "conference": 4,
+          "college": "USC",
+          "name": "Trojans",
+          "full_name": "USC Trojans",
+          "abbreviation": "USC"
+        }
+      },
+      {
+        "id": 4,
+        "first_name": "Taylor",
+        "last_name": "Stubblefield",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 60,
+          "conference": 4,
+          "college": "Purdue",
+          "name": "Boilermakers",
+          "full_name": "Purdue Boilermakers",
+          "abbreviation": "PUR"
+        }
+      },
+      {
+        "id": 5,
+        "first_name": "Trey",
+        "last_name": "McDonald",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 4,
+          "conference": 1,
+          "college": "Duke",
+          "name": "Blue Devils",
+          "full_name": "Duke Blue Devils",
+          "abbreviation": "DUKE"
+        }
+      },
+      {
+        "id": 6,
+        "first_name": "Matt",
+        "last_name": "Rushbrook",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 12,
+          "conference": 1,
+          "college": "SMU",
+          "name": "Mustangs",
+          "full_name": "SMU Mustangs",
+          "abbreviation": "SMU"
+        }
+      },
+      {
+        "id": 7,
+        "first_name": "Dustin",
+        "last_name": "Colquitt",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 119,
+          "conference": 10,
+          "college": "Tennessee",
+          "name": "Volunteers",
+          "full_name": "Tennessee Volunteers",
+          "abbreviation": "TENN"
+        }
+      },
+      {
+        "id": 8,
+        "first_name": "Ikey",
+        "last_name": "Chuku",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 27,
+          "conference": 2,
+          "college": "Temple",
+          "name": "Owls",
+          "full_name": "Temple Owls",
+          "abbreviation": "TEM"
+        }
+      },
+      {
+        "id": 9,
+        "first_name": "Mark",
+        "last_name": "Bradley",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 116,
+          "conference": 10,
+          "college": "Oklahoma",
+          "name": "Sooners",
+          "full_name": "Oklahoma Sooners",
+          "abbreviation": "OU"
+        }
+      },
+      {
+        "id": 10,
+        "first_name": "Terrance",
+        "last_name": "Highsmith",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 39,
+          "conference": 3,
+          "college": "Iowa State",
+          "name": "Cyclones",
+          "full_name": "Iowa State Cyclones",
+          "abbreviation": "ISU"
+        }
+      },
+      {
+        "id": 11,
+        "first_name": "John",
+        "last_name": "Torp",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 37,
+          "conference": 3,
+          "college": "Colorado",
+          "name": "Buffaloes",
+          "full_name": "Colorado Buffaloes",
+          "abbreviation": "COLO"
+        }
+      },
+      {
+        "id": 12,
+        "first_name": "P.J.",
+        "last_name": "Daniels",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 6,
+          "conference": 1,
+          "college": "Georgia Tech",
+          "name": "Yellow Jackets",
+          "full_name": "Georgia Tech Yellow Jackets",
+          "abbreviation": "GT"
+        }
+      },
+      {
+        "id": 13,
+        "first_name": "Jakari",
+        "last_name": "Wallace",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 54,
+          "conference": 4,
+          "college": "Minnesota",
+          "name": "Golden Gophers",
+          "full_name": "Minnesota Golden Gophers",
+          "abbreviation": "MINN"
+        }
+      },
+      {
+        "id": 14,
+        "first_name": "Tres",
+        "last_name": "Moses",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 61,
+          "conference": 4,
+          "college": "Rutgers",
+          "name": "Scarlet Knights",
+          "full_name": "Rutgers Scarlet Knights",
+          "abbreviation": "RUTG"
+        }
+      },
+      {
+        "id": 15,
+        "first_name": "Michael",
+        "last_name": "Baker",
+        "position": "Place kicker",
+        "position_abbreviation": "PK",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 83,
+          "conference": 7,
+          "college": "Buffalo",
+          "name": "Bulls",
+          "full_name": "Buffalo Bulls",
+          "abbreviation": "BUF"
+        }
+      },
+      {
+        "id": 16,
+        "first_name": "Richard",
+        "last_name": "Johnson",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 16,
+          "conference": 1,
+          "college": "Virginia Tech",
+          "name": "Hokies",
+          "full_name": "Virginia Tech Hokies",
+          "abbreviation": "VT"
+        }
+      },
+      {
+        "id": 17,
+        "first_name": "Anthony",
+        "last_name": "Thornton",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 112,
+          "conference": 10,
+          "college": "Kentucky",
+          "name": "Wildcats",
+          "full_name": "Kentucky Wildcats",
+          "abbreviation": "UK"
+        }
+      },
+      {
+        "id": 18,
+        "first_name": "Jovon",
+        "last_name": "Bouknight",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 104,
+          "conference": 8,
+          "college": "Wyoming",
+          "name": "Cowboys",
+          "full_name": "Wyoming Cowboys",
+          "abbreviation": "WYO"
+        }
+      },
+      {
+        "id": 19,
+        "first_name": "Terrell",
+        "last_name": "Williams",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 2,
+          "conference": 1,
+          "college": "California",
+          "name": "Golden Bears",
+          "full_name": "California Golden Bears",
+          "abbreviation": "CAL"
+        }
+      },
+      {
+        "id": 20,
+        "first_name": "Brandon",
+        "last_name": "Jones",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 60,
+          "conference": 4,
+          "college": "Purdue",
+          "name": "Boilermakers",
+          "full_name": "Purdue Boilermakers",
+          "abbreviation": "PUR"
+        }
+      },
+      {
+        "id": 21,
+        "first_name": "Marcus",
+        "last_name": "Furman",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 11,
+          "conference": 1,
+          "college": "Pittsburgh",
+          "name": "Panthers",
+          "full_name": "Pittsburgh Panthers",
+          "abbreviation": "PITT"
+        }
+      },
+      {
+        "id": 22,
+        "first_name": "Thomson",
+        "last_name": "Omboga",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 115,
+          "conference": 10,
+          "college": "Missouri",
+          "name": "Tigers",
+          "full_name": "Missouri Tigers",
+          "abbreviation": "MIZ"
+        }
+      },
+      {
+        "id": 23,
+        "first_name": "Matt",
+        "last_name": "Nordgren",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 121,
+          "conference": 10,
+          "college": "Texas",
+          "name": "Longhorns",
+          "full_name": "Texas Longhorns",
+          "abbreviation": "TEX"
+        }
+      },
+      {
+        "id": 24,
+        "first_name": "Charles",
+        "last_name": "Wynn",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 81,
+          "conference": 7,
+          "college": "Ball State",
+          "name": "Cardinals",
+          "full_name": "Ball State Cardinals",
+          "abbreviation": "BALL"
+        }
+      },
+      {
+        "id": 25,
+        "first_name": "Cadillac",
+        "last_name": "Williams",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 109,
+          "conference": 10,
+          "college": "Auburn",
+          "name": "Tigers",
+          "full_name": "Auburn Tigers",
+          "abbreviation": "AUB"
+        }
+      },
+      {
+        "id": 26,
+        "first_name": "Lamar",
+        "last_name": "Ferguson",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 101,
+          "conference": 8,
+          "college": "San José State",
+          "name": "Spartans",
+          "full_name": "San José State Spartans",
+          "abbreviation": "SJSU"
+        }
+      },
+      {
+        "id": 27,
+        "first_name": "Bryce",
+        "last_name": "Benekos",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 76,
+          "conference": 5,
+          "college": "UTEP",
+          "name": "Miners",
+          "full_name": "UTEP Miners",
+          "abbreviation": "UTEP"
+        }
+      },
+      {
+        "id": 28,
+        "first_name": "Pedro",
+        "last_name": "Holiday",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 72,
+          "conference": 5,
+          "college": "Middle Tennessee",
+          "name": "Blue Raiders",
+          "full_name": "Middle Tennessee Blue Raiders",
+          "abbreviation": "MTSU"
+        }
+      },
+      {
+        "id": 29,
+        "first_name": "Justin",
+        "last_name": "Roush",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 90,
+          "conference": 7,
+          "college": "Ohio",
+          "name": "Bobcats",
+          "full_name": "Ohio Bobcats",
+          "abbreviation": "OHIO"
+        }
+      },
+      {
+        "id": 30,
+        "first_name": "Adam",
+        "last_name": "Ernst",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 54,
+          "conference": 4,
+          "college": "Minnesota",
+          "name": "Golden Gophers",
+          "full_name": "Minnesota Golden Gophers",
+          "abbreviation": "MINN"
+        }
+      },
+      {
+        "id": 31,
+        "first_name": "Jerramy",
+        "last_name": "Scott",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 52,
+          "conference": 4,
+          "college": "Michigan State",
+          "name": "Spartans",
+          "full_name": "Michigan State Spartans",
+          "abbreviation": "MSU"
+        }
+      },
+      {
+        "id": 32,
+        "first_name": "Nate",
+        "last_name": "Morton",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 17,
+          "conference": 1,
+          "college": "Wake Forest",
+          "name": "Demon Deacons",
+          "full_name": "Wake Forest Demon Deacons",
+          "abbreviation": "WAKE"
+        }
+      },
+      {
+        "id": 33,
+        "first_name": "Steve",
+        "last_name": "Savoy",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 46,
+          "conference": 3,
+          "college": "Utah",
+          "name": "Utes",
+          "full_name": "Utah Utes",
+          "abbreviation": "UTAH"
+        }
+      },
+      {
+        "id": 34,
+        "first_name": "Jeff",
+        "last_name": "Carpenter",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 94,
+          "conference": 8,
+          "college": "Boise State",
+          "name": "Broncos",
+          "full_name": "Boise State Broncos",
+          "abbreviation": "BOIS"
+        }
+      },
+      {
+        "id": 35,
+        "first_name": "David",
+        "last_name": "Anderson",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 95,
+          "conference": 8,
+          "college": "Colorado State",
+          "name": "Rams",
+          "full_name": "Colorado State Rams",
+          "abbreviation": "CSU"
+        }
+      },
+      {
+        "id": 36,
+        "first_name": "Curtis",
+        "last_name": "Brown",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 34,
+          "conference": 3,
+          "college": "BYU",
+          "name": "Cougars",
+          "full_name": "BYU Cougars",
+          "abbreviation": "BYU"
+        }
+      },
+      {
+        "id": 37,
+        "first_name": "Derrick",
+        "last_name": "Bush",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 86,
+          "conference": 7,
+          "college": "Kent State",
+          "name": "Golden Flashes",
+          "full_name": "Kent State Golden Flashes",
+          "abbreviation": "KENT"
+        }
+      },
+      {
+        "id": 38,
+        "first_name": "Justin",
+        "last_name": "Miller",
+        "position": "Cornerback",
+        "position_abbreviation": "CB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 3,
+          "conference": 1,
+          "college": "Clemson",
+          "name": "Tigers",
+          "full_name": "Clemson Tigers",
+          "abbreviation": "CLEM"
+        }
+      },
+      {
+        "id": 39,
+        "first_name": "James",
+        "last_name": "Jones",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 101,
+          "conference": 8,
+          "college": "San José State",
+          "name": "Spartans",
+          "full_name": "San José State Spartans",
+          "abbreviation": "SJSU"
+        }
+      },
+      {
+        "id": 40,
+        "first_name": "Will",
+        "last_name": "Bland Jr.",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 20,
+          "conference": 2,
+          "college": "East Carolina",
+          "name": "Pirates",
+          "full_name": "East Carolina Pirates",
+          "abbreviation": "ECU"
+        }
+      },
+      {
+        "id": 41,
+        "first_name": "Kevin",
+        "last_name": "Roach",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 20,
+          "conference": 2,
+          "college": "East Carolina",
+          "name": "Pirates",
+          "full_name": "East Carolina Pirates",
+          "abbreviation": "ECU"
+        }
+      },
+      {
+        "id": 42,
+        "first_name": "Joe",
+        "last_name": "Merritt",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 136,
+          "conference": 11,
+          "college": "UL Monroe",
+          "name": "Warhawks",
+          "full_name": "UL Monroe Warhawks",
+          "abbreviation": "ULM"
+        }
+      },
+      {
+        "id": 43,
+        "first_name": "Kenny",
+        "last_name": "James",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 64,
+          "conference": 4,
+          "college": "Washington",
+          "name": "Huskies",
+          "full_name": "Washington Huskies",
+          "abbreviation": "WASH"
+        }
+      },
+      {
+        "id": 44,
+        "first_name": "Ross",
+        "last_name": "Pilkington",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 55,
+          "conference": 4,
+          "college": "Nebraska",
+          "name": "Cornhuskers",
+          "full_name": "Nebraska Cornhuskers",
+          "abbreviation": "NEB"
+        }
+      },
+      {
+        "id": 45,
+        "first_name": "Jeff",
+        "last_name": "Ballard",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 43,
+          "conference": 3,
+          "college": "TCU",
+          "name": "Horned Frogs",
+          "full_name": "TCU Horned Frogs",
+          "abbreviation": "TCU"
+        }
+      },
+      {
+        "id": 46,
+        "first_name": "Chris",
+        "last_name": "Jordan",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 106,
+          "conference": 9,
+          "college": "Washington State",
+          "name": "Cougars",
+          "full_name": "Washington State Cougars",
+          "abbreviation": "WSU"
+        }
+      },
+      {
+        "id": 47,
+        "first_name": "Chad",
+        "last_name": "Schroeder",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 120,
+          "conference": 10,
+          "college": "Texas A&M",
+          "name": "Aggies",
+          "full_name": "Texas A&M Aggies",
+          "abbreviation": "TA&M"
+        }
+      },
+      {
+        "id": 48,
+        "first_name": "Jacob",
+        "last_name": "Young",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 120,
+          "conference": 10,
+          "college": "Texas A&M",
+          "name": "Aggies",
+          "full_name": "Texas A&M Aggies",
+          "abbreviation": "TA&M"
+        }
+      },
+      {
+        "id": 49,
+        "first_name": "Carlton",
+        "last_name": "Jones",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 18,
+          "conference": 2,
+          "college": "Army",
+          "name": "Black Knights",
+          "full_name": "Army Black Knights",
+          "abbreviation": "ARMY"
+        }
+      },
+      {
+        "id": 50,
+        "first_name": "Rudy",
+        "last_name": "Burgess",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 32,
+          "conference": 3,
+          "college": "Arizona State",
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 51,
+        "first_name": "Colt",
+        "last_name": "Charles",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 105,
+          "conference": 9,
+          "college": "Oregon State",
+          "name": "Beavers",
+          "full_name": "Oregon State Beavers",
+          "abbreviation": "ORST"
+        }
+      },
+      {
+        "id": 52,
+        "first_name": "Maurice",
+        "last_name": "Jones-Drew",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 62,
+          "conference": 4,
+          "college": "UCLA",
+          "name": "Bruins",
+          "full_name": "UCLA Bruins",
+          "abbreviation": "UCLA"
+        }
+      },
+      {
+        "id": 53,
+        "first_name": "Reggie",
+        "last_name": "Bush",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 63,
+          "conference": 4,
+          "college": "USC",
+          "name": "Trojans",
+          "full_name": "USC Trojans",
+          "abbreviation": "USC"
+        }
+      },
+      {
+        "id": 54,
+        "first_name": "Desmond",
+        "last_name": "Reed",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 63,
+          "conference": 4,
+          "college": "USC",
+          "name": "Trojans",
+          "full_name": "USC Trojans",
+          "abbreviation": "USC"
+        }
+      },
+      {
+        "id": 55,
+        "first_name": "Sean",
+        "last_name": "Douglas",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 64,
+          "conference": 4,
+          "college": "Washington",
+          "name": "Huskies",
+          "full_name": "Washington Huskies",
+          "abbreviation": "WASH"
+        }
+      },
+      {
+        "id": 56,
+        "first_name": "Bernard",
+        "last_name": "Jackson",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 37,
+          "conference": 3,
+          "college": "Colorado",
+          "name": "Buffaloes",
+          "full_name": "Colorado Buffaloes",
+          "abbreviation": "COLO"
+        }
+      },
+      {
+        "id": 57,
+        "first_name": "Brian",
+        "last_name": "White",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 37,
+          "conference": 3,
+          "college": "Colorado",
+          "name": "Buffaloes",
+          "full_name": "Colorado Buffaloes",
+          "abbreviation": "COLO"
+        }
+      },
+      {
+        "id": 58,
+        "first_name": "Damien",
+        "last_name": "Nash",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 115,
+          "conference": 10,
+          "college": "Missouri",
+          "name": "Tigers",
+          "full_name": "Missouri Tigers",
+          "abbreviation": "MIZ"
+        }
+      },
+      {
+        "id": 59,
+        "first_name": "Deon",
+        "last_name": "Adams",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 4,
+          "conference": 1,
+          "college": "Duke",
+          "name": "Blue Devils",
+          "full_name": "Duke Blue Devils",
+          "abbreviation": "DUKE"
+        }
+      },
+      {
+        "id": 60,
+        "first_name": "Ryan",
+        "last_name": "Mitch",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 51,
+          "conference": 4,
+          "college": "Maryland",
+          "name": "Terrapins",
+          "full_name": "Maryland Terrapins",
+          "abbreviation": "MD"
+        }
+      },
+      {
+        "id": 61,
+        "first_name": "Emmanuel",
+        "last_name": "Byers",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 15,
+          "conference": 1,
+          "college": "Virginia",
+          "name": "Cavaliers",
+          "full_name": "Virginia Cavaliers",
+          "abbreviation": "UVA"
+        }
+      },
+      {
+        "id": 62,
+        "first_name": "Casey",
+        "last_name": "Gillin",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 81,
+          "conference": 7,
+          "college": "Ball State",
+          "name": "Cardinals",
+          "full_name": "Ball State Cardinals",
+          "abbreviation": "BALL"
+        }
+      },
+      {
+        "id": 63,
+        "first_name": "Jeremy",
+        "last_name": "Justice",
+        "position": "Tight End",
+        "position_abbreviation": "TE",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 100,
+          "conference": 8,
+          "college": "San Diego State",
+          "name": "Aztecs",
+          "full_name": "San Diego State Aztecs",
+          "abbreviation": "SDSU"
+        }
+      },
+      {
+        "id": 64,
+        "first_name": "Mark",
+        "last_name": "Onibokun",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 94,
+          "conference": 8,
+          "college": "Boise State",
+          "name": "Broncos",
+          "full_name": "Boise State Broncos",
+          "abbreviation": "BOIS"
+        }
+      },
+      {
+        "id": 65,
+        "first_name": "Casey",
+        "last_name": "Hansen",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 95,
+          "conference": 8,
+          "college": "Colorado State",
+          "name": "Rams",
+          "full_name": "Colorado State Rams",
+          "abbreviation": "CSU"
+        }
+      },
+      {
+        "id": 66,
+        "first_name": "Tim",
+        "last_name": "Brown",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 27,
+          "conference": 2,
+          "college": "Temple",
+          "name": "Owls",
+          "full_name": "Temple Owls",
+          "abbreviation": "TEM"
+        }
+      },
+      {
+        "id": 67,
+        "first_name": "Fano",
+        "last_name": "Tagovailoa",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 46,
+          "conference": 3,
+          "college": "Utah",
+          "name": "Utes",
+          "full_name": "Utah Utes",
+          "abbreviation": "UTAH"
+        }
+      },
+      {
+        "id": 68,
+        "first_name": "Christan",
+        "last_name": "Populis",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 140,
+          "conference": 12,
+          "college": "Idaho",
+          "name": "Vandals",
+          "full_name": "Idaho Vandals",
+          "abbreviation": "IDHO"
+        }
+      },
+      {
+        "id": 69,
+        "first_name": "Brett",
+        "last_name": "Kern",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 91,
+          "conference": 7,
+          "college": "Toledo",
+          "name": "Rockets",
+          "full_name": "Toledo Rockets",
+          "abbreviation": "TOL"
+        }
+      },
+      {
+        "id": 70,
+        "first_name": "Kenneth",
+        "last_name": "Buckley",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 74,
+          "conference": 5,
+          "college": "New Mexico State",
+          "name": "Aggies",
+          "full_name": "New Mexico State Aggies",
+          "abbreviation": "NMSU"
+        }
+      },
+      {
+        "id": 71,
+        "first_name": "Damian",
+        "last_name": "Sims",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 50,
+          "conference": 4,
+          "college": "Iowa",
+          "name": "Hawkeyes",
+          "full_name": "Iowa Hawkeyes",
+          "abbreviation": "IOWA"
+        }
+      },
+      {
+        "id": 72,
+        "first_name": "Dave",
+        "last_name": "Brytus",
+        "position": "Punter",
+        "position_abbreviation": "P",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 60,
+          "conference": 4,
+          "college": "Purdue",
+          "name": "Boilermakers",
+          "full_name": "Purdue Boilermakers",
+          "abbreviation": "PUR"
+        }
+      },
+      {
+        "id": 73,
+        "first_name": "Andre",
+        "last_name": "Hall",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 26,
+          "conference": 2,
+          "college": "South Florida",
+          "name": "Bulls",
+          "full_name": "South Florida Bulls",
+          "abbreviation": "USF"
+        }
+      },
+      {
+        "id": 74,
+        "first_name": "Ramonce",
+        "last_name": "Taylor",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 121,
+          "conference": 10,
+          "college": "Texas",
+          "name": "Longhorns",
+          "full_name": "Texas Longhorns",
+          "abbreviation": "TEX"
+        }
+      },
+      {
+        "id": 75,
+        "first_name": "Chris",
+        "last_name": "Johnson",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 20,
+          "conference": 2,
+          "college": "East Carolina",
+          "name": "Pirates",
+          "full_name": "East Carolina Pirates",
+          "abbreviation": "ECU"
+        }
+      },
+      {
+        "id": 76,
+        "first_name": "Marshawn",
+        "last_name": "Lynch",
+        "position": "Running Back",
+        "position_abbreviation": "RB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 2,
+          "conference": 1,
+          "college": "California",
+          "name": "Golden Bears",
+          "full_name": "California Golden Bears",
+          "abbreviation": "CAL"
+        }
+      },
+      {
+        "id": 77,
+        "first_name": "Duan",
+        "last_name": "Bracey",
+        "position": "Cornerback",
+        "position_abbreviation": "CB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 85,
+          "conference": 7,
+          "college": "Eastern Michigan",
+          "name": "Eagles",
+          "full_name": "Eastern Michigan Eagles",
+          "abbreviation": "EMU"
+        }
+      },
+      {
+        "id": 78,
+        "first_name": "Marcus",
+        "last_name": "Perez",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 89,
+          "conference": 7,
+          "college": "Northern Illinois",
+          "name": "Huskies",
+          "full_name": "Northern Illinois Huskies",
+          "abbreviation": "NIU"
+        }
+      },
+      {
+        "id": 79,
+        "first_name": "CJ",
+        "last_name": "Fayton",
+        "position": "Unknown",
+        "position_abbreviation": "-",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 119,
+          "conference": 10,
+          "college": "Tennessee",
+          "name": "Volunteers",
+          "full_name": "Tennessee Volunteers",
+          "abbreviation": "TENN"
+        }
+      },
+      {
+        "id": 80,
+        "first_name": "Tommy",
+        "last_name": "Grady",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 116,
+          "conference": 10,
+          "college": "Oklahoma",
+          "name": "Sooners",
+          "full_name": "Oklahoma Sooners",
+          "abbreviation": "OU"
+        }
+      },
+      {
+        "id": 81,
+        "first_name": "Christian",
+        "last_name": "Olsen",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 15,
+          "conference": 1,
+          "college": "Virginia",
+          "name": "Cavaliers",
+          "full_name": "Virginia Cavaliers",
+          "abbreviation": "UVA"
+        }
+      },
+      {
+        "id": 82,
+        "first_name": "Stefan",
+        "last_name": "LeFors",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 7,
+          "conference": 1,
+          "college": "Louisville",
+          "name": "Cardinals",
+          "full_name": "Louisville Cardinals",
+          "abbreviation": "LOU"
+        }
+      },
+      {
+        "id": 83,
+        "first_name": "Sean",
+        "last_name": "Glennon",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 16,
+          "conference": 1,
+          "college": "Virginia Tech",
+          "name": "Hokies",
+          "full_name": "Virginia Tech Hokies",
+          "abbreviation": "VT"
+        }
+      },
+      {
+        "id": 84,
+        "first_name": "Matt",
+        "last_name": "Cassel",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 63,
+          "conference": 4,
+          "college": "USC",
+          "name": "Trojans",
+          "full_name": "USC Trojans",
+          "abbreviation": "USC"
+        }
+      },
+      {
+        "id": 85,
+        "first_name": "Gavin",
+        "last_name": "Dickey",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 110,
+          "conference": 10,
+          "college": "Florida",
+          "name": "Gators",
+          "full_name": "Florida Gators",
+          "abbreviation": "FLA"
+        }
+      },
+      {
+        "id": 86,
+        "first_name": "Clint",
+        "last_name": "Marks",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 72,
+          "conference": 5,
+          "college": "Middle Tennessee",
+          "name": "Blue Raiders",
+          "full_name": "Middle Tennessee Blue Raiders",
+          "abbreviation": "MTSU"
+        }
+      },
+      {
+        "id": 87,
+        "first_name": "Bruce",
+        "last_name": "Gradkowski",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 91,
+          "conference": 7,
+          "college": "Toledo",
+          "name": "Rockets",
+          "full_name": "Toledo Rockets",
+          "abbreviation": "TOL"
+        }
+      },
+      {
+        "id": 88,
+        "first_name": "Jason",
+        "last_name": "Campbell",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 109,
+          "conference": 10,
+          "college": "Auburn",
+          "name": "Tigers",
+          "full_name": "Auburn Tigers",
+          "abbreviation": "AUB"
+        }
+      },
+      {
+        "id": 89,
+        "first_name": "Josh",
+        "last_name": "Harris",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 72,
+          "conference": 5,
+          "college": "Middle Tennessee",
+          "name": "Blue Raiders",
+          "full_name": "Middle Tennessee Blue Raiders",
+          "abbreviation": "MTSU"
+        }
+      },
+      {
+        "id": 90,
+        "first_name": "Chris",
+        "last_name": "Moore",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 83,
+          "conference": 7,
+          "college": "Buffalo",
+          "name": "Bulls",
+          "full_name": "Buffalo Bulls",
+          "abbreviation": "BUF"
+        }
+      },
+      {
+        "id": 91,
+        "first_name": "Alex",
+        "last_name": "Smith",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 46,
+          "conference": 3,
+          "college": "Utah",
+          "name": "Utes",
+          "full_name": "Utah Utes",
+          "abbreviation": "UTAH"
+        }
+      },
+      {
+        "id": 92,
+        "first_name": "Brian",
+        "last_name": "Brohm",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 7,
+          "conference": 1,
+          "college": "Louisville",
+          "name": "Cardinals",
+          "full_name": "Louisville Cardinals",
+          "abbreviation": "LOU"
+        }
+      },
+      {
+        "id": 93,
+        "first_name": "Buck",
+        "last_name": "Pierce",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 74,
+          "conference": 5,
+          "college": "New Mexico State",
+          "name": "Aggies",
+          "full_name": "New Mexico State Aggies",
+          "abbreviation": "NMSU"
+        }
+      },
+      {
+        "id": 94,
+        "first_name": "Omar",
+        "last_name": "Jacobs",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 82,
+          "conference": 7,
+          "college": "Bowling Green",
+          "name": "Falcons",
+          "full_name": "Bowling Green Falcons",
+          "abbreviation": "BGSU"
+        }
+      },
+      {
+        "id": 95,
+        "first_name": "Reggie",
+        "last_name": "Robertson",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 2,
+          "conference": 1,
+          "college": "California",
+          "name": "Golden Bears",
+          "full_name": "California Golden Bears",
+          "abbreviation": "CAL"
+        }
+      },
+      {
+        "id": 96,
+        "first_name": "Pat",
+        "last_name": "Dillingham",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 78,
+          "conference": 6,
+          "college": "Notre Dame",
+          "name": "Fighting Irish",
+          "full_name": "Notre Dame Fighting Irish",
+          "abbreviation": "ND"
+        }
+      },
+      {
+        "id": 97,
+        "first_name": "Aaron",
+        "last_name": "Alexander",
+        "position": "Wide Receiver",
+        "position_abbreviation": "WR",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 52,
+          "conference": 4,
+          "college": "Michigan State",
+          "name": "Spartans",
+          "full_name": "Michigan State Spartans",
+          "abbreviation": "MSU"
+        }
+      },
+      {
+        "id": 98,
+        "first_name": "Andy",
+        "last_name": "Heiser",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 98,
+          "conference": 8,
+          "college": "Nevada",
+          "name": "Wolf Pack",
+          "full_name": "Nevada Wolf Pack",
+          "abbreviation": "NEV"
+        }
+      },
+      {
+        "id": 99,
+        "first_name": "Brodie",
+        "last_name": "Croyle",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 107,
+          "conference": 10,
+          "college": "Alabama",
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 100,
+        "first_name": "Robbie",
+        "last_name": "Haas",
+        "position": "Quarterback",
+        "position_abbreviation": "QB",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 92,
+          "conference": 7,
+          "college": "Western Michigan",
+          "name": "Broncos",
+          "full_name": "Western Michigan Broncos",
+          "abbreviation": "WMU"
+        }
+      }
+    ],
+    "meta": {
+      "next_cursor": 100,
+      "per_page": 100
+    }
+  }
+}

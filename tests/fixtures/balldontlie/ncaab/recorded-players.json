@@ -1,0 +1,1716 @@
+{
+  "recording": {
+    "endpoint": "/ncaab/v1/players",
+    "query": "per_page=100",
+    "recordedOn": "2026-12-22",
+    "covers": "the first page of players, as the active players list sends each"
+  },
+  "response": {
+    "data": [
+      {
+        "id": 1,
+        "first_name": "Shane",
+        "last_name": "Lungwitz",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 750,
+          "conference_id": null,
+          "name": "Crusaders",
+          "full_name": "Crusaders",
+          "college": null,
+          "abbreviation": "DALLAS"
+        }
+      },
+      {
+        "id": 2,
+        "first_name": "Dennis",
+        "last_name": "Stanton",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 734,
+          "conference_id": null,
+          "name": "Bears",
+          "full_name": "Bears",
+          "college": null,
+          "abbreviation": "URS"
+        }
+      },
+      {
+        "id": 3,
+        "first_name": "Imbert",
+        "last_name": "Prosper",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 680,
+          "conference_id": null,
+          "name": "Golden Tigers",
+          "full_name": "Golden Tigers",
+          "college": null,
+          "abbreviation": "TUS"
+        }
+      },
+      {
+        "id": 4,
+        "first_name": "Rico",
+        "last_name": "Payne",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 749,
+          "conference_id": null,
+          "name": "Pilots",
+          "full_name": "Pilots",
+          "college": null,
+          "abbreviation": "LSUSHRVPT"
+        }
+      },
+      {
+        "id": 5,
+        "first_name": "Jarel",
+        "last_name": "Hall",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 399,
+          "conference_id": null,
+          "name": "Mountaineers",
+          "full_name": "Schreiner Mountaineers",
+          "college": "Schreiner",
+          "abbreviation": "SCHRE"
+        }
+      },
+      {
+        "id": 6,
+        "first_name": "Justin",
+        "last_name": "Graham",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 463,
+          "conference_id": null,
+          "name": "Knights",
+          "full_name": "St. Andrews Knights",
+          "college": "St. Andrews",
+          "abbreviation": "ST. A"
+        }
+      },
+      {
+        "id": 7,
+        "first_name": "Kenneth",
+        "last_name": "Barrett",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 832,
+          "conference_id": null,
+          "name": "PANHANDLE ST",
+          "full_name": "PANHANDLE ST",
+          "college": null,
+          "abbreviation": "PAN"
+        }
+      },
+      {
+        "id": 8,
+        "first_name": "Keydren",
+        "last_name": "(Keekee) Clark",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 197,
+          "conference_id": 16,
+          "name": "Peacocks",
+          "full_name": "Saint Peter's Peacocks",
+          "college": "Saint Peter's",
+          "abbreviation": "SPU"
+        }
+      },
+      {
+        "id": 9,
+        "first_name": "Lamar",
+        "last_name": "Abbott",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 655,
+          "conference_id": null,
+          "name": "Seawolves",
+          "full_name": "Sonoma State Seawolves",
+          "college": "Sonoma State",
+          "abbreviation": "SON"
+        }
+      },
+      {
+        "id": 10,
+        "first_name": "Joe",
+        "last_name": "Hoover",
+        "position": "Guard/Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 519,
+          "conference_id": null,
+          "name": "Knights",
+          "full_name": "Warner Pacific Knights",
+          "college": "Warner Pacific",
+          "abbreviation": "WARNE"
+        }
+      },
+      {
+        "id": 11,
+        "first_name": "Derek",
+        "last_name": "Flegal",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 743,
+          "conference_id": null,
+          "name": "Bulldogs",
+          "full_name": "Bulldogs",
+          "college": null,
+          "abbreviation": "RED"
+        }
+      },
+      {
+        "id": 12,
+        "first_name": "David",
+        "last_name": "Baxter",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 347,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 13,
+        "first_name": "Kyle",
+        "last_name": "Jakobe",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 834,
+          "conference_id": null,
+          "name": "Bullets",
+          "full_name": "Bullets",
+          "college": null,
+          "abbreviation": "GETTY"
+        }
+      },
+      {
+        "id": 14,
+        "first_name": "Jason",
+        "last_name": "Buell",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 516,
+          "conference_id": null,
+          "name": "Bulldogs",
+          "full_name": "Montana-Western Bulldogs",
+          "college": "Montana-Western",
+          "abbreviation": "MTW"
+        }
+      },
+      {
+        "id": 15,
+        "first_name": "Dylan",
+        "last_name": "Dudley",
+        "position": "G",
+        "height": null,
+        "weight": null,
+        "jersey_number": "3",
+        "team": {
+          "id": 755,
+          "conference_id": null,
+          "name": "Blueboys",
+          "full_name": "Blueboys",
+          "college": null,
+          "abbreviation": "ILLCOLL"
+        }
+      },
+      {
+        "id": 16,
+        "first_name": "Billy",
+        "last_name": "Shivers",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 743,
+          "conference_id": null,
+          "name": "Bulldogs",
+          "full_name": "Bulldogs",
+          "college": null,
+          "abbreviation": "RED"
+        }
+      },
+      {
+        "id": 17,
+        "first_name": "Ben",
+        "last_name": "Easley",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 768,
+          "conference_id": null,
+          "name": "Cavaliers",
+          "full_name": "Cavaliers",
+          "college": null,
+          "abbreviation": "CABRI"
+        }
+      },
+      {
+        "id": 18,
+        "first_name": "Kevin",
+        "last_name": "Martin",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 310,
+          "conference_id": 26,
+          "name": "Catamounts",
+          "full_name": "Western Carolina Catamounts",
+          "college": "Western Carolina",
+          "abbreviation": "WCU"
+        }
+      },
+      {
+        "id": 19,
+        "first_name": "Jerry",
+        "last_name": "Shorter",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 650,
+          "conference_id": null,
+          "name": "Rams",
+          "full_name": "Huston-Tillotson Rams",
+          "college": "Huston-Tillotson",
+          "abbreviation": "HUSTONTIL"
+        }
+      },
+      {
+        "id": 20,
+        "first_name": "David",
+        "last_name": "Hawkins",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 47,
+          "conference_id": 4,
+          "name": "Owls",
+          "full_name": "Temple Owls",
+          "college": "Temple",
+          "abbreviation": "TEM"
+        }
+      },
+      {
+        "id": 21,
+        "first_name": "Sylvester",
+        "last_name": "Simple",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 563,
+          "conference_id": null,
+          "name": "Wildcats",
+          "full_name": "Wiley Wildcats",
+          "college": "Wiley",
+          "abbreviation": "WILEY"
+        }
+      },
+      {
+        "id": 22,
+        "first_name": "Taylor",
+        "last_name": "Coppenrath",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 39,
+          "conference_id": 3,
+          "name": "Catamounts",
+          "full_name": "Vermont Catamounts",
+          "college": "Vermont",
+          "abbreviation": "UVM"
+        }
+      },
+      {
+        "id": 23,
+        "first_name": "Luis",
+        "last_name": "Alberto Flores",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 189,
+          "conference_id": 16,
+          "name": "Jaspers",
+          "full_name": "Manhattan Jaspers",
+          "college": "Manhattan",
+          "abbreviation": "MAN"
+        }
+      },
+      {
+        "id": 24,
+        "first_name": "John",
+        "last_name": "Randolph",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 809,
+          "conference_id": null,
+          "name": "Saints",
+          "full_name": "Saints",
+          "college": null,
+          "abbreviation": "FLAGL"
+        }
+      },
+      {
+        "id": 25,
+        "first_name": "Brian",
+        "last_name": "Jamros",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 783,
+          "conference_id": null,
+          "name": "Golden Bears",
+          "full_name": "Golden Bears",
+          "college": null,
+          "abbreviation": "CONCSTP"
+        }
+      },
+      {
+        "id": 26,
+        "first_name": "Bartas",
+        "last_name": "Samaitis",
+        "position": "Center",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 544,
+          "conference_id": null,
+          "name": "Bengals",
+          "full_name": "Maine-Fort Kent Bengals",
+          "college": "Maine-Fort Kent",
+          "abbreviation": "MEFK"
+        }
+      },
+      {
+        "id": 27,
+        "first_name": "Pete",
+        "last_name": "Manos Jr.",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 839,
+          "conference_id": null,
+          "name": "Hornets",
+          "full_name": "Hornets",
+          "college": null,
+          "abbreviation": "LYNCHBURG"
+        }
+      },
+      {
+        "id": 28,
+        "first_name": "Michael",
+        "last_name": "Watson",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 325,
+          "conference_id": 28,
+          "name": "Roos",
+          "full_name": "Kansas City Roos",
+          "college": "Kansas City",
+          "abbreviation": "KC"
+        }
+      },
+      {
+        "id": 29,
+        "first_name": "Mike",
+        "last_name": "Helms",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 173,
+          "conference_id": 14,
+          "name": "Golden Grizzlies",
+          "full_name": "Oakland Golden Grizzlies",
+          "college": "Oakland",
+          "abbreviation": "OAK"
+        }
+      },
+      {
+        "id": 30,
+        "first_name": "Odell",
+        "last_name": "Bradley",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 170,
+          "conference_id": 14,
+          "name": "Jaguars",
+          "full_name": "IU Indianapolis Jaguars",
+          "college": "IU Indianapolis",
+          "abbreviation": "IUIN"
+        }
+      },
+      {
+        "id": 31,
+        "first_name": "Derrick",
+        "last_name": "Rogers",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 749,
+          "conference_id": null,
+          "name": "Pilots",
+          "full_name": "Pilots",
+          "college": null,
+          "abbreviation": "LSUSHRVPT"
+        }
+      },
+      {
+        "id": 32,
+        "first_name": "Bayi",
+        "last_name": "Handy",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 572,
+          "conference_id": null,
+          "name": "Clippers",
+          "full_name": "Maine-Machias Clippers",
+          "college": "Maine-Machias",
+          "abbreviation": "MM"
+        }
+      },
+      {
+        "id": 33,
+        "first_name": "Sean",
+        "last_name": "Shields",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 595,
+          "conference_id": null,
+          "name": "Wildcats",
+          "full_name": "Louisiana Christian Wildcats",
+          "college": "Louisiana Christian",
+          "abbreviation": "LACOLLEGE"
+        }
+      },
+      {
+        "id": 34,
+        "first_name": "Cory",
+        "last_name": "Cummens",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 840,
+          "conference_id": null,
+          "name": "Hawks",
+          "full_name": "Hawks",
+          "college": null,
+          "abbreviation": "QUI"
+        }
+      },
+      {
+        "id": 35,
+        "first_name": "Clifford",
+        "last_name": "Smith",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 759,
+          "conference_id": null,
+          "name": "Buccaneers",
+          "full_name": "Buccaneers",
+          "college": null,
+          "abbreviation": "BARRY"
+        }
+      },
+      {
+        "id": 36,
+        "first_name": "Jonathan",
+        "last_name": "Pribble",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 760,
+          "conference_id": null,
+          "name": "Warriors",
+          "full_name": "Warriors",
+          "college": null,
+          "abbreviation": "LYC"
+        }
+      },
+      {
+        "id": 37,
+        "first_name": "Robert",
+        "last_name": "Day",
+        "position": "Guard/Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 601,
+          "conference_id": null,
+          "name": "Wolves",
+          "full_name": "Western Oregon Wolves",
+          "college": "Western Oregon",
+          "abbreviation": "WORE"
+        }
+      },
+      {
+        "id": 38,
+        "first_name": "Roland",
+        "last_name": "Brown",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 764,
+          "conference_id": null,
+          "name": "Hawks",
+          "full_name": "Hawks",
+          "college": null,
+          "abbreviation": "CHOWA"
+        }
+      },
+      {
+        "id": 39,
+        "first_name": "Bryan",
+        "last_name": "Sherlock",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 844,
+          "conference_id": null,
+          "name": "Cyclones",
+          "full_name": "Cyclones",
+          "college": null,
+          "abbreviation": "CENTENJ"
+        }
+      },
+      {
+        "id": 40,
+        "first_name": "Devin",
+        "last_name": "Faulkner",
+        "position": "F",
+        "height": "6' 5\"",
+        "weight": null,
+        "jersey_number": "6",
+        "team": {
+          "id": 384,
+          "conference_id": null,
+          "name": "Ambassadors",
+          "full_name": "Oakwood Ambassadors",
+          "college": "Oakwood",
+          "abbreviation": "OAKWO"
+        }
+      },
+      {
+        "id": 41,
+        "first_name": "Alfredo",
+        "last_name": "Ott",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 484,
+          "conference_id": null,
+          "name": "Blue Devils",
+          "full_name": "Dillard Blue Devils",
+          "college": "Dillard",
+          "abbreviation": "DIL"
+        }
+      },
+      {
+        "id": 42,
+        "first_name": "Michael",
+        "last_name": "Crotty",
+        "position": "G",
+        "height": null,
+        "weight": null,
+        "jersey_number": "4",
+        "team": {
+          "id": 753,
+          "conference_id": null,
+          "name": "Ephs",
+          "full_name": "Ephs",
+          "college": null,
+          "abbreviation": "WIL"
+        }
+      },
+      {
+        "id": 43,
+        "first_name": "Ike",
+        "last_name": "Diogu",
+        "position": "Forward/Center",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 44,
+        "first_name": "Derrick",
+        "last_name": "Tarver",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 45,
+        "first_name": "Bryant",
+        "last_name": "Matthews",
+        "position": "Guard/Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 17,
+          "conference_id": 1,
+          "name": "Hokies",
+          "full_name": "Virginia Tech Hokies",
+          "college": "Virginia Tech",
+          "abbreviation": "VT"
+        }
+      },
+      {
+        "id": 46,
+        "first_name": "Scott",
+        "last_name": "Sumner",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 595,
+          "conference_id": null,
+          "name": "Wildcats",
+          "full_name": "Louisiana Christian Wildcats",
+          "college": "Louisiana Christian",
+          "abbreviation": "LACOLLEGE"
+        }
+      },
+      {
+        "id": 47,
+        "first_name": "Scott",
+        "last_name": "Meier",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 846,
+          "conference_id": null,
+          "name": "Rams",
+          "full_name": "Rams",
+          "college": null,
+          "abbreviation": "SUFFOLK"
+        }
+      },
+      {
+        "id": 48,
+        "first_name": "Tyree",
+        "last_name": "Jones",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 409,
+          "conference_id": null,
+          "name": "Mountaineers",
+          "full_name": "Eastern Oregon Mountaineers",
+          "college": "Eastern Oregon",
+          "abbreviation": "EOR"
+        }
+      },
+      {
+        "id": 49,
+        "first_name": "Farid",
+        "last_name": "Johnson",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 847,
+          "conference_id": null,
+          "name": "Valiants",
+          "full_name": "Valiants",
+          "college": null,
+          "abbreviation": "MANHA"
+        }
+      },
+      {
+        "id": 50,
+        "first_name": "Sam",
+        "last_name": "Porter",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 770,
+          "conference_id": null,
+          "name": "Monarchs",
+          "full_name": "Monarchs",
+          "college": null,
+          "abbreviation": "MTH"
+        }
+      },
+      {
+        "id": 51,
+        "first_name": "Nick",
+        "last_name": "Perez",
+        "position": "Not Available",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 759,
+          "conference_id": null,
+          "name": "Buccaneers",
+          "full_name": "Buccaneers",
+          "college": null,
+          "abbreviation": "BARRY"
+        }
+      },
+      {
+        "id": 52,
+        "first_name": "Andrew",
+        "last_name": "Wisniewski",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 369,
+          "conference_id": 28,
+          "name": "Gentlemen",
+          "full_name": "Centenary (LA) Gentlemen",
+          "college": "Centenary (LA)",
+          "abbreviation": "CENTELA"
+        }
+      },
+      {
+        "id": 53,
+        "first_name": "Ricky",
+        "last_name": "Minard",
+        "position": "Guard/Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 256,
+          "conference_id": 22,
+          "name": "Eagles",
+          "full_name": "Morehead State Eagles",
+          "college": "Morehead State",
+          "abbreviation": "MORE"
+        }
+      },
+      {
+        "id": 54,
+        "first_name": "Kris",
+        "last_name": "Humphries",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 119,
+          "conference_id": 10,
+          "name": "Golden Gophers",
+          "full_name": "Minnesota Golden Gophers",
+          "college": "Minnesota",
+          "abbreviation": "MINN"
+        }
+      },
+      {
+        "id": 55,
+        "first_name": "Shawn",
+        "last_name": "Opunui",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 758,
+          "conference_id": null,
+          "name": "Seasiders",
+          "full_name": "Seasiders",
+          "college": null,
+          "abbreviation": "BYUHI"
+        }
+      },
+      {
+        "id": 56,
+        "first_name": "Luke",
+        "last_name": "Jackson",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 123,
+          "conference_id": 10,
+          "name": "Ducks",
+          "full_name": "Oregon Ducks",
+          "college": "Oregon",
+          "abbreviation": "ORE"
+        }
+      },
+      {
+        "id": 57,
+        "first_name": "Tommy",
+        "last_name": "Stolhandske",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 419,
+          "conference_id": null,
+          "name": "Bulldogs",
+          "full_name": "Texas Lutheran Bulldogs",
+          "college": "Texas Lutheran",
+          "abbreviation": "TL"
+        }
+      },
+      {
+        "id": 58,
+        "first_name": "Mike",
+        "last_name": "Morrell",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 396,
+          "conference_id": null,
+          "name": "Buffaloes",
+          "full_name": "Milligan Buffaloes",
+          "college": "Milligan",
+          "abbreviation": "MILLI"
+        }
+      },
+      {
+        "id": 59,
+        "first_name": "Jonathan",
+        "last_name": "Webb",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 579,
+          "conference_id": null,
+          "name": "Shoremen",
+          "full_name": "Washington College (MD) Shoremen",
+          "college": "Washington College (MD)",
+          "abbreviation": "WCMD"
+        }
+      },
+      {
+        "id": 60,
+        "first_name": "Wayne",
+        "last_name": "Moody",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 780,
+          "conference_id": null,
+          "name": "Buccaneers",
+          "full_name": "Buccaneers",
+          "college": null,
+          "abbreviation": "CHRIS"
+        }
+      },
+      {
+        "id": 61,
+        "first_name": "Ian",
+        "last_name": "Sumers",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 626,
+          "conference_id": null,
+          "name": "Eagles",
+          "full_name": "Mary Washington Eagles",
+          "college": "Mary Washington",
+          "abbreviation": "MARY "
+        }
+      },
+      {
+        "id": 62,
+        "first_name": "Russell",
+        "last_name": "Scott",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 730,
+          "conference_id": null,
+          "name": "Mighty Oaks",
+          "full_name": "Mighty Oaks",
+          "college": null,
+          "abbreviation": "OAKCTY"
+        }
+      },
+      {
+        "id": 63,
+        "first_name": "Ben",
+        "last_name": "Touchberry",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 762,
+          "conference_id": null,
+          "name": "Saints",
+          "full_name": "Saints",
+          "college": null,
+          "abbreviation": "LIMESTONE"
+        }
+      },
+      {
+        "id": 64,
+        "first_name": "Matthew",
+        "last_name": "Stackhouse",
+        "position": "Center",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 760,
+          "conference_id": null,
+          "name": "Warriors",
+          "full_name": "Warriors",
+          "college": null,
+          "abbreviation": "LYC"
+        }
+      },
+      {
+        "id": 65,
+        "first_name": "Rommel",
+        "last_name": "Marentez",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 137,
+          "conference_id": 11,
+          "name": "Aggies",
+          "full_name": "UC Davis Aggies",
+          "college": "UC Davis",
+          "abbreviation": "UCD"
+        }
+      },
+      {
+        "id": 66,
+        "first_name": "Reuben",
+        "last_name": "Slock",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 773,
+          "conference_id": null,
+          "name": "Blue Jays",
+          "full_name": "Blue Jays",
+          "college": null,
+          "abbreviation": "ELM"
+        }
+      },
+      {
+        "id": 67,
+        "first_name": "Daniel",
+        "last_name": "McGraner",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 427,
+          "conference_id": null,
+          "name": "Yellow Jackets",
+          "full_name": "LeTourneau Yellow Jackets",
+          "college": "LeTourneau",
+          "abbreviation": "LTRN"
+        }
+      },
+      {
+        "id": 68,
+        "first_name": "Sean",
+        "last_name": "Kelly",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 601,
+          "conference_id": null,
+          "name": "Wolves",
+          "full_name": "Western Oregon Wolves",
+          "college": "Western Oregon",
+          "abbreviation": "WORE"
+        }
+      },
+      {
+        "id": 69,
+        "first_name": "Deyvehn",
+        "last_name": "East",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 854,
+          "conference_id": null,
+          "name": "Jumbos",
+          "full_name": "Jumbos",
+          "college": null,
+          "abbreviation": "TUF"
+        }
+      },
+      {
+        "id": 70,
+        "first_name": "Chuck",
+        "last_name": "Abba",
+        "position": "G",
+        "height": null,
+        "weight": null,
+        "jersey_number": "15",
+        "team": {
+          "id": 753,
+          "conference_id": null,
+          "name": "Ephs",
+          "full_name": "Ephs",
+          "college": null,
+          "abbreviation": "WIL"
+        }
+      },
+      {
+        "id": 71,
+        "first_name": "Josh",
+        "last_name": "Harner",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 855,
+          "conference_id": null,
+          "name": "Golden Knights",
+          "full_name": "Golden Knights",
+          "college": null,
+          "abbreviation": "CLAR"
+        }
+      },
+      {
+        "id": 72,
+        "first_name": "Eddie",
+        "last_name": "Rowe Jr.",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 756,
+          "conference_id": null,
+          "name": "Mustangs",
+          "full_name": "Mustangs",
+          "college": null,
+          "abbreviation": "MID"
+        }
+      },
+      {
+        "id": 73,
+        "first_name": "Dylan",
+        "last_name": "Page",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 171,
+          "conference_id": 14,
+          "name": "Panthers",
+          "full_name": "Milwaukee Panthers",
+          "college": "Milwaukee",
+          "abbreviation": "MILW"
+        }
+      },
+      {
+        "id": 74,
+        "first_name": "J.J.",
+        "last_name": "Barea",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 150,
+          "conference_id": 12,
+          "name": "Huskies",
+          "full_name": "Northeastern Huskies",
+          "college": "Northeastern",
+          "abbreviation": "NE"
+        }
+      },
+      {
+        "id": 75,
+        "first_name": "Ken",
+        "last_name": "Tutt",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 329,
+          "conference_id": 28,
+          "name": "Golden Eagles",
+          "full_name": "Oral Roberts Golden Eagles",
+          "college": "Oral Roberts",
+          "abbreviation": "ORU"
+        }
+      },
+      {
+        "id": 76,
+        "first_name": "Leighton",
+        "last_name": "Bowie",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 23,
+          "conference_id": 2,
+          "name": "Eagles",
+          "full_name": "Florida Gulf Coast Eagles",
+          "college": "Florida Gulf Coast",
+          "abbreviation": "FGCU"
+        }
+      },
+      {
+        "id": 77,
+        "first_name": "Andre",
+        "last_name": "Emmett",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 79,
+          "conference_id": 6,
+          "name": "Red Raiders",
+          "full_name": "Texas Tech Red Raiders",
+          "college": "Texas Tech",
+          "abbreviation": "TTU"
+        }
+      },
+      {
+        "id": 78,
+        "first_name": "Jameer",
+        "last_name": "Nelson",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 63,
+          "conference_id": 5,
+          "name": "Hawks",
+          "full_name": "Saint Joseph's Hawks",
+          "college": "Saint Joseph's",
+          "abbreviation": "JOES"
+        }
+      },
+      {
+        "id": 79,
+        "first_name": "Juan",
+        "last_name": "Mendez",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 193,
+          "conference_id": 16,
+          "name": "Purple Eagles",
+          "full_name": "Niagara Purple Eagles",
+          "college": "Niagara",
+          "abbreviation": "NIA"
+        }
+      },
+      {
+        "id": 80,
+        "first_name": "Adam",
+        "last_name": "Hess",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 154,
+          "conference_id": 12,
+          "name": "Tribe",
+          "full_name": "William & Mary Tribe",
+          "college": "William & Mary",
+          "abbreviation": "W&M"
+        }
+      },
+      {
+        "id": 81,
+        "first_name": "Terrence",
+        "last_name": "Woods",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 295,
+          "conference_id": 25,
+          "name": "Rattlers",
+          "full_name": "Florida A&M Rattlers",
+          "college": "Florida A&M",
+          "abbreviation": "FAMU"
+        }
+      },
+      {
+        "id": 82,
+        "first_name": "Ka'Ron",
+        "last_name": "Barnes",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 180,
+          "conference_id": 15,
+          "name": "Big Red",
+          "full_name": "Cornell Big Red",
+          "college": "Cornell",
+          "abbreviation": "COR"
+        }
+      },
+      {
+        "id": 83,
+        "first_name": "Maurice",
+        "last_name": "Bailey",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 196,
+          "conference_id": 16,
+          "name": "Pioneers",
+          "full_name": "Sacred Heart Pioneers",
+          "college": "Sacred Heart",
+          "abbreviation": "SHU"
+        }
+      },
+      {
+        "id": 84,
+        "first_name": "Peter",
+        "last_name": "Bullock",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 573,
+          "conference_id": null,
+          "name": "Seawolves",
+          "full_name": "Alaska Anchorage Seawolves",
+          "college": "Alaska Anchorage",
+          "abbreviation": "UAA"
+        }
+      },
+      {
+        "id": 85,
+        "first_name": "Neil",
+        "last_name": "Christiaens",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 516,
+          "conference_id": null,
+          "name": "Bulldogs",
+          "full_name": "Montana-Western Bulldogs",
+          "college": "Montana-Western",
+          "abbreviation": "MTW"
+        }
+      },
+      {
+        "id": 86,
+        "first_name": "E.J.",
+        "last_name": "Arrington",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 744,
+          "conference_id": null,
+          "name": "Royals",
+          "full_name": "Royals",
+          "college": null,
+          "abbreviation": "EMENNO"
+        }
+      },
+      {
+        "id": 87,
+        "first_name": "Kamran",
+        "last_name": "Alexader",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 752,
+          "conference_id": null,
+          "name": "Anchormen",
+          "full_name": "Anchormen",
+          "college": null,
+          "abbreviation": "RIC"
+        }
+      },
+      {
+        "id": 88,
+        "first_name": "Michael",
+        "last_name": "Jefferson",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 107,
+          "conference_id": 9,
+          "name": "Lancers",
+          "full_name": "Longwood Lancers",
+          "college": "Longwood",
+          "abbreviation": "LONG"
+        }
+      },
+      {
+        "id": 89,
+        "first_name": "D.J.",
+        "last_name": "Firova",
+        "position": "Guard/Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 515,
+          "conference_id": null,
+          "name": "War Hawks",
+          "full_name": "McMurry War Hawks",
+          "college": "McMurry",
+          "abbreviation": "MCM"
+        }
+      },
+      {
+        "id": 90,
+        "first_name": "Dan",
+        "last_name": "Bryant",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 745,
+          "conference_id": null,
+          "name": "Hawks",
+          "full_name": "Hawks",
+          "college": null,
+          "abbreviation": "SHOR"
+        }
+      },
+      {
+        "id": 91,
+        "first_name": "Anthony",
+        "last_name": "Delimpo",
+        "position": "Center",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 564,
+          "conference_id": null,
+          "name": "Yellow Jackets",
+          "full_name": "Cedarville Yellow Jackets",
+          "college": "Cedarville",
+          "abbreviation": "CEDAR"
+        }
+      },
+      {
+        "id": 92,
+        "first_name": "Maurice",
+        "last_name": "Brown",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 751,
+          "conference_id": null,
+          "name": "Cardinals",
+          "full_name": "Cardinals",
+          "college": null,
+          "abbreviation": "SAGI"
+        }
+      },
+      {
+        "id": 93,
+        "first_name": "Jake",
+        "last_name": "Chrisman",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 758,
+          "conference_id": null,
+          "name": "Seasiders",
+          "full_name": "Seasiders",
+          "college": null,
+          "abbreviation": "BYUHI"
+        }
+      },
+      {
+        "id": 94,
+        "first_name": "Matt",
+        "last_name": "McManus",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 861,
+          "conference_id": null,
+          "name": "Nor'easters",
+          "full_name": "Nor'easters",
+          "college": null,
+          "abbreviation": "NWENG"
+        }
+      },
+      {
+        "id": 95,
+        "first_name": "Mike",
+        "last_name": "Thornton",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 862,
+          "conference_id": null,
+          "name": "Aggies",
+          "full_name": "Aggies",
+          "college": null,
+          "abbreviation": "DV"
+        }
+      },
+      {
+        "id": 96,
+        "first_name": "Brandon",
+        "last_name": "Weasby",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 863,
+          "conference_id": null,
+          "name": "Patriots",
+          "full_name": "Patriots",
+          "college": null,
+          "abbreviation": "UTT"
+        }
+      },
+      {
+        "id": 97,
+        "first_name": "Rashad",
+        "last_name": "McCants",
+        "position": "Guard/Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 10,
+          "conference_id": 1,
+          "name": "Tar Heels",
+          "full_name": "North Carolina Tar Heels",
+          "college": "North Carolina",
+          "abbreviation": "UNC"
+        }
+      },
+      {
+        "id": 98,
+        "first_name": "Hakim",
+        "last_name": "Warrick",
+        "position": "Forward",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 15,
+          "conference_id": 1,
+          "name": "Orange",
+          "full_name": "Syracuse Orange",
+          "college": "Syracuse",
+          "abbreviation": "SYR"
+        }
+      },
+      {
+        "id": 99,
+        "first_name": "Chris",
+        "last_name": "Thomas",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 11,
+          "conference_id": 1,
+          "name": "Fighting Irish",
+          "full_name": "Notre Dame Fighting Irish",
+          "college": "Notre Dame",
+          "abbreviation": "ND"
+        }
+      },
+      {
+        "id": 100,
+        "first_name": "Ronnie",
+        "last_name": "Price",
+        "position": "Guard",
+        "height": null,
+        "weight": null,
+        "jersey_number": null,
+        "team": {
+          "id": 353,
+          "conference_id": 30,
+          "name": "Wolverines",
+          "full_name": "Utah Valley Wolverines",
+          "college": "Utah Valley",
+          "abbreviation": "UVU"
+        }
+      }
+    ],
+    "meta": {
+      "next_cursor": 100,
+      "per_page": 100
+    }
+  }
+}
