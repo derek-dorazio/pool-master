@@ -57,7 +57,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: {
         AND: [
-          { OR: [gameInPlayWhere(input.now, await dayOnlyGamesDueForScoresInBand(this.prisma, input.now)), { status: MatchStatus.COMPLETED }] },
+          { OR: [gameInPlayWhere(input.now, await dayOnlyGamesDueForScoresInBand(this.prisma, input.now, { sportLeagueIds: input.leagues.map((league) => league.sportLeagueId) })), { status: MatchStatus.COMPLETED }] },
           // Once for the read, not in each league's branch below: inside an OR, Postgres cannot
           // check it against each event's own slots, so it hashed every Season slot once per
           // league (#2840).
@@ -314,7 +314,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
   async findLiveEvents(input: { leagues: readonly SyncedLeagueRef[]; now: Date }): Promise<LiveEventView[]> {
     if (input.leagues.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
-      where: { ...gameInPlayWhere(input.now, await dayOnlyGamesDueForScoresInBand(this.prisma, input.now)), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
+      where: { ...gameInPlayWhere(input.now, await dayOnlyGamesDueForScoresInBand(this.prisma, input.now, { sportLeagueIds: input.leagues.map((league) => league.sportLeagueId) })), eventSlot: { sportEvent: syncedEventOf(input.leagues) } },
       select: {
         sportEventId: true,
         status: true,

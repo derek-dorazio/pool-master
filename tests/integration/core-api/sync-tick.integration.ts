@@ -11,6 +11,8 @@ import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, Job
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderDocumentRepository } from '../../../packages/core-api/src/adapters/prisma-provider-document-repository';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
+import { dayOnlyGamesDueForScoresInBand } from '../../../packages/core-api/src/adapters/prisma-game-in-play';
+import { expectDefined } from '../../support/expect-defined';
 import { createGames, createMatches, moveMatchStatus } from '../../../packages/core-api/src/adapters/match-status';
 import { syncGameMoved, syncGameStatus } from '../../support/feed-game-writes';
 import { FEED_SOURCE } from '../../support/fed-facts';
@@ -393,6 +395,34 @@ describe('the synced events whose Games are due or in play', () => {
 
     expect(events.map((event) => event.sportEventId)).toEqual([begun.id]);
     expect(events[0].games).toEqual([expect.objectContaining({ status: MatchStatus.SCHEDULED, kickoff: { at: new Date('2027-05-02T00:00:00Z'), precision: StartPrecision.DATE } })]);
+  });
+
+  describe('dayOnlyGamesDueForScoresInBand', () => {
+    /** Two Tokyo leagues, each with an event whose day-only Game's day has begun at NOW. */
+    async function twoTokyoLeagues() {
+      const prisma = getPrisma();
+      const sides = await Promise.all([0, 1].map(async () => {
+        const league = await syncedLeague();
+        await prisma.sportLeague.update({ where: { id: league.sportLeagueId }, data: { timeZone: 'Asia/Tokyo' } });
+        const event = await linkedEventStarting(league, at(-3 * HOUR));
+        await gameOf(event, { status: MatchStatus.SCHEDULED, scheduledDate: new Date('2027-05-02T00:00:00Z'), precision: StartPrecision.DATE });
+        const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+        return { league, event, gameId: game.id };
+      }));
+      return { asked: expectDefined(sides[0]) };
+    }
+
+    it('[by-league] answers the due day-only Games of the sport leagues asked, and not another league\'s (#3098)', async () => {
+      const { asked } = await twoTokyoLeagues();
+
+      await expect(dayOnlyGamesDueForScoresInBand(getAppPrisma(), NOW, { sportLeagueIds: [asked.league.sportLeagueId] })).resolves.toEqual([asked.gameId]);
+    });
+
+    it('[by-event] answers the due day-only Games of the events asked, and not another event\'s (#3098)', async () => {
+      const { asked } = await twoTokyoLeagues();
+
+      await expect(dayOnlyGamesDueForScoresInBand(getAppPrisma(), NOW, { sportEventIds: [asked.event.id] })).resolves.toEqual([asked.gameId]);
+    });
   });
 
   it("reads a Game 1 by its Match's kickoff, not its own column: one whose own column is null or stale and whose Match is due is read at the Match's kickoff, and one whose own column is due but Match is not is left out (#2947)", async () => {

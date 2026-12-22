@@ -10,7 +10,8 @@ import { calendarDayIn, wallClockInstant } from './calendar-weeks';
 import { LockSource, LockSourceOrder, SeasonSlotStatus, StartPrecision } from '@poolmaster/contract';
 
 const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+/** A day of 24 hours in milliseconds: a unit, for a band or a wait, never a calendar day (`dayOnlyStartDay` gives those). */
+export const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** A sport league's lock profile, as the lock rule reads it (`PlatformLockProfile`). */
 export interface LockProfile {

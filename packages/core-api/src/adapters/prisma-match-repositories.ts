@@ -555,6 +555,6 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
   async recordEventNotification(sportEventIds: readonly string[], receivedAt: Date): Promise<void> {
     if (sportEventIds.length === 0) return;
     // On the (event, status) index: each event's Games in play, as the sync tick reads them.
-    await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt, await dayOnlyGamesDueForScoresInBand(this.prisma, receivedAt)) }, { lastProviderNotificationAt: receivedAt });
+    await updateGamesWhere(this.prisma, { sportEventId: { in: [...sportEventIds] }, ...gameInPlayWhere(receivedAt, await dayOnlyGamesDueForScoresInBand(this.prisma, receivedAt, { sportEventIds: [...sportEventIds] })) }, { lastProviderNotificationAt: receivedAt });
   }
 }
