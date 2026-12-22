@@ -56,7 +56,7 @@ import type {
   EventSyncedLeague,
   SportLeagueFilters,
   SportLeagueRepository,
-  SportLeagueUpdate,
+  SportLeagueEdit,
   SportLeagueUses,
   SportLeagueSyncProvidersWrite,
   SportLeagueFeedSource,
@@ -237,7 +237,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     return rows.flatMap(toEventSyncedLeague);
   }
 
-  async update(id: string, updates: SportLeagueUpdate): Promise<SportLeague> {
+  async edit(id: string, updates: SportLeagueEdit): Promise<SportLeague> {
     const data = {
         ...(updates.name !== undefined && { name: updates.name }),
         ...(updates.autoReleaseDaysBeforeStart !== undefined && { autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }),

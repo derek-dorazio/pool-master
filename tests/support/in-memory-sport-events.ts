@@ -648,7 +648,7 @@ export class InMemorySportEvents {
       findByIds: unexercised('SportLeagueRepository.findByIds'),
       findAll: unexercised('SportLeagueRepository.findAll'),
       findEventSynced: unexercised('SportLeagueRepository.findEventSynced'),
-      update: unexercised('SportLeagueRepository.update'),
+      edit: unexercised('SportLeagueRepository.edit'),
       setActive: unexercised('SportLeagueRepository.setActive'),
       deleteUnlessUsed: async () => { throw new Error('not used'); },
       findFeedSource: unexercised('SportLeagueRepository.findFeedSource'),

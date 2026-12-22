@@ -270,7 +270,7 @@ export type {
   SportLeagueRepository,
   EventSyncedLeague,
   ProviderLeaguePace,
-  SportLeagueUpdate,
+  SportLeagueEdit,
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
   SportLeagueFeedSource,

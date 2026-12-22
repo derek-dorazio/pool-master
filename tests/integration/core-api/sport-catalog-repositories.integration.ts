@@ -608,7 +608,7 @@ describe('PrismaSportLeagueRepository.update', () => {
     const other = await insertTestSportLeague(prisma, { sport: golf.sport, name: `Kept ${tag}`, championshipYear: 2026 });
     const repository = new PrismaSportLeagueRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
 
-    await expect(repository.update(target.id, { name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3 }))
+    await expect(repository.edit(target.id, { name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3 }))
       .resolves.toMatchObject({ id: target.id, name: `Renamed ${tag}`, autoReleaseDaysBeforeStart: 3, isActive: true });
     await expect(prisma.sportLeague.findUniqueOrThrow({ where: { id: other.id } }))
       .resolves.toMatchObject({ name: `Kept ${tag}`, autoReleaseDaysBeforeStart: 7, isActive: true });

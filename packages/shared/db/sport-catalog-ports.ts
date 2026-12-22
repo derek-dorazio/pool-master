@@ -90,7 +90,7 @@ export interface SportLeagueFilters {
 }
 
 /** A sport league's details. Whether it is on is not one of them: that is `setActive`'s alone. */
-export type SportLeagueUpdate = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
+export type SportLeagueEdit = Partial<Pick<SportLeague, 'name' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>>;
 
 /**
  * Which provider league some of a sport league's sync kinds read (#3288): its mapping to it is
@@ -151,7 +151,8 @@ export interface SportLeagueRepository {
    * provider league another task added paces its league like one a migration added.
    */
   findEventSynced(): Promise<EventSyncedLeague[]>;
-  update(id: string, updates: SportLeagueUpdate): Promise<SportLeague>;
+  /** Writes the sport league's details (`SportLeagueEdit`); its switch is `setActive`'s (#3023). */
+  edit(id: string, details: SportLeagueEdit): Promise<SportLeague>;
   /**
    * Turns the sport league on or off, the one writer of `isActive` (#3024). It is a root admin's
    * switch, not a lifecycle: nothing else moves it and nothing follows a move
