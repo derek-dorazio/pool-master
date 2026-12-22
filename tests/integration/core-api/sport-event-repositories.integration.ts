@@ -825,6 +825,23 @@ describe('FIELD Game repository (#2008)', () => {
     await expect(repos().field.findBySportEvent(event.id)).resolves.toEqual([]);
   });
 
+  it('answers the rounds the feed called off, each a round whose FIELD Match is CANCELLED, none before the call and none once the feed scores it again (#3359)', async () => {
+    const { fieldGames } = repos();
+    const { event, entry } = await createPopulatedEvent();
+    const round2 = (status: MatchStatus, cancelUnfinished = false) => fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
+      games: [{ roundNumber: 2, status, completedAt: null, sides: [{ ...golferSide(entry.id, 33, -3), periodsCompleted: 9, status: null }] }],
+      standings: [],
+      ...(cancelUnfinished && { cancelUnfinished }),
+    });
+
+    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+    await round2(MatchStatus.IN_PROGRESS, true);
+    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([{ sportEventId: event.id, roundNumber: 2 }]);
+    await round2(MatchStatus.COMPLETED);
+    await expect(fieldGames.findCalledOffRounds([event.id])).resolves.toEqual([]);
+  });
+
   it('refuses a round the event does not have, naming it', async () => {
     const { fieldGames } = repos();
     const { event, entry } = await createPopulatedEvent();
