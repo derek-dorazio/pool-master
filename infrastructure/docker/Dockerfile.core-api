@@ -1,7 +1,7 @@
 FROM node:26.15.0-bookworm-slim AS base
 WORKDIR /app
 
-COPY package.json package-lock.json tsconfig.base.json ./
+COPY package.json package-lock.json tsconfig.base.json tsconfig.sources.json ./
 COPY types/ ./types/
 COPY packages/contract/ ./packages/contract/
 COPY packages/shared/ ./packages/shared/
@@ -14,11 +14,12 @@ RUN mkdir -p node_modules/@poolmaster \
     && ln -sf /app/packages/contract node_modules/@poolmaster/contract \
     && ln -sf /app/packages/shared node_modules/@poolmaster/shared
 
+# The contract output (packages/contract/generated) is built, never committed: the API's own
+# sources are typed against it. The step makes the Prisma client first, which the routes import.
+RUN npm run generate --workspace @poolmaster/contract
+
 # Build the shared package, and the contract package it is built on (a project reference)
 RUN cd packages/shared && npx tsc -b
-
-# Generate Prisma client
-RUN npx prisma generate --schema=packages/core-api/prisma/schema.prisma
 
 # Build core-api
 RUN cd packages/core-api && npx tsc

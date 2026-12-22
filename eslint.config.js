@@ -143,8 +143,8 @@ export default tseslint.config(
       '**/*.js',
       '**/*.cjs',
       '**/*.mjs',
-      // Regenerated from OpenAPI by `npm run api:refresh`. A finding here is not
-      // fixable by hand and would block CI on generated output, so it is excluded
+      // Built from the route schemas by `npm run api:refresh`, never committed. A finding here
+      // is not fixable by hand and would block CI on generated output, so it is excluded
       // — matching the scanners, which never walked the generated tree.
       '**/generated/**',
       // Declaration files: generated output, and module augmentations, whose type parameters

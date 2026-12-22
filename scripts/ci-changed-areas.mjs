@@ -65,6 +65,7 @@ const DOC_ONLY_FILES = [
 // to the scripts the suites execute can break anything, so these force every area on.
 const EVERYTHING_PREFIXES = [
   '.github/workflows/',
+  '.github/actions/',
   'scripts/',
 ];
 
@@ -74,6 +75,7 @@ const EVERYTHING_FILES = [
   'turbo.json',
   'tsconfig.json',
   'tsconfig.base.json',
+  'tsconfig.sources.json',
   'eslint.config.js',
 ];
 
@@ -88,6 +90,10 @@ const SERVICE_PREFIXES = [
 
 const CLIENT_PREFIXES = [
   'clients/',
+  // The SDK the web app imports is built from the API's route schemas and never committed
+  // (#3632), so a route change is a change under packages/core-api alone. Until then it also
+  // changed the committed SDK under packages/contract, which is what ran the client jobs.
+  'packages/core-api/',
   // packages/shared is in BOTH lists deliberately: the client consumes it through the generated
   // SDK, so a shared change can break client code. It was service-only until #303, whose
   // packages/shared/domain change skipped poolmaster-unit-tests -- the first qualifying PR found

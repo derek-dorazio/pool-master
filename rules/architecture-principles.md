@@ -105,7 +105,7 @@ schema.prisma (model, /// docs)
   services      one use case = one transaction; own every rule, validation and state move;
                 raise domain events; hold no Prisma client and no job queue
   routes        path, schemas, declared access; receive services; build nothing; no logic
-  OpenAPI       generated from the routes; the generated SDK is the contract
+  OpenAPI       generated from the routes; the generated SDK is the contract (built, never committed)
   web           SDK + enums + display strings only; shows answers
 ```
 

@@ -33,6 +33,11 @@ DB-backed failure means.
   pass"* is never one of them — `rules/testing-rules.md` §1B *Forbidden Application-Code Patterns*.
 - **A rule scanner fails** → read the section it names. The scanner output *is* the routing
   hint.
+- **A gate stops in `api:refresh` before its own work starts** → the contract output could not
+  be built from the routes. It is built, never committed, and each gate that reads it runs the
+  cached build first (`rules/architecture-rules.md` §2 *Contract Output Is Built, Never
+  Committed*). Fix the route, DTO or start-up error it reports; there is no generated file to
+  commit or to merge.
 - **A query-scaling case fails** → the statement count grew between 2 rows and 20: a read
   runs once per row. The failure lists the statements whose count changed; batch that read.
   It is a defect in the route, never a reason to shrink the seed (`rules/testing-rules.md` §9B

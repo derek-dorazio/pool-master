@@ -65,3 +65,7 @@ docker-compose.override.yml
 
 # The component gallery build (#1615): npm run gallery:build -w @poolmaster/poolmaster
 clients/poolmaster/storybook-static/
+
+# Built from the route schemas by each package's `generate` task, never committed (#3632)
+packages/contract/generated/
+packages/mock-contest-feed-provider/generated/

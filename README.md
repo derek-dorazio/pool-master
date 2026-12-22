@@ -24,6 +24,13 @@ local URL it started. Copy `.env.example` to `.env` first if you need non-defaul
 `npm install` also installs a pre-commit hook that lints the files you stage; see
 `docs/CI-AND-QUALITY-GATES.md` *Pre-commit hook*.
 
+`npm install` also builds the contract output: the OpenAPI spec and the SDK under
+`packages/contract/generated/`, which are built from the API's routes and are not in git. Every
+root build, typecheck, lint and test script rebuilds it first when a route, DTO or the schema
+changed (a cached step, under a second when nothing did). Your editor reads the last build, so
+after a pull that changed a route, run `npm run api:refresh` (or any of those scripts) to bring
+its types up to date. See `docs/CI-AND-QUALITY-GATES.md` *Detail: the contract output*.
+
 This README deliberately does not restate commands, the stack, or the directory layout:
 `package.json` scripts are the command reference, the manifests are the stack, and the
 filesystem is the layout. A copy of any of those in prose drifts, and the drifted copy is

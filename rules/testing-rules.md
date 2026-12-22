@@ -642,7 +642,7 @@ slice skips is stated with its reason. The floors stay as CI gates beside this.
 **The gate list itself lives once, in
 [`workflow-rules.md`](workflow-rules.md) §3 *Required Local Validation Before Push*.** This
 section used to carry a second copy; the two had drifted — this one treated `api:validate`
-as conditional on an OpenAPI change, which is wrong, because `api:check` boots the app to
+as conditional on an OpenAPI change, which is wrong, because building the contract output boots the app to
 export the spec and so fails on any change to application bootstrap. Run the list there.
 
 What belongs here is what a gate failure means for a *test*:
