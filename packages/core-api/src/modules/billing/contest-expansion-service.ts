@@ -130,6 +130,10 @@ export class ContestExpansionService {
         : `${contest.name}: ${expandedTo} to ${entriesPerContest} entries${note}`,
       grantReason: line.grantReason,
     });
+    if (result.status === 'leagueGone') {
+      this.deps.logger.warn({ action: 'contestExpansion.leagueGone', data: { leagueId: contest.leagueId, contestId: contest.id } }, 'The league was deleted before the expansion took its lock');
+      throw new ContestNotFoundError(contest.id);
+    }
     if (result.status === 'notAbove') {
       this.refuseNotAbove(contest.id, entriesPerContest, result.expandedTo);
     }

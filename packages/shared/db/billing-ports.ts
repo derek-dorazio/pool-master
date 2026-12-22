@@ -34,18 +34,20 @@ export interface ContestExpansionWrite {
 
 /**
  * `notAbove`: under the contest's lock, the contest already had this band or a higher one (two
- * commissioners expanding at once); nothing is written.
+ * commissioners expanding at once); nothing is written. `leagueGone`: the league's delete took
+ * its row first and committed, so there is no contest left to expand; nothing is written.
  */
 export type ContestExpansionWriteResult =
   | { status: 'expanded'; expandedTo: number }
-  | { status: 'notAbove'; expandedTo: number };
+  | { status: 'notAbove'; expandedTo: number }
+  | { status: 'leagueGone' };
 
 export interface ContestExpansionRepository {
   findState(contestId: string): Promise<ContestExpansionState>;
   /** Each listed contest's highest expansion band; a contest never expanded is absent. */
   findHighestBands(contestIds: readonly string[]): Promise<Map<string, number>>;
   /**
-   * Takes the contest's row lock, the one entries are counted under, then writes the payment
+   * Takes the league's row lock, then the contest's, the one entries are counted under, then writes the payment
    * line and the expansion in one transaction when the band is above the contest's highest.
    */
   expand(write: ContestExpansionWrite): Promise<ContestExpansionWriteResult>;

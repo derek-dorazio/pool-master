@@ -11,7 +11,7 @@ import { fakeLogger } from '../../support/fake-logger';
 // Contest expansions (#987): what a commissioner is offered and may expand to, what a root admin
 // may give, and what each writes, against fakes of the contest, expansion and entry-window reads.
 
-function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?: BillingConfig; expandedTo?: number | null; raceTo?: number; leagueActive?: boolean } = {}) {
+function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?: BillingConfig; expandedTo?: number | null; raceTo?: number; leagueActive?: boolean; leagueDeletedFirst?: boolean } = {}) {
   const league = buildLeague({ plan: LeaguePlan.FREE, status: (options.leagueActive ?? true) ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE });
   const contest = buildContest({ leagueId: league.id, name: 'Masters Pool', status: options.status ?? ContestStatus.OPEN });
   let expandedTo = options.expandedTo ?? null;
@@ -24,6 +24,7 @@ function setup(options: { status?: ContestStatus; entriesOpen?: boolean; config?
       findState: async () => ({ expandedTo, entryCount: 20, paidCents: 0 }),
       findHighestBands: async () => new Map(),
       expand: async (write): Promise<ContestExpansionWriteResult> => {
+        if (options.leagueDeletedFirst) return { status: 'leagueGone' };
         // Another expansion that landed while this one waited for the lock.
         const highest = options.raceTo ?? expandedTo;
         if (highest !== null && highest >= write.entriesPerContest) return { status: 'notAbove', expandedTo: highest };
@@ -105,6 +106,14 @@ describe('ContestExpansionService', () => {
     const { service, league, contest, writes, told } = setup({ raceTo: 200 });
 
     await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_EXPANSION_NOT_ABOVE_CAP', statusCode: 409 });
+    expect(writes).toEqual([]);
+    expect(told).toEqual([]);
+  });
+
+  it('refuses with CONTEST_NOT_FOUND, telling no one, when the league\'s delete took the league\'s lock first and took the contest with it', async () => {
+    const { service, league, contest, writes, told } = setup({ leagueDeletedFirst: true });
+
+    await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
     expect(writes).toEqual([]);
     expect(told).toEqual([]);
   });
