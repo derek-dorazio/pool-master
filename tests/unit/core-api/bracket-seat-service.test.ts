@@ -30,6 +30,8 @@ import {
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { PlayInLinkInput } from '../../../packages/core-api/src/modules/events/play-in-links';
 import { calledVia, viaAdmin, viaJobHandler, type TestEntryPoints } from '../../support/in-memory-background-jobs';
+import { routeUnitOfWorkOverADouble } from '../../support/unit-of-work';
+import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 
 const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
@@ -94,6 +96,8 @@ function harness(options: {
   field?: readonly FieldRow[];
   holders?: readonly BracketMatchHolder[];
   season?: SeasonSlotBracketSeats;
+  /** The slot as a second read finds it, after the provider's seeds were read; the first read's otherwise. */
+  seasonOnRead?: SeasonSlotBracketSeats;
   providerSeeds?: readonly { externalId: string; seed: number; groupValue: string | null }[];
   seasonTeams?: SeasonTeamsTarget | null;
   matches?: readonly SportEventRoundMatch[];
@@ -102,6 +106,9 @@ function harness(options: {
   const seasonTeamWrites: SeasonTeamRow[][] = [];
   const nameWrites: [{ sportLeagueSeasonCompetitionId: string; sportLeagueCompetitionId: string }, SeasonSeedGroupName[]][] = [];
   const providerReads: [string, string][] = [];
+  /** Whether a unit of work was open at each provider read and each seat write, in order (#3005). */
+  const inUnit: string[] = [];
+  let slotReads = 0;
   const written: BracketSeatTeam[][] = [];
   const groupWrites: SeasonSeatGroup[][] = [];
   const raised: ProviderSyncFindingRaise[] = [];
@@ -116,9 +123,14 @@ function harness(options: {
     now: () => new Date(),
     seats: {
       findForEvent: () => Promise.resolve(options.seats),
-      findForSeasonSlot: (seasonSlotId) => Promise.resolve(options.season?.seasonSlotId === seasonSlotId ? options.season : null),
+      findForSeasonSlot: (seasonSlotId) => {
+        slotReads += 1;
+        const found = slotReads > 1 && options.seasonOnRead !== undefined ? options.seasonOnRead : options.season;
+        return Promise.resolve(found?.seasonSlotId === seasonSlotId ? found : null);
+      },
       findMatchHolders: (seasonId, seasonSlotIds, mappingId) => Promise.resolve((options.holders ?? []).filter((holder) => seasonId === 'season' && mappingId === 'mapping' && seasonSlotIds.includes(holder.seasonSlotId))),
       setTeams: (teams, groups) => {
+        inUnit.push(`write ${String(inUnitOfWork())}`);
         written.push([...teams]);
         if (groups.length > 0) groupWrites.push([...groups]);
         return Promise.resolve();
@@ -167,14 +179,16 @@ function harness(options: {
       },
     },
     domainEvents: testDomainEvents(),
+    unitOfWork: routeUnitOfWorkOverADouble(),
     providerSeeds: {
       listPlayoffSeeds: (sportLeagueId, providerSeasonId) => {
+        inUnit.push(`read ${String(inUnitOfWork())}`);
         providerReads.push([sportLeagueId, providerSeasonId]);
         return Promise.resolve([...(options.providerSeeds ?? [])]);
       },
     },
   }), SEAT_ENTRIES);
-  return { service, event, written, groupWrites, raised, resolved, valuesResolved, providerReads, seasonTeamWrites, nameWrites, followed, reads, linkWrites };
+  return { service, event, written, groupWrites, raised, resolved, valuesResolved, providerReads, inUnit, seasonTeamWrites, nameWrites, followed, reads, linkWrites };
 }
 
 describe('BracketSeatService', () => {
@@ -433,6 +447,21 @@ describe('BracketSeatService', () => {
     expect(written).toEqual([[{ seatId: 'SF-LEAGUE-1', participantId: 'a', teamSetAt: expect.any(Date) }, { seatId: 'SF-LEAGUE-4', participantId: 'd', teamSetAt: expect.any(Date) }]]);
     expect(slot.providerSeeds).toBe(ProviderPlayoffSeeds.SENT);
     expect(slot.seats.map((each) => each.participantId)).toEqual(['a', null, null, 'd']);
+  });
+
+  it('reads the provider\'s seeds with no unit of work open, then writes the seats inside one (#3005)', async () => {
+    const { service, inUnit } = harness({ seats: null, season: season(EMPTY, null, SENT), providerSeeds: [{ externalId: 'feed-a', seed: 1, groupValue: null }] });
+
+    await service.loadProviderSeeds('SF', 'admin-1');
+
+    expect(inUnit).toEqual(['read false', 'write true']);
+  });
+
+  it('answers 503 BUSY_TRY_AGAIN and writes nothing when the slot\'s provider Season changed while its seeds were read', async () => {
+    const { service, written } = harness({ seats: null, season: season(EMPTY, null, SENT), seasonOnRead: season(EMPTY, null, { ...SENT, providerSeasonId: '2026' }), providerSeeds: [{ externalId: 'feed-a', seed: 1, groupValue: null }] });
+
+    await expect(service.loadProviderSeeds('SF', 'admin-1')).rejects.toMatchObject({ code: 'BUSY_TRY_AGAIN', statusCode: 503 });
+    expect(written).toEqual([]);
   });
 
   it('refuses a load, reading no provider and writing nothing, for a league whose provider sends no seeds, a Season the provider has no id for, and a released slot', async () => {

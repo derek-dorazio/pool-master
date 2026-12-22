@@ -12,6 +12,7 @@ import { PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import {
   createProviderLeague,
   getContestLeaderboard,
+  getSportLeagueSeasonScheduleState,
   listEvents,
   listProviders,
   listSportLeagues,
@@ -89,7 +90,11 @@ test('a league with no licensed feed is set up, entered, played and settled from
   };
   const loadTournament = async (start: Date) => {
     const tournament = tournamentAt(start);
-    await load({ ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: String(year), events: [tournament] }, 'Load the Season\'s events');
+    // The league publishes its one tournament as the Season's whole schedule (#2644): the document
+    // states it, so the Season's cup needs no root admin to state it.
+    await load({ ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId: String(year), events: [tournament], scheduleState: 'COMPLETE' }, 'Load the Season\'s events');
+    const schedule = await must(getSportLeagueSeasonScheduleState({ client: admin, path: { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId } }), 'Read the Season\'s stated schedule');
+    expect([schedule.scheduleState, schedule.adminOverrideId]).toEqual(['COMPLETE', null]);
     // An event the sync could not place would show here, before the field is refused for want of it.
     expect((await openFindings(admin)).map((finding) => finding.kind)).toEqual([]);
     await load({ ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: TOURNAMENT_ID, event: { ...tournament, participants: GOLFERS.map((golfer) => ({ ...golfer, name: `${golfer.firstName} ${golfer.lastName}` })) } }, 'Load the tournament\'s field');

@@ -104,11 +104,14 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     createEventLifecycleService(integrationAdapters(prisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue: backgroundJobs.queue, sportEventChanged: notice }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(prisma), goLiveJobs: backgroundJobs.queue }),
     testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     undefined, new ProviderSeasonScheduleReader(integrationAdapters(prisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue: backgroundJobs.queue }), prisma), integrationEventFieldCache, integrationEventDerivations(prisma), true, integrationBoxScoreScoring(prisma), integrationSlotResettles(prisma),
+    passThroughUnitOfWork,
   );
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma, rowLocksOver(prisma)),
-    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [] },
+    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { readFirstGames: async () => [] },
+    // No feed here states whether a Season's schedule is whole (#2644).
+    seasonScheduleStates: { fromFeed: async () => null },
     ratingWindow: { windowSlotsNeeded: async () => [] },
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
@@ -392,8 +395,7 @@ describe('Synced event creation', () => {
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),
       createEventLifecycleService(integrationAdapters(appPrisma), { now: () => new Date(), domainEvents: testDomainEvents({ queue, sportEventChanged: notices }), ...NO_SETTLE_JOBS, findings: integrationSyncFindings(appPrisma), goLiveJobs: queue }),
       testDomainEvents({ queue }), integrationSyncFindings(appPrisma), () => ({ rescheduleNoticeGapHours: 24 }),
-      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma),
-    );
+      undefined, new ProviderSeasonScheduleReader(integrationAdapters(appPrisma).sportLeagues), integrationPlayerFieldRows(testDomainEvents({ queue }), appPrisma), integrationEventFieldCache, integrationEventDerivations(appPrisma), true, integrationBoxScoreScoring(appPrisma), integrationSlotResettles(appPrisma), passThroughUnitOfWork);
     const prisma = getPrisma();
     const [event] = await prisma.sportEvent.findMany({ where: { sportLeagueId: synced.id }, orderBy: { startDate: 'asc' } });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });

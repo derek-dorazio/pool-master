@@ -20,7 +20,7 @@ import { PlanFeatureNotIncludedError } from './plan-feature-error';
 
 /** Sends 403 PLAN_FEATURE_NOT_INCLUDED with the missing feature in `details`, never naming a plan. */
 export function sendPlanFeatureNotIncluded(reply: FastifyReply, error: PlanFeatureNotIncludedError) {
-  return sendError(reply, 403, error.code, error.message, { feature: error.feature });
+  return sendError(reply, 403, error.code, error.message, error.details);
 }
 
 /**
@@ -40,7 +40,7 @@ export interface PlanFeatureGateOptions {
 /** How a route's OpenAPI description says what the gate refuses, for the features it needs. */
 export function describePlanFeatureGate(features: readonly PlanFeature[], pastYears = false): string {
   const needed = [...features, ...(pastYears ? ['PAST_YEARS for a championship year the league has closed'] : [])].join(', ');
-  return `403 PLAN_FEATURE_NOT_INCLUDED, its \`details.feature\` naming what is missing, unless the league's plan has ${needed} (root admins too).`;
+  return `403 PLAN_FEATURE_NOT_INCLUDED, its \`details\` a \`PlanFeatureRefusalDetails\` naming the feature missing, unless the league's plan has ${needed} (root admins too).`;
 }
 
 /** The features a request needs: the route's own, and PAST_YEARS for a closed year. */

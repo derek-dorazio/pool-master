@@ -27,6 +27,9 @@ import {
   unitOfWorkClient,
 } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
+import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
+import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
+import { globalErrorHandler, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
@@ -34,7 +37,7 @@ import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from 
 import { PrismaBackgroundJobRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '../../support/in-memory-background-jobs';
-import { callsLogging, fakeLogger } from '../../support/fake-logger';
+import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { dueRowClaimsOver } from '../../support/lock-code';
 
 beforeAll(() => setupIntegrationTests());
@@ -186,25 +189,26 @@ describe('unit of work for routes', () => {
     await app.close();
   });
 
-  it('refuses a write a GET handler makes, so nothing is written', async () => {
+  it('refuses a write a GET handler makes with a 500 coded WRITE_OUTSIDE_UNIT_OF_WORK, logs the route and the model, and writes nothing', async () => {
     const email = addressOf('get');
-    let refused: unknown;
+    const logger = fakeLogger();
     const app = await appWithRoutes((routes) => {
+      routes.setErrorHandler((error: ErrorLike, request, reply) => {
+        request.contextLogger = logger;
+        globalErrorHandler(error, request, reply);
+      });
       routes.get('/writes', async () => {
-        try {
-          await suppress(refusing, email);
-        } catch (error) {
-          refused = error;
-          throw error;
-        }
+        await suppress(refusing, email);
         return {};
       });
     });
 
     const response = await app.inject({ method: 'GET', url: '/writes' });
 
-    expect(response.statusCode).toBe(500);
-    expect(refused).toMatchObject({ name: 'WriteOutsideUnitOfWorkError' });
+    expect({ status: response.statusCode, code: response.json<{ error: { code: string } }>().error.code })
+      .toEqual({ status: 500, code: 'WRITE_OUTSIDE_UNIT_OF_WORK' });
+    expect(loggedEntries(logger.error)).toEqual([expect.objectContaining({ errorCode: 'WRITE_OUTSIDE_UNIT_OF_WORK' })]);
+    expect(loggedEntries(logger.error)[0]).toMatchObject({ errorCode: 'WRITE_OUTSIDE_UNIT_OF_WORK', err: { model: 'emailSuppression', operation: 'create' }, data: { route: '/writes' } });
     expect(await suppressed(email)).toBe(false);
     await app.close();
   });
@@ -297,8 +301,14 @@ describe('unit of work helpers', () => {
     expect(seen.joined).toBe(seen.first);
   });
 
-  it('refuses a write with no unit of work open', () => {
-    expect(() => suppress(refusing, addressOf('outside'))).toThrow(/prisma\.emailSuppression\.create was called outside a unit of work/);
+  it('refuses a write with no unit of work open with an error naming the model and the operation', () => {
+    let refused: unknown;
+    try {
+      void suppress(refusing, addressOf('outside'));
+    } catch (error) {
+      refused = error;
+    }
+    expect(refused).toMatchObject({ code: 'WRITE_OUTSIDE_UNIT_OF_WORK', model: 'emailSuppression', operation: 'create' });
   });
 
   it('keeps no read made inside a unit of work and forgets a key again at the commit', async () => {
@@ -509,6 +519,74 @@ describe('unit of work for jobs', () => {
     expect(rows).toEqual([expect.objectContaining({ sportEventId, lastError: expect.stringContaining('fails after writing') as unknown })]);
     expect(rows[0]?.status).not.toBe(BackgroundJobStatus.SUCCEEDED);
     await getPrisma().backgroundJob.deleteMany({ where: { sportEventId: { in: [sportEventId, followUpEventId] } } });
+  });
+});
+
+describe('calls that leave the process (#3005)', () => {
+  it('refuses a call that leaves the process inside a unit of work before it starts, and the unit rolls back', async () => {
+    const email = addressOf('outbound-inside');
+    let called = false;
+    const refused = await unitOfWork(refusing, async () => {
+      await suppress(refusing, email);
+      leavingTheProcess('test.call', () => { called = true; });
+    }, JOB_UNIT_OF_WORK).then(() => undefined, (error: unknown) => error);
+
+    expect({ called, refused }).toEqual({ called: false, refused: expect.objectContaining({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'test.call' }) as unknown });
+    expect(await suppressed(email)).toBe(false);
+  });
+
+  it('runs the same call from the unit\'s afterCommit hook, once its writes are committed', async () => {
+    const email = addressOf('outbound-after-commit');
+    let call: Promise<boolean> | undefined;
+    await unitOfWork(refusing, async () => {
+      await suppress(refusing, email);
+      afterCommit(() => { call = leavingTheProcess('test.call', () => suppressed(email)); });
+    }, JOB_UNIT_OF_WORK);
+
+    expect(await call).toBe(true);
+  });
+
+  it('lets a job that commits each write call out between its writes, with the write before the call already committed', async () => {
+    const before = addressOf('each-write-before');
+    const after = addressOf('each-write-after');
+    const sportEventId = randomUUID();
+    let sawBefore: boolean | undefined;
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      SYNC_EVENT_SCORES: async () => {
+        await suppress(refusing, before);
+        await leavingTheProcess('test.call', async () => { sawBefore = await suppressed(before); });
+        await suppress(refusing, after);
+        return DISCARD_BACKGROUND_JOB;
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null }))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect({ sawBefore, after: await suppressed(after) }).toEqual({ sawBefore: true, after: true });
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+  });
+
+  it('refuses a call out from a job whose handler runs in one unit of work, so the job fails and its writes roll back', async () => {
+    const email = addressOf('job-outbound');
+    const sportEventId = randomUUID();
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      RELEASE_SPORT_EVENT: async () => {
+        await suppress(refusing, email);
+        await leavingTheProcess('test.call', () => Promise.resolve());
+        return DISCARD_BACKGROUND_JOB;
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect(await suppressed(email)).toBe(false);
+    const rows = await getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { lastError: true } });
+    expect(rows).toEqual([{ lastError: expect.stringContaining('leaves the process ran inside a unit of work') as unknown }]);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
   });
 });
 

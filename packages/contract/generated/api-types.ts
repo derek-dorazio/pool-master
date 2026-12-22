@@ -535,7 +535,7 @@ export interface paths {
         get?: never;
         /**
          * Update the league's championship settings
-         * @description Allows a commissioner to set an active league's championship name, points profile and championship profile (#841, #2035) in one request. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. 400 CUP_CUSTOM_POINTS_INVALID when neither or both are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_SETTINGS (root admins too). Changing hallOfLameVisible also needs RECORD_BOOK, the same 403 otherwise. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Allows a commissioner to set an active league's championship name, points profile and championship profile (#841, #2035) in one request. Send platformPointsProfileId to pick a platform profile or the league's own, or customPoints (1st place first) for the league's own custom points, never both. Open cups and the open championship year score on read, so they follow the new profiles at once; crowned cups and closed years keep the profiles they froze. 400 CUP_CUSTOM_POINTS_INVALID when neither or both are sent, or the custom points are out of range or rise; 422 POINTS_PROFILE_NOT_ALLOWED for a profile the league cannot pick; 422 CHAMPIONSHIP_PROFILE_NOT_FOUND for an unknown championship profile; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_SETTINGS (root admins too). Changing hallOfLameVisible also needs RECORD_BOOK, the same 403 otherwise. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["updateLeagueCupSettings"];
         post?: never;
@@ -675,7 +675,7 @@ export interface paths {
         get?: never;
         /**
          * Turn the league championship and the league's cups on or off
-         * @description Allows a commissioner to turn an active league's championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Allows a commissioner to turn an active league's championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF with `details` a `PlanFeatureRefusalDetails`. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Who may call: COMMISSIONER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["updateLeagueFeatureSwitches"];
         post?: never;
@@ -1698,7 +1698,7 @@ export interface paths {
         };
         /**
          * List a season's cups
-         * @description The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. Standings are worked out from the contests' frozen places: a squad scores from its best entry on the league's points profile. A cup shows once `isShown`. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The league's cups of one season, by sports league and then cup (a Season Cup first): one per sport league Season and cup definition with a contest it counts (drafts left out), each with its standings and its contests. Standings are worked out from the contests' frozen places: a squad scores from its best entry on the league's points profile. A cup shows once `isShown`. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listCups"];
         put?: never;
@@ -1718,7 +1718,7 @@ export interface paths {
         };
         /**
          * Project a cup from its live contests
-         * @description An open cup's standings if every live contest it counts ended now: each scores from its leaderboard's places as they stand, on top of the contests already counted. A live contest whose picks are not revealed yet, or a squares contest, ranks nobody. Nothing is stored. 409 CUP_CROWNED for a crowned cup, whose standings are final; 404 CUP_NOT_FOUND for a cup that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description An open cup's standings if every live contest it counts ended now: each scores from its leaderboard's places as they stand, on top of the contests already counted. A live contest whose picks are not revealed yet, or a squares contest, ranks nobody. Nothing is stored. 409 CUP_CROWNED for a crowned cup, whose standings are final; 404 CUP_NOT_FOUND for a cup that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getCupProjection"];
         put?: never;
@@ -1738,7 +1738,7 @@ export interface paths {
         };
         /**
          * Get a squad's cup points
-         * @description One squad's points in one of the league's cups, counted contest by counted contest, in the order they went final, with the cup's id and name. 404 CUP_NOT_FOUND for a cup that is not the league's, SQUAD_NOT_FOUND for a squad that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description One squad's points in one of the league's cups, counted contest by counted contest, in the order they went final, with the cup's id and name. 404 CUP_NOT_FOUND for a cup that is not the league's, SQUAD_NOT_FOUND for a squad that is not the league's. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CUP_STANDINGS, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getCupSquadPoints"];
         put?: never;
@@ -1798,7 +1798,7 @@ export interface paths {
         };
         /**
          * Get a championship year
-         * @description One year of the league championship: every counted contest of every sport in the championship year (its Season's year, however late it went final), each squad scoring from its best entry with the points it earned at settlement. Standings with the finish matrix, and the medal tiles. A year with no counted contest answers every active squad at 0. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has CHAMPIONSHIP, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description One year of the league championship: every counted contest of every sport in the championship year (its Season's year, however late it went final), each squad scoring from its best entry with the points it earned at settlement. Standings with the finish matrix, and the medal tiles. A year with no counted contest answers every active squad at 0. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has CHAMPIONSHIP, PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getChampionship"];
         put?: never;
@@ -1818,7 +1818,7 @@ export interface paths {
         };
         /**
          * Get the All years summary
-         * @description Every year the league has a counted championship contest or a cup in, newest first: the championship's champions (its leaders for the current year) and each cup of that season with its champions (its leaders while open). Tiles for the most championships won (years over only) and the most cups won (crowned cups only), ties naming every squad. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has ALL_TIME_SUMMARY (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description Every year the league has a counted championship contest or a cup in, newest first: the championship's champions (its leaders for the current year) and each cup of that season with its champions (its leaders while open). Tiles for the most championships won (years over only) and the most cups won (crowned cups only), ties naming every squad. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has ALL_TIME_SUMMARY (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getHistorySummary"];
         put?: never;
@@ -1838,7 +1838,7 @@ export interface paths {
         };
         /**
          * List the perpetual trophies
-         * @description The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The league's perpetual trophies, worked out on read and never stored: one per contest setup (template) it has run, and for a ONE_SLOT setup per set of slots its contests cover, from its first Season, with a plate per Season naming its winners (1st place squads; for squares, the squad holding the final-score box; none for a contest that went final with nobody placed). A ONE_SLOT contest on a slot that awards no trophy (a week, an early round) earns none; a bracket and a season-long pool always do. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listPerpetualTrophies"];
         put?: never;
@@ -1858,7 +1858,7 @@ export interface paths {
         };
         /**
          * List the record book
-         * @description The league's record book, worked out on read from its counted contest finishes and its championships of years over: most championships, the longest run of championships in consecutive years, most contest wins in a year and of all time, the longest run of contests on the podium, and the biggest field won; then the Hall of Lame (most 2nds, 4ths and last places, the longest drought), unless the league hides it. Each names every holder on a tie and the next best. Contests not counted and cancelled ones are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has RECORD_BOOK (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The league's record book, worked out on read from its counted contest finishes and its championships of years over: most championships, the longest run of championships in consecutive years, most contest wins in a year and of all time, the longest run of contests on the podium, and the biggest field won; then the Hall of Lame (most 2nds, 4ths and last places, the longest drought), unless the league hides it. Each names every holder on a tie and the next best. Contests not counted and cancelled ones are left out. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has RECORD_BOOK (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["listRecords"];
         put?: never;
@@ -1878,7 +1878,7 @@ export interface paths {
         };
         /**
          * Get a squad's history
-         * @description A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as `listPerpetualTrophies` names the plates), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A squad's whole history for its squad page: its contest medals all time (its championship rows' 1sts, 2nds and 3rds summed over every year), its trophy shelf (league championships finished 1st to 3rd in years that are over, and crowned cups' trophies), every perpetual trophy plate its name is on (newest Season first, as `listPerpetualTrophies` names the plates), and its year, as `getSquadYear` reads it, for every year the league has a championship or a cup season in, newest first. A league whose plan lacks PAST_YEARS gets only the current year; each year's championship row is null without CHAMPIONSHIP, and its cup rows empty without CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getSquadHistory"];
         put?: never;
@@ -1898,7 +1898,7 @@ export interface paths {
         };
         /**
          * Get a squad's history in each recurring contest
-         * @description A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has TROPHY_SHELF (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getSquadRecurringContests"];
         put?: never;
@@ -1918,7 +1918,7 @@ export interface paths {
         };
         /**
          * Get a squad's year
-         * @description One squad's year for its squad page: its row of the league championship (place, points, gap to 1st, movement, finish matrix row) and its row of each cup of the season with that year, read through the same services as the Championship and Points race tabs. Its contests are `listContestResults` with its squadId. The championship row is null while the league's plan lacks CHAMPIONSHIP, and the cup rows empty while it lacks CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description One squad's year for its squad page: its row of the league championship (place, points, gap to 1st, movement, finish matrix row) and its row of each cup of the season with that year, read through the same services as the Championship and Points race tabs. Its contests are `listContestResults` with its squadId. The championship row is null while the league's plan lacks CHAMPIONSHIP, and the cup rows empty while it lacks CUP_STANDINGS. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming the feature missing, unless the league's plan has PAST_YEARS for a championship year the league has closed (root admins too). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         get: operations["getSquadYear"];
         put?: never;
@@ -3093,7 +3093,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport league
-         * @description The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520), its `details` a `ClutchCardsRunningDetails` naming them (#3557). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateSportLeague"];
         trace?: never;
@@ -3148,7 +3148,7 @@ export interface paths {
         get?: never;
         /**
          * Choose the provider some of a sport league's syncs read
-         * @description The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The one writer of which provider league each of a sport league's syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY, its `details` a `ProviderSwitchNotReadyDetails` with the preview's state, blockers and stranded Clutch Cards (#3557) (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league's open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league's syncs read a provider now. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         put: operations["selectSyncProviders"];
         post?: never;
@@ -4053,7 +4053,7 @@ export interface paths {
         head?: never;
         /**
          * Change a provider's settings
-         * @description The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. 409 PROVIDER_CLUTCH_CARD_RUNNING when hasPlayerStats is false while a sport league whose box scores sync reads the provider has a Clutch Card not yet finished, which would then score, rate and tier nothing: the message names each league and its contests, and nothing is saved. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+         * @description The Providers page's edit (#1997); omitted fields are left alone. Every task reads the row for each sync and call, so a change takes effect at the next one. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. 422 PROVIDER_NOT_CALLED when connection is given, or webhooksEnabled is true, for a provider with no connection. 409 PROVIDER_CLUTCH_CARD_RUNNING when hasPlayerStats is false while a sport league whose box scores sync reads the provider has a Clutch Card not yet finished, which would then score, rate and tier nothing: its `details` a `ClutchCardsRunningDetails` naming each contest and its sport league (#3557), and nothing is saved. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
          */
         patch: operations["updateProviderSettings"];
         trace?: never;
@@ -12052,7 +12052,7 @@ export interface components {
                          * @description The domain refusal's code behind the warning, worded by error.<CODE>: for a refused games slate, e.g. BRACKET_INVALID. Null when the warning has no refusal behind it.
                          * @enum {string|null}
                          */
-                        reasonCode: "ACCOUNT_DELETE_CONFIRMATION_MISMATCH" | "ACCOUNT_DELETE_DEPENDENCIES_EXIST" | "ACCOUNT_DELETE_REQUIRES_INACTIVE" | "ACCOUNT_EMAIL_TAKEN" | "ACCOUNT_LAST_ROOT_ADMIN" | "ACCOUNT_STATUS_CHANGED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_USERNAME_TAKEN" | "ACTIVITY_JOB_NOT_FAILED" | "ACTIVITY_JOB_NOT_FOUND" | "ACTIVITY_WINDOW_INVALID" | "ADMIN_OVERRIDE_ACTION_NOT_OFFERED" | "ADMIN_OVERRIDE_NOTE_REQUIRED" | "ADMIN_OVERRIDE_NOT_FOUND" | "ADMIN_OVERRIDE_REMOVE_TO_CLEAR" | "ADMIN_OVERRIDE_SAME_AS_FEED" | "ADMIN_OVERRIDE_YEAR_CLOSED" | "AUTH_ACCESS_TOKEN_INVALID" | "AUTH_CSRF_INVALID" | "AUTH_SESSION_REQUIRED" | "BAD_REQUEST" | "BOX_SCORE_GAME_NOT_FOUND" | "BOX_SCORE_PLAYER_NOT_IN_LEAGUE" | "BOX_SCORE_TEAM_NOT_IN_GAME" | "BRACKET_INVALID" | "BRACKET_MATCH_NOT_FOUND" | "BRACKET_NOT_RESEEDED" | "BRACKET_ROUND_ALREADY_PLAYED" | "BRACKET_ROUND_NOT_FINISHED" | "BRACKET_SEATS_SET_IN_FUTURE" | "BRACKET_SEAT_FED_BY_PLAY_IN" | "BRACKET_SEAT_GROUP_FIXED" | "BRACKET_SEAT_GROUP_REQUIRED" | "BRACKET_SEAT_GROUP_SEED_TAKEN" | "BRACKET_SEAT_NOT_IN_SLOT" | "BRACKET_SEAT_TEAM_NOT_IN_GROUP" | "BRACKET_SEAT_TEAM_NOT_IN_SEASON" | "BRACKET_SEAT_TEAM_TAKEN" | "BRACKET_SEED_GROUP_UNKNOWN" | "BUSY_TRY_AGAIN" | "CHAMPIONSHIP_PROFILE_NOT_FOUND" | "CHAMPIONSHIP_YEAR_CLOSED" | "CLIENT_LOG_BATCH_TOO_LARGE" | "CLIENT_LOG_RATE_LIMITED" | "CONTEST_ALREADY_RUNNING" | "CONTEST_BRACKET_SINGLE_EVENT" | "CONTEST_BUDGET_FIELD_OUT_OF_RANGE" | "CONTEST_BUDGET_SALARY_CAP_MISMATCH" | "CONTEST_BUDGET_UNFILLABLE" | "CONTEST_CLUTCH_CARD_NOT_OFFERED" | "CONTEST_CLUTCH_CARD_SINGLE_EVENT" | "CONTEST_CONFIGURATION_INVALID" | "CONTEST_CONFIGURATION_LOCKED" | "CONTEST_CONFIGURATION_REQUIRED" | "CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS" | "CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT" | "CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED" | "CONTEST_CONFIG_TEMPLATE_NOT_FOUND" | "CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS" | "CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT" | "CONTEST_COVERAGE_NO_LISTED_SLOT" | "CONTEST_COVERAGE_SLOT_NOT_CHOSEN" | "CONTEST_COVERAGE_SLOT_NOT_COVERABLE" | "CONTEST_DELETE_STATUS_INVALID" | "CONTEST_DRAW_ALREADY_RUN" | "CONTEST_DRAW_ENTRIES_CHANGED" | "CONTEST_DRAW_FIELD_OUT_OF_RANGE" | "CONTEST_DRAW_FIELD_TOO_SMALL" | "CONTEST_DRAW_NOT_OPEN" | "CONTEST_DRAW_NO_ENTRIES" | "CONTEST_DRAW_SINGLE_EVENT" | "CONTEST_ENTRY_FIELD_NOT_LOADED" | "CONTEST_ENTRY_LIMIT_FIXED" | "CONTEST_ENTRY_LIMIT_REACHED" | "CONTEST_ENTRY_LOCKED" | "CONTEST_ENTRY_NAME_DUPLICATE" | "CONTEST_ENTRY_NOT_FOUND" | "CONTEST_EVENTS_LEAGUE_MISMATCH" | "CONTEST_EVENTS_LOCKED" | "CONTEST_EVENTS_SEASON_MISMATCH" | "CONTEST_EVENT_ALREADY_STARTED" | "CONTEST_EVENT_GAME_UNDECIDED" | "CONTEST_EVENT_HAS_NO_GAMES" | "CONTEST_EVENT_NOT_A_BRACKET" | "CONTEST_EVENT_NOT_IN_CONTEST" | "CONTEST_EVENT_NOT_PRICED" | "CONTEST_EVENT_REQUIRED" | "CONTEST_EVENT_SPREAD_MISSING" | "CONTEST_EXPANSION_BAND_UNAVAILABLE" | "CONTEST_EXPANSION_CLOSED" | "CONTEST_EXPANSION_NOT_ABOVE_CAP" | "CONTEST_FIELD_NOT_DECIDED" | "CONTEST_FIRST_GAME_STARTED" | "CONTEST_FORMAT_MISMATCH" | "CONTEST_FORMAT_NOT_ALLOWED" | "CONTEST_FULL" | "CONTEST_LEADERBOARD_PICKS_HIDDEN" | "CONTEST_LEADERBOARD_SCORING_MISMATCH" | "CONTEST_NOT_DRAFT" | "CONTEST_NOT_FOUND" | "CONTEST_NOT_RANDOM_DRAW" | "CONTEST_PICKS_NOT_TIERED" | "CONTEST_RULES_CONTEST_TYPE_MISMATCH" | "CONTEST_SAME_FORMAT_RUNNING" | "CONTEST_SCORING_DEFINITION_NOT_ALLOWED" | "CONTEST_SLOT_NOT_IN_CONTEST" | "CONTEST_SPREAD_NOT_OFFERED" | "CONTEST_SQUARES_GAME_INVALID" | "CONTEST_SQUARES_GAME_REQUIRED" | "CONTEST_SQUARES_GAME_STARTED" | "CONTEST_SQUARES_SINGLE_EVENT" | "CONTEST_TIEBREAKER_NOT_TAKEN" | "CONTEST_TIEBREAKER_OUT_OF_RANGE" | "CONTEST_TIER_FIELD_OUT_OF_RANGE" | "CUP_CROWNED" | "CUP_CUSTOM_POINTS_INVALID" | "CUP_NOT_FOUND" | "EMAIL_CHANGE_UNDO_ADDRESS_TAKEN" | "EMAIL_CHANGE_UNDO_LINK_INVALID" | "EMAIL_CHANGE_UNDO_RATE_LIMITED" | "EMAIL_EVENT_UNVERIFIED" | "EMAIL_UNSUBSCRIBE_LINK_INVALID" | "ENTRY_ACCESS_DENIED" | "ENTRY_COMPLETE" | "ENTRY_LINEUP_INCOMPLETE" | "ENTRY_OVER_BUDGET" | "EVENT_HAS_CONTESTS" | "EVENT_NOT_FOUND" | "EVENT_NOT_LINKED" | "EVENT_PAGE_NOT_FOUND" | "EVENT_PARTICIPANT_HAS_PICKS" | "EVENT_PARTICIPANT_IN_BRACKET" | "EVENT_PARTICIPANT_NOT_FOUND" | "EVENT_ROUNDS_FROM_SLOTS" | "EVENT_SCORING_FAMILY_MISMATCH" | "EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS" | "EVENT_SYNC_KIND_UNAVAILABLE" | "FIELD_HAS_NO_ORDER" | "FIELD_ROW_VALUE_FROM_FEED" | "FST_ERR_VALIDATION" | "GAME_KICKOFF_FED" | "GAME_KICKOFF_GAME_NOT_FOUND" | "GAME_KICKOFF_TEST_EVENT" | "GAME_NOT_UNDER_WAY" | "INTERNAL_ERROR" | "INVALID_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "INVALID_REFRESH_TOKEN" | "LEAGUE_ALREADY_ACTIVE" | "LEAGUE_ALREADY_INACTIVE" | "LEAGUE_ALREADY_MEMBER" | "LEAGUE_CODE_CONFLICT" | "LEAGUE_CODE_RESERVED" | "LEAGUE_DELETE_CONFIRMATION_MISMATCH" | "LEAGUE_DELETE_REQUIRES_INACTIVE" | "LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE" | "LEAGUE_FEATURE_SWITCHED_OFF" | "LEAGUE_INACTIVE" | "LEAGUE_INVITATION_ALREADY_ACCEPTED" | "LEAGUE_INVITATION_EMAIL_MISMATCH" | "LEAGUE_INVITATION_EXHAUSTED" | "LEAGUE_INVITATION_EXPIRED" | "LEAGUE_INVITATION_NOT_CANCELLABLE" | "LEAGUE_INVITATION_NOT_FOUND" | "LEAGUE_INVITATION_NOT_RESENDABLE" | "LEAGUE_INVITATION_REVOKED" | "LEAGUE_LAST_COMMISSIONER_REQUIRED" | "LEAGUE_MEMBERSHIP_INACTIVE" | "LEAGUE_MEMBERSHIP_REQUIRED" | "LEAGUE_MEMBER_ALREADY_INACTIVE" | "LEAGUE_MEMBER_INACTIVE" | "LEAGUE_MEMBER_NOT_FOUND" | "LEAGUE_MEMBER_ROLE_UNCHANGED" | "LEAGUE_NOT_FOUND" | "LEAGUE_PERMISSION_DENIED" | "LEAGUE_PLAN_CHANGED" | "LEAGUE_PLAN_NOT_AVAILABLE" | "LOCALE_UNKNOWN" | "MATCH_ALREADY_PLAYED" | "MATCH_CANCELLED" | "MATCH_IN_BRACKET" | "MATCH_PERIOD_INVALID" | "MATCH_RESULT_INVALID" | "MATCH_SIDES_NOT_SET" | "MATCH_SPREAD_LOCKED" | "MATCH_SPREAD_REQUIRED" | "PARTICIPANT_FEED_ID_REQUIRED" | "PARTICIPANT_FEED_ID_TAKEN" | "PARTICIPANT_IN_USE" | "PARTICIPANT_NOT_FOUND" | "PARTICIPANT_NOT_IN_EVENT" | "PARTICIPANT_NOT_SELECTABLE" | "PARTICIPANT_UNAVAILABLE" | "PASSWORD_CONFIRMATION_MISMATCH" | "PASSWORD_RESET_LINK_INVALID" | "PASSWORD_RESET_RATE_LIMITED" | "PAYMENTS_CHECKOUT_UNAVAILABLE" | "PICK_EM_RANKED_TOP_N_UNAVAILABLE" | "PICK_FED_SIDE_BY_SEAT" | "PICK_SEAT_NOT_FED" | "PLAN_FEATURE_NOT_INCLUDED" | "PLAN_SPORTS_LEAGUE_LIMIT_REACHED" | "PLATFORM_PRICING_PROFILE_CODE_TAKEN" | "PLATFORM_PRICING_PROFILE_INVALID" | "PLATFORM_PRICING_PROFILE_IN_USE" | "PLATFORM_PRICING_PROFILE_NAME_TAKEN" | "PLATFORM_PRICING_PROFILE_NOT_FOUND" | "PLATFORM_RATING_PROFILE_NOT_FOUND" | "PLATFORM_SCORING_PROFILE_NOT_FOUND" | "PLATFORM_TIER_PROFILE_CODE_TAKEN" | "PLATFORM_TIER_PROFILE_INVALID" | "PLATFORM_TIER_PROFILE_IN_USE" | "PLATFORM_TIER_PROFILE_NAME_TAKEN" | "PLATFORM_TIER_PROFILE_NOT_FOUND" | "PLAYER_TIER_PROFILE_NOT_BY_RATING" | "PLAY_IN_DECIDED" | "PLAY_IN_LINK_CYCLE" | "PLAY_IN_LINK_LISTED_TWICE" | "PLAY_IN_LINK_MATCH_NOT_IN_SLOT" | "PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND" | "PLAY_IN_LINK_SEAT_TAKEN" | "PLAY_IN_LINK_SIDE_NOT_OPEN" | "PLAY_IN_LINK_SLOT_NOT_PLAY_IN" | "PLAY_IN_LINK_TARGET_INVALID" | "PLAY_IN_LINK_TARGET_TAKEN" | "POINTS_PROFILE_NOT_ALLOWED" | "PREDICTION_CONFIDENCE_INVALID" | "PREDICTION_ENTRY_ELIMINATED" | "PREDICTION_GAME_NOT_FOUND" | "PREDICTION_GAME_NOT_IN_SLATE" | "PREDICTION_GAME_STARTED" | "PREDICTION_ONE_PICK_REQUIRED" | "PREDICTION_SLATE_NOT_SET" | "PREDICTION_TEAM_ALREADY_USED" | "PREDICTION_TEAM_NOT_IN_GAME" | "PREDICTION_TIEBREAKER_MISSING" | "PREDICTION_WEEK_INCOMPLETE" | "PRICE_MISSING" | "PRICING_CONFIG_INVALID" | "PROFILE_FIRST_SOURCES_DIFFER" | "PROVIDER_CLUTCH_CARD_RUNNING" | "PROVIDER_DOCUMENT_EVENT_REQUIRED" | "PROVIDER_DOCUMENT_IS_THE_SAMPLE" | "PROVIDER_DOCUMENT_NOTHING_TO_SYNC" | "PROVIDER_DOCUMENT_NOT_LOADED" | "PROVIDER_DOCUMENT_SCOPE_NOT_NAMED" | "PROVIDER_DOCUMENT_SCOPE_UNKNOWN" | "PROVIDER_DOCUMENT_SHAPE_VERSION" | "PROVIDER_DOCUMENT_UNREADABLE" | "PROVIDER_LEAGUES_NOT_ADDABLE" | "PROVIDER_LEAGUE_CODE_TAKEN" | "PROVIDER_LEAGUE_DISABLED" | "PROVIDER_LEAGUE_NOT_FOUND" | "PROVIDER_LEAGUE_REFUSED" | "PROVIDER_LEAGUE_UNKNOWN" | "PROVIDER_NAMES_ITS_OWN_VALUES" | "PROVIDER_NOT_CALLED" | "PROVIDER_NOT_FOUND" | "PROVIDER_PLAYOFF_SEEDS_NOT_SENT" | "PROVIDER_REMAP_KINDS_DIFFER" | "PROVIDER_REMAP_NOT_A_SWITCH" | "PROVIDER_SEASON_ID_SET" | "PROVIDER_SEASON_ID_TAKEN" | "PROVIDER_SPORT_MISMATCH" | "PROVIDER_SWITCH_NOT_READY" | "PROVIDER_TAKES_NO_DOCUMENTS" | "PROVIDER_WEBHOOK_SECRET_MISSING" | "PROVIDER_WEBHOOK_UNVERIFIED" | "RACE_RESULT_FIELD_INCOMPLETE" | "RACE_RESULT_POSITIONS_INVALID" | "RACE_RESULT_ROWS_INVALID" | "RATE_LIMITED" | "REASSIGN_TARGET_TIER_NOT_FOUND" | "ROOT_ADMIN_ACCESS_REQUIRED" | "ROUND_BEYOND_SCHEDULE" | "ROUND_NOT_FOUND" | "ROUND_SCORE_ROWS_UNRESOLVED" | "ROUND_THRU_BEYOND_HOLES" | "ROUND_VALUES_REQUIRED" | "ROUND_VALUE_FEED_ONLY" | "SEARCH_TERM_REQUIRED" | "SEASON_DATES_INVALID" | "SEASON_EXISTS" | "SEASON_NOT_AFTER_LATEST" | "SEASON_OVERLAPS" | "SEASON_SCHEDULE_STATE_FED" | "SEASON_SLOTS_NOT_ONE_SEASON" | "SEASON_SLOT_GAME_NOT_IN_FEED" | "SEASON_SLOT_LOCK_PASSED" | "SEASON_SLOT_NOT_COMPLETED" | "SEASON_SLOT_NOT_CURRENT" | "SEASON_SLOT_NOT_FOUND" | "SEASON_SLOT_NOT_TEST" | "SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED" | "SEASON_SLOT_TAKEN" | "SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES" | "SEASON_SLOT_TAKES_NO_WINDOW" | "SEASON_SLOT_WINDOW_INVALID" | "SEASON_SLOT_WINDOW_LOCKED" | "SEASON_SLOT_WINDOW_OVERLAPS" | "SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE" | "SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE" | "SEASON_TEAM_LISTED_TWICE" | "SEASON_TEAM_NOT_IN_LEAGUE" | "SEED_GROUP_LISTED_TWICE" | "SEED_GROUP_NOT_IN_COMPETITION" | "SEED_GROUP_NOT_NAMED_PER_SEASON" | "SELECTION_DEALT_BY_DRAW" | "SETTINGS_CONFLICT" | "SETTINGS_GROUP_NOT_FOUND" | "SETTINGS_INVALID" | "SETTINGS_KEY_MISMATCH" | "SIGN_IN_RATE_LIMITED" | "SIGN_UP_RATE_LIMITED" | "SLOT_COMPETITION_NOT_IN_SEASON" | "SLOT_DEFINITION_NOT_FOUND" | "SLOT_HOLDS_NO_TIER_SET" | "SLOT_NAME_PATTERN_TAKEN" | "SPORT_EVENT_BRACKET_LOCKED" | "SPORT_EVENT_FIELD_NOT_LOADED" | "SPORT_EVENT_FILTER_REQUIRED" | "SPORT_EVENT_GAMES_LOCKED" | "SPORT_EVENT_HAS_NO_SLOT" | "SPORT_EVENT_NOT_BRACKET" | "SPORT_EVENT_NOT_DRAFT" | "SPORT_EVENT_NOT_FOUND" | "SPORT_EVENT_NOT_READY" | "SPORT_EVENT_NOT_RELEASED" | "SPORT_EVENT_NOT_TEST_DATA" | "SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED" | "SPORT_EVENT_SEEDS_FROM_SEATS" | "SPORT_EVENT_SEEDS_LOCKED" | "SPORT_EVENT_SLOT_NOT_FOUND" | "SPORT_EVENT_TAKES_NO_SCORES" | "SPORT_EVENT_TIERS_LOCKED" | "SPORT_LEAGUE_CLUTCH_CARD_RUNNING" | "SPORT_LEAGUE_HAS_NO_SEASON" | "SPORT_LEAGUE_IN_USE" | "SPORT_LEAGUE_NOT_FOUND" | "SPORT_LEAGUE_NOT_SYNCED" | "SPORT_LEAGUE_SEASON_NOT_FOUND" | "SPORT_LEAGUE_SEASON_NOT_MAPPED" | "SPORT_PROVIDER_NOT_FOUND" | "SQUAD_DELETE_HAS_RESULTS" | "SQUAD_DELETE_REQUIRES_INACTIVE" | "SQUAD_ID_REQUIRED" | "SQUAD_INACTIVE" | "SQUAD_MEMBERSHIP_CONFLICT" | "SQUAD_NAME_REQUIRED" | "SQUAD_NAME_TAKEN" | "SQUAD_NOT_FOUND" | "SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS" | "SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED" | "SQUAD_OWNER_INVITATION_DUPLICATE" | "SQUAD_OWNER_INVITATION_EMAIL_MISMATCH" | "SQUAD_OWNER_INVITATION_EXPIRED" | "SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT" | "SQUAD_OWNER_INVITATION_NOT_FOUND" | "SQUAD_OWNER_INVITATION_NOT_PENDING" | "SQUAD_OWNER_INVITATION_REVOKED" | "SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS" | "SQUAD_OWNER_REPLACE_SELF_FORBIDDEN" | "SQUAD_OWNER_REQUIRED" | "SQUAD_OWNER_RESOLUTION_FAILED" | "SQUAD_OWNER_SCOPE_FORBIDDEN" | "SQUARES_ALREADY_DRAWN" | "SQUARES_BOX_LIMIT_REACHED" | "SQUARES_BOX_NOT_CLAIMED" | "SQUARES_BOX_TAKEN" | "SQUARES_CLAIMING_CLOSED" | "SQUARES_DRAW_CLOSED" | "SYNC_FINDING_ACTION_NOT_OFFERED" | "SYNC_FINDING_NOT_FOUND" | "SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE" | "SYNC_FINDING_STATUS_CHANGED" | "SYNC_FINDING_WAIVE_NOTE_REQUIRED" | "SYNC_KIND_NOT_OFFERED" | "SYNC_PROVIDER_EVENTS_REQUIRED" | "SYNC_RUN_NOT_FOUND" | "SYSTEM_EMAIL_NOT_SENT" | "TEST_DATA_NOT_ALLOWED" | "TEST_PARTICIPANT_FEED_ID" | "TEST_PARTICIPANT_NOT_ON_TEST_SLOT" | "TEST_SERIES_GAME_INVALID" | "TEST_SLOT_ENDS_BEFORE_START" | "TEST_SLOT_LABEL_TAKEN" | "TIEBREAKER_GAME_NOT_ELIGIBLE" | "TIEBREAKER_GAME_NOT_IN_SLOT" | "TIEBREAKER_GAME_STARTED" | "TIER_MISSING" | "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS" | "TIER_SIZE_NOT_FOR_RANGES" | "TIME_ZONE_UNKNOWN" | "UNKNOWN_TIER_KEY" | "USER_NOT_FOUND" | "USER_READ_FORBIDDEN" | "USER_WRITE_FORBIDDEN" | null;
+                        reasonCode: "ACCOUNT_DELETE_CONFIRMATION_MISMATCH" | "ACCOUNT_DELETE_DEPENDENCIES_EXIST" | "ACCOUNT_DELETE_REQUIRES_INACTIVE" | "ACCOUNT_EMAIL_TAKEN" | "ACCOUNT_LAST_ROOT_ADMIN" | "ACCOUNT_STATUS_CHANGED" | "ACCOUNT_SUSPENDED" | "ACCOUNT_USERNAME_TAKEN" | "ACTIVITY_JOB_NOT_FAILED" | "ACTIVITY_JOB_NOT_FOUND" | "ACTIVITY_WINDOW_INVALID" | "ADMIN_OVERRIDE_ACTION_NOT_OFFERED" | "ADMIN_OVERRIDE_NOTE_REQUIRED" | "ADMIN_OVERRIDE_NOT_FOUND" | "ADMIN_OVERRIDE_REMOVE_TO_CLEAR" | "ADMIN_OVERRIDE_SAME_AS_FEED" | "ADMIN_OVERRIDE_YEAR_CLOSED" | "AUTH_ACCESS_TOKEN_INVALID" | "AUTH_CSRF_INVALID" | "AUTH_SESSION_REQUIRED" | "BAD_REQUEST" | "BOX_SCORE_GAME_NOT_FOUND" | "BOX_SCORE_PLAYER_NOT_IN_LEAGUE" | "BOX_SCORE_TEAM_NOT_IN_GAME" | "BRACKET_INVALID" | "BRACKET_MATCH_NOT_FOUND" | "BRACKET_NOT_RESEEDED" | "BRACKET_ROUND_ALREADY_PLAYED" | "BRACKET_ROUND_NOT_FINISHED" | "BRACKET_SEATS_SET_IN_FUTURE" | "BRACKET_SEAT_FED_BY_PLAY_IN" | "BRACKET_SEAT_GROUP_FIXED" | "BRACKET_SEAT_GROUP_REQUIRED" | "BRACKET_SEAT_GROUP_SEED_TAKEN" | "BRACKET_SEAT_NOT_IN_SLOT" | "BRACKET_SEAT_TEAM_NOT_IN_GROUP" | "BRACKET_SEAT_TEAM_NOT_IN_SEASON" | "BRACKET_SEAT_TEAM_TAKEN" | "BRACKET_SEED_GROUP_UNKNOWN" | "BUSY_TRY_AGAIN" | "CHAMPIONSHIP_PROFILE_NOT_FOUND" | "CHAMPIONSHIP_YEAR_CLOSED" | "CLIENT_LOG_BATCH_TOO_LARGE" | "CLIENT_LOG_RATE_LIMITED" | "CONTEST_ALREADY_RUNNING" | "CONTEST_BRACKET_SINGLE_EVENT" | "CONTEST_BUDGET_FIELD_OUT_OF_RANGE" | "CONTEST_BUDGET_SALARY_CAP_MISMATCH" | "CONTEST_BUDGET_UNFILLABLE" | "CONTEST_CLUTCH_CARD_NOT_OFFERED" | "CONTEST_CLUTCH_CARD_SINGLE_EVENT" | "CONTEST_CONFIGURATION_INVALID" | "CONTEST_CONFIGURATION_LOCKED" | "CONTEST_CONFIGURATION_REQUIRED" | "CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS" | "CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT" | "CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_LIST_QUERY_UNSUPPORTED" | "CONTEST_CONFIG_TEMPLATE_NOT_FOUND" | "CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH" | "CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS" | "CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT" | "CONTEST_COVERAGE_NO_LISTED_SLOT" | "CONTEST_COVERAGE_SLOT_NOT_CHOSEN" | "CONTEST_COVERAGE_SLOT_NOT_COVERABLE" | "CONTEST_DELETE_STATUS_INVALID" | "CONTEST_DRAW_ALREADY_RUN" | "CONTEST_DRAW_ENTRIES_CHANGED" | "CONTEST_DRAW_FIELD_OUT_OF_RANGE" | "CONTEST_DRAW_FIELD_TOO_SMALL" | "CONTEST_DRAW_NOT_OPEN" | "CONTEST_DRAW_NO_ENTRIES" | "CONTEST_DRAW_SINGLE_EVENT" | "CONTEST_ENTRY_FIELD_NOT_LOADED" | "CONTEST_ENTRY_LIMIT_FIXED" | "CONTEST_ENTRY_LIMIT_REACHED" | "CONTEST_ENTRY_LOCKED" | "CONTEST_ENTRY_NAME_DUPLICATE" | "CONTEST_ENTRY_NOT_FOUND" | "CONTEST_EVENTS_LEAGUE_MISMATCH" | "CONTEST_EVENTS_LOCKED" | "CONTEST_EVENTS_SEASON_MISMATCH" | "CONTEST_EVENT_ALREADY_STARTED" | "CONTEST_EVENT_GAME_UNDECIDED" | "CONTEST_EVENT_HAS_NO_GAMES" | "CONTEST_EVENT_NOT_A_BRACKET" | "CONTEST_EVENT_NOT_IN_CONTEST" | "CONTEST_EVENT_NOT_PRICED" | "CONTEST_EVENT_REQUIRED" | "CONTEST_EVENT_SPREAD_MISSING" | "CONTEST_EXPANSION_BAND_UNAVAILABLE" | "CONTEST_EXPANSION_CLOSED" | "CONTEST_EXPANSION_NOT_ABOVE_CAP" | "CONTEST_FIELD_NOT_DECIDED" | "CONTEST_FIRST_GAME_STARTED" | "CONTEST_FORMAT_MISMATCH" | "CONTEST_FORMAT_NOT_ALLOWED" | "CONTEST_FULL" | "CONTEST_LEADERBOARD_PICKS_HIDDEN" | "CONTEST_LEADERBOARD_SCORING_MISMATCH" | "CONTEST_NOT_DRAFT" | "CONTEST_NOT_FOUND" | "CONTEST_NOT_RANDOM_DRAW" | "CONTEST_PICKS_NOT_TIERED" | "CONTEST_RULES_CONTEST_TYPE_MISMATCH" | "CONTEST_SAME_FORMAT_RUNNING" | "CONTEST_SCORING_DEFINITION_NOT_ALLOWED" | "CONTEST_SLOT_NOT_IN_CONTEST" | "CONTEST_SPREAD_NOT_OFFERED" | "CONTEST_SQUARES_GAME_INVALID" | "CONTEST_SQUARES_GAME_REQUIRED" | "CONTEST_SQUARES_GAME_STARTED" | "CONTEST_SQUARES_SINGLE_EVENT" | "CONTEST_TIEBREAKER_NOT_TAKEN" | "CONTEST_TIEBREAKER_OUT_OF_RANGE" | "CONTEST_TIER_FIELD_OUT_OF_RANGE" | "CUP_CROWNED" | "CUP_CUSTOM_POINTS_INVALID" | "CUP_NOT_FOUND" | "EMAIL_CHANGE_UNDO_ADDRESS_TAKEN" | "EMAIL_CHANGE_UNDO_LINK_INVALID" | "EMAIL_CHANGE_UNDO_RATE_LIMITED" | "EMAIL_EVENT_UNVERIFIED" | "EMAIL_UNSUBSCRIBE_LINK_INVALID" | "ENTRY_ACCESS_DENIED" | "ENTRY_COMPLETE" | "ENTRY_LINEUP_INCOMPLETE" | "ENTRY_OVER_BUDGET" | "EVENT_HAS_CONTESTS" | "EVENT_NOT_FOUND" | "EVENT_NOT_LINKED" | "EVENT_PAGE_NOT_FOUND" | "EVENT_PARTICIPANT_HAS_PICKS" | "EVENT_PARTICIPANT_IN_BRACKET" | "EVENT_PARTICIPANT_NOT_FOUND" | "EVENT_ROUNDS_FROM_SLOTS" | "EVENT_SCORING_FAMILY_MISMATCH" | "EVENT_SYNC_KINDS_READ_DIFFERENT_PROVIDERS" | "EVENT_SYNC_KIND_UNAVAILABLE" | "FIELD_HAS_NO_ORDER" | "FIELD_ROW_VALUE_FROM_FEED" | "FST_ERR_VALIDATION" | "GAME_KICKOFF_FED" | "GAME_KICKOFF_GAME_NOT_FOUND" | "GAME_KICKOFF_TEST_EVENT" | "GAME_NOT_UNDER_WAY" | "INTERNAL_ERROR" | "INVALID_CREDENTIALS" | "INVALID_CURRENT_PASSWORD" | "INVALID_REFRESH_TOKEN" | "LEAGUE_ALREADY_ACTIVE" | "LEAGUE_ALREADY_INACTIVE" | "LEAGUE_ALREADY_MEMBER" | "LEAGUE_CODE_CONFLICT" | "LEAGUE_CODE_RESERVED" | "LEAGUE_DELETE_CONFIRMATION_MISMATCH" | "LEAGUE_DELETE_REQUIRES_INACTIVE" | "LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE" | "LEAGUE_FEATURE_SWITCHED_OFF" | "LEAGUE_INACTIVE" | "LEAGUE_INVITATION_ALREADY_ACCEPTED" | "LEAGUE_INVITATION_EMAIL_MISMATCH" | "LEAGUE_INVITATION_EXHAUSTED" | "LEAGUE_INVITATION_EXPIRED" | "LEAGUE_INVITATION_NOT_CANCELLABLE" | "LEAGUE_INVITATION_NOT_FOUND" | "LEAGUE_INVITATION_NOT_RESENDABLE" | "LEAGUE_INVITATION_REVOKED" | "LEAGUE_LAST_COMMISSIONER_REQUIRED" | "LEAGUE_MEMBERSHIP_INACTIVE" | "LEAGUE_MEMBERSHIP_REQUIRED" | "LEAGUE_MEMBER_ALREADY_INACTIVE" | "LEAGUE_MEMBER_INACTIVE" | "LEAGUE_MEMBER_NOT_FOUND" | "LEAGUE_MEMBER_ROLE_UNCHANGED" | "LEAGUE_NOT_FOUND" | "LEAGUE_PERMISSION_DENIED" | "LEAGUE_PLAN_CHANGED" | "LEAGUE_PLAN_NOT_AVAILABLE" | "LOCALE_UNKNOWN" | "MATCH_ALREADY_PLAYED" | "MATCH_CANCELLED" | "MATCH_IN_BRACKET" | "MATCH_PERIOD_INVALID" | "MATCH_RESULT_INVALID" | "MATCH_SIDES_NOT_SET" | "MATCH_SPREAD_LOCKED" | "MATCH_SPREAD_REQUIRED" | "OUTBOUND_CALL_IN_UNIT_OF_WORK" | "PARTICIPANT_FEED_ID_REQUIRED" | "PARTICIPANT_FEED_ID_TAKEN" | "PARTICIPANT_IN_USE" | "PARTICIPANT_NOT_FOUND" | "PARTICIPANT_NOT_IN_EVENT" | "PARTICIPANT_NOT_SELECTABLE" | "PARTICIPANT_UNAVAILABLE" | "PASSWORD_CONFIRMATION_MISMATCH" | "PASSWORD_RESET_LINK_INVALID" | "PASSWORD_RESET_RATE_LIMITED" | "PAYMENTS_CHECKOUT_UNAVAILABLE" | "PICK_EM_RANKED_TOP_N_UNAVAILABLE" | "PICK_FED_SIDE_BY_SEAT" | "PICK_SEAT_NOT_FED" | "PLAN_FEATURE_NOT_INCLUDED" | "PLAN_SPORTS_LEAGUE_LIMIT_REACHED" | "PLATFORM_PRICING_PROFILE_CODE_TAKEN" | "PLATFORM_PRICING_PROFILE_INVALID" | "PLATFORM_PRICING_PROFILE_IN_USE" | "PLATFORM_PRICING_PROFILE_NAME_TAKEN" | "PLATFORM_PRICING_PROFILE_NOT_FOUND" | "PLATFORM_RATING_PROFILE_NOT_FOUND" | "PLATFORM_SCORING_PROFILE_NOT_FOUND" | "PLATFORM_TIER_PROFILE_CODE_TAKEN" | "PLATFORM_TIER_PROFILE_INVALID" | "PLATFORM_TIER_PROFILE_IN_USE" | "PLATFORM_TIER_PROFILE_NAME_TAKEN" | "PLATFORM_TIER_PROFILE_NOT_FOUND" | "PLAYER_TIER_PROFILE_NOT_BY_RATING" | "PLAY_IN_DECIDED" | "PLAY_IN_LINK_CYCLE" | "PLAY_IN_LINK_LISTED_TWICE" | "PLAY_IN_LINK_MATCH_NOT_IN_SLOT" | "PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND" | "PLAY_IN_LINK_SEAT_TAKEN" | "PLAY_IN_LINK_SIDE_NOT_OPEN" | "PLAY_IN_LINK_SLOT_NOT_PLAY_IN" | "PLAY_IN_LINK_TARGET_INVALID" | "PLAY_IN_LINK_TARGET_TAKEN" | "POINTS_PROFILE_NOT_ALLOWED" | "PREDICTION_CONFIDENCE_INVALID" | "PREDICTION_ENTRY_ELIMINATED" | "PREDICTION_GAME_NOT_FOUND" | "PREDICTION_GAME_NOT_IN_SLATE" | "PREDICTION_GAME_STARTED" | "PREDICTION_ONE_PICK_REQUIRED" | "PREDICTION_SLATE_NOT_SET" | "PREDICTION_TEAM_ALREADY_USED" | "PREDICTION_TEAM_NOT_IN_GAME" | "PREDICTION_TIEBREAKER_MISSING" | "PREDICTION_WEEK_INCOMPLETE" | "PRICE_MISSING" | "PRICING_CONFIG_INVALID" | "PROFILE_FIRST_SOURCES_DIFFER" | "PROVIDER_CLUTCH_CARD_RUNNING" | "PROVIDER_DOCUMENT_EVENT_REQUIRED" | "PROVIDER_DOCUMENT_IS_THE_SAMPLE" | "PROVIDER_DOCUMENT_NOTHING_TO_SYNC" | "PROVIDER_DOCUMENT_NOT_LOADED" | "PROVIDER_DOCUMENT_SCOPE_NOT_NAMED" | "PROVIDER_DOCUMENT_SCOPE_UNKNOWN" | "PROVIDER_DOCUMENT_SHAPE_VERSION" | "PROVIDER_DOCUMENT_UNREADABLE" | "PROVIDER_LEAGUES_NOT_ADDABLE" | "PROVIDER_LEAGUE_CODE_TAKEN" | "PROVIDER_LEAGUE_DISABLED" | "PROVIDER_LEAGUE_NOT_FOUND" | "PROVIDER_LEAGUE_REFUSED" | "PROVIDER_LEAGUE_UNKNOWN" | "PROVIDER_NAMES_ITS_OWN_VALUES" | "PROVIDER_NOT_CALLED" | "PROVIDER_NOT_FOUND" | "PROVIDER_PLAYOFF_SEEDS_NOT_SENT" | "PROVIDER_REMAP_KINDS_DIFFER" | "PROVIDER_REMAP_NOT_A_SWITCH" | "PROVIDER_SEASON_ID_SET" | "PROVIDER_SEASON_ID_TAKEN" | "PROVIDER_SPORT_MISMATCH" | "PROVIDER_SWITCH_NOT_READY" | "PROVIDER_TAKES_NO_DOCUMENTS" | "PROVIDER_WEBHOOK_SECRET_MISSING" | "PROVIDER_WEBHOOK_UNVERIFIED" | "RACE_RESULT_FIELD_INCOMPLETE" | "RACE_RESULT_POSITIONS_INVALID" | "RACE_RESULT_ROWS_INVALID" | "RATE_LIMITED" | "REASSIGN_TARGET_TIER_NOT_FOUND" | "ROOT_ADMIN_ACCESS_REQUIRED" | "ROUND_BEYOND_SCHEDULE" | "ROUND_NOT_FOUND" | "ROUND_SCORE_ROWS_UNRESOLVED" | "ROUND_THRU_BEYOND_HOLES" | "ROUND_VALUES_REQUIRED" | "ROUND_VALUE_FEED_ONLY" | "SEARCH_TERM_REQUIRED" | "SEASON_DATES_INVALID" | "SEASON_EXISTS" | "SEASON_NOT_AFTER_LATEST" | "SEASON_OVERLAPS" | "SEASON_SCHEDULE_STATE_FED" | "SEASON_SLOTS_NOT_ONE_SEASON" | "SEASON_SLOT_GAME_NOT_IN_FEED" | "SEASON_SLOT_LOCK_PASSED" | "SEASON_SLOT_NOT_COMPLETED" | "SEASON_SLOT_NOT_CURRENT" | "SEASON_SLOT_NOT_FOUND" | "SEASON_SLOT_NOT_TEST" | "SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED" | "SEASON_SLOT_TAKEN" | "SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES" | "SEASON_SLOT_TAKES_NO_WINDOW" | "SEASON_SLOT_WINDOW_INVALID" | "SEASON_SLOT_WINDOW_LOCKED" | "SEASON_SLOT_WINDOW_OVERLAPS" | "SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE" | "SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE" | "SEASON_TEAM_LISTED_TWICE" | "SEASON_TEAM_NOT_IN_LEAGUE" | "SEED_GROUP_LISTED_TWICE" | "SEED_GROUP_NOT_IN_COMPETITION" | "SEED_GROUP_NOT_NAMED_PER_SEASON" | "SELECTION_DEALT_BY_DRAW" | "SETTINGS_CONFLICT" | "SETTINGS_GROUP_NOT_FOUND" | "SETTINGS_INVALID" | "SETTINGS_KEY_MISMATCH" | "SIGN_IN_RATE_LIMITED" | "SIGN_UP_RATE_LIMITED" | "SLOT_COMPETITION_NOT_IN_SEASON" | "SLOT_DEFINITION_NOT_FOUND" | "SLOT_HOLDS_NO_TIER_SET" | "SLOT_NAME_PATTERN_TAKEN" | "SPORT_EVENT_BRACKET_LOCKED" | "SPORT_EVENT_FIELD_NOT_LOADED" | "SPORT_EVENT_FILTER_REQUIRED" | "SPORT_EVENT_GAMES_LOCKED" | "SPORT_EVENT_HAS_NO_SLOT" | "SPORT_EVENT_NOT_BRACKET" | "SPORT_EVENT_NOT_DRAFT" | "SPORT_EVENT_NOT_FOUND" | "SPORT_EVENT_NOT_READY" | "SPORT_EVENT_NOT_RELEASED" | "SPORT_EVENT_NOT_TEST_DATA" | "SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED" | "SPORT_EVENT_SEEDS_FROM_SEATS" | "SPORT_EVENT_SEEDS_LOCKED" | "SPORT_EVENT_SLOT_NOT_FOUND" | "SPORT_EVENT_TAKES_NO_SCORES" | "SPORT_EVENT_TIERS_LOCKED" | "SPORT_LEAGUE_CLUTCH_CARD_RUNNING" | "SPORT_LEAGUE_HAS_NO_SEASON" | "SPORT_LEAGUE_IN_USE" | "SPORT_LEAGUE_NOT_FOUND" | "SPORT_LEAGUE_NOT_SYNCED" | "SPORT_LEAGUE_SEASON_NOT_FOUND" | "SPORT_LEAGUE_SEASON_NOT_MAPPED" | "SPORT_PROVIDER_NOT_FOUND" | "SQUAD_DELETE_HAS_RESULTS" | "SQUAD_DELETE_REQUIRES_INACTIVE" | "SQUAD_ID_REQUIRED" | "SQUAD_INACTIVE" | "SQUAD_MEMBERSHIP_CONFLICT" | "SQUAD_NAME_REQUIRED" | "SQUAD_NAME_TAKEN" | "SQUAD_NOT_FOUND" | "SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS" | "SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED" | "SQUAD_OWNER_INVITATION_DUPLICATE" | "SQUAD_OWNER_INVITATION_EMAIL_MISMATCH" | "SQUAD_OWNER_INVITATION_EXPIRED" | "SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT" | "SQUAD_OWNER_INVITATION_NOT_FOUND" | "SQUAD_OWNER_INVITATION_NOT_PENDING" | "SQUAD_OWNER_INVITATION_REVOKED" | "SQUAD_OWNER_REMOVE_REQUIRES_MULTIPLE_OWNERS" | "SQUAD_OWNER_REPLACE_SELF_FORBIDDEN" | "SQUAD_OWNER_REQUIRED" | "SQUAD_OWNER_RESOLUTION_FAILED" | "SQUAD_OWNER_SCOPE_FORBIDDEN" | "SQUARES_ALREADY_DRAWN" | "SQUARES_BOX_LIMIT_REACHED" | "SQUARES_BOX_NOT_CLAIMED" | "SQUARES_BOX_TAKEN" | "SQUARES_CLAIMING_CLOSED" | "SQUARES_DRAW_CLOSED" | "SYNC_FINDING_ACTION_NOT_OFFERED" | "SYNC_FINDING_NOT_FOUND" | "SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE" | "SYNC_FINDING_STATUS_CHANGED" | "SYNC_FINDING_WAIVE_NOTE_REQUIRED" | "SYNC_KIND_NOT_OFFERED" | "SYNC_PROVIDER_EVENTS_REQUIRED" | "SYNC_RUN_NOT_FOUND" | "SYSTEM_EMAIL_NOT_SENT" | "TEST_DATA_NOT_ALLOWED" | "TEST_PARTICIPANT_FEED_ID" | "TEST_PARTICIPANT_NOT_ON_TEST_SLOT" | "TEST_SERIES_GAME_INVALID" | "TEST_SLOT_ENDS_BEFORE_START" | "TEST_SLOT_LABEL_TAKEN" | "TIEBREAKER_GAME_NOT_ELIGIBLE" | "TIEBREAKER_GAME_NOT_IN_SLOT" | "TIEBREAKER_GAME_STARTED" | "TIER_MISSING" | "TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS" | "TIER_SIZE_NOT_FOR_RANGES" | "TIME_ZONE_UNKNOWN" | "UNKNOWN_TIER_KEY" | "USER_NOT_FOUND" | "USER_READ_FORBIDDEN" | "USER_WRITE_FORBIDDEN" | "WRITE_OUTSIDE_UNIT_OF_WORK" | null;
                         /** @description Audit text as the run recorded it, for investigation only; never shown as the warning's wording. */
                         message: string;
                     }[];
@@ -16372,6 +16372,23 @@ export interface components {
                 dueAt: string;
             } | null;
         };
+        /** @description A Clutch Card not yet final that a change would leave unable to score, rate or tier its players. */
+        StrandedClutchCardDto: {
+            /**
+             * Format: uuid
+             * @description The contest (ContestDto id).
+             */
+            contestId: string;
+            /** @description Its name. */
+            name: string;
+            /**
+             * Format: uuid
+             * @description The sport league it is played in.
+             */
+            sportLeagueId: string;
+            /** @description That sport league's name. */
+            sportLeagueName: string;
+        };
         /** @description A sport the platform runs contests on. */
         SportDto: {
             /**
@@ -16800,7 +16817,7 @@ export interface components {
                 /** @description How many ranked teams its games count. */
                 rankedTopN: number;
             }[];
-            /** @description The Clutch Cards not yet final that would lose the player stats they need, the box scores provider sending none after the change (blocker CLUTCH_CARD_RUNNING), by name. */
+            /** @description The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name. */
             strandedClutchCards: {
                 /**
                  * Format: uuid
@@ -16809,7 +16826,16 @@ export interface components {
                 contestId: string;
                 /** @description Its name. */
                 name: string;
+                /**
+                 * Format: uuid
+                 * @description The sport league it is played in.
+                 */
+                sportLeagueId: string;
+                /** @description That sport league's name. */
+                sportLeagueName: string;
             }[];
+            /** @description How many such Clutch Cards there are in all, those listed included. */
+            strandedClutchCardTotal: number;
             /** @description Whether Run re-mapping onto the provider league is what the change waits for and can be queued now (`queueProviderRemap` with `switching` as its syncKinds): its re-map has not finished and the switching syncs read one provider league now. */
             remapOffered: boolean;
             /** @description The standing admin overrides of facts a switching sync writes; empty when nothing switches. */
@@ -17408,6 +17434,11 @@ export interface components {
              * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
              */
             nextEventStartsAt: string | null;
+            /**
+             * @description How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+             * @enum {string|null}
+             */
+            nextEventStartsAtPrecision: "DATE" | "DATE_TIME" | null;
             /** @description Its events, past and upcoming, cancelled ones included. */
             eventCount: number;
         };
@@ -17556,6 +17587,11 @@ export interface components {
                  * @description The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
                  */
                 nextEventStartsAt: string | null;
+                /**
+                 * @description How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+                 * @enum {string|null}
+                 */
+                nextEventStartsAtPrecision: "DATE" | "DATE_TIME" | null;
                 /** @description Its events, past and upcoming, cancelled ones included. */
                 eventCount: number;
             }[];
@@ -36366,8 +36402,36 @@ export interface components {
             } | null;
             /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
             needsAction: boolean;
-            /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+            /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+            actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+            /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+            kickoffGame: {
+                /**
+                 * Format: uuid
+                 * @description The Game: what enterGameKickoff is called with.
+                 */
+                id: string;
+                /**
+                 * Format: uuid
+                 * @description Its event: what enterGameKickoff is called with.
+                 */
+                sportEventId: string;
+                /**
+                 * Format: date-time
+                 * @description Its kickoff now; null when the feed sent none.
+                 */
+                kickoff: string | null;
+                /**
+                 * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                 * @enum {string|null}
+                 */
+                kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                /**
+                 * Format: uuid
+                 * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                 */
+                kickoffOverrideId: string | null;
+            } | null;
         };
         /** @description A slot definition a SLOT_NAME_UNMATCHED finding's tournament can be linked to. */
         ProviderSyncFindingSlotChoiceDto: {
@@ -36578,8 +36642,36 @@ export interface components {
                 } | null;
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                kickoffGame: {
+                    /**
+                     * Format: uuid
+                     * @description The Game: what enterGameKickoff is called with.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Its event: what enterGameKickoff is called with.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: date-time
+                     * @description Its kickoff now; null when the feed sent none.
+                     */
+                    kickoff: string | null;
+                    /**
+                     * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                     * @enum {string|null}
+                     */
+                    kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                    /**
+                     * Format: uuid
+                     * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                     */
+                    kickoffOverrideId: string | null;
+                } | null;
             }[];
         };
         /** @description One sync finding. */
@@ -36745,8 +36837,36 @@ export interface components {
                 } | null;
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                kickoffGame: {
+                    /**
+                     * Format: uuid
+                     * @description The Game: what enterGameKickoff is called with.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Its event: what enterGameKickoff is called with.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: date-time
+                     * @description Its kickoff now; null when the feed sent none.
+                     */
+                    kickoff: string | null;
+                    /**
+                     * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                     * @enum {string|null}
+                     */
+                    kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                    /**
+                     * Format: uuid
+                     * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                     */
+                    kickoffOverrideId: string | null;
+                } | null;
             };
         };
         /** @description The Findings menu's count (#3308), and each sport league's share of it (#3303), from one read. */
@@ -37023,8 +37143,36 @@ export interface components {
                 } | null;
                 /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                 needsAction: boolean;
-                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                kickoffGame: {
+                    /**
+                     * Format: uuid
+                     * @description The Game: what enterGameKickoff is called with.
+                     */
+                    id: string;
+                    /**
+                     * Format: uuid
+                     * @description Its event: what enterGameKickoff is called with.
+                     */
+                    sportEventId: string;
+                    /**
+                     * Format: date-time
+                     * @description Its kickoff now; null when the feed sent none.
+                     */
+                    kickoff: string | null;
+                    /**
+                     * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                     * @enum {string|null}
+                     */
+                    kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                    /**
+                     * Format: uuid
+                     * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                     */
+                    kickoffOverrideId: string | null;
+                } | null;
             }[];
         };
         SeasonSlotGamesResponse: {
@@ -37234,8 +37382,36 @@ export interface components {
                     } | null;
                     /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                     needsAction: boolean;
-                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                    kickoffGame: {
+                        /**
+                         * Format: uuid
+                         * @description The Game: what enterGameKickoff is called with.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description Its event: what enterGameKickoff is called with.
+                         */
+                        sportEventId: string;
+                        /**
+                         * Format: date-time
+                         * @description Its kickoff now; null when the feed sent none.
+                         */
+                        kickoff: string | null;
+                        /**
+                         * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                         * @enum {string|null}
+                         */
+                        kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                        /**
+                         * Format: uuid
+                         * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                         */
+                        kickoffOverrideId: string | null;
+                    } | null;
                 }[];
             };
         };
@@ -44072,6 +44248,11 @@ export interface components {
                 /** @description The two teams by the provider's ids, home first. */
                 readonly teams: (string)[];
             }[];
+            /**
+             * @description Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.
+             * @enum {string}
+             */
+            scheduleState?: "INCOMPLETE" | "COMPLETE";
         } | {
             /** @enum {string} */
             kind: "FIELD";
@@ -44696,6 +44877,65 @@ export interface components {
                 err?: unknown;
             }[];
         };
+        /** @description The details of 403 PLAN_FEATURE_NOT_INCLUDED and LEAGUE_FEATURE_SWITCHED_OFF. */
+        PlanFeatureRefusalDetails: {
+            /**
+             * @description The feature the league's plan lacks, or its commissioners switched off.
+             * @enum {string}
+             */
+            feature: "EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK";
+        };
+        /** @description The details of 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards not yet final that the refused change would leave unable to score, rate or tier their players. */
+        ClutchCardsRunningDetails: {
+            /** @description The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name. */
+            strandedClutchCards: {
+                /**
+                 * Format: uuid
+                 * @description The contest (ContestDto id).
+                 */
+                contestId: string;
+                /** @description Its name. */
+                name: string;
+                /**
+                 * Format: uuid
+                 * @description The sport league it is played in.
+                 */
+                sportLeagueId: string;
+                /** @description That sport league's name. */
+                sportLeagueName: string;
+            }[];
+            /** @description How many such Clutch Cards there are in all, those listed included. */
+            strandedClutchCardTotal: number;
+        };
+        /** @description The details of 409 PROVIDER_SWITCH_NOT_READY: the state and blockers of the change, and the Clutch Cards it would strand (blocker CLUTCH_CARD_RUNNING), as its preview answers them. */
+        ProviderSwitchNotReadyDetails: {
+            /**
+             * @description CHECKING: the re-map onto the new provider league is queued or running; BLOCKED: `blockers` hold it back.
+             * @enum {string}
+             */
+            state: "READY" | "CHECKING" | "BLOCKED";
+            /** @description What holds the change back, each with its fix as its display string; empty while CHECKING. */
+            blockers: ("REMAP_NOT_FINISHED" | "OPEN_ERROR_FINDINGS" | "RANKED_POLL_TOO_SHORT" | "CLUTCH_CARD_RUNNING")[];
+            /** @description The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first 20 by name. */
+            strandedClutchCards: {
+                /**
+                 * Format: uuid
+                 * @description The contest (ContestDto id).
+                 */
+                contestId: string;
+                /** @description Its name. */
+                name: string;
+                /**
+                 * Format: uuid
+                 * @description The sport league it is played in.
+                 */
+                sportLeagueId: string;
+                /** @description That sport league's name. */
+                sportLeagueName: string;
+            }[];
+            /** @description How many such Clutch Cards there are in all, those listed included. */
+            strandedClutchCardTotal: number;
+        };
         /** @description Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly. */
         ErrorEnvelope: {
             /** @description Error payload object. */
@@ -44889,8 +45129,36 @@ export interface components {
                     } | null;
                     /** @description Whether it needs a root admin's action now (#3308): OPEN, and an ERROR or a WARNING. An INFO finding is information only. Findings shows these first and hides the rest behind "show"; countProviderSyncFindings counts these. */
                     needsAction: boolean;
-                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
-                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN. */
+                    actions: ("MAP_PARTICIPANT" | "LINK_SLOT" | "WRITE_IDENTITY_MAPPINGS" | "COMPLETE_SLOT" | "RERUN_RATINGS" | "ENTER_KICKOFF" | "RESETTLE" | "REMOVE_OVERRIDE" | "KEEP_OVERRIDE" | "PUT_VALUE_BACK" | "ACKNOWLEDGE_REPLACED_FILL" | "RESOLVE" | "WAIVE" | "REOPEN")[];
+                    /** @description The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none. */
+                    kickoffGame: {
+                        /**
+                         * Format: uuid
+                         * @description The Game: what enterGameKickoff is called with.
+                         */
+                        id: string;
+                        /**
+                         * Format: uuid
+                         * @description Its event: what enterGameKickoff is called with.
+                         */
+                        sportEventId: string;
+                        /**
+                         * Format: date-time
+                         * @description Its kickoff now; null when the feed sent none.
+                         */
+                        kickoff: string | null;
+                        /**
+                         * @description How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.
+                         * @enum {string|null}
+                         */
+                        kickoffPrecision: "DATE" | "DATE_TIME" | null;
+                        /**
+                         * Format: uuid
+                         * @description The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.
+                         */
+                        kickoffOverrideId: string | null;
+                    } | null;
                 } | null;
                 /** @description The failed job as its Activity row, with canRetry (retryActivityJob) and canClose (closeActivityJob); null for a sync finding. */
                 failedJob: {

@@ -18,6 +18,7 @@ import { AdminOverrideConfirm } from './admin-override-confirm';
 import { buildSportEventSlotsPath, buildSyncFindingMapParticipantPath } from './manage-navigation';
 import { syncFindingTitle } from './sync-finding-labels';
 import { SyncFindingResettleConfirm } from './sync-finding-resettle-confirm';
+import { EnterKickoffDialog } from './upcoming-start-dialogs';
 import type { AdminOverrideAction } from './use-admin-overrides';
 import { useChangeSyncFindingStatus, useLinkSyncFindingSlot, useRerunSyncFindingRatings, useSyncFindingSlotChoicesQuery, useWriteSyncFindingIdentityMappings } from './use-sync-findings';
 
@@ -51,6 +52,7 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
   const [slotDefinitionId, setSlotDefinitionId] = useState('');
   const [isResettling, setIsResettling] = useState(false);
   const [overrideAction, setOverrideAction] = useState<AdminOverrideAction | null>(null);
+  const [isEnteringKickoff, setIsEnteringKickoff] = useState(false);
   // A Re-settle kind always names its event and slot; a finding without both offers no Re-settle.
   const resettleSubject = finding.sportEvent === null || finding.seasonSlot === null
     ? null
@@ -142,6 +144,16 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
             </Button>
           ),
         };
+      case ProviderSyncFindingAction.ENTER_KICKOFF:
+        // The API names the Game exactly when it offers the entry.
+        return {
+          description: 'Enters the league\'s published kickoff, with its time, for the Game this is about. It is held until the feed sends a kickoff with its time, which replaces it.',
+          control: finding.kickoffGame === null ? NONE : (
+            <Button data-testid={buttonTestId} onClick={() => setIsEnteringKickoff(true)} size="sm" type="button" variant="secondary">
+              {label}
+            </Button>
+          ),
+        };
       case ProviderSyncFindingAction.RESETTLE:
         return {
           description: 'Settles every contest on this slot again from the results stored now, after a result changed once it completed. Lists the contests first. The finding resolves once all are done.',
@@ -216,6 +228,15 @@ export function useSyncFindingActions(finding: ProviderSyncFindingDto, testId: s
           <Textarea data-testid={`${testId}-waive-note`} onChange={(event) => setWaiveNote(event.target.value)} rows={3} value={waiveNote} />
         </FormField>
       </ConfirmDialog>
+      {finding.kickoffGame === null || !isEnteringKickoff ? null : (
+        <EnterKickoffDialog
+          eventId={finding.kickoffGame.sportEventId}
+          game={finding.kickoffGame}
+          name={syncFindingTitle(finding)}
+          onClose={() => setIsEnteringKickoff(false)}
+          sport={finding.sportLeague.sport}
+        />
+      )}
       {resettleSubject === null ? null : (
         <SyncFindingResettleConfirm
           onClose={() => setIsResettling(false)}

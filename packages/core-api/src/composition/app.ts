@@ -338,7 +338,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
   // The one participant service (#3004): the participants routes and the sync findings' resolution.
   const participantService = buildParticipantService(adapters, { domainEvents, now, logger: app.log.child({ module: 'participants.service' }) });
   // Which actions a root admin override offers now (#3349): one rule for the override's read and its Findings rows.
-  const adminOverrideOffers = buildAdminOverrideOffers(adapters);
+  const adminOverrideOffers = buildAdminOverrideOffers(adapters, now);
   // The one list of problems the sync found (#1999); the sync raises them, Findings lists them.
   const syncFindings = buildProviderSyncFindingService(adapters, {
     offers: adminOverrideOffers,
@@ -512,7 +512,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles);
+  const sportEventServices = createSportEventServices(adapters, app.log.child({ module: 'events.service' }), tiers, eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, seasonSchedule, (input) => writePlayerFieldRows(adapters, input, domainEvents), eventFieldCache, eventDerivations, testDataAllowed, { scores: gamePlayerScores, unitOfWork: jobUnitOfWork }, slotResettles, routeUnitOfWork);
   const memberJoined = createMemberJoinedNotices(adapters, { email, appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const { cdn } = edges;
@@ -816,12 +816,24 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     logger: app.log,
   });
+  // The one owner of whether a Season's schedule is complete (#2644): its admin entry, its override's actions and the events sync's feed write through it.
+  const seasonScheduleStates = new SeasonScheduleStateService({
+    seasons: adapters.sportLeagueSeasons,
+    cups: adapters.cups,
+    overrides: adapters.adminOverrides,
+    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }),
+    unitOfWork: jobUnitOfWork,
+    domainEvents,
+    now,
+    logger: app.log,
+  });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const leagueEventsSync = new LeagueEventsSync({
     now: now,
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
     seasonSchedule,
+    seasonScheduleStates,
     firstGames: new SeasonFirstGameRead({ now: now, seasons: adapters.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     ratingWindow: playerRatings,
     slotStatuses,
@@ -1107,6 +1119,7 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     sportLeaguePageService,
     seasonSlotGamesService: buildSeasonSlotGamesService(adapters, {
       seasonSchedule,
+      unitOfWork: routeUnitOfWork,
       findingViews: syncFindings,
       logger: app.log.child({ module: 'events.slot-games' }),
     }),
@@ -1120,16 +1133,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     jobs: backgroundJobs,
   });
   app.register(sportsModule, { prefix: '/api/v1/sports', sports: adapters.sports, sportListCache: new ReadCache<SportListResponse>(publicReadTtlMs) });
-  // The one owner of whether a Season's schedule is complete (#2644): its admin entry and its override's actions write through it.
-  const seasonScheduleStates = new SeasonScheduleStateService({
-    seasons: adapters.sportLeagueSeasons,
-    cups: adapters.cups,
-    overrides: adapters.adminOverrides,
-    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }),
-    domainEvents,
-    now,
-    logger: app.log,
-  });
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
     cdn,

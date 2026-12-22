@@ -3,6 +3,7 @@
  * rows (#3383): every task reads them for each sync, so a save takes effect at the next one.
  */
 import type { FastifyBaseLogger } from 'fastify';
+import type { ErrorDetailsArgs } from '@poolmaster/contract';
 import type { ClutchCardOfferingReader, ProviderSettingsRepository } from '@poolmaster/shared/db';
 import {
   changeTakesClutchCardAway,
@@ -15,6 +16,7 @@ import {
   type ProviderSettingsEdit,
 } from '@poolmaster/shared/domain';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
+import { toStrandedClutchCards } from '../../mappers/sport-catalog.mapper';
 
 export type ProviderSettingsErrorCode =
   | 'PROVIDER_NOT_FOUND'
@@ -39,13 +41,16 @@ const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
   TEST_DATA_NOT_ALLOWED: 403,
 };
 
-class ProviderSettingsError extends Error {
+/** A refusal of a provider's settings, with its code's typed details where it carries them (#3557). */
+class ProviderSettingsError<C extends ProviderSettingsErrorCode = ProviderSettingsErrorCode> extends Error {
   readonly statusCode: number;
+  readonly details: ErrorDetailsArgs<C>[0];
 
-  constructor(message: string, readonly code: ProviderSettingsErrorCode) {
+  constructor(message: string, readonly code: C, ...details: ErrorDetailsArgs<C>) {
     super(message);
     this.name = 'ProviderSettingsError';
     this.statusCode = STATUS_BY_CODE[code];
+    this.details = details[0];
   }
 }
 
@@ -55,7 +60,7 @@ export interface ProviderSettingsServiceDeps {
   allowsTestData: boolean;
   webhooks: Pick<ProviderWebhookSwitch, 'isSecretSet'>;
   /** The sport leagues whose box scores read a provider, held while its player stats are turned off (#3536). */
-  clutchCards: Pick<ClutchCardOfferingReader, 'holdLeaguesReadingStatsFrom'>;
+  clutchCards: Pick<ClutchCardOfferingReader, 'holdLeaguesReadingStatsFrom' | 'findUnfinishedPlayerPickContests'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -112,15 +117,19 @@ export class ProviderSettingsService {
    */
   private async assertNoClutchCardStranded(providerId: string): Promise<void> {
     const leagues = await this.deps.clutchCards.holdLeaguesReadingStatsFrom(providerId);
-    const stranded = leagues.filter((league) => league.unfinished.length > 0 && changeTakesClutchCardAway(league, { statsProvider: { hasPlayerStats: false } }));
+    const stranded = leagues.filter((league) => league.unfinishedCount > 0 && changeTakesClutchCardAway(league, { statsProvider: { hasPlayerStats: false } }));
     if (stranded.length === 0) return;
+    // Read once the leagues are held, so the refusal names the contests that held it back.
+    const contests = await this.deps.clutchCards.findUnfinishedPlayerPickContests(stranded.map((league) => league.id));
     this.deps.logger?.warn(
-      { action: 'ingestion.providerSettings.clutchCardRunning', providerId, sportLeagueIds: stranded.map((league) => league.id) },
+      { action: 'ingestion.providerSettings.clutchCardRunning', providerId, sportLeagueIds: stranded.map((league) => league.id), unfinishedTotal: contests.total },
       'Refused to turn a provider\'s player stats off while a Clutch Card reading them runs',
     );
+    const more = contests.total - contests.contests.length;
     throw new ProviderSettingsError(
-      `The provider's player stats cannot be turned off while these Clutch Cards need them: ${stranded.map((league) => `${league.name}: ${league.unfinished.map((contest) => contest.name).join(', ')}`).join('; ')}.`,
+      `The provider's player stats cannot be turned off while these Clutch Cards need them: ${contests.contests.map((contest) => `${contest.name} (${contest.sportLeagueName})`).join(', ')}${more > 0 ? ` and ${String(more)} more` : ''}.`,
       'PROVIDER_CLUTCH_CARD_RUNNING',
+      toStrandedClutchCards(contests),
     );
   }
 

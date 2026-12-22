@@ -82,6 +82,7 @@ import type {
   SportLeagueSeasonRepository,
   SportRepository,
   AdminOverrideRepository,
+  UnitOfWork,
 } from '@poolmaster/shared/db';
 
 /** The ports this module's factories read, named as the composition root names them (#3004). */
@@ -405,6 +406,8 @@ export function createSportEventServices(
   boxScoreScoring: Pick<GamePlayerStatWriterOptions, 'scores' | 'unitOfWork'>,
   /** The app's slot Re-settles (18.B): what a root admin's entry of a result is followed by, and whether a closed year refuses it (#3284). */
   entryResettles: AdminEntryConsequencesDeps['resettles'],
+  /** The write routes' unit of work, for a root admin's write that reads the provider first and opens its own (#3005). */
+  routeUnitOfWork: UnitOfWork,
 ): SportEventServices {
   const sports = ports.sports;
   const sportLeagues = ports.sportLeagues;
@@ -420,6 +423,7 @@ export function createSportEventServices(
     fieldWriter: createSportEventParticipantService(ports, domainEvents, playerFieldRows, fieldCache, findings, logger),
     findings,
     providerSeeds,
+    unitOfWork: routeUnitOfWork,
     domainEvents,
     logger,
   });

@@ -13,6 +13,7 @@ import { schemaComponentsPlugin } from '../../plugins/schema-components';
 // Registers the named components this module's routes $ref (#192); the verifier reads its schema.
 import { SnsMessageSchema } from '@poolmaster/shared/dto/email-events.dto';
 import { sendError } from '../../core/error-handler';
+import { leavingTheProcess } from '../../core/outbound';
 import type { EmailDeliveryEvents } from './email-delivery-events';
 import { isSnsUrl, SNS_FETCH_TIMEOUT_MS, type SnsMessageVerifier } from './sns-message-verifier';
 import { AccessRole, type DeliveryVerifier } from '../../plugins/route-access';
@@ -44,6 +45,9 @@ export function emailEventsModule(fastify: FastifyInstance, opts: EmailEventsMod
   fastify.post<{ Body: SnsMessage }>('/ses-events', {
     // #844 — posted by Amazon SNS: the signature and this environment's topic are its whole authority.
     access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: fromSesEventsTopic },
+    // A subscription confirmation visits SNS, which a unit of work refuses (#3005); a delivery
+    // event's writes open their own unit in `EmailDeliveryEvents.record`.
+    config: { unitOfWork: 'own' },
     schema: {
       tags: ['Email'],
       summary: 'Receive an SES delivery event from SNS',
@@ -100,7 +104,13 @@ function snsDeliveryVerifier(opts: Pick<EmailEventsModuleOptions, 'topicArn' | '
   };
 }
 
-export async function visitSubscribeUrl(subscribeUrl: string): Promise<void> {
-  const response = await fetch(subscribeUrl, { signal: AbortSignal.timeout(SNS_FETCH_TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`Confirming the SNS subscription answered ${String(response.status)}`);
+/**
+ * Confirms an SNS subscription by visiting its subscribe URL. Leaves the process, so it is refused
+ * inside a unit of work (#3005); the route that calls it opens none. `fetchUrl` is the transport.
+ */
+export function visitSubscribeUrl(subscribeUrl: string, fetchUrl: typeof fetch = fetch): Promise<void> {
+  return leavingTheProcess('sns.confirmSubscription', async () => {
+    const response = await fetchUrl(subscribeUrl, { signal: AbortSignal.timeout(SNS_FETCH_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`Confirming the SNS subscription answered ${String(response.status)}`);
+  });
 }

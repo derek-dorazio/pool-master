@@ -14,18 +14,29 @@
  * The fact's lock is the Season's row (its policy's `lockScope`): an entry takes it before it reads.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { AdminOverrideRepository, CupRepository, SeasonScheduleStateFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { AdminEntryReach, AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import type { AdminOverrideRepository, CupRepository, SeasonScheduleStateFacts, SportLeagueSeasonRepository, UnitOfWork } from '@poolmaster/shared/db';
+import { AdminEntryReach, AdminOverrideFact, SeasonScheduleState, type AdminOverrideSeasonLocation, type AdminOverrideSyncEffect, type EnterableFactsWrite, type FactSource, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { SeasonScheduleCompleteConsequence, SeasonScheduleEntryConsequence } from '../admin-overrides/admin-entry-consequence';
+import { AutoWriteDecision, decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
+import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { SportCatalogError } from './errors';
 
 const SCHEDULE_STATE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.SEASON_SCHEDULE_STATE];
 
 type AdminSource = Extract<FactSource, { kind: 'ADMIN' }>;
+type FeedSource = Extract<FactSource, { kind: 'FEED' }>;
+
+/** What a feed's statement of a Season's schedule did (#2644): the value before and after, and the standing override it met with its decision. */
+export interface SeasonScheduleFeedWrite {
+  from: SeasonScheduleState | null;
+  to: SeasonScheduleState | null;
+  /** The root admin's override standing on the Season when the feed stated it, and what the write did to it; null where none stood. */
+  override: { id: string; outcome: AutoWriteOutcome } | null;
+}
 
 /** A Season's schedule state as a root admin reads it: the value, the override holding it, and what stating it complete would do. */
 export interface SeasonScheduleStateView {
@@ -47,8 +58,9 @@ export interface SeasonScheduleCompleteEntry {
 export interface SeasonScheduleStateServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findScheduleStateFacts' | 'findScheduleStates' | 'writeScheduleState'>;
   cups: Pick<CupRepository, 'countOpenAllSlotsCupsOfSeason'>;
-  overrides: Pick<AdminOverrideRepository, 'standingOverride'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverride' | 'standingOverridesToWrite'>;
   entries: Pick<AdminOverrideEntries, 'lockFor' | 'record'>;
+  unitOfWork: Pick<UnitOfWork, 'run'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   now: Clock;
   logger?: FastifyBaseLogger;
@@ -100,6 +112,30 @@ export class SeasonScheduleStateService {
   }
 
   /**
+   * What the feed states of the Season's schedule (#2644), decided against the root admin's
+   * standing fill by the one decision of every automatic write (`decideAutoWrite`): with none
+   * standing the feed's value is written when it differs; a fill the feed agrees with closes, and
+   * one it differs from is replaced and flagged. A feed that does not say (null) changes nothing.
+   * One unit of work: the Season's lock, the standing override read under it, the write. Answers
+   * what it did, null when the feed did not say; the caller raises the override's findings after it.
+   */
+  async fromFeed(season: Pick<AdminOverrideSeasonLocation, 'sportLeagueId' | 'sportLeagueSeasonId'>, incoming: SeasonScheduleState | null, source: FeedSource): Promise<SeasonScheduleFeedWrite | null> {
+    if (incoming === null) return null;
+    const { sportLeagueSeasonId } = season;
+    return this.deps.unitOfWork.run(async () => {
+      const [standing = null] = await standingOverridesToWrite(this.deps.overrides, [AdminOverrideFact.SEASON_SCHEDULE_STATE], { sportLeagueSeasonId });
+      const from = (await this.deps.seasons.findScheduleStates([sportLeagueSeasonId])).get(sportLeagueSeasonId);
+      if (from === undefined) throw new SportCatalogError(`Season ${sportLeagueSeasonId} was not found.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+      const outcome = decideAutoWrite(SCHEDULE_STATE, standing, from, incoming);
+      const effects = outcome.effect === null ? [] : [outcome.effect];
+      const writes = outcome.decision === AutoWriteDecision.CLOSE_ENTRY_AND_WRITE || (outcome.decision === AutoWriteDecision.WRITE && from !== incoming);
+      const to = writes ? incoming : from;
+      if (writes || effects.length > 0) await this.write(season, from, to, source, this.deps.now(), effects);
+      return { from, to, override: standing === null ? null : { id: standing.id, outcome } };
+    });
+  }
+
+  /**
    * Writes the Season's schedule state in a root admin's name, null clearing it: what an override's
    * actions write it with (a removed fill clears it). The override is the caller's. Writes nothing
    * when the value is already that.
@@ -112,10 +148,19 @@ export class SeasonScheduleStateService {
     await this.write(where, from, value, source, at);
   }
 
-  /** The one write: the value with SEASON_SCHEDULE_STATE_CHANGED's follow-ups, in one write. */
-  private async write(season: Pick<AdminOverrideSeasonLocation, 'sportLeagueId' | 'sportLeagueSeasonId'>, from: SeasonScheduleState | null, to: SeasonScheduleState | null, source: AdminSource, at: Date): Promise<void> {
+  /**
+   * The one write: the value and what it does to the standing override, with
+   * SEASON_SCHEDULE_STATE_CHANGED's follow-ups when the value changes, in one write. A feed's write
+   * that changes only the override (a fill it agrees with closes) raises no event.
+   */
+  private async write(season: Pick<AdminOverrideSeasonLocation, 'sportLeagueId' | 'sportLeagueSeasonId'>, from: SeasonScheduleState | null, to: SeasonScheduleState | null, source: AdminSource | FeedSource, at: Date, overrideEffects: readonly AdminOverrideSyncEffect[] = []): Promise<void> {
+    const enterableFacts: EnterableFactsWrite = source.kind === 'FEED' ? { source, at, overrideEffects } : { source, at, overrideEffects: [] };
+    if (from === to) {
+      await this.deps.seasons.writeScheduleState({ sportLeagueSeasonId: season.sportLeagueSeasonId, scheduleState: to, enterableFacts }, []);
+      return;
+    }
     const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SCHEDULE_STATE_CHANGED, sportLeagueId: season.sportLeagueId, sportLeagueSeasonId: season.sportLeagueSeasonId, from, to, changedAt: at });
-    await this.deps.seasons.writeScheduleState({ sportLeagueSeasonId: season.sportLeagueSeasonId, scheduleState: to, enterableFacts: { source, at, overrideEffects: [] } }, followUps.jobs);
+    await this.deps.seasons.writeScheduleState({ sportLeagueSeasonId: season.sportLeagueSeasonId, scheduleState: to, enterableFacts }, followUps.jobs);
     followUps.queued();
   }
 
