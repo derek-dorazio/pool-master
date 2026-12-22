@@ -33,11 +33,16 @@ export function actsAs(request: FastifyRequest, trigger: PersonJobTrigger): void
  * the auth guard have run. A member's own request queues no job of its own
  * (`rules/architecture-rules.md` §4 *Service Topology*); the upkeep it asks for, such as rebuilding a contest's stale board
  * once per contest, records SYSTEM. A provider's signed delivery (`WEBHOOK_SIGNED`) records
- * WEBHOOK. Any other request with no one signed in says nothing, so a job it queued would throw.
+ * WEBHOOK. A request on an invite holder's route (registering against an invitation) records SYSTEM,
+ * as a member's own does. Any other request with no one signed in says nothing, so a job it queued
+ * would throw.
  *
  * Callback style for the same reason as the read memo: every later hook and the handler run
  * inside the scope.
  */
+/** Upkeep a member's own request asks for. */
+const SYSTEM_REQUEST_START = { trigger: JobTrigger.SYSTEM } as const;
+
 function requestJobStartPlugin(fastify: FastifyInstance, options: { starts: Pick<JobStarts, 'runRequest'> }): void {
   fastify.addHook('onRequest', (request, _reply, done) => {
     options.starts.runRequest(
@@ -45,9 +50,12 @@ function requestJobStartPlugin(fastify: FastifyInstance, options: { starts: Pick
         // A provider's signed delivery (the webhook receiver) starts its jobs as WEBHOOK (#3152).
         const access = request.routeOptions.config.access;
         if (access !== undefined && effectiveRoles(access).includes(AccessRole.WEBHOOK_SIGNED)) return WEBHOOK_START;
+        // An invite holder's request (registering against an invitation) is a member's own: its
+        // upkeep, such as the join's email to the commissioners, records SYSTEM (#3446).
+        if (access !== undefined && effectiveRoles(access).includes(AccessRole.INVITE_HOLDER)) return SYSTEM_REQUEST_START;
         if (!request.authUser) return undefined;
         return request.jobTrigger === undefined
-          ? { trigger: JobTrigger.SYSTEM }
+          ? SYSTEM_REQUEST_START
           : { trigger: request.jobTrigger, startedByUserId: request.authUser.userId };
       },
       done,
