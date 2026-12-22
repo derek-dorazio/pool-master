@@ -1120,18 +1120,23 @@ describe('Commissioner tools › Contests › Create contest', () => {
     await waitForStartingChoices();
     // Press Create in the first commit that enables it, before React's passive effects of that
     // commit run: the moment a commissioner's click, or a loaded test runner, can land in (#3533).
+    // The observer watches from before the format click and is armed by it, so the press still
+    // happens when the format click's own commit is the one that enables Create.
+    let armed = false;
     let pressed = false;
     const pressOnceEnabled = new MutationObserver(() => {
       const submit = screen.queryByTestId('create-contest-submit');
-      if (!pressed && submit instanceof HTMLButtonElement && !submit.disabled) {
+      if (armed && !pressed && submit instanceof HTMLButtonElement && !submit.disabled) {
         pressed = true;
         fireEvent.click(submit);
       }
     });
 
     fireEvent.click(screen.getByTestId('contest-sport-BASKETBALL'));
-    fireEvent.click(await screen.findByTestId('contest-format-BRACKET'));
+    const bracket = await screen.findByTestId('contest-format-BRACKET');
     pressOnceEnabled.observe(document.body, { subtree: true, childList: true, attributes: true });
+    fireEvent.click(bracket);
+    armed = true;
     try {
       await waitFor(() => expect(pressed).toBe(true));
       await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
