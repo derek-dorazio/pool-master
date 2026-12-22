@@ -4,12 +4,12 @@ import { ProviderCode, providerRowOf, ProviderSyncFindingKind, ProviderSyncFindi
 import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationOverrideOffers } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationTiers, providerRowIdOf, integrationOverrideOffers, viaFieldSyncUnit, asWriteRoute } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -19,6 +19,7 @@ import { tierSetSlot } from '../../support/event-tier-sets';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { rowLocksOver } from '../../support/lock-code';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { holdTransaction, waitUntilBlockedBy, waitUntilBlockedThrough } from '../contest-lock';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -40,7 +41,7 @@ function valuationService(findings: ConstructorParameters<typeof SyncedFieldValu
     sportEvents: new PrismaSportEventRepository(getAppPrisma()),
     tiers: integrationTiers(),
     findings,
-  }), viaJobHandler);
+  }), viaFieldSyncUnit);
 }
 
 /** A golf event of `golfers` golfers on two empty tiers, each with the feed's odds unless `withOdds` is false. */
@@ -146,5 +147,89 @@ describe('Synced field valuation (#1822)', () => {
     }
     await followUps.run({ sportEventId: ref.sportEventId, provider: providerRowOf(ref) });
     expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+});
+
+/**
+ * The valuation job and every other writer of an event's tiers and prices take the event's lock
+ * first (#3506, the lock #3501 adds), and the job reads the event, its editable check and the
+ * valuations under it. Each test holds the event's row from a connection of its own, as the other
+ * writer would, with its write made and not yet committed.
+ */
+describe('a synced field valuation and another writer of the event at once (#3506)', () => {
+  /** Holds the event's row as an admin's tier or price save, or a release, would; `work` is that write. */
+  const holdEvent = (sportEventId: string, work: Parameters<typeof holdTransaction>[1] = async () => undefined) =>
+    holdTransaction(getPrisma(), async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+      await work(tx);
+    });
+
+  /** True when `write` waited for the holder; false when it finished without waiting. */
+  const waitedFor = (holderPid: number, write: Promise<unknown>): Promise<boolean> =>
+    Promise.race([waitUntilBlockedBy(getPrisma(), holderPid).then(() => true), write.then(() => false, () => false)]);
+
+  /** A valued field whose feed has since turned its odds round, so a valuation now would re-tier and re-price every row. */
+  async function valuedThenReordered() {
+    const synced = await syncedEvent(4);
+    await valuationService().value(synced.ref.sportEventId);
+    for (const [index, row] of synced.field.entries()) {
+      await getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 50 - index } });
+    }
+    const [row] = await getPrisma().sportEventSlotParticipantValuation.findMany({ where: { sportEventParticipantId: expectDefined(synced.field[0]).id } });
+    return { ...synced, row: expectDefined(row, 'the first golfer\'s valuation') };
+  }
+
+  it('makes the valuation job and an admin\'s tier save each wait while the other holds the event, then both finish', async () => {
+    const { event, field, ref } = await valuedThenReordered();
+    const holder = holdEvent(event.id);
+    const pid = await holder.ready;
+
+    const valued = valuationService().value(ref.sportEventId);
+    const jobWaited = await waitedFor(pid, valued);
+    const saved = asWriteRoute(() => integrationTiers().replaceTierAssignments({
+      sportEventId: event.id,
+      assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, tierKey: 'tier-2', tierOrderIndex: 0 }],
+    }));
+    // The save is the second writer waiting behind the holder, directly or behind the job.
+    const saveWaited = await waitUntilBlockedThrough(getPrisma(), pid, 2).then(() => true, () => false);
+    await holder.release();
+
+    expect(jobWaited).toBe(true);
+    expect(saveWaited).toBe(true);
+    await expect(valued).resolves.toMatchObject({ outcome: 'VALUED' });
+    await expect(saved).resolves.toBeDefined();
+  });
+
+  it.each([
+    ['tier', { tierAssignedSource: 'MANUAL' }, (row: { tierAssignedSource: string | null }) => row.tierAssignedSource],
+    ['price', { price: 12_345, priceAssignedSource: 'MANUAL' }, (row: { priceAssignedSource: string | null }) => row.priceAssignedSource],
+  ] as const)('keeps a %s an admin set by hand while the valuation job was under way, marked as set by hand', async (_what, handWrite, sourceOf) => {
+    const { event, ref, row } = await valuedThenReordered();
+    // The admin's save has written its row and not yet committed, holding the event as its unit of work does.
+    const save = holdEvent(event.id, (tx) => tx.sportEventSlotParticipantValuation.update({ where: { id: row.id }, data: handWrite }));
+    const pid = await save.ready;
+
+    const valued = valuationService().value(ref.sportEventId);
+    await waitedFor(pid, valued);
+    await save.release();
+    await valued;
+
+    const after = await getPrisma().sportEventSlotParticipantValuation.findUniqueOrThrow({ where: { id: row.id } });
+    expect(sourceOf(after)).toBe('MANUAL');
+    // A price is stored as a decimal; compared as the number the admin typed.
+    expect({ ...after, price: after.price === null ? null : Number(after.price) }).toMatchObject(handWrite);
+  });
+
+  it('leaves the tiers and prices of an event released while the valuation job was under way, answering LOCKED', async () => {
+    const { event, ref } = await syncedEvent(4);
+    const release = holdEvent(event.id, (tx) => tx.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } }));
+    const pid = await release.ready;
+
+    const valued = valuationService().value(ref.sportEventId);
+    await waitedFor(pid, valued);
+    await release.release();
+
+    await expect(valued).resolves.toEqual({ outcome: 'SKIPPED', reason: 'LOCKED' });
+    expect(await valuationsOf(event.id)).toEqual([]);
   });
 });

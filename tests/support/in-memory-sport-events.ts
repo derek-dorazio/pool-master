@@ -1119,6 +1119,8 @@ export class InMemorySportEvents {
       }
     };
     return {
+      // A lock: one process has no other writer to wait for.
+      lockEventSets: async () => undefined,
       findBySlot: async (slotId) => this.valuationRows.filter((row) => row.sportEventSlotId === slotId).sort(byTierPlace),
       findBySlots: async (slotIds) => this.valuationRows.filter((row) => slotIds.includes(row.sportEventSlotId)).sort(byTierPlace),
       assignTiers: async (slot, assignments) => place(slot, assignments),

@@ -42,9 +42,7 @@ export class SyncedFieldValuationService {
 
   /** Tiers and prices the event's field as it is stored now. A failure throws, so the job runs again. */
   async value(sportEventId: string): Promise<FieldValuationOutcome> {
-    const event = await this.deps.sportEvents.findById(sportEventId);
-    if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
-    return this.deps.tiers.valueSyncedField(event);
+    return this.deps.tiers.valueSyncedField(sportEventId);
   }
 
   /**

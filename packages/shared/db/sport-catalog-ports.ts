@@ -907,6 +907,14 @@ export interface PriceAssignment {
 export type ValuedSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId'>;
 
 export interface SportEventSlotParticipantValuationRepository {
+  /**
+   * Takes the event's row lock (#3506, the lock #3501 adds), first in a unit of work that writes
+   * any of the event's tier sets: the field sync's valuation, the auto-assign buttons, a tier
+   * replace and the hand tier save. Each then reads what it decides on under the lock, so a sync
+   * never writes over a hand placement made since its read, nor onto an event released since. The
+   * field grid's save takes the same lock (#3501). Holds only inside a unit of work.
+   */
+  lockEventSets(sportEventId: string): Promise<void>;
   /** Every valuation in the slot's set of `setKind` (#2030), with or without a tier. */
   findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]>;
   /** Every valuation in several slots' sets of `setKind` in one read (#1201). */
