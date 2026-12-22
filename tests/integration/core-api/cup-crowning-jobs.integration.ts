@@ -6,7 +6,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestType, CupStatus, ProviderSyncFindingKind, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { AdminEntryReach, AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestType, CupStatus, ProviderSyncFindingKind, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { CupCrowningService } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
@@ -201,7 +201,7 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
       payload: { scheduleState: SeasonScheduleState.COMPLETE, note: 'The tour published its last event.' },
     });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ scheduleState: SeasonScheduleState.COMPLETE, consequence: { openCupCount: 1, unfinishedSlotCount: 0 } });
+    expect(res.json()).toMatchObject({ scheduleState: SeasonScheduleState.COMPLETE, entry: { reach: AdminEntryReach.SEASON_SCHEDULE, openCupCount: 1, unfinishedSlotCount: 0 } });
     await drainBackgroundJobs();
 
     await expect(prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { status: true } })).resolves.toEqual({ status: CupStatus.CROWNED });
