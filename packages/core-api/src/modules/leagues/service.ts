@@ -535,11 +535,11 @@ export class LeagueService {
     // committed since the read above leaves the league standing.
     const deleted = await this.deps.membershipCache.writing(() => this.deps.leagues.deleteLeagueCascade(leagueId));
     if (!deleted) {
-      this.logger?.warn({ action: 'league.delete.requiresInactive', data: { leagueId } }, 'Rejected delete for a league activated meanwhile');
-      throw new LeagueOperationError(
+      // Activated meanwhile, or deleted by another request that held the row first: 404 for that.
+      await this.lostMove(leagueId, 'league.delete.requiresInactive', new LeagueOperationError(
         'League must be inactive before it can be permanently deleted',
         'LEAGUE_DELETE_REQUIRES_INACTIVE',
-      );
+      ));
     }
     this.deps.membershipCache.forgetLeague(leagueId);
     // The league and everything in it are gone: a later read in this request must not find them.
@@ -563,9 +563,9 @@ export class LeagueService {
   }
 
   /**
-   * A status move that found the league no longer in the status it starts from (#3024): another
-   * move won since the first read, so the answer is that move's own refusal, or 404 when the
-   * league has been deleted meanwhile.
+   * A status move, or a delete, that found the league no longer in the status it starts from
+   * (#3024): another move won since the first read, so the answer is that move's own refusal, or
+   * 404 when the league has been deleted meanwhile.
    */
   private async lostMove(leagueId: string, action: string, refusal: LeagueOperationError): Promise<never> {
     if (!await this.deps.leagues.findById(leagueId)) throw new LeagueNotFoundError(leagueId);

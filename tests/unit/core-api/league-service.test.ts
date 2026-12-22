@@ -570,6 +570,17 @@ describe('LeagueService', () => {
       expect(forgetLeague).not.toHaveBeenCalled();
       forgetLeague.mockRestore();
     });
+
+    it('answers LEAGUE_NOT_FOUND when another delete removed the league before its row was locked', async () => {
+      const leagues = inactive();
+      leagues.deleteLeagueCascade = jest.fn().mockResolvedValue(false);
+      leagues.findById = jest.fn()
+        .mockResolvedValueOnce(buildLeague({ id: 'league-1', leagueCode: 'GONE123', status: LeagueStatus.INACTIVE }))
+        .mockResolvedValue(null);
+      const service = new LeagueService(leagueDeps({ leagues, memberships: createMockMembershipRepo(), users: fakeUserRepo() }));
+
+      await expect(service.deleteInactiveLeague('league-1', 'GONE123')).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+    });
   });
 
   describe('getLeagueForViewer', () => {
