@@ -73,10 +73,10 @@ export interface CupSeason {
   slots: CupSeasonSlot[];
 }
 
-/** The cups a league has, and what their standings are worked out from (#841). */
 /** `CupRepository.crown`'s answer. */
 export type CupCrownResult = { status: 'crowned'; cup: Cup } | { status: 'notCrowned' } | { status: 'standingsOutOfDate' };
 
+/** The cups a league has, and what their standings are worked out from (#841). */
 export interface CupRepository {
   /** The league's cup for the Season and definition, made when it has none: a cup is never set up by hand. */
   ensure(key: CupKey): Promise<Cup>;
