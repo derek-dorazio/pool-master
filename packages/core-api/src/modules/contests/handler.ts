@@ -32,7 +32,7 @@ import { toBracketLeaderboardSnapshotResponse } from '../../mappers/bracket-lead
 import { toPickEmLeaderboardSnapshotResponse } from '../../mappers/pick-em-leaderboard.mapper';
 import { toSurvivorLeaderboardSnapshotResponse } from '../../mappers/survivor-leaderboard.mapper';
 import { createRequestContextLogger } from '../../core/logger';
-import { issueDetails, sendError } from '../../core/error-handler';
+import { sendError, sendValidationIssues } from '../../core/error-handler';
 import { LEAGUE_PLANS } from '@poolmaster/shared/domain';
 import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
 import { planChangePreviews } from '../plans/plan-change-preview';
@@ -519,12 +519,11 @@ export function createCreateContestHandler(
       const issue = parsed.error.issues.at(0);
       const isPairingRule = issue?.code === 'custom' && issue.params?.['code'] === CONTEST_CONFIGURATION_REQUIRED;
       logger.warn({ leagueId: request.params.id, isPairingRule }, 'contest create route rejected');
-      return sendError(
+      return sendValidationIssues(
         reply,
-        400,
         isPairingRule ? CONTEST_CONFIGURATION_REQUIRED : 'FST_ERR_VALIDATION',
         issue?.message ?? 'Invalid contest create request.',
-        issueDetails(parsed.error),
+        parsed.error,
       );
     }
     try {

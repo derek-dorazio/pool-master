@@ -72,10 +72,9 @@ export function seatChoicesOf(data: SeasonSlotBracketSeats): Map<string, SeatCho
   return new Map(slotSeats.map((seat) => {
     if (fed.has(seat.seatId)) return [seat.seatId, { choices: [], groupChoices: [] }];
     if (!data.seasonGroupSeatIds.has(seat.seatId)) return [seat.seatId, { choices: free(seat, seat.seedGroupId), groupChoices: [] }];
-    const seedTaken = (seedGroupId: string) => slotSeats.some((other) => other.seatId !== seat.seatId && other.seedGroupId === seedGroupId && other.seed === seat.seed);
     return [seat.seatId, {
       choices: free(seat, null),
-      groupChoices: data.seedGroups.map((group) => ({ seedGroupId: group.id, choices: seedTaken(group.id) ? [] : free(seat, group.id) })),
+      groupChoices: data.seedGroups.map((group) => ({ seedGroupId: group.id, choices: groupSeedHeldElsewhere(data.seats, data.seasonSlotId, { ...seat, seedGroupId: group.id }) ? [] : free(seat, group.id) })),
     }];
   }));
 }
@@ -145,16 +144,22 @@ export function seasonSeatChangeProblem(data: SeasonSlotBracketSeats, changes: r
   const taken = held.find((participantId, index) => held.indexOf(participantId) !== index);
   if (taken !== undefined) return { code: 'BRACKET_SEAT_TEAM_TAKEN', message: `Participant ${taken} would hold two of the competition's seats.` };
   // The database's unique (group, seed) cannot see a Season-set group's twin (a definition's null group is distinct), so the rule holds it.
-  const seedsOf = new Map<string, Set<number>>();
-  for (const seat of after) {
-    if (seat.slotId !== data.seasonSlotId || seat.seedGroupId === null || seat.seed === null) continue;
-    const seeds = seedsOf.get(seat.seedGroupId) ?? new Set<number>();
-    if (seeds.has(seat.seed)) {
-      return { code: 'BRACKET_SEAT_GROUP_SEED_TAKEN', message: `Two of Season slot ${data.seasonSlotId}'s seats would hold seed ${String(seat.seed)} of group ${seat.seedGroupId}.` };
-    }
-    seedsOf.set(seat.seedGroupId, seeds.add(seat.seed));
+  const twin = after.find((seat) => groupSeedHeldElsewhere(after, data.seasonSlotId, seat));
+  if (twin !== undefined) {
+    return { code: 'BRACKET_SEAT_GROUP_SEED_TAKEN', message: `Two of Season slot ${data.seasonSlotId}'s seats would hold seed ${String(twin.seed)} of group ${String(twin.seedGroupId)}.` };
   }
   return null;
+}
+
+/**
+ * Whether another of the Season slot's seats holds the seat's (group, seed) (10h.3a): what a write
+ * that leaves two seats on one (group, seed) is refused for (BRACKET_SEAT_GROUP_SEED_TAKEN), and so
+ * what a seat whose group the Season sets is offered no team of a group for (#3363). False for a seat
+ * of another slot, or with no group or seed.
+ */
+function groupSeedHeldElsewhere(seats: readonly BracketSeat[], seasonSlotId: string, seat: BracketSeat): boolean {
+  if (seat.slotId !== seasonSlotId || seat.seedGroupId === null || seat.seed === null) return false;
+  return seats.some((other) => other.seatId !== seat.seatId && other.slotId === seasonSlotId && other.seedGroupId === seat.seedGroupId && other.seed === seat.seed);
 }
 
 /** The seats with the changes' Season-set groups applied (10h.3a): only a seat whose group the Season sets takes one. */

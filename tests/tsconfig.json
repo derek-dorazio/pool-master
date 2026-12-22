@@ -20,6 +20,7 @@
     "types": ["node", "jest"],
     "paths": {
       "@poolmaster/contract/sdk/query-options": ["../packages/contract/generated/hey-api/@tanstack/react-query.gen.ts"],
+      "@poolmaster/contract/error-details": ["../packages/contract/error-details.ts"],
       "@poolmaster/contract/sdk": ["../packages/contract/sdk.ts"],
       "@poolmaster/contract/display-strings": ["../packages/contract/display-strings/index.ts"],
       "@poolmaster/contract": ["../packages/contract/index.ts"],
