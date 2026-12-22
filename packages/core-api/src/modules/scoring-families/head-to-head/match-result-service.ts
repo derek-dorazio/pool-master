@@ -40,7 +40,6 @@ import type {
   GameSideScoreWrite,
   MatchResultWrite,
   MatchSideFill,
-  SlotStatusState,
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
@@ -85,7 +84,7 @@ import { SportEventError } from '../../events/errors';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvent, type DomainEvents } from '../../domain-events';
 import { formsNoBracket } from '../../events/sport-event-bracket-service';
-import type { ChangedGame, SettledSlotCorrections } from '../settled-slot-corrections';
+import type { ChangedGame, ResultChange, SettledSlotCorrections } from '../settled-slot-corrections';
 
 /** One side's part of a result: its score (games won, for a series) and its shoot-out kicks scored. */
 interface SideResultInput {
@@ -127,7 +126,7 @@ export interface MatchResultServiceDeps {
   /** What follows each result and score it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>;
   /** Raises a result corrected on a completed Match whose slot has settled, for a root admin (18.B). */
-  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled' | 'settledOf'>;
+  settledSlots: Pick<SettledSlotCorrections, 'raiseIfSettled'>;
   /**
    * Writes the event's derived statuses (slot, event, competition and phase) in the same unit of
    * work as an admin's result (#3111). The feed's results derive once per batch in the score
@@ -553,19 +552,6 @@ export class MatchResultService {
   }
 
   /**
-   * The settled slot a write of a side's final score of the Game now leaves behind (#3284, #3346),
-   * or null for none: what `saveSideFinal` raises by, answered before the write so a root admin is
-   * told. A decided single game's result names its slot; any other decided Game names itself; the
-   * slot is the Game's own, the one slot it is played in.
-   */
-  async sideFinalSettledSlot(match: SportEventRoundMatch, gameId: string): Promise<SlotStatusState | null> {
-    const decidesSlot = match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED;
-    if (!decidesSlot && match.games.find((game) => game.id === gameId)?.status !== MatchStatus.COMPLETED) return null;
-    const settled = await this.deps.settledSlots.settledOf(match.sportEventId, decidesSlot ? [match.slot.seasonSlotId] : [], periodsChangedOn(match, gameId));
-    return settled.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null;
-  }
-
-  /**
    * Writes one side's whole set of period scores of a Game, an empty set clearing it (#3281): a
    * root admin's line, a removed fill, or a value put back, each the side's periods as a whole. The
    * same write and follow-ups as the feed's, and the same step before a
@@ -575,9 +561,8 @@ export class MatchResultService {
   async saveSidePeriodScores(sportEventId: string, gameId: string, sideNumber: number, periodScores: readonly GamePeriodScore[], source: Exclude<FactSource, { kind: 'FEED' }>): Promise<void> {
     const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((candidate) => candidate.games.some((game) => game.id === gameId));
     if (match === undefined) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
-    if (match.status === MatchStatus.COMPLETED) {
-      await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, gameId));
-    }
+    const change = sidePeriodScoresChangeOf(match, gameId);
+    if (change !== null) await this.deps.settledSlots.raiseIfSettled(sportEventId, change.seasonSlotIds, change.changedGames);
     const jobs = await this.deps.domainEvents.collectAll(match.status === MatchStatus.COMPLETED
       ? decidedEvents(sportEventId, match.id, [gameId], this.deps.now())
       : [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
@@ -585,18 +570,6 @@ export class MatchResultService {
     if (match.status === MatchStatus.COMPLETED) await this.deps.derivations.afterWrite([sportEventId], [EventWrite.GAME_DECIDED]);
     jobs.queued();
     this.deps.logger?.info({ sportEventId, gameId, sideNumber, periods: periodScores.length }, 'Saved one side\'s period scores');
-  }
-
-  /**
-   * The settled slot a write of a side's period scores of the Game now leaves behind (#3281,
-   * #3346), or null for none: what `saveSidePeriodScores` raises by, answered before the write so a
-   * root admin is told: the Game's own slot, the one slot it is played in. The match is the
-   * caller's, already read with the Game's value, so the bracket is read once.
-   */
-  async sidePeriodScoresSettledSlot(match: SportEventRoundMatch, gameId: string): Promise<SlotStatusState | null> {
-    if (match.status !== MatchStatus.COMPLETED) return null;
-    const settled = await this.deps.settledSlots.settledOf(match.sportEventId, [], periodsChangedOn(match, gameId));
-    return settled.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null;
   }
 
   /** The match the Game is in, and the Game, in the event's bracket. */
@@ -847,4 +820,25 @@ function decidedEvents(sportEventId: string, sportEventRoundMatchId: string, gam
 /** The one Game whose periods a side's write changes, as the settled-slot rule names a changed Game. */
 function periodsChangedOn(match: SportEventRoundMatch, gameId: string): ChangedGame[] {
   return [{ id: gameId, seasonSlotId: match.slot.seasonSlotId }];
+}
+
+/**
+ * What a write of a side's period scores of the Game changes of settled play (#3281, #3346), or
+ * null for nothing: a decided match's Game, in its own slot. What `saveSidePeriodScores` raises by,
+ * and what a root admin is told before the write (the settled slot it leaves behind).
+ */
+export function sidePeriodScoresChangeOf(match: SportEventRoundMatch, gameId: string): ResultChange | null {
+  return match.status === MatchStatus.COMPLETED ? { sportEventId: match.sportEventId, seasonSlotIds: [], changedGames: periodsChangedOn(match, gameId) } : null;
+}
+
+/**
+ * What a write of a side's final score of the Game changes of settled play (#3284, #3346), or null
+ * for nothing: a decided single game's result names its slot; any other decided Game names itself;
+ * the slot is the Game's own. What `saveSideFinal` raises by, and what a root admin is told before
+ * the write.
+ */
+export function sideFinalChangeOf(match: SportEventRoundMatch, gameId: string): ResultChange | null {
+  const decidesSlot = match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED;
+  if (!decidesSlot && match.games.find((game) => game.id === gameId)?.status !== MatchStatus.COMPLETED) return null;
+  return { sportEventId: match.sportEventId, seasonSlotIds: decidesSlot ? [match.slot.seasonSlotId] : [], changedGames: periodsChangedOn(match, gameId) };
 }

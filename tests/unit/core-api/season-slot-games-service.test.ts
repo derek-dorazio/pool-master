@@ -26,6 +26,8 @@ function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: Provid
   const writes: unknown[] = [];
   const findingReads: Array<readonly ProviderSyncFindingLeagueValues[]> = [];
   const service = new SeasonSlotGamesService({
+    // Each finding with no action: which actions a finding offers is the findings service's own test.
+    findingViews: { viewsOf: async (rows) => rows.map((finding) => ({ finding, actions: [] })) },
     findings: {
       findOpenOfLeagueValues: async (questions) => {
         findingReads.push(questions);
@@ -65,7 +67,7 @@ describe('SeasonSlotGamesService', () => {
 
     const view = await service.slotGames('titles');
 
-    expect(view.findings).toEqual([unplaced]);
+    expect(view.findings).toEqual([{ finding: unplaced, actions: [] }]);
     expect(findingReads).toEqual([[
       { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId: 'league', providerValues: ['2027'] },
       { kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT, sportLeagueId: 'league', providerValues: ['sec-title', 'army-navy'] },
@@ -76,7 +78,7 @@ describe('SeasonSlotGamesService', () => {
     const conflict = { id: 'finding-2', kind: ProviderSyncFindingKind.GAME_PLACEMENT_CONFLICT } as ProviderSyncFinding;
     const { service } = serviceOver(choicesOf(), [conflict]);
 
-    expect((await service.setSlotGames('titles', ['sec-title'], 'root')).findings).toEqual([conflict]);
+    expect((await service.setSlotGames('titles', ['sec-title'], 'root')).findings).toEqual([{ finding: conflict, actions: [] }]);
   });
 
   it('lists no games or findings, and reads no feed or findings, for a slot its provider places by code or seat', async () => {

@@ -38,6 +38,7 @@ import type { JobRequests } from '../../background-jobs/background-job-queue';
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
+import type { AdminOverrideOffers } from '../../admin-overrides/admin-override-offers';
 
 class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -52,6 +53,12 @@ class ProviderSyncFindingSubjectError extends Error {
     super(message);
     this.name = 'ProviderSyncFindingSubjectError';
   }
+}
+
+/** A finding as the Findings page reads it: the row, and the actions it offers now (#3349). */
+export interface ProviderSyncFindingView {
+  finding: ProviderSyncFinding;
+  actions: ProviderSyncFindingAction[];
 }
 
 /** The outcomes a sync run ends in: the ones `checkRunOutcome` reads. */
@@ -82,6 +89,8 @@ export interface ProviderSyncFindingServiceDeps {
   jobs: JobRequests;
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
+  /** What each finding offers now: a finding about an override only what the override offers (#3349). */
+  offers: Pick<AdminOverrideOffers, 'findingActionsOf'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -522,16 +531,17 @@ export class ProviderSyncFindingService {
    * The findings about root admin overrides one automatic write met (#3281): a correction the feed
    * differs from raises FEED_DISAGREES_WITH_OVERRIDE, a fill the feed replaced raises
    * ADMIN_FILL_REPLACED, each a WARNING naming its override, raised once and bumped by each later
-   * run that still holds. One raise for the batch; none for no flag.
+   * run that still holds. One raise for the batch; none for no flag. They name no provider (#3349):
+   * they are about the override, so a provider switch leaves them open.
    */
-  async raiseOverrideFlags(provider: ProviderRowRef, input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
+  async raiseOverrideFlags(input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
     if (input.flags.length === 0) return;
     await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
       kind: OVERRIDE_FLAG_KINDS[flag],
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: input.sportLeagueId,
       sportEventId: input.sportEventId,
-      providerId: provider.id,
+      providerId: null,
       providerValue: null,
       providerValueName: null,
       adminOverrideId: overrideId,
@@ -693,14 +703,33 @@ export class ProviderSyncFindingService {
    * recently seen first. Nothing pages it (resolved ones are cleared after 90 days), so it is sorted
    * here, by the one order the domain holds, rather than by the database enum's.
    */
-  async list(): Promise<ProviderSyncFinding[]> {
+  async list(): Promise<ProviderSyncFindingView[]> {
     const findings = await this.deps.repository.findAll();
     const bySeverity = compareByEnumOrder(ProviderSyncFindingSeverityOrder);
     // Array sort is stable, so findings of one severity keep the repository's most-recently-seen order.
-    return [...findings].sort((left, right) => bySeverity(left.severity, right.severity));
+    return this.viewsOf([...findings].sort((left, right) => bySeverity(left.severity, right.severity)));
   }
 
-  async get(findingId: string): Promise<ProviderSyncFinding> {
+  /** One finding, as the Findings list has it. 404 SYNC_FINDING_NOT_FOUND. */
+  async get(findingId: string): Promise<ProviderSyncFindingView> {
+    return this.viewOf(await this.require(findingId));
+  }
+
+  /**
+   * Each finding with the actions it offers now (#3349), in a fixed number of reads however many:
+   * a finding about an override offers only what the override's own read offers.
+   */
+  async viewsOf(findings: readonly ProviderSyncFinding[]): Promise<ProviderSyncFindingView[]> {
+    const actions = await this.deps.offers.findingActionsOf(findings);
+    return findings.map((finding) => ({ finding, actions: actions.get(finding.id) ?? [] }));
+  }
+
+  private async viewOf(finding: ProviderSyncFinding): Promise<ProviderSyncFindingView> {
+    const actions = await this.deps.offers.findingActionsOf([finding]);
+    return { finding, actions: actions.get(finding.id) ?? [] };
+  }
+
+  private async require(findingId: string): Promise<ProviderSyncFinding> {
     const finding = await this.deps.repository.findById(findingId);
     if (finding === null) throw notFound(findingId);
     return finding;
@@ -711,8 +740,8 @@ export class ProviderSyncFindingService {
    * SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now; 422
    * SYNC_FINDING_WAIVE_NOTE_REQUIRED for a waive with no note.
    */
-  async changeStatus(findingId: string, input: { action: ProviderSyncFindingStatusAction; waiveNote: string | null; userId: string }): Promise<ProviderSyncFinding> {
-    const finding = await this.get(findingId);
+  async changeStatus(findingId: string, input: { action: ProviderSyncFindingStatusAction; waiveNote: string | null; userId: string }): Promise<ProviderSyncFindingView> {
+    const finding = await this.require(findingId);
     this.assertOffered(finding, input.action);
     const status = PROVIDER_SYNC_FINDING_STATUS_ACTIONS[input.action];
     const waiveNote = input.waiveNote?.trim() ?? '';
@@ -730,7 +759,7 @@ export class ProviderSyncFindingService {
       { action: 'ingestion.syncFinding.statusChanged', findingId, kind: saved.kind, status, userId: input.userId },
       'A root admin changed a sync finding\'s status',
     );
-    return saved;
+    return this.viewOf(saved);
   }
 
   /**
@@ -739,8 +768,8 @@ export class ProviderSyncFindingService {
    * PARTICIPANT_NOT_FOUND; 409 SYNC_FINDING_ACTION_NOT_OFFERED; 422
    * SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league.
    */
-  async mapParticipant(findingId: string, input: { participantId: string; userId: string }): Promise<ProviderSyncFinding> {
-    const finding = await this.get(findingId);
+  async mapParticipant(findingId: string, input: { participantId: string; userId: string }): Promise<ProviderSyncFindingView> {
+    const finding = await this.require(findingId);
     this.assertOffered(finding, ProviderSyncFindingAction.MAP_PARTICIPANT);
     const participant = await this.deps.participants.findById(input.participantId);
     if (participant === null) {
@@ -762,7 +791,7 @@ export class ProviderSyncFindingService {
       { action: 'ingestion.syncFinding.participantMapped', findingId, participantId: participant.id, userId: input.userId },
       'A root admin mapped a sync finding\'s feed participant',
     );
-    return saved;
+    return this.viewOf(saved);
   }
 
   /**
@@ -772,7 +801,7 @@ export class ProviderSyncFindingService {
    * SYNC_FINDING_ACTION_NOT_OFFERED.
    */
   async slotLinkChoices(findingId: string): Promise<SlotNamePatternChoice[]> {
-    const finding = await this.get(findingId);
+    const finding = await this.require(findingId);
     this.assertOffered(finding, ProviderSyncFindingAction.LINK_SLOT);
     return (await this.patternChoicesOf(finding))?.slots ?? [];
   }
@@ -791,18 +820,18 @@ export class ProviderSyncFindingService {
    * run resolves it once it finds the history. 404 SYNC_FINDING_NOT_FOUND; 409
    * SYNC_FINDING_ACTION_NOT_OFFERED.
    */
-  async rerunRatingsJob(findingId: string, input: { userId: string }): Promise<{ finding: ProviderSyncFinding; job: BackgroundJobRequest }> {
-    const finding = await this.get(findingId);
+  async rerunRatingsJob(findingId: string, input: { userId: string }): Promise<{ finding: ProviderSyncFindingView; job: BackgroundJobRequest }> {
+    const finding = await this.require(findingId);
     this.assertOffered(finding, ProviderSyncFindingAction.RERUN_RATINGS);
     this.deps.logger?.info(
       { action: 'ingestion.syncFinding.ratingsRerun', findingId, sportLeagueId: finding.sportLeague.id, userId: input.userId },
       'A root admin re-ran a sport league\'s player ratings from a sync finding',
     );
-    return { finding, job: rateLeaguePlayersRequest(this.deps.jobs, finding.sportLeague.id) };
+    return { finding: await this.viewOf(finding), job: rateLeaguePlayersRequest(this.deps.jobs, finding.sportLeague.id) };
   }
 
-  async linkSlot(findingId: string, input: { slotDefinitionId: string; userId: string }): Promise<ProviderSyncFinding> {
-    const finding = await this.get(findingId);
+  async linkSlot(findingId: string, input: { slotDefinitionId: string; userId: string }): Promise<ProviderSyncFindingView> {
+    const finding = await this.require(findingId);
     this.assertOffered(finding, ProviderSyncFindingAction.LINK_SLOT);
     const choices = await this.patternChoicesOf(finding);
     if (choices === null || !choices.slots.some((slot) => slot.slotDefinitionId === input.slotDefinitionId)) {
@@ -829,7 +858,7 @@ export class ProviderSyncFindingService {
       { action: 'ingestion.syncFinding.slotLinked', findingId, slotDefinitionId: input.slotDefinitionId, pattern, userId: input.userId },
       'A root admin linked a sync finding\'s tournament name to a slot',
     );
-    return saved;
+    return this.viewOf(saved);
   }
 
   /** The league's NAME_PATTERN definitions through its mapping to the finding's Provider; null without one. */

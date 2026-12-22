@@ -9,7 +9,7 @@ import type { ContestResettleRepository, ResettleCandidate, SlotStatusState } fr
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
+import { SlotResettleService, yearClosedSlotsOf } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { RESETTLE_CHECK_EVERY_MS, RESETTLE_GIVE_UP_AFTER_MS, ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import type { SlotResettleNotices } from '../../../packages/core-api/src/modules/notifications/slot-resettle-notices';
 import { buildSportEvent } from '../../factories';
@@ -52,6 +52,10 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
       const reachOf = (contests: readonly ResettleCandidate[]) => ({ contests: contests.length, leagues: new Set(contests.map((contest) => contest.leagueId)).size });
       return { resettles: reachOf(candidates.filter((each) => !each.yearClosed)), standsYearClosed: reachOf(candidates.filter((each) => each.yearClosed)) };
     }),
+    countCandidatesOfSlots: mockFn<ContestResettleRepository['countCandidatesOfSlots']>(async (asked) => new Map([...asked.everyStarted, ...asked.narrowed].map((each) => [each.seasonSlotId, {
+      resettles: candidates.filter((contest) => !contest.yearClosed).length,
+      standsYearClosed: candidates.filter((contest) => contest.yearClosed).length,
+    }] as const))),
   };
   const settlement = { resettleContest: mockFn<ContestSettlementService['resettleContest']>(async (contestId) => ({ contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null })) };
   const findings = { resolveResettledSlot: jest.fn<(seasonSlotId: string, lastSeenBefore: Date) => Promise<number>>(async () => 3) };
@@ -211,6 +215,19 @@ describe('the automatic Re-settle a change to a settled result is followed by', 
       yearClosed: false,
     });
     await expect(closed.service.automaticResettleOf(completedSlot())).resolves.toMatchObject({ yearClosed: true, automaticResettle: { resettles: { contests: 0 }, standsYearClosed: { contests: 1 } } });
+  });
+
+  it('names the same slots refused for a closed year for many slots at once as it does one at a time, in one count of their candidates, and asks nothing for none (#3349)', async () => {
+    const mixed = setup({ candidates: [candidate('contest-a'), candidate('contest-b', { yearClosed: true })] });
+    const closed = setup({ candidates: [candidate('contest-a', { yearClosed: true })] });
+
+    const [mixedSlots, closedSlots] = [await yearClosedSlotsOf(mixed.resettles, [completedSlot()]), await yearClosedSlotsOf(closed.resettles, [completedSlot()])];
+
+    expect([mixedSlots.has(SLOT), closedSlots.has(SLOT)]).toEqual([(await mixed.service.automaticResettleOf(completedSlot())).yearClosed, (await closed.service.automaticResettleOf(completedSlot())).yearClosed]);
+    expect([mixedSlots.has(SLOT), closedSlots.has(SLOT)]).toEqual([false, true]);
+    expect(closed.resettles.countCandidatesOfSlots).toHaveBeenCalledTimes(1);
+    await expect(yearClosedSlotsOf(closed.resettles, [])).resolves.toEqual(new Set());
+    expect(closed.resettles.countCandidatesOfSlots).toHaveBeenCalledTimes(1);
   });
 
   it('answers the slot\'s waiting Re-settle and when it is due, a correction\'s or one it joined, and none once that job was claimed', async () => {
