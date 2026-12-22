@@ -16,7 +16,6 @@ import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
-  AdminOverrideStatus,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   type AdminOverrideConsequence,
@@ -32,7 +31,9 @@ import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import type { SlotResettleService } from '../events/slot-resettle-service';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
+import { isReplacedFill, VALUE_CHANGING_ACTIONS, type AdminOverrideOffers } from './admin-override-offers';
+import { eachFactRead } from './each-fact-read';
 
 class AdminOverrideError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
@@ -49,7 +50,8 @@ export interface AdminOverrideFactState<Value> {
   value: Value | null;
   /**
    * The settled slot a change to the value now leaves behind, which then settles again by itself
-   * (#3060); null where no contest has settled on it. Asked only for an action that changes the value.
+   * (#3060); null where no contest has settled on it. Asked only for an action that changes the
+   * value, by the same rule as `settledSlotsOf`, from the bracket the read already holds.
    */
   settledSlot: () => Promise<SlotStatusState | null>;
 }
@@ -57,37 +59,62 @@ export interface AdminOverrideFactState<Value> {
 /** Where an override of some facts has its value: its id, its fact and its location (#3492). */
 export type AdminOverrideWhere<Fact extends AdminOverrideFact = AdminOverrideFact> = { id: string } & AdminOverrideFactAt<Fact>;
 
+// Every access and reads type below declares its members as function-typed properties, never
+// methods: a method's parameter is bivariant, so one fact's access would widen to every fact's and
+// take another fact's override (#3492 review N1).
+
+/**
+ * One fact's reads for many overrides at once, each a fixed number of statements however many: what
+ * the read of an override and the Findings page's offered actions (#3349) both ask, built from the
+ * repositories alone. Typed by the facts it serves, like its access.
+ */
+export interface AdminOverrideFactReads<Value, Fact extends AdminOverrideFact> {
+  /** What the fact holds now on each override's row, by override id (null for none): one read for them all, however many. */
+  readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, Value | null>>;
+  /**
+   * The settled slot a change to each override's value now leaves behind, which then settles again
+   * by itself (#3060), by override id: null where no contest has settled on it.
+   */
+  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+}
+
 /**
  * One fact's value on the row an override is keyed by, read and written through the fact's own
  * owner. Typed by the facts it serves: an override of them is at its fact's own kind of location by
  * its type (#3492), so an access never checks which ids it was given.
  */
-export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> {
-  // Each member is a function-typed property, never a method: a method's parameter is bivariant, so
-  // one fact's access would widen to every fact's and take another fact's override (#3492 review N1).
+export interface AdminOverrideFactAccess<Value, Fact extends AdminOverrideFact> extends AdminOverrideFactReads<Value, Fact> {
   /** The fact as it is now, in one read of its owner's rows. */
   read: (override: AdminOverrideRecord<Fact>) => Promise<AdminOverrideFactState<Value>>;
-  /** What the fact holds now on each override's row, by override id (null for none): one read for them all, however many. */
-  readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, Value | null>>;
   /** Writes the value in the admin's name through the fact's owner writer, null clearing it. */
   write: (override: AdminOverrideRecord<Fact>, value: Value | null, source: AdminSource, at: Date) => Promise<void>;
   /** The event syncs that write this fact from the feed: what a removed correction queues. None for a fact no event sync writes: its feed's next run writes it. */
   syncKinds: readonly EventSyncKind[];
 }
 
+/** Every enterable fact's reads, exhaustively: a new fact does not compile without them. */
+export type AdminOverrideFactReadsByFact = { readonly [Fact in AdminOverrideFact]: AdminOverrideFactReads<AdminOverrideFactValues[Fact], Fact> };
+
 /** Every enterable fact's value access, exhaustively: a new fact does not compile without one. */
 export type AdminOverrideFactAccesses = { readonly [Fact in AdminOverrideFact]: AdminOverrideFactAccess<AdminOverrideFactValues[Fact], Fact> };
 
-/** A fact's policy and access with its value in stored form, so one code path serves every fact. */
-export interface StoredFactAccess<Fact extends AdminOverrideFact> {
-  // Function-typed properties, as on AdminOverrideFactAccess, so one fact's access never widens to another's.
+/** A fact's policy and reads with its value in stored form, so one code path serves every fact. */
+export interface StoredFactReads<Fact extends AdminOverrideFact> {
   policy: AdminOverridePolicy;
   /** Whether two stored values of the override are the same value, by the fact's one equality. */
-  equal: (override: AdminOverrideRecord<Fact>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue) => boolean;
-  /** A stored value of the override read and written again through the fact's codec: what one value column hands another. */
-  recoded: (override: AdminOverrideRecord<Fact>, stored: AdminOverrideStoredValue) => AdminOverrideStoredValue;
-  read: (override: AdminOverrideRecord<Fact>) => Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
+  equal: (override: Pick<AdminOverrideRecord, 'id'>, a: AdminOverrideStoredValue, b: AdminOverrideStoredValue) => boolean;
   readValues: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>>;
+  settledSlotsOf: (overrides: readonly AdminOverrideWhere<Fact>[]) => Promise<ReadonlyMap<string, SlotStatusState | null>>;
+}
+
+/** Every fact's stored-form reads, by fact. */
+export type StoredFactReadsByFact = { readonly [Fact in AdminOverrideFact]: StoredFactReads<Fact> };
+
+/** A fact's policy and access with its value in stored form, so one code path serves every fact. */
+export interface StoredFactAccess<Fact extends AdminOverrideFact> extends StoredFactReads<Fact> {
+  /** A stored value of the override read and written again through the fact's codec: what one value column hands another. */
+  recoded: (override: Pick<AdminOverrideRecord, 'id'>, stored: AdminOverrideStoredValue) => AdminOverrideStoredValue;
+  read: (override: AdminOverrideRecord<Fact>) => Promise<AdminOverrideFactState<AdminOverrideStoredValue>>;
   write: (override: AdminOverrideRecord<Fact>, value: AdminOverrideStoredValue | null, source: AdminSource, at: Date) => Promise<void>;
   syncKinds: readonly EventSyncKind[];
 }
@@ -103,24 +130,45 @@ function storedFactAccessOf<Fact extends AdminOverrideFact>(facts: StoredFactAcc
   return facts[override.fact];
 }
 
-/** Joins one fact's policy to its access through the fact's codec. */
-function storedFactAccess<Value, Fact extends AdminOverrideFact>(policy: AdminOverrideFactPolicy<Value>, access: AdminOverrideFactAccess<Value, Fact>): StoredFactAccess<Fact> {
+/** Joins one fact's policy to its reads through the fact's codec. */
+function storedFactRead<Value, Fact extends AdminOverrideFact>(policy: AdminOverrideFactPolicy<Value>, reads: AdminOverrideFactReads<Value, Fact>): StoredFactReads<Fact> {
   return {
     policy: policy.policy,
     equal: (override, a, b) => policy.equal(policy.fromStored(a, override.id), policy.fromStored(b, override.id)),
+    readValues: async (overrides) => new Map([...await reads.readValues(overrides)].map(([id, value]) => [id, value === null ? null : policy.toStored(value)] as const)),
+    settledSlotsOf: (overrides) => reads.settledSlotsOf(overrides),
+  };
+}
+
+/** Joins one fact's policy to its access through the fact's codec. */
+function storedFactAccess<Value, Fact extends AdminOverrideFact>(policy: AdminOverrideFactPolicy<Value>, access: AdminOverrideFactAccess<Value, Fact>): StoredFactAccess<Fact> {
+  return {
+    ...storedFactRead(policy, access),
     recoded: (override, stored) => policy.toStored(policy.fromStored(stored, override.id)),
     read: async (override) => {
       const { value, settledSlot } = await access.read(override);
       return { value: value === null ? null : policy.toStored(value), settledSlot };
     },
-    readValues: async (overrides) => new Map([...await access.readValues(overrides)].map(([id, value]) => [id, value === null ? null : policy.toStored(value)] as const)),
     write: (override, value, source, when) => access.write(override, value === null ? null : policy.fromStored(value, override.id), source, when),
     syncKinds: access.syncKinds,
   };
 }
 
+/** Every fact's reads joined to its policy: one line per fact, so each pairing is checked by the compiler. */
+export function storedFactReads(reads: AdminOverrideFactReadsByFact): StoredFactReadsByFact {
+  return {
+    [AdminOverrideFact.GAME_KICKOFF]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF], reads[AdminOverrideFact.GAME_KICKOFF]),
+    [AdminOverrideFact.GAME_PERIOD_SCORES]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES], reads[AdminOverrideFact.GAME_PERIOD_SCORES]),
+    [AdminOverrideFact.GAME_SIDE_SCORE]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE], reads[AdminOverrideFact.GAME_SIDE_SCORE]),
+    [AdminOverrideFact.FIELD_ROW_RANKING]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_RANKING], reads[AdminOverrideFact.FIELD_ROW_RANKING]),
+    [AdminOverrideFact.FIELD_ROW_SEED]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_SEED], reads[AdminOverrideFact.FIELD_ROW_SEED]),
+    [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], reads[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
+    [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactRead(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], reads[AdminOverrideFact.FIELD_ROW_STATUS]),
+  };
+}
+
 /** Every fact's access joined to its policy: one line per fact, so each pairing is checked by the compiler. */
-export function storedFactAccesses(accesses: AdminOverrideFactAccesses): AdminOverrideActionsDeps['facts'] {
+export function storedFactAccesses(accesses: AdminOverrideFactAccesses): StoredFactAccesses {
   return {
     [AdminOverrideFact.GAME_KICKOFF]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF], accesses[AdminOverrideFact.GAME_KICKOFF]),
     [AdminOverrideFact.GAME_PERIOD_SCORES]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES], accesses[AdminOverrideFact.GAME_PERIOD_SCORES]),
@@ -130,35 +178,6 @@ export function storedFactAccesses(accesses: AdminOverrideFactAccesses): AdminOv
     [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN], accesses[AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]),
     [AdminOverrideFact.FIELD_ROW_STATUS]: storedFactAccess(ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_STATUS], accesses[AdminOverrideFact.FIELD_ROW_STATUS]),
   };
-}
-
-/** Overrides grouped by their fact: each fact's list holds only overrides of that fact, by its type. */
-type OverridesByFact = { [Fact in AdminOverrideFact]: AdminOverrideWhere<Fact>[] };
-
-/** Files one override under its own fact. */
-function fileUnderFact<Fact extends AdminOverrideFact>(grouped: OverridesByFact, override: AdminOverrideWhere<Fact>): void {
-  grouped[override.fact].push(override);
-}
-
-/** The overrides grouped by fact, every fact present, so a fact's access is handed only its own overrides. */
-function groupedByFact(overrides: readonly AdminOverrideWhere[]): OverridesByFact {
-  // One line per fact, so a new fact does not compile without its list.
-  const grouped: OverridesByFact = {
-    [AdminOverrideFact.GAME_KICKOFF]: [],
-    [AdminOverrideFact.GAME_PERIOD_SCORES]: [],
-    [AdminOverrideFact.GAME_SIDE_SCORE]: [],
-    [AdminOverrideFact.FIELD_ROW_RANKING]: [],
-    [AdminOverrideFact.FIELD_ROW_SEED]: [],
-    [AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN]: [],
-    [AdminOverrideFact.FIELD_ROW_STATUS]: [],
-  };
-  for (const override of overrides) fileUnderFact(grouped, override);
-  return grouped;
-}
-
-/** What one fact holds now on each of its overrides, by override id: one read, none when there are none. */
-async function storedValuesOf<Fact extends AdminOverrideFact>(facts: StoredFactAccesses, fact: Fact, overrides: readonly AdminOverrideWhere<Fact>[]): Promise<ReadonlyMap<string, AdminOverrideStoredValue | null>> {
-  return overrides.length === 0 ? new Map() : facts[fact].readValues(overrides);
 }
 
 export type AdminOverrideAction = AdminOverrideConsequence['action'];
@@ -192,8 +211,6 @@ export interface AdminOverrideActionResult {
   resettleQueued: QueuedResettle | null;
 }
 
-/** The actions that change the override's value: refused in a closed championship year (#3346). */
-const VALUE_CHANGING_ACTIONS: ReadonlySet<AdminOverrideAction> = new Set([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.PUT_VALUE_BACK]);
 
 /** What the override offers now: each action with its consequence, and whether a change of its value is refused for a closed year. */
 interface OfferedActions {
@@ -202,9 +219,11 @@ interface OfferedActions {
 }
 
 export interface AdminOverrideActionsDeps {
-  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverride' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin'>;
+  overrides: Pick<AdminOverrideRepository, 'find' | 'standingOverrides' | 'open' | 'keepOverFeed' | 'closeByAdmin'>;
   facts: StoredFactAccesses;
   findings: Pick<ProviderSyncFindingService, 'resolveOfOverrideByAdmin' | 'overrideHasOpenFinding'>;
+  /** Which actions the override offers now: the one rule the Findings rows share (#3349). */
+  offers: Pick<AdminOverrideOffers, 'offeredOf'>;
   /** A root admin's Sync now on the override's event: how a removed correction brings the feed's value back. */
   sync: Pick<IngestionService, 'syncSportEvent'>;
   /** The automatic Re-settle a change to a settled result is followed by (#3060): what it reaches, and when the one queued is due. */
@@ -230,11 +249,7 @@ export class AdminOverrideActions {
    */
   async listStanding(): Promise<StandingAdminOverrideView[]> {
     const standing = await this.deps.overrides.standingOverrides();
-    const values = new Map<string, AdminOverrideStoredValue | null>();
-    const byFact = groupedByFact(standing);
-    for (const fact of Object.values(AdminOverrideFact)) {
-      for (const [id, value] of await storedValuesOf(this.deps.facts, fact, byFact[fact])) values.set(id, value);
-    }
+    const values = await eachFactRead(standing, (fact, ofFact) => this.deps.facts[fact].readValues(ofFact));
     return standing.map((override) => ({ override, value: values.get(override.id) ?? null }));
   }
 
@@ -336,44 +351,36 @@ export class AdminOverrideActions {
 
   /**
    * Every action the override offers now, each with what it would do: the one list the read sends
-   * and each action is checked against. An action that changes the value names the automatic
-   * Re-settle that follows (#3346), and is not offered when every contest that Re-settle reaches
-   * is in a closed championship year.
+   * and each action is checked against. Which actions, and whether a closed championship year
+   * refuses a change of the value (#3346), is the one rule the Findings rows share
+   * (`AdminOverrideOffers.offeredOf`, #3349); an action that changes the value names the automatic
+   * Re-settle that follows.
    */
   private async consequencesOf(override: AdminOverrideRecord, { value, settledSlot }: AdminOverrideFactState<AdminOverrideStoredValue>): Promise<OfferedActions> {
     const fact = storedFactAccessOf(this.deps.facts, override);
-    // What a change of the value is followed by, read once for whichever changing action asks.
-    const change = async (): Promise<{ automaticResettle: AutomaticResettle | null; yearClosed: boolean }> => {
-      const slot = await settledSlot();
-      return slot === null ? { automaticResettle: null, yearClosed: false } : this.deps.resettles.automaticResettleOf(slot);
-    };
-    if (override.status !== AdminOverrideStatus.CLOSED) {
-      const isFill = override.kind === AdminOverrideKind.FILL;
-      const { automaticResettle, yearClosed } = await change();
-      const consequences: AdminOverrideConsequence[] = yearClosed ? [] : [{
-        action: ProviderSyncFindingAction.REMOVE_OVERRIDE,
-        clearsValue: isFill,
-        feedValue: isFill ? null : override.heldFeedValue,
-        automaticResettle,
-      }];
-      if (!isFill && override.status === AdminOverrideStatus.OPEN && override.heldFeedValue !== null) {
-        consequences.push({ action: ProviderSyncFindingAction.KEEP_OVERRIDE, keptAgainst: fact.recoded(override, override.heldFeedValue) });
+    // A replaced fill offers something only while nobody has answered its finding yet.
+    const fillReplacedOpen = isReplacedFill(override) && await this.deps.findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, override.id);
+    // The settled slot is read from the bracket the read already holds.
+    const offer = (await this.deps.offers.offeredOf([{ override, value, fillReplacedOpen, settledSlot }])).get(override.id);
+    if (offer === undefined) return { consequences: [], yearClosed: false };
+    // What a change of the value is followed by, read once for whichever changing action is offered.
+    const changes = offer.settledSlot !== null && offer.actions.some((action) => VALUE_CHANGING_ACTIONS.has(action));
+    const automaticResettle = changes && offer.settledSlot !== null ? (await this.deps.resettles.automaticResettleOf(offer.settledSlot)).automaticResettle : null;
+    const consequences = offer.actions.flatMap((action): AdminOverrideConsequence[] => {
+      switch (action) {
+        case ProviderSyncFindingAction.REMOVE_OVERRIDE: {
+          const isFill = override.kind === AdminOverrideKind.FILL;
+          return [{ action, clearsValue: isFill, feedValue: isFill ? null : override.heldFeedValue, automaticResettle }];
+        }
+        case ProviderSyncFindingAction.KEEP_OVERRIDE:
+          return override.heldFeedValue === null ? [] : [{ action, keptAgainst: fact.recoded(override, override.heldFeedValue) }];
+        case ProviderSyncFindingAction.PUT_VALUE_BACK:
+          return override.closedValue === null ? [] : [{ action, valueBecomes: override.closedValue, replaces: value, automaticResettle }];
+        case ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL:
+          return [{ action }];
       }
-      return { consequences, yearClosed };
-    }
-    // A closed override offers something only while it is a fill the feed replaced and nobody has answered that yet.
-    if (override.closeReason !== AdminOverrideCloseReason.FEED_STATED || override.closedValue === null) return { consequences: [], yearClosed: false };
-    if (!await this.deps.findings.overrideHasOpenFinding(ProviderSyncFindingKind.ADMIN_FILL_REPLACED, override.id)) return { consequences: [], yearClosed: false };
-    const consequences: AdminOverrideConsequence[] = [];
-    let yearClosed = false;
-    const differs = value === null || !fact.equal(override, override.closedValue, value);
-    if (fact.policy === AdminOverridePolicy.CORRECT && differs && await this.deps.overrides.standingOverride(adminOverrideKeyOf(override)) === null) {
-      const followed = await change();
-      yearClosed = followed.yearClosed;
-      if (!yearClosed) consequences.push({ action: ProviderSyncFindingAction.PUT_VALUE_BACK, valueBecomes: override.closedValue, replaces: value, automaticResettle: followed.automaticResettle });
-    }
-    consequences.push({ action: ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL });
-    return { consequences, yearClosed };
+    });
+    return { consequences, yearClosed: offer.yearClosed };
   }
 }
 

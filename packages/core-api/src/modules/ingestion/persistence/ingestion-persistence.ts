@@ -315,7 +315,7 @@ export class IngestionPersistence {
       );
       sportEventParticipantsPersisted = written.count;
       // What the field's values did to the overrides they met (#3286): flagged, or their findings resolved.
-      await this.findings?.raiseOverrideFlags({ id: scope.providerRowId, code: detail.providerCode }, { sportLeagueId: sportLeague.id, sportEventId: persistedEvent.id, flags: written.overrideFlags });
+      await this.findings?.raiseOverrideFlags({ sportLeagueId: sportLeague.id, sportEventId: persistedEvent.id, flags: written.overrideFlags });
       await this.findings?.resolveOfClosedOverrides(written.closedOverrideIds);
       // A draft's players follow its teams (#2025); a released event keeps its rows, as for teams.
       if (persistedEvent.status === SportEventStatus.DRAFT) {

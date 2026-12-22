@@ -7503,7 +7503,9 @@ model ProviderSyncFinding {
   /// Source: FK (Cup). Write: ONCE.
   cupId                    String?                           @map("cup_id") @db.Uuid
   /// The root admin's override the finding is about (#3281): FEED_DISAGREES_WITH_OVERRIDE and
-  /// ADMIN_FILL_REPLACED. Part of the subject; null for every kind that does not declare it.
+  /// ADMIN_FILL_REPLACED. Part of the subject; null for every kind that does not declare it. Those
+  /// two kinds name no provider (#3349): a CHECK in the migration holds `providerId` null and this
+  /// set for them, and a partial unique index keeps one row per kind and override.
   /// Source: FK (AdminOverride). Write: ONCE.
   adminOverrideId          String?                           @map("admin_override_id") @db.Uuid
   /// The competition a SEED_GROUP_UNMAPPED finding is about (#3398): the competition whose seed load
