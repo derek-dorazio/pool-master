@@ -1051,6 +1051,7 @@ export interface SportLeagueHeldEvent {
 
 /** Everything the overview is computed from, read in a fixed number of grouped queries. */
 export interface SportLeagueOverviewFacts {
+  /** In the platform's sport league order (#3222): the overview lists them as read. */
   leagues: SportLeagueOverviewLeague[];
   /** The sport leagues with any sync run kept: one with none has not synced yet. */
   leaguesWithSyncRuns: Set<string>;

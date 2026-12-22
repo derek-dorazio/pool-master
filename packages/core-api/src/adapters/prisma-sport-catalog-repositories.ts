@@ -226,7 +226,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
         ...(filters.sportId !== undefined && { sportId: filters.sportId }),
       },
       include: SYNC_PROVIDER_SELECT,
-      orderBy: [...SPORT_LEAGUE_ORDER],
+      orderBy: SPORT_LEAGUE_ORDER,
     });
     return rows.map(toSportLeague);
   }

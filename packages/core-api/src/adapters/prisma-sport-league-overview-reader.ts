@@ -13,6 +13,7 @@ import { SYNC_PROVIDER_SELECT, syncProviderCodeOf, syncProviderNameOf } from './
 import { eventNameIn, eventNamesOf } from './event-names';
 import { dayOnlySlotsDueInBand, seasonSlotNotDueWhere } from './prisma-season-slot-started';
 import type { RepositoryClient } from '../core/repository-client';
+import { SPORT_LEAGUE_ORDER } from './sport-league-order';
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
   constructor(private readonly prisma: RepositoryClient) {}
@@ -30,6 +31,8 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
           sport: { select: { sport: true, urlSegment: true, displayOrder: true } },
           currentSeason: { select: { startsAt: true, endsAt: true } },
         },
+        // The platform's sport league order (#3222), so the overview lists them as read.
+        orderBy: SPORT_LEAGUE_ORDER,
       }),
       // The leagues with any run, on the (sport league, kind, created at) index.
       this.prisma.sportLeague.findMany({ where: { syncRuns: { some: {} } }, select: { id: true } }),

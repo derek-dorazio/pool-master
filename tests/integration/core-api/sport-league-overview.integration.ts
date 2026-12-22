@@ -216,6 +216,19 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.leaguesWithSyncRuns.size).toBe(0);
     expect(facts.failedSyncs).toEqual([]);
   });
+  it('reads the leagues in the platform\'s order: a placed league before unplaced ones, unplaced ones by name', async () => {
+    const later = await sportLeague('Order Late');
+    const earlier = await sportLeague('Order Early');
+    const placed = await sportLeague('Order Zed');
+    await getPrisma().sportLeague.update({ where: { id: placed.id }, data: { displayOrder: 1 } });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+    // A place among its sport's leagues keeps a league from the cleanup: this test's goes.
+    await getPrisma().sportLeague.update({ where: { id: placed.id }, data: { displayOrder: null } });
+
+    const ours = [placed.id, earlier.id, later.id];
+    expect(facts.leagues.map((league) => league.id).filter((id) => ours.includes(id))).toEqual(ours);
+  });
 });
 
 describe('PrismaSportEventRepository.recordAutoReleaseCheck', () => {
