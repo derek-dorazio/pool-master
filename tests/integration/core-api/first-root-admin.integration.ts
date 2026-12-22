@@ -5,6 +5,7 @@
  */
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
+import { EventEmitter, once } from 'node:events';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { readFirstRootAdmin, type FirstRootAdmin } from '../../../packages/core-api/src/core/config';
@@ -47,7 +48,17 @@ type OtherCommits = (typeof OtherCommits)[keyof typeof OtherCommits];
 function usersWithOtherStartAt(at: OtherCommits, other: FirstRootAdmin): UserRepository {
   // A fresh adapter of its own, so only this start's port is changed.
   const users = integrationAdapters().users;
-  const commitOther = () => createTestUser({ email: other.email, username: other.username, isRootAdmin: true });
+  // The other task commits on a chain of its own, which only tells this start when it is done: no
+  // promise links the two, so its statements are the test's own and never recorded as queries the
+  // start's code sent (the repository query gate reads each query's async stack).
+  const commitOther = async () => {
+    const otherTask = new EventEmitter();
+    const done = once(otherTask, 'done');
+    setImmediate(() => {
+      createTestUser({ email: other.email, username: other.username, isRootAdmin: true }).then(() => otherTask.emit('done'), (error: unknown) => otherTask.emit('error', error));
+    });
+    await done;
+  };
   const commitsAt: { readonly [At in OtherCommits]: () => void } = {
     [OtherCommits.AFTER_ROOT_ADMIN_CHECK]: () => {
       const findActiveRootAdmins = users.findActiveRootAdmins.bind(users);
