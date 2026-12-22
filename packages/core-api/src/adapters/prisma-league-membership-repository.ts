@@ -112,8 +112,11 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     return mapToMembership(row);
   }
 
-  async changeRole(id: string, role: LeagueRole): Promise<LeagueMembership> {
-    return this.written(() => this.prisma.leagueMembership.update({ where: { id }, data: { role } }));
+  async changeRole({ id, leagueId }: MembershipInLeague, role: LeagueRole): Promise<LeagueMembership | null> {
+    await this.locks.leagueForMembership(leagueId);
+    const rows = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () =>
+      this.prisma.leagueMembership.updateManyAndReturn({ where: { id, leagueId, status: MembershipStatus.ACTIVE }, data: { role } })));
+    return this.forgotten(rows);
   }
 
   async rejoinAsMember(membership: MembershipInLeague, joinedAt: Date): Promise<LeagueMembership | null> {
@@ -138,17 +141,15 @@ export class PrismaLeagueMembershipRepository implements LeagueMembershipReposit
     await this.locks.leagueForMembership(leagueId);
     const rows = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, () =>
       this.prisma.leagueMembership.updateManyAndReturn({ where: { id, leagueId, status: { in: [...move.from] } }, data: { ...riders, status: move.to } })));
+    return this.forgotten(rows);
+  }
+
+  /** The one row a guarded write by id answered, forgotten by this task's cache; null when none. */
+  private forgotten(rows: readonly PrismaLeagueMembership[]): LeagueMembership | null {
     // One row at most: the update names the membership by its id.
     const [row] = rows;
     if (row === undefined) return null;
     // A role change or a leave/removal: this task stops granting the old access at once (#1438).
-    this.cache.forget(row.leagueId, row.userId);
-    return mapToMembership(row);
-  }
-
-  private async written(write: () => Promise<PrismaLeagueMembership>): Promise<LeagueMembership> {
-    const row = await this.cache.writing(() => forgettingReads(ReadMemoKey.leagueMembership, write));
-    // A role change: this task stops granting the old access at once (#1438).
     this.cache.forget(row.leagueId, row.userId);
     return mapToMembership(row);
   }

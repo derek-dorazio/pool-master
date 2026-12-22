@@ -25,7 +25,7 @@ function createMembershipRepo(
   overrides: Partial<LeagueMembershipRepository> = {},
 ): LeagueMembershipRepository {
   return fakeLeagueMembershipRepo({
-    changeRole: mockFn<LeagueMembershipRepository['changeRole']>(async (id, role) => ({
+    changeRole: mockFn<LeagueMembershipRepository['changeRole']>(async ({ id }, role) => ({
       ...buildMembership({ id }),
       role,
     })),
@@ -75,8 +75,34 @@ describe('MemberService', () => {
       newRole: LeagueRole.COMMISSIONER,
     });
 
-    expect(membershipRepo.changeRole).toHaveBeenCalledWith(membership.id, LeagueRole.COMMISSIONER);
+    expect(membershipRepo.changeRole).toHaveBeenCalledWith(membership, LeagueRole.COMMISSIONER);
     expect(updatedMembership.role).toBe(LeagueRole.COMMISSIONER);
+  });
+
+  it('answers LEAGUE_MEMBER_INACTIVE when the member left after the read and before the role write', async () => {
+    const membership = buildMembership({
+      leagueId: 'league-1',
+      userId: 'user-2',
+      role: LeagueRole.MEMBER,
+      status: LeagueMembershipStatus.ACTIVE,
+    });
+    const membershipRepo = createMembershipRepo({
+      findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
+      // The guarded write finds the membership no longer ACTIVE.
+      changeRole: jest.fn().mockResolvedValue(null),
+    });
+    const service = new MemberService(passThroughMembershipTransaction({
+      leagueMemberships: membershipRepo,
+      squads: createSquadRepo(),
+      squadMemberships: createSquadMembershipRepo(),
+      squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
+    }));
+
+    await expect(service.changeRole({
+      leagueId: 'league-1',
+      targetUserId: 'user-2',
+      newRole: LeagueRole.COMMISSIONER,
+    })).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_INACTIVE' });
   });
 
   it('rejects changing the role for a missing member', async () => {

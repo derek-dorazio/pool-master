@@ -875,7 +875,7 @@ model's unique keys (read from the Prisma DMMF) with a plain value.
   them, so an active seat is only ever on an active team: each seat writer answers the team's
   status its lock read, and services seat and unseat owners only through `seatOwner` and
   `endSeat` (`modules/squads/owner-membership.ts`) (#3024). One level up, a league
-  membership's writers (`create`, `rejoinAsMember`, `inactivate`) take the league's membership
+  membership's writers (`create`, `changeRole`, `rejoinAsMember`, `inactivate`) take the league's membership
   lock (`RowLocks.leagueForMembership`) in the adapter that writes, and a path that seats an
   account reads that account's league membership fresh behind the same lock, so a membership
   never ends while a seat is taken for it (#3503). An on/off that one admin action

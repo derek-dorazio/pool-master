@@ -147,7 +147,7 @@ export function postgresLeaguePeople(): LeaguePeople {
     users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
     leagues: new PrismaLeagueRepository(prisma, rowLocksOver(prisma)),
     // Their writes take the league's membership lock, which holds only inside a unit of work (#3503).
-    memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)), ['create', 'rejoinAsMember', 'inactivate']),
+    memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)), ['create', 'changeRole', 'rejoinAsMember', 'inactivate']),
     // Their writes take the team's row lock, which holds only inside a unit of work (#3024).
     squads: eachCallAsWriteRoute(new PrismaSquadRepository(prisma, rowLocksOver(prisma)), ['activate', 'inactivateIfOwnerless', 'deleteSquadCascade']),
     squadMemberships: eachCallAsWriteRoute(new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)), ['create', 'reactivate', 'reseat', 'inactivate']),
@@ -491,7 +491,7 @@ describeRepositoryContract<LeaguePeople>(
         const home = await league(w);
         const mine = await join(w, home, await user(w));
         const other = await join(w, home, await user(w));
-        const updated = await w.memberships.changeRole(mine.id, LeagueRole.COMMISSIONER);
+        const updated = expectDefined(await w.memberships.changeRole(mine, LeagueRole.COMMISSIONER), 'promoted membership');
         expect([updated.role, updated.status]).toEqual([LeagueRole.COMMISSIONER, LeagueMembershipStatus.ACTIVE]);
         expect((await w.memberships.findByLeagueAndUser(home.id, other.userId))?.role).toBe(LeagueRole.MEMBER);
       });

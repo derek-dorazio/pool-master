@@ -55,6 +55,9 @@ const leave = (user: TestUserResult, leagueId: string) =>
 const addOwner = (actor: TestUserResult, leagueId: string, squadId: string, userId: string) =>
   getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/members`, headers: actor.headers, payload: { userId } });
 
+const promote = (actor: TestUserResult, leagueId: string, userId: string) =>
+  getApp().inject({ method: 'PUT', url: `/api/v1/leagues/${leagueId}/members/${userId}/role`, headers: actor.headers, payload: { role: 'COMMISSIONER' } });
+
 const statusAndCode = (answer: Response) =>
   `${String(answer.statusCode)}${answer.statusCode >= 400 ? ` ${answer.json<ErrorEnvelope>().error.code}` : ''}`;
 
@@ -76,6 +79,9 @@ async function leagueWithMember(name: string) {
   await drainBackgroundJobs();
   return { commissioner, member, leagueId, squadId };
 }
+
+const membershipOf = async (leagueId: string, userId: string) =>
+  getPrisma().leagueMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId } }, select: { status: true, role: true } });
 
 const membershipStatusOf = async (leagueId: string, userId: string) =>
   (await getPrisma().leagueMembership.findUniqueOrThrow({ where: { leagueId_userId: { leagueId, userId } }, select: { status: true } })).status;
@@ -145,6 +151,41 @@ describe('a league membership never ends while a seat is taken for that member',
     expect(left.statusCode).toBe(200);
     await expect(membershipStatusOf(leagueId, member.user.id)).resolves.toBe('INACTIVE');
     await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: member.user.id, status: 'ACTIVE' } })).resolves.toBe(0);
+    await expect(findInvariantViolations(leagueId)).resolves.toEqual([]);
+  });
+  /** A member leaving and the commissioner promoting them, both waiting on the league's row; `first` takes it first. */
+  async function leaveAndPromote(name: string, first: 'LEAVE' | 'PROMOTE') {
+    const { commissioner, member, leagueId } = await leagueWithMember(name);
+    const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`);
+    const pid = await holder.ready;
+    const sendLeave = () => leave(member, leagueId);
+    const sendPromote = () => promote(commissioner, leagueId, member.user.id);
+
+    const firstAnswer = first === 'LEAVE' ? sendLeave() : sendPromote();
+    // Fails unless the first request waits on the held row.
+    await waitUntilBlockedBy(getPrisma(), pid);
+    const secondAnswer = first === 'LEAVE' ? sendPromote() : sendLeave();
+    await waitUntilBlockedThrough(getPrisma(), pid, 2);
+    await holder.release();
+    const [one, two] = await Promise.all([firstAnswer, secondAnswer]);
+    return { leagueId, member, left: first === 'LEAVE' ? one : two, promoted: first === 'LEAVE' ? two : one };
+  }
+
+  it('refuses with 400 LEAGUE_MEMBER_INACTIVE to promote a member whose leave took the league first, leaving their ended membership a plain member', async () => {
+    const { leagueId, member, left, promoted } = await leaveAndPromote('Leave Then Promote', 'LEAVE');
+
+    expect(left.statusCode).toBe(200);
+    expect(statusAndCode(promoted)).toBe('400 LEAGUE_MEMBER_INACTIVE');
+    await expect(membershipOf(leagueId, member.user.id)).resolves.toEqual({ status: 'INACTIVE', role: 'MEMBER' });
+    await expect(findInvariantViolations(leagueId)).resolves.toEqual([]);
+  });
+
+  it('lets a member promoted just before their leave took the league leave as a commissioner, another commissioner staying', async () => {
+    const { leagueId, member, left, promoted } = await leaveAndPromote('Promote Then Leave', 'PROMOTE');
+
+    expect(promoted.statusCode).toBe(200);
+    expect(left.statusCode).toBe(200);
+    await expect(membershipOf(leagueId, member.user.id)).resolves.toEqual({ status: 'INACTIVE', role: 'COMMISSIONER' });
     await expect(findInvariantViolations(leagueId)).resolves.toEqual([]);
   });
 });

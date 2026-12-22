@@ -72,7 +72,7 @@ function task() {
   return {
     cache,
     // Its writes take the league's membership lock, which holds only inside a unit of work (#3503).
-    memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())), ['create', 'rejoinAsMember', 'inactivate']),
+    memberships: eachCallAsWriteRoute(new PrismaLeagueMembershipRepository(getAppPrisma(), cache, rowLocksOver(getAppPrisma())), ['create', 'changeRole', 'rejoinAsMember', 'inactivate']),
     transaction: new PrismaMembershipTransaction(getAppPrisma(), cache, rowLocksOver(getAppPrisma())),
   };
 }
@@ -166,7 +166,7 @@ describe('league membership cache: an active membership is kept', () => {
     const b = task();
 
     await request(() => a.findByLeagueAndUser(league.id, commissioner.id));
-    await request(() => b.memberships.changeRole(commissionerMembershipId, LeagueRole.MEMBER));
+    await request(() => b.memberships.changeRole({ id: commissionerMembershipId, leagueId: league.id }, LeagueRole.MEMBER));
 
     const withinTtl = await request(() => a.findByLeagueAndUser(league.id, commissioner.id));
     nowMs += 30_000;
@@ -183,7 +183,7 @@ describe('league membership cache: a task forgets on its own writes', () => {
     const a = task();
     await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
-    await request(() => a.memberships.changeRole(commissionerMembershipId, LeagueRole.MEMBER));
+    await request(() => a.memberships.changeRole({ id: commissionerMembershipId, leagueId: league.id }, LeagueRole.MEMBER));
     const after = await request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id));
 
     expect(after?.role).toBe(LeagueRole.MEMBER);
@@ -208,7 +208,7 @@ describe('league membership cache: a task forgets on its own writes', () => {
 
     const seen: { during?: Awaited<ReturnType<typeof a.memberships.findByLeagueAndUser>> } = {};
     await a.transaction.run(async (repos) => {
-      await repos.leagueMemberships.changeRole(commissionerMembershipId, LeagueRole.MEMBER);
+      await repos.leagueMemberships.changeRole({ id: commissionerMembershipId, leagueId: league.id }, LeagueRole.MEMBER);
       // Another request on this task, outside the transaction, still sees the committed row.
       seen.during = await outsideUnitOfWork(() => request(() => a.memberships.findByLeagueAndUser(league.id, commissioner.id)));
     });

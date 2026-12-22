@@ -336,7 +336,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }
       return memberships.insert({ ...row, status: LEAGUE_MEMBERSHIP_INITIAL_STATUS });
     },
-    changeRole: async (id, role) => memberships.patch(id, { role }),
+    changeRole: async ({ id }, role) => memberships.get(id)?.status === LeagueMembershipStatus.ACTIVE
+      ? memberships.patch(id, { role })
+      : null,
     rejoinAsMember: async ({ id }, joinedAt) => memberships.get(id)?.status === LeagueMembershipStatus.INACTIVE
       ? memberships.patch(id, { role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE, joinedAt })
       : null,

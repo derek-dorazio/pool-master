@@ -47,7 +47,7 @@ describe('PrismaLeagueMembershipRepository.findByLeagues', () => {
 /** The repository, each membership writer run in a write route's unit of work, where its lock holds. */
 const memberships = () => eachCallAsWriteRoute(
   new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma())),
-  ['create', 'rejoinAsMember', 'inactivate'],
+  ['create', 'changeRole', 'rejoinAsMember', 'inactivate'],
 );
 
 describe('PrismaLeagueMembershipRepository named changes', () => {
@@ -58,13 +58,12 @@ describe('PrismaLeagueMembershipRepository named changes', () => {
     return { league, user, row };
   }
 
-  it('changes only the role of the membership named, leaving its status and another member alone', async () => {
+  it('[leaves-others] changes only the role of the membership named (PrismaLeagueMembershipRepository.changeRole), leaving its status and another member alone', async () => {
     const { league, row } = await seedMember(LeagueMembershipStatus.ACTIVE);
     const other = await createTestUser();
     const otherRow = await addMember(league.id, other.user.id, LeagueRole.MEMBER);
-    const repo = new PrismaLeagueMembershipRepository(getAppPrisma(), leagueMembershipCache, rowLocksOver(getAppPrisma()));
 
-    const changed = await repo.changeRole(row.id, LeagueRole.COMMISSIONER);
+    const changed = await memberships().changeRole(row, LeagueRole.COMMISSIONER);
 
     expect(changed).toMatchObject({ id: row.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
     await expect(getAppPrisma().leagueMembership.findUniqueOrThrow({ where: { id: otherRow.id } })).resolves.toMatchObject({ role: LeagueRole.MEMBER });
@@ -130,6 +129,27 @@ describe('PrismaLeagueMembershipRepository named changes', () => {
       const { league, row } = await seedMember(LeagueMembershipStatus.ACTIVE);
       await expect(behindLeagueRow(league.id, () => memberships().inactivate(row)))
         .resolves.toMatchObject({ id: row.id, status: LeagueMembershipStatus.INACTIVE });
+    });
+
+    it('changeRole', async () => {
+      const { league, row } = await seedMember(LeagueMembershipStatus.ACTIVE);
+      await expect(behindLeagueRow(league.id, () => memberships().changeRole(row, LeagueRole.COMMISSIONER)))
+        .resolves.toMatchObject({ id: row.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
+    });
+
+    it('changeRole answers null and writes no role when the writer it waited for ended the membership', async () => {
+      const { league, row } = await seedMember(LeagueMembershipStatus.ACTIVE);
+      const holder = holdTransaction(getPrisma(), async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${league.id}::uuid FOR NO KEY UPDATE`;
+        await tx.$executeRaw`UPDATE "league_memberships" SET status = 'INACTIVE' WHERE id = ${row.id}::uuid`;
+      });
+      const pid = await holder.ready;
+      const written = memberships().changeRole(row, LeagueRole.COMMISSIONER);
+      await waitUntilBlockedBy(getPrisma(), pid);
+      await holder.release();
+
+      await expect(written).resolves.toBeNull();
+      await expect(getAppPrisma().leagueMembership.findUniqueOrThrow({ where: { id: row.id } })).resolves.toMatchObject({ role: LeagueRole.MEMBER });
     });
 
     it('inactivate decides on the status the writer it waited for left, read after the lock and not before', async () => {

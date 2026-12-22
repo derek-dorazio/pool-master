@@ -422,14 +422,17 @@ export interface LeagueMembershipRepository {
    */
   findActiveJoinedSince(since: Date): Promise<LeagueMembership[]>;
   /**
-   * Creates the membership in `LEAGUE_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). This and the two status
-   * moves below take the league's membership lock (`lockLeague`) themselves before they write
+   * Creates the membership in `LEAGUE_MEMBERSHIP_INITIAL_STATUS` (ACTIVE). This, the role change
+   * and the two status moves below take the league's membership lock (`lockLeague`) themselves before they write
    * (#3503), so no caller can skip it: a membership begun or ended and a seat taken for that
    * member take turns, and a writer that reads behind the lock sees what the other committed.
    */
   create(membership: Omit<LeagueMembership, 'id' | 'createdAt' | 'updatedAt' | 'status'>): Promise<LeagueMembership>;
-  /** Gives the member a new role in the league. */
-  changeRole(id: string, role: LeagueRole): Promise<LeagueMembership>;
+  /**
+   * Gives an ACTIVE member a new role in the league, behind the league's membership lock as the
+   * writers above (#3503). Null when the membership is not ACTIVE by then: a leave or removal won.
+   */
+  changeRole(membership: MembershipInLeague, role: LeagueRole): Promise<LeagueMembership | null>;
   /**
    * Brings a former member back as an ACTIVE MEMBER joined at `joinedAt`, in one write that
    * applies only while the membership is still INACTIVE. Null when it is not: another join won.
