@@ -824,6 +824,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.post('/season-slots/:seasonSlotId/bracket-seats/provider-seeds', {
     ...write,
+    // Reads the provider before its own unit of work opens: nothing leaves the process inside one (#3005).
+    config: { unitOfWork: 'own' },
     schema: {
       tags: TAGS,
       summary: 'Load a Season slot\'s bracket seats from the provider\'s seeds',
@@ -866,6 +868,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/season-slots/:seasonSlotId/games', {
     ...write,
+    // Reads the provider before its own unit of work opens: nothing leaves the process inside one (#3005).
+    config: { unitOfWork: 'own' },
     schema: {
       tags: TAGS,
       summary: 'Confirm a Season slot\'s games',
