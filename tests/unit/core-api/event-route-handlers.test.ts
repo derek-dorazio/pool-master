@@ -78,6 +78,7 @@ function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
     startDate: new Date('2999-04-09T12:00:00.000Z'),
     slotDefinitions: [],
     roundCount: 0,
+    cancelledRoundNumbers: [],
     sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026,
     sportLeagueId: 'pga',
