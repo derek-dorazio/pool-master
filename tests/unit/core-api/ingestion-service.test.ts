@@ -5,7 +5,7 @@ import {
   type IngestionServiceDependencies,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
-import { BackgroundJobType, JobTrigger, ProviderSyncKind, Sport, ProviderCode } from '../../../packages/shared/domain';
+import { BackgroundJobType, JobTrigger, MatchFormat, ProviderSyncKind, SlotKind, Sport, ProviderCode } from '../../../packages/shared/domain';
 import { eventSyncedBy } from '../../factories';
 import { fakeSportEventRepo } from '../../support/repo-fakes';
 import { inMemorySyncRuns, type InMemorySyncRuns } from '../../support/in-memory-sync-runs';
@@ -59,6 +59,7 @@ describe('IngestionService manual sync submission', () => {
       providerMappings: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE', externalId: 'golf-open-2026' }],
       // Every kind from the event's provider.
       kindSyncProviders: eventSyncedBy(ProviderCode.BALLDONTLIE),
+      slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
       ...overrides,
     });
 
@@ -127,6 +128,23 @@ describe('IngestionService manual sync submission', () => {
       const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event({ status: 'CANCELLED' })));
 
       await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
+        .rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 });
+      expect(syncRuns.rows).toEqual([]);
+    });
+
+    it('accepts a Sync now of the scores of a draft week of games, whose pairings are the feed\'s own games (#3278)', async () => {
+      const draftWeek = event({ status: 'DRAFT', sport: Sport.BASKETBALL, slotDefinitions: [{ slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
+      const { service } = buildEventSyncService(jest.fn().mockResolvedValue(draftWeek));
+
+      await expect(withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, () => service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com')))
+        .resolves.toMatchObject({ requestedKinds: ['SCORES'] });
+    });
+
+    it('refuses with 422 EVENT_SYNC_KIND_UNAVAILABLE a Sync now of the scores of a draft bracket, whose pairings can still change (#3278)', async () => {
+      const draftBracket = event({ status: 'DRAFT', sport: Sport.BASKETBALL, slotDefinitions: [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }] });
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(draftBracket));
+
+      await expect(service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
         .rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 });
       expect(syncRuns.rows).toEqual([]);
     });

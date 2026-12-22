@@ -17,7 +17,8 @@ import {
   integrationEventDerivations, providerRowIdOf,
   viaRootAdminRequest,
 } from '../helpers';
-import { CompetitionFieldSource, ContestStatus, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, ContestStatus, MatchFormat, SlotKind, MatchStatus, PeriodUnit, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringFamily, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
+import { recordStatements } from '../statement-log';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import {
   StrokePlayResultError,
@@ -590,15 +591,19 @@ describe('Golf round scores — a round changed after its slot completed (18.B)'
   });
 });
 
+/** The statements the live-score publish's read of its event takes: one per relation Prisma reads. */
+const LIVE_SCORE_TARGET_STATEMENTS = 9;
+
 describe('SportEventRepository', () => {
   describe('findLiveScoreTarget', () => {
-    it('reads the event\'s status, end, league, sport and scoring family, its fed field, then SEATS once its competition is seats-fed, and null for an unknown event', async () => {
+    it('reads the event\'s status, end, league, sport and scoring family, its slots\' kinds and match formats (#3278), its fed field, then SEATS once its competition is seats-fed, and null for an unknown event, in the same statements as before', async () => {
       const prisma = getPrisma();
       const { event } = await createField('Live Score Target');
       const sportEvents = integrationAdapters().sportEvents;
       const { sportLeagueSeason } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueSeason: { select: { sportLeagueId: true } } } });
 
-      await expect(sportEvents.findLiveScoreTarget(event.id)).resolves.toEqual({
+      const { result: target, statements } = await recordStatements(() => sportEvents.findLiveScoreTarget(event.id));
+      expect(target).toEqual({
         id: event.id,
         status: SportEventStatus.IN_PROGRESS,
         endDate: null,
@@ -607,7 +612,10 @@ describe('SportEventRepository', () => {
         sport: Sport.GOLF,
         scoringFamily: ScoringFamily.STROKE_PLAY,
         fieldSource: CompetitionFieldSource.FEED,
+        slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
       });
+      // The slots' kinds ride the read of their competitions' field source: no statement is added.
+      expect(statements.length).toBe(LIVE_SCORE_TARGET_STATEMENTS);
 
       const { slots: [slot] } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { id: true, fieldSource: true } } } } } } } } } });
       const { competition } = expectDefined(slot).seasonSlot.definition;

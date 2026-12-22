@@ -477,8 +477,11 @@ schedule reads either (the tick reads the next slot's field and Games due now). 
 carries its calendar-week slot's week (`ProviderEventScope.weeks`), so the adapter reads it by that
 week (`weekReads`): the week's regular-season games, each a one-game match with no place, with
 their teams as the field, and their scores. The slate places a game with no place in the
-calendar-week slot whose week holds its start. Once the scores complete the slot, its Games count in
-the windows and the box score backfill reads them. A week whose games the feed never finishes (a
+calendar-week slot whose week holds its start. The event stays a draft, but a draft that plays only
+rounds of games takes the feed's scores (`eventTakesScores`, #3278), so its Games take their finals
+and complete the slot while it is unreleased. Once the scores complete the slot, its Games count in
+the windows and the box score backfill reads them. Its field is not tiered or priced: every slot of
+it has started, so no contest can be made on it (*Tiers and prices*). A week whose games the feed never finishes (a
 postponed game) stays named, and its event is read again each run until a root admin completes or
 cancels its slot.
 
@@ -754,8 +757,11 @@ for that event, and any price typed by hand freezes prices (`tiersKeptAsEdited`,
 Pressing *Auto-assign* is not a hand edit. A released event's tiers and prices are locked. A
 field where nobody has odds, a seed or a rank has no order: it is not ordered by name, it is
 skipped with reason `NO_ORDER` (#2040): a `TIERS_AND_PRICES_NOT_MADE` warning on the job and a
-`FIELD_HAS_NO_ORDER` finding on the event. A tiering or pricing that fails throws, and the job
-runner tries it again (#3061); the field and games are already written.
+`FIELD_HAS_NO_ORDER` finding on the event. A draft with no slot left to start (`hasSlotLeftToStart`:
+every slot started or cancelled) is skipped with reason `NOTHING_LEFT_TO_START` (#3278): no contest
+can be made on it, so nothing would read its tiers, and the skip resolves its `FIELD_HAS_NO_ORDER`.
+A tiering or pricing that fails throws, and the job runner tries it again (#3061); the field and
+games are already written.
 
 ### Games and brackets
 
@@ -1377,8 +1383,12 @@ cannot end level.
 **Status** is never set by a sync. It bubbles up from the feed's scores (#2013): a Match's
 status moves its Season slot, and the slots move the event, `SCHEDULED → IN_PROGRESS →
 COMPLETED`; settlement and emails follow as jobs. So a score is accepted for an event still
-`SCHEDULED` as well as one `IN_PROGRESS`: the feed's first score is what starts it. Scores for a
-draft or finished event are skipped (`liveScore.publish.eventNotInProgress`).
+`SCHEDULED` as well as one `IN_PROGRESS`: the feed's first score is what starts it. A draft that
+plays only rounds of games (every slot a week of games or a group matchday, `eventPlaysOnlyRoundsOfGames`)
+takes them too (#3278): its pairings are the feed's own games, so its slots follow its Games while
+the event stays a draft. Scores for any other draft, and for a finished event past its correction
+window, are skipped (`liveScore.publish.eventNotInProgress`); the feed's result write
+(`MatchResultService.recordResult`) asks the same rule. An admin's result on a draft is still refused.
 `EventLifecycleScheduler` (every 5 minutes) only takes contests live at their cutoffs on the
 clock, and moves an event covering no slot on its start and end dates.
 

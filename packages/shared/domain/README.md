@@ -59,7 +59,9 @@ are covered by the `sports/` row, not one row each.
 | A contest's status moves, the status it is created in, and the statuses it goes live or settles from | `contest-status.ts` | `CONTEST_STATUS_MOVES`, `CONTEST_INITIAL_STATUS`, `ContestStatusMove`, `CONTEST_GOES_LIVE_FROM`, `CONTEST_SETTLES_FROM`; moved only by `ContestLifecycle` through `ContestRepository.moveStatus` |
 | An entry's status moves for a slot | `contest-entry-status.ts` | `CONTEST_ENTRY_STATUS_MOVES`, `CONTEST_ENTRY_INITIAL_STATUS`, `ContestEntryStatusMove`, `contestEntryStatusMoveTo`; written only by `moveEntrySlotStatus`, the one writer in the core-api adapters |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
+| Whether an event has a slot still to start (a contest could still be made on it) | `release-checks.ts` | `hasSlotLeftToStart`, over `hasSeasonSlotStarted`; read by the synced field valuation (#3278) |
 | Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |
+| Whether an event plays only rounds of games (a week of games, a group matchday) | `event-match-format.ts` | `eventPlaysOnlyRoundsOfGames`; read by `eventTakesScores` (a draft that does takes the feed's scores) and the slate's keep-play reload (#3278) |
 | A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |
 | Who enters a reseeded round on a bye | `bracket-seats.ts` | `reseededByes` and `waitsOutReseed` (a seat that waits out the pairing); the event's field rows via `reseedByesOf` (`events/seeded-bracket.ts`), read by the release check, the proposal, the set round, bracket picks and contest opening |
 | A team's own seed group in a reseeded round | `events/bracket-reseed.ts` | `teamGroupsOf`: the group it was seated in (its first grouped match, else its bye seat); a groupless reseeded match takes its teams' group, never one worked out from match numbers |
@@ -109,7 +111,7 @@ are covered by the `sports/` row, not one row each.
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
 | When a championship year settles | `championship-year-settle.ts` | `championshipYearSettlesAt`; latest real slot end + its provider league's `statCorrectionHours`, never stored |
 | League plan limits, each plan feature's group, and the features a league switch takes away | `league-plans.ts` | `findFallingPlanLimit`, `PLAN_FEATURE_GROUP`, `CHAMPIONSHIP_SWITCH_FEATURES`, `CUPS_SWITCH_FEATURES` |
-| Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf` |
+| Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf`, `eventTakesScores` (the one rule for whether a feed's scores are written: publisher, `recordResult`, Sync now) |
 | Which provider a sport league's sync of each kind reads (#3288): no row for a kind means that kind is not synced | `sport-catalog-types.ts` | `syncProviderOf(league, kind)`, the only way a reader asks (inside a sync, its job's own kind; outside, the kind that writes the fact); `syncMappingsOf` only for "which providers serve the league at all" (rate limits, webhook secrets, provider counts); which kinds a provider league can serve: `syncKindsOffered`; an event's feed id for a kind: `eventFeedRef(event, kind)` |
 | Provider settings ranges | `provider-settings.ts` | |
 | Sync findings and their actions | `provider-sync-findings.ts` | `providerSyncFindingActions` |

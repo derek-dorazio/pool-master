@@ -19220,7 +19220,7 @@ export interface components {
                 /** @description Contests run on the event, across every league; an event with any cannot be deleted. */
                 contestCount: number;
             } | null;
-            /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
+            /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
             syncKinds: ("FIELD" | "SCORES")[];
             /**
              * Format: date-time
@@ -19776,7 +19776,7 @@ export interface components {
                     /** @description Contests run on the event, across every league; an event with any cannot be deleted. */
                     contestCount: number;
                 } | null;
-                /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
+                /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
                 syncKinds: ("FIELD" | "SCORES")[];
                 /**
                  * Format: date-time
@@ -20315,7 +20315,7 @@ export interface components {
                     /** @description Contests run on the event, across every league; an event with any cannot be deleted. */
                     contestCount: number;
                 } | null;
-                /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it is in play. Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
+                /** @description The sync kinds a root admin can run on the event now (#2234): its FIELD while it is a draft, scheduled or in play, and once completed only within its league's correction window (#2357); and its SCORES while it takes them: scheduled, in play, completed within that window, and a draft that plays only rounds of games (#3278). Empty for an event its league's provider has no id for, such as a test event. (Admin-only: operational detail no member surface reads.) */
                 syncKinds: ("FIELD" | "SCORES")[];
                 /**
                  * Format: date-time
