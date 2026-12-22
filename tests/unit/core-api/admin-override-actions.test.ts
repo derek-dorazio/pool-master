@@ -19,7 +19,7 @@ import type { ListedStandingAdminOverride, SlotStatusState } from '@poolmaster/s
 import { AdminEntryRefusal, decideAdminEntry } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { AdminOverrideActions, storedFactAccesses, type AdminOverrideFactAccess } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
-import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, AdminOverridePolicy, periodsThatDiffer, type SideFinalScore, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 
 // What a root admin does with an override after entering it (#3281), and the one decision of the
 // entry itself: cases A1 to A6 and R1 to R3 of domain-model-conventions-rules §17 *A fed value and
@@ -73,9 +73,16 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
   const calls: Array<readonly [string, ...unknown[]]> = [];
   const access = <Value>(name: string, value: Value | null, syncKinds: AdminOverrideFactAccess<Value>['syncKinds']): AdminOverrideFactAccess<Value> => ({
     read: () => Promise.resolve({ value, settledSlot: () => Promise.resolve(state.settled === undefined ? null : SETTLED_SLOT) }),
+    settledSlotsOf: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.settled === undefined ? null : SETTLED_SLOT] as const))),
     readValues: (overrides) => { calls.push([`${name}.readValues`, overrides.map(({ id }) => id)]); return Promise.resolve(new Map(overrides.map(({ id }) => [id, value] as const))); },
     write: (_override, written) => { calls.push([`${name}.write`, written]); return Promise.resolve(); },
     syncKinds,
+  });
+  // The one set of fact accesses both the actions and the offers read through, as the composition root wires them.
+  const facts = storedFactAccesses({
+    [AdminOverrideFact.GAME_KICKOFF]: access('kickoff', state.kickoff ?? null, []),
+    [AdminOverrideFact.GAME_PERIOD_SCORES]: access('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
+    [AdminOverrideFact.GAME_SIDE_SCORE]: access<SideFinalScore>('final', null, [ProviderSyncKind.SCORES]),
   });
   const actions = new AdminOverrideActions({
     overrides: {
@@ -85,18 +92,15 @@ function setup(override: AdminOverrideRecord | null, state: { periods?: SidePeri
       keepOverFeed: (id, keep) => { calls.push(['keepOverFeed', id, keep.keptAgainstFeedValue, keep.keptNote]); return Promise.resolve(true); },
       closeByAdmin: (id, close) => { calls.push(['closeByAdmin', id, close.reason, close.closedValue]); return Promise.resolve(true); },
     },
-    facts: storedFactAccesses({
-      [AdminOverrideFact.GAME_KICKOFF]: access('kickoff', state.kickoff ?? null, []),
-      [AdminOverrideFact.GAME_PERIOD_SCORES]: access('periods', state.periods ?? null, [ProviderSyncKind.SCORES]),
-    }),
+    facts,
     offers: new AdminOverrideOffers({
       overrides: {
-        findMany: () => Promise.resolve(override === null ? [] : [override]),
+        findByIds: () => Promise.resolve(override === null ? [] : [override]),
         standingOverridesOf: () => Promise.resolve(state.standingNow === true ? [STANDING] : []),
       },
-      values: {
-        [AdminOverrideFact.GAME_KICKOFF]: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.kickoff ?? null] as const))),
-        [AdminOverrideFact.GAME_PERIOD_SCORES]: (overrides) => Promise.resolve(new Map(overrides.map(({ id }) => [id, state.periods ?? null] as const))),
+      facts,
+      resettles: {
+        countCandidatesOfSlots: (asked) => Promise.resolve(new Map([...asked.everyStarted, ...asked.narrowed].map((slot) => [slot.seasonSlotId, state.settled?.yearClosed === true ? { resettles: 0, standsYearClosed: 1 } : { resettles: 3, standsYearClosed: 1 }] as const))),
       },
     }),
     findings: {

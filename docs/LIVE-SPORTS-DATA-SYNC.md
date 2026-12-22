@@ -1266,7 +1266,8 @@ side none, which the feed's first periods for the side replace, and a correction
 which the sync leaves standing, that side left out of its write, until the feed's whole set for the
 side agrees or the admin removes it. An unfit final set never clears a side a correction stands on:
 it is recorded as the feed value held against the correction, and `PERIOD_SCORES_DISAGREE` is still
-raised. The final score is always the feed's. A decided Game whose periods change queues its Game's settling again, so a squares pool
+raised. A side's final score is its own fact (`GAME_SIDE_SCORE`, #3284), decided the same way
+below, so a corrected final stands beside the feed's periods and is never worked out from them. A decided Game whose periods change queues its Game's settling again, so a squares pool
 still waiting for its periods settles then, and raises `RESULT_CHANGED_AFTER_SETTLEMENT` when its
 slot has already completed (a root admin re-settles it).
 
@@ -1275,10 +1276,16 @@ slot has already completed (a root admin re-settles it).
 The rule is `rules/domain-model-conventions-rules.md` §17 *A fed value and an admin's override* and
 ADR 0016. An `AdminOverride` row records that a root admin entered a fact the feed also writes: its
 `fact`, its subject (a Game for `GAME_KICKOFF`; a Game's side result for `GAME_PERIOD_SCORES`, the
-side's whole set of periods), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
+side's whole set of periods, and for `GAME_SIDE_SCORE`, the side's final score with its shoot-out kicks, #3284), its `kind` (`FILL` where the feed had stated nothing, `CORRECTION`
 where it had), who and why. The value itself stays in the fact's own column, written by the fact's
 own writer. Each fact has one row in the policy table (`modules/admin-overrides/fact-policies.ts`):
-a kickoff takes a fill only, a side's periods take a fill or a correction.
+a kickoff takes a fill only, a side's periods and a side's final score each take a fill or a
+correction. A root admin enters a side's periods and final together as the side's line
+(`saveGameSideLine`, `PUT /events/:eventId/games/:gameId/sides/:sideNumber/line`): one request, one
+note, one override per value sent; a value the side already holds refuses the whole line (409
+`ADMIN_OVERRIDE_SAME_AS_FEED`). The score sync decides each side's final of every Game under way or
+final against its standing override, in the same one read of the batch's overrides as the periods; a
+decided single game's result is then the winner the side scores that stand name.
 
 Every automatic write of such a fact asks one function, `decideAutoWrite`
 (`modules/admin-overrides/decide-auto-write.ts`), with the standing override, the stored value and
@@ -1294,7 +1301,7 @@ the feed's:
 | CORRECTION, kept over that same feed value | that value again | leaves the entry, raises nothing |
 | CORRECTION | the entry's own value | closes the override `FEED_AGREED`, resolves its finding (`ENTRY_AGREED`) |
 
-For a side's periods "a full value" is any period at all, so a fill of one quarter is replaced by
+For a side's final "a full value" is any score. For a side's periods "a full value" is any period at all, so a fill of one quarter is replaced by
 the feed's first quarter for that side. The override's own moves are written in the same
 transaction as the fact (`applyAdminOverrideSyncEffects`). The score sync's decisions on a side's
 periods are change rows of its run (`HELD`, `ENTRY_AGREED`, `ENTRY_REPLACED`); the game slate

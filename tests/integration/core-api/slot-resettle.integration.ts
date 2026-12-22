@@ -16,11 +16,13 @@ import { contestOnEvents } from '../../support/contest-rows';
 import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
+import { recordStatements } from '../statement-log';
 import { GAMES_PER_WEEK, matchResults, seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 import { CLOSED_ON_DEFAULTS } from '../../support/points-profiles';
 import { whileTableRefuses } from '../refused-writes';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
+import { FED_FACTS } from '../../support/fed-facts';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -40,7 +42,7 @@ async function weekOneCorrected({ automatic = 'setAside' }: { automatic?: 'setAs
   await season.completeWeek(season.week2);
   const week1Slot = expectDefined(season.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === season.week1.input.contestSeasonSlotId));
   const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(season.event.id)).find((match) => match.id === season.week1.games[0]?.id));
-  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] });
+  await matchResults().recordResult(season.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 24 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
   await drainBackgroundJobs();
   if (automatic === 'setAside') {
     await expect(getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED } })).resolves.toEqual({ count: 1 });
@@ -325,7 +327,7 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
   it('queues no second Re-settle for a further correction while the first waits, and a root admin\'s press joins it too', async () => {
     const corrected = await weekOneCorrected({ automatic: 'waiting' });
 
-    await matchResults().recordResult(corrected.event.id, matchPlaceOf(corrected.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
+    await matchResults().recordResult(corrected.event.id, matchPlaceOf(corrected.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
     await drainBackgroundJobs();
     expect((await corrected.resettle()).statusCode).toBe(200);
 
@@ -349,14 +351,14 @@ describe('a correction to a settled slot re-settles it by itself (#3060)', () =>
 
     for (const awayScore of [24, 31]) {
       const game = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === secondGame.id));
-      await matchResults().recordResult(corrected.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: 20 }] });
+      await matchResults().recordResult(corrected.event.id, matchPlaceOf(game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: awayScore }, { sideNumber: HOME_SIDE, score: 20 }] }, FED_FACTS);
       await drainBackgroundJobs();
     }
     await expect(queuedResettles()).resolves.toBe(1);
 
     // The late game is played, and the slot's games complete it again.
     const late = expectDefined((await new PrismaSportEventRoundMatchRepository(getAppPrisma()).findBySportEvent(corrected.event.id)).find((match) => match.id === lateId));
-    await matchResults().recordResult(corrected.event.id, matchPlaceOf(late), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 10 }, { sideNumber: HOME_SIDE, score: 13 }] });
+    await matchResults().recordResult(corrected.event.id, matchPlaceOf(late), { winnerSideNumber: HOME_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 10 }, { sideNumber: HOME_SIDE, score: 13 }] }, FED_FACTS);
     await expect(automaticResettlesDueNow(prisma, { sportEventId: corrected.event.id })).resolves.toBe(1);
     await drainWithCloseJob();
 
@@ -444,6 +446,39 @@ describe('PrismaContestResettleRepository', () => {
 
       await expect(resettles().countCandidates(await slotOfSeason(seasonSlotId), { contestType: season.contest.contestType, status: ContestStatus.COMPLETED }))
         .resolves.toEqual({ resettles: { contests: 1, leagues: 1 }, standsYearClosed: { contests: 0, leagues: 0 } });
+    });
+  });
+
+  describe('countCandidatesOfSlots', () => {
+    /** The slot named with its Season, as the service reads it. */
+    async function slotOfSeason(seasonSlotId: string) {
+      const { sportLeagueSeasonId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueSeasonId: true } });
+      return { seasonSlotId, sportLeagueSeasonId };
+    }
+
+    it('[every-started] [one-type-status] [mixed] counts each slot\'s contests as countCandidates does for that slot and filter, a closed year\'s apart, in a fixed set of statements however many slots: each filter\'s contests with their slot links, then the closed years with their Seasons', async () => {
+      const { season, seasonSlotId } = await contestsOnWeekOne();
+      const prisma = getPrisma();
+      const closedLeague = await prisma.league.create({ data: { cupName: 'Closed Cup', leagueCode: 'CLOSEDMANY', name: 'Closed League' }, select: { id: true } });
+      const standing = await prisma.contest.create({
+        data: { leagueId: closedLeague.id, ...(await contestOnEvents(prisma, [season.event.id])), name: 'Closed-year pool', status: ContestStatus.COMPLETED, contestType: season.contest.contestType },
+        select: { championshipYear: true },
+      });
+      await prisma.leagueChampionshipYear.create({ data: { leagueId: closedLeague.id, championshipYear: standing.championshipYear, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
+      const weekOne = await slotOfSeason(seasonSlotId);
+      const weekTwo = await slotOfSeason(expectDefined(season.contest.coveredSlots[1], 'week 2').seasonSlotId);
+      const completedOnly = { contestType: season.contest.contestType, status: ContestStatus.COMPLETED };
+
+      const { result: counted, statements } = await recordStatements(() => resettles().countCandidatesOfSlots({ everyStarted: [weekOne], narrowed: [weekTwo], only: completedOnly }));
+
+      const one = await resettles().countCandidates(weekOne);
+      const two = await resettles().countCandidates(weekTwo, completedOnly);
+      expect(counted.get(weekOne.seasonSlotId)).toEqual({ resettles: one.resettles.contests, standsYearClosed: one.standsYearClosed.contests });
+      expect(counted.get(weekTwo.seasonSlotId)).toEqual({ resettles: two.resettles.contests, standsYearClosed: two.standsYearClosed.contests });
+      expect(counted.get(weekOne.seasonSlotId)).toEqual({ resettles: 3, standsYearClosed: 1 });
+      // Each kind's contests and their slot links (two statements each), then the closed years and their Seasons' ids (three).
+      expect(statements).toHaveLength(7);
+      await expect(resettles().countCandidatesOfSlots({ everyStarted: [], narrowed: [], only: completedOnly })).resolves.toEqual(new Map());
     });
   });
 

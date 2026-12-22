@@ -1,10 +1,12 @@
 import { expect } from '@jest/globals';
+import type { SlotStatusState } from '@poolmaster/shared/db';
 import {
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideStatus,
   PeriodKind,
+  SeasonSlotStatus,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
@@ -15,13 +17,15 @@ import {
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 import { AdminOverrideOffers } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-offers';
-import { ADMIN_OVERRIDE_FACT_POLICIES, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
+import { storedFactReads, type AdminOverrideFactReads } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-actions';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type SideFinalScore, type SidePeriodScore } from '../../../packages/core-api/src/modules/admin-overrides/fact-policies';
 
 // Which actions an override offers now (#3349): the one rule the override's own read and the
 // Findings rows share, so a finding never offers what the override's read refuses.
 
 const PERIODS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
+const FINAL = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 const quarters = (...scores: number[]): SidePeriodScore[] => scores.map((score, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, score }));
 const KICKOFF_AT = { at: new Date('2027-01-12T18:00:00Z'), precision: StartPrecision.DATE_TIME };
 
@@ -57,20 +61,40 @@ function findingOf(override: AdminOverrideRecord, kind: ProviderSyncFindingKind,
   return { id: `finding-${override.id}`, kind, status: ProviderSyncFindingStatus.OPEN, provider: null, adminOverride: { id: override.id, fact: override.fact }, ...overrides };
 }
 
-/** The offers over stored overrides, the fact's values now and what stands on each subject, counting every read. */
-function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePeriodScore[] | null; standing?: StandingAdminOverride[] } = {}) {
+/** The settled slot a change to a value leaves behind, for the closed-year cases. */
+const SETTLED_SLOT: SlotStatusState = {
+  sportEventId: 'event-1', seasonSlotId: 'slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1',
+  status: SeasonSlotStatus.COMPLETED, isTestData: false, feedFinal: true, matchStatuses: [],
+};
+
+/**
+ * The offers over stored overrides, each fact's values now, what stands on each subject, the
+ * settled slot a change leaves behind and whether its year is closed, counting every read.
+ */
+function offersOver(overrides: AdminOverrideRecord[], state: { periods?: SidePeriodScore[] | null; final?: SideFinalScore | null; standing?: StandingAdminOverride[]; settled?: { yearClosed: boolean } } = {}) {
   const reads: string[] = [];
+  const reading = <Value>(name: string, value: Value | null, settles: boolean): AdminOverrideFactReads<Value> => ({
+    readValues: (asked) => { reads.push(`${name} values`); return Promise.resolve(new Map(asked.map(({ id }) => [id, value] as const))); },
+    settledSlotsOf: (asked) => { reads.push(`${name} settled`); return Promise.resolve(new Map(asked.map(({ id }) => [id, settles && state.settled !== undefined ? SETTLED_SLOT : null] as const))); },
+  });
   const offers = new AdminOverrideOffers({
     overrides: {
-      findMany: (ids) => { reads.push('findMany'); return Promise.resolve(overrides.filter((override) => ids.includes(override.id))); },
+      findByIds: (ids) => { reads.push('findByIds'); return Promise.resolve(overrides.filter((override) => ids.includes(override.id))); },
       standingOverridesOf: (subjects: readonly AdminOverrideSubject[]) => {
         reads.push('standingOverridesOf');
         return Promise.resolve((state.standing ?? []).filter((each) => subjects.some((subject) => subject.fact === each.fact && subject.subjectId === each.subjectId)));
       },
     },
-    values: {
-      [AdminOverrideFact.GAME_KICKOFF]: (asked) => { reads.push('kickoff values'); return Promise.resolve(new Map(asked.map(({ id }) => [id, KICKOFF_AT] as const))); },
-      [AdminOverrideFact.GAME_PERIOD_SCORES]: (asked) => { reads.push('period values'); return Promise.resolve(new Map(asked.map(({ id }) => [id, state.periods ?? null] as const))); },
+    facts: storedFactReads({
+      [AdminOverrideFact.GAME_KICKOFF]: reading('kickoff', KICKOFF_AT, false),
+      [AdminOverrideFact.GAME_PERIOD_SCORES]: reading('period', state.periods ?? null, true),
+      [AdminOverrideFact.GAME_SIDE_SCORE]: reading('final', state.final ?? null, true),
+    }),
+    resettles: {
+      countCandidatesOfSlots: (asked) => {
+        reads.push('countCandidatesOfSlots');
+        return Promise.resolve(new Map([...asked.everyStarted, ...asked.narrowed].map((slot) => [slot.seasonSlotId, state.settled?.yearClosed === true ? { resettles: 0, standsYearClosed: 2 } : { resettles: 2, standsYearClosed: 0 }] as const)));
+      },
     },
   });
   return { offers, reads };
@@ -137,7 +161,67 @@ describe('AdminOverrideOffers.findingActionsOf', () => {
 
     await offers.findingActionsOf([...fills, ...kickoffs].map((override) => findingOf(override, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)));
 
-    // A kickoff is a fact an admin may only fill in: Put back never asks its value.
-    expect(reads).toEqual(['findMany', 'period values', 'standingOverridesOf']);
+    // A kickoff is a fact an admin may only fill in: Put back never asks its value. No slot here is settled, so no year is asked.
+    expect(reads).toEqual(['findByIds', 'period values', 'standingOverridesOf', 'period settled']);
+  });
+
+  it('answers a page of every fact in one value read and one settled-slot read per fact asked, and one read of the closed years, however many rows', async () => {
+    const periods = Array.from({ length: 4 }, (_, index) => record({ id: `periods-${index}`, subjectId: `side-result-${index}` }));
+    const finals = Array.from({ length: 4 }, (_, index) => replacedFill({ id: `final-${index}`, fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: `final-result-${index}`, closedValue: FINAL.toStored({ score: 21, shootoutScore: null }) }));
+    const { offers, reads } = offersOver([...periods, ...finals], { final: { score: 24, shootoutScore: null }, settled: { yearClosed: false } });
+
+    await offers.findingActionsOf([
+      ...periods.map((override) => findingOf(override, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE)),
+      ...finals.map((override) => findingOf(override, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)),
+    ]);
+
+    expect([...reads].sort((a, b) => a.localeCompare(b))).toEqual(['countCandidatesOfSlots', 'final settled', 'final values', 'findByIds', 'period settled', 'standingOverridesOf']);
+  });
+});
+
+describe('AdminOverrideOffers, a side\'s final score', () => {
+  it('offers putting a replaced final score back while it differs from the score the Game holds, and only acknowledging once the Game holds it again', async () => {
+    const fill = replacedFill({ fact: AdminOverrideFact.GAME_SIDE_SCORE, closedValue: FINAL.toStored({ score: 21, shootoutScore: null }) });
+    const differs = offersOver([fill], { final: { score: 24, shootoutScore: null } });
+    const same = offersOver([fill], { final: { score: 21, shootoutScore: null } });
+
+    const [whileDiffers, whileSame] = [
+      await differs.offers.findingActionsOf([findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
+      await same.offers.findingActionsOf([findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
+    ];
+
+    expect(whileDiffers.get('finding-override-1')).toEqual([ProviderSyncFindingAction.PUT_VALUE_BACK, ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
+    expect(whileSame.get('finding-override-1')).toEqual([ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]);
+  });
+});
+
+describe('AdminOverrideOffers, a closed championship year', () => {
+  it('leaves out removing an override and putting a value back where every contest of the settled slot is in a closed year, keeping and acknowledging still offered', async () => {
+    const held = record({ heldFeedValue: PERIODS.toStored(quarters(7, 4)) });
+    const fill = replacedFill({ id: 'override-2', subjectId: 'side-result-2' });
+    const { offers } = offersOver([held, fill], { periods: quarters(7, 4), settled: { yearClosed: true } });
+
+    const [rows, read] = [
+      await offers.findingActionsOf([findingOf(held, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), findingOf(fill, ProviderSyncFindingKind.ADMIN_FILL_REPLACED)]),
+      await offers.offeredOf([{ override: held, value: PERIODS.toStored(quarters(7, 4)), fillReplacedOpen: false }]),
+    ];
+
+    expect([rows.get('finding-override-1'), rows.get('finding-override-2')]).toEqual([[ProviderSyncFindingAction.KEEP_OVERRIDE], [ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL]]);
+    expect(read.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: true, settledSlot: SETTLED_SLOT });
+  });
+
+  it('offers removing and putting back where the settled slot\'s year is open, and asks no year where no slot is settled', async () => {
+    const held = record({ heldFeedValue: PERIODS.toStored(quarters(7, 4)) });
+    const open = offersOver([held], { settled: { yearClosed: false } });
+    const unsettled = offersOver([held]);
+
+    const [whileOpen, whileUnsettled] = [
+      await open.offers.offeredOf([{ override: held, value: null, fillReplacedOpen: false }]),
+      await unsettled.offers.offeredOf([{ override: held, value: null, fillReplacedOpen: false }]),
+    ];
+
+    expect(whileOpen.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: SETTLED_SLOT });
+    expect(whileUnsettled.get('override-1')).toEqual({ actions: [ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.KEEP_OVERRIDE], yearClosed: false, settledSlot: null });
+    expect(unsettled.reads).not.toContain('countCandidatesOfSlots');
   });
 });

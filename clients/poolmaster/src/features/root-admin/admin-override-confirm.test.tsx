@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Sport } from '@poolmaster/contract';
+import { enumLabel, sportWord } from '@poolmaster/contract/display-strings';
 import type { AdminOverrideResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { dismissAllToasts, Toaster } from '@/features/shared/ui';
@@ -38,11 +40,11 @@ function override(overrides: Partial<Override>): AdminOverrideResponse {
   };
 }
 
-function openConfirm(action: AdminOverrideAction, onClose = vi.fn()) {
+function openConfirm(action: AdminOverrideAction, onClose = vi.fn(), sport: Sport = Sport.FOOTBALL) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <AdminOverrideConfirm action={action} onClose={onClose} open overrideId="override-1" testId={TEST_ID} />
+      <AdminOverrideConfirm action={action} onClose={onClose} open overrideId="override-1" sport={sport} testId={TEST_ID} />
       <Toaster />
     </QueryClientProvider>,
   );
@@ -130,6 +132,20 @@ describe('AdminOverrideConfirm', () => {
     fireEvent.click(screen.getByTestId(`${TEST_ID}-confirm`));
 
     await waitFor(() => expect(mocks.putBackAdminOverrideValue).toHaveBeenCalledWith(expect.objectContaining({ body: { note: 'The league moved it back.' } })));
+  });
+
+  it.each([
+    [Sport.SOCCER, `1 (${String(sportWord(Sport.SOCCER, 'shootout'))} 4)`],
+    [Sport.HOCKEY, `1 (${enumLabel('PeriodKind', 'SHOOTOUT')} 4)`],
+  ])('shows a side\'s final score with its shoot-out kicks apart, by the sport\'s own word for a shoot-out or the period\'s where it has none (%s), when a replaced fill is put back over the feed\'s', async (sport, shown) => {
+    const final = (score: number, shootoutScore: number | null) => ({ fact: 'GAME_SIDE_SCORE' as const, score, shootoutScore });
+    const putBack = { action: 'PUT_VALUE_BACK' as const, valueBecomes: final(1, 4), replaces: final(2, null), automaticResettle: null };
+    mocks.getAdminOverride.mockResolvedValue({ data: override({ fact: 'GAME_SIDE_SCORE', sideNumber: 1, value: final(2, null), status: 'CLOSED', closeReason: 'FEED_STATED', closedValue: final(1, 4), actions: [putBack] }) });
+    openConfirm('PUT_VALUE_BACK', vi.fn(), sport);
+
+    const consequence = await screen.findByTestId(`${TEST_ID}-consequence`);
+    expect(consequence).toHaveTextContent(shown);
+    expect(consequence).toHaveTextContent('2');
   });
 
   it('offers no Yes while the entry cannot be read, and says so', async () => {

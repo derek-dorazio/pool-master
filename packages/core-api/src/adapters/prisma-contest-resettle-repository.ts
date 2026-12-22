@@ -5,7 +5,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason } from '@poolmaster/shared/db';
+import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason, SlotCandidateCounts, SlotCandidatesAsked } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { contestReachOf, updateContest } from './prisma-contest-repository';
@@ -81,6 +81,47 @@ export class PrismaContestResettleRepository implements ContestResettleRepositor
       contestReachOf(this.prisma, { AND: [candidates, yearClosed] }),
     ]);
     return { resettles, standsYearClosed };
+  }
+
+  async countCandidatesOfSlots(asked: SlotCandidatesAsked): Promise<ReadonlyMap<string, SlotCandidateCounts>> {
+    const slots = [...asked.everyStarted, ...asked.narrowed];
+    if (slots.length === 0) return new Map();
+    const slotIds = slots.map((slot) => slot.seasonSlotId);
+    const select = { id: true, leagueId: true, seasonSlots: { where: { sportLeagueSeasonCompetitionSlotId: { in: slotIds } }, select: { sportLeagueSeasonCompetitionSlotId: true, sportLeagueSeasonId: true } } } as const;
+    // The contests of each kind of slot by its own filter: every one past DRAFT, or only the narrowed type in its status.
+    const [everyStarted, narrowed] = await Promise.all([
+      asked.everyStarted.length === 0 ? [] : this.prisma.contest.findMany({ where: { OR: asked.everyStarted.map((slot) => resettleCandidatesWhere(slot, EVERY_STARTED_CONTEST)) }, select }),
+      asked.narrowed.length === 0 ? [] : this.prisma.contest.findMany({ where: { OR: asked.narrowed.map((slot) => resettleCandidatesWhere(slot, oneTypeStatusWhere(asked.only))) }, select }),
+    ]);
+    // The leagues among them that closed a Season's year, in one read: which Seasons each league closed.
+    const leagueIds = [...new Set([...everyStarted, ...narrowed].map((contest) => contest.leagueId))];
+    const seasonIds = [...new Set(slots.map((slot) => slot.sportLeagueSeasonId))];
+    const closed = leagueIds.length === 0 ? [] : await this.prisma.leagueChampionshipYear.findMany({
+      where: { leagueId: { in: leagueIds }, OR: seasonIds.map(closedYearOfSeasonWhere) },
+      select: { leagueId: true, year: { select: { seasons: { where: { id: { in: seasonIds } }, select: { id: true } } } } },
+    });
+    const closedSeasonsOf = new Map<string, Set<string>>();
+    for (const row of closed) {
+      const seasons = closedSeasonsOf.get(row.leagueId) ?? new Set<string>();
+      for (const season of row.year.seasons) seasons.add(season.id);
+      closedSeasonsOf.set(row.leagueId, seasons);
+    }
+    const counts = new Map<string, SlotCandidateCounts>(slots.map((slot) => [slot.seasonSlotId, { resettles: 0, standsYearClosed: 0 }]));
+    // Each contest counts for the slots of its own kind it covers: one filter's contest says nothing of another's slots.
+    const tally = (contests: typeof everyStarted, ofKind: readonly SeasonSlotOfSeason[]) => {
+      const kindIds = new Set(ofKind.map((slot) => slot.seasonSlotId));
+      for (const contest of contests) {
+        for (const link of contest.seasonSlots) {
+          const count = counts.get(link.sportLeagueSeasonCompetitionSlotId);
+          if (count === undefined || !kindIds.has(link.sportLeagueSeasonCompetitionSlotId)) continue;
+          if (closedSeasonsOf.get(contest.leagueId)?.has(link.sportLeagueSeasonId) === true) count.standsYearClosed += 1;
+          else count.resettles += 1;
+        }
+      }
+    };
+    tally(everyStarted, asked.everyStarted);
+    tally(narrowed, asked.narrowed);
+    return counts;
   }
 
   async findResettledAt(contestId: string): Promise<Date | null> {

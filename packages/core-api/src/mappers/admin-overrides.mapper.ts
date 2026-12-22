@@ -7,6 +7,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admi
 
 const KICKOFF = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_KICKOFF];
 const PERIOD_SCORES = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_PERIOD_SCORES];
+const SIDE_SCORE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_SIDE_SCORE];
 
 function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOverrideStoredValue): AdminOverrideValueDto {
   switch (fact) {
@@ -16,6 +17,10 @@ function toValueDto(fact: AdminOverrideFact, overrideId: string, stored: AdminOv
     }
     case AdminOverrideFact.GAME_PERIOD_SCORES:
       return { fact, periods: PERIOD_SCORES.fromStored(stored, overrideId).map(({ kind, periodNumber, score }) => ({ kind, periodNumber, score })) };
+    case AdminOverrideFact.GAME_SIDE_SCORE: {
+      const { score, shootoutScore } = SIDE_SCORE.fromStored(stored, overrideId);
+      return { fact, score, shootoutScore };
+    }
   }
 }
 

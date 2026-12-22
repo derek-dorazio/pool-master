@@ -665,6 +665,7 @@ export function integrationSyncFindings(
   const adapters = integrationAdapters(prisma);
   const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: testCurrentJobStart });
   return buildProviderSyncFindingService(adapters, {
+    offers: buildAdminOverrideOffers(adapters),
     now: now ?? (() => new Date()),
     providers,
     participants: buildParticipantService(adapters, { domainEvents: testDomainEvents(), now: () => new Date() }),

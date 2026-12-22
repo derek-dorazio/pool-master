@@ -2,18 +2,24 @@
  * Where each fact a root admin may override lives on a Game, for the override actions (#3281):
  * each fact's value read from the bracket and written through the fact's own owner writer, the
  * one the admin's entry uses. A kickoff through `writeAdminGameKickoff`, a side's period scores
- * through the match results' one-side write. Built once, in the events assembly.
+ * and its final score through the match results' one-side writes. Built once, in the events assembly.
  */
-import type { SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, PeriodKind, ProviderSyncKind, type AdminOverrideRecord, type GamePeriodScore, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import type { AdminOverrideFactAccesses, AdminOverrideValueReads, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
-import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
+import type { SlotStatusState, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideRecord, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import type { AdminOverrideFactAccesses, AdminOverrideFactReadsByFact, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import { sideFinalChangeOf, sidePeriodScoresChangeOf, type MatchResultService } from '../scoring-families/head-to-head/match-result-service';
+import { settledSlotsOf, type ResultChange, type SettledSlotCorrectionsDeps } from '../scoring-families/settled-slot-corrections';
 import { SportEventError } from './errors';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
+import { sideFinalScoreOf, sidePeriodScoresOf } from '../admin-overrides/fact-policies';
 
-export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
+/** What the facts' reads need: the brackets, and the slots and squares contests a change leaves settled. Repositories alone. */
+export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDeps, 'slots' | 'contests'> {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
-  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'sidePeriodScoresSettledSlot'>;
+}
+
+export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps, AdminOverrideFactReadDeps {
+  results: Pick<MatchResultService, 'saveSidePeriodScores' | 'saveSideFinal'>;
 }
 
 /** The override's Game in its event's bracket. An override's Game goes only with the override, so a miss is a broken read. */
@@ -41,34 +47,69 @@ async function gamesOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, overr
   });
 }
 
-/** The periods of play of the override's side as the Game holds them, its shoot-out not being one; none played is no value. */
-function sidePeriodScoresOf(game: SportEventRoundMatchGame, override: Pick<AdminOverrideRecord, 'sideNumber'>): GamePeriodScore[] | null {
-  const played = (game.sideResults.find((result) => result.sideNumber === override.sideNumber)?.periodScores ?? []).filter((period) => period.kind !== PeriodKind.SHOOTOUT);
-  return played.length === 0 ? null : played;
+/** The side an override of one side's value is about. The database pairs these facts with a side result (a CHECK), so one with no side is a broken row. */
+function sideOf(override: Pick<AdminOverrideRecord, 'id' | 'sideNumber'>): number {
+  if (override.sideNumber === null) throw new Error(`Admin override ${override.id} of a side's value names no side of its Game.`);
+  return override.sideNumber;
 }
 
 /**
- * What each fact holds now on each override's row, by override id (null for none): the brackets of
- * all their events in one read per fact, however many overrides. The one value read of the fact
- * accesses and of the Findings page's offered actions (#3349); it needs the bracket alone.
+ * The settled slot a change to each override's value leaves behind, by override id (null for
+ * none): the brackets in one read, then what the write would change (`changeOf`, the writer's own
+ * rule) answered for them all by the one settled rule (`settledSlotsOf`), in two reads at most.
  */
-export function createAdminOverrideValueReads(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>): AdminOverrideValueReads {
+async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides: readonly AdminOverrideWhere[], changeOf: (match: SportEventRoundMatch, gameId: string) => ResultChange | null): Promise<ReadonlyMap<string, SlotStatusState | null>> {
+  const changing = (await gamesOf(deps, overrides)).flatMap(({ override, match, game }) => {
+    const change = changeOf(match, game.id);
+    return change === null ? [] : [{ override, match, change }];
+  });
+  const settled = await settledSlotsOf(deps, changing.map(({ change }) => change));
+  const slotOf = new Map(changing.map(({ override, match }, index) => [override.id, settled[index]?.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null] as const));
+  // Every override asked is answered, a null for one whose write changes nothing settled.
+  return new Map(overrides.map((override) => [override.id, slotOf.get(override.id) ?? null] as const));
+}
+
+/** The settled slot a write to the Game's value leaves behind, from the bracket a read already holds: the same rule as `settledSlotsOfChanges`. */
+async function settledSlotOfChange(deps: AdminOverrideFactReadDeps, change: ResultChange | null, match: SportEventRoundMatch): Promise<SlotStatusState | null> {
+  if (change === null) return null;
+  const [settled] = await settledSlotsOf(deps, [change]);
+  return settled?.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null;
+}
+
+/**
+ * Each fact's reads for many overrides at once (#3349): what each holds now, and the settled slot a
+ * change to it leaves behind, each in a fixed number of reads however many overrides. Built from
+ * the repositories alone, so the Findings page's offered actions can be built before the findings
+ * service; the fact accesses read through the same functions.
+ */
+export function createAdminOverrideFactReads(deps: AdminOverrideFactReadDeps): AdminOverrideFactReadsByFact {
   return {
-    [AdminOverrideFact.GAME_KICKOFF]: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
-    [AdminOverrideFact.GAME_PERIOD_SCORES]: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, override)] as const)),
+    [AdminOverrideFact.GAME_KICKOFF]: {
+      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, match, game }) => [override.id, gameKickoffWithPrecisionOf(game, match)] as const)),
+      // A kickoff settles nothing: contests settle on results.
+      settledSlotsOf: (overrides) => Promise.resolve(new Map(overrides.map((override) => [override.id, null] as const))),
+    },
+    [AdminOverrideFact.GAME_PERIOD_SCORES]: {
+      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sidePeriodScoresOf(game, sideOf(override))] as const)),
+      settledSlotsOf: (overrides) => settledSlotsOfChanges(deps, overrides, sidePeriodScoresChangeOf),
+    },
+    [AdminOverrideFact.GAME_SIDE_SCORE]: {
+      readValues: async (overrides) => new Map((await gamesOf(deps, overrides)).map(({ override, game }) => [override.id, sideFinalScoreOf(game, sideOf(override))] as const)),
+      settledSlotsOf: (overrides) => settledSlotsOfChanges(deps, overrides, sideFinalChangeOf),
+    },
   };
 }
 
 export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDeps): AdminOverrideFactAccesses {
-  const values = createAdminOverrideValueReads(deps);
+  const reads = createAdminOverrideFactReads(deps);
   return {
     [AdminOverrideFact.GAME_KICKOFF]: {
+      ...reads[AdminOverrideFact.GAME_KICKOFF],
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
         // A kickoff settles nothing: contests settle on results.
         return { value: gameKickoffWithPrecisionOf(game, match), settledSlot: () => Promise.resolve(null) };
       },
-      readValues: values[AdminOverrideFact.GAME_KICKOFF],
       write: async (override, kickoff, source, at) => {
         const { match, game } = await gameOf(deps, override);
         await writeAdminGameKickoff(deps, { sportEventId: override.sportEventId, match, game }, kickoff, source, at);
@@ -77,16 +118,25 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       syncKinds: [],
     },
     [AdminOverrideFact.GAME_PERIOD_SCORES]: {
+      ...reads[AdminOverrideFact.GAME_PERIOD_SCORES],
       read: async (override) => {
         const { match, game } = await gameOf(deps, override);
-        return { value: sidePeriodScoresOf(game, override), settledSlot: () => deps.results.sidePeriodScoresSettledSlot(match, game.id) };
+        return { value: sidePeriodScoresOf(game, sideOf(override)), settledSlot: () => settledSlotOfChange(deps, sidePeriodScoresChangeOf(match, game.id), match) };
       },
-      readValues: values[AdminOverrideFact.GAME_PERIOD_SCORES],
       write: async (override, periods, source) => {
-        // The database pairs this fact with a side result (a CHECK), so an override of it with no side is a broken row.
-        if (override.sideNumber === null) throw new Error(`Admin override ${override.id} of a side's period scores names no side of its Game.`);
-        // The side's periods of play as a whole; its shoot-out is the result's own, and the write keeps it.
-        await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, override.sideNumber, periods ?? [], source);
+        // The side's periods of play as a whole; its shoot-out is the final's, and the write keeps it.
+        await deps.results.saveSidePeriodScores(override.sportEventId, override.gameId, sideOf(override), periods ?? [], source);
+      },
+      syncKinds: [ProviderSyncKind.SCORES],
+    },
+    [AdminOverrideFact.GAME_SIDE_SCORE]: {
+      ...reads[AdminOverrideFact.GAME_SIDE_SCORE],
+      read: async (override) => {
+        const { match, game } = await gameOf(deps, override);
+        return { value: sideFinalScoreOf(game, sideOf(override)), settledSlot: () => settledSlotOfChange(deps, sideFinalChangeOf(match, game.id), match) };
+      },
+      write: async (override, final, source) => {
+        await deps.results.saveSideFinal(override.sportEventId, override.gameId, sideOf(override), final, source);
       },
       syncKinds: [ProviderSyncKind.SCORES],
     },

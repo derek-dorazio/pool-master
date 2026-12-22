@@ -41,7 +41,8 @@ import { ProviderSyncFindingService, type ProviderSyncFindingServiceDeps } from 
 import { PasswordResetService, type PasswordResetServiceDeps } from '../modules/auth/password-reset-service';
 import { EmailChangeUndoService, type EmailChangeUndoServiceDeps } from '../modules/auth/email-change-undo-service';
 import { AdminOverrideOffers } from '../modules/admin-overrides/admin-override-offers';
-import { createAdminOverrideValueReads } from '../modules/events/admin-override-fact-access';
+import { createAdminOverrideFactReads } from '../modules/events/admin-override-fact-access';
+import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 
 export function buildSportEventTierService(adapters: Adapters, deps: Omit<SportEventTierServiceDeps, 'sportEvents' | 'tiers' | 'valuations' | 'field' | 'matches' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles'>): SportEventTierService {
   return new SportEventTierService({
@@ -154,11 +155,10 @@ export function buildSeasonCompetitionStatusService(adapters: Adapters, deps: Om
   });
 }
 
-export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns' | 'offers'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: Adapters, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'slotNamePatterns'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
-    offers: buildAdminOverrideOffers(adapters),
     slotNamePatterns: adapters.slotNamePatterns,
   });
 }
@@ -234,8 +234,17 @@ export function buildProviderDocumentScopes(adapters: Adapters): ProviderDocumen
 }
 
 /** Which actions a root admin override offers now (#3349): the one rule the override's read and the Findings rows share. */
+/**
+ * Which actions a root admin override offers now (#3349): the one rule the override's read and the
+ * Findings rows share, built from the repositories alone, so the findings service can take it.
+ * Build it once in the composition root and hand the same one to both.
+ */
 export function buildAdminOverrideOffers(adapters: Adapters): AdminOverrideOffers {
-  return new AdminOverrideOffers({ overrides: adapters.adminOverrides, values: createAdminOverrideValueReads({ matches: adapters.sportEventRoundMatches }) });
+  return new AdminOverrideOffers({
+    overrides: adapters.adminOverrides,
+    facts: storedFactReads(createAdminOverrideFactReads({ matches: adapters.sportEventRoundMatches, slots: adapters.slotStatuses, contests: adapters.contests })),
+    resettles: adapters.contestResettles,
+  });
 }
 
 export function buildSeasonSlotGamesService(adapters: Adapters, deps: Omit<SeasonSlotGamesServiceDeps, 'seasons' | 'findings'>): SeasonSlotGamesService {

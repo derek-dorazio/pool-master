@@ -189,7 +189,7 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
     return rows.map(toStanding);
   }
 
-  async findMany(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]> {
+  async findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]> {
     if (overrideIds.length === 0) return [];
     const rows = await this.prisma.adminOverride.findMany({ where: { id: { in: [...overrideIds] } }, select: RECORD_SELECT });
     return rows.map(toRecord);

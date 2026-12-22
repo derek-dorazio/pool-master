@@ -95,7 +95,7 @@ export interface AdminOverrideRepository {
    * These overrides by id, standing or closed, in no set order (#3349): those a Findings page's
    * rows are about. One read, however many; an id with no override is left out.
    */
-  findMany(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]>;
+  findByIds(overrideIds: readonly string[]): Promise<AdminOverrideRecord[]>;
   /** Opens a new override. The database refuses a second standing one for the fact and subject. */
   open(entry: AdminOverrideEntry): Promise<StandingAdminOverride>;
   /** Keeps an OPEN correction over the feed; false when it no longer stood OPEN. */

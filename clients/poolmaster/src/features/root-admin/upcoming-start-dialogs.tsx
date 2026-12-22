@@ -2,7 +2,7 @@ import { formText } from '@/features/shared/ui/form-text';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { enumLabel } from '@poolmaster/contract/display-strings';
-import { ProviderSyncFindingAction } from '@poolmaster/contract';
+import { ProviderSyncFindingAction, type Sport } from '@poolmaster/contract';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import {
   Button,
@@ -39,7 +39,7 @@ function closeOnShut(onClose: () => void) {
 }
 
 /** The kickoff a root admin already entered for the Game: who entered it and why, and its removal with what that would do. */
-function EnteredKickoff({ overrideId, testId }: { overrideId: string; testId: string }) {
+function EnteredKickoff({ overrideId, sport, testId }: { overrideId: string; sport: Sport; testId: string }) {
   const [isRemoving, setIsRemoving] = useState(false);
   const entered = useAdminOverrideQuery(overrideId, true);
   return (
@@ -65,6 +65,7 @@ function EnteredKickoff({ overrideId, testId }: { overrideId: string; testId: st
             onClose={() => setIsRemoving(false)}
             open={isRemoving}
             overrideId={override.id}
+            sport={sport}
             testId={`${testId}-override-removal`}
           />
         </div>
@@ -77,7 +78,7 @@ function EnteredKickoff({ overrideId, testId }: { overrideId: string; testId: st
  * Enter kickoff (#3066) for a Game the feed sent no kickoff for, or its day only: typed in the
  * viewer's time zone, and held until the feed sends a kickoff with its time, which replaces it.
  */
-export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: string; game: UpcomingStartGame; name: string; onClose: () => void }) {
+export function EnterKickoffDialog({ eventId, game, name, onClose, sport }: { eventId: string; game: UpcomingStartGame; name: string; onClose: () => void; sport: Sport }) {
   const preferences = useDisplayPreferences();
   const [value, setValue] = useState(() => toDateTimeLocalValue(game.kickoff, preferences.timeZone));
   const [note, setNote] = useState('');
@@ -114,7 +115,7 @@ export function EnterKickoffDialog({ eventId, game, name, onClose }: { eventId: 
       <FormField help="Kept with the entry, so anyone can see why it is not the feed's." label="Why you are entering it">
         <Textarea data-testid={`${testId}-note`} onChange={(event) => setNote(event.target.value)} rows={2} value={note} />
       </FormField>
-      {game.kickoffOverrideId === null ? null : <EnteredKickoff overrideId={game.kickoffOverrideId} testId={testId} />}
+      {game.kickoffOverrideId === null ? null : <EnteredKickoff overrideId={game.kickoffOverrideId} sport={sport} testId={testId} />}
     </ConfirmDialog>
   );
 }
