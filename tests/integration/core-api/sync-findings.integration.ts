@@ -7,6 +7,7 @@ import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { buildProviderMapping } from '../../factories';
 import { whileTableRefuses } from '../refused-writes';
+import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
@@ -566,11 +567,63 @@ describe('the sync findings table, edge cases', () => {
     const provider = await balldontlie();
     const repository = new PrismaProviderSyncFindingRepository(getPrisma());
     const [finding] = await repository.raise([unmapped(league.id, provider.id, 'g-1')], NOW);
-    const change = { status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, changedAt: NOW };
+    const change = { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, changedAt: NOW };
 
     await expect(repository.setStatus(randomUUID(), { ...change, changedByUserId: (await createTestUser({ isRootAdmin: true })).user.id })).resolves.toBeNull();
     // An admin with no account is a foreign key failure, not a missing finding.
     await expect(repository.setStatus(finding.id, { ...change, changedByUserId: randomUUID() })).rejects.toMatchObject({ code: 'P2003' });
+  });
+
+  it('waits for a sync\'s resolve still in flight on the finding, then moves nothing from the OPEN the admin saw and answers null (#3022)', async () => {
+    const league = await golfLeague();
+    const provider = await balldontlie();
+    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const [finding] = await repository.raise([unmapped(league.id, provider.id, 'g-in-flight')], NOW);
+    const admin = await createTestUser({ isRootAdmin: true });
+    // The sync's resolve, written and not yet committed.
+    const sync = holdTransaction(getPrisma(), (tx) => tx.providerSyncFinding.update({ where: { id: finding.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } }));
+    const holderPid = await sync.ready;
+
+    const waiving = repository.setStatus(finding.id, { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores', changedAt: NOW, changedByUserId: admin.user.id });
+    await waitUntilBlockedBy(getPrisma(), holderPid);
+    await sync.release();
+
+    await expect(waiving).resolves.toBeNull();
+    await expect(getPrisma().providerSyncFinding.findUniqueOrThrow({ where: { id: finding.id } })).resolves.toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null });
+  });
+
+  it('answers as reopened only the findings its guarded write reopened: one an admin waived while the raise was under way stays WAIVED and is not answered', async () => {
+    const league = await golfLeague();
+    const provider = await balldontlie();
+    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const [waived, reopened] = await repository.raise([unmapped(league.id, provider.id, 'g-waived'), unmapped(league.id, provider.id, 'g-reopened')], NOW);
+    await getPrisma().providerSyncFinding.updateMany({ where: { id: { in: [waived.id, reopened.id] } }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+    // An admin's waive of the first, written and not yet committed, as the sync sees both again.
+    const admin = holdTransaction(getPrisma(), (tx) => tx.providerSyncFinding.update({ where: { id: waived.id }, data: { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores' } }));
+    const holderPid = await admin.ready;
+
+    const raising = repository.raise([unmapped(league.id, provider.id, 'g-waived'), unmapped(league.id, provider.id, 'g-reopened')], NOW);
+    await waitUntilBlockedBy(getPrisma(), holderPid);
+    await admin.release();
+
+    await expect(raising).resolves.toEqual([expect.objectContaining({ id: reopened.id })]);
+    await expect(getPrisma().providerSyncFinding.findUniqueOrThrow({ where: { id: waived.id } })).resolves.toMatchObject({ status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores' });
+    await expect(getPrisma().providerSyncFinding.findUniqueOrThrow({ where: { id: reopened.id } })).resolves.toMatchObject({ status: ProviderSyncFindingStatus.OPEN });
+  });
+
+  it('PrismaProviderSyncFindingRepository.setStatus [leaves-others]: moves a finding from the status the admin saw, and leaves one the sync moved since as the sync left it, answering null (#3022)', async () => {
+    const league = await golfLeague();
+    const provider = await balldontlie();
+    const repository = new PrismaProviderSyncFindingRepository(getPrisma());
+    const [seen, movedSince] = await repository.raise([unmapped(league.id, provider.id, 'g-seen'), unmapped(league.id, provider.id, 'g-moved')], NOW);
+    const admin = await createTestUser({ isRootAdmin: true });
+    // The sync resolves the second after the admin read it OPEN.
+    await getPrisma().providerSyncFinding.update({ where: { id: movedSince.id }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+    const waive = { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores', changedAt: NOW, changedByUserId: admin.user.id };
+
+    await expect(repository.setStatus(seen.id, waive)).resolves.toMatchObject({ id: seen.id, status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores' });
+    await expect(repository.setStatus(movedSince.id, waive)).resolves.toBeNull();
+    await expect(getPrisma().providerSyncFinding.findUniqueOrThrow({ where: { id: movedSince.id } })).resolves.toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, statusChangedByUserId: null });
   });
 });
 
@@ -729,8 +782,8 @@ describe('the sync findings routes (contract)', () => {
       unmapped(league.id, provider.id, 'golfer-resolved', ProviderSyncFindingSeverity.ERROR),
       unmapped(league.id, provider.id, 'golfer-waived', ProviderSyncFindingSeverity.WARNING),
     ], NOW);
-    await repository.setStatus(resolved.id, { status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, changedAt: NOW, changedByUserId: rootAdmin.user.id });
-    await repository.setStatus(waived.id, { status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores', changedAt: NOW, changedByUserId: rootAdmin.user.id });
+    await repository.setStatus(resolved.id, { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null, changedAt: NOW, changedByUserId: rootAdmin.user.id });
+    await repository.setStatus(waived.id, { from: ProviderSyncFindingStatus.OPEN, status: ProviderSyncFindingStatus.WAIVED, waiveNote: 'Never scores', changedAt: NOW, changedByUserId: rootAdmin.user.id });
 
     const countRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/counts', headers: rootAdmin.headers });
     const listRes = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: rootAdmin.headers });
@@ -763,10 +816,10 @@ describe('the sync findings routes (contract)', () => {
     const { findingId } = await seedUnmappedFinding();
     const post = (payload: Record<string, unknown>) => getApp().inject({ method: 'POST', url: `/api/v1/ingestion/sync-findings/${findingId}/status`, headers: rootAdmin.headers, payload });
 
-    const noNoteRes = await post({ action: 'WAIVE', waiveNote: '   ' });
-    const waivedRes = await post({ action: 'WAIVE', waiveNote: 'An amateur the feed lists; never scored' });
-    const resolveRes = await post({ action: 'RESOLVE' });
-    const reopenedRes = await post({ action: 'REOPEN' });
+    const noNoteRes = await post({ action: 'WAIVE', seenStatus: 'OPEN', waiveNote: '   ' });
+    const waivedRes = await post({ action: 'WAIVE', seenStatus: 'OPEN', waiveNote: 'An amateur the feed lists; never scored' });
+    const resolveRes = await post({ action: 'RESOLVE', seenStatus: 'WAIVED' });
+    const reopenedRes = await post({ action: 'REOPEN', seenStatus: 'WAIVED' });
 
     expect(noNoteRes.statusCode).toBe(422);
     expect(zErrorEnvelope.parse(noNoteRes.json()).error.code).toBe('SYNC_FINDING_WAIVE_NOTE_REQUIRED');
@@ -779,6 +832,19 @@ describe('the sync findings routes (contract)', () => {
     expect(resolveRes.statusCode).toBe(409);
     expect(zErrorEnvelope.parse(resolveRes.json()).error.code).toBe('SYNC_FINDING_ACTION_NOT_OFFERED');
     expect(ProviderSyncFindingResponseSchema.parse(reopenedRes.json()).finding).toMatchObject({ status: ProviderSyncFindingStatus.OPEN, waiveNote: null });
+  });
+
+  it('refuses a waive from the OPEN the admin saw once the sync has resolved the finding, with 409 SYNC_FINDING_STATUS_CHANGED, leaving it RESOLVED (#3022)', async () => {
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const { findingId } = await seedUnmappedFinding();
+    // The admin read it OPEN; the sync then stopped seeing it and resolved it.
+    await getPrisma().providerSyncFinding.update({ where: { id: findingId }, data: { status: ProviderSyncFindingStatus.RESOLVED } });
+
+    const res = await getApp().inject({ method: 'POST', url: `/api/v1/ingestion/sync-findings/${findingId}/status`, headers: rootAdmin.headers, payload: { action: 'WAIVE', seenStatus: 'OPEN', waiveNote: 'Never scores' } });
+
+    expect(res.statusCode).toBe(409);
+    expect(zErrorEnvelope.parse(res.json()).error.code).toBe('SYNC_FINDING_STATUS_CHANGED');
+    await expect(getPrisma().providerSyncFinding.findUniqueOrThrow({ where: { id: findingId } })).resolves.toMatchObject({ status: ProviderSyncFindingStatus.RESOLVED, waiveNote: null });
   });
 
   it('lists a tournament-name finding\'s slot choices and links one, which adds the name as its pattern and resolves the finding; a pattern another slot holds is 409 SLOT_NAME_PATTERN_TAKEN', async () => {

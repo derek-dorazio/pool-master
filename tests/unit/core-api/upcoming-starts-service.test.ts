@@ -5,7 +5,7 @@
 
 import { expect } from '@jest/globals';
 import type { UpcomingStartSlotView, UpcomingStartsReader } from '@poolmaster/shared/db';
-import { MatchStatus, ProviderSyncFindingKind, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchHorizon, StartWatchState } from '@poolmaster/shared/domain';
+import { MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, type AdminOverrideFact, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, StartWatchAction, StartWatchHorizon, StartWatchState } from '@poolmaster/shared/domain';
 import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { toUpcomingStartsResponse } from '../../../packages/core-api/src/mappers/upcoming-starts.mapper';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
@@ -94,7 +94,7 @@ describe('UpcomingStartsService.list', () => {
   it('marks a slot no event plays yet NOT_RELEASED and offers the events sync, and an undated slot holding its finding START_MISSING with no minutes', async () => {
     const { service } = serviceReading([
       slotView({ event: null }),
-      slotView({ startsAt: null, placedByWindow: true, openFindings: [{ id: 'f1', kind: ProviderSyncFindingKind.START_TIME_MISSING }] }),
+      slotView({ startsAt: null, placedByWindow: true, openFindings: [{ id: 'f1', kind: ProviderSyncFindingKind.START_TIME_MISSING, status: ProviderSyncFindingStatus.OPEN }] }),
     ]);
 
     const [unmade, undated] = (await service.list()).slots;
@@ -110,8 +110,8 @@ describe('UpcomingStartsService.list', () => {
 
 describe('toUpcomingStartsResponse', () => {
   it('writes a response its schema accepts, with dates as ISO strings and an unmade event as null', async () => {
-    const game = { id: '00000000-0000-4000-8000-000000000009', matchNumber: 2, gameNumber: 1, kickoff: null, kickoffPrecision: null, status: MatchStatus.SCHEDULED, sides: [{ sideNumber: 1, participantName: 'A' }, { sideNumber: 2, participantName: null }], openFindings: [{ id: '00000000-0000-4000-8000-00000000000a', kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING }], ...MAPPED };
-    const { service } = serviceReading([slotView({ games: [game] }), slotView({ event: null, startsAt: null, openFindings: [{ id: '00000000-0000-4000-8000-00000000000b', kind: ProviderSyncFindingKind.START_TIME_MISSING }] })]);
+    const game = { id: '00000000-0000-4000-8000-000000000009', matchNumber: 2, gameNumber: 1, kickoff: null, kickoffPrecision: null, status: MatchStatus.SCHEDULED, sides: [{ sideNumber: 1, participantName: 'A' }, { sideNumber: 2, participantName: null }], openFindings: [{ id: '00000000-0000-4000-8000-00000000000a', kind: ProviderSyncFindingKind.GAME_KICKOFF_MISSING, status: ProviderSyncFindingStatus.OPEN }], ...MAPPED };
+    const { service } = serviceReading([slotView({ games: [game] }), slotView({ event: null, startsAt: null, openFindings: [{ id: '00000000-0000-4000-8000-00000000000b', kind: ProviderSyncFindingKind.START_TIME_MISSING, status: ProviderSyncFindingStatus.OPEN }] })]);
 
     const response = toUpcomingStartsResponse(await service.list());
 

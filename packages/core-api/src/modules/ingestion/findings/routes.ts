@@ -86,7 +86,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       tags: ['Ingestion'],
       summary: 'Resolve, waive or reopen a sync finding',
       description: 'Takes one of the finding\'s offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). '
-        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note.',
+        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin\'s read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note.',
       operationId: 'changeProviderSyncFindingStatus',
       params: FINDING_PARAMS,
       body: schemaRef('ChangeProviderSyncFindingStatusRequest'),
@@ -95,6 +95,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   }, async (request, reply) => {
     const finding = await opts.syncFindings.changeStatus(request.params.findingId, {
       action: request.body.action,
+      seenStatus: request.body.seenStatus,
       waiveNote: request.body.waiveNote ?? null,
       userId: requireAuthUser(request).userId,
     });
@@ -107,7 +108,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       tags: ['Ingestion'],
       summary: 'Map an unmapped participant finding to a participant',
       description: 'An OPEN UNMAPPED_PARTICIPANT finding\'s fix (#1999): maps the feed\'s participant id (providerValue) from its Provider to a participant of its sport league, as bindParticipantProviderMapping does, and resolves the finding. '
-        + '404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league.',
+        + '404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 409 SYNC_FINDING_STATUS_CHANGED when a sync moved the finding while the mapping was written (#3022). 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league.',
       operationId: 'mapProviderSyncFindingParticipant',
       params: FINDING_PARAMS,
       body: schemaRef('MapProviderSyncFindingParticipantRequest'),
@@ -160,7 +161,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       tags: ['Ingestion'],
       summary: 'Link a tournament name finding to an existing slot',
       description: 'An OPEN SLOT_NAME_UNMATCHED finding\'s fix, "link to existing" (#2011): adds the tournament\'s normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no "create new": slot definitions are set by migration. '
-        + '404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, or SLOT_NAME_PATTERN_TAKEN when the name already places a tournament.',
+        + '404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, SLOT_NAME_PATTERN_TAKEN when the name already places a tournament, or SYNC_FINDING_STATUS_CHANGED when a sync moved the finding while the link was written (#3022).',
       operationId: 'linkProviderSyncFindingSlot',
       params: FINDING_PARAMS,
       body: schemaRef('LinkProviderSyncFindingSlotRequest'),
