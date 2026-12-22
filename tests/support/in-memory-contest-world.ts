@@ -1036,6 +1036,8 @@ export class InMemoryContestWorld {
       contests: this.contestRepo(),
       // The world keeps no Game player scores (#2030).
       compositeTotals: { findCompositeTotals: async () => [] },
+      // The world keeps no FIELD Games, so no round of its events is called off (#3359).
+      fieldGames: { findCalledOffRounds: async () => [] },
       configurations: this.configurationRepo(),
       entries: this.entryRepo(),
       picks: this.pickRepo(),
