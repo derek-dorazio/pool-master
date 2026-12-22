@@ -43,6 +43,8 @@ import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/in
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { timed } from '../../support/timed-starts';
 import { rowLocksOver } from '../../support/lock-code';
+import { fakeLogger } from '../../support/fake-logger';
+import type { FastifyBaseLogger } from 'fastify';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -136,7 +138,7 @@ function busyWeekOf(week: ProviderDateSpan): ProviderRegularSeasonGame[] {
  * A week's games played (#2030): the feed's scores batch for the event, every game final, written
  * as the scores sync writes it (#3278). Each game is listed with its first team at home.
  */
-async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game: ProviderRegularSeasonGame; scores: readonly [number, number] }>) {
+async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game: ProviderRegularSeasonGame; scores: readonly [number, number] }>, logger?: FastifyBaseLogger) {
   const { queue } = integrationBackgroundJobs();
   return viaJobHandler(() => publishLiveScoreUpdate(
     {
@@ -155,6 +157,7 @@ async function publishFinals(sportEventId: string, finals: ReadonlyArray<{ game:
       scoringFamilyForEvent: () => headToHeadScoringFamily,
       findings: integrationSyncFindings(),
       derivations: integrationEventDerivations(),
+      ...(logger && { logger }),
     },
   ));
 }
@@ -330,6 +333,27 @@ describe('the events sync\'s rating-window events', () => {
     });
     const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).findUnfilledWeekSlots(league.id, (await eventOnSlot(seasonSlotId)).event?.sportLeagueSeasonId ?? '');
     expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
+  });
+
+  it('refuses at the write, with SPORT_EVENT_TAKES_NO_SCORES, a final the publisher let through just before the completed event\'s correction window closed, and writes no result (#3278)', async () => {
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const [first, second] = busyWeekOf(week);
+    const { sportEventId } = await busyWeekEvent([first, second]);
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+    await providerGames.syncGames({ sportEventId, providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, externalId: '2026', games: slateOfGames([first, second]) });
+    // The event ended an hour before the publisher's clock: inside its provider's correction window
+    // by that clock. The result writer judges the window again at the write by the system clock,
+    // weeks later, so the window has closed between the publisher's check and the write.
+    await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(NOW.getTime() - 60 * 60 * 1000) } });
+    const logger = fakeLogger();
+
+    await expect(publishFinals(sportEventId, [{ game: second, scores: [88, 90] }], logger)).resolves.toMatchObject({ updatesPersisted: 0 });
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'liveScore.game.refused', data: expect.objectContaining({ sportEventId, code: 'SPORT_EVENT_TAKES_NO_SCORES' }) }),
+      expect.any(String),
+    );
+    expect((await gamesByProviderId(sportEventId)).get('802')).toEqual({ status: 'SCHEDULED', scores: { 11: null, 13: null } });
   });
 
   it('keeps a draft week\'s finished Games and their final scores when the feed adds a game to it, adding the game as a new mapped match (#3265)', async () => {
