@@ -26,6 +26,7 @@ const GOLF_SCORING = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { un
 const DOUBLING_SCORING = { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } } as const;
 const CORRECT_PICK_SCORING = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
 const SQUARES_SCORING = { scoringDefinition: 'SQUARES_PERIOD_WIN' } as const;
+const COMPOSITE_SCORING = { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} } as const;
 
 /**
  * A template list read, as Create contest asks it (#2010): the event's league and slot
@@ -391,6 +392,7 @@ const MARCH_MADNESS_UNDER_WAY = {
 
 const BASKETBALL_PICK_EM_TEMPLATE_ID = '80300000-0000-4000-8000-000000000001';
 const BASKETBALL_BRACKET_TEMPLATE_ID = '80300000-0000-4000-8000-000000000002';
+const BASKETBALL_CLUTCH_CARD_TEMPLATE_ID = '80300000-0000-4000-8000-000000000003';
 
 /** Basketball's own setups, one a format, since every contest starts from one (#2014). */
 function basketballPresets(): Array<Record<string, unknown>> {
@@ -936,6 +938,37 @@ describe('Commissioner tools › Contests › Create contest', () => {
           settings: { pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 0 },
         },
       },
+    });
+  });
+
+  it('creates a Clutch Card whose scores that count fit its starting slot\'s player set, even past what the event\'s team tiers hold', async () => {
+    // The event's team tiers hold 4 picks at one per tier; the Clutch Card's player set holds 6.
+    const clutchCardTemplate = {
+      ...basketballPresets()[0],
+      id: BASKETBALL_CLUTCH_CARD_TEMPLATE_ID,
+      contestType: 'CLUTCH_CARD',
+      contestFormat: 'ROSTER',
+      templateKey: 'ncaa-men-clutch_card',
+      name: 'NCAA CLUTCH_CARD',
+      configuration: { scoring: COMPOSITE_SCORING, contestType: 'CLUTCH_CARD', maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 5 },
+    };
+    primeBasketballMocks([basketballEvent({
+      contestOpenings: [{ contestType: 'CLUTCH_CARD', opening: 'OPEN', tierSetKind: 'PLAYER', reason: null }],
+      tierSets: [{ seasonSlotId: 'season-slot-bb-1', setKind: 'PLAYER', isTierSetSlot: true, tiersLocked: true, tierCount: 6, pricing: null, tierLayout: null, tieredRosterChoices: tiersOfEight(6) }],
+    })], TOURNAMENT_ROUND_SLOTS, [clutchCardTemplate]);
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-clutch' } } });
+    renderCreateContestPage();
+    await waitForStartingChoices();
+
+    fireEvent.click(screen.getByTestId('contest-sport-BASKETBALL'));
+    await waitFor(() => expect(screen.getByTestId('contest-template-ncaa-men-clutch_card')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId('contest-tiered-counted-scores')).toHaveValue(5));
+    await submitOnceReady();
+
+    await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
+    expect(submittedBody()).toMatchObject({
+      contestType: 'CLUTCH_CARD',
+      configuration: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 5 },
     });
   });
 
