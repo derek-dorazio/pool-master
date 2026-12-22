@@ -16,7 +16,7 @@
  * result with Zod and persists it through the event's scoring family.
  */
 
-import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, ProviderTimedStart, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
+import type { ProviderCode, ProviderDateSpan, ProviderEventScope, ProviderLeagueRow, ProviderLeagueWithProvider, ProviderSeasonType, ProviderTimedStart, SeasonScheduleState, Sport, StartWithPrecision } from '@poolmaster/shared/domain';
 import type { LiveScoreResult, ProviderEvent, ProviderEventDetail, ProviderParticipant, ProviderPlayerGameStats, ProviderRegularSeasonGame, ProviderRosterPlayer } from '@poolmaster/shared/dto';
 import { JobErrorType } from '@poolmaster/shared/domain';
 
@@ -57,6 +57,15 @@ export interface SportDataProvider {
    * league sync is running for (#3282): a provider whose list is the same every Season ignores it.
    */
   getLeagueParticipants?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<ProviderParticipant[]>;
+
+  /**
+   * Whether one of a provider league's seasons is its whole schedule (#2644): COMPLETE when the
+   * season's list of events will have none added, INCOMPLETE while more are to be announced, null
+   * where the provider does not say this time. The league events sync writes the Season's
+   * schedule state from it. A provider whose feed never states it has no `getSeasonScheduleState`:
+   * a root admin states it for its leagues. Errors as `getLeagueParticipants`.
+   */
+  getSeasonScheduleState?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeague' | 'providerSeasonId'>>): Promise<SeasonScheduleState | null>;
 
   /**
    * One provider league's playoff seeds for one of its seasons (#2182, 10h.2c.4): each team the feed

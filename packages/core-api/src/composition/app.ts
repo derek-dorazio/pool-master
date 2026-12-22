@@ -816,12 +816,24 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     findings: syncFindings,
     logger: app.log,
   });
+  // The one owner of whether a Season's schedule is complete (#2644): its admin entry, its override's actions and the events sync's feed write through it.
+  const seasonScheduleStates = new SeasonScheduleStateService({
+    seasons: adapters.sportLeagueSeasons,
+    cups: adapters.cups,
+    overrides: adapters.adminOverrides,
+    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }),
+    unitOfWork: jobUnitOfWork,
+    domainEvents,
+    now,
+    logger: app.log,
+  });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const leagueEventsSync = new LeagueEventsSync({
     now: now,
     sportLeagues: adapters.sportLeagues,
     seasons: adapters.sportLeagueSeasons,
     seasonSchedule,
+    seasonScheduleStates,
     firstGames: new SeasonFirstGameRead({ now: now, seasons: adapters.sportLeagueSeasons, schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     ratingWindow: playerRatings,
     slotStatuses,
@@ -1120,16 +1132,6 @@ export function composeApp(app: FastifyInstance, adapters: Adapters, edges: AppE
     jobs: backgroundJobs,
   });
   app.register(sportsModule, { prefix: '/api/v1/sports', sports: adapters.sports, sportListCache: new ReadCache<SportListResponse>(publicReadTtlMs) });
-  // The one owner of whether a Season's schedule is complete (#2644): its admin entry and its override's actions write through it.
-  const seasonScheduleStates = new SeasonScheduleStateService({
-    seasons: adapters.sportLeagueSeasons,
-    cups: adapters.cups,
-    overrides: adapters.adminOverrides,
-    entries: new AdminOverrideEntries({ overrides: adapters.adminOverrides, scopeLocks: adapters.scopeLocks }),
-    domainEvents,
-    now,
-    logger: app.log,
-  });
   app.register(sportLeaguesModule, {
     prefix: '/api/v1/sport-leagues',
     cdn,

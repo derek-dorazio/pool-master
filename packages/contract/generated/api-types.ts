@@ -43057,6 +43057,11 @@ export interface components {
                 /** @description The two teams by the provider's ids, home first. */
                 readonly teams: (string)[];
             }[];
+            /**
+             * @description Whether `events` is the Season's whole schedule (#2644): COMPLETE when no event will be added, INCOMPLETE while more are to be announced. A cup over every slot of the Season crowns only once it is COMPLETE. Left out, the document does not say, and a root admin may state it.
+             * @enum {string}
+             */
+            scheduleState?: "INCOMPLETE" | "COMPLETE";
         } | {
             /** @enum {string} */
             kind: "FIELD";
