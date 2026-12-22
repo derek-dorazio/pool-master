@@ -253,7 +253,7 @@ export class ContestSettlementService {
   async settleContest(contestId: string, input: { settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
-    await this.lockTeams(contestId);
+    if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
 
@@ -267,7 +267,7 @@ export class ContestSettlementService {
   async resettleContest(contestId: string, input: { seasonSlotId: string; settleAt: Date }): Promise<ContestSettlementSummary> {
     const contest = await this.deps.contests.findById(contestId);
     if (!contest || contest.status === ContestStatus.DRAFT) return { contestId, ...NOTHING_SETTLED };
-    await this.lockTeams(contestId);
+    if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
     if (contest.contestType === ContestType.SQUARES) return this.resettleSquares(contest, input.settleAt);
     return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
   }
@@ -277,9 +277,13 @@ export class ContestSettlementService {
    * read for the settle or written (#3547). Its finish rows take them anyway; taken last, after the
    * contest's standings, they met a team delete holding the team and waiting for the contest. A
    * team deleted while this waited is gone with its entries, so the settle never sees it.
+   * False when the contest went with its league's delete while this waited (#3574): the settle
+   * answers nothing settled rather than failing on the rows the delete removed.
    */
-  private async lockTeams(contestId: string): Promise<void> {
-    await this.deps.entries.lockLeagueAndEnteredTeams(contestId);
+  private async lockTeams(contestId: string): Promise<boolean> {
+    const present = await this.deps.entries.lockLeagueAndEnteredTeams(contestId);
+    if (!present) this.logger.info({ contestId }, 'Skipped settling a contest deleted with its league while the settle waited');
+    return present;
   }
 
   /**

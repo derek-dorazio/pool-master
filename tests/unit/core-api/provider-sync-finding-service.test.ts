@@ -206,7 +206,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     domainEvents: testDomainEvents(),
     slotNamePatterns: patterns.repository,
     // Every finding offers its kind's actions here; what an override offers is AdminOverrideOffers' own test.
-    offers: { findingActionsOf: async (rows) => new Map(rows.map((row) => [row.id, providerSyncFindingActions(row)])) },
+    offers: { findingOffersOf: async (rows) => new Map(rows.map((row) => [row.id, { actions: providerSyncFindingActions(row), kickoffGame: null }])) },
     now: () => NOW,
     logger,
     ...overrides,
@@ -933,7 +933,7 @@ describe('ProviderSyncFindingService reads', () => {
   it('lists every finding and answers one by id, each with the actions it offers now', async () => {
     const table = inMemoryFindings([finding()]);
     const { findings } = service({ repository: table.repository });
-    const view = { finding: finding(), actions: providerSyncFindingActions(finding()) };
+    const view = { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null };
 
     await expect(findings.list()).resolves.toEqual([view]);
     await expect(findings.get('finding-1')).resolves.toEqual(view);
@@ -944,13 +944,26 @@ describe('ProviderSyncFindingService reads', () => {
     const asked: string[][] = [];
     const { findings } = service({
       repository: table.repository,
-      offers: { findingActionsOf: async (rows) => { asked.push(rows.map((row) => row.id)); return new Map([['one', [ProviderSyncFindingAction.RESOLVE]]]); } },
+      offers: { findingOffersOf: async (rows) => { asked.push(rows.map((row) => row.id)); return new Map([['one', { actions: [ProviderSyncFindingAction.RESOLVE], kickoffGame: null }]]); } },
     });
 
     const listed = await findings.list();
 
     expect(listed.map(({ finding: row, actions }) => [row.id, actions])).toEqual([['one', [ProviderSyncFindingAction.RESOLVE]], ['two', []]]);
     expect(asked).toEqual([['one', 'two']]);
+  });
+
+  it('answers a start finding with the Game its kickoff entry fills, as the offers name it, and every other finding with none (#3497)', async () => {
+    const table = inMemoryFindings([finding({ id: 'kickoff' }), finding({ id: 'other' })]);
+    const game = { id: 'game-1', sportEventId: 'event-1', kickoff: null, kickoffPrecision: null, kickoffOverrideId: null };
+    const { findings } = service({
+      repository: table.repository,
+      offers: { findingOffersOf: async () => new Map([['kickoff', { actions: [ProviderSyncFindingAction.ENTER_KICKOFF], kickoffGame: game }]]) },
+    });
+
+    const listed = await findings.list();
+
+    expect(listed.map(({ finding: row, kickoffGame }) => [row.id, kickoffGame])).toEqual([['kickoff', game], ['other', null]]);
   });
 
   it('lists the most serious first by the severity\'s declared order, keeping the repository\'s most-recently-seen order within a severity', async () => {

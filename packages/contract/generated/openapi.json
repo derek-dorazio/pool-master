@@ -95026,6 +95026,7 @@
                 "WRITE_IDENTITY_MAPPINGS",
                 "COMPLETE_SLOT",
                 "RERUN_RATINGS",
+                "ENTER_KICKOFF",
                 "RESETTLE",
                 "REMOVE_OVERRIDE",
                 "KEEP_OVERRIDE",
@@ -95037,7 +95038,62 @@
               ],
               "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
             },
-            "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+            "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+          },
+          "kickoffGame": {
+            "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "description": "The Game: what enterGameKickoff is called with."
+              },
+              "sportEventId": {
+                "type": "string",
+                "format": "uuid",
+                "description": "Its event: what enterGameKickoff is called with."
+              },
+              "kickoff": {
+                "description": "Its kickoff now; null when the feed sent none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "kickoffPrecision": {
+                "description": "How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "DATE",
+                  "DATE_TIME",
+                  null
+                ]
+              },
+              "kickoffOverrideId": {
+                "description": "The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              }
+            },
+            "required": [
+              "id",
+              "sportEventId",
+              "kickoff",
+              "kickoffPrecision",
+              "kickoffOverrideId"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -95067,7 +95123,8 @@
           "statusChangedAt",
           "statusChangedBy",
           "needsAction",
-          "actions"
+          "actions",
+          "kickoffGame"
         ],
         "additionalProperties": false,
         "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -95819,6 +95876,7 @@
                       "WRITE_IDENTITY_MAPPINGS",
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
+                      "ENTER_KICKOFF",
                       "RESETTLE",
                       "REMOVE_OVERRIDE",
                       "KEEP_OVERRIDE",
@@ -95830,7 +95888,62 @@
                     ],
                     "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                   },
-                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                },
+                "kickoffGame": {
+                  "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game: what enterGameKickoff is called with."
+                    },
+                    "sportEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Its event: what enterGameKickoff is called with."
+                    },
+                    "kickoff": {
+                      "description": "Its kickoff now; null when the feed sent none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "kickoffPrecision": {
+                      "description": "How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DATE",
+                        "DATE_TIME",
+                        null
+                      ]
+                    },
+                    "kickoffOverrideId": {
+                      "description": "The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sportEventId",
+                    "kickoff",
+                    "kickoffPrecision",
+                    "kickoffOverrideId"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -95860,7 +95973,8 @@
                 "statusChangedAt",
                 "statusChangedBy",
                 "needsAction",
-                "actions"
+                "actions",
+                "kickoffGame"
               ],
               "additionalProperties": false,
               "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -96465,6 +96579,7 @@
                     "WRITE_IDENTITY_MAPPINGS",
                     "COMPLETE_SLOT",
                     "RERUN_RATINGS",
+                    "ENTER_KICKOFF",
                     "RESETTLE",
                     "REMOVE_OVERRIDE",
                     "KEEP_OVERRIDE",
@@ -96476,7 +96591,62 @@
                   ],
                   "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                 },
-                "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+              },
+              "kickoffGame": {
+                "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The Game: what enterGameKickoff is called with."
+                  },
+                  "sportEventId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Its event: what enterGameKickoff is called with."
+                  },
+                  "kickoff": {
+                    "description": "Its kickoff now; null when the feed sent none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  },
+                  "kickoffPrecision": {
+                    "description": "How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "DATE",
+                      "DATE_TIME",
+                      null
+                    ]
+                  },
+                  "kickoffOverrideId": {
+                    "description": "The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                },
+                "required": [
+                  "id",
+                  "sportEventId",
+                  "kickoff",
+                  "kickoffPrecision",
+                  "kickoffOverrideId"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
@@ -96506,7 +96676,8 @@
               "statusChangedAt",
               "statusChangedBy",
               "needsAction",
-              "actions"
+              "actions",
+              "kickoffGame"
             ],
             "additionalProperties": false,
             "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -97386,6 +97557,7 @@
                       "WRITE_IDENTITY_MAPPINGS",
                       "COMPLETE_SLOT",
                       "RERUN_RATINGS",
+                      "ENTER_KICKOFF",
                       "RESETTLE",
                       "REMOVE_OVERRIDE",
                       "KEEP_OVERRIDE",
@@ -97397,7 +97569,62 @@
                     ],
                     "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                   },
-                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                  "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                },
+                "kickoffGame": {
+                  "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The Game: what enterGameKickoff is called with."
+                    },
+                    "sportEventId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "Its event: what enterGameKickoff is called with."
+                    },
+                    "kickoff": {
+                      "description": "Its kickoff now; null when the feed sent none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "kickoffPrecision": {
+                      "description": "How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "DATE",
+                        "DATE_TIME",
+                        null
+                      ]
+                    },
+                    "kickoffOverrideId": {
+                      "description": "The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "sportEventId",
+                    "kickoff",
+                    "kickoffPrecision",
+                    "kickoffOverrideId"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -97427,7 +97654,8 @@
                 "statusChangedAt",
                 "statusChangedBy",
                 "needsAction",
-                "actions"
+                "actions",
+                "kickoffGame"
               ],
               "additionalProperties": false,
               "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -98138,6 +98366,7 @@
                           "WRITE_IDENTITY_MAPPINGS",
                           "COMPLETE_SLOT",
                           "RERUN_RATINGS",
+                          "ENTER_KICKOFF",
                           "RESETTLE",
                           "REMOVE_OVERRIDE",
                           "KEEP_OVERRIDE",
@@ -98149,7 +98378,62 @@
                         ],
                         "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                       },
-                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                    },
+                    "kickoffGame": {
+                      "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Game: what enterGameKickoff is called with."
+                        },
+                        "sportEventId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Its event: what enterGameKickoff is called with."
+                        },
+                        "kickoff": {
+                          "description": "Its kickoff now; null when the feed sent none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "kickoffPrecision": {
+                          "description": "How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME",
+                            null
+                          ]
+                        },
+                        "kickoffOverrideId": {
+                          "description": "The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sportEventId",
+                        "kickoff",
+                        "kickoffPrecision",
+                        "kickoffOverrideId"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -98179,7 +98463,8 @@
                     "statusChangedAt",
                     "statusChangedBy",
                     "needsAction",
-                    "actions"
+                    "actions",
+                    "kickoffGame"
                   ],
                   "additionalProperties": false,
                   "description": "One sync finding: a problem the sync found, one per kind and subject."
@@ -126820,6 +127105,7 @@
                           "WRITE_IDENTITY_MAPPINGS",
                           "COMPLETE_SLOT",
                           "RERUN_RATINGS",
+                          "ENTER_KICKOFF",
                           "RESETTLE",
                           "REMOVE_OVERRIDE",
                           "KEEP_OVERRIDE",
@@ -126831,7 +127117,62 @@
                         ],
                         "description": "MAP_PARTICIPANT: mapProviderSyncFindingParticipant. LINK_SLOT: listProviderSyncFindingSlotChoices, then linkProviderSyncFindingSlot. COMPLETE_SLOT: setEventSlotStatus on the slot of the finding's event whose game will not be played, from the event's Slots tab. RESOLVE, WAIVE (with a note) and REOPEN: changeProviderSyncFindingStatus."
                       },
-                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                      "description": "What a root admin can do with it now, in the order to offer them. An OPEN finding offers its kind's own fix first (MAP_PARTICIPANT, LINK_SLOT, COMPLETE_SLOT, ENTER_KICKOFF), then RESOLVE and WAIVE; a resolved or waived one offers REOPEN."
+                    },
+                    "kickoffGame": {
+                      "description": "The Game whose kickoff ENTER_KICKOFF enters (#3497): for GAME_KICKOFF_MISSING its own Game, for START_TIME_MISSING its slot's earliest placed Game. Set exactly when actions holds ENTER_KICKOFF, which is offered while the Game can be filled, by the rule Upcoming starts offers its row's Enter kickoff by: scheduled with no kickoff or a day only, or holding a root admin's kickoff and not yet under way. A slot with no placed Game offers none.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "The Game: what enterGameKickoff is called with."
+                        },
+                        "sportEventId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "description": "Its event: what enterGameKickoff is called with."
+                        },
+                        "kickoff": {
+                          "description": "Its kickoff now; null when the feed sent none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "kickoffPrecision": {
+                          "description": "How precise the kickoff is: DATE when the feed sent its day only; null with no kickoff.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "DATE",
+                            "DATE_TIME",
+                            null
+                          ]
+                        },
+                        "kickoffOverrideId": {
+                          "description": "The root admin's standing kickoff on it (AdminOverrideDto.id), which an entry replaces; null for none.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "sportEventId",
+                        "kickoff",
+                        "kickoffPrecision",
+                        "kickoffOverrideId"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
@@ -126861,7 +127202,8 @@
                     "statusChangedAt",
                     "statusChangedBy",
                     "needsAction",
-                    "actions"
+                    "actions",
+                    "kickoffGame"
                   ],
                   "additionalProperties": false
                 },

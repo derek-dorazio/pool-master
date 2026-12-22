@@ -104,6 +104,29 @@ const RosterPlayerSchema = z.object({
   countryCode: z.string().length(2),
   /** The `key` of the league's team (one of its `players`) the player played for in the file's games. */
   team: z.string().min(1),
+  /**
+   * The code of the league position the player plays (a SportLeaguePosition's code, such as QB).
+   * The roster keeps only players of a position a field keeps, so a player with none is never on
+   * the test roster (`testDataRoster`).
+   */
+  position: z.string().min(1).optional(),
+}).strict();
+
+/**
+ * A league whose site has no roster sync of its own gets its roster and box scores from the test
+ * data provider instead (#3225), so a Clutch Card can be offered and played on its test events:
+ * the provider league the loader makes under that provider, with how its games run, as any
+ * provider league states them.
+ */
+const TestDataRosterSchema = z.object({
+  /** The provider league's code under the test data provider. */
+  providerLeagueCode: z.string().min(1),
+  /** Minutes after a game's last change before the sync takes it as quiet. */
+  quietAfterMinutes: z.number().int().positive(),
+  /** How long one game usually runs, in minutes. */
+  typicalGameMinutes: z.number().int().positive(),
+  /** Hours after a final in which a stat correction may still come. */
+  statCorrectionHours: z.number().int().positive(),
 }).strict();
 
 const BoxScoreLineSchema = z.object({
@@ -311,6 +334,8 @@ const SportLeagueSchema = z.object({
   players: z.array(PlayerSchema),
   /** Test data only (BOX_SCORES): the individual players the events' box scores name. */
   rosterPlayers: z.array(RosterPlayerSchema).optional(),
+  /** Test data only (BOX_SCORES): the test data provider's league, for a site with no roster sync of the league's own. */
+  testDataRoster: TestDataRosterSchema.optional(),
   events: z.array(EventSchema),
 }).strict();
 
@@ -515,6 +540,11 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
   }
   for (const player of rosterPlayers) {
     if (!playerKeys.has(player.team)) problems.push(`${league.name}: roster player ${player.key}'s team ${player.team} is not in ${league.name}'s players.`);
+  }
+  if (league.testDataRoster !== undefined) {
+    const unplaced = rosterPlayers.filter((player) => player.position === undefined).map((player) => player.key);
+    if (rosterPlayers.length === 0) problems.push(`${league.name}: has a test data roster, but no roster players.`);
+    if (unplaced.length > 0) problems.push(`${league.name}: has a test data roster, but roster players ${unplaced.join(', ')} have no position.`);
   }
   for (const event of league.events) {
     const where = `${league.name}, ${event.name}`;
