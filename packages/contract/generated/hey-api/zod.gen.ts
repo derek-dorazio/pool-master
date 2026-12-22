@@ -34295,7 +34295,7 @@ export const zCustomerUserListResponse = z.object({
 export const zProviderDocument = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
-        shapeVersion: z.literal(3),
+        shapeVersion: z.literal(4),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -34308,7 +34308,10 @@ export const zProviderDocument = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([
@@ -34354,7 +34357,10 @@ export const zProviderDocument = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([
@@ -34430,7 +34436,7 @@ export const zProviderDocument = z.union([
     }),
     z.object({
         kind: z.enum(['FIELD']),
-        shapeVersion: z.literal(3),
+        shapeVersion: z.literal(4),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -34444,7 +34450,10 @@ export const zProviderDocument = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([
@@ -34549,7 +34558,10 @@ export const zProviderDocument = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([
@@ -35270,7 +35282,7 @@ export const zFindingsListResponse = z.object({
 export const zProviderDocumentWritable = z.union([
     z.object({
         kind: z.enum(['EVENTS']),
-        shapeVersion: z.literal(3),
+        shapeVersion: z.literal(4),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -35283,7 +35295,10 @@ export const zProviderDocumentWritable = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([
@@ -35326,7 +35341,10 @@ export const zProviderDocumentWritable = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([
@@ -35398,7 +35416,7 @@ export const zProviderDocumentWritable = z.union([
     }),
     z.object({
         kind: z.enum(['FIELD']),
-        shapeVersion: z.literal(3),
+        shapeVersion: z.literal(4),
         providerCode: z.enum([
             'BALLDONTLIE',
             'POOLMASTER',
@@ -35412,7 +35430,10 @@ export const zProviderDocumentWritable = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([
@@ -35514,7 +35535,10 @@ export const zProviderDocumentWritable = z.union([
                 venue: z.string().optional(),
                 location: z.string().optional(),
                 startDate: z.iso.datetime(),
-                endDate: z.iso.datetime().optional(),
+                end: z.object({
+                    at: z.iso.datetime(),
+                    precision: z.enum(['DATE', 'DATE_TIME'])
+                }).optional(),
                 rounds: z.int().gte(1).lte(9007199254740991).optional(),
                 providerSlots: z.array(z.object({
                     place: z.union([

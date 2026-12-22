@@ -85,7 +85,7 @@ test('a league with no licensed feed is set up, entered, played and settled from
   const tournamentAt = (start: Date) => {
     const startDate = start.toISOString();
     const endDate = new Date(start.getTime() + 2 * HOUR_MS).toISOString();
-    return { idKind: 'EVENT' as const, externalId: TOURNAMENT_ID, name: 'Season Suite Open', startDate, endDate, rounds: ROUNDS.length, providerSlots: [{ place: { matchType: 'PROVIDER_CODE' as const, code: slot.key }, startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
+    return { idKind: 'EVENT' as const, externalId: TOURNAMENT_ID, name: 'Season Suite Open', startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: ROUNDS.length, providerSlots: [{ place: { matchType: 'PROVIDER_CODE' as const, code: slot.key }, startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }] };
   };
   const loadTournament = async (start: Date) => {
     const tournament = tournamentAt(start);

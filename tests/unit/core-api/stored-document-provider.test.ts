@@ -145,7 +145,7 @@ describe('StoredDocumentProvider', () => {
 
     const events = await provider.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID, seasonTypes: [] });
 
-    expect(events).toEqual([{ idKind: 'EVENT', externalId: 'open-1', name: 'The Open', providerCode: ProviderCode.POOLMASTER, sport: Sport.GOLF, providerLeagueCode: DOCUMENT_LEAGUE_CODE, startDate: new Date('2026-07-16T00:00:00.000Z'), endDate: new Date('2026-07-19T00:00:00.000Z'), providerSlots: [] }]);
+    expect(events).toEqual([{ idKind: 'EVENT', externalId: 'open-1', name: 'The Open', providerCode: ProviderCode.POOLMASTER, sport: Sport.GOLF, providerLeagueCode: DOCUMENT_LEAGUE_CODE, startDate: new Date('2026-07-16T00:00:00.000Z'), end: { at: new Date('2026-07-19T00:00:00.000Z'), precision: StartPrecision.DATE_TIME }, providerSlots: [] }]);
   });
 
   it('answers no league participants and no regular-season games when the EVENTS document was loaded without them', async () => {

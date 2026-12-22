@@ -17,7 +17,7 @@ function buildProviderEvent(overrides: Record<string, unknown> = {}) {
     sport: 'GOLF',
     name: 'The Masters',
     startDate: new Date('2027-04-08T00:00:00.000Z'),
-    endDate: new Date('2027-04-11T00:00:00.000Z'),
+    end: { at: new Date('2027-04-11T00:00:00.000Z'), precision: StartPrecision.DATE_TIME },
     status: 'SCHEDULED',
     ...overrides,
   };
@@ -75,7 +75,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
       name: 'Alpha Open',
       venue: 'A Links',
       startDate: new Date('2027-04-08T00:00:00.000Z'),
-      endDate: new Date('2027-04-11T00:00:00.000Z'),
+      end: { at: new Date('2027-04-11T00:00:00.000Z'), precision: StartPrecision.DATE_TIME },
     }]);
   });
 
@@ -190,13 +190,13 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   });
   it('reads an event the provider gives no venue or end date as having none', async () => {
     const provider = syncedProvider({
-      getUpcomingEvents: jest.fn().mockResolvedValue([buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga', endDate: undefined })]),
+      getUpcomingEvents: jest.fn().mockResolvedValue([buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga', end: undefined })]),
     });
     const prisma = prismaOf(pgaLeague);
 
     const [event] = await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027');
 
-    expect(event).toMatchObject({ externalId: 'pga-2', venue: null, endDate: null });
+    expect(event).toMatchObject({ externalId: 'pga-2', venue: null, end: null });
   });
 
   it('passes on a registry failure other than an unresolved provider unchanged', async () => {

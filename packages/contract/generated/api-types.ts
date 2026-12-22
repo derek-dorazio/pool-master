@@ -42892,7 +42892,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 3;
+            shapeVersion: 4;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -42913,11 +42913,19 @@ export interface components {
                  * @description ISO 8601 datetime string.
                  */
                 startDate: string;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                endDate?: string;
+                /** @description The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none. */
+                end?: {
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                };
                 rounds?: number;
                 /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
                 providerSlots: {
@@ -42996,11 +43004,19 @@ export interface components {
                  * @description ISO 8601 datetime string.
                  */
                 startDate: string;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                endDate?: string;
+                /** @description The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none. */
+                end?: {
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                };
                 rounds?: number;
                 /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
                 providerSlots: {
@@ -43126,7 +43142,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 3;
+            shapeVersion: 4;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -43147,11 +43163,19 @@ export interface components {
                  * @description ISO 8601 datetime string.
                  */
                 startDate: string;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                endDate?: string;
+                /** @description The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none. */
+                end?: {
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                };
                 rounds?: number;
                 /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
                 providerSlots: {
@@ -43317,11 +43341,19 @@ export interface components {
                  * @description ISO 8601 datetime string.
                  */
                 startDate: string;
-                /**
-                 * Format: date-time
-                 * @description ISO 8601 datetime string.
-                 */
-                endDate?: string;
+                /** @description The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none. */
+                end?: {
+                    /**
+                     * Format: date-time
+                     * @description ISO 8601 datetime string.
+                     */
+                    at: string;
+                    /**
+                     * @description DATE when the source states a day only; DATE_TIME when it states a time of day.
+                     * @enum {string}
+                     */
+                    precision: "DATE" | "DATE_TIME";
+                };
                 rounds?: number;
                 /** @description The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place. */
                 providerSlots: {

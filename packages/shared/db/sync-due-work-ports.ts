@@ -196,7 +196,9 @@ export interface SyncDueWorkReader {
   findCoveredSlotsAwaitingSettle(input: { leagues: readonly SyncedLeagueRef[] }): Promise<CoveredSlotAwaitingSettleView[]>;
   /**
    * The leagues' COMPLETED events with a round of a FIELD slot that ended at or after their league's
-   * `endedSince`: the events still within their provider's correction window, and no older, so the
+   * `endedSince`, an end read through `sportEventEndsBy` (#3570: a day-only end at the end of its last
+   * day in the league's zone, so the read takes day-only ends a day and a band earlier and narrows
+   * them per row): the events still within their provider's correction window, and no older, so the
    * read stays bounded however many events a league completes. Each with its rounds nothing has
    * decided. A test event never is; an event with no end is never within a window. In one statement.
    * Due: a completed event with a round neither scored nor called off: the check raises

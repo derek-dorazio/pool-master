@@ -80,8 +80,8 @@ function seasonsOf(overrides: Partial<Record<'last' | 'current' | 'next', Partia
   return { last: season(2025, overrides.last), current: season(2026, overrides.current), next: season(2027, overrides.next) };
 }
 
-function providerEvent(externalId: string, format?: CompetitionFormat): { externalId: string; idKind: ProviderEventIdKind; name: string; venue: null; startDate: Date; endDate: null; providerSlots: never[]; format?: CompetitionFormat; teams?: readonly string[] } {
-  return { externalId, idKind: ProviderEventIdKind.EVENT, name: `Event ${externalId}`, venue: null, startDate: new Date('2026-12-01T00:00:00Z'), endDate: null, providerSlots: [], ...(format !== undefined && { format }) };
+function providerEvent(externalId: string, format?: CompetitionFormat): { externalId: string; idKind: ProviderEventIdKind; name: string; venue: null; startDate: Date; end: null; providerSlots: never[]; format?: CompetitionFormat; teams?: readonly string[] } {
+  return { externalId, idKind: ProviderEventIdKind.EVENT, name: `Event ${externalId}`, venue: null, startDate: new Date('2026-12-01T00:00:00Z'), end: null, providerSlots: [], ...(format !== undefined && { format }) };
 }
 
 function created(name: string): ProviderSeasonImport['created'][number] {

@@ -7,6 +7,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
 import {
   isSeasonMissing,
+  StartPrecision,
   lastProviderMappedSeason,
   currentSeasonOf,
   eventDatesFromSlots,
@@ -91,7 +92,7 @@ const NOW = new Date('2027-01-10T18:00:00.000Z');
 function slot(key: string, overrides: Partial<SportLeagueSeasonCompetitionSlot> = {}): SportLeagueSeasonCompetitionSlot {
   return {
     id: `slot-${key}`, slotDefinitionId: `def-${key}`, key, slotKind: SlotKind.WEEK, weekNumber: null, name: null,
-    startsAt: null, startsAtPrecision: null, endsAt: null, locksAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+    startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, locksAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
     pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: false, placedByConfirmedGames: false, bracketSeatCount: 0, ...overrides,
   };
 }
@@ -295,24 +296,40 @@ describe('the slots that still need dates, across competitions', () => {
 });
 
 describe('eventDatesFromSlots', () => {
-  const span = (startsAt: string | null, endsAt: string | null) => ({ startsAt: startsAt === null ? null : at(startsAt), endsAt: endsAt === null ? null : at(endsAt) });
+  const span = (startsAt: string | null, endsAt: string | null, endsAtPrecision: StartPrecision = StartPrecision.DATE_TIME) => ({
+    startsAt: startsAt === null ? null : at(startsAt),
+    endsAt: endsAt === null ? null : at(endsAt),
+    endsAtPrecision: endsAt === null ? null : endsAtPrecision,
+  });
+  const timed = (iso: string) => ({ at: at(iso), precision: StartPrecision.DATE_TIME });
 
   it('takes the earliest start and the latest end of several slots, whatever their order', () => {
     expect(eventDatesFromSlots([
       span('2026-03-20T00:00:00Z', '2026-03-22T00:00:00Z'),
       span('2026-03-13T00:00:00Z', '2026-03-15T00:00:00Z'),
       span('2026-03-27T00:00:00Z', '2026-03-29T00:00:00Z'),
-    ])).toEqual({ startDate: at('2026-03-13T00:00:00Z'), endDate: at('2026-03-29T00:00:00Z') });
+    ])).toEqual({ startDate: at('2026-03-13T00:00:00Z'), end: timed('2026-03-29T00:00:00Z') });
+  });
+
+  it('takes the latest end with its precision (#3570): a day-only last day ends the event, and a timed end on that same stored day wins the tie', () => {
+    expect(eventDatesFromSlots([
+      span('2026-03-13T00:00:00Z', '2026-03-15T00:00:00Z', StartPrecision.DATE),
+      span('2026-03-13T00:00:00Z', '2026-03-14T23:00:00Z'),
+    ])).toEqual({ startDate: at('2026-03-13T00:00:00Z'), end: { at: at('2026-03-15T00:00:00Z'), precision: StartPrecision.DATE } });
+    expect(eventDatesFromSlots([
+      span('2026-03-13T00:00:00Z', '2026-03-15T00:00:00Z', StartPrecision.DATE),
+      span('2026-03-13T00:00:00Z', '2026-03-15T00:00:00Z'),
+    ])?.end).toEqual(timed('2026-03-15T00:00:00Z'));
   });
 
   it('leaves the end null while any slot has no end, keeping the earliest start', () => {
     expect(eventDatesFromSlots([span('2026-03-13T00:00:00Z', '2026-03-15T00:00:00Z'), span('2026-03-20T00:00:00Z', null)]))
-      .toEqual({ startDate: at('2026-03-13T00:00:00Z'), endDate: null });
+      .toEqual({ startDate: at('2026-03-13T00:00:00Z'), end: null });
   });
 
   it('starts from the slots that have a start, and is null when none has one yet', () => {
     expect(eventDatesFromSlots([span(null, null), span('2026-03-20T00:00:00Z', '2026-03-22T00:00:00Z')]))
-      .toEqual({ startDate: at('2026-03-20T00:00:00Z'), endDate: null });
+      .toEqual({ startDate: at('2026-03-20T00:00:00Z'), end: null });
     expect(eventDatesFromSlots([span(null, null), span(null, null)])).toBeNull();
   });
 

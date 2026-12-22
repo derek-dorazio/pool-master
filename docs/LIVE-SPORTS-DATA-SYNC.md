@@ -1086,7 +1086,14 @@ posted start, so the same check watches the starts themselves, under the same ru
   next slot's start grace, a cup's crowning, the championship year's correction window, a slot in
   progress for an overdue load) reads it through `seasonSlotEndsBy`, the end of that day in the
   sport league's time zone. The in-progress read takes the day-only ends 10 to 38 hours old first
-  (`dayOnlySlotsEndedInBand`). API answers still send the stored end, as they send the stored start.
+  (`dayOnlySlotsEndedInBand`). An **event's** end carries its precision too (`endDatePrecision`):
+  its latest slot end with that end's precision (`eventDatesFromSlots`, by `latestStart`), or for a
+  slotless event the feed's own end (a PGA `end_date` is a day only; every other feed states a time),
+  and a status move's end is the moment it completed. Its correction window counts from
+  `sportEventEndsBy` (`eventTakesScores`, `eventSyncKindsOf`, the score publisher's window, the
+  completed FIELD events read), so a day-only end keeps the window open until it has passed the end
+  of that day in the league's zone. API answers still send the stored end, as they send the stored
+  start.
 - `GAME_KICKOFF_MISSING`: a covered, scheduled Game with no kickoff (`gameKickoffOf`), or one the
   feed sent as a day with no time (#3068), in a slot whose posted start is within 48 hours
   (`START_WATCH_HORIZON_MS`) or past (`findUndatedCoveredGames`), raised only for the next Game to

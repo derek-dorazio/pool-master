@@ -51673,7 +51673,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 3;
+    shapeVersion: 4;
     /**
      * The provider the document is loaded for.
      */
@@ -51701,9 +51701,18 @@ export type ProviderDocument = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
@@ -51796,9 +51805,18 @@ export type ProviderDocument = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
@@ -51956,7 +51974,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 3;
+    shapeVersion: 4;
     /**
      * The provider the document is loaded for.
      */
@@ -51984,9 +52002,18 @@ export type ProviderDocument = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
@@ -52196,9 +52223,18 @@ export type ProviderDocument = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
@@ -53117,7 +53153,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 3;
+    shapeVersion: 4;
     /**
      * The provider the document is loaded for.
      */
@@ -53145,9 +53181,18 @@ export type ProviderDocumentWritable = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
@@ -53228,9 +53273,18 @@ export type ProviderDocumentWritable = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
@@ -53369,7 +53423,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 3;
+    shapeVersion: 4;
     /**
      * The provider the document is loaded for.
      */
@@ -53397,9 +53451,18 @@ export type ProviderDocumentWritable = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.
@@ -53597,9 +53660,18 @@ export type ProviderDocumentWritable = {
          */
         startDate: string;
         /**
-         * ISO 8601 datetime string.
+         * The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.
          */
-        endDate?: string;
+        end?: {
+            /**
+             * ISO 8601 datetime string.
+             */
+            at: string;
+            /**
+             * DATE when the source states a day only; DATE_TIME when it states a time of day.
+             */
+            precision: 'DATE' | 'DATE_TIME';
+        };
         rounds?: number;
         /**
          * The places the event's games are in, as the provider names them, each with its games' earliest and latest start. Empty where it names no place.

@@ -42,7 +42,7 @@ function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: Provid
     },
     seasonSchedule: {
       listSeasonEvents: async () => [{
-        externalId: 'slate', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'Slate', venue: null, startDate: new Date('2027-08-28T00:00:00Z'), endDate: null,
+        externalId: 'slate', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'Slate', venue: null, startDate: new Date('2027-08-28T00:00:00Z'), end: null,
         providerSlots: [play('army-navy', '2027-12-11T20:00:00Z', seasonPlace(ProviderSeasonType.WHOLE_SEASON, 16)), play('sec-title', '2027-12-04T21:00:00Z'), play('week-1', '2027-08-28T16:00:00Z', reg(1))],
       }],
     },

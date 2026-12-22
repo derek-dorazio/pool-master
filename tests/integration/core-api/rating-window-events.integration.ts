@@ -350,7 +350,7 @@ describe('the events sync\'s rating-window events', () => {
     // The event ended an hour before the publisher's clock: inside its provider's correction window
     // by that clock. The result writer judges the window again at the write by the system clock,
     // weeks later, so the window has closed between the publisher's check and the write.
-    await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(NOW.getTime() - 60 * 60 * 1000) } });
+    await getPrisma().sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.COMPLETED, endDate: new Date(NOW.getTime() - 60 * 60 * 1000), endDatePrecision: StartPrecision.DATE_TIME } });
     const logger = fakeLogger();
 
     await expect(publishFinals(sportEventId, [{ game: second, scores: [88, 90] }], logger)).resolves.toMatchObject({ updatesPersisted: 0 });

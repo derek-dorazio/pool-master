@@ -123514,7 +123514,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  3
+                  4
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -123564,10 +123564,28 @@
                           "type": "string",
                           "format": "date-time"
                         },
-                        "endDate": {
-                          "description": "ISO 8601 datetime string.",
-                          "type": "string",
-                          "format": "date-time"
+                        "end": {
+                          "description": "The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.",
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "description": "ISO 8601 datetime string.",
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "precision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the source states a day only; DATE_TIME when it states a time of day."
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "precision"
+                          ]
                         },
                         "rounds": {
                           "type": "integer",
@@ -123798,10 +123816,28 @@
                           "type": "string",
                           "format": "date-time"
                         },
-                        "endDate": {
-                          "description": "ISO 8601 datetime string.",
-                          "type": "string",
-                          "format": "date-time"
+                        "end": {
+                          "description": "The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.",
+                          "type": "object",
+                          "properties": {
+                            "at": {
+                              "description": "ISO 8601 datetime string.",
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "precision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the source states a day only; DATE_TIME when it states a time of day."
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "precision"
+                          ]
                         },
                         "rounds": {
                           "type": "integer",
@@ -124181,7 +124217,7 @@
             "description": "A Season's schedule: what the league events sync reads.",
             "example": {
               "kind": "EVENTS",
-              "shapeVersion": 3,
+              "shapeVersion": 4,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "providerSeasonId": "example-season",
@@ -124191,7 +124227,10 @@
                   "externalId": "example-event-1",
                   "name": "Example Event One",
                   "startDate": "2027-03-04T17:00:00.000Z",
-                  "endDate": "2027-03-07T23:00:00.000Z",
+                  "end": {
+                    "at": "2027-03-07T23:00:00.000Z",
+                    "precision": "DATE_TIME"
+                  },
                   "providerSlots": [
                     {
                       "place": {
@@ -124220,7 +124259,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  3
+                  4
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -124268,10 +124307,28 @@
                         "type": "string",
                         "format": "date-time"
                       },
-                      "endDate": {
-                        "description": "ISO 8601 datetime string.",
-                        "type": "string",
-                        "format": "date-time"
+                      "end": {
+                        "description": "The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.",
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "description": "ISO 8601 datetime string.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "precision": {
+                            "type": "string",
+                            "enum": [
+                              "DATE",
+                              "DATE_TIME"
+                            ],
+                            "description": "DATE when the source states a day only; DATE_TIME when it states a time of day."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "precision"
+                        ]
                       },
                       "rounds": {
                         "type": "integer",
@@ -124772,10 +124829,28 @@
                         "type": "string",
                         "format": "date-time"
                       },
-                      "endDate": {
-                        "description": "ISO 8601 datetime string.",
-                        "type": "string",
-                        "format": "date-time"
+                      "end": {
+                        "description": "The event's end and how precisely it is stated (#3570): a day only (stored at 00:00 UTC of its last day, read as the end of that day in the sport league's time zone) or a time of day. Left out where the provider states none.",
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "description": "ISO 8601 datetime string.",
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "precision": {
+                            "type": "string",
+                            "enum": [
+                              "DATE",
+                              "DATE_TIME"
+                            ],
+                            "description": "DATE when the source states a day only; DATE_TIME when it states a time of day."
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "precision"
+                        ]
                       },
                       "rounds": {
                         "type": "integer",
@@ -125267,7 +125342,7 @@
             "description": "One event's field and, where they are listed, its games: what the event field sync reads.",
             "example": {
               "kind": "FIELD",
-              "shapeVersion": 3,
+              "shapeVersion": 4,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "eventReadId": "example-event-1",
@@ -125276,7 +125351,10 @@
                 "externalId": "example-event-1",
                 "name": "Example Event One",
                 "startDate": "2027-03-04T17:00:00.000Z",
-                "endDate": "2027-03-07T23:00:00.000Z",
+                "end": {
+                  "at": "2027-03-07T23:00:00.000Z",
+                  "precision": "DATE_TIME"
+                },
                 "providerSlots": [
                   {
                     "place": {

@@ -45,7 +45,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
       venue: 'Sedgefield Country Club',
       location: 'Greensboro, North Carolina, United States of America',
       startDate: new Date('2026-08-06T00:00:00.000Z'),
-      endDate: new Date('2026-08-09T00:00:00.000Z'),
+      end: { at: new Date('2026-08-09T00:00:00.000Z'), precision: StartPrecision.DATE },
       rounds: 4,
       format: CompetitionFormat.INDIVIDUAL_SCORE,
       providerSlots: [
@@ -58,7 +58,7 @@ describe('BALLDONTLIE PGA tournament to sport event', () => {
     const bare: PgaTournament = { ...tournament(42), rounds: [], end_date: null, course_name: null, city: null, state: null, country: null };
     const event = toSportEvent(bare, Sport.GOLF, BALLDONTLIE_PATHS.pga.tournaments);
     expect(event.rounds).toBeUndefined();
-    expect(event.endDate).toBeUndefined();
+    expect(event.end).toBeUndefined();
     expect(event.venue).toBeUndefined();
     expect(event.location).toBeUndefined();
   });

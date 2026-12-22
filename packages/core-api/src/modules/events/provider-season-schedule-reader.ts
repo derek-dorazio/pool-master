@@ -11,7 +11,7 @@ import type { SportLeagueFeedSource, SportLeagueRepository } from '@poolmaster/s
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { ParticipantType, ProviderSyncKind, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderTimedStart, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, ProviderSyncKind, type StartWithPrecision, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderTimedStart, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -32,7 +32,8 @@ export interface ProviderEventDetailSummary {
   name: string | null;
   venue: string | null;
   startDate: Date;
-  endDate: Date | null;
+  /** Its end with its precision (#3570); null where the provider states none. */
+  end: StartWithPrecision | null;
   providerSlots: ProviderSlotPlay[];
   /** The feed ids of the teams its games name, where the provider read games with teams (#2907). */
   teams?: readonly string[];
@@ -80,7 +81,7 @@ export class ProviderSeasonScheduleReader {
         name: event.name ?? null,
         venue: event.venue ?? null,
         startDate: event.startDate,
-        endDate: event.endDate ?? null,
+        end: event.end ?? null,
         providerSlots: event.providerSlots,
         ...(event.teams !== undefined && { teams: event.teams }),
         ...(event.sessions !== undefined && { sessions: event.sessions }),

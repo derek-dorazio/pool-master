@@ -183,7 +183,7 @@ class OperationalContractProvider implements SportDataProvider {
         venue: 'Contract National',
         location: 'Augusta, GA',
         startDate: new Date('2026-04-10T15:00:00.000Z'),
-        endDate: new Date('2026-04-14T21:00:00.000Z'),
+        end: { at: new Date('2026-04-14T21:00:00.000Z'), precision: StartPrecision.DATE_TIME },
         rounds: 4,
         providerSlots: [],
       },
@@ -204,7 +204,7 @@ class OperationalContractProvider implements SportDataProvider {
       venue: 'Contract National',
       location: 'Augusta, GA',
       startDate: new Date('2026-04-10T15:00:00.000Z'),
-      endDate: new Date('2026-04-14T21:00:00.000Z'),
+      end: { at: new Date('2026-04-14T21:00:00.000Z'), precision: StartPrecision.DATE_TIME },
       rounds: 4,
       providerSlots: [],
       participants: [
@@ -287,7 +287,7 @@ class TourSlateContractProvider extends OperationalContractProvider {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
-      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }], providerLeagueCode };
+      return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }], providerLeagueCode };
     };
     return [
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
