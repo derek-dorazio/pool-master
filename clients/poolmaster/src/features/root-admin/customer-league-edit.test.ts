@@ -1,4 +1,4 @@
-import { LeaguePlan } from '@poolmaster/contract';
+import { LeaguePlan, LeagueStatus } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { CustomerLeagueDto } from '@/lib/api';
 import { customerLeagueChange, customerLeagueFormValues } from './customer-league-edit';
@@ -7,7 +7,7 @@ const league: CustomerLeagueDto = {
   id: 'league-1',
   leagueCode: 'BIGDAWGS',
   name: 'Big Dawgs',
-  isActive: true,
+  status: LeagueStatus.ACTIVE,
   plan: LeaguePlan.PRO,
   commissioners: [],
   memberCount: 4,

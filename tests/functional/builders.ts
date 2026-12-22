@@ -4,7 +4,7 @@ import { fixtureSeasonId, keyedSlotDefinitionId, withCurrentSeason, type TestRou
 import { seasonCompetitionFor } from '../support/competitions';
 import { contestOnEvents, fixtureTemplateId, placeEventForTemplate } from '../support/contest-rows';
 import { testSlotDefinitionId, uniqueTestSlotLabel } from '../support/test-slots';
-import { entrySlotIdsOf, GamePickBasis, type SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
+import { type LeagueStatus, entrySlotIdsOf, GamePickBasis, type SportEventStatus, TemplateCoverageMode, type ContestRules, type ContestType, type Sport } from '@poolmaster/shared/domain';
 import {
   createAuthenticatedClient,
   createFunctionalEmail,
@@ -175,7 +175,7 @@ export async function buildLeagueWithCommissioner(overrides?: {
     name: string;
     memberCount: number;
     activeContestCount: number;
-    isActive: boolean;
+    status: LeagueStatus;
     iconKey: string;
     createdAt?: string;
     description?: string | null;

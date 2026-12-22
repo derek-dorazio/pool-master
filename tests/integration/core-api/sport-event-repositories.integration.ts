@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -166,7 +166,7 @@ describe('SportEventRepository — writes', () => {
     await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, randomUUID(), [externalId])).resolves.toEqual([]);
     await expect(events.findByProviderRefs(ProviderCode.BALLDONTLIE, event.sportLeagueId, ['nobody'])).resolves.toEqual([]);
 
-    const updated = await events.update(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
+    const updated = await events.edit(event.id, { venue: null, endDate: null, name: 'Renamed Open', location: undefined });
 
     expect(updated).toMatchObject({ name: 'Renamed Open', venue: undefined, endDate: undefined, roundCount: 0 });
   });
@@ -250,7 +250,7 @@ describe('SportEventRepository — writes', () => {
     const started = await createEvent('Scheduled, Started');
     await contestOn(started.id, ContestStatus.DRAFT);
     const held = await createEvent('Held');
-    await events.update(held.id, { autoLifecycleEnabled: false });
+    await events.edit(held.id, { autoLifecycleEnabled: false });
     await moveEventStatus(events, held.id, SportEventStatus.IN_PROGRESS);
     await contestOn(held.id, ContestStatus.OPEN);
     const ahead = await createEvent('Scheduled, Ahead', undefined, new Date('2026-06-11T12:00:00.000Z'));
@@ -766,6 +766,32 @@ describe('FIELD Game repository (#2008)', () => {
     await expect(fieldGames.findResults(event.id)).resolves.toEqual([expect.objectContaining({ score: 69, scoreToPar: -3 })]);
   });
 
+  it('rewrites a side result an override holds in place, keeping its id, the override and the score a standing final-score override set, while a closed one no longer holds the score (#3500)', async () => {
+    const { fieldGames } = repos();
+    const { event, entry } = await createPopulatedEvent();
+    const held = await getPrisma().sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { game: { sportEventId: event.id } }, select: { id: true } });
+    const override = await getPrisma().adminOverride.create({
+      data: { fact: AdminOverrideFact.GAME_SIDE_SCORE, kind: AdminOverrideKind.CORRECTION, note: 'The card was signed for 70', enteredAt: new Date(), sportEventRoundMatchGameSideResultId: held.id },
+      select: { id: true },
+    });
+    const rewrite = (score: number, scoreToPar: number) => fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
+      games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [{ ...golferSide(entry.id, score, scoreToPar), periodsCompleted: 17 }] }],
+      standings: [],
+    });
+
+    await rewrite(69, -3);
+
+    await expect(getPrisma().sportEventRoundMatchGameSideResult.findMany({ where: { game: { sportEventId: event.id } }, select: { id: true, score: true, scoreToPar: true, periodsCompleted: true } }))
+      .resolves.toEqual([{ id: held.id, score: 70, scoreToPar: -3, periodsCompleted: 17 }]);
+    await expect(getPrisma().adminOverride.count({ where: { id: override.id } })).resolves.toBe(1);
+
+    await getPrisma().adminOverride.update({ where: { id: override.id }, data: { status: AdminOverrideStatus.CLOSED, closedAt: new Date(), closeReason: 'RELEASED_BY_ADMIN', closedValue: { score: 70, shootoutScore: null } } });
+    await rewrite(68, -4);
+
+    await expect(fieldGames.findResults(event.id)).resolves.toEqual([expect.objectContaining({ score: 68, scoreToPar: -4 })]);
+  });
+
   it('gives a golfer new to a round the next side number, and keeps the sides of golfers the write does not name', async () => {
     const { fieldGames, field } = repos();
     const { event, entry } = await createPopulatedEvent();
@@ -1105,7 +1131,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const league = await syncedLeague(true);
     const event = await draftIn(league.id, 3);
 
-    await repos().events.update(event.id, { format: CompetitionFormat.TEAM_SCORE });
+    await repos().events.edit(event.id, { format: CompetitionFormat.TEAM_SCORE });
 
     expect(await repos().events.findById(event.id)).toEqual(expect.objectContaining({ format: CompetitionFormat.TEAM_SCORE }));
   });

@@ -1,4 +1,4 @@
-import type { ProviderCode, ProviderLeagueSettings, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsCreate, ProviderSettingsUpdate } from '../domain';
+import type { ProviderCode, ProviderLeagueSettings, ProviderRow, ProviderLeagueSettingsCreate, ProviderLeagueSettingsUpdate, ProviderSettings, ProviderSettingsCreate, ProviderSettingsEdit } from '../domain';
 
 /** A provider league whole, load expectations included, with its provider's row. */
 export interface ProviderLeagueSettingsWithProvider {
@@ -27,7 +27,7 @@ export interface ProviderSettingsRepository {
    */
   createIfMissing(provider: ProviderSettingsCreate): Promise<ProviderSettings>;
   /** Changes a provider's settings; 'NOT_FOUND' when there is none. */
-  update(id: string, updates: ProviderSettingsUpdate): Promise<ProviderSettings | 'NOT_FOUND'>;
+  edit(id: string, edit: ProviderSettingsEdit): Promise<ProviderSettings | 'NOT_FOUND'>;
   /** Changes one of a provider's leagues; null when the provider has no such league. */
   updateLeague(providerId: string, leagueId: string, updates: ProviderLeagueSettingsUpdate): Promise<ProviderLeagueSettings | null>;
   /**

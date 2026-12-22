@@ -17,7 +17,7 @@ import type {
   ContestRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import {
+import { LeagueStatus,
   ContestStatus,
   ContestType,
   PickEmMode,
@@ -131,7 +131,7 @@ function world({
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS], coveredSlots: [...coveredSlots], status: ContestStatus.ACTIVE, leagueIsActive, ...(contestType && { contestType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS], coveredSlots: [...coveredSlots], status: ContestStatus.ACTIVE, leagueStatus: leagueIsActive ? LeagueStatus.ACTIVE : LeagueStatus.INACTIVE, ...(contestType && { contestType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);

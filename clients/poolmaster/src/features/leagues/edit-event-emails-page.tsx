@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
-import { EventEmailDelivery } from '@poolmaster/contract';
+import { EventEmailDelivery, LeagueStatus } from '@poolmaster/contract';
 import { Star } from 'lucide-react';
 import { updateLeagueEventEmailSettings, type LeagueDto, type UpdateLeagueEventEmailSettingsRequest } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
@@ -47,7 +47,7 @@ export function EditEventEmailsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { league } = useLeagueContext(leagueCode);
   const sportLeaguesQuery = useSportLeaguesQuery();
-  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '', { enabled: Boolean(league?.isActive) });
+  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '', { enabled: league?.status === LeagueStatus.ACTIVE });
   const sports = useMemo(() => groupEventEmailSportLeagues(sportLeaguesQuery.data ?? []), [sportLeaguesQuery.data]);
 
   // The guard above this page has already loaded the league context.
@@ -55,7 +55,7 @@ export function EditEventEmailsPage() {
     return null;
   }
   // An inactive league is read-only; its settings page says why Edit is unavailable.
-  if (!league.isActive) {
+  if (league.status !== LeagueStatus.ACTIVE) {
     return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
   }
   // Keyed by the league so a background refetch never overwrites the draft

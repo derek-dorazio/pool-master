@@ -52,8 +52,8 @@ function createUserWorld(seed: User[]) {
       const row = rows.get(id);
       return row ? { ...row } : null;
     },
-    update: async (id, updates) => {
-      const next = { ...expectDefined(rows.get(id)), ...updates } as User;
+    setRootAdmin: async (id, isRootAdmin) => {
+      const next = { ...expectDefined(rows.get(id)), isRootAdmin };
       rows.set(id, next);
       return { ...next };
     },

@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { LeagueStatus } from '@poolmaster/contract';
 import { useParams } from 'react-router';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { useLeagueMembersQuery } from '@/features/leagues/use-league-members-query';
@@ -20,7 +21,7 @@ export function InvitesPage() {
     <section className="space-y-6" data-testid="admin-invites-page">
       <PageHeader title={displayString('page.teams.invitesInvites')} />
       <LeagueInvitations
-        isInactiveLeague={!league.isActive}
+        isInactiveLeague={league.status !== LeagueStatus.ACTIVE}
         leagueId={league.id}
         membersByUserId={membersByUserId}
       />

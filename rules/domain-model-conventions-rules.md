@@ -64,9 +64,11 @@ owner that writes it) when either holds:
 - exactly one admin action moves it, and
 - no other write follows when it moves.
 
-`Squad.status` is a status, and so is the league's (a status from #3024's league slice; until then `League.isActive`): a team goes inactive when its last owner leaves
+`Squad.status` is a status: a team goes inactive when its last owner leaves
 and active again when an owner is seated, and a seat write depends on the team's status, so the
 team's seats and its status take the team's row lock in the adapter that writes them (#3024).
+`League.status` is a status too: a commissioner or a root admin moves it, and the league's
+delete depends on it, so the delete reads it behind the league's row lock (#3024).
 `SportLeague.isActive` is a switch: a root admin turns a sport league on or off, and nothing
 follows. `LeagueMembership` and `SquadMembership` are statuses for the same reasons as Squad.
 
@@ -76,7 +78,7 @@ Either way the state is a first-class persisted field on the record itself:
 - never hide it inside JSON/settings blobs
 - expose the same field, under the model's name, through shared domain types and DTOs
 
-A reader asks the owner's predicate (`isActiveSquad`, and its league counterpart), never
+A reader asks the owner's predicate (`isActiveSquad`, `isActiveLeague`, `isLeagueReadOnly`), never
 compares the value itself; the web app compares against the contract enum, which is the one
 place the values are named.
 
@@ -1109,6 +1111,15 @@ ticket never asks it again for one field: it reads the fact's policy, or propose
      goes, with them. A deliberate delete (the root admin's removal, an event's delete, test
      clean-up) removes the row's overrides first, as a named step. The override's key is
      `ON DELETE RESTRICT`, so a writer that forgets fails loudly instead of losing the entry.
+   - **A writer that replaces rows by delete and insert writes a held row in place** (#3500).
+     A row with any override on it, open, kept or closed, keeps its id: a draft bracket's reload
+     matches it by the feed's game id where the write names one, else by its round and match
+     number, and writes it in place, its fed kickoff decided by the override as any fed value
+     is; a golf or race round's rewrite does the same for a side result. A Game a slot's
+     tiebreaker names is held the same way. A held row the reload no longer names goes with its
+     overrides and its slot's tiebreaker choice, as named steps before the delete. Free rows are
+     still deleted and inserted, so a row's id is stable only while an override or a tiebreaker
+     holds it, and each held row costs its own few statements.
 5. **A tier the system works out from fed data** follows the same rule: an admin's placement
    holds for that one row, and every other row keeps following the feed.
 6. **The API states each action's consequence** (what the value becomes, whether a settled slot

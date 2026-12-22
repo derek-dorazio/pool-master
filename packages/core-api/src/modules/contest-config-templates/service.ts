@@ -4,7 +4,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateUpdate, PollRankReader } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateEdit, PollRankReader } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateDto, ListContestConfigTemplatesQuery } from '@poolmaster/shared/dto';
 import { contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
@@ -229,7 +229,7 @@ export class ContestConfigTemplateService {
       ? input.isDefault ?? existing.isDefault
       : false;
 
-    const updates: ContestConfigTemplateUpdate = {
+    const updates: ContestConfigTemplateEdit = {
       ...(input.name !== undefined && { name: input.name }),
       ...(input.description !== undefined && { description: input.description }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
@@ -241,7 +241,7 @@ export class ContestConfigTemplateService {
       isDefault: nextIsDefault,
     };
 
-    const updated = await this.repository.update(templateId, updates);
+    const updated = await this.repository.edit(templateId, updates);
 
     this.logger.info({
       templateId,
@@ -283,6 +283,6 @@ export class ContestConfigTemplateService {
  * A request's rules as the template stores them (#2120): its rules, with a survivor's defaults
  * written in, and its entries-per-team limit, which is its own column (absent means no limit).
  */
-function rulesAndEntryLimit({ scoring: _scoring, maxEntriesPerSquad, ...rules }: ContestRulesRequest): Pick<ContestConfigTemplateUpdate, 'rules' | 'maxEntriesPerSquad'> {
+function rulesAndEntryLimit({ scoring: _scoring, maxEntriesPerSquad, ...rules }: ContestRulesRequest): Pick<ContestConfigTemplateEdit, 'rules' | 'maxEntriesPerSquad'> {
   return { rules: storedContestRules(rules), maxEntriesPerSquad };
 }

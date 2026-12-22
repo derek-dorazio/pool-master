@@ -252,7 +252,7 @@ describe('An event\'s field, for every scoring family', () => {
       result: { winnerSideNumber: 1, scores: [75, 70] },
     });
     const matchRepo = new PrismaSportEventRoundMatchRepository(getAppPrisma());
-    await matchRepo.update(match1.id, { spread: 3.5 }, new Date());
+    await matchRepo.edit(match1.id, { spread: 3.5 }, new Date());
     const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match1.id, gameNumber: 1 } });
     await matchRepo.saveGamePeriodScores({ source: FEED_SOURCE,
       sportEventRoundMatchId: match1.id,

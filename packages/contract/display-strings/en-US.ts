@@ -896,6 +896,10 @@ export const enUS = {
       ACTIVE: 'Active',
       INACTIVE: 'Inactive',
     },
+    LeagueStatus: {
+      ACTIVE: 'Active',
+      INACTIVE: 'Inactive',
+    },
     SquadOwnerInvitationStatus: {
       PENDING: 'Pending',
       ACCEPTED: 'Accepted',
@@ -1733,6 +1737,7 @@ export const enUS = {
     SPORT_EVENT_SLOT_NOT_FOUND: 'This event is not played in that slot.',
     SPORT_EVENT_NOT_READY: 'This event is not ready yet: one of its ready checks no longer passes. Reload it to see which.',
     SPORT_EVENT_NOT_RELEASED: 'This event is not released for contests yet.',
+    SPORT_EVENT_TAKES_NO_SCORES: 'This event takes no more scores: it is cancelled, or past its correction window.',
     SPORT_EVENT_NOT_TEST_DATA: 'Results for this event come only from its data feed. Only a test event takes them by hand.',
     SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',

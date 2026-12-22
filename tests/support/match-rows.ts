@@ -88,7 +88,10 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
     id,
     roundNumber,
     matchNumber,
-    sides: teams.map((sportEventParticipantId, index) => ({ sideNumber: index + 1, sportEventParticipantId, homeAway: homeAwayOf(index + 1) })),
+    sides: [
+      { sideNumber: 1, sportEventParticipantId: teams[0], homeAway: homeAwayOf(1) },
+      { sideNumber: 2, sportEventParticipantId: teams[1], homeAway: homeAwayOf(2) },
+    ],
     isNeutralSite,
     scheduledDate,
     scheduledDatePrecision: timedPrecisionOf(scheduledDate),

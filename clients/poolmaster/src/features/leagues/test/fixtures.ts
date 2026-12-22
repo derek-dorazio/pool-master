@@ -1,4 +1,4 @@
-import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadStatus, TeamIconKey } from '@poolmaster/contract';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
 import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
@@ -18,7 +18,7 @@ type LeagueFixture = Pick<
   | 'leagueCode'
   | 'name'
   | 'description'
-  | 'isActive'
+  | 'status'
   | 'iconKey'
   | 'memberCount'
   | 'activeContestCount'
@@ -131,7 +131,7 @@ const baseLeague: LeagueFixture = {
   leagueCode: 'BIGDAWGS',
   name: 'Big Dawgs',
   description: 'A test league',
-  isActive: true,
+  status: LeagueStatus.ACTIVE,
   iconKey: LeagueIconKey.TROPHY,
   memberCount: 2,
   activeContestCount: 1,

@@ -15,7 +15,7 @@
  * `FOR UPDATE` conflicts with that key-share lock, for a caller that must see or stop new child rows.
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { UserStatus, type LeaguePlan, type SquadStatus } from '@poolmaster/shared/domain';
+import { UserStatus, type LeaguePlan, type LeagueStatus, type SquadStatus } from '@poolmaster/shared/domain';
 import { inUnitOfWork } from '../core/unit-of-work';
 
 export class RowLocks {
@@ -93,19 +93,38 @@ export class RowLocks {
     return rows.map((row) => row.id);
   }
 
-  /** The league's row, `FOR UPDATE`: a plan change, or a contest counted against its plan's cap. */
-  async league(leagueId: string): Promise<void> {
-    await this.held().$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+  /**
+   * The league's row, `FOR UPDATE`: a plan change, a contest counted against its plan's cap, or the
+   * league's delete. Answers the league's status as the lock read it, or null when there is no such
+   * league, so the delete decides on what an activation that ran first committed (#3024).
+   */
+  async league(leagueId: string): Promise<LeagueStatus | null> {
+    const [row] = await this.held().$queryRaw<{ status: LeagueStatus }[]>`SELECT status FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`;
+    return row?.status ?? null;
   }
 
   /**
-   * The team's row, `FOR UPDATE` (#3024); answers the team's status as the lock read it, or null
-   * when there is no such team. Every write to a team's seats, its status or its row takes it first,
-   * in the adapter that writes, so a seat begun and the team's last seat ending take turns, and the
-   * second decides on what the first committed: an active seat is only ever on an active team.
-   * Taken after the league's row and before any contest's (`architecture-rules.md` §5).
+   * The team's row, `FOR NO KEY UPDATE` (#3024, #3552); answers the team's status as the lock read
+   * it, or null when there is no such team. Every write to a team's seats or its status takes it
+   * first, in the adapter that writes, so a seat begun and the team's last seat ending take turns,
+   * and the second decides on what the first committed: an active seat is only ever on an active
+   * team. It changes no key of the team, so it does not wait for the key-share locks a new entry or
+   * a settlement holds on the team (#3532, #3547), and they do not wait for it. Taken after the
+   * league's row and before any contest's (`architecture-rules.md` §5).
    */
-  async squad(squadId: string): Promise<SquadStatus | null> {
+  async squadForSeats(squadId: string): Promise<SquadStatus | null> {
+    const [row] = await this.held().$queryRaw<{ status: SquadStatus }[]>`SELECT status FROM "squads" WHERE id = ${squadId}::uuid FOR NO KEY UPDATE`;
+    return row?.status ?? null;
+  }
+
+  /**
+   * The team's row, `FOR UPDATE` (#3024, #3552): a team's delete. It conflicts with the key-share
+   * locks a new entry or a settlement holds on the team, so the delete waits for them and they for
+   * it, and no child row names the team once it holds; it conflicts with `squadForSeats` too.
+   * Answers the team's status as the lock read it, or null when there is no such team. Taken after
+   * the league's row and before any contest's (`architecture-rules.md` §5).
+   */
+  async squadForDelete(squadId: string): Promise<SquadStatus | null> {
     const [row] = await this.held().$queryRaw<{ status: SquadStatus }[]>`SELECT status FROM "squads" WHERE id = ${squadId}::uuid FOR UPDATE`;
     return row?.status ?? null;
   }

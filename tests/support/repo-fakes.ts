@@ -89,7 +89,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import type { Contest, ContestEntry, LeagueInvitation, SquadOwnerInvitation } from '@poolmaster/shared/domain';
-import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, type UserStatusMove } from '@poolmaster/shared/domain';
+import { InvitationStatus, ProviderCode, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus, SquadOwnerInvitationStatus, SquadStatus, LeagueStatus, type UserStatusMove } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from './balldontlie-provider-rows';
 
 /** Echoes a create input back with the fields a repository would have assigned. */
@@ -179,7 +179,9 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     findByIdentifier: one(),
     findHolderOtherThan: one(),
     create: echoCreate('user'),
-    update: echoUpdate(),
+    editProfile: echoUpdate(),
+    setPreferences: echoUpdate(),
+    setRootAdmin: echoChange((isRootAdmin: boolean) => ({ isRootAdmin })),
     moveStatus: echoChange((move: UserStatusMove) => ({ status: move.to })),
     recordSignIn: jest.fn().mockResolvedValue(undefined),
     restoreEmail: jest.fn().mockResolvedValue(true),
@@ -251,10 +253,10 @@ export function fakeLeagueRepo(overrides: Partial<LeagueRepository> = {}): Leagu
     findActive: many(),
     findByUser: many(),
     create: echoCreate('league'),
-    deleteLeagueCascade: nothing(),
+    deleteLeagueCascade: jest.fn().mockResolvedValue(true),
     replaceDetails: echoUpdate(),
-    inactivate: echoChange(() => ({ isActive: false })),
-    activate: echoChange(() => ({ isActive: true })),
+    inactivate: echoChange(() => ({ status: LeagueStatus.INACTIVE })),
+    activate: echoChange(() => ({ status: LeagueStatus.ACTIVE })),
     changePlan: jest.fn().mockImplementation(async (id: string, change: { toPlan: string }) => ({ id, plan: change.toPlan })),
     extendPlanRenewal: jest.fn().mockImplementation(async (id: string, change: { renewsAt: Date }) => ({ id, planRenewsAt: change.renewsAt })),
     extendRunningPlanRenewals: jest.fn().mockResolvedValue(0),
@@ -470,7 +472,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findByIds: many(),
     findAll: many(),
     findEventSynced: many(),
-    update: echoUpdate(),
+    edit: echoUpdate(),
     setActive: jest.fn().mockImplementation(async (id: string, isActive: boolean) => ({ id, isActive })),
     deleteUnlessUsed: jest.fn().mockResolvedValue({ sportEventCount: 0, contestTemplateCount: 0, eventPageCount: 0, cupCount: 0, participantCount: 0 }),
     findFeedSource: one(),
@@ -504,7 +506,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     findDraftsWithSlotStartingWithin: many(),
     findPreviousEditionIds: many(),
     createMany: echoCreateMany('sport-event'),
-    update: echoUpdate(),
+    edit: echoUpdate(),
     moveStatus: many(),
     delete: nothing(),
     deleteTestSlot: jest.fn().mockResolvedValue(0),
@@ -513,6 +515,7 @@ export function fakeSportEventRepo(overrides: Partial<SportEventRepository> = {}
     countUnpricedActiveParticipants: noCounts(),
     countTiers: noCounts(),
     findSlots: noCounts(),
+    findSlotStartTiming: jest.fn().mockResolvedValue(null),
     isTestEvent: jest.fn().mockResolvedValue(null),
     findEmptyTierNumbers: noCounts(),
     countContests: noCounts(),
@@ -663,7 +666,7 @@ export function fakeContestEntryRepo(
     lockEnteredTeams: nothing(),
     countSubmittedByContests: jest.fn().mockResolvedValue(new Map()),
     create: createdEntry(echoCreate('contest-entry')),
-    update: echoUpdate(),
+    edit: echoUpdate(),
     delete: jest.fn().mockResolvedValue({ status: 'deleted' }),
     ...overrides,
   };
@@ -740,7 +743,7 @@ export function fakeContestConfigTemplateRepo(
     findActive: many(),
     findActiveOfLeague: many(),
     findActiveCoveringSlotDefinitions: many(),
-    update: echoUpdate(),
+    edit: echoUpdate(),
     findSlotDefinitions: many(),
     ...overrides,
   };

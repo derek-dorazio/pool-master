@@ -166,9 +166,10 @@ export async function publishLiveScoreUpdate(
   }
 
   // A live score is accepted while its event takes scores (`eventTakesScores`): scheduled, since the
-  // feed's first score starts it (#2013); in progress; and completed within its provider's
-  // correction window (#2640), where the writers store a correction and raise it on a settled slot.
-  // A draft is not released.
+  // feed's first score starts it (#2013); in progress; completed within its provider's correction
+  // window (#2640), where the writers store a correction and raise it on a settled slot; and a draft
+  // that plays only rounds of games (#3278), whose slots follow its Games while it stays a draft.
+  // Any other draft is not released.
   if (!eventTakesScores(scoresWindowOf(sportEvent), deps.now())) {
     deps.logger?.warn(
       {
@@ -285,10 +286,12 @@ function writeFor(
 }
 
 /**
- * The parts of an event `eventTakesScores` reads: its status, and for a completed one its end and
- * its provider's correction window. A completed event with no stored end has no window.
+ * The parts of an event `eventTakesScores` reads: its status and its slots' kinds, and for a
+ * completed one its end and its provider's correction window. A completed event with no stored end
+ * has no window.
  */
-function scoresWindowOf(event: Pick<LiveScoreTargetRead, 'status' | 'endDate' | 'syncCorrectionHours'>) {
-  if (event.status !== SportEventStatus.COMPLETED || event.endDate === null) return { status: event.status };
-  return { status: event.status, endDate: event.endDate, ...(event.syncCorrectionHours !== null && { syncCorrectionHours: event.syncCorrectionHours }) };
+function scoresWindowOf(event: Pick<LiveScoreTargetRead, 'status' | 'endDate' | 'syncCorrectionHours' | 'slotDefinitions'>) {
+  const { status, slotDefinitions } = event;
+  if (status !== SportEventStatus.COMPLETED || event.endDate === null) return { status, slotDefinitions };
+  return { status, slotDefinitions, endDate: event.endDate, ...(event.syncCorrectionHours !== null && { syncCorrectionHours: event.syncCorrectionHours }) };
 }

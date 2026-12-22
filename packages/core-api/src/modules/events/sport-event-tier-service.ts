@@ -66,6 +66,8 @@ import {
   TierSpread,
   SportEventParticipantStatus,
   itemAt,
+  hasSlotLeftToStart,
+  SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 
@@ -126,7 +128,7 @@ export type SyncedPrices =
 /** What tiering and pricing a synced field did, or why it did neither. */
 export type SyncedFieldValuation =
   | { outcome: 'VALUED'; sportEventId: string; tiers: SyncedTiers; prices: SyncedPrices }
-  | { outcome: 'SKIPPED'; reason: 'LOCKED' | 'NO_SLOT' | 'NO_FIELD' | 'NO_ORDER' };
+  | { outcome: 'SKIPPED'; reason: 'LOCKED' | 'NO_SLOT' | 'NO_FIELD' | 'NO_ORDER' | 'NOTHING_LEFT_TO_START' };
 
 /**
  * Refuses a tier or price change once the slot's set is locked (#431, #2044: `isTierSetEditable`).
@@ -172,7 +174,7 @@ function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
 }
 
 export interface SportEventTierServiceDeps {
-  sportEvents: Pick<SportEventRepository, 'findById'>;
+  sportEvents: Pick<SportEventRepository, 'findById' | 'findSlotStartTiming'>;
   tiers: SportEventSlotTierRepository;
   valuations: SportEventSlotParticipantValuationRepository;
   field: SportEventParticipantRepository;
@@ -663,13 +665,20 @@ export class SportEventTierService {
    * after a correction stays untiered or unpriced until an admin places them, and the outcome
    * counts them so the run can say so.
    *
-   * Released events are locked (#431) and left alone. Nothing is written when the stored tiers
-   * or prices already match, so a sync of an unchanged field writes nothing.
+   * Released events are locked (#431) and left alone. So is a draft with no slot left to start
+   * (`hasSlotLeftToStart`, #3278): no contest can be made on it any more, so nothing would read
+   * its tiers or prices (a week a rating window reads, made after the week was played). Nothing
+   * is written when the stored tiers or prices already match, so a sync of an unchanged field
+   * writes nothing.
    */
   async valueSyncedField(event: SportEvent): Promise<SyncedFieldValuation> {
+    const now = this.deps.now();
+    if (event.status === SportEventStatus.DRAFT) {
+      const timing = await this.deps.sportEvents.findSlotStartTiming(event.id);
+      if (timing !== null && !hasSlotLeftToStart(timing.slots, event, timing.timeZone, now)) return { outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' };
+    }
     const slots = (await this.deps.tiers.findTierSlots([event.id])).get(event.id) ?? [];
     const slot = tierSetSlotOf(slots);
-    const now = this.deps.now();
     if (slot === undefined) {
       return { outcome: 'SKIPPED', reason: 'NO_SLOT' };
     }

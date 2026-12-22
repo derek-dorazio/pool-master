@@ -66,7 +66,6 @@ describe('UserRepository.deleteUserCascade', () => {
       data: {
         cupName: 'Test Cup', leagueCode: `${LEAGUE_CODE_PREFIX}1`,
         name: 'Cascade League',
-        isActive: true,
         iconKey: LeagueIconKey.TROPHY,
       },
     });
@@ -135,7 +134,7 @@ describe('UserRepository.deleteUserCascade', () => {
     const prisma = getPrisma();
     const { user } = await inactiveTestUser('PlanChanger');
     const league = await prisma.league.create({
-      data: { cupName: 'Test Cup', leagueCode: `${LEAGUE_CODE_PREFIX}3`, name: 'Plan Change League', isActive: true, iconKey: LeagueIconKey.TROPHY },
+      data: { cupName: 'Test Cup', leagueCode: `${LEAGUE_CODE_PREFIX}3`, name: 'Plan Change League', iconKey: LeagueIconKey.TROPHY },
     });
     const change = await prisma.leaguePlanChange.create({
       data: { leagueId: league.id, fromPlan: LeaguePlan.PLATINUM, toPlan: LeaguePlan.FREE, changeReason: LeaguePlanChangeReason.CHOSEN, changedById: user.id },
@@ -169,7 +168,6 @@ describe('UserRepository.countDeleteDependencies', () => {
       data: {
         cupName: 'Test Cup', leagueCode: `${LEAGUE_CODE_PREFIX}2`,
         name: 'Blocking League',
-        isActive: true,
         iconKey: LeagueIconKey.TROPHY,
       },
     });

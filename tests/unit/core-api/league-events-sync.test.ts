@@ -1151,7 +1151,7 @@ describe('LeagueEventsSync', () => {
         errorCount: 0,
       });
       // Each event it wrote is a change row (#3283); the Seasons' details keep only what was left alone.
-      const details = syncRuns.update.mock.calls.at(-1)?.[1].details as { seasons: Array<{ sportLeagueSeasonId: string; season: string; skipped: unknown[] }>; writeDiagnostics: { rows: Array<{ disposition: string; entityType: string; name?: string; before?: unknown; after?: unknown }> } };
+      const details = syncRuns.move.mock.calls.at(-1)?.[1].details as { seasons: Array<{ sportLeagueSeasonId: string; season: string; skipped: unknown[] }>; writeDiagnostics: { rows: Array<{ disposition: string; entityType: string; name?: string; before?: unknown; after?: unknown }> } };
       expect(details.seasons.map((season) => [season.sportLeagueSeasonId, season.season, season.skipped.length])).toEqual([[own.current.id, '2026', 1], [own.next.id, '2027', 1]]);
       expect(details.writeDiagnostics.rows.map(({ disposition, entityType, name }) => [disposition, entityType, name])).toEqual([
         [SyncWriteDisposition.CREATED, SyncWriteSubject.SPORT_EVENT, `Open ${own.current.id}`],
@@ -1201,7 +1201,7 @@ describe('LeagueEventsSync', () => {
       await queueScheduled();
       await runner.drain();
 
-      const inProgress = syncRuns.update.mock.calls.filter(([, update]) => update.move.to === ProviderSyncRunStatus.IN_PROGRESS);
+      const inProgress = syncRuns.move.mock.calls.filter(([, update]) => update.move.to === ProviderSyncRunStatus.IN_PROGRESS);
       expect(inProgress.map(([, update]) => [update.stats['seasonsDone'], update.stats['seasonCount'], update.changedCount])).toEqual([[1, 2, null], [2, 2, null]]);
     });
 
@@ -1217,7 +1217,7 @@ describe('LeagueEventsSync', () => {
 
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: expect.stringContaining('PROVIDER_LEAGUE_REFUSED') });
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED });
-      expect(syncRuns.update.mock.calls.at(-1)?.[1].details).toMatchObject({
+      expect(syncRuns.move.mock.calls.at(-1)?.[1].details).toMatchObject({
         failurePayload: { error: { code: 'PROVIDER_LEAGUE_REFUSED', message: 'Your plan does not include the PGA TOUR.' } },
       });
       expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'events.leagueSync.failed' }), expect.any(String));

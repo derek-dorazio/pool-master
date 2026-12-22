@@ -36,7 +36,7 @@ import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
@@ -100,7 +100,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
-    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ now: () => new Date(), ...NO_BRACKET_SEATS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),
@@ -1152,7 +1152,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const eventIds = created.map(({ event }) => event.id);
     for (const eventId of eventIds) await moveEventStatus(built.store.sportEventRepo(), eventId, SportEventStatus.SCHEDULED);
     built.lastToldStarts.mockResolvedValue(new Map(eventIds.map((eventId) => [eventId, new Date(listed.startDate.getTime() - DAY)])));
-    const update = jest.spyOn(built.sportEvents, 'update');
+    const update = jest.spyOn(built.sportEvents, 'edit');
 
     const kept = await built.service.keepProviderEventsCurrent({ sportLeagueId: built.sportLeague.id, providerCode: FEED, providerEvents: feed });
 
@@ -1212,7 +1212,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
   it('keeps the name of an event its competition names, writing the provider\'s slate name over it never, though it still takes the provider\'s venue (#2154)', async () => {
     const { service, sportLeague, sportEvents, eventId } = await linkedEvent(SportEventStatus.SCHEDULED);
-    await sportEvents.update(eventId, { name: 'Bowl Games' });
+    await sportEvents.edit(eventId, { name: 'Bowl Games' });
     const renamed = { ...listed, name: 'College football 2026 season', venue: 'B Links' };
 
     const { changes } = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerCode: FEED, providerEvents: [renamed], eventNames: new Map([[eventId, { name: 'Bowl Games' }]]) });
@@ -1295,8 +1295,8 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     slotsFor(store, sportLeague, [listed, second]);
     const { created } = await service.importProviderSeason(importOf(sportLeague, [listed, second]));
     const [failing, kept] = created.map(({ event }) => event.id);
-    const realUpdate = sportEvents.update.bind(sportEvents);
-    jest.spyOn(sportEvents, 'update').mockImplementation(async (id, updates, options) => {
+    const realUpdate = sportEvents.edit.bind(sportEvents);
+    jest.spyOn(sportEvents, 'edit').mockImplementation(async (id, updates, options) => {
       if (id === failing) throw new SportEventError('round shift refused', 'ROUND_BEYOND_SCHEDULE', 422);
       return realUpdate(id, updates, options);
     });
@@ -1321,8 +1321,8 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     slotsFor(store, sportLeague, [listed, second]);
     const { created } = await service.importProviderSeason(importOf(sportLeague, [listed, second]));
     const [failing, other] = created.map(({ event }) => event.id);
-    const realUpdate = sportEvents.update.bind(sportEvents);
-    jest.spyOn(sportEvents, 'update').mockImplementation(async (id, updates, options) => {
+    const realUpdate = sportEvents.edit.bind(sportEvents);
+    jest.spyOn(sportEvents, 'edit').mockImplementation(async (id, updates, options) => {
       if (id === failing) throw new Error('database unavailable');
       return realUpdate(id, updates, options);
     });

@@ -5,7 +5,9 @@
  * never an event's status, which slice 14 writes from its Games.
  */
 
-import { overdueStartCutoff } from './game-overdue';
+import { MatchStatus, StartPrecision } from '@poolmaster/contract';
+import { gameStartSpan, overdueStartCutoff } from './game-overdue';
+import type { StartWithPrecision } from './slot-matching';
 
 /** How often the sync tick runs: every due sync waits at most this long to be queued. */
 export const SYNC_TICK_MS = 60_000;
@@ -59,13 +61,30 @@ export function scoresDueSince(now: Date): Date {
 }
 
 /**
- * When play got under way in an event's Games in play (#1499): the earliest scheduled start among
- * them, or null when none has one, since a row's last change is not when play began. The games are
- * those the sync due-work reader read as in play (`gameInPlayWhere`, #3006): that query is the one
- * home of the in-play rule, so nothing here judges status or time again.
+ * Whether a scheduled Game is due for scores at `now` (#2009, #3098): its kickoff has come (the
+ * earliest its play may begin, `gameStartSpan`) and the latest its play may have begun is not more
+ * than the overdue wait ago (`scoresDueSince`). A day-only kickoff stays due across its whole day in
+ * its league's time zone and the wait after, so a Game whose feed never sends a time is still scored.
  */
-export function playUnderwaySince(games: ReadonlyArray<{ scheduledDate: Date | null }>): Date | null {
-  const starts = games.flatMap((game) => (game.scheduledDate === null ? [] : [game.scheduledDate.getTime()]));
+export function isScheduledGameDueForScores(kickoff: StartWithPrecision, timeZone: string, now: Date): boolean {
+  const span = gameStartSpan(kickoff, timeZone);
+  return span.earliest.getTime() <= now.getTime() && span.latest.getTime() >= scoresDueSince(now).getTime();
+}
+
+/**
+ * When play got under way in an event's Games in play (#1499): the earliest kickoff among them, or
+ * null when none has one, since a row's last change is not when play began. A day-only kickoff
+ * (#3098) says only that play may begin that day, so a scheduled Game's gives nothing, and one the
+ * feed has under way is under way since its day's local midnight in the league's `timeZone`. The
+ * games are those the sync due-work reader read as in play (`gameInPlayWhere`, #3006): that query is
+ * the one home of the in-play rule, so nothing here judges the window again.
+ */
+export function playUnderwaySince(games: ReadonlyArray<{ status: MatchStatus; kickoff: StartWithPrecision | null }>, timeZone: string): Date | null {
+  const starts = games.flatMap((game) => {
+    if (game.kickoff === null) return [];
+    if (game.kickoff.precision === StartPrecision.DATE && game.status !== MatchStatus.IN_PROGRESS) return [];
+    return [gameStartSpan(game.kickoff, timeZone).earliest.getTime()];
+  });
   return starts.length === 0 ? null : new Date(Math.min(...starts));
 }
 

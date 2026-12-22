@@ -67,6 +67,7 @@ import {
   periodNoun,
   rankSortedScores,
   eventPlaysMatches,
+  eventTakesScores,
   sideOfParticipant,
   winnerParticipantId,
   type BackgroundJobRequest,
@@ -340,14 +341,22 @@ export class MatchResultService {
    * a new winner once the next match has a result. The feed's own writer: `facts` carries what its
    * write does to the standing overrides of a single game's side scores (#3284), written with it.
    * It writes no derived fact: the score publisher derives the event once after the feed's batch (#3111).
+   * It asks the publisher's own rule again at the write (`eventTakesScores`): a draft that plays only
+   * rounds of games takes the result (#3278), any other draft answers 409 SPORT_EVENT_NOT_RELEASED, as
+   * the admin's entry does, and an event past its correction window 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
   async recordResult(sportEventId: string, place: MatchPlace, input: MatchResultInput, facts: Extract<EnterableFactsWrite, { source: { kind: 'FEED' } }>): Promise<SportEventRoundMatch[]> {
-    const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place);
+    const { sportEvent, bracket, match } = await this.loadResultMatch(sportEventId, place, (event) => this.requireTakesScores(event));
     return this.writeResult(sportEvent, bracket, match, place, input, facts);
   }
 
-  private async loadResultMatch(sportEventId: string, place: MatchPlace): Promise<{ sportEvent: SportEvent; bracket: SportEventRoundMatch[]; match: SportEventRoundMatch }> {
-    const sportEvent = await this.requireReleasedBracketEvent(sportEventId);
+  private async loadResultMatch(
+    sportEventId: string,
+    place: MatchPlace,
+    accepts: (event: SportEvent) => void = (event) => this.requireReleased(event),
+  ): Promise<{ sportEvent: SportEvent; bracket: SportEventRoundMatch[]; match: SportEventRoundMatch }> {
+    const sportEvent = await this.requireBracketEvent(sportEventId);
+    accepts(sportEvent);
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     return { sportEvent, bracket, match: this.requireMatch(sportEventId, bracket, place) };
   }
@@ -671,6 +680,13 @@ export class MatchResultService {
    * released (409 SPORT_EVENT_NOT_RELEASED), since a draft's pairings can still change.
    */
   private async requireReleasedBracketEvent(sportEventId: string): Promise<SportEvent> {
+    const event = await this.requireBracketEvent(sportEventId);
+    this.requireReleased(event);
+    return event;
+  }
+
+  /** The event, which plays matches (422 SPORT_EVENT_NOT_BRACKET); 404 EVENT_NOT_FOUND. */
+  private async requireBracketEvent(sportEventId: string): Promise<SportEvent> {
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) {
       throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
@@ -683,15 +699,35 @@ export class MatchResultService {
         422,
       );
     }
-    if (event.status === SportEventStatus.DRAFT) {
-      this.deps.logger?.warn({ sportEventId }, 'Refused a match result for an event that is not released');
-      throw new SportEventError(
-        `Sport event ${sportEventId} is not released yet: its bracket can still change, so it takes no results.`,
-        'SPORT_EVENT_NOT_RELEASED',
-        409,
-      );
-    }
     return event;
+  }
+
+  /** 409 SPORT_EVENT_NOT_RELEASED for a draft: its bracket can still change. */
+  private requireReleased(event: SportEvent): void {
+    if (event.status === SportEventStatus.DRAFT) this.refuseUnreleased(event);
+  }
+
+  /**
+   * The feed's result is written while the event takes scores (`eventTakesScores`, the publisher's
+   * own rule, asked again at the write, #3278): a draft that plays only rounds of games takes it,
+   * any other draft answers 409 SPORT_EVENT_NOT_RELEASED (its bracket can still change), and a
+   * released event that takes none now (completed past its correction window, or called off)
+   * answers 409 SPORT_EVENT_TAKES_NO_SCORES.
+   */
+  private requireTakesScores(event: SportEvent): void {
+    if (eventTakesScores(event, this.deps.now())) return;
+    if (event.status === SportEventStatus.DRAFT) this.refuseUnreleased(event);
+    this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
+    throw new SportEventError(`Sport event ${event.id} takes no more scores: it is cancelled, or past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
+  }
+
+  private refuseUnreleased(event: SportEvent): never {
+    this.deps.logger?.warn({ sportEventId: event.id }, 'Refused a match result for an event that is not released');
+    throw new SportEventError(
+      `Sport event ${event.id} is not released yet: its bracket can still change, so it takes no results.`,
+      'SPORT_EVENT_NOT_RELEASED',
+      409,
+    );
   }
 }
 

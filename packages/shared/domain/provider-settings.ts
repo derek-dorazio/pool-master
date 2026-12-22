@@ -130,7 +130,7 @@ export function isConnectedProvider<P extends Pick<ProviderSettings, 'connection
  * What a root admin may change on a provider. `connection` changes fields of a connection the
  * provider has; a provider with none has none to change.
  */
-export type ProviderSettingsUpdate = Partial<Pick<ProviderSettings, 'webhooksEnabled' | 'hasPlayerStats' | 'isEnabled'>> & {
+export type ProviderSettingsEdit = Partial<Pick<ProviderSettings, 'webhooksEnabled' | 'hasPlayerStats' | 'isEnabled'>> & {
   connection?: Partial<ProviderConnection>;
 };
 

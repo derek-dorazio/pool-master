@@ -453,7 +453,7 @@ export class SquaresService {
     const now = this.now();
     // An inactive league's board takes no claims (#2692).
     return context.contest.status === ContestStatus.OPEN
-      && !isLeagueReadOnly({ isActive: context.contest.leagueIsActive })
+      && !isLeagueReadOnly({ status: context.contest.leagueStatus })
       && context.draw === null
       // Claims close at the Game's lock (#3078); a Game with no lock yet takes none.
       && context.game.locksAt !== null
