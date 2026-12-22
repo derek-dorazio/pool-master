@@ -252,9 +252,9 @@ describe('the first timed start of a slot its provider names by a code (#2781)',
   });
 
   it.each([
-    ['west of UTC', 'America/Los_Angeles', '2027-04-08T15:10:00Z'],
-    ['east of UTC', 'Asia/Tokyo', '2027-04-07T22:10:00Z'],
-  ])('keeps a stored tee time against a day-only play on its own local day %s, so a feed that sends only the day after the tee time changes nothing', (_side, timeZone, teeTime) => {
+    ['a league zone west of UTC', 'America/Los_Angeles', '2027-04-08T15:10:00Z'],
+    ['a league zone east of UTC', 'Asia/Tokyo', '2027-04-07T22:10:00Z'],
+  ])('keeps a stored tee time against a day-only play on its own local day, for %s, so a feed that sends only the day after the tee time changes nothing', (_side, timeZone, teeTime) => {
     const stored = slot('masters', vendor('40'), { startsAt: new Date(teeTime), endsAt: new Date('2027-04-11T00:00:00Z') });
     const dayOnlyPlay = { place: vendor('40'), startsAt: new Date('2027-04-08T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-11T00:00:00Z') };
 
