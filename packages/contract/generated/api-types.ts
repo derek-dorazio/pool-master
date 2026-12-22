@@ -42892,7 +42892,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 2;
+            shapeVersion: 3;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -42950,6 +42950,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */
@@ -43028,6 +43033,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */
@@ -43116,7 +43126,7 @@ export interface components {
              * @description The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
              * @enum {number}
              */
-            shapeVersion: 2;
+            shapeVersion: 3;
             /**
              * @description The provider the document is loaded for.
              * @enum {string}
@@ -43174,6 +43184,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */
@@ -43339,6 +43354,11 @@ export interface components {
                      * @description ISO 8601 datetime string.
                      */
                     endsAt: string;
+                    /**
+                     * @description DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+                     * @enum {string}
+                     */
+                    endsAtPrecision: "DATE" | "DATE_TIME";
                     /** @description For a game with no place: the provider's ids of the teams playing it. */
                     readonly teams?: string[];
                     /** @description The provider's ids for the play's games, where it names them. */

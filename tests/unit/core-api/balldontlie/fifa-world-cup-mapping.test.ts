@@ -119,7 +119,7 @@ describe('a World Cup edition as one event (10h.3a)', () => {
     expect(event.startDate).toEqual(new Date('2022-11-20T16:00:00.000Z'));
     expect(event.providerSlots.map((slot) => slot.place)).toEqual([null, post(2), post(5), post(6)]);
     const kickoff = new Date('2022-11-20T16:00:00.000Z');
-    expect(event.providerSlots[0]).toEqual({ place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, teams: ['29', '13'], gameIds: ['2201'] });
+    expect(event.providerSlots[0]).toEqual({ place: null, startsAt: kickoff, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: kickoff, endsAtPrecision: StartPrecision.DATE_TIME, teams: ['29', '13'], gameIds: ['2201'] });
     expect(toWorldCupSeasonEvents(Sport.SOCCER, 2022, edition2022.filter((match) => match.group), windows).map((each) => each.externalId)).toEqual(['2022']);
   });
 

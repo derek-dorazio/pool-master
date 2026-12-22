@@ -27,7 +27,7 @@ const EVERY_KIND: readonly (readonly [string, ProviderDocumentWire])[] = [
   ['EVENTS', eventsDocumentWire({
     events: [
       ownEventWire('open-1', 'The Open', '2026-07-16T00:00:00.000Z', '2026-07-19T00:00:00.000Z'),
-      seasonSlateWire('2026', '2026-01-10T00:00:00.000Z', [{ place: SLATE_PLACE, startsAt: '2026-01-10T18:00:00.000Z', startsAtPrecision: StartPrecision.DATE_TIME, endsAt: '2026-01-11T21:00:00.000Z' }]),
+      seasonSlateWire('2026', '2026-01-10T00:00:00.000Z', [{ place: SLATE_PLACE, startsAt: '2026-01-10T18:00:00.000Z', startsAtPrecision: StartPrecision.DATE_TIME, endsAt: '2026-01-11T21:00:00.000Z', endsAtPrecision: StartPrecision.DATE_TIME }]),
     ],
     leagueParticipants: [{ externalId: 't-1', name: 'Harbor', abbreviation: 'HAR', conference: { providerCode: 'EAST' } }],
     regularSeasonGames: [{ providerGameId: 'game-9', startsAt: '2025-11-02T18:00:00.000Z', startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: ['t-1', 't-2'] }],

@@ -51673,7 +51673,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -51738,6 +51738,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -51829,6 +51833,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -51948,7 +51956,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -52013,6 +52021,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -52221,6 +52233,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * For a game with no place: the provider's ids of the teams playing it.
              */
@@ -53101,7 +53117,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -53166,6 +53182,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53245,6 +53265,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53345,7 +53369,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 2;
+    shapeVersion: 3;
     /**
      * The provider the document is loaded for.
      */
@@ -53410,6 +53434,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
@@ -53606,6 +53634,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             endsAt: string;
+            /**
+             * DATE when the latest of its games, or its last day, is stated as a day only (stored at 00:00 UTC of that day, read as the end of that day in the sport league's time zone); DATE_TIME when it has a time of day.
+             */
+            endsAtPrecision: 'DATE' | 'DATE_TIME';
         }>;
         /**
          * The event's sessions, where the provider lists them. Left out where it lists none.
