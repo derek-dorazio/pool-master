@@ -17,6 +17,8 @@ import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { MemberJoinedNextDayJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/member-joined-job';
+import { JOB_UNIT_OF_WORK, unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
+import { waitUntilBlockedBy } from '../contest-lock';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -28,6 +30,9 @@ afterAll(async () => {
 const NOW = new Date('2026-06-02T12:00:00.000Z');
 /** Noon US Eastern on Monday 2026-06-01: the day before NOW, whose joins the sweep tells of. */
 const YESTERDAY_NOON = new Date('2026-06-01T16:00:00.000Z');
+
+/** Runs a job's work as the job runner does: in one unit of work, so the league's lock holds (#3526). */
+const asJob = <T>(work: () => Promise<T>) => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK);
 
 function memberJoinedNotices() {
   const prisma = getAppPrisma();
@@ -72,11 +77,11 @@ describe('New member joined, the next day (#2851)', () => {
     const { notices } = memberJoinedNotices();
     const league = await busyLeague();
 
-    const first = await notices.tellNextDay(league.id, '2026-06-01');
+    const first = await asJob(() => notices.tellNextDay(league.id, '2026-06-01'));
     // The first run's email reaches the sink first, so its send is not taken for a second write.
     await deliverQueuedIntegrationEmail();
     // The second run writes no row anywhere, not only no second email.
-    const second = await expectSecondRunWritesNothing(() => notices.tellNextDay(league.id, '2026-06-01'));
+    const second = await expectSecondRunWritesNothing(() => asJob(() => notices.tellNextDay(league.id, '2026-06-01')));
 
     expect(first).toMatchObject({ changedCount: 4, result: { joins: 4 } });
     expect(second).toBe(DISCARD_BACKGROUND_JOB);
@@ -124,13 +129,45 @@ describe('New member joined, at once (#3446)', () => {
     const { notices } = memberJoinedNotices();
     const { leagueId, joiner, accept } = await leagueWithLink();
     expect((await accept()).statusCode).toBe(201);
-
-    const first = await notices.tellJoined(leagueId, joiner.user.id);
+    // The first run is the job the join queued, which the suite's runner takes at once and which
+    // sends the email; waiting for it means the run below cannot be the one that sends.
     await deliverQueuedIntegrationEmail();
-    const second = await expectSecondRunWritesNothing(() => notices.tellJoined(leagueId, joiner.user.id));
+    await expect(joinedNotices(leagueId)).resolves.toBe(1);
 
-    expect(first).toEqual({ changedCount: 1, result: { joins: 1 } });
+    const second = await expectSecondRunWritesNothing(() => asJob(() => notices.tellJoined(leagueId, joiner.user.id)));
+
     expect(second).toBe(DISCARD_BACKGROUND_JOB);
     await expect(joinedNotices(leagueId)).resolves.toBe(1);
+  });
+});
+
+describe('New member joined, at once and the next day at the same moment (#3526)', () => {
+  it('tells a join once when its at-once email and the next day email run at the same moment: the second waits for the league and sees what the first sent', async () => {
+    const { notices } = memberJoinedNotices();
+    const { league } = await seedLeagueWithTeams(1);
+    await getPrisma().leagueMembership.updateMany({ where: { leagueId: league.id, role: 'MEMBER' }, data: { joinedAt: YESTERDAY_NOON } });
+    const join = await getPrisma().leagueMembership.findFirstOrThrow({ where: { leagueId: league.id, role: 'MEMBER' } });
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let sentAtOnce!: (pid: number) => void;
+    const holderPid = new Promise<number>((resolve) => { sentAtOnce = resolve; });
+
+    // The at-once job has written its email and not yet committed, as a retry running at 3 am would.
+    const atOnce = asJob(async () => {
+      const told = await notices.tellJoined(league.id, join.userId);
+      const [{ pid }] = await getAppPrisma().$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
+      sentAtOnce(pid);
+      await released;
+      return told;
+    });
+    const pid = await holderPid;
+    const nextDay = asJob(() => notices.tellNextDay(league.id, '2026-06-01'));
+    // The next day job either waits for the at-once job or, unguarded, finishes without waiting.
+    await Promise.race([waitUntilBlockedBy(getPrisma(), pid).catch(() => undefined), nextDay]);
+    release();
+
+    await expect(atOnce).resolves.toEqual({ changedCount: 1, result: { joins: 1 } });
+    await expect(nextDay).resolves.toBe(DISCARD_BACKGROUND_JOB);
+    await expect(getPrisma().emailMessage.count({ where: { templateKey: 'LEAGUE_MEMBER_JOINED', leagueId: league.id } })).resolves.toBe(1);
   });
 });
