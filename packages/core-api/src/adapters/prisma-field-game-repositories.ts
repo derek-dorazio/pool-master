@@ -9,7 +9,7 @@
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameWrite, FieldResultsApply, FieldRound, FieldSideResult, FieldStanding } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isTestEvent } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { applyAdminOverrideSyncEffects } from './prisma-admin-override-repository';
@@ -89,7 +89,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
     return (await this.prisma.sportEventRound.findFirst({ where: { sportEventId, ...UNDECIDED_FIELD_ROUND_WHERE }, select: { id: true } })) !== null;
   }
 
-  /** One statement: the rounds joined to their called-off FIELD Match, if any (`relationLoadStrategy: 'join'`). */
+  /** One statement: the rounds joined to their FIELD Match, if any (`relationLoadStrategy: 'join'`); `isRoundCalledOff` decides. */
   async findFieldRounds(sportEventIds: readonly string[]): Promise<FieldRound[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventRound.findMany({
@@ -98,11 +98,15 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       select: {
         sportEventId: true,
         roundNumber: true,
-        matches: { where: { ...FIELD_MATCH_WHERE, status: MatchStatus.CANCELLED }, select: { id: true }, take: 1 },
+        // The round's first FIELD Match holds its results, as `findOrCreateFieldMatches` reads it.
+        matches: { where: FIELD_MATCH_WHERE, orderBy: { matchNumber: 'asc' }, select: { status: true }, take: 1 },
       },
       orderBy: [{ sportEventId: 'asc' }, { roundNumber: 'asc' }],
     });
-    return rows.map((row) => ({ sportEventId: row.sportEventId, roundNumber: row.roundNumber, calledOff: row.matches.length > 0 }));
+    return rows.map((row) => {
+      const match = atMostOne(row.matches, 'FIELD match of the round');
+      return { sportEventId: row.sportEventId, roundNumber: row.roundNumber, calledOff: match !== undefined && isRoundCalledOff(match.status) };
+    });
   }
 
   async findStandings(sportEventId: string): Promise<FieldStanding[]> {

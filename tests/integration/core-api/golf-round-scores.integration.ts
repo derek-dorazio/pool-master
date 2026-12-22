@@ -780,7 +780,7 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
       .resolves.toEqual([{ contestEntryId: entry.id, totalScore: -6, position: 1 }]);
   });
 
-  it('charges no golfer for a round the feed called off part way through, and drops the strokes played in it (#3359)', async () => {
+  it('charges no golfer for a round the feed called off part way through, and drops the strokes played in it from the contest and from the event\'s own standing (#3359, #3529)', async () => {
     const prisma = getPrisma();
     const { event, round1, rory, jordan } = await createField('called off mid-round', 2);
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `GCM${event.id.slice(0, 6).toUpperCase()}`, name: `Mid Round League ${event.id}` } });
@@ -817,6 +817,16 @@ describe('Golf round scores — a tournament the feed calls off (18.A)', () => {
     // it nor Jordan's missing it count, and nobody takes the unplayed round's +8.
     await expect(prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, totalScore: true, position: true } }))
       .resolves.toEqual([{ contestEntryId: entry.id, totalScore: -6, position: 1 }]);
+    // The event's own standing stands on round 1 too: Rory's 34 strokes (-2) through nine holes of the
+    // called-off round leave his total and to-par.
+    await expect(prisma.sportEventParticipantStanding.findMany({
+      where: { sportEventParticipantId: { in: [rory.sep.id, jordan.sep.id] } },
+      select: { sportEventParticipantId: true, total: true, scoreToPar: true },
+      orderBy: { scoreToPar: 'asc' },
+    })).resolves.toEqual([
+      { sportEventParticipantId: rory.sep.id, total: 68, scoreToPar: -4 },
+      { sportEventParticipantId: jordan.sep.id, total: 70, scoreToPar: -2 },
+    ]);
   });
 });
 
