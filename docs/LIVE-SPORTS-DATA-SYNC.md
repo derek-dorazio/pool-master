@@ -993,7 +993,7 @@ the rating window's order read the same kickoff.
 **A day-only kickoff (#3098).** When the feed sends a Game's kickoff as a day only (`StartPrecision.DATE`),
 the Game could start at any moment of that day in its league's time zone. `gameStartSpan` (shared/domain
 `game-overdue.ts`) gives its earliest and latest start: the day's local midnight and the next one, from the
-one owner of a day-only day, `dayOnlyStartDay`. A scheduled day-only Game is due for scores from its day's
+one owner of a day-only day, `dayOnlyDay`. A scheduled day-only Game is due for scores from its day's
 start until the overdue wait after its day ends (`isScheduledGameDueForScores`; the adapter pre-reads the
 day-only Games in a 14 h band and narrows them by that rule). A stuck one is overdue from its day's end plus
 its typical length, not from 00:00 UTC. A scheduled day-only Game gives no "play under way" time
@@ -1039,8 +1039,27 @@ posted start, so the same check watches the starts themselves, under the same ru
   profile's fallback time that day, and starts once its own status moves to under way or completed.
   Until a root admin can fill a slot's start (#3498), a golf or race event with only a day goes
   under way on the feed's status.
+  **A timed start from the feed (#2781).** Each events sync asks its provider for the timed start of
+  the slots in the field window (the next slots to come due) while they are not yet due
+  (`timedStartCodes`), by the code the provider names each slot by. The provider's optional
+  `getTimedStarts` answers what the vendor has, and an adapter without it answers nothing: the
+  BALLDONTLIE PGA TOUR reader answers a tournament's earliest round-one tee time
+  (`/pga/v2/tee_times`, GOAT tier, as its field read already is). A provider whose adapter times
+  nothing is not read for it. The read is part of the events sync: if it fails (the vendor down, or
+  the plan refusing it), that Season's events sync fails with it and runs again as any failed sync
+  does, so nothing is written from a half-read slate. The play takes it as `DATE_TIME`
+  (`withTimedStart`), and the events sync's slot writer, the slot start's one writer, writes it as
+  any moved start: the lock follows while it is ahead, and START_TIME_MISSING clears. A slot with no
+  start yet is in no window, so it is timed from the sync after the one that gives it its day. It
+  is asked again each sync until it is due, since a first tee time can still move. Once due it is
+  not asked, and a day-only play whose date holds the timed start in any zone leaves it as it stands
+  (`playKeepingTimedStart`, reading `dayOnlyDay(...).anywhere`): a feed dates an event by its
+  venue's calendar, so an event in Japan for a league on US Eastern tees off on the fed Thursday,
+  Wednesday evening in the league's zone. A day-only play whose date cannot hold it is a move and
+  replaces it, so the slot is missing its time again; a one-day move whose new date's far-east
+  morning still holds the tee time cannot be told from no move by the day alone.
   It is **due** from the first moment of its day in the sport league's time zone (`isSeasonSlotDue`,
-  `seasonSlotDueAt`; the day's one owner is `dayOnlyStartDay`, which the lock reads too). Due is not
+  `seasonSlotDueAt`; the day's one owner is `dayOnlyDay`, which the lock reads too). Due is not
   started: a due slot is passed over as the next to start (auto-release, the draft notice, the field
   window), its event hears the feed's start notification, it counts as in progress for an overdue
   document load (`PROVIDER_LOAD_OVERDUE`, from that midnight), and it is read as past its start with

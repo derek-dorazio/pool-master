@@ -15,6 +15,8 @@
 import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, StartPrecision, type SlotKind } from '@poolmaster/contract';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
+import { dayOnlyDay } from './lock-time';
+import { seasonSlotDueAt } from './sport-event-status';
 
 /**
  * Where a provider puts a game (#2442), typed and compared whole, never written as text: the season
@@ -440,6 +442,88 @@ export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsA
   const same = slot.startsAt?.getTime() === play.startsAt.getTime() && slot.startsAtPrecision === play.startsAtPrecision
     && slot.endsAt?.getTime() === play.endsAt.getTime() && slot.endsAtPrecision === play.endsAtPrecision;
   return same ? null : { kind: 'MOVE', startsAt: play.startsAt, startsAtPrecision: play.startsAtPrecision, endsAt: play.endsAt, endsAtPrecision: play.endsAtPrecision };
+}
+
+/**
+ * A play's end kept no earlier than a timed start it takes (#2781, #3570): a one-day play whose start
+ * is now a time ends at that time, a timed end; any later end stands as it came.
+ */
+function endNotBefore(play: Pick<ProviderSlotPlay, 'endsAt' | 'endsAtPrecision'>, startsAt: Date): Pick<ProviderSlotPlay, 'endsAt' | 'endsAtPrecision'> {
+  return play.endsAt < startsAt ? { endsAt: startsAt, endsAtPrecision: StartPrecision.DATE_TIME } : { endsAt: play.endsAt, endsAtPrecision: play.endsAtPrecision };
+}
+
+/**
+ * A provider's play for a slot, keeping the slot's timed start against a day-only play on the same
+ * date (#2781): the events sync asks its provider for timed starts only until a slot is due
+ * (`timedStartCodes`), so a feed that told the time sends only the day again after. A feed dates an
+ * event by its venue's calendar, not the league's, so the date is read in any zone
+ * (`dayOnlyDay(...).anywhere`): an event in Japan for a league on US Eastern tees off on the
+ * fed Thursday though it is Wednesday in the league's zone. A day-only play whose date cannot hold
+ * the timed start in any zone is a move and stands, so the slot is missing its time again; a move of
+ * one day whose new date's far-east morning still holds the tee time is read as no move, since the
+ * feed's day cannot tell the two apart. The
+ * sync's plays alone: a slot's Games date it as they are.
+ */
+export function playKeepingTimedStart<Play extends Pick<ProviderSlotPlay, 'startsAt' | 'startsAtPrecision' | 'endsAt' | 'endsAtPrecision'>>(
+  slot: Pick<SyncSeasonSlot, 'startsAt' | 'startsAtPrecision'>,
+  play: Play,
+  timeZone: string,
+): Play {
+  if (slot.startsAt === null || slot.startsAtPrecision !== StartPrecision.DATE_TIME || play.startsAtPrecision !== StartPrecision.DATE) return play;
+  const { anywhere } = dayOnlyDay(play.startsAt, timeZone);
+  const sameDate = slot.startsAt.getTime() >= anywhere.begins.getTime() && slot.startsAt.getTime() < anywhere.ends.getTime();
+  return sameDate ? { ...play, startsAt: slot.startsAt, startsAtPrecision: StartPrecision.DATE_TIME, ...endNotBefore(play, slot.startsAt) } : play;
+}
+
+/** A Season slot's start as a provider times it (#2781): the earliest moment its play begins, for the code it names the slot by. */
+export interface ProviderTimedStart {
+  code: string;
+  startsAt: Date;
+}
+
+/** The code a provider names a Season slot by: the tournament it was linked to by name, or its PROVIDER_CODE mapping's; null for none. */
+function slotProviderCode(slot: Pick<SyncSeasonSlot, 'linkedCode' | 'providerPlace'>): string | null {
+  if (slot.linkedCode !== null) return slot.linkedCode;
+  return slot.providerPlace?.matchType === SlotProviderMatchType.PROVIDER_CODE ? slot.providerPlace.code : null;
+}
+
+/**
+ * The codes of the slots the events sync asks its provider to time (#2781): those in the field
+ * window, the next slots to come due (the field sync's "close enough to read its field"), while
+ * they are not yet due by the one rule (`seasonSlotDueAt` in the league's `timeZone`). A slot
+ * already due, or past the next, is never asked for, so a provider is read for a timed start only
+ * until play is expected, and asked again each sync, since a first tee time can still move.
+ */
+export function timedStartCodes(
+  slots: ReadonlyArray<Pick<SyncSeasonSlot, 'status' | 'startsAt' | 'startsAtPrecision' | 'linkedCode' | 'providerPlace'>>,
+  timeZone: string,
+  now: Date,
+): string[] {
+  const waiting = slots.flatMap((slot) => {
+    if (slot.status !== SeasonSlotStatus.SCHEDULED) return [];
+    const dueAt = seasonSlotDueAt(slot, timeZone);
+    return dueAt === null || dueAt.getTime() <= now.getTime() ? [] : [{ slot, dueAt: dueAt.getTime() }];
+  });
+  if (waiting.length === 0) return [];
+  const next = Math.min(...waiting.map(({ dueAt }) => dueAt));
+  const codes = waiting.flatMap(({ slot, dueAt }) => {
+    const code = dueAt === next ? slotProviderCode(slot) : null;
+    return code === null ? [] : [code];
+  });
+  return [...new Set(codes)];
+}
+
+/**
+ * A play with the timed start its provider sent for its code (#2781): a day-only play whose place
+ * names a code with a timed start takes that start, as DATE_TIME, and an end no earlier than it.
+ * Any other play is as it came.
+ */
+export function withTimedStart<Play extends ProviderSlotPlay>(play: Play, timedStarts: ReadonlyMap<string, Date>): Play {
+  if (play.startsAtPrecision !== StartPrecision.DATE || play.place?.matchType !== SlotProviderMatchType.PROVIDER_CODE) return play;
+  const startsAt = timedStarts.get(play.place.code);
+  if (startsAt === undefined) return play;
+  // A one-day play's end is its day as fed, which a tee time that day falls after.
+  return { ...play, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, ...endNotBefore(play, startsAt) };
 }
 
 /**

@@ -217,7 +217,7 @@ describe('loadProviderDocument (#3282)', () => {
 
     const refusals = await holdingBackgroundJobs(async () => [
       await load(eventless, admin.headers),
-      await load(document({ shapeVersion: 3 }), admin.headers),
+      await load(document({ shapeVersion: 2 }), admin.headers),
       await load(document({ providerLeagueCode: missingLeagueCode }), admin.headers),
       await load(document({ providerCode: ProviderCode.BALLDONTLIE, providerLeagueCode: 'pga' }), admin.headers),
       await load(document({ providerSeasonId: '1999' }), admin.headers),

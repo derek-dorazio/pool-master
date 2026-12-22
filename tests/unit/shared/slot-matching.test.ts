@@ -1,4 +1,4 @@
-import { earliestStart, gameKickoffOf, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { earliestStart, gameKickoffOf, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, playKeepingTimedStart, timedStartCodes, withTimedStart, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { post, reg, vendor } from '../../support/provider-places';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
@@ -217,6 +217,84 @@ describe('slotDatesChange', () => {
     const later = slot('a', post(1), { startsAt: new Date('2027-01-10T19:00:00Z'), endsAt });
 
     expect(slotDatesChange(later, play(post(1)))).toEqual({ kind: 'MOVE', startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt, endsAtPrecision: StartPrecision.DATE_TIME });
+  });
+});
+
+describe('the first timed start of a slot its provider names by a code (#2781)', () => {
+  const NOW = new Date('2027-04-05T12:00:00Z');
+  const dayOnly = (seasonSlotId: string, code: string, day: string, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED): SyncSeasonSlot =>
+    ({ ...slot(seasonSlotId, vendor(code), { startsAt: new Date(`${day}T00:00:00Z`), endsAt: new Date(`${day}T00:00:00Z`), status }), startsAtPrecision: StartPrecision.DATE });
+
+  it('asks only for the next slots not yet due: a later tournament, one already due today in the league\'s zone, and one under way are not asked for', () => {
+    const slots = [
+      dayOnly('masters', '40', '2027-04-08'),
+      dayOnly('heritage', '41', '2027-04-15'),
+      dayOnly('today', '39', '2027-04-05'),
+      dayOnly('under-way', '38', '2027-04-04', SeasonSlotStatus.IN_PROGRESS),
+    ];
+
+    expect(timedStartCodes(slots, 'America/New_York', NOW)).toEqual(['40']);
+  });
+
+  it('asks for a timed next slot until its time comes, then for none, and for a slot linked by its name by the linked code', () => {
+    const timed = slot('masters', null, { startsAt: new Date('2027-04-05T12:30:00Z'), endsAt: new Date('2027-04-08T00:00:00Z') });
+    const linked = { ...timed, linkedCode: '40' };
+
+    expect(timedStartCodes([linked], 'America/New_York', NOW)).toEqual(['40']);
+    expect(timedStartCodes([linked], 'America/New_York', new Date('2027-04-05T12:30:00Z'))).toEqual([]);
+    expect(timedStartCodes([timed], 'America/New_York', NOW)).toEqual([]);
+  });
+
+  it('gives a day-only play the timed start sent for its code, as DATE_TIME, and leaves a play with no time sent, or already timed, as it came', () => {
+    const fed = { place: vendor('40'), startsAt: new Date('2027-04-08T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-11T00:00:00Z'), endsAtPrecision: StartPrecision.DATE };
+    const teeTime = new Date('2027-04-08T11:40:00Z');
+
+    expect(withTimedStart(fed, new Map([['40', teeTime]]))).toEqual({ ...fed, startsAt: teeTime, startsAtPrecision: StartPrecision.DATE_TIME });
+    expect(withTimedStart(fed, new Map([['41', teeTime]]))).toBe(fed);
+    const timedPlay = { ...fed, startsAtPrecision: StartPrecision.DATE_TIME };
+    expect(withTimedStart(timedPlay, new Map([['40', teeTime]]))).toBe(timedPlay);
+  });
+
+  it('keeps a one-day play\'s end no earlier than its tee time', () => {
+    const oneDay = { place: vendor('40'), startsAt: new Date('2027-04-08T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-08T00:00:00Z'), endsAtPrecision: StartPrecision.DATE };
+
+    expect(withTimedStart(oneDay, new Map([['40', new Date('2027-04-08T11:40:00Z')]])).endsAt).toEqual(new Date('2027-04-08T11:40:00Z'));
+  });
+
+  it.each([
+    ['a league zone west of UTC', 'America/Los_Angeles', '2027-04-08T15:10:00Z'],
+    ['a league zone east of UTC', 'Asia/Tokyo', '2027-04-07T22:10:00Z'],
+  ])('keeps a stored tee time against a day-only play on its own local day, for %s, so a feed that sends only the day after the tee time changes nothing', (_side, timeZone, teeTime) => {
+    const stored = { ...slot('masters', vendor('40'), { startsAt: new Date(teeTime), endsAt: new Date('2027-04-11T00:00:00Z') }), endsAtPrecision: StartPrecision.DATE };
+    const dayOnlyPlay = { place: vendor('40'), startsAt: new Date('2027-04-08T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-11T00:00:00Z'), endsAtPrecision: StartPrecision.DATE };
+
+    const kept = playKeepingTimedStart(stored, dayOnlyPlay, timeZone);
+
+    expect(kept).toEqual({ ...dayOnlyPlay, startsAt: new Date(teeTime), startsAtPrecision: StartPrecision.DATE_TIME });
+    expect(slotDatesChange(stored, kept)).toBeNull();
+  });
+
+  it('keeps a tee time on the fed date in the venue\'s zone though it is the day before in the league\'s: an event in Japan for a league on US Eastern', () => {
+    // Thursday 07:30 in Tokyo is Wednesday 18:30 in New York; the feed dates the event Thursday.
+    const stored = slot('japan', vendor('40'), { startsAt: new Date('2027-04-07T22:30:00Z'), endsAt: new Date('2027-04-11T00:00:00Z') });
+    const thursday = { place: vendor('40'), startsAt: new Date('2027-04-08T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-11T00:00:00Z'), endsAtPrecision: StartPrecision.DATE };
+
+    expect(playKeepingTimedStart(stored, thursday, 'America/New_York')).toEqual({ ...thursday, startsAt: stored.startsAt, startsAtPrecision: StartPrecision.DATE_TIME });
+  });
+
+  it('replaces a morning tee time with a day-only play the next day: no zone\'s next day holds it, so the event moved', () => {
+    const stored = slot('masters', vendor('40'), { startsAt: new Date('2027-04-08T08:00:00Z'), endsAt: new Date('2027-04-11T00:00:00Z') });
+    const nextDay = { place: vendor('40'), startsAt: new Date('2027-04-09T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-12T00:00:00Z'), endsAtPrecision: StartPrecision.DATE };
+
+    expect(playKeepingTimedStart(stored, nextDay, 'America/New_York')).toBe(nextDay);
+  });
+
+  it('replaces a stored tee time with a day-only play two days on: the event moved, so the slot is missing its time again', () => {
+    const stored = slot('masters', vendor('40'), { startsAt: new Date('2027-04-08T11:40:00Z'), endsAt: new Date('2027-04-11T00:00:00Z') });
+    const moved = { place: vendor('40'), startsAt: new Date('2027-04-10T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: new Date('2027-04-13T00:00:00Z'), endsAtPrecision: StartPrecision.DATE };
+
+    expect(playKeepingTimedStart(stored, moved, 'America/New_York')).toBe(moved);
+    expect(slotDatesChange(stored, moved)).toEqual({ kind: 'MOVE', startsAt: moved.startsAt, startsAtPrecision: StartPrecision.DATE, endsAt: moved.endsAt, endsAtPrecision: StartPrecision.DATE });
   });
 });
 

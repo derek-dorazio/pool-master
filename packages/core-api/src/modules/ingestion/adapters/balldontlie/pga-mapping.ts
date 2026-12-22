@@ -6,7 +6,7 @@
  * mappings (#2011, `placeSlotsByName`).
  */
 
-import { assertNever, CompetitionFormat, GameSideStatus, ProviderCode, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus, soleItem, StartPrecision } from '@poolmaster/shared/domain';
+import { assertNever, CompetitionFormat, GameSideStatus, ProviderCode, ProviderEventIdKind, vendorPlace, type Sport, JobErrorType, SportEventParticipantStatus, soleItem, StartPrecision, type ProviderTimedStart } from '@poolmaster/shared/domain';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -17,6 +17,7 @@ import {
   type PgaPlayer,
   type PgaPlayerSummary,
   type PgaResultRound,
+  type PgaTeeGroup,
   type PgaTournament,
   type PgaTournamentCompetitor,
   type PgaTournamentResult,
@@ -325,4 +326,13 @@ function roundProgress(
   throw new BalldontlieContractError(path, [
     `player ${String(result.competitor.id)} has a score for round ${String(roundNumber)}, after their current round ${String(result.current_round)}`,
   ]);
+}
+
+/**
+ * A tournament's timed start (#2781): its earliest round-one tee time, keyed by the tournament's
+ * code; null while the vendor has none. Groups of another tournament or round are not read.
+ */
+export function toFirstTeeTime(tournamentId: number, groups: readonly PgaTeeGroup[]): ProviderTimedStart | null {
+  const times = groups.flatMap((group) => (group.tournament_id === tournamentId && group.round_number === 1 && group.tee_time !== null ? [Date.parse(group.tee_time)] : []));
+  return times.length === 0 ? null : { code: String(tournamentId), startsAt: new Date(Math.min(...times)) };
 }

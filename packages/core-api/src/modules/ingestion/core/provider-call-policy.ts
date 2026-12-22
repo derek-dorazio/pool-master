@@ -121,7 +121,7 @@ function waitsTooLong(error: ProviderCallFailure): boolean {
 }
 
 /** A 429 within the longest wait, a 5xx, or no answer. */
-function isWorthRetrying(error: Error): boolean {
+function isWorthRetrying(error: unknown): boolean {
   if (!isProviderCallFailure(error)) return false;
   if (error.providerFailure === ProviderFailureKind.TRANSIENT) return true;
   return error.providerFailure === ProviderFailureKind.RATE_LIMITED && !waitsTooLong(error);

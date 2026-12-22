@@ -22,7 +22,7 @@ are covered by the `sports/` row, not one row each.
 |---|---|---|
 | Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
 | What an event's status says: started, finished, not over, offerable; whether a Season slot has started, or is due to start; when its play is over by | `sport-event-status.ts` | `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `OFFERABLE_SPORT_EVENT_STATUSES`; never a local list of statuses, never a slot's stored `endsAt` read as a time |
-| The day a day-only start names, in the sport league's time zone | `lock-time.ts` | `dayOnlyStartDay`; never the stored 00:00 UTC instant read as a time |
+| The day a day-only start or end names, in the sport league's time zone | `lock-time.ts` | `dayOnlyDay`; never the stored 00:00 UTC instant read as a time |
 | A Game kickoff's earliest and latest start (a day-only kickoff's whole day) | `game-overdue.ts` | `gameStartSpan`; scores due by `isScheduledGameDueForScores` (`sync-due-work.ts`) |
 | Picking from an in-memory list by position: exactly one, at most one, the item at an index, the two ends by a stated order | `list-picks.ts` | `onlyOne`, `atMostOne`, `soleItem`, `itemAt`, `firstAndLastBy`; never a bare `[0]` or `.at(-1)` (a query that can return one row says so in the query) |
 | Exhaustive switches | `packages/contract/assert-never.ts` | `assertNever` in every `default` |

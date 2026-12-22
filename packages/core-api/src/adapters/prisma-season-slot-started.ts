@@ -3,15 +3,15 @@
  * - started (`hasSeasonSlotStarted`, #3010): a timed posted start (`startsAt`) that has passed, not
  *   cancelled; a day-only start (#3097) only once the slot's own play is under way or over;
  * - due to start (`isSeasonSlotDue`, #3097): started, or a day-only start whose day has begun in the
- *   sport league's time zone (`dayOnlyStartDay`).
+ *   sport league's time zone (`dayOnlyDay`).
  * A day's beginning depends on each row's zone, which SQL cannot work out, so a read first takes the
- * day-only slots within `DAY_ONLY_START_BAND_MS` of now and asks the owner which of them are due
+ * day-only slots within `DAY_ONLY_BAND_MS` of now and asks the owner which of them are due
  * (`dayOnlySlotsDueInBand`); the filters then decide every other day-only slot by its stored day alone,
  * which is due, or not, in every zone. A caller narrows to synced slots itself: a test slot goes by its
  * event's timing instead.
  */
 import type { Prisma } from '@prisma/client';
-import { DAY_MS, DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_START_BAND_MS, isSeasonSlotDue, seasonSlotEndsBy, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_MS, DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_BAND_MS, isSeasonSlotDue, seasonSlotEndsBy, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 
 /**
@@ -26,7 +26,7 @@ export async function dayOnlySlotsDueInBand(prisma: Pick<RepositoryClient, 'spor
       isTestData: false,
       startsAtPrecision: StartPrecision.DATE,
       status: { notIn: [SeasonSlotStatus.CANCELLED, ...DAY_ONLY_SLOT_STARTED_STATUSES] },
-      startsAt: { gt: bandStart(now), lte: new Date(now.getTime() + DAY_ONLY_START_BAND_MS) },
+      startsAt: { gt: bandStart(now), lte: new Date(now.getTime() + DAY_ONLY_BAND_MS) },
     },
     select: { id: true, status: true, startsAt: true, startsAtPrecision: true, isTestData: true, season: { select: { sportLeague: { select: { timeZone: true } } } } },
     orderBy: { id: 'asc' },
@@ -54,17 +54,17 @@ export async function dayOnlySlotsEndedInBand(prisma: Pick<RepositoryClient, 'sp
 
 /** The earliest stored last day whose day may not yet have ended in some zone: before it, every zone's has. */
 function endBandStart(now: Date): Date {
-  return new Date(now.getTime() - DAY_MS - DAY_ONLY_START_BAND_MS);
+  return new Date(now.getTime() - DAY_MS - DAY_ONLY_BAND_MS);
 }
 
 /** The latest stored last day whose day may have ended in some zone: after it, no zone's has. */
 function endBandEnd(now: Date): Date {
-  return new Date(now.getTime() - DAY_MS + DAY_ONLY_START_BAND_MS);
+  return new Date(now.getTime() - DAY_MS + DAY_ONLY_BAND_MS);
 }
 
 /** The earliest stored day a day-only start may have and its day not yet have begun in some zone. */
 function bandStart(now: Date): Date {
-  return new Date(now.getTime() - DAY_ONLY_START_BAND_MS);
+  return new Date(now.getTime() - DAY_ONLY_BAND_MS);
 }
 
 /**
@@ -149,7 +149,7 @@ export function seasonSlotStartingWithinWhere(after: Date, by: Date, dueInBandAf
   return {
     AND: [
       seasonSlotNotDueWhere(after, dueInBandAfter),
-      { OR: [{ startsAtPrecision: StartPrecision.DATE_TIME, startsAt: { lte: by } }, { startsAtPrecision: StartPrecision.DATE, startsAt: { lte: new Date(by.getTime() + DAY_ONLY_START_BAND_MS) } }] },
+      { OR: [{ startsAtPrecision: StartPrecision.DATE_TIME, startsAt: { lte: by } }, { startsAtPrecision: StartPrecision.DATE, startsAt: { lte: new Date(by.getTime() + DAY_ONLY_BAND_MS) } }] },
     ],
   };
 }

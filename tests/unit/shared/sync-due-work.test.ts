@@ -1,5 +1,5 @@
 import {
-  dayOnlyStartDay,
+  dayOnlyDay,
   fieldWindowEventIds,
   isQuietFor,
   isScheduledGameDueForScores,
@@ -83,7 +83,7 @@ describe('playUnderwaySince', () => {
   it("reads nothing from a scheduled Game's day-only kickoff, which says only that play may begin that day, and its day's local midnight once the feed has it under way (#3098)", () => {
     const day = { at: new Date(Date.UTC(NOW.getUTCFullYear(), NOW.getUTCMonth(), NOW.getUTCDate())), precision: StartPrecision.DATE };
     expect(playUnderwaySince([{ status: MatchStatus.SCHEDULED, kickoff: day }], 'America/New_York')).toBeNull();
-    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: day }], 'America/New_York')).toEqual(dayOnlyStartDay(day.at, 'America/New_York').begins);
+    expect(playUnderwaySince([{ status: MatchStatus.IN_PROGRESS, kickoff: day }], 'America/New_York')).toEqual(dayOnlyDay(day.at, 'America/New_York').begins);
   });
 });
 

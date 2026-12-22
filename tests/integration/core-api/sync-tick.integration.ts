@@ -1260,8 +1260,8 @@ describe('the covered Season slots past their start with no Games (#2383, #3064)
       { sportLeagueId: league.sportLeagueId, seasonSlotId: started.seasonSlotId, startsAt: at(-2 * HOUR), endsAt: at(HOUR) },
     ]));
     expect(slots).toHaveLength(3);
-    // The day-only slots near now, then the covered slots.
-    expect(statements).toHaveLength(2);
+    // The day-only slots near now, then the covered slots with their leagues' time zones for their ends (season, league, #3570).
+    expect(statements).toHaveLength(4);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findCoveredSlotsWithoutGames' })))).resolves.toEqual([]);
   });
 
