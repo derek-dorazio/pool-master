@@ -1613,7 +1613,7 @@ export const setEventParticipantStatus = <ThrowOnError extends boolean = true>(o
 /**
  * Remove a participant from a sport event's field
  *
- * 409 EVENT_PARTICIPANT_HAS_PICKS once a contest entry has picked it — withdraw it instead. 409 EVENT_PARTICIPANT_IN_BRACKET while a bracket match names it. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
+ * Removes the field row with its root admin overrides (#3499). 409 EVENT_PARTICIPANT_HAS_PICKS once a contest entry has picked it — withdraw it instead. 409 EVENT_PARTICIPANT_IN_BRACKET while a bracket match names it. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.
  */
 export const removeEventParticipant = <ThrowOnError extends boolean = true>(options: Options<RemoveEventParticipantData, ThrowOnError>): RequestResult<RemoveEventParticipantResponses, RemoveEventParticipantErrors, ThrowOnError> => (options.client ?? client).delete<RemoveEventParticipantResponses, RemoveEventParticipantErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

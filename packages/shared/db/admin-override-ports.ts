@@ -4,6 +4,7 @@ import type {
   AdminOverrideKind,
   AdminOverrideRecord,
   AdminOverrideStoredValue,
+  AdminOverrideSubject,
   AdminOverrideKey,
   BackgroundJobStarter,
   EventName,
@@ -75,6 +76,12 @@ export interface AdminOverrideRepository {
    * write, however many rows.
    */
   standingOverridesForFieldRows(sportEventParticipantIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
+  /**
+   * The standing overrides of any fact keyed to these rows of one kind (#3499): one read for a
+   * writer's whole batch, however many rows. What `rowsHeldByOverrides` asks before a writer
+   * removes rows.
+   */
+  standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]>;
   /**
    * The standing overrides of these facts on any row of a sport league's events (a Game, a side of
    * one, a field row), each with its event's name (#3288): what a change of the provider of the syncs that write those facts

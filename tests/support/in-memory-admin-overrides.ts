@@ -13,7 +13,7 @@ import {
   type StandingAdminOverride,
 } from '@poolmaster/shared/domain';
 
-type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride' | 'open' | 'closeByAdmin'>;
+type FieldRowOverrides = Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverridesOn' | 'standingOverride' | 'open' | 'closeByAdmin'>;
 
 export class InMemoryFieldRowOverrides implements FieldRowOverrides {
   /** Every override opened, standing first and closed after, in the order opened. */
@@ -25,6 +25,10 @@ export class InMemoryFieldRowOverrides implements FieldRowOverrides {
 
   async standingOverridesForFieldRows(sportEventParticipantIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]> {
     return this.rows.filter((row) => sportEventParticipantIds.includes(row.subjectId) && facts.includes(row.fact));
+  }
+
+  async standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]> {
+    return this.rows.filter((row) => row.where.subject === subject && subjectIds.includes(row.subjectId));
   }
 
   async standingOverride(subject: AdminOverrideKey): Promise<StandingAdminOverride | null> {

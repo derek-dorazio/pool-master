@@ -522,16 +522,17 @@ export class ProviderSyncFindingService {
    * The findings about root admin overrides one automatic write met (#3281): a correction the feed
    * differs from raises FEED_DISAGREES_WITH_OVERRIDE, a fill the feed replaced raises
    * ADMIN_FILL_REPLACED, each a WARNING naming its override, raised once and bumped by each later
-   * run that still holds. One raise for the batch; none for no flag.
+   * run that still holds. One raise for the batch; none for no flag. A write no provider made (a
+   * root admin's seats that drop a field row an override holds, #3499) names no provider.
    */
-  async raiseOverrideFlags(provider: ProviderRowRef, input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
+  async raiseOverrideFlags(provider: ProviderRowRef | null, input: { sportLeagueId: string; sportEventId: string; flags: readonly AdminOverrideFlagRaise[] }): Promise<void> {
     if (input.flags.length === 0) return;
     await this.deps.repository.raise(input.flags.map(({ overrideId, flag }) => ({
       kind: OVERRIDE_FLAG_KINDS[flag],
       severity: ProviderSyncFindingSeverity.WARNING,
       sportLeagueId: input.sportLeagueId,
       sportEventId: input.sportEventId,
-      providerId: provider.id,
+      providerId: provider?.id ?? null,
       providerValue: null,
       providerValueName: null,
       adminOverrideId: overrideId,

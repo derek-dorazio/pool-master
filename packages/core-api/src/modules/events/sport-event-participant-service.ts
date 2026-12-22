@@ -38,6 +38,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   AdminOverrideFact,
+  AdminOverrideSubject,
   areEventSeedsLocked,
   type FactSource,
   type FieldRowStatusConsequence,
@@ -64,6 +65,9 @@ import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type Admi
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
 import { handFactSourceOf } from './test-data-source';
+import { rowsHeldByOverrides } from '../admin-overrides/held-rows';
+import { AutoWriteFlag } from '../admin-overrides/decide-auto-write';
+import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 
 // The field row a reader sees lives with the port that reads it (#1163).
 export type { SportEventParticipantView } from '@poolmaster/shared/db';
@@ -128,7 +132,9 @@ type HandSource = Exclude<FactSource, { kind: 'FEED' }>;
 export interface SportEventParticipantServiceDeps {
   sportEvents: SportEventRepository;
   /** The standing overrides of the field rows an edit changes, read once per edit (#3286). */
-  overrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride'>;
+  overrides: Pick<AdminOverrideRepository, 'standingOverridesForFieldRows' | 'standingOverride' | 'standingOverridesOn'>;
+  /** Raises the warning on an override whose field row the seats drop and the field keeps (#3499). */
+  findings: Pick<ProviderSyncFindingService, 'raiseOverrideFlags'>;
   /** Records the override of each value an edit enters on a synced event, in the edit's unit of work. */
   entries: Pick<AdminOverrideEntries, 'record'>;
   field: SportEventParticipantRepository;
@@ -548,7 +554,9 @@ export class SportEventParticipantService implements EventFieldReads {
    * old seats keeps its row until the next field sync rebuilds the bracket from the new ones).
    * `removable` limits the removals to those teams (a seat write's unseated teams), so one Season
    * slot's write never takes off the teams another slot's seats are still to take; omitted, any
-   * unseated row goes (the field sync, once every seat is set). One write each way, with the
+   * unseated row goes (the field sync, once every seat is set). A row a root admin's override
+   * holds is kept too, and the override's FEED_DISAGREES_WITH_OVERRIDE warning raised on it
+   * (#3499): a writer never deletes a row an override holds. One write each way, with the
    * field's follow-up jobs. The adds and removes commit with the caller's unit of work (#3005), but
    * it reads the field and its holds first, so a pick that lands between the read and the writes is
    * not seen by this call.
@@ -558,8 +566,11 @@ export class SportEventParticipantService implements EventFieldReads {
     const onField = new Set(field.map((entry) => entry.participantId));
     const toAdd = [...seatedParticipantIds].filter((participantId) => !onField.has(participantId));
     const unseated = field.filter((entry) => !seatedParticipantIds.has(entry.participantId) && (removable === undefined || removable.has(entry.participantId)));
-    const held = unseated.length === 0 ? new Set<string>() : await this.heldRows(sportEventId, unseated.map((entry) => entry.id));
-    const toRemove = unseated.filter((entry) => !held.has(entry.id));
+    const unseatedIds = unseated.map((entry) => entry.id);
+    const held = unseated.length === 0 ? new Set<string>() : await this.heldRows(sportEventId, unseatedIds);
+    // Read in the unit of work that writes the removals, so an override entered after it is never deleted with its row.
+    const byOverrides = await rowsHeldByOverrides(this.deps.overrides, AdminOverrideSubject.FIELD_ROW, unseatedIds.filter((id) => !held.has(id)));
+    const toRemove = unseated.filter((entry) => !held.has(entry.id) && !byOverrides.held.has(entry.id));
     if (toAdd.length > 0 || toRemove.length > 0) {
       const rebuild = await this.rebuild(sportEventId);
       if (toAdd.length > 0) await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), toRemove.length > 0 ? [] : rebuild.jobs);
@@ -567,8 +578,14 @@ export class SportEventParticipantService implements EventFieldReads {
       rebuild.queued();
       await this.followRoster(await this.requireEvent(sportEventId));
     }
-    this.deps.logger?.info({ sportEventId, added: toAdd.length, removed: toRemove.length, kept: held.size }, 'Set a seated field to its seated teams');
-    return { added: toAdd.length, removed: toRemove.length, kept: held.size };
+    if (byOverrides.overrides.length > 0) {
+      const event = await this.requireEvent(sportEventId);
+      await this.deps.findings.raiseOverrideFlags(null, { sportLeagueId: event.sportLeagueId, sportEventId, flags: byOverrides.overrides.map((override) => ({ overrideId: override.id, flag: AutoWriteFlag.FEED_DISAGREES })) });
+      this.deps.logger?.warn({ sportEventId, fieldRowIds: [...byOverrides.held] }, 'Kept unseated field rows a root admin\'s override holds');
+    }
+    const kept = held.size + byOverrides.held.size;
+    this.deps.logger?.info({ sportEventId, added: toAdd.length, removed: toRemove.length, kept }, 'Set a seated field to its seated teams');
+    return { added: toAdd.length, removed: toRemove.length, kept };
   }
 
   /** Which of these field rows something holds: a contest entry's pick, or a side of one of the event's matches. */

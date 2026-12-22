@@ -21,6 +21,9 @@ import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/adm
 /** What an event's rebuild reaches: two contests with boards, in one league. */
 const BOARDS = { countContestsWithBoardsOnEvent: async () => ({ contests: 2, leagues: 1 }) };
 
+/** A field service that raises no override warning: what tests of other writes build it with. */
+const NO_FINDINGS = { raiseOverrideFlags: async () => undefined };
+
 /** A root admin's hand save: on a synced event an entry needs the note saying why (#3286). */
 const ADMIN = { userId: 'admin-1', note: 'The league published it.' };
 
@@ -44,8 +47,10 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
   const domainEvents = new RecordingDomainEvents();
   const rosterFollows: string[] = [];
   const { overrides, entries } = overridesOver(store);
+  const raisedFlags: Array<{ sportEventId: string; flags: readonly { overrideId: string; flag: string }[] }> = [];
+  const findings = { raiseOverrideFlags: async (_provider: unknown, input: { sportEventId: string; flags: readonly { overrideId: string; flag: string }[] }) => { raisedFlags.push({ sportEventId: input.sportEventId, flags: input.flags }); } };
   const service = calledVia(new SportEventParticipantService({
-    overrides, entries,
+    overrides, entries, findings,
     now: () => new Date(),
     fieldCache: new ReadCache<SportEventParticipantView[]>(),
     sportEvents: store.sportEventRepo(),
@@ -56,7 +61,7 @@ function setup(sportName: Sport = Sport.GOLF, status: SportEventStatus = SportEv
     boards: BOARDS,
     domainEvents,
   }), viaAdmin(), { followSeats: viaJobHandler });
-  return { store, service, sport, sportLeague, event, domainEvents, rosterFollows, overrides };
+  return { store, service, sport, sportLeague, event, domainEvents, rosterFollows, overrides, raisedFlags };
 }
 
 describe('SportEventParticipantService.listEventParticipants', () => {
@@ -115,7 +120,7 @@ describe('SportEventParticipantService — the field viewers share', () => {
     const context = setup();
     const fieldCache = new ReadCache<SportEventParticipantView[]>();
     let now = T0;
-    const serviceSharing = () => calledVia(new SportEventParticipantService({ domainEvents: testDomainEvents(), ...overridesOver(context.store),
+    const serviceSharing = () => calledVia(new SportEventParticipantService({ domainEvents: testDomainEvents(), ...overridesOver(context.store), findings: NO_FINDINGS,
       sportEvents: context.store.sportEventRepo(),
       field: context.store.fieldRepo(),
       participants: context.store.participantRepo(),
@@ -268,7 +273,7 @@ describe('SportEventParticipantService — changing the field', () => {
     store.eventSlotOf(event.id, { isTestData: true });
     const field = store.fieldRepo();
     const updateMany = jest.spyOn(field, 'updateMany');
-    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(), ...overridesOver(store),
+    const service = calledVia(new SportEventParticipantService({ now: () => new Date(), domainEvents: testDomainEvents(), fieldCache: new ReadCache<SportEventParticipantView[]>(), ...overridesOver(store), findings: NO_FINDINGS,
       sportEvents: store.sportEventRepo(), field, participants: store.participantRepo(),
       matches: store.matchRepo(), tiers: store.tierRepo(), valuations: store.valuationRepo(), playerFieldRows: async () => undefined, boards: BOARDS,
     }), viaAdmin(), { followSeats: viaJobHandler });
@@ -438,6 +443,21 @@ describe('SportEventParticipantService.followSeats — a seats-fed draft\'s fiel
     expect(result).toEqual({ added: 0, removed: 0, kept: 2 });
     expect(store.field.filter((entry) => entry.sportEventId === event.id)).toHaveLength(3);
     expect(store.backgroundJobs).toEqual([]);
+  });
+  it('keeps an unseated team\'s row a root admin\'s override holds, with the override standing and its feed-disagrees warning raised, and still removes the free rows (#3499)', async () => {
+    const { store, service, sport, event, overrides, raisedFlags } = setup(Sport.FOOTBALL);
+    const [seated, overridden, free] = ['Seated', 'Overridden', 'Free'].map((name) => store.addParticipant(sport.id, name));
+    store.addToField(event.id, seated.id);
+    const overriddenRow = store.addToField(event.id, overridden.id);
+    store.addToField(event.id, free.id);
+    const override = await overrides.open({ subject: { fact: AdminOverrideFact.FIELD_ROW_SEED, subjectId: overriddenRow.id }, kind: AdminOverrideKind.FILL, enteredByUserId: 'admin-1', enteredAt: new Date(), note: 'Seeded by the league.' });
+
+    const result = await service.followSeats(event.id, new Set([seated.id]));
+
+    expect(result).toEqual({ added: 0, removed: 1, kept: 1 });
+    expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([seated.id, overridden.id].sort());
+    expect(overrides.rows.map((row) => row.id)).toEqual([override.id]);
+    expect(raisedFlags).toEqual([{ sportEventId: event.id, flags: [{ overrideId: override.id, flag: 'FEED_DISAGREES' }] }]);
   });
 });
 
