@@ -10900,6 +10900,7 @@ export const zSportLeagueOverviewDto = z.object({
         end: z.iso.datetime()
     }).nullable(),
     nextEventStartsAt: z.iso.datetime().nullable(),
+    nextEventStartsAtPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
     eventCount: z.int().gte(0).lte(9007199254740991)
 });
 
@@ -11021,6 +11022,7 @@ export const zSportLeagueOverviewListResponse = z.object({
             end: z.iso.datetime()
         }).nullable(),
         nextEventStartsAt: z.iso.datetime().nullable(),
+        nextEventStartsAtPrecision: z.enum(['DATE', 'DATE_TIME']).nullable(),
         eventCount: z.int().gte(0).lte(9007199254740991)
     }))
 });

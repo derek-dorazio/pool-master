@@ -159,7 +159,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.currentSeasonSpans.get(tour.id)).toEqual({ start: currentSeason.startsAt, end: currentSeason.endsAt });
     expect(facts.currentSeasonSpans.has(other.id)).toBe(false);
     // The cancelled event is not the next start.
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(earliest.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: earliest.startDate, precision: StartPrecision.DATE_TIME });
     expect(statements).toHaveLength(STATEMENTS);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSportLeagueOverviewReader.readFacts' })))).resolves.toEqual([]);
   });
@@ -172,7 +172,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(next.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: next.startDate, precision: StartPrecision.DATE_TIME });
   });
 
   it('reads a league\'s next start from a slot the feed calls under way before its posted start, since it has not started (#3010)', async () => {
@@ -184,7 +184,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(feedEarly.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: feedEarly.startDate, precision: StartPrecision.DATE_TIME });
   });
 
   it("reads a New York league's next start as a timed slot at 02:00 UTC ahead of a slot whose start came as that day only, which is due at its local midnight, not its stored 00:00 UTC (#3537)", async () => {
@@ -198,7 +198,20 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(timed.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: timed.startDate, precision: StartPrecision.DATE_TIME });
+  });
+
+  it("reads a league's next start that came as a day only with its precision DATE, so its stored 00:00 UTC is never shown as a time (#3599)", async () => {
+    const prisma = getPrisma();
+    const tour = await sportLeague('Day Only Next Tour');
+    await prisma.sportLeague.update({ where: { id: tour.id }, data: { timeZone: 'America/New_York' } });
+    const dayOnly = await event(tour.id, { championshipYear: 2027, startDate: new Date('2027-04-20T16:00:00Z') });
+    const dayOnlySlot = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: dayOnly.id } }, select: { id: true } });
+    await dateSyncedSlot(prisma, dayOnlySlot.id, { startsAt: new Date('2027-04-20T00:00:00Z'), startsAtPrecision: StartPrecision.DATE, endsAt: days(6) });
+
+    const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
+
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: new Date('2027-04-20T00:00:00Z'), precision: StartPrecision.DATE });
   });
 
   it("reads a New York league's next start as the timed slot when it is due at the same moment as a slot whose start came as that day only, since the timed start names the time (#3537)", async () => {
@@ -213,7 +226,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(tour.id)).toEqual(timed.startDate);
+    expect(facts.nextEventStarts.get(tour.id)).toEqual({ at: timed.startDate, precision: StartPrecision.DATE_TIME });
   });
 
   it('reads a test slot by its event: one whose event starts in 5 days is next, one whose event is cancelled is not', async () => {
@@ -233,7 +246,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
 
     const facts = await new PrismaSportLeagueOverviewReader(getAppPrisma()).readFacts(NOW);
 
-    expect(facts.nextEventStarts.get(upcomingTour.id)).toEqual(upcoming.startDate);
+    expect(facts.nextEventStarts.get(upcomingTour.id)).toEqual({ at: upcoming.startDate, precision: StartPrecision.DATE_TIME });
     expect(facts.nextEventStarts.has(cancelledTour.id)).toBe(false);
   });
 

@@ -15074,6 +15074,10 @@ export type SportLeagueOverviewDto = {
      */
     nextEventStartsAt: string | null;
     /**
+     * How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+     */
+    nextEventStartsAtPrecision: 'DATE' | 'DATE_TIME' | null;
+    /**
      * Its events, past and upcoming, cancelled ones included.
      */
     eventCount: number;
@@ -15258,6 +15262,10 @@ export type SportLeagueOverviewListResponse = {
          * The start of its next Season slot still to come: scheduled, not cancelled, its posted start still ahead. Null when none.
          */
         nextEventStartsAt: string | null;
+        /**
+         * How precisely nextEventStartsAt is stated: DATE when the feed gave its day only (sent as that day's 00:00 UTC, so show the date with no time), DATE_TIME when it gave a time of day. Null exactly when nextEventStartsAt is.
+         */
+        nextEventStartsAtPrecision: 'DATE' | 'DATE_TIME' | null;
         /**
          * Its events, past and upcoming, cancelled ones included.
          */
