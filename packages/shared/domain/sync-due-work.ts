@@ -72,6 +72,16 @@ export function isScheduledGameDueForScores(kickoff: StartWithPrecision, timeZon
 }
 
 /**
+ * Whether a Game's kickoff is already behind the scores window at `now` (#3278): the latest its play
+ * may have begun (`gameStartSpan`) is more than the overdue wait ago (`scoresDueSince`), so the tick
+ * never polls it (`isScheduledGameDueForScores`). A feed that places such a Game has its scores read
+ * at once.
+ */
+export function isGamePastScoresWindow(kickoff: StartWithPrecision, timeZone: string, now: Date): boolean {
+  return gameStartSpan(kickoff, timeZone).latest.getTime() < scoresDueSince(now).getTime();
+}
+
+/**
  * When play got under way in an event's Games in play (#1499): the earliest kickoff among them, or
  * null when none has one, since a row's last change is not when play began. A day-only kickoff
  * (#3098) says only that play may begin that day, so a scheduled Game's gives nothing, and one the

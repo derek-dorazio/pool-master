@@ -73,10 +73,13 @@ import {
   AdminOverrideFact,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  eventTakesScores,
+  isGamePastScoresWindow,
+  ProviderSyncKind,
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
-import { combineJobsForWrite, type JobsForWrite } from '../background-jobs/background-job-queue';
+import { combineJobsForWrite, NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
@@ -485,8 +488,9 @@ export class SportEventBracketService {
 
     // Only a draft's bracket is reloaded (`assertPairingsEditable`), so a held match it no longer names may go.
     const held = await this.heldOf(sportEventId, load);
-    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId), held.idOf);
-    const rebuild = await this.gamesWrite(sportEventId);
+    const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
+    const writes = this.bracketWrite(load, lockRule, held.idOf);
+    const rebuild = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
     await this.deps.matches.replaceBracket(sportEventId, writes, rebuild.jobs, held.bracket);
     rebuild.queued();
     this.deps.logger?.info({ sportEventId, matches: matches.length, kept: held.bracket.kept.length, droppedOverrides: held.bracket.droppedOverrideIds.length }, 'Loaded bracket');
@@ -588,8 +592,9 @@ export class SportEventBracketService {
       throw new SportEventError(`The rounds cannot be added: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
     }
     // New matches only: every one takes a new id.
-    const writes = this.bracketWrite(load, await this.deps.seasons.findEventLockRule(sportEventId), () => undefined);
-    const rebuild = await this.gamesWrite(sportEventId);
+    const lockRule = await this.deps.seasons.findEventLockRule(sportEventId);
+    const writes = this.bracketWrite(load, lockRule, () => undefined);
+    const rebuild = combineJobsForWrite(await this.gamesWrite(sportEventId), await this.placedPastScoresWindow(event, load, lockRule.timeZone));
     await this.deps.matches.addMatches(sportEventId, writes, rebuild.jobs);
     rebuild.queued();
     this.deps.logger?.info({ sportEventId, rounds: roundNumbers, matches: matches.length }, 'Added rounds to the bracket');
@@ -613,8 +618,8 @@ export class SportEventBracketService {
     // A kept match's write carries its own id (#3500); every other match a new one.
     const idByPlace = new MatchPlaceMap(matches.map((match) => [match, idOf(match) ?? newId()] as const));
     return matches.map((match) => {
-      const scheduledDatePrecision = match.scheduledDate === null ? null : (match.scheduledDatePrecision ?? StartPrecision.DATE_TIME);
-      const kickoff = match.scheduledDate === null || scheduledDatePrecision === null ? null : { at: match.scheduledDate, precision: scheduledDatePrecision };
+      const kickoff = kickoffOfInput(match);
+      const scheduledDatePrecision = kickoff?.precision ?? null;
       return { input: match, write: {
         id: idByPlace.get(match) as string,
         roundNumber: match.roundNumber,
@@ -910,6 +915,26 @@ export class SportEventBracketService {
     );
   }
 
+  /**
+   * What a feed's load says when it places Games already behind the scores window (#3278):
+   * GAMES_PLACED_PAST_SCORES_WINDOW, so their scores are read at once rather than at the next events
+   * sync, when some match it writes kicks off past the window (`isGamePastScoresWindow`) and the
+   * event takes scores (`eventTakesScores`). An admin's load, and an event with no scores provider,
+   * say nothing.
+   */
+  private async placedPastScoresWindow(event: SportEvent, load: readonly BracketMatchInput[] | FeedBracketLoad, timeZone: string): Promise<JobsForWrite> {
+    if (!('providerCode' in load)) return NO_JOBS_FOR_WRITE;
+    const scoresProvider = event.kindSyncProviders.find((each) => each.syncKind === ProviderSyncKind.SCORES);
+    const now = this.deps.now();
+    if (scoresProvider === undefined || !eventTakesScores(event, now)) return NO_JOBS_FOR_WRITE;
+    const placedLate = load.matches.some((match) => {
+      const kickoff = kickoffOfInput(match);
+      return kickoff !== null && isGamePastScoresWindow(kickoff, timeZone, now);
+    });
+    if (!placedLate) return NO_JOBS_FOR_WRITE;
+    return this.deps.domainEvents.collect({ type: DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW, sportEventId: event.id, scoresSyncStart: scoresProvider.syncStart });
+  }
+
   private async requireBracketEvent(sportEventId: string): Promise<SportEvent> {
     const event = await this.deps.sportEvents.findById(sportEventId);
     if (!event) {
@@ -925,6 +950,11 @@ export class SportEventBracketService {
     }
     return event;
   }
+}
+
+/** A match's kickoff as a load gives it: none without a date, and a timed one when its precision is not given. */
+function kickoffOfInput(match: Pick<BracketMatchInput, 'scheduledDate' | 'scheduledDatePrecision'>): StartWithPrecision | null {
+  return match.scheduledDate === null ? null : { at: match.scheduledDate, precision: match.scheduledDatePrecision ?? StartPrecision.DATE_TIME };
 }
 
 /** The final's rounds of a bracket about to be loaded, by its rounds' slots and its own links (#2006). */

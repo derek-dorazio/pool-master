@@ -53,6 +53,7 @@ import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandle
 import { sendYearInReviewHandler } from '../history/year-review-job-requests';
 import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
+import { syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -72,6 +73,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_GAMES_CHANGED]: [recheckRemindersOnGamesChangedHandler],
   // A root admin's bracket write dates its slots and works out its locks and tiebreaker games by job.
   [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN]: [refreshBracketWrittenSlotDatesHandler, refreshBracketWrittenLocksHandler, refreshBracketWrittenSlotTiebreakersHandler],
+  // Games a feed placed after their scores window have their scores read at once (#3278).
+  [DomainEventType.GAMES_PLACED_PAST_SCORES_WINDOW]: [syncScoresOfLatePlacedGamesHandler],
   [DomainEventType.GAME_DECIDED]: [rebuildDecidedGameLeaderboardsHandler, recheckRemindersOnGameDecidedHandler, tellLiveStandingsOnGameDecidedHandler],
   // A Game decided settles the squares contests played on it (#2019), a Saturday Wild Card game while its round plays on.
   [DomainEventType.MATCH_GAME_DECIDED]: [settleDecidedGameContestsHandler],

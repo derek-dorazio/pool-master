@@ -66,27 +66,29 @@ describe('startWatchStateOf', () => {
 
 describe('gameNotStartedAtKickoffHolds', () => {
   const TYPICAL_GAME_MINUTES = 180;
+  /** Placed long before its kickoff: GAME_OVERDUE's wait runs from its expected end. */
+  const PLACED_EARLY = at(-30 * 24 * HOUR_MS);
   const timedAt = (offsetMs: number) => ({ at: at(offsetMs), precision: StartPrecision.DATE_TIME });
 
   it('holds for a Game still scheduled 31 minutes after a kickoff the feed sent with its time, and not at 29', () => {
-    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-31 * MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(true);
-    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-29 * MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-31 * MINUTE_MS), placedAt: PLACED_EARLY }, TYPICAL_GAME_MINUTES, NOW)).toBe(true);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-29 * MINUTE_MS), placedAt: PLACED_EARLY }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
   });
 
   it('never holds for a day-only kickoff, whose time is missing rather than late, nor for a Game with no kickoff', () => {
-    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: { at: at(-5 * HOUR_MS), precision: StartPrecision.DATE } }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
-    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: null }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: { at: at(-5 * HOUR_MS), precision: StartPrecision.DATE }, placedAt: PLACED_EARLY }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: null, placedAt: PLACED_EARLY }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
   });
 
   it.each([MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.POSTPONED, MatchStatus.CANCELLED])('stops holding once the feed moves the status to %s', (status) => {
-    expect(gameNotStartedAtKickoffHolds({ status, kickoff: timedAt(-HOUR_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+    expect(gameNotStartedAtKickoffHolds({ status, kickoff: timedAt(-HOUR_MS), placedAt: PLACED_EARLY }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
   });
 
   it('hands over to GAME_OVERDUE once the Game is overdue by its league\'s typical length, and holds on for a league with none', () => {
     // Overdue more than 4 hours after its expected end: 3 hours of play, so past 7 hours after kickoff.
-    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS + MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(true);
-    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS - MINUTE_MS) }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
-    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS - MINUTE_MS) }, undefined, NOW)).toBe(true);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS + MINUTE_MS), placedAt: PLACED_EARLY }, TYPICAL_GAME_MINUTES, NOW)).toBe(true);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS - MINUTE_MS), placedAt: PLACED_EARLY }, TYPICAL_GAME_MINUTES, NOW)).toBe(false);
+    expect(gameNotStartedAtKickoffHolds({ status: MatchStatus.SCHEDULED, kickoff: timedAt(-7 * HOUR_MS - MINUTE_MS), placedAt: PLACED_EARLY }, undefined, NOW)).toBe(true);
   });
 });
 
