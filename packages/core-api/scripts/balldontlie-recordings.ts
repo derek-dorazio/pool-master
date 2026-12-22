@@ -17,7 +17,8 @@ import { nbaGameListSchema, nbaTeamListSchema } from '../src/modules/ingestion/a
 import { mlbGameListSchema, mlbTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/mlb-contract';
 import { wnbaGameListSchema, wnbaTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/wnba-contract';
 import { pgaPlayerListSchema, pgaTournamentListSchema } from '../src/modules/ingestion/adapters/balldontlie/pga-contract';
-import { ncaafTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
+import { ncaafPlayerListSchema, ncaafTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
+import { ncaaPlayerListSchema } from '../src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import { soccerTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/soccer-contract';
 
 /** One recorded response: where it is kept, how it was asked for, and how a sync reads it. */
@@ -129,6 +130,33 @@ export const BALLDONTLIE_RECORDINGS: readonly BalldontlieRecording[] = [
     schema: pgaPlayerListSchema,
     codes: [],
     covers: 'the first page of active players, as the players read asks for them',
+  },
+  // The free plan refuses each league's active players list (the roster read), so its first page
+  // of every player, the same player object, is what holds the position codes the roster maps
+  // (#2930). Not a season's, so a re-recording may list other players.
+  {
+    file: 'ncaab/recorded-players.json',
+    path: '/ncaab/v1/players',
+    query: { per_page: 100 },
+    schema: ncaaPlayerListSchema,
+    codes: ['position'],
+    covers: 'the first page of players, as the active players list sends each',
+  },
+  {
+    file: 'ncaaw/recorded-players.json',
+    path: '/ncaaw/v1/players',
+    query: { per_page: 100 },
+    schema: ncaaPlayerListSchema,
+    codes: ['position'],
+    covers: 'the first page of players, as the active players list sends each',
+  },
+  {
+    file: 'ncaaf/recorded-players.json',
+    path: '/ncaaf/v1/players',
+    query: { per_page: 100 },
+    schema: ncaafPlayerListSchema,
+    codes: ['position_abbreviation'],
+    covers: 'the first page of players, as the active players list sends each',
   },
   {
     file: 'ncaaf/recorded-teams.json',

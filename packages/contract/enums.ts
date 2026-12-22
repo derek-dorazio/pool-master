@@ -1835,6 +1835,14 @@ export const ProviderSyncFindingKind = {
    */
   ROSTER_PLAYER_TEAMS_UNSTATED: 'ROSTER_PLAYER_TEAMS_UNSTATED',
   /**
+   * A roster lists a player on a team with no position (#2930): the feed sends none. The roster
+   * keeps a player only at a position the league maps, and a position is never guessed, so the
+   * player is left off the roster. WARNING, one per league and player. Subject: league, Provider
+   * and the player's feed id in providerValue, with the feed's name for them. It resolves on the
+   * first roster sync that gives the player a position, or no longer lists them.
+   */
+  ROSTER_PLAYER_POSITION_UNSTATED: 'ROSTER_PLAYER_POSITION_UNSTATED',
+  /**
    * A Season with no team rows whose teams no game the events sync read names (#2907): a team gets
    * its Season row only from a game of the Season, so the Season has no teams for its seats and
    * conference slots. Its slate names none yet (a series league before its playoffs) and the

@@ -35,6 +35,9 @@ Recorded on 2026-12-09 with the free key:
 | `pga/recorded-tournaments-2025.json` | `/pga/v2/tournaments?season=2025&include_format=true` | 50 tournaments, all completed |
 | `pga/recorded-players.json` | `/pga/v1/players?active=true&per_page=25` | the first 25 active players |
 | `ncaaf/recorded-teams.json` | `/ncaaf/v1/teams` | 537 teams |
+| `ncaab/recorded-players.json` | `/ncaab/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions mostly spelled out ("Guard", "Guard/Forward"), one "Not Available" |
+| `ncaaw/recorded-players.json` | `/ncaaw/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; positions G, F and C |
+| `ncaaf/recorded-players.json` | `/ncaaf/v1/players?per_page=100` (recorded 2026-12-22) | the first 100 players; `position_abbreviation` names a place kicker PK, an unknown "-" |
 | `epl/recorded-teams-2025.json` | `/epl/v2/teams?season=2025` | 20 teams |
 
 What the recordings showed that the document does not say:

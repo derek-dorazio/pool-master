@@ -513,6 +513,7 @@ export const enUS = {
       EVENT_NAME_MISSING: 'Event has no name to take',
       ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
       ROSTER_PLAYER_TEAMS_UNSTATED: 'Roster player\'s team not stated',
+      ROSTER_PLAYER_POSITION_UNSTATED: 'Roster player\'s position not stated',
       SEASON_TEAMS_UNSOURCED: 'Season teams not in any game read',
       START_TIME_MISSING: 'Slot has no start time',
       GAME_KICKOFF_MISSING: 'Game has no start time',
