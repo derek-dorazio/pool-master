@@ -1,0 +1,1616 @@
+{
+  "recording": {
+    "endpoint": "/ncaaw/v1/players",
+    "query": "per_page=100",
+    "recordedOn": "2026-12-22",
+    "covers": "the first page of players, as the active players list sends each"
+  },
+  "response": {
+    "data": [
+      {
+        "id": 1,
+        "first_name": "Ace",
+        "last_name": "Austin",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "1",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 2,
+        "first_name": "Leah",
+        "last_name": "Brooks",
+        "position": "G",
+        "height": "6' 3\"",
+        "jersey_number": "20",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 3,
+        "first_name": "Tianna",
+        "last_name": "Chambers",
+        "position": "G",
+        "height": "6' 1\"",
+        "jersey_number": "11",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 4,
+        "first_name": "Essence",
+        "last_name": "Cody",
+        "position": "F",
+        "height": "6' 4\"",
+        "jersey_number": "21",
+        "team": {
+          "id": 287,
+          "conference_id": 24,
+          "name": "Aggies",
+          "full_name": "Texas A&M Aggies",
+          "college": "Texas A&M",
+          "abbreviation": "TA&M"
+        }
+      },
+      {
+        "id": 5,
+        "first_name": "Diana",
+        "last_name": "Collins",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "20",
+        "team": {
+          "id": 279,
+          "conference_id": 24,
+          "name": "Wildcats",
+          "full_name": "Kentucky Wildcats",
+          "college": "Kentucky",
+          "abbreviation": "UK"
+        }
+      },
+      {
+        "id": 6,
+        "first_name": "Lourdes",
+        "last_name": "Da Silva Costa",
+        "position": "F",
+        "height": "6' 3\"",
+        "jersey_number": "7",
+        "team": {
+          "id": 57,
+          "conference_id": 5,
+          "name": "Patriots",
+          "full_name": "George Mason Patriots",
+          "college": "George Mason",
+          "abbreviation": "GMU"
+        }
+      },
+      {
+        "id": 7,
+        "first_name": "Reychel",
+        "last_name": "Douglas",
+        "position": "G",
+        "height": "6' 0\"",
+        "jersey_number": "00",
+        "team": {
+          "id": 45,
+          "conference_id": 4,
+          "name": "Owls",
+          "full_name": "Rice Owls",
+          "college": "Rice",
+          "abbreviation": "RICE"
+        }
+      },
+      {
+        "id": 8,
+        "first_name": "Joy",
+        "last_name": "Egbuna",
+        "position": "F",
+        "height": "6' 3\"",
+        "jersey_number": "7",
+        "team": {
+          "id": 5,
+          "conference_id": 1,
+          "name": "Seminoles",
+          "full_name": "Florida State Seminoles",
+          "college": "Florida State",
+          "abbreviation": "FSU"
+        }
+      },
+      {
+        "id": 9,
+        "first_name": "Waiata",
+        "last_name": "Jennings",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "7",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 10,
+        "first_name": "Naomi",
+        "last_name": "Jones",
+        "position": "F",
+        "height": "6' 4\"",
+        "jersey_number": "31",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 11,
+        "first_name": "Eris",
+        "last_name": "Lester",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "4",
+        "team": {
+          "id": 16,
+          "conference_id": 1,
+          "name": "Cavaliers",
+          "full_name": "Virginia Cavaliers",
+          "college": "Virginia",
+          "abbreviation": "UVA"
+        }
+      },
+      {
+        "id": 12,
+        "first_name": "Alancia",
+        "last_name": "Ramsey",
+        "position": "F",
+        "height": "6' 1\"",
+        "jersey_number": "32",
+        "team": {
+          "id": 12,
+          "conference_id": 1,
+          "name": "Panthers",
+          "full_name": "Pittsburgh Panthers",
+          "college": "Pittsburgh",
+          "abbreviation": "PITT"
+        }
+      },
+      {
+        "id": 13,
+        "first_name": "Ta'Mia",
+        "last_name": "Scott",
+        "position": "G",
+        "height": "6' 0\"",
+        "jersey_number": "15",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 14,
+        "first_name": "Jessica",
+        "last_name": "Timmons",
+        "position": "G",
+        "height": "5' 8\"",
+        "jersey_number": "23",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 15,
+        "first_name": "Karly",
+        "last_name": "Weathers",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "22",
+        "team": {
+          "id": 274,
+          "conference_id": 24,
+          "name": "Crimson Tide",
+          "full_name": "Alabama Crimson Tide",
+          "college": "Alabama",
+          "abbreviation": "ALA"
+        }
+      },
+      {
+        "id": 16,
+        "first_name": "Natalia",
+        "last_name": "Chavez",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "2",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 17,
+        "first_name": "Jordyn",
+        "last_name": "Coleman",
+        "position": "F",
+        "height": "6' 2\"",
+        "jersey_number": "23",
+        "team": {
+          "id": 155,
+          "conference_id": 13,
+          "name": "Blue Hens",
+          "full_name": "Delaware Blue Hens",
+          "college": "Delaware",
+          "abbreviation": "DEL"
+        }
+      },
+      {
+        "id": 18,
+        "first_name": "Emma",
+        "last_name": "Daugherty",
+        "position": "F",
+        "height": "6' 1\"",
+        "jersey_number": "1",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 19,
+        "first_name": "Molly",
+        "last_name": "Daugherty",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "0",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 20,
+        "first_name": "Breanna",
+        "last_name": "Davis",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "5",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 21,
+        "first_name": "Aimee",
+        "last_name": "Flippen",
+        "position": "C",
+        "height": "6' 4\"",
+        "jersey_number": "41",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 22,
+        "first_name": "Riley",
+        "last_name": "Grohman",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "21",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 23,
+        "first_name": "Payton",
+        "last_name": "Hull",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "10",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 24,
+        "first_name": "Meredith",
+        "last_name": "Mayes",
+        "position": "C",
+        "height": "6' 3\"",
+        "jersey_number": "14",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 25,
+        "first_name": "Bree",
+        "last_name": "Riley",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "11",
+        "team": {
+          "id": 197,
+          "conference_id": 16,
+          "name": "Peacocks",
+          "full_name": "Saint Peter's Peacocks",
+          "college": "Saint Peter's",
+          "abbreviation": "SPU"
+        }
+      },
+      {
+        "id": 26,
+        "first_name": "Jazmyn",
+        "last_name": "Stone",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "15",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 27,
+        "first_name": "Emma",
+        "last_name": "Troxell",
+        "position": "F",
+        "height": "6' 0\"",
+        "jersey_number": "24",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 28,
+        "first_name": "Erin",
+        "last_name": "Woodson",
+        "position": "G",
+        "height": "6' 0\"",
+        "jersey_number": "4",
+        "team": {
+          "id": 345,
+          "conference_id": 30,
+          "name": "Wildcats",
+          "full_name": "Abilene Christian Wildcats",
+          "college": "Abilene Christian",
+          "abbreviation": "ACU"
+        }
+      },
+      {
+        "id": 29,
+        "first_name": "Kailee",
+        "last_name": "Bransford",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "14",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 30,
+        "first_name": "Shaena",
+        "last_name": "Brew",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "8",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 31,
+        "first_name": "Izzy",
+        "last_name": "Callaway",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "6",
+        "team": {
+          "id": 110,
+          "conference_id": 9,
+          "name": "Spartans",
+          "full_name": "South Carolina Upstate Spartans",
+          "college": "South Carolina Upstate",
+          "abbreviation": "UPST"
+        }
+      },
+      {
+        "id": 32,
+        "first_name": "Ni'Rah",
+        "last_name": "Clark",
+        "position": "C",
+        "height": "6' 2\"",
+        "jersey_number": "3",
+        "team": {
+          "id": 212,
+          "conference_id": 18,
+          "name": "Eagles",
+          "full_name": "Eastern Michigan Eagles",
+          "college": "Eastern Michigan",
+          "abbreviation": "EMU"
+        }
+      },
+      {
+        "id": 33,
+        "first_name": "Teniesha",
+        "last_name": "Clarke",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "22",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 34,
+        "first_name": "Natalie",
+        "last_name": "Johnson",
+        "position": "G",
+        "height": "5' 8\"",
+        "jersey_number": "5",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 35,
+        "first_name": "Keiryn",
+        "last_name": "McGuff",
+        "position": "G",
+        "height": "6' 0\"",
+        "jersey_number": "14",
+        "team": {
+          "id": 360,
+          "conference_id": 31,
+          "name": "Dons",
+          "full_name": "San Francisco Dons",
+          "college": "San Francisco",
+          "abbreviation": "SF"
+        }
+      },
+      {
+        "id": 36,
+        "first_name": "Monique",
+        "last_name": "Mitchell",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "7",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 37,
+        "first_name": "Liz",
+        "last_name": "Murphy",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "31",
+        "team": {
+          "id": 349,
+          "conference_id": 30,
+          "name": "Mavericks",
+          "full_name": "UT Arlington Mavericks",
+          "college": "UT Arlington",
+          "abbreviation": "UTA"
+        }
+      },
+      {
+        "id": 38,
+        "first_name": "Corinne",
+        "last_name": "Reed",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "5",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 39,
+        "first_name": "Kam'Ren",
+        "last_name": "Rhodes",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "4",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 40,
+        "first_name": "Liisa",
+        "last_name": "Taponen",
+        "position": "C",
+        "height": "6' 5\"",
+        "jersey_number": "14",
+        "team": {
+          "id": 207,
+          "conference_id": 18,
+          "name": "Zips",
+          "full_name": "Akron Zips",
+          "college": "Akron",
+          "abbreviation": "AKR"
+        }
+      },
+      {
+        "id": 41,
+        "first_name": "Maddie",
+        "last_name": "Vejsicky",
+        "position": "G",
+        "height": "6' 0\"",
+        "jersey_number": "14",
+        "team": {
+          "id": 230,
+          "conference_id": 19,
+          "name": "Beacons",
+          "full_name": "Valparaiso Beacons",
+          "college": "Valparaiso",
+          "abbreviation": "VAL"
+        }
+      },
+      {
+        "id": 42,
+        "first_name": "Ella",
+        "last_name": "Wigal",
+        "position": "G",
+        "height": "6' 0\"",
+        "jersey_number": "22",
+        "team": {
+          "id": 112,
+          "conference_id": 9,
+          "name": "Eagles",
+          "full_name": "Winthrop Eagles",
+          "college": "Winthrop",
+          "abbreviation": "WIN"
+        }
+      },
+      {
+        "id": 43,
+        "first_name": "Emily",
+        "last_name": "Adams",
+        "position": "F",
+        "height": "6' 0\"",
+        "jersey_number": "31",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 44,
+        "first_name": "Bhret",
+        "last_name": "Clay",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "14",
+        "team": {
+          "id": 51,
+          "conference_id": 4,
+          "name": "Roadrunners",
+          "full_name": "UTSA Roadrunners",
+          "college": "UTSA",
+          "abbreviation": "UTSA"
+        }
+      },
+      {
+        "id": 45,
+        "first_name": "Alexis",
+        "last_name": "Cortez",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "1",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 46,
+        "first_name": "Jordyn",
+        "last_name": "DeVaughn",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "0",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 47,
+        "first_name": "Tanah",
+        "last_name": "Gorman",
+        "position": "F",
+        "height": "6' 0\"",
+        "jersey_number": "12",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 48,
+        "first_name": "Marissa",
+        "last_name": "Hargrave",
+        "position": "G",
+        "height": "5' 8\"",
+        "jersey_number": "24",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 49,
+        "first_name": "Maddy",
+        "last_name": "Jensen",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "9",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 50,
+        "first_name": "Julia",
+        "last_name": "Leach",
+        "position": "F",
+        "height": "6' 2\"",
+        "jersey_number": "23",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 51,
+        "first_name": "Eva",
+        "last_name": "Love",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "11",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 52,
+        "first_name": "Emma",
+        "last_name": "Lytle",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "25",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 53,
+        "first_name": "AJ",
+        "last_name": "Mannering",
+        "position": "G",
+        "height": "5' 8\"",
+        "jersey_number": "4",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 54,
+        "first_name": "Jayda",
+        "last_name": "McNabb",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "10",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 55,
+        "first_name": "Keelie",
+        "last_name": "O'Hollaren",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "13",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 56,
+        "first_name": "Milahnie",
+        "last_name": "Perry",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "2",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 57,
+        "first_name": "Kori",
+        "last_name": "Rainwater",
+        "position": "F",
+        "height": "6' 1\"",
+        "jersey_number": "21",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 58,
+        "first_name": "Sydney",
+        "last_name": "Roundtree",
+        "position": "F",
+        "height": "6' 0\"",
+        "jersey_number": "5",
+        "team": {
+          "id": 231,
+          "conference_id": 20,
+          "name": "Falcons",
+          "full_name": "Air Force Falcons",
+          "college": "Air Force",
+          "abbreviation": "AF"
+        }
+      },
+      {
+        "id": 59,
+        "first_name": "Rakiyah",
+        "last_name": "Beal",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "0",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 60,
+        "first_name": "Coriah",
+        "last_name": "Beck",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "15",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 61,
+        "first_name": "Jaida",
+        "last_name": "Belton",
+        "position": "F",
+        "height": "6' 4\"",
+        "jersey_number": "5",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 62,
+        "first_name": "Tre'Miyah",
+        "last_name": "Berry",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "23",
+        "team": {
+          "id": 111,
+          "conference_id": 9,
+          "name": "Bulldogs",
+          "full_name": "UNC Asheville Bulldogs",
+          "college": "UNC Asheville",
+          "abbreviation": "UNCA"
+        }
+      },
+      {
+        "id": 63,
+        "first_name": "Moses",
+        "last_name": "Davenport",
+        "position": "C",
+        "height": "6' 5\"",
+        "jersey_number": "23",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 64,
+        "first_name": "Kalyn",
+        "last_name": "Ervin",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "9",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 65,
+        "first_name": "Zaria",
+        "last_name": "Glover",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "2",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 66,
+        "first_name": "Kamiyha",
+        "last_name": "Griffin",
+        "position": "F",
+        "height": "5' 10\"",
+        "jersey_number": "6",
+        "team": {
+          "id": 375,
+          "conference_id": null,
+          "name": "Tigers",
+          "full_name": "West Alabama Tigers",
+          "college": "West Alabama",
+          "abbreviation": "UWA"
+        }
+      },
+      {
+        "id": 67,
+        "first_name": "Sumayah",
+        "last_name": "McIntosh",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "21",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 68,
+        "first_name": "Aniya",
+        "last_name": "Palmer",
+        "position": "G",
+        "height": "6' 1\"",
+        "jersey_number": "11",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 69,
+        "first_name": "Kourtney",
+        "last_name": "Rittenberry",
+        "position": "G",
+        "height": "6' 1\"",
+        "jersey_number": "4",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 70,
+        "first_name": "Shelomi",
+        "last_name": "Sanders",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "22",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 71,
+        "first_name": "Amber",
+        "last_name": "Scott",
+        "position": "G",
+        "height": "5' 9\"",
+        "jersey_number": "10",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 72,
+        "first_name": "Kalia",
+        "last_name": "Walker",
+        "position": "G",
+        "height": "5' 5\"",
+        "jersey_number": "25",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 73,
+        "first_name": "Crystianna",
+        "last_name": "Whitehead",
+        "position": "F",
+        "height": "5' 11\"",
+        "jersey_number": "35",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 74,
+        "first_name": "Vanessa",
+        "last_name": "Wimberly",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "3",
+        "team": {
+          "id": 290,
+          "conference_id": 25,
+          "name": "Bulldogs",
+          "full_name": "Alabama A&M Bulldogs",
+          "college": "Alabama A&M",
+          "abbreviation": "AAMU"
+        }
+      },
+      {
+        "id": 75,
+        "first_name": "McKinna",
+        "last_name": "Brackens",
+        "position": "F",
+        "height": "6' 1\"",
+        "jersey_number": "21",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 76,
+        "first_name": "Heloisa",
+        "last_name": "Carrera",
+        "position": "F",
+        "height": "6' 2\"",
+        "jersey_number": "14",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 77,
+        "first_name": "Deborah",
+        "last_name": "Davenport",
+        "position": "G",
+        "height": "6' 2\"",
+        "jersey_number": "24",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 78,
+        "first_name": "Gabby",
+        "last_name": "Elliott",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "0",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 79,
+        "first_name": "Martina",
+        "last_name": "Fantini",
+        "position": "C",
+        "height": "6' 3\"",
+        "jersey_number": "7",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 80,
+        "first_name": "Heavenly",
+        "last_name": "Greer",
+        "position": "F",
+        "height": "6' 3\"",
+        "jersey_number": "15",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 81,
+        "first_name": "Timya",
+        "last_name": "Grice",
+        "position": "F",
+        "height": "6' 5\"",
+        "jersey_number": "22",
+        "team": {
+          "id": 47,
+          "conference_id": 4,
+          "name": "Owls",
+          "full_name": "Temple Owls",
+          "college": "Temple",
+          "abbreviation": "TEM"
+        }
+      },
+      {
+        "id": 82,
+        "first_name": "Acacia",
+        "last_name": "Hayes",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "10",
+        "team": {
+          "id": 241,
+          "conference_id": 20,
+          "name": "Aggies",
+          "full_name": "Utah State Aggies",
+          "college": "Utah State",
+          "abbreviation": "USU"
+        }
+      },
+      {
+        "id": 83,
+        "first_name": "Jordan",
+        "last_name": "Jones",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "4",
+        "team": {
+          "id": 277,
+          "conference_id": 24,
+          "name": "Gators",
+          "full_name": "Florida Gators",
+          "college": "Florida",
+          "abbreviation": "FLA"
+        }
+      },
+      {
+        "id": 84,
+        "first_name": "Jyah",
+        "last_name": "LoVett",
+        "position": "G",
+        "height": "5' 8\"",
+        "jersey_number": "9",
+        "team": {
+          "id": 218,
+          "conference_id": 18,
+          "name": "Rockets",
+          "full_name": "Toledo Rockets",
+          "college": "Toledo",
+          "abbreviation": "TOL"
+        }
+      },
+      {
+        "id": 85,
+        "first_name": "Makayla",
+        "last_name": "Moore",
+        "position": "G",
+        "height": "6' 0\"",
+        "jersey_number": "12",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 86,
+        "first_name": "Last-Tear",
+        "last_name": "Poa",
+        "position": "G",
+        "height": "5' 11\"",
+        "jersey_number": "13",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 87,
+        "first_name": "Marley",
+        "last_name": "Washenitz",
+        "position": "G",
+        "height": "5' 7\"",
+        "jersey_number": "18",
+        "team": {
+          "id": 240,
+          "conference_id": 20,
+          "name": "Lady Rebels",
+          "full_name": "UNLV Lady Rebels",
+          "college": "UNLV",
+          "abbreviation": "UNLV"
+        }
+      },
+      {
+        "id": 88,
+        "first_name": "Amaya",
+        "last_name": "Williams",
+        "position": "G",
+        "height": "5' 8\"",
+        "jersey_number": "1",
+        "team": {
+          "id": 67,
+          "conference_id": 6,
+          "name": "Sun Devils",
+          "full_name": "Arizona State Sun Devils",
+          "college": "Arizona State",
+          "abbreviation": "ASU"
+        }
+      },
+      {
+        "id": 89,
+        "first_name": "Kaitlyn",
+        "last_name": "Bryant",
+        "position": "F",
+        "height": "5' 11\"",
+        "jersey_number": "4",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 90,
+        "first_name": "Ny'Keria",
+        "last_name": "Flowers",
+        "position": "G",
+        "height": "5' 4\"",
+        "jersey_number": "6",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 91,
+        "first_name": "Amari",
+        "last_name": "Franklin",
+        "position": "G",
+        "height": "5' 8\"",
+        "jersey_number": "0",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 92,
+        "first_name": "Ashley",
+        "last_name": "Gray",
+        "position": "G",
+        "height": "5' 10\"",
+        "jersey_number": "15",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 93,
+        "first_name": "Talayah",
+        "last_name": "Hamilton",
+        "position": "F",
+        "height": "5' 11\"",
+        "jersey_number": "33",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 94,
+        "first_name": "Charlese",
+        "last_name": "McClendon",
+        "position": "F",
+        "height": "5' 11\"",
+        "jersey_number": "10",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 95,
+        "first_name": "Jaqueline",
+        "last_name": "Osei",
+        "position": "F",
+        "height": "6' 3\"",
+        "jersey_number": "34",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 96,
+        "first_name": "Clearia",
+        "last_name": "Peterson",
+        "position": "F",
+        "height": "6' 1\"",
+        "jersey_number": "22",
+        "team": {
+          "id": 19,
+          "conference_id": 2,
+          "name": "Governors",
+          "full_name": "Austin Peay Governors",
+          "college": "Austin Peay",
+          "abbreviation": "APSU"
+        }
+      },
+      {
+        "id": 97,
+        "first_name": "Kaia",
+        "last_name": "Ponder",
+        "position": "F",
+        "height": "6' 0\"",
+        "jersey_number": "7",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 98,
+        "first_name": "Alanah",
+        "last_name": "Pooler",
+        "position": "F",
+        "height": "5' 9\"",
+        "jersey_number": "1",
+        "team": {
+          "id": 291,
+          "conference_id": 25,
+          "name": "Lady Hornets",
+          "full_name": "Alabama State Lady Hornets",
+          "college": "Alabama State",
+          "abbreviation": "ALST"
+        }
+      },
+      {
+        "id": 99,
+        "first_name": "Samiah",
+        "last_name": "Puckett",
+        "position": "C",
+        "height": "6' 3\"",
+        "jersey_number": "7",
+        "team": {
+          "id": 206,
+          "conference_id": 17,
+          "name": "Lady Bulldogs",
+          "full_name": "South Carolina State Lady Bulldogs",
+          "college": "South Carolina State",
+          "abbreviation": "SCST"
+        }
+      },
+      {
+        "id": 100,
+        "first_name": "Shamya",
+        "last_name": "Reid",
+        "position": "G",
+        "height": "5' 6\"",
+        "jersey_number": "12",
+        "team": {
+          "id": 297,
+          "conference_id": 25,
+          "name": "Lady Tigers",
+          "full_name": "Jackson State Lady Tigers",
+          "college": "Jackson State",
+          "abbreviation": "JKST"
+        }
+      }
+    ],
+    "meta": {
+      "next_cursor": 100,
+      "per_page": 100
+    }
+  }
+}

@@ -1,5 +1,4 @@
 import { compareSlotDefinitions } from '@poolmaster/shared/domain';
-import { rowLocksOver } from '../../support/lock-code';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import {
   PrismaSportEventParticipantRepository,
@@ -34,7 +33,7 @@ function reader() {
     sportEvents: new PrismaSportEventRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     tiers: new PrismaSportEventSlotTierRepository(prisma),
-    valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma, rowLocksOver(prisma)),
+    valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
     playerSets: new PrismaPlayerTierSetRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),

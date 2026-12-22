@@ -838,7 +838,14 @@ paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
 
 - keeps a player only when the feed sends a position code the league maps to a position that is
   eligible for a field, and a team. A code the league has no position for is not one of its
-  positions, and is dropped without a finding.
+  positions, and is dropped without a finding. A code is mapped as the feed spells it: NCAA men's
+  basketball sends "Guard", "Forward/Center" and the like, each mapped to its league position (a
+  two-position code to the one it names first), and `roster-position-codes-reference-data.integration.ts`
+  holds each league's mappings to its recorded players response.
+- leaves off a player on a team whose feed sends no position, never guessing one, and raises
+  `ROSTER_PLAYER_POSITION_UNSTATED` (WARNING) on the league, Provider and the player's feed id,
+  named as the feed names them, one per player. The next roster sync that gives them a position,
+  or no longer lists them, resolves it (#2930).
 - reads the team only through a provider mapping of one of the league's TEAM participants. A team
   id mapped to none raises `UNMAPPED_PARTICIPANT` for the team, named as the feed names it. A
   mapped team with no row in the Season's team list leaves its players off and raises
