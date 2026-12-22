@@ -69,8 +69,8 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         _count: { _all: true },
       }),
       // The leagues whose roster and box score syncs run, by the conditions their Syncs card reads (#3478).
-      this.prisma.sportLeaguePositionProviderMapping.findMany({ where: ROSTER_SYNC_RUNS_WHERE, select: { sportLeagueId: true }, distinct: ['sportLeagueId'] }),
-      this.prisma.contestConfigTemplate.findMany({ where: BOX_SCORES_SYNC_RUNS_WHERE, select: { sportLeagueId: true }, distinct: ['sportLeagueId'] }),
+      this.prisma.sportLeaguePositionProviderMapping.groupBy({ by: ['sportLeagueId'], where: ROSTER_SYNC_RUNS_WHERE }),
+      this.prisma.contestConfigTemplate.groupBy({ by: ['sportLeagueId'], where: BOX_SCORES_SYNC_RUNS_WHERE }),
     ]);
     const syncsRoster = new Set(rosterLeagues.map((row) => row.sportLeagueId));
     const readsBoxScores = new Set(boxScoreLeagues.map((row) => row.sportLeagueId));
