@@ -24,6 +24,7 @@ import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { testSlotIdIn } from '../../support/test-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
+import { rowLocksOver } from '../../support/lock-code';
 import {
   asWriteRoute,
   cleanupTestData,
@@ -66,7 +67,7 @@ async function seasonWithCup() {
   const cupDefinitionId = await ensureSeasonCupDefinition(sportLeague.id, prisma);
   const suffix = randomUUID().slice(0, 6).toUpperCase();
   const league = await prisma.league.create({ data: { cupName: 'Schedule Cup', leagueCode: `SC${suffix}`, name: `Schedule League ${suffix}` } });
-  const cup = await new PrismaCupRepository(getAppPrisma()).ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId });
+  const cup = await new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma())).ensure({ leagueId: league.id, championshipYear: YEAR, sportLeagueId: sportLeague.id, cupDefinitionId });
   const url = `/api/v1/sport-leagues/${sportLeague.id}/seasons/${currentSeasonId}/schedule-state`;
   return { sportLeagueId: sportLeague.id, sportLeagueSeasonId: currentSeasonId, cupDefinitionId, cupId: cup.id, leagueId: league.id, admin, url };
 }
@@ -235,7 +236,7 @@ describe('PrismaAdminOverrideRepository.standingOverridesOfLeague of a Season (#
 describe('PrismaCupRepository open all-slots cups of a Season (#2644)', () => {
   it('[leaves-others] finds and counts the Season\'s open all-slots cups of every league, leaving out a crowned one, a listed-slots one and another Season\'s', async () => {
     const prisma = getPrisma();
-    const cups = new PrismaCupRepository(getAppPrisma());
+    const cups = new PrismaCupRepository(getAppPrisma(), rowLocksOver(getAppPrisma()));
     const mine = await seasonWithCup();
     const other = await seasonWithCup();
     const suffix = randomUUID().slice(0, 6).toUpperCase();

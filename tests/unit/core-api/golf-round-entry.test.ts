@@ -48,7 +48,7 @@ function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, k
   // Each step in order: the event's lock, and each read of the round, so a test can see the lock comes first.
   const steps: string[] = [];
   const overrides = {
-    lockScope: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : scope.sportLeagueSeasonId}`); },
+    lock: async (scope: AdminOverrideScope) => { steps.push(`lock ${scope.kind} ${scope.kind === AdminOverrideLockScope.SPORT_EVENT ? scope.sportEventId : scope.sportLeagueSeasonId}`); },
     standingOverride: async (_subject: AdminOverrideKey): Promise<StandingAdminOverride | null> => null,
     open: async (opening: (typeof opened)[number]) => { opened.push(opening); return standingOverrideOn('game-1', { id: 'opened', kind: opening.kind, ...factAt(AdminOverrideFact.STROKE_PLAY_ROUND) }); },
     closeByAdmin: async (_id: string, _close: { reason: string; closedValue: AdminOverrideStoredValue | null }) => true,
@@ -64,7 +64,7 @@ function entry({ isTest = false, stored = true, consequence = NOTHING_SETTLED, k
     },
     fieldGames: { findResults: async () => { steps.push('read rounds'); return results; } },
     overrides,
-    entries: new AdminOverrideEntries({ overrides }),
+    entries: new AdminOverrideEntries({ overrides, scopeLocks: overrides }),
     eventRounds: { findBySportEvent: async () => [ROUND_ONE] },
     consequences: settled.consequences,
     now: () => NOW,

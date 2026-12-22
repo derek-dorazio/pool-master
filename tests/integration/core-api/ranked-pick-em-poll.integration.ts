@@ -12,7 +12,7 @@ import {
 import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { testDomainEvents } from '../../support/domain-events';
-import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
+import { calledVia } from '../../support/in-memory-background-jobs';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
@@ -27,7 +27,7 @@ import { predictionService } from '../season-of-two-weeks';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationAdapters, integrationSyncFindings, setupIntegrationTests, viaJobUnit, teardownIntegrationTests } from '../helpers';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { rowLocksOver } from '../../support/lock-code';
 import { selectSyncProvider } from '../../support/league-sync';
@@ -97,7 +97,7 @@ async function week({ polled }: { polled: boolean }) {
 }
 
 function tiebreakers() {
-  return calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobHandler });
+  return calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT }), { refresh: viaJobUnit });
 }
 
 async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
@@ -209,7 +209,7 @@ describe('a polled week\'s tiebreaker game', () => {
 });
 
 describe('REFRESH_SLOT_TIEBREAKERS job', () => {
-  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobHandler });
+  const refreshAt = (now: Date) => calledVia(new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), scopeLocks: integrationAdapters(getAppPrisma()).scopeLocks, findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => now }), { refresh: viaJobUnit });
 
   it('[run-twice] a second refresh after the week\'s last kickoff was chosen chooses nothing again and queues no second rebuild', async () => {
     const { event, gameOf, slot } = await week({ polled: false });
