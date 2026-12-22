@@ -1035,10 +1035,11 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
       { id: unlinked.id, nextSlotStart: unlinked.startDate, syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 },
       { id: later.id, nextSlotStart: later.startDate, syncProviderCode: ProviderCode.BALLDONTLIE, autoReleaseDaysBeforeStart: 5 },
     ]));
-    // The events (test events left out in the same read), then their slots and those slots' timing
-    // (#2049), Seasons, leagues, each league's events sync row (#3288), its mapping, the provider leagues
-    // and providers in one read each, however many events there are (#3366).
-    expect(statements).toHaveLength(9);
+    // The day-only slots near now (#3097, whose start day is due by their league's zone), the events (test
+    // events left out in the same read), then their slots and those slots' timing (#2049), Seasons,
+    // leagues, each league's events sync row (#3288), its mapping, the provider leagues and providers in
+    // one read each, however many events there are (#3366).
+    expect(statements).toHaveLength(10);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'findAutoReleaseCandidates' })))).resolves.toEqual([]);
   });
 

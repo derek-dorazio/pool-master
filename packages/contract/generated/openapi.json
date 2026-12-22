@@ -118181,6 +118181,7 @@
               "CHECK_CHAMPIONSHIP_YEAR",
               "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
               "LEAGUE_MEMBER_JOINED_EMAILS",
+              "LEAGUE_MEMBER_JOINED_EMAIL",
               "LEAGUE_COMMISSIONER_NOTICES",
               "LEAGUE_COMMISSIONER_NOTICE",
               "SPORT_EVENT_LIVE_STANDINGS",
@@ -118562,6 +118563,7 @@
                     "CHECK_CHAMPIONSHIP_YEAR",
                     "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                     "LEAGUE_MEMBER_JOINED_EMAILS",
+                    "LEAGUE_MEMBER_JOINED_EMAIL",
                     "LEAGUE_COMMISSIONER_NOTICES",
                     "LEAGUE_COMMISSIONER_NOTICE",
                     "SPORT_EVENT_LIVE_STANDINGS",
@@ -118908,6 +118910,7 @@
                   "CHECK_CHAMPIONSHIP_YEAR",
                   "LEAGUE_PLAN_PREVIEW_ENDING_EMAILS",
                   "LEAGUE_MEMBER_JOINED_EMAILS",
+                  "LEAGUE_MEMBER_JOINED_EMAIL",
                   "LEAGUE_COMMISSIONER_NOTICES",
                   "LEAGUE_COMMISSIONER_NOTICE",
                   "SPORT_EVENT_LIVE_STANDINGS",
@@ -120291,7 +120294,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  1
+                  2
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -120426,6 +120429,14 @@
                                 "type": "string",
                                 "format": "date-time"
                               },
+                              "startsAtPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day."
+                              },
                               "endsAt": {
                                 "description": "ISO 8601 datetime string.",
                                 "type": "string",
@@ -120455,6 +120466,7 @@
                             "required": [
                               "place",
                               "startsAt",
+                              "startsAtPrecision",
                               "endsAt"
                             ],
                             "description": "One place the event's games are in, with its games' earliest and latest start."
@@ -120642,6 +120654,14 @@
                                 "type": "string",
                                 "format": "date-time"
                               },
+                              "startsAtPrecision": {
+                                "type": "string",
+                                "enum": [
+                                  "DATE",
+                                  "DATE_TIME"
+                                ],
+                                "description": "DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day."
+                              },
                               "endsAt": {
                                 "description": "ISO 8601 datetime string.",
                                 "type": "string",
@@ -120671,6 +120691,7 @@
                             "required": [
                               "place",
                               "startsAt",
+                              "startsAtPrecision",
                               "endsAt"
                             ],
                             "description": "One place the event's games are in, with its games' earliest and latest start."
@@ -120867,6 +120888,14 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "startsAtPrecision": {
+                      "type": "string",
+                      "enum": [
+                        "DATE",
+                        "DATE_TIME"
+                      ],
+                      "description": "DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day."
+                    },
                     "completed": {
                       "type": "boolean"
                     },
@@ -120895,6 +120924,7 @@
                   "required": [
                     "providerGameId",
                     "startsAt",
+                    "startsAtPrecision",
                     "completed",
                     "teams"
                   ],
@@ -120913,7 +120943,7 @@
             "description": "A Season's schedule: what the league events sync reads.",
             "example": {
               "kind": "EVENTS",
-              "shapeVersion": 1,
+              "shapeVersion": 2,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "providerSeasonId": "example-season",
@@ -120931,6 +120961,7 @@
                         "code": "example-slot"
                       },
                       "startsAt": "2027-03-04T17:00:00.000Z",
+                      "startsAtPrecision": "DATE_TIME",
                       "endsAt": "2027-03-07T23:00:00.000Z"
                     }
                   ]
@@ -120950,7 +120981,7 @@
               "shapeVersion": {
                 "type": "number",
                 "enum": [
-                  1
+                  2
                 ],
                 "description": "The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION."
               },
@@ -121083,6 +121114,14 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "startsAtPrecision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day."
+                            },
                             "endsAt": {
                               "description": "ISO 8601 datetime string.",
                               "type": "string",
@@ -121112,6 +121151,7 @@
                           "required": [
                             "place",
                             "startsAt",
+                            "startsAtPrecision",
                             "endsAt"
                           ],
                           "description": "One place the event's games are in, with its games' earliest and latest start."
@@ -121569,6 +121609,14 @@
                               "type": "string",
                               "format": "date-time"
                             },
+                            "startsAtPrecision": {
+                              "type": "string",
+                              "enum": [
+                                "DATE",
+                                "DATE_TIME"
+                              ],
+                              "description": "DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day."
+                            },
                             "endsAt": {
                               "description": "ISO 8601 datetime string.",
                               "type": "string",
@@ -121598,6 +121646,7 @@
                           "required": [
                             "place",
                             "startsAt",
+                            "startsAtPrecision",
                             "endsAt"
                           ],
                           "description": "One place the event's games are in, with its games' earliest and latest start."
@@ -121961,7 +122010,7 @@
             "description": "One event's field and, where they are listed, its games: what the event field sync reads.",
             "example": {
               "kind": "FIELD",
-              "shapeVersion": 1,
+              "shapeVersion": 2,
               "providerCode": "POOLMASTER",
               "providerLeagueCode": "example-league",
               "eventReadId": "example-event-1",
@@ -121978,6 +122027,7 @@
                       "code": "example-slot"
                     },
                     "startsAt": "2027-03-04T17:00:00.000Z",
+                    "startsAtPrecision": "DATE_TIME",
                     "endsAt": "2027-03-07T23:00:00.000Z"
                   }
                 ],
@@ -131386,7 +131436,7 @@
         "tags": [
           "Contests"
         ],
-        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable. Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Creates a new contest entry for the authenticated user. This route never returns an existing entry; clients should use the GET entry endpoints to inspect current entry state before or after creation. Entries change only while the contest is OPEN and before its event's scheduled start: 400 CONTEST_ENTRY_LOCKED otherwise. Acting for the caller's squad needs an ACTIVE league membership, which always comes with an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 409 CONTEST_ENTRY_LIMIT_REACHED when the squad holds the contest's most entries per squad, and 409 CONTEST_FULL when the contest holds its league plan's entries per contest (#947), drafts included; entries already in stay and stay editable. 404 SQUAD_NOT_FOUND when a root admin deleted the caller's team while the entry was on its way in (#3532). Who may call: LEAGUE_MEMBER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {

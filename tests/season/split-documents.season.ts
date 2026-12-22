@@ -88,8 +88,8 @@ test('a vendor-fed golf league moves its scores to loaded documents through a re
   expect(change.state).toBe('READY');
   await must(selectSyncProviders({ client: admin, path: { sportLeagueId: league.id }, body: { providerLeagueId: documents.id, ...scoresOnly } }), 'Move the league\'s scores to the provider league');
 
-  // The vendor brings the tournament forward to today and starts it; its events and field still come from the vendor.
-  world.start(tournament, vendorDay(new Date()));
+  // The vendor brings the tournament forward to yesterday, a day whose lock has passed in any zone, and starts it; its events and field still come from the vendor.
+  world.start(tournament, vendorDay(new Date(Date.now() - DAY_MS)));
   await syncEvents(run, league);
 
   // The scores come in as a document naming our own event and golfer ids, read off the leaderboard.

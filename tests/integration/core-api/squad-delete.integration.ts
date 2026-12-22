@@ -32,11 +32,11 @@ import {
   asWriteRouteCalls,
 } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
-import { holdContestLocks, holdTransaction, waitUntilBlockedBy } from '../contest-lock';
+import { holdContestLocks, holdTransaction, waitUntilBlockedBy, waitUntilBlockedThrough } from '../contest-lock';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
-import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
+import { contestOnEvents, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { rowLocksOver } from '../../support/lock-code';
 import { writeSettledStandings } from '../../support/settled-standings';
@@ -314,6 +314,70 @@ describe('SquadRepository', () => {
 
       await expect(locking).resolves.toBeUndefined();
     });
+  });
+});
+
+describe('A team\'s new entry and its delete at the same moment (#3532)', () => {
+  it('takes the team before the contest for a new entry, as the delete does, so the two take turns instead of deadlocking: the entry lands, then the delete removes the team with it', async () => {
+    const seeded = await seedLeagueWithContestHistory();
+    await inactivateOwnerTeam(seeded);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { contestId } = seeded.ownerEntry;
+    const contestSeasonSlotIds = await entrySlotIdsOfRow(getPrisma(), contestId);
+    // Another writer holds the contest, so both make every read they make before it.
+    const holder = holdContestLocks(getPrisma(), [contestId]);
+    const holderPid = await holder.ready;
+
+    // The entry waits first, so it takes the contest first once the holder lets go.
+    const entry = asWriteRoute(() => integrationAdapters().contestEntries.create(
+      { contestId, squadId: seeded.ownerSquad.id, nameOf: (n) => `Second ${String(n)}`, contestSeasonSlotIds },
+      { entriesPerContest: () => null, entriesPerSquad: null },
+    ));
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 1);
+    const deletion = getApp().inject({
+      method: 'DELETE',
+      url: API_ROUTES.squads.detail(seeded.league.id, seeded.ownerSquad.id),
+      headers: withoutJsonBodyHeaders(admin.headers),
+    });
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 2);
+    await holder.release();
+    const [created, deleted] = await Promise.allSettled([entry, deletion]);
+
+    expect(created).toMatchObject({ status: 'fulfilled', value: { status: 'created' } });
+    expect(deleted).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
+    await expect(getPrisma().squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
+    await expect(getPrisma().contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
+  });
+
+  it('answers squadGone for a new entry that waited on the team while its delete committed, before taking the contest, writing no entry', async () => {
+    const seeded = await seedLeagueWithContestHistory();
+    await inactivateOwnerTeam(seeded);
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { contestId } = seeded.ownerEntry;
+    const contestSeasonSlotIds = await entrySlotIdsOfRow(getPrisma(), contestId);
+    // Another writer holds the team, so both make every read they make before it.
+    const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "squads" WHERE id = ${seeded.ownerSquad.id}::uuid FOR UPDATE`);
+    const holderPid = await holder.ready;
+
+    // The delete waits first, so it takes the team first once the holder lets go.
+    const deletion = getApp().inject({
+      method: 'DELETE',
+      url: API_ROUTES.squads.detail(seeded.league.id, seeded.ownerSquad.id),
+      headers: withoutJsonBodyHeaders(admin.headers),
+    });
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 1);
+    const entry = asWriteRoute(() => integrationAdapters().contestEntries.create(
+      { contestId, squadId: seeded.ownerSquad.id, nameOf: (n) => `Second ${String(n)}`, contestSeasonSlotIds },
+      { entriesPerContest: () => null, entriesPerSquad: null },
+    ));
+    await waitUntilBlockedThrough(getPrisma(), holderPid, 2);
+    await holder.release();
+    const [deleted, created] = await Promise.allSettled([deletion, entry]);
+
+    expect(deleted).toMatchObject({ status: 'fulfilled', value: { statusCode: 200 } });
+    expect(created).toEqual({ status: 'fulfilled', value: { status: 'squadGone' } });
+    await expect(getPrisma().squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
+    await expect(getPrisma().contestEntry.count({ where: { contestId, squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
   });
 });
 

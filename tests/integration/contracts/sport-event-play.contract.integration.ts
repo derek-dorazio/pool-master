@@ -497,7 +497,7 @@ describeRepositoryContract<SportEventsWorld>(
         const [held] = (await w.events.findSlots([holder])).get(holder) ?? [];
         await w.seasonSlots.recordSyncedSlots({
           eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }, { sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: held.id }],
-          slotDates: [{ seasonSlotId: free, startsAt: at(15), endsAt: at(16) }],
+          slotDates: [{ seasonSlotId: free, startsAt: at(15), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(16) }],
           confirmedWindows: [],
         });
         const slots = await w.events.findSlots([event, holder]);
@@ -505,6 +505,21 @@ describeRepositoryContract<SportEventsWorld>(
         expect(ids(slots.get(event) ?? []).includes(held.id)).toBe(false);
         expect(ids(slots.get(holder) ?? [])).toEqual([held.id]);
         expect((slots.get(event) ?? []).find((slot) => slot.id === free)?.startsAt).toEqual(at(15));
+      });
+
+      it('writes a start the feed sent as a day only with its precision, and reads it back as a day only (#3097)', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const event = await w.event(league, { startsAt: at(7) });
+        const free = await w.slot(league, at(14));
+        const day = new Date(Date.UTC(at(15).getUTCFullYear(), at(15).getUTCMonth(), at(15).getUTCDate()));
+        await w.seasonSlots.recordSyncedSlots({
+          eventSlots: [{ sportEventId: event, sportLeagueSeasonId: league.seasonId, seasonSlotId: free }],
+          slotDates: [{ seasonSlotId: free, startsAt: day, startsAtPrecision: StartPrecision.DATE, endsAt: at(16) }],
+          confirmedWindows: [],
+        });
+        const written = ((await w.events.findSlots([event])).get(event) ?? []).find((slot) => slot.id === free);
+        expect({ startsAt: written?.startsAt, startsAtPrecision: written?.startsAtPrecision }).toEqual({ startsAt: day, startsAtPrecision: StartPrecision.DATE });
       });
     });
   },

@@ -11,8 +11,8 @@ import {
   type Client,
   writeSportLeagueProviderIdentityMappings,
 } from '@poolmaster/contract/sdk';
-import { ProviderDocumentSchema, ProviderLeagueResponseSchema, type ProviderDocumentWire } from '@poolmaster/shared/dto';
-import { BackgroundJobStatus, EventGrouping, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { ProviderDocumentSchema, ProviderLeagueResponseSchema, type ProviderDocumentWire, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
+import { BackgroundJobStatus, EventGrouping, ProviderCode, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma, getFunctionalRunId } from './setup';
 import { standardPricingFor } from './standard-pricing';
@@ -195,11 +195,11 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     expect(await mapDefinitions(admin.client, league.id)).toBe(1);
     const startDate = new Date(Date.now() + 10 * DAY).toISOString();
     const endDate = new Date(Date.now() + 13 * DAY).toISOString();
-    const source = { providerCode: 'POOLMASTER', providerLeagueCode, shapeVersion: 1 } as const;
-    const theOpen: EventWire = { idKind: 'EVENT', externalId, name: `The Open ${RUN}`, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(slot.key), startsAt: startDate, endsAt: endDate }] };
-    const eventsDocument: ProviderDocumentWire = { ...source, kind: 'EVENTS', providerSeasonId, events: [theOpen] };
+    const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
+    const theOpen: EventWire = { idKind: 'EVENT', externalId, name: `The Open ${RUN}`, startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(slot.key), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate }] };
+    const eventsDocument: ProviderDocumentWire = { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId, events: [theOpen] };
     const fieldDocument: ProviderDocumentWire = {
-      ...source, kind: 'FIELD', eventReadId: externalId,
+      ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: externalId,
       event: { ...theOpen, participants: GOLFERS.map((name, index) => ({ externalId: `g-${String(index + 1)}`, name: `${name} ${RUN}`, ranking: index + 1 })) },
     };
     const events = () => database.sportEvent.findMany({ where: { sportLeagueId: league.id }, select: { id: true, name: true, startDate: true, updatedAt: true, providerMappings: { select: { externalId: true } } } });
@@ -229,7 +229,7 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
 
     // Scores are taken once the event is released: before, a SCORES document has nothing to sync and is not stored.
     const round = (participantExternalId: string, strokes: number, scoreToPar: number) => ({ participantExternalId, round: 1, strokes, scoreToPar, thru: 18, status: 'FINISHED' as const });
-    const scoresDocument: ProviderDocumentWire = { ...source, kind: 'SCORES', eventReadId: externalId, scores: { category: 'GOLF', externalEventId: externalId, rounds: [round('g-1', 70, -2), round('g-2', 72, 0)] } };
+    const scoresDocument: ProviderDocumentWire = { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES, kind: 'SCORES', eventReadId: externalId, scores: { category: 'GOLF', externalEventId: externalId, rounds: [round('g-1', 70, -2), round('g-2', 72, 0)] } };
     expectFunctionalError(await loadProviderDocument({ throwOnError: false, client: admin.client, body: scoresDocument }), { status: 422, code: 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC' });
     await release(admin.client, event.id);
     const scores = () => sideScores(league.id);
@@ -254,21 +254,21 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     expect(await mapDefinitions(admin.client, league.id)).toBe(2);
     await database.sportLeagueCompetition.updateMany({ where: { sportLeagueId: league.id }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
     const at = (days: number, hours = 0) => new Date(Date.now() + days * DAY + hours * 60 * 60 * 1000).toISOString();
-    const weekOne = { place: vendor(slotOne.key), startsAt: at(10), endsAt: at(10, 4) };
-    const weekTwo = { place: vendor(slotTwo.key), startsAt: at(17), endsAt: at(17, 4) };
+    const weekOne = { place: vendor(slotOne.key), startsAt: at(10), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(10, 4) };
+    const weekTwo = { place: vendor(slotTwo.key), startsAt: at(17), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at(17, 4) };
     // Ten teams: eight play week one's four games, enough to fill the tiers a release asks for, and two play week two's one.
     const teams = Array.from({ length: 10 }, (_, index) => ({ externalId: `t-${String(index).padStart(2, '0')}`, name: `Team ${String(index).padStart(2, '0')} ${RUN}`, abbreviation: `T${String(index).padStart(2, '0')}`, ranking: index + 1 }));
     const slate: EventWire = { idKind: 'SEASON_SLATE', externalId: providerSeasonId, startDate: weekOne.startsAt, endDate: weekTwo.endsAt, providerSlots: [weekOne, weekTwo], teams: teams.map((team) => team.externalId) };
-    const source = { providerCode: 'POOLMASTER', providerLeagueCode, shapeVersion: 1 } as const;
+    const source = { providerCode: 'POOLMASTER', providerLeagueCode } as const;
     const game = (providerGameId: string, week: typeof weekOne, home: string, away: string) => ({
       games: [{ providerGameId, gameNumber: 1 }], slotPlace: week.place, teams: { homeExternalId: home, awayExternalId: away }, scheduledAt: { at: week.startsAt, precision: 'DATE_TIME' as const },
     });
     const WEEK_ONE_GAMES = ['game-1', 'game-2', 'game-3', 'game-4'] as const;
     /** Week one's game N is played by teams 2N-2 and 2N-1. */
     const teamOf = (providerGameId: string, side: 0 | 1) => teams[(WEEK_ONE_GAMES.findIndex((each) => each === providerGameId)) * 2 + side].externalId;
-    const eventsDocument: ProviderDocumentWire = { ...source, kind: 'EVENTS', providerSeasonId, events: [slate], leagueParticipants: teams };
+    const eventsDocument: ProviderDocumentWire = { ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.EVENTS, kind: 'EVENTS', providerSeasonId, events: [slate], leagueParticipants: teams };
     const fieldDocument: ProviderDocumentWire = {
-      ...source, kind: 'FIELD', eventReadId: providerSeasonId,
+      ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.FIELD, kind: 'FIELD', eventReadId: providerSeasonId,
       event: { ...slate, participants: teams, games: [...WEEK_ONE_GAMES.map((each) => game(each, weekOne, teamOf(each, 0), teamOf(each, 1))), game('game-5', weekTwo, 't-08', 't-09')] },
     };
     /** Each of the league's events in start order: its games' provider ids and the teams on its field. */
@@ -306,7 +306,7 @@ describe('SDK Functional: a league synced from loaded provider documents', () =>
     await release(admin.client, made[0].id);
     const final = (providerGameId: string, home: string, away: string, homeScore: number, awayScore: number) => ({ providerGameId, homeTeamExternalId: home, awayTeamExternalId: away, state: 'FINAL' as const, homeScore, awayScore });
     const scoresDocument: ProviderDocumentWire = {
-      ...source, kind: 'SCORES', eventReadId: providerSeasonId,
+      ...source, shapeVersion: PROVIDER_DOCUMENT_SHAPE_VERSIONS.SCORES, kind: 'SCORES', eventReadId: providerSeasonId,
       scores: { category: 'GAME', games: [final('game-1', teamOf('game-1', 0), teamOf('game-1', 1), 24, 17), final('game-5', 't-08', 't-09', 3, 0)] },
     };
 

@@ -19,7 +19,7 @@
  * teams, which share a name, each map to their own league's participant.
  */
 
-import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport, StartPrecision, ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type ProviderSlotPlay, type Sport, StartPrecision, type StartWithPrecision, ProviderCode } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderGameTeams, ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -63,10 +63,15 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
     endDate: new Date(Math.max(...times)),
     // A bracket game's place is the vendor's postseason round, First Four included; an undated game has no place in time yet.
     providerSlots: slotPlaysOf(games.flatMap((game) => (game.date && game.round !== undefined
-      ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: Date.parse(game.date) }]
+      ? [{ place: seasonPlace(ProviderSeasonType.POSTSEASON, game.round), start: ncaaGameStart(game.date) }]
       : []))).concat(listedPlays),
     teams: teamsNamedBy([...games.flatMap((game) => [game.home_team?.id, game.away_team?.id]), ...listed.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])]),
   };
+}
+
+/** A game's start: the feed sends every tournament game's tip-off with its time. One function for its slot and its schedule. */
+function ncaaGameStart(date: string): StartWithPrecision {
+  return { at: new Date(date), precision: StartPrecision.DATE_TIME };
 }
 
 /** A games list row's vendor id. */
@@ -95,7 +100,7 @@ function toNcaaListedGamePlays(league: NcaaTournamentLeague, games: readonly Nca
     const name = listedGameName(game);
     const startsAt = new Date(required(game.date, path, name, 'date'));
     const teams = listedTeamIds(league, game);
-    return teams === null ? [] : [{ place: null, startsAt, endsAt: startsAt, teams: [teams.homeExternalId, teams.awayExternalId], gameIds: [String(required(game.id, path, name, 'id'))] }];
+    return teams === null ? [] : [{ place: null, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: startsAt, teams: [teams.homeExternalId, teams.awayExternalId], gameIds: [String(required(game.id, path, name, 'id'))] }];
   });
 }
 
@@ -110,7 +115,7 @@ export function toNcaaListedScheduledGames(league: NcaaTournamentLeague, games: 
     return {
       games: [{ providerGameId: listedGameId(league, game), gameNumber: 1 }],
       teams: listedTeamIds(league, game),
-      scheduledAt: { at: new Date(required(game.date, path, name, 'date')), precision: StartPrecision.DATE_TIME },
+      scheduledAt: ncaaGameStart(required(game.date, path, name, 'date')),
     };
   });
 }
@@ -249,7 +254,7 @@ export function toNcaaScheduledGames(games: readonly NcaaBracketGame[]): Provide
       games: [{ providerGameId: String(game.game_id), gameNumber: 1 }],
       slotPlace: seasonPlace(ProviderSeasonType.POSTSEASON, round),
       teams: home === null || away === null ? null : { homeExternalId: participantFeedId(home.id), awayExternalId: participantFeedId(away.id) },
-      scheduledAt: game.date ? { at: new Date(game.date), precision: StartPrecision.DATE_TIME } : null,
+      scheduledAt: game.date ? ncaaGameStart(game.date) : null,
     }];
   });
 }

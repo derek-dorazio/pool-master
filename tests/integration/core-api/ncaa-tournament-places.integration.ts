@@ -7,7 +7,7 @@
  * Four differently, and only their mapping rows say so. No mocks.
  */
 import { expect } from '@jest/globals';
-import { matchProviderSlots, type ProviderSlotPlay } from '@poolmaster/shared/domain';
+import { matchProviderSlots, type ProviderSlotPlay, StartPrecision } from '@poolmaster/shared/domain';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { ncaabBracketListSchema, ncaaBracketListSchema } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import { toNcaaScheduledGames } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
@@ -37,7 +37,7 @@ async function slotKindsOf(providerLeagueCode: string, games: readonly ProviderS
   // A placed game is matched by its place alone; a game the vendor has not timed yet takes any time.
   const plays: ProviderSlotPlay[] = games.map((game) => {
     const at = game.scheduledAt?.at ?? UNTIMED;
-    return { place: game.slotPlace ?? null, startsAt: at, endsAt: at };
+    return { place: game.slotPlace ?? null, startsAt: at, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: at };
   });
 
   const { matched, unmatched } = matchProviderSlots(plays, slots);

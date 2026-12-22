@@ -10,7 +10,7 @@
  * league and kind of participant, so a bare number never collides with a golfer's.
  */
 
-import { ProviderEventIdKind, type Sport, StartPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type Sport, StartPrecision, type StartWithPrecision, ProviderCode, itemAt } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -35,7 +35,8 @@ function required<Value>(value: Value | undefined, gameId: number | undefined, f
  * asked by. A slate names none of our events (#2442): its competitions and its weeks do.
  */
 function toNflGamesEvent(sport: Sport, externalId: string, games: readonly NflGame[]): SportEvent {
-  const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
+  const starts = games.map(nflGameStart);
+  const times = starts.map((start) => start.at.getTime());
   return {
     externalId,
     // A slot game league's events are read by the Season's slot places (#2338): the id names its slate.
@@ -46,7 +47,7 @@ function toNflGamesEvent(sport: Sport, externalId: string, games: readonly NflGa
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const place = gamePlaceOf(NFL_GAMES_ENDPOINT, game);
-      return place === null ? [] : [{ place, start: itemAt(times, index, 'game start') }];
+      return place === null ? [] : [{ place, start: itemAt(starts, index, 'game start') }];
     })),
     teams: teamsNamedBy(games.flatMap((game) => [game.home_team?.id, game.visitor_team?.id])),
   };
@@ -112,6 +113,11 @@ function toNflPlacedGame(game: NflGame): ProviderScheduledGame {
   return { ...toNflScheduledGame(game), ...(slotPlace !== null && { slotPlace }) };
 }
 
+/** A game's start: the feed sends every NFL game's kickoff with its time. One function for its slot and its schedule. */
+function nflGameStart(game: NflGame): StartWithPrecision {
+  return { at: new Date(required(game.date, game.id, 'date')), precision: StartPrecision.DATE_TIME };
+}
+
 /**
  * A game as scheduled, naming no round: its caller says where it is played. A game listed before
  * its teams are known has none (#3252).
@@ -122,7 +128,7 @@ function toNflScheduledGame(game: NflGame): ProviderScheduledGame {
   return {
     games: [{ providerGameId: String(required(game.id, game.id, 'id')), gameNumber: 1 }],
     teams: teams === null ? null : { homeExternalId: participantFeedId(teams.home), awayExternalId: participantFeedId(teams.away) },
-    scheduledAt: { at: new Date(required(game.date, game.id, 'date')), precision: StartPrecision.DATE_TIME },
+    scheduledAt: nflGameStart(game),
   };
 }
 

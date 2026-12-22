@@ -49827,7 +49827,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'VALUE_SYNCED_FIELD' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'LEAGUE_COMMISSIONER_NOTICE' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'CONTEST_STANDINGS_MOMENT' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START' | 'MOVE_ENDED_PLANS_TO_FREE';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'VALUE_SYNCED_FIELD' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAIL' | 'LEAGUE_COMMISSIONER_NOTICES' | 'LEAGUE_COMMISSIONER_NOTICE' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'CONTEST_STANDINGS_MOMENT' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START' | 'MOVE_ENDED_PLANS_TO_FREE';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -49976,7 +49976,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'VALUE_SYNCED_FIELD' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'LEAGUE_COMMISSIONER_NOTICE' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'CONTEST_STANDINGS_MOMENT' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START' | 'MOVE_ENDED_PLANS_TO_FREE';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'VALUE_SYNCED_FIELD' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAIL' | 'LEAGUE_COMMISSIONER_NOTICES' | 'LEAGUE_COMMISSIONER_NOTICE' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'CONTEST_STANDINGS_MOMENT' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START' | 'MOVE_ENDED_PLANS_TO_FREE';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -50102,7 +50102,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'VALUE_SYNCED_FIELD' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_COMMISSIONER_NOTICES' | 'LEAGUE_COMMISSIONER_NOTICE' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'CONTEST_STANDINGS_MOMENT' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START' | 'MOVE_ENDED_PLANS_TO_FREE';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'SETTLE_GAME_CONTEST' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'VALUE_SYNCED_FIELD' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'REFRESH_EVENT_LOCKS' | 'SYNC_LEAGUE_ROSTER' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS' | 'CONTEST_ENTRY_REMINDERS' | 'SWEEPSTAKES_DRAW_RECEIPTS' | 'CHECK_CHAMPIONSHIP_YEAR' | 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAILS' | 'LEAGUE_MEMBER_JOINED_EMAIL' | 'LEAGUE_COMMISSIONER_NOTICES' | 'LEAGUE_COMMISSIONER_NOTICE' | 'SPORT_EVENT_LIVE_STANDINGS' | 'CONTEST_LIVE_STANDINGS' | 'CONTEST_STANDINGS_MOMENT' | 'SPORT_EVENT_STILL_DRAFT_EMAILS' | 'DRAW_SWEEPSTAKES' | 'CHECK_PROVIDER_FINDINGS' | 'REOPEN_VOIDED_ENTRY_WEEKS' | 'TELL_SETTLED_EVENT_START' | 'MOVE_ENDED_PLANS_TO_FREE';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -50621,7 +50621,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -50678,6 +50678,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -50765,6 +50769,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -50870,6 +50878,10 @@ export type ProviderDocument = {
          * ISO 8601 datetime string.
          */
         startsAt: string;
+        /**
+         * DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+         */
+        startsAtPrecision: 'DATE' | 'DATE_TIME';
         completed: boolean;
         /**
          * The two teams by the provider's ids, home first.
@@ -50884,7 +50896,7 @@ export type ProviderDocument = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -50941,6 +50953,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51145,6 +51161,10 @@ export type ProviderDocument = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51672,7 +51692,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -51729,6 +51749,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51804,6 +51828,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -51897,6 +51925,10 @@ export type ProviderDocumentWritable = {
          * ISO 8601 datetime string.
          */
         startsAt: string;
+        /**
+         * DATE when the start is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+         */
+        startsAtPrecision: 'DATE' | 'DATE_TIME';
         completed: boolean;
     }>;
 } | {
@@ -51904,7 +51936,7 @@ export type ProviderDocumentWritable = {
     /**
      * The version of this kind's shape the document is written in. Another version is refused with 422 PROVIDER_DOCUMENT_SHAPE_VERSION.
      */
-    shapeVersion: 1;
+    shapeVersion: 2;
     /**
      * The provider the document is loaded for.
      */
@@ -51961,6 +51993,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */
@@ -52153,6 +52189,10 @@ export type ProviderDocumentWritable = {
              * ISO 8601 datetime string.
              */
             startsAt: string;
+            /**
+             * DATE when the earliest of its games is stated as a day only (stored at 00:00 UTC of that day); DATE_TIME when it has a time of day.
+             */
+            startsAtPrecision: 'DATE' | 'DATE_TIME';
             /**
              * ISO 8601 datetime string.
              */

@@ -4,7 +4,7 @@
  * moves; `isLocked` is what every reader asks.
  */
 import { expect } from '@jest/globals';
-import { earliestLock, isLocked, LockSource, lockStartOf, lockTimeOf, nextLock, StartPrecision, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
+import { DAY_ONLY_START_BAND_MS, dayOnlyStartDay, earliestLock, isLocked, LockSource, lockStartOf, lockTimeOf, nextLock, StartPrecision, type LockProfile, type LockTime } from '@poolmaster/shared/domain';
 
 const STANDARD: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 12 * 60 };
 const EARLY_START: LockProfile = { leadMinutes: 5, fallbackDaysBefore: 0, fallbackMinuteOfDay: 0 };
@@ -114,5 +114,27 @@ describe('earliestLock', () => {
   it('takes the earliest of a slot\'s Game locks, with its source, and none from none', () => {
     expect(earliestLock([timed('2027-10-08T00:10:00Z'), admin('2027-10-07T23:00:00Z'), timed('2027-10-10T17:00:00Z')])).toEqual(admin('2027-10-07T23:00:00Z'));
     expect(earliestLock([])).toBeNull();
+  });
+});
+
+describe('dayOnlyStartDay', () => {
+  it('reads a day-only start (stored at 00:00 UTC of its day) as that calendar day in the league\'s time zone: from its local midnight to the next', () => {
+    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'America/New_York')).toEqual({ begins: new Date('2027-01-14T05:00:00Z'), ends: new Date('2027-01-15T05:00:00Z') });
+    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'Australia/Sydney')).toEqual({ begins: new Date('2027-01-13T13:00:00Z'), ends: new Date('2027-01-14T13:00:00Z') });
+    expect(dayOnlyStartDay(new Date('2027-01-14T00:00:00Z'), 'UTC')).toEqual({ begins: new Date('2027-01-14T00:00:00Z'), ends: new Date('2027-01-15T00:00:00Z') });
+  });
+
+  it('gives a day that changes its clock its real length: 23 hours on the spring-forward day', () => {
+    const day = dayOnlyStartDay(new Date('2027-03-14T00:00:00Z'), 'America/New_York');
+    expect(day.ends.getTime() - day.begins.getTime()).toBe(23 * 60 * 60 * 1000);
+  });
+
+  it('keeps every zone\'s day within the band the database reads take around the stored day', () => {
+    const stored = new Date('2027-01-14T00:00:00Z');
+    for (const zone of ['Pacific/Kiritimati', 'Pacific/Pago_Pago', 'Etc/GMT+12', 'Asia/Kolkata']) {
+      const day = dayOnlyStartDay(stored, zone);
+      expect(Math.abs(day.begins.getTime() - stored.getTime())).toBeLessThanOrEqual(DAY_ONLY_START_BAND_MS);
+      expect(Math.abs(day.ends.getTime() - stored.getTime() - 24 * 60 * 60 * 1000)).toBeLessThanOrEqual(DAY_ONLY_START_BAND_MS);
+    }
   });
 });

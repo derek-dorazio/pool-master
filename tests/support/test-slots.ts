@@ -8,7 +8,7 @@
 import { refreshEventLockRows, refreshSlotLockRows } from './lock-rows';
 import { randomInt } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, type PeriodUnit } from '@poolmaster/shared/domain';
+import { LEAGUE_PLAY_BY_SCORING_FAMILY, type PeriodUnit, StartPrecision } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor, type TestCompetition } from './competitions';
 import { seasonSlotOfDefinition } from './event-edition';
 import { adaptersOver } from './adapters-over';
@@ -182,11 +182,11 @@ export async function undatedSyncedSlotIdIn(prisma: PrismaClient | Prisma.Transa
 export async function dateSyncedSlot(
   prisma: PrismaClient | Prisma.TransactionClient,
   seasonSlotId: string,
-  dates: { startsAt: Date; endsAt: Date },
+  dates: { startsAt: Date; endsAt: Date; startsAtPrecision?: StartPrecision },
 ): Promise<void> {
   await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId, isTestData: false }, select: { id: true } });
   if (!('$transaction' in prisma)) throw new Error('A synced slot is dated on the client, not in a transaction.');
-  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, ...dates }], confirmedWindows: [] });
+  await adaptersOver(prisma).sportLeagueSeasons.recordSyncedSlots({ eventSlots: [], slotDates: [{ seasonSlotId, startsAtPrecision: StartPrecision.DATE_TIME, ...dates }], confirmedWindows: [] });
   // Its lock follows its start, as the lock-time job the sync's write queues locks it (#3078).
   await refreshSlotLockRows(prisma, seasonSlotId);
 }
