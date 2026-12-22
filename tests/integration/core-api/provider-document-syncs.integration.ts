@@ -24,6 +24,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { rowLocksOver } from '../../support/lock-code';
 import { PrismaSportEventRepository, PrismaSportEventRoundRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
+import { deleteFieldRowsAndOverrides } from '../../support/override-held-deletes';
 import {
   asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationBackgroundJobs, runningEveryBackgroundJob, setupIntegrationTests,
   withoutJsonBodyHeaders,
@@ -64,7 +65,7 @@ afterEach(async () => {
   const ofFields = { sportEventParticipant: ofLeagues };
   await prisma.sportEventParticipantStanding.deleteMany({ where: ofFields });
   await prisma.sportEventSlotParticipantValuation.deleteMany({ where: ofFields });
-  await prisma.sportEventParticipant.deleteMany({ where: ofLeagues });
+  await deleteFieldRowsAndOverrides(prisma, ofLeagues);
   await prisma.sportEvent.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });

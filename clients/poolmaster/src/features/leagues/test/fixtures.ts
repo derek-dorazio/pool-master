@@ -1,4 +1,4 @@
-import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, TeamIconKey } from '@poolmaster/contract';
+import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadStatus, TeamIconKey } from '@poolmaster/contract';
 import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
@@ -56,7 +56,7 @@ type LeagueSquadFixture = Pick<
   | 'leagueId'
   | 'name'
   | 'iconKey'
-  | 'isActive'
+  | 'status'
   | 'memberCount'
   | 'createdAt'
   | 'updatedAt'
@@ -168,7 +168,7 @@ const baseLeagueSquad: LeagueSquadFixture = {
   leagueId: 'league-1',
   name: 'Casey Crushers',
   iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
-  isActive: true,
+  status: SquadStatus.ACTIVE,
   memberCount: 1,
   createdAt: '2026-04-15T00:00:00.000Z',
   updatedAt: '2026-04-15T00:00:00.000Z',

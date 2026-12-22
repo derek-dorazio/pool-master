@@ -144,6 +144,7 @@ export class MemberService {
         membershipRepo: repos.leagueMemberships,
         squadRepo: repos.squads,
         squadMembershipRepo: repos.squadMemberships,
+        whenLastOwnerLeaves: 'INACTIVATE_TEAM',
         logger: this.logger,
       });
       if (inactivatedSquadId) {

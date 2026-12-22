@@ -32,7 +32,7 @@ import {
   asWriteRouteCalls,
 } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
-import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
+import { holdContestLocks, holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { freshEventEdition } from '../../support/event-edition';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -52,6 +52,16 @@ afterAll(async () => {
  * owner's team has an entry with a pick and a settled standing, plus a pending co-owner
  * invitation to the owner's team.
  */
+/** Inactivates the owner's team as its commissioner does, through the route, ending its owner's seat with it (#3024). */
+async function inactivateOwnerTeam(seeded: Awaited<ReturnType<typeof seedLeagueWithContestHistory>>): Promise<void> {
+  const response = await getApp().inject({
+    method: 'POST',
+    url: `/api/v1/leagues/${seeded.league.id}/squads/${seeded.ownerSquad.id}/inactivate`,
+    headers: withoutJsonBodyHeaders(seeded.commissioner.headers),
+  });
+  expect(response.statusCode).toBe(200);
+}
+
 async function seedLeagueWithContestHistory() {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
@@ -175,7 +185,7 @@ describe('Permanently deleting an inactive team', () => {
     const prisma = getPrisma();
     const app = getApp();
     const seeded = await seedLeagueWithContestHistory();
-    await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });
+    await inactivateOwnerTeam(seeded);
 
     const response = await app.inject({
       method: 'DELETE',
@@ -210,7 +220,7 @@ describe('Permanently deleting an inactive team', () => {
     const seeded = await seedLeagueWithContestHistory();
     const admin = await createTestUser({ isRootAdmin: true });
     await prisma.contest.update({ where: { id: seeded.ownerEntry.contestId }, data: { status: 'COMPLETED' } });
-    await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });
+    await inactivateOwnerTeam(seeded);
 
     const response = await app.inject({
       method: 'DELETE',
@@ -230,7 +240,7 @@ describe('SquadService.deleteInactiveSquad', () => {
     const prisma = getAppPrisma();
     return new SquadService({ now: () => new Date(),
       squads: new PrismaSquadRepository(prisma, rowLocksOver(prisma)),
-      squadMemberships: new PrismaSquadMembershipRepository(prisma),
+      squadMemberships: new PrismaSquadMembershipRepository(prisma, rowLocksOver(prisma)),
       leagueMemberships: new PrismaLeagueMembershipRepository(prisma, leagueMembershipCache, rowLocksOver(prisma)),
       users: new PrismaUserRepository(prisma, rowLocksOver(prisma)),
       standings: integrationAdapters(prisma).contestEntryStandings,
@@ -241,7 +251,7 @@ describe('SquadService.deleteInactiveSquad', () => {
   it('[leaves-others] deletes the inactive team\'s picks, entries, owner invitations, ownership rows and the team itself, leaving another team\'s entry and pick', async () => {
     const prisma = getPrisma();
     const seeded = await seedLeagueWithContestHistory();
-    await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });
+    await inactivateOwnerTeam(seeded);
 
     await asWriteRoute(() => squadService().deleteInactiveSquad(seeded.league.id, seeded.ownerSquad.id, seeded.commissioner.user.id));
 
@@ -260,8 +270,9 @@ describe('SquadRepository', () => {
     it('[leaves-others] deletes the team\'s picks, entries, owner invitations, ownership rows and the team, leaving another team\'s entry and pick', async () => {
       const prisma = getPrisma();
       const seeded = await seedLeagueWithContestHistory();
+      await inactivateOwnerTeam(seeded);
 
-      await asWriteRoute(() => integrationAdapters().squads.deleteSquadCascade(seeded.ownerSquad.id));
+      await expect(asWriteRoute(() => integrationAdapters().squads.deleteSquadCascade(seeded.ownerSquad.id))).resolves.toBe(true);
 
       await expect(prisma.squad.findUnique({ where: { id: seeded.ownerSquad.id } })).resolves.toBeNull();
       await expect(prisma.contestEntry.count({ where: { squadId: seeded.ownerSquad.id } })).resolves.toBe(0);
@@ -283,6 +294,22 @@ describe('SquadRepository', () => {
 
       const locking = asWriteRoute(() => integrationAdapters().squads.lockEnteredContests(seeded.ownerSquad.id));
       await waitUntilBlockedBy(getPrisma(), holderPid);
+      await holder.release();
+
+      await expect(locking).resolves.toBeUndefined();
+    });
+
+    it('takes the team\'s row before any contest row, the one lock order, so it waits on a held team row while holding no contest', async () => {
+      const seeded = await seedLeagueWithContestHistory();
+      const holder = holdTransaction(getPrisma(), (tx) => tx.$queryRaw`SELECT id FROM "squads" WHERE id = ${seeded.ownerSquad.id}::uuid FOR UPDATE`);
+      const holderPid = await holder.ready;
+
+      const locking = asWriteRoute(() => integrationAdapters().squads.lockEnteredContests(seeded.ownerSquad.id));
+      await waitUntilBlockedBy(getPrisma(), holderPid);
+      // While it waits on the team, the contest it entered is free for a draw to take.
+      const contestFree = holdContestLocks(getPrisma(), [seeded.ownerEntry.contestId]);
+      await contestFree.ready;
+      await contestFree.release();
       await holder.release();
 
       await expect(locking).resolves.toBeUndefined();
@@ -310,7 +337,7 @@ describe('Deleting a team lands whole or not at all', () => {
   it('keeps the team\'s entries, picks and ownership rows when the team row\'s own delete is refused last', async () => {
     const prisma = getPrisma();
     const seeded = await seedLeagueWithContestHistory();
-    await prisma.squad.update({ where: { id: seeded.ownerSquad.id }, data: { isActive: false } });
+    await inactivateOwnerTeam(seeded);
     const squads = asWriteRouteCalls(new SquadService({ now: () => new Date(),
       squads: integrationAdapters().squads,
       squadMemberships: integrationAdapters().squadMemberships,

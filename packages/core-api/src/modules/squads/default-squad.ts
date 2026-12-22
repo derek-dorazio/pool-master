@@ -3,6 +3,7 @@ import type { Squad, SquadMembership, User } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
 import { createUnderDefaultSquadName, namingSquad } from './squad-name';
+import { seatOwner } from './owner-membership';
 import type { ApiErrorCode } from '@poolmaster/contract';
 
 interface EnsureDefaultSquadForLeagueMemberInput {
@@ -69,25 +70,21 @@ export async function ensureDefaultSquadForLeagueMember(
     );
   }
 
-  const existingSquad = existingMembership
-    ? await input.squadRepo.findById(existingMembership.squadId)
-    : null;
+  // A seat always has its team (the foreign key refuses a team delete that would leave one), so
+  // the member's old team is read once, after they are seated on it again (#3024).
+  if (existingMembership) {
+    // Their seat on their old team again, and the team brought back with them when it is inactive
+    // behind its row lock (#3024).
+    await reseated(seatOn(input, existingMembership.squadId, existingMembership), existingMembership.id);
 
-  if (existingMembership && existingSquad) {
-    if (!existingSquad.isActive) {
-      await input.squadRepo.activate(existingSquad.id);
-    }
-
-    await reseated(input.squadMembershipRepo.reactivate(existingMembership.id, input.now), existingMembership.id);
-
-    const reloadedSquad = await input.squadRepo.findById(existingSquad.id);
+    const reloadedSquad = await input.squadRepo.findById(existingMembership.squadId);
     if (!reloadedSquad) {
       input.logger?.error({
         action: 'squad.ensureDefault.reloadFailed',
-        data: { leagueId: input.leagueId, userId: input.userId, squadId: existingSquad.id },
+        data: { leagueId: input.leagueId, userId: input.userId, squadId: existingMembership.squadId },
       }, 'Failed to reload reactivated squad');
-      // Read back right after its own update, and a squad is deleted only once inactive with no owner: a 500.
-      throw new Error(`Squad ${existingSquad.id} vanished while it was being reactivated.`);
+      // Read back right after its own seat write, and a team with a seat cannot be deleted: a 500.
+      throw new Error(`Squad ${existingMembership.squadId} vanished while it was being reactivated.`);
     }
     input.logger?.info({
       action: 'squad.ensureDefault.reactivated',
@@ -102,7 +99,6 @@ export async function ensureDefaultSquadForLeagueMember(
     createdBy: input.userId,
     name,
     iconKey: input.chosen?.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
-    isActive: true,
   });
   const createdSquad = chosenName !== undefined
     // The member's own choice: a name another team holds is theirs to resolve, so the league's
@@ -112,21 +108,7 @@ export async function ensureDefaultSquadForLeagueMember(
     // member join, so a taken name moves to the next one instead of blocking the join (#3158).
     : await createUnderDefaultSquadName(user, createNamed);
 
-  if (existingMembership) {
-    await reseated(input.squadMembershipRepo.reseat(existingMembership.id, createdSquad.id, input.now), existingMembership.id);
-    input.logger?.info({
-      action: 'squad.ensureDefault.reassignedHistoricalMembership',
-      data: { leagueId: input.leagueId, userId: input.userId, squadId: createdSquad.id },
-    }, 'Created default squad and reassigned historical membership');
-    return createdSquad;
-  }
-
-  await input.squadMembershipRepo.create({
-    squadId: createdSquad.id,
-    leagueId: input.leagueId,
-    userId: input.userId,
-    joinedAt: input.now,
-  });
+  await seatOn(input, createdSquad.id, null);
 
   input.logger?.info({
     action: 'squad.ensureDefault.created',
@@ -143,6 +125,20 @@ export class DefaultSquadProvisioningError extends Error {
     this.name = 'DefaultSquadProvisioningError';
     this.code = code;
   }
+}
+
+/** Seats the member on `squadId` through the one seat writer, bringing an inactive team back with them. */
+function seatOn(input: EnsureDefaultSquadForLeagueMemberInput, squadId: string, existingSeat: SquadMembership | null): Promise<SquadMembership | null> {
+  return seatOwner({
+    leagueId: input.leagueId,
+    squadId,
+    userId: input.userId,
+    now: input.now,
+    existingSeat,
+    ifTeamInactive: 'ACTIVATE',
+    squadRepo: input.squadRepo,
+    squadMembershipRepo: input.squadMembershipRepo,
+  });
 }
 
 /**

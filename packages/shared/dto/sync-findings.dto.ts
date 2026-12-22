@@ -99,6 +99,7 @@ export type ProviderSyncFindingResponse = z.infer<typeof ProviderSyncFindingResp
 
 export const ChangeProviderSyncFindingStatusRequestSchema = z.object({
   action: z.enum([ProviderSyncFindingAction.RESOLVE, ProviderSyncFindingAction.WAIVE, ProviderSyncFindingAction.REOPEN]).describe('One of the finding\'s offered actions: RESOLVE, WAIVE or REOPEN.'),
+  seenStatus: z.enum(ProviderSyncFindingStatus).describe('The finding\'s status as the admin saw it (ProviderSyncFindingDto.status). The change is made only while the finding still holds it; otherwise 409 SYNC_FINDING_STATUS_CHANGED (#3022).'),
   waiveNote: z.string().max(2000).optional().describe('Why it is waived: required, and not blank, for WAIVE; ignored otherwise.'),
 }).describe('A root admin resolving, waiving or reopening a finding.');
 export type ChangeProviderSyncFindingStatusRequest = z.infer<typeof ChangeProviderSyncFindingStatusRequestSchema>;

@@ -10,6 +10,11 @@
  * `removeOwner` used to break it — it ended the squad membership and left the league membership
  * ACTIVE. This suite asserts the invariant directly against the database after each way a
  * membership can begin or end, rather than trusting the two code paths that maintain it.
+ *
+ * It also asserts that every ACTIVE SquadMembership is on an ACTIVE squad (#3024): a team's seats
+ * and its status take turns on the team's row lock, so no seat begins on a team that is going
+ * inactive. The same fault one level up, a league membership ending while a seat is taken on a
+ * path that takes no league lock, is #3503.
  */
 import {
   buildCreateLeaguePayload,
@@ -44,7 +49,7 @@ async function findInvariantViolations(leagueId: string): Promise<string[]> {
   const prisma = getPrisma();
   const [leagueMemberships, squadMemberships] = await Promise.all([
     prisma.leagueMembership.findMany({ where: { leagueId, status: 'ACTIVE' } }),
-    prisma.squadMembership.findMany({ where: { leagueId, status: 'ACTIVE' } }),
+    prisma.squadMembership.findMany({ where: { leagueId, status: 'ACTIVE' }, include: { squad: { select: { status: true } } } }),
   ]);
 
   const activeSquadsByUser = new Map<string, number>();
@@ -65,6 +70,11 @@ async function findInvariantViolations(leagueId: string): Promise<string[]> {
   for (const [userId] of activeSquadsByUser) {
     if (!leagueMemberships.some((membership) => membership.userId === userId)) {
       violations.push(`user ${userId} owns an active squad without an active league membership`);
+    }
+  }
+  for (const membership of squadMemberships) {
+    if (membership.squad.status !== 'ACTIVE') {
+      violations.push(`user ${membership.userId} holds an active seat on team ${membership.squadId}, which is ${membership.squad.status}`);
     }
   }
   return violations;

@@ -31,6 +31,7 @@ import type {
 import { SyncSwitchNewProviderValue, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
   ProviderSyncKind,
+  hasSwitchOnProvider,
   syncProviderOf,
   syncKindsOffered,
   SyncProviderChangeBlocker,
@@ -337,7 +338,7 @@ export class SportLeagueService {
     updates: SportLeagueUpdate & { isActive?: boolean }
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
-    if (updates.isActive === true) this.assertActiveLeagueSynced(sportLeague, { hasEvents: syncProviderOf(sportLeague, ProviderSyncKind.EVENTS) !== null });
+    if (updates.isActive === true) this.assertActiveLeagueSynced(sportLeague, { hasEvents: hasSwitchOnProvider(sportLeague) });
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);

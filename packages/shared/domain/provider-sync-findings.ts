@@ -135,6 +135,11 @@ export interface ProviderSyncFindingSeasonSlot {
 
 /** A root admin's status change: WAIVED needs a note; the others clear it. */
 export interface ProviderSyncFindingStatusChange {
+  /**
+   * The status the root admin saw (#3022): the write moves the finding only while it still holds
+   * it, so a RESOLVED the sync wrote after their read is never overwritten.
+   */
+  from: ProviderSyncFindingStatus;
   status: ProviderSyncFindingStatus;
   waiveNote: string | null;
   changedByUserId: string;

@@ -122,10 +122,16 @@ export function EnterKickoffDialog({ eventId, game, name, onClose, sport }: { ev
 
 /** Waive one of the line's open start findings, with a note saying why; it stays waived when the check sees it again. */
 export function WaiveStartFindingDialog({ row, onClose }: { row: UpcomingStartRow; onClose: () => void }) {
-  const [findingId, setFindingId] = useState(row.openFindings[0]?.id ?? '');
+  const first = row.openFindings.at(0);
+  return first === undefined ? null : <WaiveChosenFindingDialog first={first} onClose={onClose} row={row} />;
+}
+
+function WaiveChosenFindingDialog({ row, first, onClose }: { row: UpcomingStartRow; first: UpcomingStartRow['openFindings'][number]; onClose: () => void }) {
+  const [findingId, setFindingId] = useState(first.id);
   const [note, setNote] = useState('');
   const testId = 'root-admin-upcoming-start-waive';
-  const mutation = useChangeSyncFindingStatus(findingId, {
+  // The waive is made from the status the row shows (#3022).
+  const mutation = useChangeSyncFindingStatus(row.openFindings.find((finding) => finding.id === findingId) ?? first, {
     onSuccess: (saved) => {
       showToast({ title: `${enumLabel('ProviderSyncFindingStatus', saved.status)}: ${enumLabel('ProviderSyncFindingKind', saved.kind)}`, tone: 'success' });
       onClose();

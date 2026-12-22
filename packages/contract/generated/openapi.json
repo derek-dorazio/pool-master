@@ -4972,9 +4972,13 @@
             ],
             "description": "Selected built-in team icon key from the curated PoolMaster team icon catalog."
           },
-          "isActive": {
-            "type": "boolean",
-            "description": "Whether the team is currently active. This lifecycle flag is the source of truth for Team availability and should replace older status-style checks."
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The team's status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated."
           },
           "memberCount": {
             "type": "integer",
@@ -5101,7 +5105,7 @@
           "leagueId",
           "name",
           "iconKey",
-          "isActive",
+          "status",
           "memberCount",
           "createdAt",
           "updatedAt",
@@ -5234,9 +5238,13 @@
                 ],
                 "description": "Selected built-in team icon key from the curated PoolMaster team icon catalog."
               },
-              "isActive": {
-                "type": "boolean",
-                "description": "Whether the team is currently active. This lifecycle flag is the source of truth for Team availability and should replace older status-style checks."
+              "status": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The team's status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated."
               },
               "memberCount": {
                 "type": "integer",
@@ -5363,7 +5371,7 @@
               "leagueId",
               "name",
               "iconKey",
-              "isActive",
+              "status",
               "memberCount",
               "createdAt",
               "updatedAt",
@@ -5505,9 +5513,13 @@
                   ],
                   "description": "Selected built-in team icon key from the curated PoolMaster team icon catalog."
                 },
-                "isActive": {
-                  "type": "boolean",
-                  "description": "Whether the team is currently active. This lifecycle flag is the source of truth for Team availability and should replace older status-style checks."
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The team's status: INACTIVE once its last owner leaves or a commissioner inactivates it, ACTIVE again when an owner is seated."
                 },
                 "memberCount": {
                   "type": "integer",
@@ -5634,7 +5646,7 @@
                 "leagueId",
                 "name",
                 "iconKey",
-                "isActive",
+                "status",
                 "memberCount",
                 "createdAt",
                 "updatedAt",
@@ -6561,9 +6573,13 @@
             ],
             "description": "The squad's built-in team icon."
           },
-          "squadIsActive": {
-            "type": "boolean",
-            "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+          "squadStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
           },
           "position": {
             "type": "integer",
@@ -6628,7 +6644,7 @@
           "squadId",
           "squadName",
           "squadIconKey",
-          "squadIsActive",
+          "squadStatus",
           "position",
           "tied",
           "displayPosition",
@@ -6964,9 +6980,13 @@
                   ],
                   "description": "The squad's built-in team icon."
                 },
-                "squadIsActive": {
-                  "type": "boolean",
-                  "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                "squadStatus": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                 },
                 "position": {
                   "type": "integer",
@@ -7031,7 +7051,7 @@
                 "squadId",
                 "squadName",
                 "squadIconKey",
-                "squadIsActive",
+                "squadStatus",
                 "position",
                 "tied",
                 "displayPosition",
@@ -7392,9 +7412,13 @@
                       ],
                       "description": "The squad's built-in team icon."
                     },
-                    "squadIsActive": {
-                      "type": "boolean",
-                      "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                    "squadStatus": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE"
+                      ],
+                      "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                     },
                     "position": {
                       "type": "integer",
@@ -7459,7 +7483,7 @@
                     "squadId",
                     "squadName",
                     "squadIconKey",
-                    "squadIsActive",
+                    "squadStatus",
                     "position",
                     "tied",
                     "displayPosition",
@@ -31200,6 +31224,93 @@
         ],
         "additionalProperties": false,
         "description": "A sport the platform runs contests on."
+      },
+      "SportLeagueSetupCheckListResponse": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "enum": [
+                    "SWITCHED_ON",
+                    "SYNC_PROVIDERS",
+                    "SEASON_KNOWN",
+                    "SLOTS_MATCHED",
+                    "SLOTS_DATED",
+                    "NEXT_SEASON"
+                  ],
+                  "description": "The check. The web words it."
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "PASSED",
+                    "FAILING",
+                    "NOT_CHECKED"
+                  ],
+                  "description": "Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check's home that needs action (OPEN, ERROR or WARNING, as listProviderSyncFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count."
+                },
+                "action": {
+                  "description": "The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Once switched on, the action is the one the kind of the check's finding (findingId) names: ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates, OPEN_FINDING for every other kind. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "SWITCH_ON",
+                    "CHOOSE_SYNC_PROVIDER",
+                    "ADD_SEASON",
+                    "SET_SLOT_DATES",
+                    "OPEN_FINDING",
+                    null
+                  ]
+                },
+                "actionTargetId": {
+                  "description": "What the action is about: the sport league for SWITCH_ON, CHOOSE_SYNC_PROVIDER and ADD_SEASON, a Season slot for SET_SLOT_DATES, a finding for OPEN_FINDING. Null with no action.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "findingId": {
+                  "description": "The finding the check is, the earliest seen of its open findings needing action across its kinds (`getProviderSyncFinding`); null before switch-on and while none is open.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "failingCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "How many things it fails on: once switched on, its open findings needing action, each also counted in the league's Issues number; before switch-on, the slots needing dates for SLOTS_DATED and 1 for any other failing check. 0 while it passes or is not checked."
+                }
+              },
+              "required": [
+                "key",
+                "state",
+                "action",
+                "actionTargetId",
+                "findingId",
+                "failingCount"
+              ],
+              "additionalProperties": false,
+              "description": "One of a sport league's setup checks."
+            },
+            "description": "Every setup check, always all six, in check order."
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "additionalProperties": false,
+        "description": "A sport league's setup checks (#3303)."
       },
       "SportListResponse": {
         "type": "object",
@@ -92953,6 +93064,15 @@
             ],
             "description": "One of the finding's offered actions: RESOLVE, WAIVE or REOPEN."
           },
+          "seenStatus": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "RESOLVED",
+              "WAIVED"
+            ],
+            "description": "The finding's status as the admin saw it (ProviderSyncFindingDto.status). The change is made only while the finding still holds it; otherwise 409 SYNC_FINDING_STATUS_CHANGED (#3022)."
+          },
           "waiveNote": {
             "description": "Why it is waived: required, and not blank, for WAIVE; ignored otherwise.",
             "type": "string",
@@ -92960,7 +93080,8 @@
           }
         },
         "required": [
-          "action"
+          "action",
+          "seenStatus"
         ],
         "additionalProperties": false,
         "description": "A root admin resolving, waiving or reopening a finding."
@@ -95874,9 +95995,13 @@
             ],
             "description": "The squad's built-in team icon."
           },
-          "squadIsActive": {
-            "type": "boolean",
-            "description": "False for an inactive squad, shown because it placed in a counted contest."
+          "squadStatus": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
           },
           "position": {
             "type": "integer",
@@ -95953,7 +96078,7 @@
           "squadId",
           "squadName",
           "squadIconKey",
-          "squadIsActive",
+          "squadStatus",
           "position",
           "tied",
           "displayPosition",
@@ -96325,9 +96450,13 @@
                   ],
                   "description": "The squad's built-in team icon."
                 },
-                "squadIsActive": {
-                  "type": "boolean",
-                  "description": "False for an inactive squad, shown because it placed in a counted contest."
+                "squadStatus": {
+                  "type": "string",
+                  "enum": [
+                    "ACTIVE",
+                    "INACTIVE"
+                  ],
+                  "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                 },
                 "position": {
                   "type": "integer",
@@ -96404,7 +96533,7 @@
                 "squadId",
                 "squadName",
                 "squadIconKey",
-                "squadIsActive",
+                "squadStatus",
                 "position",
                 "tied",
                 "displayPosition",
@@ -96792,9 +96921,13 @@
                         ],
                         "description": "The squad's built-in team icon."
                       },
-                      "squadIsActive": {
-                        "type": "boolean",
-                        "description": "False for an inactive squad, shown because it placed in a counted contest."
+                      "squadStatus": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE"
+                        ],
+                        "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                       },
                       "position": {
                         "type": "integer",
@@ -96871,7 +97004,7 @@
                       "squadId",
                       "squadName",
                       "squadIconKey",
-                      "squadIsActive",
+                      "squadStatus",
                       "position",
                       "tied",
                       "displayPosition",
@@ -112175,9 +112308,13 @@
                 ],
                 "description": "The squad's built-in team icon."
               },
-              "squadIsActive": {
-                "type": "boolean",
-                "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+              "squadStatus": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
               },
               "position": {
                 "type": "integer",
@@ -112242,7 +112379,7 @@
               "squadId",
               "squadName",
               "squadIconKey",
-              "squadIsActive",
+              "squadStatus",
               "position",
               "tied",
               "displayPosition",
@@ -112420,9 +112557,13 @@
                 ],
                 "description": "The squad's built-in team icon."
               },
-              "squadIsActive": {
-                "type": "boolean",
-                "description": "False for an inactive squad, shown because it placed in a counted contest."
+              "squadStatus": {
+                "type": "string",
+                "enum": [
+                  "ACTIVE",
+                  "INACTIVE"
+                ],
+                "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
               },
               "position": {
                 "type": "integer",
@@ -112499,7 +112640,7 @@
               "squadId",
               "squadName",
               "squadIconKey",
-              "squadIsActive",
+              "squadStatus",
               "position",
               "tied",
               "displayPosition",
@@ -112699,9 +112840,13 @@
                     ],
                     "description": "The squad's built-in team icon."
                   },
-                  "squadIsActive": {
-                    "type": "boolean",
-                    "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                  "squadStatus": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "INACTIVE"
+                    ],
+                    "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                   },
                   "position": {
                     "type": "integer",
@@ -112766,7 +112911,7 @@
                   "squadId",
                   "squadName",
                   "squadIconKey",
-                  "squadIsActive",
+                  "squadStatus",
                   "position",
                   "tied",
                   "displayPosition",
@@ -112945,9 +113090,13 @@
                       ],
                       "description": "The squad's built-in team icon."
                     },
-                    "squadIsActive": {
-                      "type": "boolean",
-                      "description": "False for an inactive squad, shown because it placed in a counted contest."
+                    "squadStatus": {
+                      "type": "string",
+                      "enum": [
+                        "ACTIVE",
+                        "INACTIVE"
+                      ],
+                      "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                     },
                     "position": {
                       "type": "integer",
@@ -113024,7 +113173,7 @@
                     "squadId",
                     "squadName",
                     "squadIconKey",
-                    "squadIsActive",
+                    "squadStatus",
                     "position",
                     "tied",
                     "displayPosition",
@@ -113240,9 +113389,13 @@
                         ],
                         "description": "The squad's built-in team icon."
                       },
-                      "squadIsActive": {
-                        "type": "boolean",
-                        "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                      "squadStatus": {
+                        "type": "string",
+                        "enum": [
+                          "ACTIVE",
+                          "INACTIVE"
+                        ],
+                        "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                       },
                       "position": {
                         "type": "integer",
@@ -113307,7 +113460,7 @@
                       "squadId",
                       "squadName",
                       "squadIconKey",
-                      "squadIsActive",
+                      "squadStatus",
                       "position",
                       "tied",
                       "displayPosition",
@@ -113486,9 +113639,13 @@
                           ],
                           "description": "The squad's built-in team icon."
                         },
-                        "squadIsActive": {
-                          "type": "boolean",
-                          "description": "False for an inactive squad, shown because it placed in a counted contest."
+                        "squadStatus": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE"
+                          ],
+                          "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                         },
                         "position": {
                           "type": "integer",
@@ -113565,7 +113722,7 @@
                         "squadId",
                         "squadName",
                         "squadIconKey",
-                        "squadIsActive",
+                        "squadStatus",
                         "position",
                         "tied",
                         "displayPosition",
@@ -113986,9 +114143,13 @@
                           ],
                           "description": "The squad's built-in team icon."
                         },
-                        "squadIsActive": {
-                          "type": "boolean",
-                          "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                        "squadStatus": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "INACTIVE"
+                          ],
+                          "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                         },
                         "position": {
                           "type": "integer",
@@ -114053,7 +114214,7 @@
                         "squadId",
                         "squadName",
                         "squadIconKey",
-                        "squadIsActive",
+                        "squadStatus",
                         "position",
                         "tied",
                         "displayPosition",
@@ -114232,9 +114393,13 @@
                             ],
                             "description": "The squad's built-in team icon."
                           },
-                          "squadIsActive": {
-                            "type": "boolean",
-                            "description": "False for an inactive squad, shown because it placed in a counted contest."
+                          "squadStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ACTIVE",
+                              "INACTIVE"
+                            ],
+                            "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                           },
                           "position": {
                             "type": "integer",
@@ -114311,7 +114476,7 @@
                           "squadId",
                           "squadName",
                           "squadIconKey",
-                          "squadIsActive",
+                          "squadStatus",
                           "position",
                           "tied",
                           "displayPosition",
@@ -114867,9 +115032,13 @@
                               ],
                               "description": "The squad's built-in team icon."
                             },
-                            "squadIsActive": {
-                              "type": "boolean",
-                              "description": "False for an inactive squad, shown because it placed in a counted contest of the year."
+                            "squadStatus": {
+                              "type": "string",
+                              "enum": [
+                                "ACTIVE",
+                                "INACTIVE"
+                              ],
+                              "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest of the year."
                             },
                             "position": {
                               "type": "integer",
@@ -114934,7 +115103,7 @@
                             "squadId",
                             "squadName",
                             "squadIconKey",
-                            "squadIsActive",
+                            "squadStatus",
                             "position",
                             "tied",
                             "displayPosition",
@@ -115113,9 +115282,13 @@
                                 ],
                                 "description": "The squad's built-in team icon."
                               },
-                              "squadIsActive": {
-                                "type": "boolean",
-                                "description": "False for an inactive squad, shown because it placed in a counted contest."
+                              "squadStatus": {
+                                "type": "string",
+                                "enum": [
+                                  "ACTIVE",
+                                  "INACTIVE"
+                                ],
+                                "description": "The squad's status: INACTIVE for one shown because it placed in a counted contest."
                               },
                               "position": {
                                 "type": "integer",
@@ -115192,7 +115365,7 @@
                               "squadId",
                               "squadName",
                               "squadIconKey",
-                              "squadIsActive",
+                              "squadStatus",
                               "position",
                               "tied",
                               "displayPosition",
@@ -118875,11 +119048,21 @@
                           "CONTEST_NOT_LIVE_AT_SETTLE"
                         ],
                         "description": "START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "OPEN",
+                          "RESOLVED",
+                          "WAIVED"
+                        ],
+                        "description": "Its status as read, which a waive sends as seenStatus (#3022)."
                       }
                     },
                     "required": [
                       "id",
-                      "kind"
+                      "kind",
+                      "status"
                     ],
                     "additionalProperties": false,
                     "description": "An open start finding the row holds."
@@ -119099,11 +119282,21 @@
                                 "CONTEST_NOT_LIVE_AT_SETTLE"
                               ],
                               "description": "START_TIME_MISSING, GAME_KICKOFF_MISSING or SLOT_GAMES_NOT_PLACED_AT_START."
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "OPEN",
+                                "RESOLVED",
+                                "WAIVED"
+                              ],
+                              "description": "Its status as read, which a waive sends as seenStatus (#3022)."
                             }
                           },
                           "required": [
                             "id",
-                            "kind"
+                            "kind",
+                            "status"
                           ],
                           "additionalProperties": false,
                           "description": "An open start finding the row holds."
@@ -122874,7 +123067,7 @@
         "tags": [
           "Users"
         ],
-        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed. Who may call: ACCOUNT_OWNER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Removes the user row and the user-owned data that references it, in one transaction. Self-delete and admin-delete are ONE operation (A6). Gated: the account must not be ACTIVE — the one place the status is a write precondition rather than a read filter (A9) — the exact email must be confirmed, no league-scoped data may remain, and the last root admin cannot be removed. An account another request brought back to ACTIVE after this one read it answers 409 ACCOUNT_STATUS_CHANGED, and the account stays. Who may call: ACCOUNT_OWNER, ROOT_ADMIN. More than 300 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -134171,7 +134364,7 @@
         "tags": [
           "Events"
         ],
-        "description": "409 EVENT_PARTICIPANT_HAS_PICKS once a contest entry has picked it — withdraw it instead. 409 EVENT_PARTICIPANT_IN_BRACKET while a bracket match names it. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Removes the field row with its root admin overrides (#3499). 409 EVENT_PARTICIPANT_HAS_PICKS once a contest entry has picked it — withdraw it instead. 409 EVENT_PARTICIPANT_IN_BRACKET while a bracket match names it. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "parameters": [
           {
             "schema": {
@@ -139639,6 +139832,86 @@
         }
       }
     },
+    "/api/v1/sport-leagues/{sportLeagueId}/setup-checks": {
+      "get": {
+        "operationId": "listSportLeagueSetupChecks",
+        "summary": "List a sport league's setup checks, each with its state, its one action and the finding it is",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "What must hold for the sport league to run (#3303), always all six checks in check order: switched on, a provider for its syncs, its Season known to the provider, slots matched, Season slots dated, and its next Season added. Before the league is switched on each check is judged by the one function its finding's raiser also asks; once it is on, each check fails while a finding of its home is open, and names the first seen of them. A failing check carries the one action a root admin takes, with its target. The League page's Setup checks card shows it, and Findings lists the same findings. Read from a fixed number of queries, however many Seasons, slots and findings. Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          }
+        ],
+        "x-roles": [
+          "ROOT_ADMIN"
+        ],
+        "x-rate-limit": {
+          "perMinute": 600,
+          "per": "user"
+        },
+        "responses": {
+          "200": {
+            "description": "A sport league's setup checks (#3303).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SportLeagueSetupCheckListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope. A write that cannot get its row lock or a database connection in time answers 503 with code BUSY_TRY_AGAIN and a Retry-After header: the same request goes through shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sport-leagues/{sportLeagueId}/provider-leagues": {
       "get": {
         "operationId": "listSyncableProviderLeagues",
@@ -144806,7 +145079,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "Takes one of the finding's offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "Takes one of the finding's offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin's read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -144927,7 +145200,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "An OPEN UNMAPPED_PARTICIPANT finding's fix (#1999): maps the feed's participant id (providerValue) from its Provider to a participant of its sport league, as bindParticipantProviderMapping does, and resolves the finding. 404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "An OPEN UNMAPPED_PARTICIPANT finding's fix (#1999): maps the feed's participant id (providerValue) from its Provider to a participant of its sport league, as bindParticipantProviderMapping does, and resolves the finding. 404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 409 SYNC_FINDING_STATUS_CHANGED when a sync moved the finding while the mapping was written (#3022). 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -145230,7 +145503,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "An OPEN SLOT_NAME_UNMATCHED finding's fix, \"link to existing\" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no \"create new\": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, or SLOT_NAME_PATTERN_TAKEN when the name already places a tournament. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "An OPEN SLOT_NAME_UNMATCHED finding's fix, \"link to existing\" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no \"create new\": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, SLOT_NAME_PATTERN_TAKEN when the name already places a tournament, or SYNC_FINDING_STATUS_CHANGED when a sync moved the finding while the link was written (#3022). Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
