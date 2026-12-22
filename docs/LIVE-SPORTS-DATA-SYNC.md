@@ -840,7 +840,9 @@ paid plan: the free key's 401 is `ProviderLeagueRefusedError`), and:
   eligible for a field, and a team. Every code a feed sends has a mapping row (#3602), as the feed
   spells it: one naming a position of the league, pickable or not (a cornerback is a position no
   field picks, so its players are left off without a finding), or the feed's own spelling of no
-  position ("NA", "Not Available", "-"), read as a player with none. NCAA men's basketball sends
+  position ("NA", "Not Available", "-"), read as a player with none. A spelling of none is a
+  `SportLeaguePositionProviderMapping` row whose `meaning` is STATES_NO_POSITION and which names no
+  position; migrations write those rows, and no screen shows them. NCAA men's basketball sends
   "Guard", "Forward/Center" and the like, and MLB "Relief Pitcher", "Shortstop" and the like, each
   mapped to its league position (a two-position code to the one it names first), and
   `roster-position-codes-reference-data.integration.ts` holds every code each league's recorded

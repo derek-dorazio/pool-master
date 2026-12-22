@@ -7577,7 +7577,8 @@ model ProviderSyncFinding {
   /// Source: FEED (the unmapped value as sent). Write: ONCE.
   providerValue            String?                           @map("provider_value") @db.VarChar(255)
   /// The feed's own name for that value, when it sent one; never a sentence of ours (#2677). Not
-  /// part of the subject.
+  /// part of the subject. For POSITION_UNMAPPED, where the feed names no position code, it is the
+  /// name of an example player: the first the feed sent with the code (#3602).
   /// Source: FEED (the provider's name for the value). Write: ONCE.
   providerValueName        String?                           @map("provider_value_name") @db.VarChar(255)
   /// Why the sync raised it, where its kind alone does not say (#2677): a typed reason, never a
