@@ -104,6 +104,7 @@ function buildService(overrides: {
       findById: jest.fn().mockResolvedValue(sportLeague()),
       // A real update returns the whole row, sport included.
       update: jest.fn().mockImplementation(async (id: string, updates: Partial<SportLeague>) => sportLeague({ id, ...updates })),
+      setActive: jest.fn().mockImplementation(async (id: string, isActive: boolean) => sportLeague({ id, isActive })),
       // The sync rows the write leaves: those asked, reading the provider league chosen.
       setSyncProviders: jest.fn().mockImplementation(async (id: string, write: SportLeagueSyncProvidersWrite) => sportLeague({
         id,
@@ -394,15 +395,27 @@ describe('SportLeagueService — event sync', () => {
     await expect(service.updateSportLeague('sl-pga', { isActive: true }))
       .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
     expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+    expect(deps.sportLeagues.setActive).not.toHaveBeenCalled();
   });
 
-  it('turns on a league whose events provider is chosen', async () => {
+  it('switching a sport league on writes it through setActive and nothing else changes', async () => {
     const chosen = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false, syncProviders: syncedBy(SYNCED_TO_PGA) })) };
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: chosen });
 
-    await service.updateSportLeague('sl-pga', { isActive: true });
+    await expect(service.updateSportLeague('sl-pga', { isActive: true })).resolves.toMatchObject({ isActive: true });
 
-    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ isActive: true }));
+    expect(deps.sportLeagues.setActive).toHaveBeenCalledWith('sl-pga', true);
+    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+
+  it('switching a sport league off while renaming it writes the name as a detail and the switch through setActive', async () => {
+    const { service, deps } = buildService();
+
+    await expect(service.updateSportLeague('sl-pga', { name: 'PGA Tour (paused)', isActive: false })).resolves.toMatchObject({ isActive: false });
+
+    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ name: 'PGA Tour (paused)' }));
+    expect(deps.sportLeagues.update).not.toHaveBeenCalledWith('sl-pga', expect.objectContaining({ isActive: expect.anything() }));
+    expect(deps.sportLeagues.setActive).toHaveBeenCalledWith('sl-pga', false);
   });
 
   it('refuses turning an active league\'s events sync off with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing; an inactive one turns off (#2624)', async () => {

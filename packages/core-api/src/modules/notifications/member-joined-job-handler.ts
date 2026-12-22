@@ -1,11 +1,11 @@
 /**
- * The LEAGUE_MEMBER_JOINED_EMAILS job's handler (#2851), apart from its payload so the job
- * registry's schemas need not import the runner.
+ * The LEAGUE_MEMBER_JOINED_EMAILS (#2851) and LEAGUE_MEMBER_JOINED_EMAIL (#3446) jobs' handlers,
+ * apart from their payloads so the job registry's schemas need not import the runner.
  */
 
 import type { BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
-import type { MemberJoinedNextDayJobPayload } from './member-joined-job';
+import type { MemberJoinedAtOnceJobPayload, MemberJoinedNextDayJobPayload } from './member-joined-job';
 import type { MemberJoinedNotices } from './member-joined-notices';
 
 /**
@@ -22,4 +22,12 @@ export function memberJoinedNextDayJobHandler(notices: Pick<MemberJoinedNotices,
       throw new PermanentBackgroundJobError('The next day new member email failed', { cause: error });
     }
   };
+}
+
+/**
+ * The at-once job's handler. A failed email fails the job and the runner tries it again, as any
+ * job's retry: nothing else would, since no sweep looks for joins told at once.
+ */
+export function memberJoinedAtOnceJobHandler(notices: Pick<MemberJoinedNotices, 'tellJoined'>) {
+  return ({ leagueId, userId }: MemberJoinedAtOnceJobPayload): Promise<BackgroundJobAnswer> => notices.tellJoined(leagueId, userId);
 }

@@ -240,7 +240,6 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
   async update(id: string, updates: SportLeagueUpdate): Promise<SportLeague> {
     const data = {
         ...(updates.name !== undefined && { name: updates.name }),
-        ...(updates.isActive !== undefined && { isActive: updates.isActive }),
         ...(updates.autoReleaseDaysBeforeStart !== undefined && { autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart }),
         ...(updates.platformTierProfileId !== undefined && { platformTierProfileId: updates.platformTierProfileId }),
         ...(updates.platformPricingProfileId !== undefined && { platformPricingProfileId: updates.platformPricingProfileId }),
@@ -250,6 +249,12 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     } satisfies Prisma.SportLeagueUncheckedUpdateInput;
     // A sport event's read carries its sport league's settings, so those are forgotten too.
     return toSportLeague(await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.update({ where: { id }, data, include: SYNC_PROVIDER_SELECT })));
+  }
+
+  async setActive(id: string, isActive: boolean): Promise<SportLeague> {
+    // Written only when it changes, so a repeat switch leaves the row, and its updatedAt, as it was.
+    await forgettingReads([ReadMemoKey.sportEvent, ReadMemoKey.sportLeague], () => this.prisma.sportLeague.updateMany({ where: { id, isActive: !isActive }, data: { isActive } }));
+    return toSportLeague(await this.prisma.sportLeague.findUniqueOrThrow({ where: { id }, include: SYNC_PROVIDER_SELECT }));
   }
 
   async setSyncProviders(id: string, write: SportLeagueSyncProvidersWrite): Promise<SportLeague> {
