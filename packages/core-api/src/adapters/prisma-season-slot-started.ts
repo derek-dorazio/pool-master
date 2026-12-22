@@ -11,7 +11,7 @@
  * event's timing instead.
  */
 import type { Prisma } from '@prisma/client';
-import { DAY_MS, DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_BAND_MS, isSeasonSlotDue, seasonSlotEndsBy, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_MS, DAY_ONLY_SLOT_STARTED_STATUSES, DAY_ONLY_BAND_MS, hasSeasonSlotEnded, isSeasonSlotDue, NOT_OVER_SEASON_SLOT_STATUSES, SeasonSlotStatus, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
 import type { RepositoryClient } from '../core/repository-client';
 
 /**
@@ -49,7 +49,7 @@ export async function dayOnlySlotsEndedInBand(prisma: Pick<RepositoryClient, 'sp
     select: { id: true, endsAt: true, endsAtPrecision: true, season: { select: { sportLeague: { select: { timeZone: true } } } } },
     orderBy: { id: 'asc' },
   });
-  return rows.filter((row) => (seasonSlotEndsBy(row, row.season.sportLeague.timeZone)?.getTime() ?? Infinity) <= now.getTime()).map((row) => row.id);
+  return rows.filter((row) => hasSeasonSlotEnded(row, row.season.sportLeague.timeZone, now)).map((row) => row.id);
 }
 
 /** The earliest stored last day whose day may not yet have ended in some zone: before it, every zone's has. */

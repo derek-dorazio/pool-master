@@ -150,6 +150,12 @@ export function slotsDueFirstByLeague<T extends { sportLeagueId: string } & Pick
   return due.filter(({ slot, dueAt }) => first.get(slot.sportLeagueId) === dueAt).map(({ slot }) => slot);
 }
 
+/** Whether a Season slot's end has passed by `now` (#3570), read as a time by `seasonSlotEndsBy`; never with no end. */
+export function hasSeasonSlotEnded(slot: { endsAt: Date | null; endsAtPrecision: StartPrecision | null }, timeZone: string, now: Date): boolean {
+  const endsBy = seasonSlotEndsBy(slot, timeZone);
+  return endsBy !== null && endsBy.getTime() <= now.getTime();
+}
+
 /**
  * The one rule for whether a Season slot is due to start (#3097): it has started by the one rule
  * (`hasSeasonSlotStarted`), or, not cancelled, its due time (`seasonSlotDueAt`) has come. The readers

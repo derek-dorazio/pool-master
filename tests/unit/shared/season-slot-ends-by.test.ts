@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { seasonSlotEndsBy, StartPrecision } from '@poolmaster/shared/domain';
+import { hasSeasonSlotEnded, seasonSlotEndsBy, StartPrecision } from '@poolmaster/shared/domain';
 
 describe('seasonSlotEndsBy (#3570)', () => {
   const lastDay = new Date('2027-04-11T00:00:00Z');
@@ -16,5 +16,17 @@ describe('seasonSlotEndsBy (#3570)', () => {
     const timed = new Date('2027-04-11T22:30:00Z');
     expect(seasonSlotEndsBy({ endsAt: timed, endsAtPrecision: StartPrecision.DATE_TIME }, 'America/New_York')).toEqual(timed);
     expect(seasonSlotEndsBy({ endsAt: null, endsAtPrecision: null }, 'America/New_York')).toBeNull();
+  });
+});
+
+describe('hasSeasonSlotEnded (#3570)', () => {
+  it('says a day-only end has passed only once its last day has ended in the league\'s zone, and a slot with no end never has', () => {
+    const dayOnly = { endsAt: new Date('2027-04-11T00:00:00Z'), endsAtPrecision: StartPrecision.DATE };
+
+    expect([
+      hasSeasonSlotEnded(dayOnly, 'America/New_York', new Date('2027-04-12T03:59:00Z')),
+      hasSeasonSlotEnded(dayOnly, 'America/New_York', new Date('2027-04-12T04:00:00Z')),
+      hasSeasonSlotEnded({ endsAt: null, endsAtPrecision: null }, 'America/New_York', new Date('2030-01-01T00:00:00Z')),
+    ]).toEqual([false, true, false]);
   });
 });
