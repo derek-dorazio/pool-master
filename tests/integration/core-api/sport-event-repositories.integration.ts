@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobType, CompetitionFormat, ContestStatus, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -764,6 +764,32 @@ describe('FIELD Game repository (#2008)', () => {
     await expect(getPrisma().sportEventRoundMatchSide.count({ where: { sportEventId: event.id } })).resolves.toBe(1);
     await expect(getPrisma().sportEventRoundMatchGameSideResult.count({ where: { game: { sportEventId: event.id } } })).resolves.toBe(1);
     await expect(fieldGames.findResults(event.id)).resolves.toEqual([expect.objectContaining({ score: 69, scoreToPar: -3 })]);
+  });
+
+  it('rewrites a side result an override holds in place, keeping its id, the override and the score a standing final-score override set, while a closed one no longer holds the score (#3500)', async () => {
+    const { fieldGames } = repos();
+    const { event, entry } = await createPopulatedEvent();
+    const held = await getPrisma().sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { game: { sportEventId: event.id } }, select: { id: true } });
+    const override = await getPrisma().adminOverride.create({
+      data: { fact: AdminOverrideFact.GAME_SIDE_SCORE, kind: AdminOverrideKind.CORRECTION, note: 'The card was signed for 70', enteredAt: new Date(), sportEventRoundMatchGameSideResultId: held.id },
+      select: { id: true },
+    });
+    const rewrite = (score: number, scoreToPar: number) => fieldGames.applyResults(event.id, {
+      writtenAt: new Date(),
+      games: [{ roundNumber: 1, status: MatchStatus.COMPLETED, completedAt: ROUND_1_DONE, sides: [{ ...golferSide(entry.id, score, scoreToPar), periodsCompleted: 17 }] }],
+      standings: [],
+    });
+
+    await rewrite(69, -3);
+
+    await expect(getPrisma().sportEventRoundMatchGameSideResult.findMany({ where: { game: { sportEventId: event.id } }, select: { id: true, score: true, scoreToPar: true, periodsCompleted: true } }))
+      .resolves.toEqual([{ id: held.id, score: 70, scoreToPar: -3, periodsCompleted: 17 }]);
+    await expect(getPrisma().adminOverride.count({ where: { id: override.id } })).resolves.toBe(1);
+
+    await getPrisma().adminOverride.update({ where: { id: override.id }, data: { status: AdminOverrideStatus.CLOSED, closedAt: new Date(), closeReason: 'RELEASED_BY_ADMIN', closedValue: { score: 70, shootoutScore: null } } });
+    await rewrite(68, -4);
+
+    await expect(fieldGames.findResults(event.id)).resolves.toEqual([expect.objectContaining({ score: 68, scoreToPar: -4 })]);
   });
 
   it('gives a golfer new to a round the next side number, and keeps the sides of golfers the write does not name', async () => {
