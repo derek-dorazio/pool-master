@@ -665,11 +665,6 @@ export class SportLeagueService {
   }
 
   /**
-   * 404 PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for a named profile
-   * that does not exist; 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing
-   * profiles, as they would be after the update, start with different sources (#2160).
-   */
-  /**
    * Refuses (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING) an edit that takes the Clutch Card away
    * (`editTakesClutchCardAway`) while the league has a player-pick contest not yet finished (#3520):
    * its next round could neither rate nor tier the league's players.
@@ -688,6 +683,11 @@ export class SportLeagueService {
     );
   }
 
+  /**
+   * 404 PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for a named profile
+   * that does not exist; 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing
+   * profiles, as they would be after the update, start with different sources (#2160).
+   */
   private async assertProfilesFit(sportLeagueId: string, ids: Partial<SportLeagueProfileIds>): Promise<void> {
     if (ids.platformTierProfileId === undefined && ids.platformPricingProfileId === undefined) return;
     const [platformTierProfile, platformPricingProfile] = await Promise.all([

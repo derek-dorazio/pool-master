@@ -1741,7 +1741,7 @@ export interface ClutchCardOfferingReader {
    */
   holdOfferedScoringProfileId(sportLeagueId: string): Promise<string | null>;
   /**
-   * A profile edit's check (#3520): holds the league's row `FOR UPDATE` in the caller's unit of work,
+   * A profile edit's check (#3520): holds the league's row `FOR NO KEY UPDATE` in the caller's unit of work,
    * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
    * (`UNFINISHED_CONTEST_STATUSES`), by name. A player-pick contest being created waits for the
    * edit, and then reads the league as the edit left it.
