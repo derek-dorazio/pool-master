@@ -38,8 +38,8 @@
  * instead, because removing it would break that entry.
  */
 
-import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
-import { addEventParticipants, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, saveGameSideLine, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
+import { BackgroundJobStatus, BackgroundJobType, describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, ProviderCode, ProviderSyncKind, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventParticipantStatus, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf, syncProviderOf } from '@poolmaster/shared/domain';
+import { addEventParticipants, createProviderLeague, createTestDataProvider, listActivity, loadProviderDocument, selectSyncProviders, updateProviderSettings, writeSportLeagueProviderIdentityMappings, applyEventGolfRoundScores, applyEventRaceResults, autoAssignEventSlotPrices, autoAssignEventSlotTiers, bindParticipantProviderMapping, cancelEventMatch, createEvent, createParticipant, createTestSlot, getEvent, getEventBracket, getSeasonSeedGroups, getSeasonSlotBracketSeats, getSportLeagueStructure, listEventParticipants, listEventPlayerField, listEvents, listParticipants, listPlatformPricingProfiles, listProviders, listSportLeagueConferences, listSportLeaguePositions, listSportLeagueProviderMappings, listSportLeagues, listSportLeagueSeasons, listSportLeagueTestParticipants, listSports, loadEventBracket, proposeEventRoundMatchups, saveGameSideLine, recordEventMatchResult, releaseEvent, removeEventParticipant, setEventParticipantStatus, setEventRoundMatchups, setEventSlotStatus, setSeasonSlotBracketSeats, setSeasonSlotPlayInLinks, setSeasonTeams, updateEvent, updateEventParticipants, writeEventGameBoxScore, writeTestSeriesGame, type AutoAssignSportEventPricesRequest, type Client, type LoadSportEventBracketRequest, type SeasonSlotBracketSeatsDto, type SportEventBracketResponse, type SportEventDto, type SportEventParticipantResponse, type SportLeagueDto, type UpdateSportEventParticipantsRequest, type UpdateSportEventRequest } from '@poolmaster/contract/sdk';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import {
@@ -495,6 +495,8 @@ class Loader {
     if (this.contents.has(SportDataContent.BOX_SCORES) && (league.rosterPlayers ?? []).length > 0) {
       const rosterIds = await this.ensurePlayers(client, league, siteLeague, league.rosterPlayers ?? [], ParticipantType.INDIVIDUAL);
       for (const [key, id] of rosterIds) participantIds.set(key, id);
+      // Before any event's field, so its player rows, their ratings and the player tier sets come from it.
+      if (league.testDataRoster !== undefined) await this.loadTestDataRoster(client, league, siteLeague, participantIds);
     }
 
     const stored = await currentSeasonEvents(client, siteLeague);
@@ -502,6 +504,103 @@ class Loader {
     for (const event of league.events) {
       await this.loadEvent(await this.options.getClient(), { league, sportLeagueId, event, stored: matches.get(event) ?? null, participantIds });
     }
+  }
+
+  /**
+   * The roster and box scores of a league whose site has no roster sync of its own, through the
+   * test data provider (#3225): the provider's player stats on, its provider league
+   * (`testDataRoster`), the sport league's roster and box score syncs on it, and a ROSTER document
+   * of the file's roster players, whose sync the run waits for. A league with its own roster sync
+   * (a licensed feed) keeps it, and nothing here changes. Everything goes through the admin API, the
+   * same calls a root admin makes for a league with no feed (docs/PROVIDER-DOCUMENT-LOADING.md).
+   */
+  private async loadTestDataRoster(client: Client, league: SportDataLeague, siteLeague: SportLeagueDto, participantIds: ReadonlyMap<string, string | null>): Promise<void> {
+    const setup = found(league.testDataRoster, `${league.name}: the test data roster`);
+    const rosterSync = syncProviderOf(siteLeague, ProviderSyncKind.ROSTER);
+    const at = { sportLeague: league.name, subject: LoadSubject.ROSTER, name: league.name };
+    if (rosterSync !== null && rosterSync.providerCode !== ProviderCode.TEST_DATA) {
+      this.report({ ...at, action: LoadAction.SKIP, detail: `its roster syncs from ${rosterSync.providerCode}` });
+      return;
+    }
+    // A roster keeps only players of the league's positions, which only a migration sets: a league
+    // with none (a functional run's own copy) takes no roster, and no provider is set up for it.
+    const { positions } = await must(listSportLeaguePositions({ client, path: { sportLeagueId: siteLeague.id } }), `Read the positions of ${league.name}`);
+    if (positions.length === 0) {
+      this.report({ ...at, action: LoadAction.SKIP, detail: 'the league has no playing positions, so it takes no roster' });
+      return;
+    }
+    const players = (league.rosterPlayers ?? []).map((player) => ({ player, participantId: participantIds.get(player.key) ?? undefined, teamId: participantIds.get(player.team) ?? undefined }));
+    this.report({ ...at, action: rosterSync === null ? LoadAction.ADD : LoadAction.UPDATE, detail: `${players.length} roster players through the test data provider's ${setup.providerLeagueCode}` });
+    if (!this.apply) return;
+
+    const { providerId } = await must(createTestDataProvider({ client }), 'Make the test data provider');
+    const provider = found(
+      (await must(listProviders({ client }), 'List providers')).providers.map(({ settings }) => settings).find((settings) => settings.id === providerId),
+      'The test data provider\'s settings',
+    );
+    if (!provider.hasPlayerStats) {
+      await must(updateProviderSettings({ client, path: { providerId }, body: { hasPlayerStats: true } }), 'Turn on the test data provider\'s player stats');
+    }
+    const providerLeagueId = provider.leagues.find((each) => each.code === setup.providerLeagueCode)?.id
+      ?? (await must(createProviderLeague({
+        client,
+        path: { providerId },
+        body: {
+          code: setup.providerLeagueCode,
+          name: league.name,
+          sport: siteLeague.sport,
+          quietAfterMinutes: setup.quietAfterMinutes,
+          typicalGameMinutes: setup.typicalGameMinutes,
+          statCorrectionHours: setup.statCorrectionHours,
+        },
+      }), `Make the test data provider's ${setup.providerLeagueCode}`)).league.id;
+    if (rosterSync === null) {
+      // Every sync the provider league offers (a league's other syncs need its events provider):
+      // that maps the sport league to the provider league, and the identity mappings written next
+      // name the positions the roster sync needs, which is then turned on too.
+      const sportLeagueId = siteLeague.id;
+      await must(selectSyncProviders({ client, path: { sportLeagueId }, body: { providerLeagueId } }), `Sync ${league.name} from test data`);
+      await must(writeSportLeagueProviderIdentityMappings({ client, path: { sportLeagueId } }), `Write ${league.name}'s test data identity mappings`);
+      await must(selectSyncProviders({ client, path: { sportLeagueId }, body: { providerLeagueId, syncKinds: [ProviderSyncKind.ROSTER] } }), `Sync ${league.name}'s roster from test data`);
+    }
+
+    // The provider names our own keys: each player and team by its participant id, the Season by its id.
+    const sportLeagueSeasonId = found(siteLeague.currentSeasonId ?? undefined, `${league.name}: the current Season`);
+    // The roster keeps only players of the Season's teams, which no sync fills for test data, so the
+    // file's teams go in first, each in its conference, as the run seats them (`seatField`).
+    const { conferences } = await must(listSportLeagueConferences({ client, path: { sportLeagueId: siteLeague.id } }), `Read the conferences of ${league.name}`);
+    const conferenceIdOf = new Map(conferences.map((conference) => [conference.code, conference.id]));
+    await must(setSeasonTeams({
+      client,
+      path: { sportLeagueSeasonId },
+      body: {
+        teams: league.players.map((team) => ({
+          participantId: found(participantIds.get(team.key) ?? undefined, `${league.name}: the participant of ${team.key}`),
+          conferenceId: team.conference === undefined ? null : found(conferenceIdOf.get(team.conference), `${league.name}: the conference ${team.conference}`),
+          divisionId: null,
+        })),
+      },
+    }), `Set the Season teams of ${league.name}`);
+    // Read back a little before now: the job's time is the server's clock, which may run behind the loader's.
+    const since = new Date(Date.now() - CLOCK_SKEW_MARGIN_MS);
+    await must(loadProviderDocument({
+      client,
+      body: {
+        kind: ProviderSyncKind.ROSTER,
+        shapeVersion: 1,
+        providerCode: ProviderCode.TEST_DATA,
+        providerLeagueCode: setup.providerLeagueCode,
+        providerSeasonId: sportLeagueSeasonId,
+        players: players.map(({ player, participantId, teamId }) => ({
+          externalId: found(participantId, `${league.name}: the participant of ${player.key}`),
+          name: player.name,
+          teamExternalId: found(teamId, `${league.name}: the participant of ${player.team}`),
+          teamName: found(league.players.find((team) => team.key === player.team), `${league.name}: team ${player.team}`).name,
+          positionCode: found(player.position, `${league.name}: ${player.key}'s position`),
+        })),
+      },
+    }), `Load ${league.name}'s test data roster`);
+    await awaitRosterSync(client, siteLeague.id, since, league.name);
   }
 
   /**
@@ -1264,6 +1363,29 @@ function siteLeagueOf(sportLeagues: readonly SportLeagueDto[], league: Pick<Spor
 }
 
 /** Loads the file, or in a dry run reports what loading it would do. Returns one row per subject. */
+/** How long the run waits for a roster sync it queued, and how often it looks. */
+const ROSTER_SYNC_WAIT_MS = 120_000;
+const ROSTER_SYNC_POLL_MS = 500;
+/** How far the loader reads Activity back from its own clock, for a server whose clock runs behind it. */
+const CLOCK_SKEW_MARGIN_MS = 60_000;
+
+/**
+ * Waits until the league's roster syncs queued since `since` have run, as Activity shows them, so
+ * the field written next gets its players. A failed sync stops the run.
+ */
+async function awaitRosterSync(client: Client, sportLeagueId: string, since: Date, leagueName: string): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const { jobs } = await must(listActivity({ client, query: { sportLeagueId, from: since.toISOString(), view: 'ALL' } }), `Read ${leagueName}'s activity`);
+    const syncs = jobs.filter((job) => job.type === BackgroundJobType.SYNC_LEAGUE_ROSTER);
+    const failed = syncs.find((job) => job.status === BackgroundJobStatus.FAILED);
+    if (failed) throw new Error(`${leagueName}: the test data roster's sync failed (job ${failed.id}).`);
+    if (syncs.length > 0 && syncs.every((job) => job.status === BackgroundJobStatus.SUCCEEDED)) return;
+    if (Date.now() - started > ROSTER_SYNC_WAIT_MS) throw new Error(`${leagueName}: the test data roster's sync has not run after ${ROSTER_SYNC_WAIT_MS / 1000} s.`);
+    await new Promise((resolve) => setTimeout(resolve, ROSTER_SYNC_POLL_MS));
+  }
+}
+
 export async function loadSportData(file: SportDataFile, options: LoadSportDataOptions): Promise<LoadRow[]> {
   const { sports } = await must(listSports({ client: await options.getClient() }), 'List sports');
   if (!findSportRow(sports, file.scope.sport)) throw new Error(`No ${file.scope.sport} sport row; the reference-data migration has not run.`);
