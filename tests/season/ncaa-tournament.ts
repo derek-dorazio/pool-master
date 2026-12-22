@@ -5,7 +5,9 @@
  * linked into their round-of-64 seats, and every contest the tournament offers set up in both of the
  * cast's leagues: a bracket with its tiebreaker (picked before the First Four, a play-in-fed spot
  * included), a tournament survivor, team rosters, a random draw, a second survivor started at the
- * round of 32 once the round of 64 has begun, and squares on the championship game. The better seed
+ * round of 32 once the round of 64 has begun, squares on the championship game, and Clutch Cards on
+ * the semifinals and the championship, each once its round's teams are known and its players rated
+ * on the rounds before (#2930). The better seed
  * wins every game (the bracket's first team of a First Four game, whose seeds are level). The
  * vendor then corrects the championship's score, and the root admin re-settles it. See
  * `season.season.ts` for what the suite proves and `README.md` for how a run is built. One row file
@@ -22,10 +24,11 @@ import {
   runContestDraw,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
+  updateIngestionSchedule,
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NCAAB_VENDOR, NCAAW_VENDOR, NcaaTournamentWorld, type NcaaGameRow, type NcaaRegion, type NcaaTeam, type NcaaVendorDialect } from './world/ncaa-tournament-world';
@@ -47,18 +50,25 @@ export interface NcaaTournamentDialect {
   /** The sport league's code. */
   league: string;
   setups: { bracket: string; survivor: string; rosters: readonly string[]; draw: string; squares: string };
+  /**
+   * Its Clutch Cards by the round each covers, each set up in both leagues once its round's teams
+   * are decided and its tier set is built from the players' ratings in the rounds before (#2930).
+   */
+  clutchCards: Partial<Record<SeasonSlot['slotKind'], string>>;
 }
 
 export const NCAA_MEN: NcaaTournamentDialect = {
   vendor: NCAAB_VENDOR,
   league: 'ncaamb',
   setups: { bracket: 'ncaa-men-bracket-straight-up', survivor: 'ncaa-men-playoff-survivor', rosters: ['ncaa-men-tiered-pick-4', 'ncaa-men-budget-pick-4'], draw: 'ncaa-men-random-draw-straight-up', squares: 'ncaa-men-squares' },
+  clutchCards: { SEMIFINAL: 'ncaamb-clutch-card-semifinals', FINAL: 'ncaamb-clutch-card-championship' },
 };
 
 export const NCAA_WOMEN: NcaaTournamentDialect = {
   vendor: NCAAW_VENDOR,
   league: 'ncaawb',
   setups: { bracket: 'ncaa-women-bracket-straight-up', survivor: 'ncaa-women-playoff-survivor', rosters: ['ncaa-women-tiered-pick-4', 'ncaa-women-budget-pick-4'], draw: 'ncaa-women-random-draw-straight-up', squares: 'ncaa-women-squares' },
+  clutchCards: { SEMIFINAL: 'ncaawb-clutch-card-semifinals', FINAL: 'ncaawb-clutch-card-championship' },
 };
 /** The slot kinds the tournament plays, in its order: a wave is one kind's games. */
 const ROUND_ORDER: readonly SeasonSlot['slotKind'][] = ['PLAY_IN', 'ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL'];
@@ -91,6 +101,8 @@ interface LeaguePlay {
   decided: Array<{ id: string; name: string }>;
   drawn?: { id: string; name: string };
   squares?: { id: string; name: string };
+  /** Its Clutch Cards, each on its round. */
+  cards: Array<{ id: string; name: string }>;
   /** Each survivor, with its entries and the slots picked so far. */
   survivors: Array<{ id: string; entries: Map<Member, string>; picked: Set<string> }>;
 }
@@ -99,6 +111,7 @@ interface LeaguePlay {
 export async function playNcaaTournament(dialect: NcaaTournamentDialect, started: (active: SeasonRun) => void): Promise<void> {
   const { setups } = dialect;
   const world = new NcaaTournamentWorld(72, dialect.vendor);
+  world.rosterPlayers();
   for (const [season, opener] of REFERENCE_OPENERS) world.regularSeason(season, world.teams[70], world.teams[71], new Date(opener), 70, 60);
   const active = await SeasonRun.start([dialect.vendor.prefix], () => world.routes());
   started(active);
@@ -109,10 +122,16 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   for (const [index, team] of world.teams.entries()) {
     if (index % 2 === 0 || index === world.teams.length - 1) world.regularSeason(year, team, world.teams[(index + 1) % world.teams.length], regularSeasonDay, 70, 60);
   }
+  // The roster and box score syncs every minute, so a Clutch Card's players and stats are read in time.
+  await must(updateIngestionSchedule({ client: active.admin, body: { ROSTER: { intervals: { IN_SEASON: { intervalMinutes: 1 } } }, BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 1 } } } } }), 'Sync rosters and box scores every minute');
   const league = await addSyncedSeason(active, dialect.league, dialect.vendor.prefix, year);
   const roundOf = (slot: SeasonSlot) => league.slots.find((each) => each.key === slot.key)?.place?.place ?? Number.NaN;
-  // The first sync maps the league's teams, so the root admin can seat them.
+  // The first sync maps the league's teams, so the root admin can seat them, and the roster sync
+  // reads the players once their teams are mapped.
+  const rosterSince = new Date();
   await syncAndRelease(active, league, async () => undefined);
+  await awaitJob(active.admin, 'SYNC_LEAGUE_ROSTER', rosterSince);
+  await awaitJobsIdle(active.admin, rosterSince);
   const slots = await seasonSlots(active.admin, league);
   // The tournament's slots are those its vendor places by postseason round; the conference
   // tournaments' are placed by date window.
@@ -126,16 +145,30 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   const seedOf = new Map<number, number>();
   const committeeBracket = await seatTheField(active, world, slotOfKind('ROUND_OF_64'), slotOfKind('PLAY_IN'), regionOf, seedOf);
   const firstWave = committeeBracket.firstFour;
+  // The better a team's seed, the bigger its players' stat lines, and an earlier region's a little
+  // bigger than a later one's of its seed, so the four 1 seeds of the Final Four differ.
+  for (const team of world.teams) {
+    const seed = seedOf.get(team.id);
+    const region = regionOf.get(team.id);
+    if (seed !== undefined && region !== undefined) world.strength(team, 2 * (17 - seed) + REGIONS.length - REGIONS.indexOf(region));
+  }
   /** The round of 64's games the vendor lists with the First Four, each First Four game's winner filled in once it is final. */
   let roundOf64Games: Array<{ game: NcaaGameRow; drawn: RoundOf64Game }> = [];
 
   const cast = await seasonCast(active, 'Season Suite Tournament');
-  const plays: LeaguePlay[] = cast.map((castLeague) => ({ castLeague, decided: [], survivors: [] }));
+  const plays: LeaguePlay[] = cast.map((castLeague) => ({ castLeague, decided: [], cards: [], survivors: [] }));
   let eventId: string | undefined;
   let wave: WaveMatch[] = firstWave;
   let championship: NcaaGameRow | undefined;
+  /** When the last wave's scores were read: a Clutch Card's tier set is built after it. */
+  let scoredAt = new Date();
   while (wave.length > 0) {
     const kind = wave[0].slotKind;
+    const clutchCard = dialect.clutchCards[kind];
+    // A Clutch Card on a round picks from a tier set built once the round before has completed, its
+    // Games' final box scores are read and its players rated again: until then a card on it cannot
+    // open (CONTEST_PICKS_NOT_TIERED). The wave is scheduled once the set is built.
+    if (clutchCard !== undefined && eventId !== undefined) await awaitJob(active.admin, 'BUILD_PLAYER_TIER_SETS', scoredAt);
     const tipOff = new Date(Date.now() + SCHEDULE_AHEAD_MS);
     const round = roundOf(slotOfKind(kind));
     // A game the vendor already lists (the round of 64, listed with the First Four) is played as listed.
@@ -213,6 +246,17 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
         expect((await must(drawSquaresNumbers({ client: commissioner, path: { contestId: squares.id } }), 'Draw the squares digits')).digits).not.toBeNull();
         own.squares = squares;
       }
+      if (clutchCard !== undefined) {
+        // A Clutch Card on the round: a BEST member picks the best-rated players, a WORST member the worst.
+        const card = await contestFromSetup(commissioner, castLeague.leagueId, league.id, clutchCard, [eventId], `${castLeague.name} ${clutchCard}`);
+        const entrySlotId = await entrySlotOf(commissioner, card.id);
+        for (const [member, lean] of castLeague.leans) {
+          const entryId = await enter(member, card.id);
+          await awaitPickRoom(member, card.id, entryId);
+          await pickRoster(member, card.id, entryId, entrySlotId, lean);
+        }
+        own.cards.push(card);
+      }
       for (const survivor of own.survivors) await pickSurvivor(castLeague, survivor, wave[0].seasonSlotId);
     }
 
@@ -226,6 +270,7 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
         world.finish(game, ...WIN);
       }
     }
+    scoredAt = new Date();
     await syncScores(active, [eventId]);
     if (kind === 'PLAY_IN') {
       // Each First Four winner takes its round-of-64 side in the vendor's bracket.
@@ -243,15 +288,19 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   expect(unexpected(await openFindings(active.admin), tournament)).toEqual([]);
 
   const check = async () => {
-    for (const { castLeague, bracket, decided, drawn, squares, survivors } of plays) {
+    for (const { castLeague, bracket, decided, drawn, squares, survivors, cards } of plays) {
       if (!bracket || !drawn || !squares) throw new Error(`${castLeague.name} never set every contest up`);
+      expect(cards.length).toBe(Object.keys(dialect.clutchCards).length);
       const survivorIds = survivors.map((survivor) => survivor.id);
-      const winners = await settledWinners(castLeague, year, [bracket.id, ...survivorIds, ...decided.map((contest) => contest.id), drawn.id, squares.id], 120_000);
+      // A Clutch Card settles only once its Games' final box scores are read, a minute or two after the last game.
+      const winners = await settledWinners(castLeague, year, [bracket.id, ...survivorIds, ...decided.map((contest) => contest.id), ...cards.map((card) => card.id), drawn.id, squares.id], 300_000);
       // The bracket goes to the BEST member alone: North's two BEST members tie on points, and the
       // commissioner's exact guess of the championship's total breaks it.
       expect(winners(bracket.id)).toEqual(castLeague.tieBreaker ? [castLeague.tieBreaker.key] : keysLeaning(castLeague, 'BEST'));
-      // Every other contest the results decide goes to every member who picked the better seeds: shared where two did.
+      // Every other contest the results decide goes to every member who picked the better seeds, and
+      // each Clutch Card to every member who picked the best-rated players: shared where two did.
       expect([...survivorIds, ...decided.map((contest) => contest.id)].map(winners)).toEqual([...survivorIds, ...decided].map(() => keysLeaning(castLeague, 'BEST')));
+      expect(cards.map((card) => [card.name, winners(card.id)])).toEqual(cards.map((card) => [card.name, keysLeaning(castLeague, 'BEST')]));
       // The random draw deals every team to some entry, so a member holds the champion.
       const dealt = winners(drawn.id) ?? [];
       expect(dealt.length).toBeGreaterThan(0);

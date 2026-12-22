@@ -35,6 +35,24 @@ export const ncaaTeamListSchema = z.object({
   data: z.array(ncaaTeamSchema),
 });
 
+/**
+ * `NCAABPlayer` / `NCAAWPlayer` from the league's active players list (#2930): an active player
+ * with their team and the position code a roster row's position is mapped from (`position`: G, F,
+ * C). Both documents say the position may be null; such a player has no position to be picked at.
+ */
+const ncaaPlayerSchema = z.object({
+  id: z.number().int().optional(),
+  first_name: z.string().optional(),
+  last_name: z.string().optional(),
+  position: z.string().nullable().optional(),
+  team: ncaaTeamSchema.optional(),
+});
+
+export const ncaaPlayerListSchema = z.object({
+  data: z.array(ncaaPlayerSchema),
+  meta: balldontliePaginationSchema.optional(),
+});
+
 /** `NCAABBracketTeam` / `NCAAWBracketTeam`: one side of a bracket game, null id while the side is still to be decided. */
 export const ncaaBracketTeamSchema = z.object({
   id: z.number().int().nullable().optional(),
@@ -183,7 +201,7 @@ const ncaawGameListSchema = z.object({
  */
 export interface NcaaTournamentLeague {
   /** Its row of the vendor's endpoint table (#2442). */
-  paths: { bracket: string; teams: string; games: string };
+  paths: { bracket: string; teams: string; games: string; activePlayers: string };
   /** One game of its games list, its periods read from its own document's fields (#2476). */
   gameSchema: z.ZodType<NcaaGame>;
   /** Its games list, of `gameSchema`'s games. */

@@ -37,6 +37,7 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'ncaamf', contestType: 'BUDGET_PICK', row: 'cfp-playoff.season.ts' },
   { league: 'ncaamf', contestType: 'RANDOM_DRAW', row: 'cfp-playoff.season.ts' },
   { league: 'ncaamf', contestType: 'SQUARES', row: 'cfp-playoff.season.ts' },
+  { league: 'ncaamf', contestType: 'CLUTCH_CARD', row: 'cfp-playoff.season.ts' },
   { league: 'wnba', contestType: 'BRACKET', row: 'wnba-playoffs.season.ts' },
   { league: 'wnba', contestType: 'SURVIVOR', row: 'wnba-playoffs.season.ts' },
   { league: 'wnba', contestType: 'RANDOM_DRAW', row: 'wnba-playoffs.season.ts' },
@@ -65,12 +66,14 @@ export const COVERED: readonly CoveredSetup[] = [
   { league: 'ncaamb', contestType: 'TIERED', row: 'ncaa-men-tournament.season.ts' },
   { league: 'ncaamb', contestType: 'BUDGET_PICK', row: 'ncaa-men-tournament.season.ts' },
   { league: 'ncaamb', contestType: 'SQUARES', row: 'ncaa-men-tournament.season.ts' },
+  { league: 'ncaamb', contestType: 'CLUTCH_CARD', row: 'ncaa-men-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'BRACKET', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'SURVIVOR', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'RANDOM_DRAW', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'TIERED', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'BUDGET_PICK', row: 'ncaa-women-tournament.season.ts' },
   { league: 'ncaawb', contestType: 'SQUARES', row: 'ncaa-women-tournament.season.ts' },
+  { league: 'ncaawb', contestType: 'CLUTCH_CARD', row: 'ncaa-women-tournament.season.ts' },
 ];
 
 /** A contest type on offer that no row can play yet, held by an open ticket outside the suite. */
@@ -88,10 +91,6 @@ export interface PendingSetup {
  * offered, so the list only shrinks.
  */
 export const PENDING: readonly PendingSetup[] = [
-  // No NCAA roster read: a Clutch Card has no players to pick.
-  { league: 'ncaamb', contestType: 'CLUTCH_CARD', ticket: 2930 },
-  { league: 'ncaawb', contestType: 'CLUTCH_CARD', ticket: 2930 },
-  { league: 'ncaamf', contestType: 'CLUTCH_CARD', ticket: 2930 },
   // The World Cup's one event can't release before its group stage, so none of its contests opens.
   ...(['PICK_EM', 'SURVIVOR', 'BRACKET', 'TIERED', 'BUDGET_PICK', 'RANDOM_DRAW', 'CLUTCH_CARD'] as const).map((contestType) => ({ league: 'world-cup', contestType, ticket: 2971 })),
 ];

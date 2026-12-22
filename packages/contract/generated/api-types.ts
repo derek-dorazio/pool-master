@@ -16023,6 +16023,17 @@ export interface components {
             providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA" | null;
             /** @description That provider's name, so no reader looks it up by id (#1999). Null when none syncs it. */
             providerName: string | null;
+            /** @description Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider"). */
+            syncProviders: {
+                /** @enum {string} */
+                kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                /** @enum {string} */
+                providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                /** @description The provider's name, so no reader looks it up by code. */
+                providerName: string;
+            }[];
+            /** @description True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them. */
+            hasOneSyncProvider: boolean;
             /** @description On: offered to customers and synced. Off: hidden and not synced. */
             isActive: boolean;
             /**
@@ -16160,6 +16171,17 @@ export interface components {
                 providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA" | null;
                 /** @description That provider's name, so no reader looks it up by id (#1999). Null when none syncs it. */
                 providerName: string | null;
+                /** @description Each sync the league has a provider for, in the order its Syncs card lists them, with that provider (#3478): the same provider its Syncs rows name. Empty when no provider syncs it ("Off: no provider"). */
+                syncProviders: {
+                    /** @enum {string} */
+                    kind: "EVENTS" | "FIELD" | "SCORES" | "ROSTER" | "BOX_SCORES";
+                    /** @enum {string} */
+                    providerCode: "BALLDONTLIE" | "POOLMASTER" | "TEST_DATA";
+                    /** @description The provider's name, so no reader looks it up by code. */
+                    providerName: string;
+                }[];
+                /** @description True when every sync in `syncProviders` reads the same provider, so the Sports grid shows its one name; false when they differ or there are none. Decided here so no client compares them. */
+                hasOneSyncProvider: boolean;
                 /** @description On: offered to customers and synced. Off: hidden and not synced. */
                 isActive: boolean;
                 /**

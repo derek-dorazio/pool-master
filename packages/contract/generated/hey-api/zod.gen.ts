@@ -10575,6 +10575,22 @@ export const zSportLeagueOverviewDto = z.object({
         'TEST_DATA'
     ]).nullable(),
     providerName: z.string().nullable(),
+    syncProviders: z.array(z.object({
+        kind: z.enum([
+            'EVENTS',
+            'FIELD',
+            'SCORES',
+            'ROSTER',
+            'BOX_SCORES'
+        ]),
+        providerCode: z.enum([
+            'BALLDONTLIE',
+            'POOLMASTER',
+            'TEST_DATA'
+        ]),
+        providerName: z.string()
+    })),
+    hasOneSyncProvider: z.boolean(),
     isActive: z.boolean(),
     syncHealth: z.enum([
         'OK',
@@ -10680,6 +10696,22 @@ export const zSportLeagueOverviewListResponse = z.object({
             'TEST_DATA'
         ]).nullable(),
         providerName: z.string().nullable(),
+        syncProviders: z.array(z.object({
+            kind: z.enum([
+                'EVENTS',
+                'FIELD',
+                'SCORES',
+                'ROSTER',
+                'BOX_SCORES'
+            ]),
+            providerCode: z.enum([
+                'BALLDONTLIE',
+                'POOLMASTER',
+                'TEST_DATA'
+            ]),
+            providerName: z.string()
+        })),
+        hasOneSyncProvider: z.boolean(),
         isActive: z.boolean(),
         syncHealth: z.enum([
             'OK',

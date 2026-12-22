@@ -1,5 +1,5 @@
 # Vendored copy of BALLDONTLIE's published EPL OpenAPI document, unchanged below this header.
-# Source: https://www.balldontlie.io/openapi/epl.yml, fetched 2026-11-11 (sha256 5587bc243a9aa30d8ea903bfe31beda0655a10a1f7e2afc7e0e149b4ccf1718b).
+# Source: https://www.balldontlie.io/openapi/epl.yml, fetched 2026-12-22 (sha256 5a1abd8f313e5bc550e84b665171e696c6ed78cbf65b8e44f8130494d90efd8d).
 # The contract tests hold the adapter to it. Refresh it with `npm run balldontlie:contract-check -- --update-spec`.
 openapi: 3.1.0
 info:
@@ -16,6 +16,52 @@ components:
       in: header
       name: Authorization
   schemas:
+    InjurySnapshotPage:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            required: [snapshot_id, captured_at, player_id, team_id, status, position, injury_type, return_date, updated_at]
+            properties:
+              snapshot_id:
+                type: string
+                description: Identifies one snapshot across pages for this league.
+              captured_at:
+                type: string
+                format: date-time
+                description: UTC time of the snapshot.
+              player_id: { type: [integer, "null"] }
+              team_id:
+                type: [integer, "null"]
+                description: Team ID at capture time, when available.
+              status: { type: [string, "null"] }
+              position: { type: [string, "null"] }
+              injury_type: { type: [string, "null"] }
+              return_date: { type: [string, "null"] }
+              updated_at: { type: [string, "null"], format: date-time, description: Time the injury entry was updated. }
+        meta:
+          type: object
+          required: [date, per_page]
+          properties:
+            date: { type: string, format: date }
+            per_page: { type: integer, const: 100 }
+            next_cursor:
+              type: string
+              description: Pass as the cursor query parameter with the same date. Absent on the last page.
+            empty_snapshots:
+              type: array
+              description: Captures with no injuries. Each counts toward the page size. Omitted when none occur on this page.
+              maxItems: 100
+              items:
+                type: object
+                required: [snapshot_id, captured_at]
+                properties:
+                  snapshot_id: { type: string }
+                  captured_at: { type: string, format: date-time }
     OddsLink:
       type: object
       additionalProperties: false
@@ -1050,6 +1096,13 @@ components:
               - L
           description: Up to 5 of the team's most-recent results (newest first)
   parameters:
+    InjurySnapshotDate:
+      name: date
+      in: query
+      required: true
+      description: One UTC date through today in YYYY-MM-DD format. Includes midnight and excludes the next midnight.
+      schema: { type: string, format: date }
+      example: "2026-12-16"
     CursorParam:
       name: cursor
       in: query
@@ -1219,6 +1272,58 @@ paths:
           $ref: "#/components/responses/RateLimitError"
         "500":
           $ref: "#/components/responses/ServerError"
+  /epl/v2/injury_snapshots:
+    get:
+      summary: Get Premier League injury snapshots
+      tags:
+        - EPL
+      description: >-
+        Return every injury in each snapshot captured on the requested UTC date, oldest first.
+        Requires GOAT or ALL-ACCESS. Coverage begins November 2, 2026 at 20:30:09 UTC (partial day).
+        Group rows by snapshot_id across pages to reconstruct each snapshot. Repeated lists remain separate.
+        With no captures, data is empty and empty_snapshots is absent. Follow meta.next_cursor even if data is empty.
+      parameters:
+        - $ref: "#/components/parameters/InjurySnapshotDate"
+        - name: cursor
+          in: query
+          required: false
+          description: Use meta.next_cursor from the previous page with the same date. Omit it for the first page.
+          schema: { type: string, minLength: 1, maxLength: 64 }
+          example: "ZXBsdjI6MTc2NTY1OjEwMQ"
+      responses:
+        "200":
+          description: Up to 100 entries. The example shows only the first injury and metadata.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InjurySnapshotPage"
+              example:
+                {
+                  "data": [
+                    {
+                      "snapshot_id": "176565",
+                      "captured_at": "2026-12-16T00:00:49.462608Z",
+                      "player_id": 380,
+                      "team_id": 12,
+                      "status": "OUT",
+                      "position": "D",
+                      "injury_type": "Knee",
+                      "return_date": null,
+                      "updated_at": "2026-10-08T15:10:50.829+00:00"
+                    }
+                  ],
+                  "meta": {
+                    "date": "2026-12-16",
+                    "per_page": 100,
+                    "next_cursor": "ZXBsdjI6MTc2NTY1OjEwMQ"
+                  }
+                }
+        "400":
+          description: Missing, invalid or future date, invalid cursor, or repeated or extra query parameter.
+        "401":
+          description: A valid API key with GOAT or ALL-ACCESS is required.
+        "429":
+          description: Too many requests.
   /epl/v2/player_injuries:
     get:
       summary: Get EPL player injuries
