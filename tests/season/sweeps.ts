@@ -15,7 +15,7 @@ import { SportEventAutoReleaseScheduler } from '../../packages/core-api/src/modu
 import { ChampionshipYearSettleScheduler } from '../../packages/core-api/src/modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../../packages/core-api/src/modules/championship/year-check-service';
 import { CheckChampionshipYearJobPayloadSchema } from '../../packages/core-api/src/modules/championship/year-check-job-requests';
-import { buildBackgroundJobQueue, buildParticipantService, buildProviderSyncFindingService } from '../../packages/core-api/src/composition/services';
+import { buildAdminOverrideOffers, buildBackgroundJobQueue, buildParticipantService, buildProviderSyncFindingService } from '../../packages/core-api/src/composition/services';
 import { adaptersOver } from '../support/adapters-over';
 import { testDomainEvents } from '../support/domain-events';
 import { fakeLogger } from '../support/fake-logger';
@@ -67,6 +67,7 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     const adapters = adaptersOver(prisma);
     const providerRows = await adapters.providerSettings.findAll();
     const findings = buildProviderSyncFindingService(adapters, {
+      offers: buildAdminOverrideOffers(adapters),
       domainEvents: testDomainEvents({ queue: jobs }),
       providers: providerRowsReading(providerRows),
       participants: buildParticipantService(adapters, { domainEvents: testDomainEvents({ queue: jobs }), now: () => new Date() }),
