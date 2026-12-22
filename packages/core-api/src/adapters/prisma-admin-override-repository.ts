@@ -19,7 +19,8 @@ import {
   ProviderSyncFindingStatus,
   STANDING_ADMIN_OVERRIDE_STATUSES,
   statusMoveTo,
-  type AdminOverrideFact,
+  AdminOverrideFact,
+  type AdminOverrideFactAt,
   type AdminOverrideRecord,
   type AdminOverrideStatusMove,
   type AdminOverrideStoredValue,
@@ -283,11 +284,11 @@ function storedOrNull(value: AdminOverrideStoredValue | null): Prisma.InputJsonV
 
 function toStanding(row: StandingRow): StandingAdminOverride {
   if (row.status === AdminOverrideStatus.CLOSED) throw new Error(`Override ${row.id} is closed, and was read as standing.`);
-  return { ...subjectFieldsOf(row), status: row.status };
+  return { ...fieldsOf(row), ...factAtOf(row), status: row.status };
 }
 
 function toRecord(row: RecordRow): AdminOverrideRecord {
-  return { ...subjectFieldsOf(row), status: row.status, enteredBy: row.enteredBy, closeReason: row.closeReason, closedValue: row.closedValue };
+  return { ...fieldsOf(row), ...factAtOf(row), status: row.status, enteredBy: row.enteredBy, closeReason: row.closeReason, closedValue: row.closedValue };
 }
 
 /** An override's location of one kind of subject. */
@@ -313,17 +314,35 @@ const SUBJECT_LOCATIONS: { readonly [Subject in AdminOverrideSubject]: (row: Sta
   }),
 };
 
-/** The override's fields as the domain reads them, its subject the one its fact is keyed by. */
-function subjectFieldsOf(row: StandingRow): Omit<StandingAdminOverride, 'status'> {
-  const subject = ADMIN_OVERRIDE_FACT_SUBJECTS[row.fact];
-  const located = SUBJECT_LOCATIONS[subject](row);
-  if (located === null) throw new Error(`Override ${row.id} of ${row.fact} has no ${subject} key.`);
+/** An override's subject key and location of one kind of subject, with its fact: one fact's pairing. */
+function located<Fact extends AdminOverrideFact, Subject extends AdminOverrideSubject>(row: StandingRow, fact: Fact, subject: Subject): { subjectId: string; fact: Fact; where: LocationOf<Subject> } {
+  const at = SUBJECT_LOCATIONS[subject](row);
+  if (at === null) throw new Error(`Override ${row.id} of ${row.fact} has no ${subject} key.`);
+  return { subjectId: at.subjectId, fact, where: at.where };
+}
+
+/**
+ * The override's fact, keyed by its own subject (#3492): one case per fact, each typed by the
+ * fact's subject, so a fact read at another kind of location does not compile.
+ */
+function factAtOf(row: StandingRow): { subjectId: string } & AdminOverrideFactAt {
+  const fact = row.fact;
+  switch (fact) {
+    case AdminOverrideFact.GAME_KICKOFF: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.GAME_PERIOD_SCORES: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.GAME_SIDE_SCORE: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.FIELD_ROW_RANKING: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.FIELD_ROW_SEED: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+    case AdminOverrideFact.FIELD_ROW_STATUS: return located(row, fact, ADMIN_OVERRIDE_FACT_SUBJECTS[fact]);
+  }
+}
+
+/** The override's fields as the domain reads them, but its status. */
+function fieldsOf(row: StandingRow) {
   return {
     id: row.id,
-    fact: row.fact,
     kind: row.kind,
-    subjectId: located.subjectId,
-    where: located.where,
     enteredByUserId: row.enteredByUserId,
     enteredAt: row.enteredAt,
     note: row.note,

@@ -6,8 +6,8 @@
  * field's hand writes. Built once, in the events assembly.
  */
 import type { SportEventParticipantRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideRecord, type AdminOverrideSubject, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
-import type { AdminOverrideAt, AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
+import { AdminOverrideFact, gameKickoffWithPrecisionOf, ProviderSyncKind, type AdminOverrideRecord, type SportEventParticipant, type SportEventRoundMatch, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import type { AdminOverrideFactAccess, AdminOverrideFactAccesses, AdminOverrideWhere } from '../admin-overrides/admin-override-actions';
 import type { SportEventParticipantService } from './sport-event-participant-service';
 import type { FieldRowNumberColumn } from './field-row-facts';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
@@ -25,8 +25,10 @@ export interface AdminOverrideFactAccessDeps extends GameKickoffWriterDeps {
 }
 
 /** An override of a fact of a Game, or of a side of one: what the bracket is read by. */
-type GameOverride = AdminOverrideAt<AdminOverrideRecord, typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE>;
-type GameWhere = AdminOverrideAt<AdminOverrideWhere, typeof AdminOverrideSubject.GAME | typeof AdminOverrideSubject.GAME_SIDE>;
+/** The facts of a Game or of one side of it. */
+type GameFact = typeof AdminOverrideFact.GAME_KICKOFF | typeof AdminOverrideFact.GAME_PERIOD_SCORES | typeof AdminOverrideFact.GAME_SIDE_SCORE;
+type GameOverride = AdminOverrideRecord<GameFact>;
+type GameWhere = AdminOverrideWhere<GameFact>;
 
 /** The override's Game in its event's bracket. An override's Game goes only with the override, so a miss is a broken read. */
 async function gameOf(deps: Pick<AdminOverrideFactAccessDeps, 'matches'>, { where }: GameOverride): Promise<{ match: SportEventRoundMatch; game: SportEventRoundMatchGame }> {
@@ -54,8 +56,10 @@ async function gamesOf<Where extends GameWhere>(deps: Pick<AdminOverrideFactAcce
 }
 
 /** An override of a field row's fact. */
-type FieldRowOverride = AdminOverrideAt<AdminOverrideRecord, typeof AdminOverrideSubject.FIELD_ROW>;
-type FieldRowWhere = AdminOverrideAt<AdminOverrideWhere, typeof AdminOverrideSubject.FIELD_ROW>;
+/** The facts of a row of an event's field. */
+type FieldRowFact = typeof AdminOverrideFact.FIELD_ROW_RANKING | typeof AdminOverrideFact.FIELD_ROW_SEED | typeof AdminOverrideFact.FIELD_ROW_ODDS_TO_WIN | typeof AdminOverrideFact.FIELD_ROW_STATUS;
+type FieldRowOverride = AdminOverrideRecord<FieldRowFact>;
+type FieldRowWhere = AdminOverrideWhere<FieldRowFact>;
 
 /** The overrides' field rows in one read. An override's row goes only with the override, so a miss is a broken read. */
 async function fieldRowsOf(deps: Pick<AdminOverrideFactAccessDeps, 'fieldRows'>, overrides: readonly FieldRowWhere[]): Promise<{ id: string; row: SportEventParticipant }[]> {
@@ -72,7 +76,7 @@ async function fieldRowsOf(deps: Pick<AdminOverrideFactAccessDeps, 'fieldRows'>,
  * A field row's number fact (#3286): read from the row, written through the field's hand write. A
  * fill: its removal clears it, and no event sync is queued for it.
  */
-function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, column: FieldRowNumberColumn): AdminOverrideFactAccess<number, typeof AdminOverrideSubject.FIELD_ROW> {
+function fieldRowNumberAccess(deps: AdminOverrideFactAccessDeps, column: FieldRowNumberColumn): AdminOverrideFactAccess<number, FieldRowFact> {
   const valueOf = (row: SportEventParticipant): number | null => row[column] ?? null;
   return {
     read: async (override) => {

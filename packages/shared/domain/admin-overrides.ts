@@ -74,21 +74,29 @@ export type AdminOverrideLocation =
   /** A fact of one row of an event's field. */
   | { subject: typeof AdminOverrideSubject.FIELD_ROW; sportEventId: string; sportEventParticipantId: string };
 
-/** Whether an override's location is of this kind of subject: the one narrowing of a location, made where a fact's access is chosen. */
-export function isLocationOf<Subject extends AdminOverrideSubject>(where: AdminOverrideLocation, subject: Subject): where is Extract<AdminOverrideLocation, { subject: Subject }> {
-  return where.subject === subject;
-}
+/** An override's location of one kind of subject. */
+export type AdminOverrideLocationOf<Subject extends AdminOverrideSubject> = AdminOverrideLocationBySubject[Subject];
 
-/** An override that stands (OPEN or KEPT_OVER_FEED), as its fact's writer and the admin entry read it. */
-export interface StandingAdminOverride {
+/** Each kind of subject's location, looked up by subject so a narrower set of facts reads a location of the same type. */
+type AdminOverrideLocationBySubject = { [Subject in AdminOverrideSubject]: Extract<AdminOverrideLocation, { subject: Subject }> };
+
+/**
+ * A fact with where its value is, the location always of the fact's own subject (#3492): a
+ * kickoff at a Game, a side's scores at a Game side, a field row's facts at the field row. Every
+ * override is built on it, so a record pairing a fact with another kind of location does not
+ * compile. `Fact` narrows it to some facts, as one fact's access is handed them.
+ */
+export type AdminOverrideFactAt<Fact extends AdminOverrideFact = AdminOverrideFact> = {
+  [F in Fact]: { fact: F; where: AdminOverrideLocationOf<(typeof ADMIN_OVERRIDE_FACT_SUBJECTS)[F]> };
+}[Fact];
+
+/** What every override carries beside its fact and location. */
+interface StandingAdminOverrideFields {
   id: string;
-  fact: AdminOverrideFact;
   kind: AdminOverrideKind;
   status: Exclude<AdminOverrideStatus, typeof AdminOverrideStatus.CLOSED>;
   /** The row it is keyed by: the Game for a kickoff, the Game side result for a side's period scores or final score, the field row for a field row's facts. */
   subjectId: string;
-  /** Where its value is: the ids of its subject a sync batch groups by and a reader links out by. */
-  where: AdminOverrideLocation;
   enteredByUserId: string | null;
   enteredAt: Date;
   note: string;
@@ -100,10 +108,13 @@ export interface StandingAdminOverride {
 }
 
 /**
- * One override, standing or closed, as a root admin's action on it reads it (#3281): where its
- * value lives, what the feed last said against it, and what it held when it closed.
+ * An override that stands (OPEN or KEPT_OVER_FEED), as its fact's writer and the admin entry read
+ * it; `where` holds the ids of its subject a sync batch groups by and a reader links out by.
  */
-export interface AdminOverrideRecord extends Omit<StandingAdminOverride, 'status'> {
+export type StandingAdminOverride<Fact extends AdminOverrideFact = AdminOverrideFact> = StandingAdminOverrideFields & AdminOverrideFactAt<Fact>;
+
+/** What a record carries beside its fact and location. */
+interface AdminOverrideRecordFields extends Omit<StandingAdminOverrideFields, 'status'> {
   status: AdminOverrideStatus;
   /** Who entered it, named as screens name a person; null when that account is gone. */
   enteredBy: BackgroundJobStarter | null;
@@ -111,6 +122,12 @@ export interface AdminOverrideRecord extends Omit<StandingAdminOverride, 'status
   /** What it held when it closed and the fact's column stopped holding it; null while it stands, and when the feed came to agree. */
   closedValue: AdminOverrideStoredValue | null;
 }
+
+/**
+ * One override, standing or closed, as a root admin's action on it reads it (#3281): where its
+ * value lives, what the feed last said against it, and what it held when it closed.
+ */
+export type AdminOverrideRecord<Fact extends AdminOverrideFact = AdminOverrideFact> = AdminOverrideRecordFields & AdminOverrideFactAt<Fact>;
 
 /**
  * What one automatic write does to the standing override of the value it reached, written by the
