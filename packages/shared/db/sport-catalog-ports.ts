@@ -1727,7 +1727,7 @@ export interface TestSeasonSlotCreate {
 }
 
 /**
- * Which sport leagues offer the Clutch Card (#2030): each league's scoring and player tier
+ * Which sport leagues offer the Clutch Card (#2030): each league's scoring, rating and player tier
  * profiles and its synced provider's `hasPlayerStats`, judged by `offersClutchCard`.
  */
 export interface ClutchCardOfferingReader {

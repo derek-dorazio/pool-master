@@ -54,8 +54,9 @@ async function league(offersClutchCard: boolean): Promise<string> {
   await syncLeagueTo(prisma, row.id, 'nfl');
   if (offersClutchCard) {
     const scoring = await prisma.platformScoringProfile.findUniqueOrThrow({ where: { code: 'REDZONE' }, select: { id: true } });
+    const rating = await prisma.platformRatingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } });
     const stars = await prisma.platformTierProfile.findUniqueOrThrow({ where: { code: 'CLUTCH_CARD_STARS' }, select: { id: true } });
-    await prisma.sportLeague.update({ where: { id: row.id }, data: { platformScoringProfileId: scoring.id, playerPlatformTierProfileId: stars.id } });
+    await prisma.sportLeague.update({ where: { id: row.id }, data: { platformScoringProfileId: scoring.id, platformRatingProfileId: rating.id, playerPlatformTierProfileId: stars.id } });
   }
   return row.id;
 }
