@@ -984,7 +984,9 @@ when it answers and roll back together when it throws, so no failure leaves half
   on the row its foreign key names, so a unit that inserts a child under a later lock takes that
   key-share lock itself, first, in this order. A new contest entry takes its team's
   (`RowLocks.squadForEntry`) before its contest's, so it waits for a team delete that holds the
-  team and its contests rather than meeting it head on (#3532).
+  team and its contests rather than meeting it head on (#3532). Settling or re-settling a contest
+  takes a key-share lock on every team entered in it (`RowLocks.squadsEnteredIn`, id order)
+  before its contest's, for the same reason: its finishes name those teams (#3547).
 - **In-process state follows the commit.** A read cache keeps nothing read inside a unit of work
   and forgets a key again at its commit; the membership cache counts a write as under way until
   its unit of work ends.
