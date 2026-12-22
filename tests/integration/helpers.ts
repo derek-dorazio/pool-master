@@ -638,10 +638,17 @@ export function integrationEventDetailWrite(prisma: PrismaClient = getAppPrisma(
 }
 
 /**
+ * A field sync's write as the SYNC_EVENT_FIELD job runs it: inside the job's one unit of work
+ * (#3061), where the write takes its event's lock before it reads the standing overrides (#3501).
+ * For a test that builds `IngestionPersistence` itself: `calledVia(persistence, viaFieldSyncUnit)`.
+ */
+export const viaFieldSyncUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => unitOfWork(getAppPrisma(), work, JOB_UNIT_OF_WORK));
+
+/**
  * The event services with the methods the feed's sync jobs call run as those jobs run them (#3414),
  * so a test that stands for a sync calls them directly. A root admin's methods open no entry point
  * here: a test calling one directly opens `viaAdmin` with its signed-in admin, since the job it
- * queues names that person. The games sync runs in the field sync's unit of work as `EventDetailWrite`
+ * queues names that person; a Season slot's seat write opens its route's unit of work. The games sync runs in the field sync's unit of work as `EventDetailWrite`
  * opens it (#3061), since it undoes a refused slate as one step of that unit.
  */
 function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): SportEventServices {
@@ -653,8 +660,10 @@ function fedAsTheSyncJobs(prisma: PrismaClient, services: SportEventServices): S
     strokePlayResults: calledVia(services.strokePlayResults, { persistRoundUpdatesForSportEvent: viaJobHandler }),
     raceResults: calledVia(services.raceResults, { persistSessionUpdatesForSportEvent: viaJobHandler }),
     providerGames: calledVia(services.providerGames, inFieldSyncUnit),
-    seats: calledVia(services.seats, { followLoadedBracket: viaJobHandler }),
-    field: calledVia(services.field, { followSeats: viaJobHandler }),
+    // A seat write runs in its route's unit of work, and a seated field follows its seats in the
+    // field sync's: both take the event's lock before they read the field (#3501).
+    seats: eachCallAsWriteRoute(calledVia(services.seats, { followLoadedBracket: inFieldSyncUnit }), ['setSeasonSlotSeats']),
+    field: calledVia(services.field, { followSeats: inFieldSyncUnit }),
   };
 }
 

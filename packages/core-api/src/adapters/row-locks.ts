@@ -174,6 +174,19 @@ export class RowLocks {
   }
 
   /**
+   * The sport event's row, `FOR NO KEY UPDATE` (#3501): the lock of an override subject whose
+   * feed writer works one event at a time (a Game, a Game side, a field row). A root admin's
+   * override action and the feed's write step of that event each take it first, so they never
+   * interleave: the feed reads its standing overrides under it, in the transaction that writes.
+   * `NO KEY` leaves new rows under the event (a Game, a field row) free to be inserted meanwhile.
+   * False when there is no such event.
+   */
+  async sportEvent(sportEventId: string): Promise<boolean> {
+    const locked = await this.held().$queryRaw<{ id: string }[]>`SELECT id FROM "sport_events" WHERE id = ${sportEventId}::uuid FOR NO KEY UPDATE`;
+    return locked.length > 0;
+  }
+
+  /**
    * The sport league's row, `FOR NO KEY UPDATE`: an edit of the profiles its Clutch Card offer reads
    * (#3520). It waits for a player-pick contest being created (`sportLeagueForClutchCardCreate`),
    * and leaves events, cups and other rows pointing at the league free to be written. Taken before

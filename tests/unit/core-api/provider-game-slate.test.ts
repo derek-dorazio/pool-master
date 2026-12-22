@@ -127,8 +127,9 @@ function kickoffHolds(entered: readonly string[] = [], mappedGames: () => Promis
     flagged,
     checked,
     overrides: {
-      standingOverridesForGames: async (gameIds: readonly string[]) => (await mappedGames()).flatMap(({ game, externalId }) => {
-        if (externalId === null || !entered.includes(externalId) || !gameIds.includes(game.id) || released.flat().includes(externalId)) return [];
+      // The event's kickoff overrides, read under its lock (#3501): one stands on each entered Game.
+      standingOverridesToWrite: async () => (await mappedGames()).flatMap(({ game, externalId }) => {
+        if (externalId === null || !entered.includes(externalId) || released.flat().includes(externalId)) return [];
         const standing = standingOverrideOn(game.id);
         providerIdOf.set(standing.id, externalId);
         return [standing];

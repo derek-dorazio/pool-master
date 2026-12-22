@@ -4,6 +4,7 @@ import type {
   AdminOverrideKind,
   AdminOverrideRecord,
   AdminOverrideStoredValue,
+  AdminOverrideScope,
   AdminOverrideSubject,
   AdminOverrideKey,
   BackgroundJobStarter,
@@ -71,6 +72,18 @@ export interface AdminOverrideRepository {
    * sync batch, however many Games. Each names its Game, and the side of it for a side's override.
    */
   standingOverridesForGames(gameIds: readonly string[], facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
+  /**
+   * Takes the lock of the scope (#3501): a root admin's action on an override takes it before it
+   * reads the fact, so a feed's write step of the same scope waits for it, and it for that step.
+   * It is held to the end of the open unit of work; with none open it throws.
+   */
+  lockScope(scope: AdminOverrideScope): Promise<void>;
+  /**
+   * The standing overrides of these facts on every row in the scope, read under the scope's lock
+   * (#3501): what a feed's write step reads, in the unit of work that then writes, so no admin's
+   * action can come between its read and its write. With no unit of work open it throws.
+   */
+  standingOverridesToWrite(scope: AdminOverrideScope, facts: readonly AdminOverrideFact[]): Promise<StandingAdminOverride[]>;
   /**
    * The standing overrides of these facts on these field rows (#3286): one read for a whole field
    * write, however many rows.
