@@ -13880,15 +13880,15 @@ export type UpdateSportLeagueRequest = {
      */
     platformTierProfileId?: string;
     /**
-     * Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.
+     * Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Games scored already keep their scores; the next box score write scores by the new profile.
      */
     platformScoringProfileId?: string | null;
     /**
-     * Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. A player set built already is kept; the next one is laid out by the new profile.
+     * Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. A player set built already is kept; the next one is laid out by the new profile.
      */
     playerPlatformTierProfileId?: string | null;
     /**
-     * Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.
+     * Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.
      */
     platformRatingProfileId?: string | null;
     /**

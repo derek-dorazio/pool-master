@@ -1690,6 +1690,7 @@ export const enUS = {
     SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',
     SPORT_EVENT_TIERS_LOCKED: 'This event has been released, so its tiers and prices are locked.',
+    SPORT_LEAGUE_CLUTCH_CARD_RUNNING: 'A Clutch Card in this league is still running, so it keeps its scoring, rating and player tier profiles until that contest finishes.',
     SPORT_LEAGUE_HAS_NO_SEASON: 'This league has no Season yet.',
     SPORT_LEAGUE_IN_USE: 'This league is in use, so it cannot be deleted.',
     SPORT_LEAGUE_NOT_FOUND: 'Sport league not found.',

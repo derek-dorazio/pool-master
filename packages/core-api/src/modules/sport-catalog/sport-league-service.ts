@@ -27,6 +27,8 @@ import type {
   PollRankReader,
   AdminOverrideRepository,
   UnfinishedRankedContest,
+  ClutchCardOfferingReader,
+  UnfinishedPlayerPickContest,
 } from '@poolmaster/shared/db';
 import { SyncSwitchNewProviderValue, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
@@ -54,6 +56,8 @@ import {
   providerRowOf,
   type ProviderRowRef,
   onlyOne,
+  CLUTCH_CARD_PROFILE_COLUMNS,
+  editTakesClutchCardAway,
 } from '@poolmaster/shared/domain';
 import { SportCatalogError } from './errors';
 import { requireSport } from './sport-row';
@@ -174,6 +178,8 @@ export interface SportLeagueServiceDeps {
   polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
   /** The standing overrides a switch of the syncs that write their facts reaches (#3288). */
   overrides: Pick<AdminOverrideRepository, 'standingOverridesOfLeague'>;
+  /** A league's unfinished player-pick contests, which keep the profiles its Clutch Card offer reads (#3520). */
+  clutchCards: Pick<ClutchCardOfferingReader, 'holdUnfinishedPlayerPickContests'>;
   now: Clock;
   logger?: FastifyBaseLogger;
 }
@@ -336,7 +342,12 @@ export class SportLeagueService {
     sportLeagueId: string,
     updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>
   ): Promise<SportLeagueSummary> {
+    // An edit of the offer's profiles holds the league first, so a Clutch Card created meanwhile is
+    // counted below or reads the league as this edit leaves it (#3520).
+    const touchesOffer = CLUTCH_CARD_PROFILE_COLUMNS.some((column) => updates[column] !== undefined);
+    const unfinished = touchesOffer ? await this.deps.clutchCards.holdUnfinishedPlayerPickContests(sportLeagueId) : [];
     const sportLeague = await this.requireSportLeague(sportLeagueId);
+    this.assertClutchCardsKeepProfiles(sportLeague, updates, unfinished);
     if (updates.isActive === true) this.assertActiveLeagueSynced(sportLeague, { hasEvents: syncProviderOf(sportLeague, ProviderSyncKind.EVENTS) !== null });
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
@@ -658,6 +669,25 @@ export class SportLeagueService {
    * that does not exist; 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing
    * profiles, as they would be after the update, start with different sources (#2160).
    */
+  /**
+   * Refuses (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING) an edit that takes the Clutch Card away
+   * (`editTakesClutchCardAway`) while the league has a player-pick contest not yet finished (#3520):
+   * its next round could neither rate nor tier the league's players.
+   */
+  private assertClutchCardsKeepProfiles(
+    sportLeague: SportLeague,
+    updates: Partial<Pick<SportLeague, (typeof CLUTCH_CARD_PROFILE_COLUMNS)[number]>>,
+    unfinished: readonly UnfinishedPlayerPickContest[],
+  ): void {
+    if (unfinished.length === 0 || !editTakesClutchCardAway(sportLeague, updates)) return;
+    this.deps.logger?.warn({ sportLeagueId: sportLeague.id, contestIds: unfinished.map((contest) => contest.id) }, 'Refused a sport league profile edit that would strand its running Clutch Cards');
+    throw new SportCatalogError(
+      `${sportLeague.name} would no longer offer the Clutch Card, which ${unfinished.map((contest) => contest.name).join(', ')} still ${unfinished.length === 1 ? 'needs' : 'need'}: keep its scoring, rating and player tier profiles until those contests finish.`,
+      'SPORT_LEAGUE_CLUTCH_CARD_RUNNING',
+      409,
+    );
+  }
+
   private async assertProfilesFit(sportLeagueId: string, ids: Partial<SportLeagueProfileIds>): Promise<void> {
     if (ids.platformTierProfileId === undefined && ids.platformPricingProfileId === undefined) return;
     const [platformTierProfile, platformPricingProfile] = await Promise.all([

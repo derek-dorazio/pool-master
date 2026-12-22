@@ -33213,7 +33213,7 @@
             "format": "uuid"
           },
           "platformScoringProfileId": {
-            "description": "Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.",
+            "description": "Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Games scored already keep their scores; the next box score write scores by the new profile.",
             "type": [
               "string",
               "null"
@@ -33221,7 +33221,7 @@
             "format": "uuid"
           },
           "playerPlatformTierProfileId": {
-            "description": "Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. A player set built already is kept; the next one is laid out by the new profile.",
+            "description": "Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. A player set built already is kept; the next one is laid out by the new profile.",
             "type": [
               "string",
               "null"
@@ -33229,7 +33229,7 @@
             "format": "uuid"
           },
           "platformRatingProfileId": {
-            "description": "Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.",
+            "description": "Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.",
             "type": [
               "string",
               "null"
@@ -138923,7 +138923,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
+        "description": "The current Season is never set here: the daily recompute sets it (#2003). Which provider each sync reads is `selectSyncProviders`' (#3288). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520). Root admin only. Who may call: ROOT_ADMIN. More than 600 requests a minute from one signed-in user answer 429 RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

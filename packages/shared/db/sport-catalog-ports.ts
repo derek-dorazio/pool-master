@@ -1734,8 +1734,23 @@ export interface ClutchCardOfferingReader {
   /** The ids, of those asked about, of the leagues that offer it, in one read however many. */
   findOfferingLeagueIds(sportLeagueIds: readonly string[]): Promise<Set<string>>;
   /**
-   * Of those asked about, each league that offers it, with the scoring profile its player picks
-   * are scored by (its `platformScoringProfileId`), which a new Clutch Card copies; one read.
+   * A new player-pick contest's check (#3520): holds the league's row `FOR SHARE` in the caller's
+   * unit of work, then answers, when the league offers the Clutch Card, the scoring profile its
+   * player picks are scored by (its `platformScoringProfileId`), which the contest copies; else null. The hold keeps a profile edit (`holdUnfinishedPlayerPickContests`) waiting until the
+   * contest is in, so the edit sees it.
    */
-  findOfferedScoringProfileIds(sportLeagueIds: readonly string[]): Promise<Map<string, string>>;
+  holdOfferedScoringProfileId(sportLeagueId: string): Promise<string | null>;
+  /**
+   * A profile edit's check (#3520): holds the league's row `FOR UPDATE` in the caller's unit of work,
+   * then answers its contests of a `PLAYER_PICK_CONTEST_TYPES` type not yet finished
+   * (`UNFINISHED_CONTEST_STATUSES`), by name. A player-pick contest being created waits for the
+   * edit, and then reads the league as the edit left it.
+   */
+  holdUnfinishedPlayerPickContests(sportLeagueId: string): Promise<UnfinishedPlayerPickContest[]>;
+}
+
+/** A league's player-pick contest not yet finished, which a profile edit would strand (#3520). */
+export interface UnfinishedPlayerPickContest {
+  id: string;
+  name: string;
 }

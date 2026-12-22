@@ -253,7 +253,7 @@ describe('ContestManagementService.offeringAtSlot', () => {
       },
       cups: { ensureCups: async () => undefined },
       planEntitlements: platinumEntitlements(),
-      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), findOfferedScoringProfileIds: async () => new Map<string, string>() },
+      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)), holdOfferedScoringProfileId: async () => null },
       polls: { findPollRankCounts: async () => new Map<string, number>(), findPollRankCountOfSeason: async () => null },
       championshipYears: { findClosedYears: async () => [] },
       domainEvents: testDomainEvents(),

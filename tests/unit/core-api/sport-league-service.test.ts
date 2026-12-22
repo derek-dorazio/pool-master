@@ -94,6 +94,7 @@ function buildService(overrides: {
   remapRuns?: { findLatestRemap: jest.Mock };
   polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findUnfinishedRankedContests?: jest.Mock };
   overrides?: { standingOverridesOfLeague: jest.Mock };
+  clutchCards?: { holdUnfinishedPlayerPickContests: jest.Mock };
 } = {}) {
   const deps = {
     now: () => new Date(),
@@ -142,6 +143,8 @@ function buildService(overrides: {
     },
     // No admin override stands on the league's Games unless a test says so.
     overrides: overrides.overrides ?? { standingOverridesOfLeague: jest.fn().mockResolvedValue([]) },
+    // No Clutch Card is set up, open or live, unless a test says so.
+    clutchCards: overrides.clutchCards ?? { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue([]) },
   };
   return { service: new SportLeagueService(deps), deps };
 }
@@ -299,6 +302,73 @@ describe('SportLeagueService — the scoring profile a league scores its players
     await expect(service.updateSportLeague('sl-pga', { platformScoringProfileId: 'scoring-profile-gone' }))
       .rejects.toMatchObject({ code: 'PLATFORM_SCORING_PROFILE_NOT_FOUND', statusCode: 404 });
     expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('SportLeagueService — a running Clutch Card keeps the profiles it needs (#3520)', () => {
+  /** A league that offers the Clutch Card: its box scores come from a provider with player stats, and it names all three profiles. */
+  const offering = sportLeague({
+    platformScoringProfileId: 'scoring-profile-1',
+    platformRatingProfileId: 'rating-standard',
+    playerPlatformTierProfileId: 'clutch-card-stars',
+    syncProviders: [{ syncKind: ProviderSyncKind.BOX_SCORES, mapping: { ...SYNCED_TO_PGA, providerHasPlayerStats: true } }],
+  });
+  const byRating = { id: 'clutch-card-stars', name: '6 tiers of 5, by rating', sources: [FieldOrderBasis.RATING] };
+  const running = [{ id: 'contest-clutch', name: 'Masters Clutch Card' }];
+
+  function withLeague(league: SportLeague, unfinished: Array<{ id: string; name: string }>) {
+    return buildService({
+      sportLeagues: { findById: jest.fn().mockResolvedValue(league) },
+      platformTierProfiles: { findById: jest.fn().mockResolvedValue(byRating) },
+      clutchCards: { holdUnfinishedPlayerPickContests: jest.fn().mockResolvedValue(unfinished) },
+    });
+  }
+
+  it('refuses (409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING) clearing the rating profile of a league with an unfinished Clutch Card, naming the contest, and the profile stays', async () => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null }))
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', statusCode: 409, message: expect.stringContaining('Masters Clutch Card') });
+    expect(deps.clutchCards.holdUnfinishedPlayerPickContests).toHaveBeenCalledWith('sl-pga');
+    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['scoring', { platformScoringProfileId: null }],
+    ['player tier', { playerPlatformTierProfileId: null }],
+  ] as const)('refuses clearing the %s profile of a league with an unfinished Clutch Card the same way', async (_profile, edit) => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', edit)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', statusCode: 409 });
+    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+
+  it('takes clearing the rating profile of a league with no unfinished Clutch Card', async () => {
+    const { service, deps } = withLeague(offering, []);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null })).resolves.toMatchObject({ platformRatingProfileId: null });
+    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ platformRatingProfileId: null }));
+  });
+
+  it('takes swapping a profile for another while a Clutch Card runs, since the league still offers it', async () => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: 'rating-other' })).resolves.toMatchObject({ platformRatingProfileId: 'rating-other' });
+    expect(deps.sportLeagues.update).toHaveBeenCalled();
+  });
+
+  it('takes an edit of a field the offer does not read while a Clutch Card runs, without holding the league for the check', async () => {
+    const { service, deps } = withLeague(offering, running);
+
+    await expect(service.updateSportLeague('sl-pga', { autoReleaseDaysBeforeStart: 3 })).resolves.toBeDefined();
+    expect(deps.clutchCards.holdUnfinishedPlayerPickContests).not.toHaveBeenCalled();
+  });
+
+  it('takes an edit on a league that did not offer it before, so a league is repaired one profile at a time', async () => {
+    const { service, deps } = withLeague(sportLeague({ ...offering, playerPlatformTierProfileId: null }), running);
+
+    await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null })).resolves.toBeDefined();
+    expect(deps.sportLeagues.update).toHaveBeenCalled();
   });
 });
 
