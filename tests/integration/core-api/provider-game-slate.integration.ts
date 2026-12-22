@@ -358,11 +358,12 @@ describe('Provider game slate (#1728)', () => {
 
     it.each([
       ['a draft week, the same slate again', SportEventStatus.DRAFT, 'same'],
-      ['a draft week, a game added', SportEventStatus.DRAFT, 'added'],
       ['a draft week, a kickoff moved', SportEventStatus.DRAFT, 'moved'],
       ['a released week, the same slate again', SportEventStatus.SCHEDULED, 'same'],
       ['a released week, a game added', SportEventStatus.SCHEDULED, 'added'],
       ['a released week, a kickoff moved', SportEventStatus.SCHEDULED, 'moved'],
+    // A draft week the feed adds a game to while none is played is placed again whole: its Games are
+    // new rows, which rating-window-events states as the rule (#3278).
     ] as const)('%s', async (_case, status, change) => {
       const { event, externalId, game } = await syncedWeek();
       const { providerGames } = integrationSportEventServices();

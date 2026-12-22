@@ -43,6 +43,23 @@ describe('gameOverdueExpectedEnd', () => {
   });
 });
 
+describe('gameOverdueExpectedEnd for a Game placed after it was played (#3278)', () => {
+  const start = startEnding(10 * 24 * 60 * MINUTE);
+
+  it('waits the whole wait from when the Game was placed, when that is after its expected end', () => {
+    expect(gameOverdueExpectedEnd({ status: MatchStatus.SCHEDULED, latestStart: start, placedAt: new Date(NOW.getTime() - OVERDUE_AFTER_MS + MINUTE) }, TYPICAL_MINUTES, NOW)).toBeNull();
+    const placedAt = new Date(NOW.getTime() - OVERDUE_AFTER_MS - MINUTE);
+    expect(gameOverdueExpectedEnd({ status: MatchStatus.SCHEDULED, latestStart: start, placedAt }, TYPICAL_MINUTES, NOW)).toEqual(placedAt);
+  });
+
+  it('waits from the expected end as before when the Game was placed ahead of it, on each side of the wait', () => {
+    const placedAt = new Date(start.getTime() - MINUTE);
+    expect(gameOverdueExpectedEnd({ status: MatchStatus.SCHEDULED, latestStart: startEnding(OVERDUE_AFTER_MS - MINUTE), placedAt }, TYPICAL_MINUTES, NOW)).toBeNull();
+    expect(gameOverdueExpectedEnd({ status: MatchStatus.SCHEDULED, latestStart: startEnding(OVERDUE_AFTER_MS + MINUTE), placedAt: PLACED_EARLY }, TYPICAL_MINUTES, NOW))
+      .toEqual(new Date(NOW.getTime() - OVERDUE_AFTER_MS - MINUTE));
+  });
+});
+
 describe('gameStartSpan (#3098)', () => {
   it('spans a timed kickoff as that one instant', () => {
     const at = new Date('2027-01-14T19:00:00Z');

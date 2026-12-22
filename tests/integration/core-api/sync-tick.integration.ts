@@ -734,7 +734,7 @@ async function mapGame(gameId: string, externalId: string): Promise<void> {
 }
 
 describe('the Games that may be overdue (#2013)', () => {
-  it('reads a synced event\'s Game still scheduled, in progress or postponed that started before the overdue wait, with its provider id, though the event is found by its slots, and none finished, moved, recent or of a test event', async () => {
+  it('reads a synced event\'s Game still scheduled, in progress or postponed that started before the overdue wait, with its provider id and when it was placed (#3278), though the event is found by its slots, and none finished, moved, recent or of a test event', async () => {
     const league = await syncedLeague();
     const prisma = getPrisma();
     const event = await linkedEventStarting(league, at(-30 * HOUR));
@@ -754,9 +754,9 @@ describe('the Games that may be overdue (#2013)', () => {
     const { result: games, statements } = await recordStatements(() => new PrismaSyncDueWorkReader(getAppPrisma()).findOverdueGames({ leagues: [league], now: NOW }));
 
     expect(games).toEqual(expect.arrayContaining([
-      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.SCHEDULED, latestStart: late.scheduledDate, providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'bdl-late' }] },
-      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.IN_PROGRESS, latestStart: playing.scheduledDate, providerGameIds: [] },
-      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.POSTPONED, latestStart: postponed.scheduledDate, providerGameIds: [] },
+      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.SCHEDULED, latestStart: late.scheduledDate, placedAt: late.createdAt, providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'bdl-late' }] },
+      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.IN_PROGRESS, latestStart: playing.scheduledDate, placedAt: playing.createdAt, providerGameIds: [] },
+      { sportEventId: event.id, sportLeagueId: league.sportLeagueId, status: MatchStatus.POSTPONED, latestStart: postponed.scheduledDate, placedAt: postponed.createdAt, providerGameIds: [] },
     ]));
     expect(games).toHaveLength(3);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findOverdueGames' })))).resolves.toEqual([]);
@@ -1484,6 +1484,7 @@ describe('the Games past a timed kickoff (#3068)', () => {
       sportLeagueId: league.sportLeagueId,
       status: MatchStatus.SCHEDULED,
       kickoff: { at: at(-HOUR), precision: StartPrecision.DATE_TIME },
+      placedAt: late.createdAt,
       providerGameIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'late-1' }],
     }]);
     await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaSyncDueWorkReader.findGamesPastKickoff' })))).resolves.toEqual([]);
