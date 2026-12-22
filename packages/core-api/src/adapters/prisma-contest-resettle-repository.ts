@@ -8,7 +8,7 @@ import type { Prisma } from '@prisma/client';
 import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason, SlotCandidateCounts, SlotCandidatesAsked } from '@poolmaster/shared/db';
 import { ContestStatus, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
-import { contestReachOf, updateContest } from './prisma-contest-repository';
+import { updateContest } from './prisma-contest-repository';
 import type { RepositoryClient } from '../core/repository-client';
 
 /**
@@ -38,6 +38,17 @@ function oneTypeStatusWhere(only: ResettleCandidateFilter): Prisma.ContestWhereI
  */
 function closedYearOfSeasonWhere(sportLeagueSeasonId: string): Prisma.LeagueChampionshipYearWhereInput {
   return { year: { seasons: { some: { id: sportLeagueSeasonId } } } };
+}
+
+/** Slots counted by one filter. */
+interface CandidateGroup {
+  slots: readonly SeasonSlotOfSeason[];
+  filter: Prisma.ContestWhereInput;
+}
+
+/** A contest whose league closed the championship year of the slot's Season: the one split every count of candidates uses. */
+function yearClosedOfSlotWhere(slot: SeasonSlotOfSeason): Prisma.ContestWhereInput {
+  return { league: { closedYears: { some: closedYearOfSeasonWhere(slot.sportLeagueSeasonId) } } };
 }
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
@@ -74,54 +85,63 @@ export class PrismaContestResettleRepository implements ContestResettleRepositor
   }
 
   async countCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<Pick<SlotResettleConsequence, 'resettles' | 'standsYearClosed'>> {
-    const candidates = resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only));
-    const yearClosed: Prisma.ContestWhereInput = { league: { closedYears: { some: closedYearOfSeasonWhere(slot.sportLeagueSeasonId) } } };
-    const [resettles, standsYearClosed] = await Promise.all([
-      contestReachOf(this.prisma, { AND: [candidates, { NOT: yearClosed }] }),
-      contestReachOf(this.prisma, { AND: [candidates, yearClosed] }),
+    const filter = only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only);
+    // The contests by the batch count's one split; the leagues they are in by the same where.
+    const [counts, resettlesLeagues, standsYearClosedLeagues] = await Promise.all([
+      this.countCandidateLinks([{ slots: [slot], filter }]),
+      this.prisma.league.count({ where: { contests: { some: { AND: [resettleCandidatesWhere(slot, filter), { NOT: yearClosedOfSlotWhere(slot) }] } } } }),
+      this.prisma.league.count({ where: { contests: { some: { AND: [resettleCandidatesWhere(slot, filter), yearClosedOfSlotWhere(slot)] } } } }),
     ]);
-    return { resettles, standsYearClosed };
+    const count = counts.get(slot.seasonSlotId) ?? { resettles: 0, standsYearClosed: 0 };
+    return { resettles: { contests: count.resettles, leagues: resettlesLeagues }, standsYearClosed: { contests: count.standsYearClosed, leagues: standsYearClosedLeagues } };
   }
 
   async countCandidatesOfSlots(asked: SlotCandidatesAsked): Promise<ReadonlyMap<string, SlotCandidateCounts>> {
-    const slots = [...asked.everyStarted, ...asked.narrowed];
-    if (slots.length === 0) return new Map();
-    const slotIds = slots.map((slot) => slot.seasonSlotId);
-    const select = { id: true, leagueId: true, seasonSlots: { where: { sportLeagueSeasonCompetitionSlotId: { in: slotIds } }, select: { sportLeagueSeasonCompetitionSlotId: true, sportLeagueSeasonId: true } } } as const;
-    // The contests of each kind of slot by its own filter: every one past DRAFT, or only the narrowed type in its status.
-    const [everyStarted, narrowed] = await Promise.all([
-      asked.everyStarted.length === 0 ? [] : this.prisma.contest.findMany({ where: { OR: asked.everyStarted.map((slot) => resettleCandidatesWhere(slot, EVERY_STARTED_CONTEST)) }, select }),
-      asked.narrowed.length === 0 ? [] : this.prisma.contest.findMany({ where: { OR: asked.narrowed.map((slot) => resettleCandidatesWhere(slot, oneTypeStatusWhere(asked.only))) }, select }),
+    return this.countCandidateLinks([{ slots: asked.everyStarted, filter: EVERY_STARTED_CONTEST }, { slots: asked.narrowed, filter: oneTypeStatusWhere(asked.only) }]);
+  }
+
+  /**
+   * The one count of Re-settle candidates: each slot's contest links counted in the database,
+   * grouped by slot, apart for a closed championship year, for each group of slots by its own
+   * filter. Two grouped counts for each group asked (at most two groups), however many slots and
+   * contests; none for a group with no slots.
+   */
+  private async countCandidateLinks(groups: readonly [CandidateGroup, CandidateGroup?]): Promise<ReadonlyMap<string, SlotCandidateCounts>> {
+    const [first, second] = groups;
+    const asked = groups.flatMap((group) => group?.slots ?? []);
+    const counts = new Map<string, SlotCandidateCounts>(asked.map((slot) => [slot.seasonSlotId, { resettles: 0, standsYearClosed: 0 }]));
+    const [firstOpen, firstClosed, secondOpen, secondClosed] = await Promise.all([
+      this.countLinksBySlot(first, false),
+      this.countLinksBySlot(first, true),
+      this.countLinksBySlot(second, false),
+      this.countLinksBySlot(second, true),
     ]);
-    // The leagues among them that closed a Season's year, in one read: which Seasons each league closed.
-    const leagueIds = [...new Set([...everyStarted, ...narrowed].map((contest) => contest.leagueId))];
-    const seasonIds = [...new Set(slots.map((slot) => slot.sportLeagueSeasonId))];
-    const closed = leagueIds.length === 0 ? [] : await this.prisma.leagueChampionshipYear.findMany({
-      where: { leagueId: { in: leagueIds }, OR: seasonIds.map(closedYearOfSeasonWhere) },
-      select: { leagueId: true, year: { select: { seasons: { where: { id: { in: seasonIds } }, select: { id: true } } } } },
-    });
-    const closedSeasonsOf = new Map<string, Set<string>>();
-    for (const row of closed) {
-      const seasons = closedSeasonsOf.get(row.leagueId) ?? new Set<string>();
-      for (const season of row.year.seasons) seasons.add(season.id);
-      closedSeasonsOf.set(row.leagueId, seasons);
-    }
-    const counts = new Map<string, SlotCandidateCounts>(slots.map((slot) => [slot.seasonSlotId, { resettles: 0, standsYearClosed: 0 }]));
-    // Each contest counts for the slots of its own kind it covers: one filter's contest says nothing of another's slots.
-    const tally = (contests: typeof everyStarted, ofKind: readonly SeasonSlotOfSeason[]) => {
-      const kindIds = new Set(ofKind.map((slot) => slot.seasonSlotId));
-      for (const contest of contests) {
-        for (const link of contest.seasonSlots) {
-          const count = counts.get(link.sportLeagueSeasonCompetitionSlotId);
-          if (count === undefined || !kindIds.has(link.sportLeagueSeasonCompetitionSlotId)) continue;
-          if (closedSeasonsOf.get(contest.leagueId)?.has(link.sportLeagueSeasonId) === true) count.standsYearClosed += 1;
-          else count.resettles += 1;
-        }
+    for (const [bySlot, yearClosed] of [[firstOpen, false], [firstClosed, true], [secondOpen, false], [secondClosed, true]] as const) {
+      for (const [seasonSlotId, contests] of bySlot) {
+        const count = counts.get(seasonSlotId);
+        if (count === undefined) continue;
+        if (yearClosed) count.standsYearClosed += contests;
+        else count.resettles += contests;
       }
-    };
-    tally(everyStarted, asked.everyStarted);
-    tally(narrowed, asked.narrowed);
+    }
     return counts;
+  }
+
+  /** How many of the group's candidates cover each of its slots, those whose league closed the slot's year or the rest: one grouped count, none for no slots. */
+  private async countLinksBySlot(group: CandidateGroup | undefined, yearClosed: boolean): Promise<ReadonlyMap<string, number>> {
+    if (group === undefined || group.slots.length === 0) return new Map();
+    const rows = await this.prisma.contestSeasonSlot.groupBy({
+      by: ['sportLeagueSeasonCompetitionSlotId'],
+      where: {
+        OR: group.slots.map((slot) => ({
+          sportLeagueSeasonId: slot.sportLeagueSeasonId,
+          sportLeagueSeasonCompetitionSlotId: slot.seasonSlotId,
+          contest: { AND: [group.filter, yearClosed ? yearClosedOfSlotWhere(slot) : { NOT: yearClosedOfSlotWhere(slot) }] },
+        })),
+      },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.sportLeagueSeasonCompetitionSlotId, row._count._all] as const));
   }
 
   async findResettledAt(contestId: string): Promise<Date | null> {

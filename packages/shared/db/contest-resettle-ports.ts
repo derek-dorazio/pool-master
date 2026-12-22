@@ -65,8 +65,9 @@ export interface ContestResettleRepository {
    * For many slots at once, how many contests `findCandidates` lists for each slot and its filter,
    * split the same way as `countCandidates` (settled again, or standing for a closed year), by
    * Season slot id: what the Findings page asks to leave out what a closed championship year
-   * refuses (#3349). Contests only, no leagues; one read for each kind of slot asked and one of
-   * the closed years, however many slots, none for none.
+   * refuses (#3349). Contests only, no leagues: two grouped counts for each kind of slot asked
+   * (an open year's and a closed year's), however many slots and contests, none for none.
+   * `countCandidates` counts its contests through the same count.
    * Cases:
    * - every-started: every contest on the slot past DRAFT
    * - one-type-status: only the contests of the named type in the named status

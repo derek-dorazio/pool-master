@@ -456,7 +456,7 @@ describe('PrismaContestResettleRepository', () => {
       return { seasonSlotId, sportLeagueSeasonId };
     }
 
-    it('[every-started] [one-type-status] [mixed] counts each slot\'s contests as countCandidates does for that slot and filter, a closed year\'s apart, in a fixed set of statements however many slots: each filter\'s contests with their slot links, then the closed years with their Seasons', async () => {
+    it('[every-started] [one-type-status] [mixed] counts each slot\'s contests as countCandidates does for that slot and filter, a closed year\'s apart, in a fixed set of statements however many slots and contests: one grouped count of each filter\'s slot links in an open year and one in a closed year', async () => {
       const { season, seasonSlotId } = await contestsOnWeekOne();
       const prisma = getPrisma();
       const closedLeague = await prisma.league.create({ data: { cupName: 'Closed Cup', leagueCode: 'CLOSEDMANY', name: 'Closed League' }, select: { id: true } });
@@ -476,8 +476,8 @@ describe('PrismaContestResettleRepository', () => {
       expect(counted.get(weekOne.seasonSlotId)).toEqual({ resettles: one.resettles.contests, standsYearClosed: one.standsYearClosed.contests });
       expect(counted.get(weekTwo.seasonSlotId)).toEqual({ resettles: two.resettles.contests, standsYearClosed: two.standsYearClosed.contests });
       expect(counted.get(weekOne.seasonSlotId)).toEqual({ resettles: 3, standsYearClosed: 1 });
-      // Each kind's contests and their slot links (two statements each), then the closed years and their Seasons' ids (three).
-      expect(statements).toHaveLength(7);
+      // Each kind's slot links counted in the database, an open year's and a closed year's apart: no contest row is read.
+      expect(statements).toHaveLength(4);
       await expect(resettles().countCandidatesOfSlots({ everyStarted: [], narrowed: [], only: completedOnly })).resolves.toEqual(new Map());
     });
   });
